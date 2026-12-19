@@ -78,7 +78,8 @@ jobs:
         shell: bash
         run: |
           curl -sSL -o pluginval.zip https://github.com/Tracktion/pluginval/releases/latest/download/${{ matrix.pluginval_zip }}
-          unzip -q pluginval.zip
+          # Windows runners no longer ship unzip; 7-Zip is there instead.
+          if command -v unzip > /dev/null; then unzip -q pluginval.zip; else 7z x -y pluginval.zip > /dev/null; fi
 
       - name: pluginval (VST3, strictness 10)
         shell: bash
@@ -119,7 +120,36 @@ jobs:
             mkdir -p "dist/FL Studio"
             cp -R "build/AFAX_artefacts/${{ env.BUILD_TYPE }}/FL/AfAX" "dist/FL Studio/"
           fi
-          echo "UNSIGNED development build. Not for distribution." > dist/README-UNSIGNED.txt
+          if [ "$RUNNER_OS" = "macOS" ]; then
+            cat > dist/README-UNSIGNED.txt <<'EOF'
+          ÄfÄX unsigned development build for macOS (Apple Silicon and Intel). Not for distribution.
+
+          Install:
+          - VST3: copy AfAX.vst3 to ~/Library/Audio/Plug-Ins/VST3
+          - AU (Logic, GarageBand): copy AfAX.component to ~/Library/Audio/Plug-Ins/Components
+          - CLAP: copy AfAX.clap to ~/Library/Audio/Plug-Ins/CLAP
+          - AfAX.app runs on its own.
+
+          These files are not signed or notarized yet, so macOS blocks them at first.
+          After copying, run this once in Terminal:
+            xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/VST3/AfAX.vst3 ~/Library/Audio/Plug-Ins/Components/AfAX.component ~/Library/Audio/Plug-Ins/CLAP/AfAX.clap
+          For the app: right-click AfAX.app, choose Open, then choose Open again.
+          EOF
+          else
+            cat > dist/README-UNSIGNED.txt <<'EOF'
+          ÄfÄX unsigned development build for Windows (64-bit). Not for distribution.
+
+          Install:
+          - FL Studio (native format): copy the folder "FL Studio\AfAX" into
+            C:\Program Files\Image-Line\FL Studio 2026\Plugins\Fruity\Effects
+            so that you end up with ...\Effects\AfAX\AfAX_x64.dll
+          - VST3: copy AfAX.vst3 to C:\Program Files\Common Files\VST3
+          - CLAP: copy AfAX.clap to C:\Program Files\Common Files\CLAP
+          - AfAX.exe runs on its own.
+
+          Windows may warn about an unknown publisher, because these files are not signed yet.
+          EOF
+          fi
 
       - name: Upload artifact
         if: runner.os != 'Linux'
@@ -127,3 +157,56 @@ jobs:
         with:
           name: ${{ matrix.artifact }}-unsigned
           path: dist
+
+      # One zip per platform for the release page: zipped here so the Mac bundles keep
+      # their file permissions (upload-artifact alone drops them).
+      - name: Zip for release
+        if: runner.os != 'Linux'
+        shell: bash
+        run: |
+          if [ "$RUNNER_OS" = "macOS" ]; then
+            (cd dist && ditto -c -k --sequesterRsrc . "../${{ matrix.artifact }}.zip")
+          else
+            (cd dist && 7z a -tzip -r "../${{ matrix.artifact }}.zip" . > /dev/null)
+          fi
+          ls -l "${{ matrix.artifact }}.zip"
+
+      - name: Upload release zip
+        if: runner.os != 'Linux'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}-zip
+          path: ${{ matrix.artifact }}.zip
+          compression-level: 0
+
+  # Puts the Windows and Mac zips on a GitHub release: a "dev" pre-release that is replaced
+  # on every manual run or push to main, and a release of its own for each v* tag.
+  release:
+    name: Release zips
+    needs: build
+    if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'push' && github.ref == 'refs/heads/main')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: AfAX-*-zip
+          merge-multiple: true
+          path: zips
+
+      - name: Publish
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ls -l zips
+          notes="Unsigned development build of ${GITHUB_REF_NAME} at ${GITHUB_SHA::7}. Windows and Mac come as separate zips; each has a README-UNSIGNED.txt with install steps."
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            gh release create "$GITHUB_REF_NAME" zips/*.zip --repo "$GITHUB_REPOSITORY" \
+              --title "ÄfÄX $GITHUB_REF_NAME" --notes "$notes" --prerelease
+          else
+            gh release delete dev --repo "$GITHUB_REPOSITORY" --yes --cleanup-tag || true
+            gh release create dev zips/*.zip --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+              --title "ÄfÄX dev build" --notes "$notes" --prerelease
+          fi
