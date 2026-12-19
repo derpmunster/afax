@@ -465,3 +465,87 @@ TEST_CASE ("Chorus Poly 60 modes ignore Rate, Depth and Voices, and sweep the si
         CHECK (stereo > 0.01f);    // the inverted sweep makes a mono input stereo
     }
 }
+
+TEST_CASE ("Distortion cabinets roll off the fizz above the speaker's range", "[dsp][dissari]")
+{
+    auto highBandRms = [] (float cabinet)
+    {
+        JuceInit j;
+        AfaxProcessor p;
+        configure (p);
+        selectAndSettle (p, EffectId::dissari);
+        setParam (p, "dissari.character", 11.0f); // British Stack
+        setParam (p, "dissari.drive", 30.0f);
+        setParam (p, "dissari.cabinet", cabinet);
+        juce::AudioBuffer<float> buf (2, block);
+        juce::MidiBuffer midi;
+        juce::Random rng (3);
+        std::vector<float> out;
+        for (int k = 0; k < 200; ++k)
+        {
+            noise (buf, rng, 0.3f);
+            p.processBlock (buf, midi);
+            REQUIRE (allFinite (buf));
+            if (k >= 100)
+                for (int i = 0; i < block; ++i)
+                    out.push_back (buf.getSample (0, i));
+        }
+        constexpr int order = 13, size = 1 << order;
+        juce::dsp::FFT fft (order);
+        double high = 0.0, all = 0.0;
+        for (size_t start = 0; start + size <= out.size(); start += size)
+        {
+            std::vector<float> data (2 * size, 0.0f);
+            std::copy (out.begin() + (long) start, out.begin() + (long) start + size, data.begin());
+            fft.performFrequencyOnlyForwardTransform (data.data());
+            for (int bin = 1; bin < size / 2; ++bin)
+            {
+                const double power = (double) data[(size_t) bin] * data[(size_t) bin];
+                all += power;
+                if (bin * sr / size > 8000.0)
+                    high += power;
+            }
+        }
+        return high / all; // the share of the sound above 8 kHz, whatever Auto Gain does to the level
+    };
+    const double open = highBandRms (0.0f);
+    const double cab = highBandRms (3.0f); // 4x12 British
+    CHECK (juce::Decibels::gainToDecibels (std::sqrt (cab / open)) < -10.0);
+}
+
+TEST_CASE ("Bitcrusher models stay finite, and Broken Digital freezes and drops out", "[dsp][bittikrassari]")
+{
+    for (const float model : { 1.0f, 2.0f, 3.0f })
+    {
+        INFO ("model " << model);
+        JuceInit j;
+        AfaxProcessor p;
+        configure (p);
+        selectAndSettle (p, EffectId::bittikrassari);
+        setParam (p, "bittikrassari.model", model);
+        setParam (p, "bittikrassari.bits", 12.0f);
+        setParam (p, "bittikrassari.rate", 32000.0f);
+        setParam (p, "bittikrassari.glitch", 100.0f);
+        juce::AudioBuffer<float> buf (2, block);
+        juce::MidiBuffer midi;
+        int longestRun = 0, run = 0;
+        float last = 0.0f;
+        for (int k = 0; k < 400; ++k)
+        {
+            sine (buf, k * block, 220.0f, 0.4f);
+            p.processBlock (buf, midi);
+            REQUIRE (allFinite (buf));
+            for (int i = 0; i < block; ++i)
+            {
+                const float y = buf.getSample (0, i);
+                run = (std::abs (y - last) < 1.0e-7f) ? run + 1 : 0;
+                longestRun = std::max (longestRun, run);
+                last = y;
+            }
+        }
+        if (model > 2.5f)
+            CHECK (longestRun > (int) (0.01 * sr)); // at least one 10 ms freeze or dropout
+        else
+            CHECK (longestRun < (int) (0.002 * sr)); // a 220 Hz sine never holds still that long
+    }
+}

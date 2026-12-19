@@ -213,3 +213,6 @@
 "chorus.sync",
 "chorus.note",
 "chorus.killdry",
+"dissari.cabinet",
+"bittikrassari.model",
+"bittikrassari.glitch",
