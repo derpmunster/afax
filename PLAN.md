@@ -16,6 +16,13 @@ Full spec: [docs/BUILD_PROMPT.md](docs/BUILD_PROMPT.md). Tick items as they fini
 - [x] Architecture, decisions, known-issues docs
 
 ## Phase 1: Shell
+- [ ] Optional stereo sidechain input bus
+- [ ] Parameter groups per effect, short host names, 8 Quick macros
+- [ ] Output gain after the dry/wet blend (pending Eetu's OK, see review doc)
+- [ ] Gain-matched bypass, A/B/C/D snapshots, Delta button
+- [ ] Low-latency mode; separate real-time / render oversampling
+- [ ] Help strip, Focus toggle, rink fades to a frame behind real controls
+- [ ] Starting-point presets (by source) as the browser's first page
 - [ ] Per-effect editor hosting (simple / advanced views)
 - [ ] Preset system (factory + user, `.afaxpreset`), preset browser
 - [ ] A/B compare, undo/redo
@@ -31,8 +38,8 @@ Full spec: [docs/BUILD_PROMPT.md](docs/BUILD_PROMPT.md). Tick items as they fini
 - [ ] ADAA waveshapers, modulated delay lines (Lagrange/Thiran), FFT/STFT engine, dither
 - [ ] Offline render harness + golden metrics
 
-## Phase 3: Dynamics: Presööri, Limitteri, Moltibändi, Diiässäri
-## Phase 4: Tone: Iikuu, Dissari, Nakkimuki, Bittikrässäri
+## Phase 3: Dynamics: Presööri + Limitteri first (shared engines), then Moltibändi, Diiässäri
+## Phase 4: Tone: Nakkimuki first (early beta), then Iikuu, Dissari, Bittikrässäri
 ## Phase 5: Time/mod: Diilei, Riiverbi, Fläinsäri, Feisseri
 ## Phase 6: Mästeri (chain, assistant, reference matching)
 ## Phase 7: Design polish (final skins, signature elements, a11y, gallery)

@@ -9,6 +9,10 @@
 - Verified locally (Linux, GCC 13): build OK, 12 test cases / 59,634 assertions pass, pluginval strictness 10 passes on the VST3.
 - Next: push to GitHub and get Windows/macOS CI green, then Phase 1.
 
+## 2026-12-19: Hockey look, rename, review
+- Hockey-themed shell UI; effects shown as "Name (Type)"; Makkarafätti renamed Nakkimuki.
+- Pro-readiness and ease-of-use review written; build prompt updated with §4.0 shared requirements, shared engines, per-effect ease-of-use items, deferrals and build order.
+
 ## Needs human
 - **JUCE licence:** JUCE 8 is AGPLv3 or commercial. Choose before any closed-source or paid release.
 - **Code signing:** Apple Developer ID (Application + Installer) and a Windows Authenticode option (e.g. Azure Trusted Signing).

@@ -79,12 +79,59 @@ Design this before writing DSP code, and document it in `docs/architecture.md`.
    - **Switching effect:** crossfade (≈30 ms) between old and new effect to avoid clicks; update reported latency; call `updateHostDisplay`.
    - **Latency:** report accurate latency per effect and per mode (e.g. linear-phase EQ, lookahead limiter). Add an optional "match latency across effects" switch.
    - **State:** full preset save/load in the host chunk, plus per-effect factory presets and a user preset browser (`.afaxpreset`, XML/JSON).
-   - **Global features:** A/B compare, undo/redo, input/output metering, oversampling selector where relevant, dry/wet, delta (listen to what the effect removes/adds) for dynamics effects.
+   - **Global features:** see §4.0. Every one of them lives in the shell and is available to every effect.
+   - **Buses:** main stereo/mono in and out **plus an optional stereo sidechain input**. FL Studio routes sidechain to VST3 aux inputs only if the bus exists.
+   - **Parameter groups:** each effect's parameters sit in their own `AudioProcessorParameterGroup` (VST3 units), with short host names (≤ 16 chars, e.g. "EQ B3 Freq") for FL Studio's automation clips, plus 8 automatable **Quick** macros that each effect maps to its most useful controls.
 4. **UI layer** — JUCE components with a shared design system: theming tokens (colours, fonts, corner radii, textures) per effect, vector-drawn controls, 60 fps OpenGL/Metal-friendly rendering of analysers, fully resizable window (scale 75–200%), HiDPI correct. Keyboard and screen-reader accessible (JUCE accessibility API).
 
 ---
 
 ## 4. Effect specifications
+
+### 4.0 Shared requirements for every effect (from the pro-readiness review)
+
+Build these once in the shell. They matter more to professionals than any single algorithm.
+
+- **Honest comparison:** gain-matched (LUFS) bypass, A/B/C/D snapshots, and a **Delta** button that plays only what the effect adds or removes, on every effect.
+- **Gain staging:** Input before the effect; **Output after the dry/wet blend**, so it applies to the whole signal; Mix stays phase-aligned with any latency.
+- **Sidechain:** any effect that can use a key input offers Internal / External with HP/LP filters and Listen.
+- **Latency:** accurate per effect and per mode; dry path delayed to match; a **Low-latency** mode for tracking; tails reported correctly so FL Studio's Smart Disable never cuts delay or reverb tails.
+- **Oversampling:** separate Real-time and Render settings.
+- **One layout grammar:** Input far left, Output far right, Mix and Delta bottom right, main display in the centre, 3–6 big controls under it. Same gestures everywhere.
+- **Plain words first:** simple views use plain labels with the technical term second ("Punch (Attack)"); advanced views use the technical term.
+- **Help strip:** one line at the bottom explaining whatever the mouse is over, with a typical setting. Can be switched off.
+- **Presets:** the browser opens on source-based starting points (Vocal, Drums, Bass, Guitar, Synth, Bus, Master), then character presets. Copy/paste settings between instances.
+- **Auto-gain on by default** for saturation, compression and Nakkimuki, matched by perceived loudness, not peak.
+- **Safe extremes:** every simple-view control sounds usable across its whole range.
+- **Meters:** input/output peak, RMS and short-term LUFS on every effect; neutral green/amber/red meter colours in every theme so a red team colour never reads as clipping. Per-instance CPU readout.
+- **Theme vs. usability:** the rink art becomes a frame once real controls exist (ice markings ≈10 % behind graphs and meters) and a **Focus** toggle hides decoration entirely.
+
+### 4.0.1 Shared engines (build once, reuse)
+
+| Engine | Used by |
+|---|---|
+| Limiter + true-peak | Limitteri, Mästeri Maximizer, Nakkimuki ceiling clipper |
+| Compressor detector + gain computer | Presööri, Moltibändi, Diiässäri, Iikuu dynamic bands |
+| EQ band | Iikuu, Mästeri EQ, every sidechain filter |
+| ADAA saturation | Dissari, Nakkimuki, Presööri saturation, Diilei tape |
+| Modulation (LFO, sync, envelope, stereo offset) | Fläinsäri, Feisseri, Diilei, Riiverbi |
+| Loudness + target picker | Limitteri, Mästeri |
+
+### 4.0.2 Per-effect ease-of-use additions
+
+- **Iikuu:** double-click the curve to add a band (type chosen by position), scroll for Q, click a spectrum peak to grab it, Auto-gain, Gentle/Surgical switch, piano ruler and MIDI-note band frequency. Spectrum match moves to Mästeri.
+- **Moltibändi:** 3-band simple view with one Amount per band plus Glue and Speed; drag crossovers on the spectrum; per-band GR coloured live; presets by job (Tame mud, Control low end, Brighten, Upward/OTT-style); extra per-band controls behind a per-band gear.
+- **Mästeri:** the Assistant proposes, never silently applies; it shows what it changed and why in plain words; one Intensity knob scales all its moves; before/after always loudness-matched; target picker shared with Limitteri; correlation meter and PLR.
+- **Presööri:** Style picker (Glue, Punch, Smooth, Squash) and Character picker (Clean, Opto, FET, Vari-Mu, VCA); target-GR band on the meter; ratio to ∞.
+- **Diilei:** echo timeline display; Duck in the simple view; kill-dry for sends; presets by use (Vocal throw, Slapback, Dub, Ambient wash); reverse/pitch features on an FX sub-page.
+- **Riiverbi:** one Size control through room→hall→cathedral; Distance knob (pre-delay + early/late); decay-curve display; low/high cut on the return; kill-dry.
+- **Fläinsäri / Feisseri:** Style picker first (Jet, Tape, Studio 70s, Through-zero / Vintage, Modern, Endless); live comb or notch display; Rate in Hz and note values; Feisseri Colour knob sets stages + spread.
+- **Dissari:** characters named by sound (Warm Tube, Tape, Crunch, Fuzz, Broken Speaker, Fold) with short descriptions; Drive with auto-gain; Tone as a dark↔bright tilt; harmonics display.
+- **Bittikrässäri:** 2D pad (rate × bits); Wobble modulation knob; classic hardware presets (8-bit console, 12-bit sampler, telephone).
+- **Nakkimuki:** Fat + Grease stay the whole simple view; Source picker (Drums, Bass, Vocal, Synth, Mix bus) re-maps the macros; bass-safe mono sub; ceiling clipper; harmonic fill display. Budget real listening time on 10–20 tracks to tune the macro curves.
+- **Limitteri:** Target picker (Streaming −14, Apple −16, Club −8, CD −9 LUFS) with distance-to-target; Learn button; warning above ~6 dB GR; separate transient stage.
+- **Diiässäri:** one Amount knob with automatic frequency tracking by default; Auto-find; source picker (Female, Male, Dialogue, Cymbals); separate S and SH ranges.
+
 
 For each effect: **Simple view** lists what appears by default. **Advanced** is revealed by a toggle. **Algorithm** gives the techniques to implement (aim higher if you find better published methods, and document them in `DECISIONS.md`).
 
@@ -195,10 +242,10 @@ Inspired by the idea of a one-knob "make it fatter" processor, but with original
 ## 8. Phased plan (copy into `PLAN.md` and expand)
 
 - **Phase 0 — Foundations:** repo, CMake + JUCE 8 + Catch2 + pluginval, CI green on both platforms with an empty pass-through plugin; architecture doc; parameter ID scheme; theme token system.
-- **Phase 1 — Shell:** effect selector, crossfaded switching, global params, preset system, A/B, undo, metering, resizable UI, latency reporting. pluginval passes.
+- **Phase 1 — Shell:** effect selector, crossfaded switching, global params, sidechain bus, parameter groups + Quick macros, Output after Mix, gain-matched bypass, A/B/C/D, Delta, undo, metering, preset system with starting points, help strip, Focus mode, Low-latency mode, real-time/render oversampling, latency reporting. pluginval passes.
 - **Phase 2 — Core DSP library:** all shared blocks from §3.1 with tests and benchmarks.
-- **Phase 3 — Dynamics group:** Presööri, Limitteri, Moltibändi, Diiässäri.
-- **Phase 4 — Tone group:** Iikuu, Dissari, Nakkimuki, Bittikrässäri.
+- **Phase 3 — Dynamics group:** Presööri and Limitteri first (they create the detector and limiter engines), then Moltibändi, Diiässäri.
+- **Phase 4 — Tone group:** Nakkimuki first (best candidate for an early public beta), then Iikuu, Dissari, Bittikrässäri.
 - **Phase 5 — Time/modulation group:** Diilei, Riiverbi, Fläinsäri, Feisseri.
 - **Phase 6 — Mästeri:** chain, assistant, reference matching, tonal balance; reuses earlier engines.
 - **Phase 7 — Design polish:** final per-team skins, signature elements, animations, accessibility, screenshot gallery.
@@ -209,6 +256,10 @@ Inspired by the idea of a one-knob "make it fatter" processor, but with original
 For each effect inside phases 3–6, follow the same loop: spec → DSP + unit tests → render-harness metrics → parameters → simple view → advanced view → theme → presets → pluginval → `PROGRESS.md` entry → commit.
 
 ---
+
+### Deferred to v1.x (do not build for v1.0)
+
+ML-based Mästeri Assistant (use analysis + target curves), sibilance classifier in Diiässäri, wave-digital-filter circuits in Dissari, spectral crushing in Bittikrässäri, spectral dynamics mode in Moltibändi, codec preview in Mästeri. Spectrum match lives in Mästeri, not Iikuu.
 
 ## 9. Definition of done for v1.0
 
