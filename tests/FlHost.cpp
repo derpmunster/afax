@@ -2,6 +2,7 @@
 // Usage: afax_fl_host <AfAX_x64.dll> [screenshot.bmp]
 #define NOMINMAX
 #include <windows.h>
+#include <dwmapi.h>
 #include <objidl.h>
 #include <mmsystem.h>
 #include <mmreg.h>
@@ -19,6 +20,113 @@
 
 namespace
 {
+/** Hidden from the user, yet composed by Windows like any visible window. */
+bool isCloaked (HWND w)
+{
+    DWORD cloaked = 0;
+    return SUCCEEDED (DwmGetWindowAttribute (w, DWMWA_CLOAKED, &cloaked, sizeof (cloaked))) && cloaked != 0;
+}
+
+/** Every top-level window of this process that the user could see. */
+int windowsOnScreen()
+{
+    int n = 0;
+    EnumWindows ([] (HWND w, LPARAM count) -> BOOL
+    {
+        DWORD pid = 0;
+        RECT r {};
+        GetWindowThreadProcessId (w, &pid);
+        GetWindowRect (w, &r);
+        if (pid == GetCurrentProcessId() && IsWindowVisible (w) && ! isCloaked (w) && r.right > r.left && r.bottom > r.top && GetConsoleWindow() != w)
+            ++*(int*) count;
+        return TRUE;
+    }, (LPARAM) &n);
+    return n;
+}
+
+bool hasKeyboard()
+{
+    DWORD pid = 0;
+    GetWindowThreadProcessId (GetForegroundWindow(), &pid);
+    return pid == GetCurrentProcessId();
+}
+
+struct Picture
+{
+    int width = 0, height = 0;
+    std::vector<std::uint32_t> pixels;
+    double covered = 0.0; // share of pixels that are not the backdrop
+    size_t colours = 0;
+};
+
+int mostWindowsSeen = 0;
+bool tookKeyboard = false;
+
+void watch()
+{
+    mostWindowsSeen = std::max (mostWindowsSeen, windowsOnScreen());
+    tookKeyboard |= hasKeyboard();
+}
+
+HWND testParent = nullptr;
+
+/** Windows skips cloaked windows when asked what is under a point, and JUCE asks that for
+    every click. Inside the test window, answer as if it were visible. */
+HWND WINAPI windowUnderPoint (POINT p)
+{
+    RECT r {};
+    if (testParent != nullptr && GetWindowRect (testParent, &r) && PtInRect (&r, p))
+    {
+        ScreenToClient (testParent, &p);
+        return ChildWindowFromPointEx (testParent, p, CWP_SKIPINVISIBLE);
+    }
+    return WindowFromPoint (p);
+}
+
+/** Points one function the DLL imports at a stand-in, for the DLL only. */
+bool replaceImport (HMODULE dll, const char* function, void* standIn)
+{
+    auto* base = (std::uint8_t*) dll;
+    const auto* nt = (const IMAGE_NT_HEADERS*) (base + ((const IMAGE_DOS_HEADER*) base)->e_lfanew);
+    const auto& dir = nt->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_IMPORT];
+    if (dir.VirtualAddress == 0)
+        return false;
+    for (auto* d = (const IMAGE_IMPORT_DESCRIPTOR*) (base + dir.VirtualAddress); d->Name != 0; ++d)
+    {
+        if (d->OriginalFirstThunk == 0)
+            continue;
+        auto* names = (const IMAGE_THUNK_DATA*) (base + d->OriginalFirstThunk);
+        auto* slots = (IMAGE_THUNK_DATA*) (base + d->FirstThunk);
+        for (; names->u1.AddressOfData != 0; ++names, ++slots)
+        {
+            if (IMAGE_SNAP_BY_ORDINAL (names->u1.Ordinal)
+                || std::strcmp (((const IMAGE_IMPORT_BY_NAME*) (base + names->u1.AddressOfData))->Name, function) != 0)
+                continue;
+            DWORD old = 0;
+            if (! VirtualProtect (slots, sizeof (*slots), PAGE_READWRITE, &old))
+                return false;
+            slots->u1.Function = (ULONGLONG) standIn;
+            VirtualProtect (slots, sizeof (*slots), old, &old);
+            return true;
+        }
+    }
+    return false;
+}
+
+/** Cloaks every top-level window of this thread (the host's, menus, tooltips) before it can
+    be shown: whoever is using this PC must not see the test run. */
+LRESULT CALLBACK cloakNewWindows (int code, WPARAM wp, LPARAM lp)
+{
+    const auto& m = *(const CWPSTRUCT*) lp;
+    if (code >= 0 && (m.message == WM_CREATE || m.message == WM_SHOWWINDOW || m.message == WM_WINDOWPOSCHANGING)
+        && GetAncestor (m.hwnd, GA_ROOT) == m.hwnd && ! isCloaked (m.hwnd))
+    {
+        const BOOL cloak = TRUE;
+        DwmSetWindowAttribute (m.hwnd, DWMWA_CLOAK, &cloak, sizeof (cloak));
+    }
+    return CallNextHookEx (nullptr, code, wp, lp);
+}
+
 
 int failures = 0;
 
@@ -104,6 +212,7 @@ bool pumpUntil (const std::function<bool()>& done, int timeoutMs = 3000)
     for (;;)
     {
         MSG m;
+        watch();
         while (PeekMessageW (&m, nullptr, 0, 0, PM_REMOVE))
         {
             TranslateMessage (&m);
@@ -205,56 +314,46 @@ bool clickUntil (HWND w, UINT down, UINT up, int x, int y, const std::function<b
 
 constexpr COLORREF backdrop = RGB (255, 0, 255); // the test window's own colour: the plugin must cover it
 
-/** True when every sampled point of w on screen belongs to our own test window, so a
-    capture can never contain anything else that is on the user's desktop. */
-bool ownsItsScreenArea (HWND w)
-{
-    RECT r;
-    GetWindowRect (w, &r);
-    const HWND root = GetAncestor (w, GA_ROOT);
-    for (int y = 0; y <= 20; ++y)
-        for (int x = 0; x <= 20; ++x)
-        {
-            const POINT p { r.left + (r.right - r.left - 1) * x / 20, r.top + (r.bottom - r.top - 1) * y / 20 };
-            if (GetAncestor (WindowFromPoint (p), GA_ROOT) != root)
-                return false;
-        }
-    return true;
-}
-
-struct Picture
-{
-    int width = 0, height = 0;
-    std::vector<std::uint32_t> pixels;
-    double covered = 0.0; // share of pixels that are not the backdrop
-    size_t colours = 0;
-};
-
-/** What the plugin window shows on screen (PrintWindow returns black for Direct2D child windows). */
+/** What a window shows. Only our own (hidden) test window is read, never the screen: Windows
+    composes it as usual, so Direct2D content is included, and nothing else can get in. */
 Picture capture (HWND w)
 {
     Picture pic;
-    if (! ownsItsScreenArea (w))
-        return pic;
-    RECT r;
+    const HWND root = GetAncestor (w, GA_ROOT);
+    RECT r, whole;
     GetClientRect (w, &r);
+    GetWindowRect (root, &whole);
     POINT origin { 0, 0 };
     ClientToScreen (w, &origin);
+    const int left = origin.x - whole.left, top = origin.y - whole.top;
+    const int fullW = whole.right - whole.left, fullH = whole.bottom - whole.top;
+    if (r.right <= 0 || r.bottom <= 0 || left < 0 || top < 0 || left + r.right > fullW || top + r.bottom > fullH)
+        return pic;
+
     HDC screen = GetDC (nullptr), mem = CreateCompatibleDC (screen);
     BITMAPINFO bi {};
-    bi.bmiHeader = { sizeof (bi.bmiHeader), r.right, -r.bottom, 1, 32, BI_RGB, 0, 0, 0, 0, 0 };
+    bi.bmiHeader = { sizeof (bi.bmiHeader), fullW, -fullH, 1, 32, BI_RGB, 0, 0, 0, 0, 0 };
     void* bits = nullptr;
     HBITMAP bmp = CreateDIBSection (screen, &bi, DIB_RGB_COLORS, &bits, nullptr, 0);
     HGDIOBJ old = SelectObject (mem, bmp);
-    BitBlt (mem, 0, 0, r.right, r.bottom, screen, origin.x, origin.y, SRCCOPY);
+    const bool ok = PrintWindow (root, mem, 2 /* PW_RENDERFULLCONTENT */) != 0;
     GdiFlush();
-    pic.width = r.right;
-    pic.height = r.bottom;
-    pic.pixels.assign ((std::uint32_t*) bits, (std::uint32_t*) bits + (size_t) r.right * (size_t) r.bottom);
+    if (ok)
+    {
+        pic.width = r.right;
+        pic.height = r.bottom;
+        for (int y = 0; y < r.bottom; ++y)
+        {
+            const auto* row = (const std::uint32_t*) bits + (size_t) (top + y) * (size_t) fullW + left;
+            pic.pixels.insert (pic.pixels.end(), row, row + r.right);
+        }
+    }
     SelectObject (mem, old);
     DeleteObject (bmp);
     DeleteDC (mem);
     ReleaseDC (nullptr, screen);
+    if (! ok)
+        return pic;
 
     std::set<std::uint32_t> seen;
     size_t ours = 0;
@@ -289,6 +388,16 @@ int main (int argc, char** argv)
     if (argc < 2)
         return 2;
     SetProcessDpiAwarenessContext (DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+    {
+        // Proof that the "nothing on screen" check can fail: one fully transparent pixel.
+        HWND dot = CreateWindowExW (WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW, L"STATIC", L"", WS_POPUP, 0, 0, 1, 1, nullptr, nullptr, nullptr, nullptr);
+        SetLayeredWindowAttributes (dot, 0, 0, LWA_ALPHA);
+        ShowWindow (dot, SW_SHOWNOACTIVATE);
+        check (windowsOnScreen() == 1, "a test window left visible would be noticed");
+        DestroyWindow (dot);
+    }
+    if (SetWindowsHookExW (WH_CALLWNDPROC, cloakNewWindows, nullptr, GetCurrentThreadId()) == nullptr)
+        return 2;
 
     HMODULE dll = LoadLibraryA (argv[1]);
     if (dll == nullptr)
@@ -298,6 +407,7 @@ int main (int argc, char** argv)
     }
     using Create = TFruityPlug* (_stdcall*) (TFruityPlugHost*, TPluginTag);
     const auto create = (Create) GetProcAddress (dll, "CreatePlugInstance");
+    check (replaceImport (dll, "WindowFromPoint", (void*) windowUnderPoint), "clicks can reach the hidden window");
     check (create != nullptr, "the DLL exports CreatePlugInstance");
     if (create == nullptr)
         return 2;
@@ -405,7 +515,10 @@ int main (int argc, char** argv)
         wc.lpszClassName = L"AfaxFlHost";
         wc.hbrBackground = CreateSolidBrush (backdrop);
         RegisterClassW (&wc);
-        HWND parent = CreateWindowExW (WS_EX_TOPMOST, L"AfaxFlHost", L"AfAX FL test", WS_POPUP | WS_VISIBLE | WS_CLIPCHILDREN, 40, 40, 1000, 700, nullptr, nullptr, nullptr, nullptr);
+        HWND parent = CreateWindowExW (WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW, L"AfaxFlHost", L"AfAX FL test", WS_POPUP | WS_CLIPCHILDREN, 40, 40, 1000, 700, nullptr, nullptr, nullptr, nullptr);
+        ShowWindow (parent, SW_SHOWNOACTIVATE);
+        testParent = parent;
+        check (pumpUntil ([&] { const auto p = capture (parent); return ! p.pixels.empty() && p.covered < 0.01; }, 3000), "an empty test window is seen as empty");
 
         a.p->Dispatcher (FPD_ShowEditor, 0, (intptr_t) parent);
         HWND w = a.p->EditorHandle;
@@ -427,15 +540,11 @@ int main (int argc, char** argv)
         check (clickUntil (w, WM_RBUTTONDOWN, WM_RBUTTONUP, at (836), at (26), [&] { return host.menuParam == bypass; }) && a.get (bypass) == was, "right-clicking a button opens FL's menu for it without switching it");
         pump (50);
 
-        SetWindowPos (parent, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW);
+        watch();
         Picture pic;
-        const bool drawn = pumpUntil ([&] { render (a, 2); pic = capture (w); return pic.covered > 0.99 && pic.colours > 200; }, 5000);
-        std::printf ("      on screen: visible %d, unobstructed %d, %.1f %% drawn, %zu colours\n",
-                     IsWindowVisible (w), ownsItsScreenArea (w), pic.covered * 100.0, pic.colours);
-        if (pic.pixels.empty())
-            std::printf ("SKIP  the window could not be seen on this desktop, so its drawing was not checked\n");
-        else
-            check (drawn, "the plugin draws its whole window");
+        const bool drawn = pumpUntil ([&] { render (a, 2); watch(); pic = capture (w); return pic.covered > 0.99 && pic.colours > 200; }, 5000);
+        std::printf ("      %.1f %% drawn, %zu colours\n", pic.covered * 100.0, pic.colours);
+        check (drawn, "the plugin draws its whole window");
         if (argc > 2)
             save (pic, argv[2]);
 
@@ -447,12 +556,17 @@ int main (int argc, char** argv)
             a.p->Dispatcher (FPD_ShowEditor, 0, (intptr_t) parent);
             again &= IsWindow (a.p->EditorHandle) != 0;
             pump (50);
+            watch();
             a.p->Dispatcher (FPD_ShowEditor, 0, 0);
         }
         check (again, "and can be reopened");
         check (finite (render (a, 20)), "with the sound still running");
         a.p->Dispatcher (FPD_ShowEditor, 0, (intptr_t) parent); // removed from the mixer with its window open
+        watch();
         DestroyWindow (parent);
+        testParent = nullptr;
+        check (mostWindowsSeen == 0, "nothing ever showed on the user's screen");
+        check (! tookKeyboard, "and the keyboard stayed with the user's own program");
     }
 
     a.p->DestroyObject();

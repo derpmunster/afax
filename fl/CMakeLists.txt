@@ -26,7 +26,7 @@ if(AFAX_BUILD_TESTS)
     # Loads the DLL the way FL does and drives it.
     add_executable(afax_fl_host ${CMAKE_SOURCE_DIR}/tests/FlHost.cpp)
     target_include_directories(afax_fl_host SYSTEM PRIVATE ${FLSDK})
-    target_link_libraries(afax_fl_host PRIVATE user32 gdi32 ole32)
+    target_link_libraries(afax_fl_host PRIVATE user32 gdi32 ole32 dwmapi)
     add_dependencies(afax_fl_host AFAX_FL)
     add_test(NAME fl_plugin COMMAND afax_fl_host $<TARGET_FILE:AFAX_FL>)
 endif()
