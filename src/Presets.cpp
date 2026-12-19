@@ -158,7 +158,7 @@ const std::vector<FactoryPreset>& getFactoryPresets()
           { { "b2freq", 120.0f }, { "b2gain", 2.0f }, { "b4freq", 2000.0f }, { "b4gain", -4.0f }, { "b4q", 0.6f },
             { "b6freq", 700.0f }, { "b6slope", 1.0f } } },
 
-        // Moltibändi (Multiband Compressor)
+        // MultiKompro (Multiband Compressor)
         { E::moltibandi, "Mix Bus: Glue", { { "lowamount", 25.0f }, { "midamount", 20.0f }, { "highamount", 20.0f }, { "speed", 40.0f } } },
         { E::moltibandi, "Drums: Punchy Bus", { { "lowamount", 45.0f }, { "midamount", 30.0f }, { "highamount", 25.0f }, { "speed", 70.0f }, { "lowthr", -20.0f } } },
         { E::moltibandi, "Vocal: Smooth", { { "lowamount", 20.0f }, { "midamount", 40.0f }, { "highamount", 50.0f }, { "speed", 60.0f }, { "highx", 5000.0f } } },

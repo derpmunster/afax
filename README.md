@@ -5,7 +5,7 @@ One plugin, thirteen effects. Pick an effect from the selector and the sound eng
 | Effect | What it is | Look inspired by |
 |---|---|---|
 | Iikuu | Parametric EQ | HIFK |
-| Moltibändi | Multiband compressor | Kärpät |
+| MultiKompro | Multiband compressor | Kärpät |
 | Mästeri | Mastering suite | Leijonat |
 | Presööri | Single-band compressor | Ässät |
 | Diilei | Delay | TPS |

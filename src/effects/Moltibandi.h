@@ -6,7 +6,7 @@
 namespace afax
 {
 
-/** Moltibändi — 3-band compressor with downward and upward ("both ways") compression
+/** MultiKompro — 3-band compressor with downward and upward ("both ways") compression
     on phase-coherent Linkwitz-Riley crossovers. */
 class Moltibandi final : public EffectBase
 {

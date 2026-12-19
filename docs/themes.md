@@ -21,7 +21,7 @@ Screenshots of every theme: `docs/gallery/` (regenerate with `xvfb-run build/afa
 | Effect | Club | Direction | Signature element (planned) | Verified |
 |---|---|---|---|---|
 | Iikuu | HIFK | Red, navy, white; big-city arena glow | Spotlight sweep over the EQ curve | ☐ |
-| Moltibändi | Kärpät | Black, yellow; northern cold, precise | Frost-edged band dividers | ☐ |
+| MultiKompro | Kärpät | Black, yellow; northern cold, precise | Frost-edged band dividers | ☐ |
 | Mästeri | Leijonat | Blue, white, gold | Gold lion-crest frame, flag-cross layout | ☐ |
 | Presööri | Ässät | Red, black, white | Playing-card frame around the GR meter | ☐ |
 | Diilei | TPS | Black, white; old port city | Tape reels / archival film look | ☐ |

@@ -46,7 +46,7 @@ All effect names have a **Finglish** flair: English words spelled the way a Finn
 | # | Effect | Name | Team inspiration | Visual direction (starting point) |
 |---|--------|------|------------------|-----------------------------------|
 | 1 | Advanced parametric EQ | **Iikuu** | HIFK (Helsinki) | Red, navy and white; bold, big-city, classic arena glow |
-| 2 | Advanced multiband compressor | **Moltibändi** | Kärpät (Oulu) | Black and yellow; northern cold, stoat-sharp, precise |
+| 2 | Advanced multiband compressor | **MultiKompro** | Kärpät (Oulu) | Black and yellow; northern cold, stoat-sharp, precise |
 | 3 | Mastering suite (Ozone-class) | **Mästeri** | Leijonat (national team) | Blue and white with gold; lion crest motif, flag-like layout, premium "championship" feel |
 | 4 | Single-band compressor (FL Pressure-style) | **Presööri** | Ässät (Pori) | Red, black and white; playing-card / ace motifs, punchy |
 | 5 | Delay | **Diilei** | TPS (Turku) | Black and white; old-port-city, tape-echo, archival look |
@@ -120,7 +120,7 @@ Build these once in the shell. They matter more to professionals than any single
 | Engine | Used by |
 |---|---|
 | Limiter + true-peak | Limitteri, Mästeri Maximizer, Nakkimuki ceiling clipper |
-| Compressor detector + gain computer | Presööri, Moltibändi, Diiässäri, Iikuu dynamic bands |
+| Compressor detector + gain computer | Presööri, MultiKompro, Diiässäri, Iikuu dynamic bands |
 | EQ band | Iikuu, Mästeri EQ, every sidechain filter |
 | ADAA saturation | Dissari, Nakkimuki, Presööri saturation, Diilei tape |
 | Modulation (LFO, sync, envelope, stereo offset) | Fläinsäri, Feisseri, Diilei, Riiverbi |
@@ -129,7 +129,7 @@ Build these once in the shell. They matter more to professionals than any single
 ### 4.0.2 Per-effect ease-of-use additions
 
 - **Iikuu:** double-click the curve to add a band (type chosen by position), scroll for Q, click a spectrum peak to grab it, Auto-gain, Gentle/Surgical switch, piano ruler and MIDI-note band frequency. Spectrum match moves to Mästeri.
-- **Moltibändi:** 3-band simple view with one Amount per band plus Glue and Speed; drag crossovers on the spectrum; per-band GR coloured live; presets by job (Tame mud, Control low end, Brighten, Upward/OTT-style); extra per-band controls behind a per-band gear.
+- **MultiKompro:** 3-band simple view with one Amount per band plus Glue and Speed; drag crossovers on the spectrum; per-band GR coloured live; presets by job (Tame mud, Control low end, Brighten, Upward/OTT-style); extra per-band controls behind a per-band gear.
 - **Mästeri:** the Assistant proposes, never silently applies; it shows what it changed and why in plain words; one Intensity knob scales all its moves; before/after always loudness-matched; target picker shared with Limitteri; correlation meter and PLR.
 - **Presööri:** Style picker (Glue, Punch, Smooth, Squash) and Character picker (Clean, Opto, FET, Vari-Mu, VCA); target-GR band on the meter; ratio to ∞.
 - **Diilei:** echo timeline display; Duck in the simple view; kill-dry for sends; presets by use (Vocal throw, Slapback, Dub, Ambient wash); reverse/pitch features on an FX sub-page.
@@ -149,7 +149,7 @@ For each effect: **Simple view** lists what appears by default. **Advanced** is 
 - **Advanced:** up to 24 bands; types bell, low/high shelf, low/high cut (6–96 dB/oct), notch, band-pass, tilt, flat-tilt; per-band stereo/mid/side/left/right; **dynamic EQ** per band (threshold, ratio, attack, release, external sidechain); **phase modes:** zero-latency (analog-matched), natural phase, linear phase (selectable FIR length); **spectrum match** from a reference file or sidechain; collision/masking view between main and sidechain input; auto-gain; solo band; piano-roll frequency display.
 - **Algorithm:** analog-matched biquads (Vicanek's matched second-order) so curves don't cramp near Nyquist; linear phase via overlap-save FFT convolution; dynamic bands using parallel band-split with smooth gain recalculation; smoothed coefficient interpolation (no zipper noise).
 
-### 4.2 Moltibändi — multiband compressor (Kärpät)
+### 4.2 MultiKompro — multiband compressor (Kärpät)
 - **Simple:** 3 bands with Amount, Speed and Output per band; one "Glue" macro.
 - **Advanced:** 1–6 bands; crossover type (minimum-phase Linkwitz-Riley 24/48 dB or linear-phase); per band: threshold, ratio, knee, attack, release (auto/program-dependent), range, makeup, **downward + upward compression and expansion** in one transfer curve (OTT-style "both ways"), stereo link %, M/S mode, internal/external sidechain with HP/LP filter, solo/mute/delta; lookahead; transfer-curve editor; per-band gain-reduction history.
 - **Algorithm:** phase-coherent band split that sums flat when bypassed (verify with a null test); RMS/peak blend detection; program-dependent release; optional spectral (STFT-based) dynamics mode as a "next-gen" mode.
@@ -253,7 +253,7 @@ Inspired by the idea of a one-knob "make it fatter" processor, but with original
 - **Phase 0 — Foundations:** repo, CMake + JUCE 8 + Catch2 + pluginval, CI green on both platforms with an empty pass-through plugin; architecture doc; parameter ID scheme; theme token system.
 - **Phase 1 — Shell:** effect selector, crossfaded switching, global params, sidechain bus, parameter groups + Quick macros, Output after Mix, gain-matched bypass, A/B/C/D, Delta, undo, metering, preset system with starting points, help strip, Focus mode, Low-latency mode, real-time/render oversampling, latency reporting. pluginval passes.
 - **Phase 2 — Core DSP library:** all shared blocks from §3.1 with tests and benchmarks.
-- **Phase 3 — Dynamics group:** Presööri and Limitteri first (they create the detector and limiter engines), then Moltibändi, Diiässäri.
+- **Phase 3 — Dynamics group:** Presööri and Limitteri first (they create the detector and limiter engines), then MultiKompro, Diiässäri.
 - **Phase 4 — Tone group:** Nakkimuki first (best candidate for an early public beta), then Iikuu, Dissari, Bittikrässäri.
 - **Phase 5 — Time/modulation group:** Diilei, Riiverbi, Fläinsäri, Feisseri.
 - **Phase 6 — Mästeri:** chain, assistant, reference matching, tonal balance; reuses earlier engines.
@@ -268,7 +268,7 @@ For each effect inside phases 3–6, follow the same loop: spec → DSP + unit t
 
 ### Deferred to v1.x (do not build for v1.0)
 
-ML-based Mästeri Assistant (use analysis + target curves), sibilance classifier in Diiässäri, wave-digital-filter circuits in Dissari, spectral crushing in Bittikrässäri, spectral dynamics mode in Moltibändi, codec preview in Mästeri. Spectrum match lives in Mästeri, not Iikuu.
+ML-based Mästeri Assistant (use analysis + target curves), sibilance classifier in Diiässäri, wave-digital-filter circuits in Dissari, spectral crushing in Bittikrässäri, spectral dynamics mode in MultiKompro, codec preview in Mästeri. Spectrum match lives in Mästeri, not Iikuu.
 
 ## 9. Definition of done for v1.0
 

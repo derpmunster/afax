@@ -7,7 +7,7 @@ namespace afax
 static const std::array<EffectInfo, numEffects> effects {{
     //  id                          key              name                                category                       inspiration        bg          panel       primary     secondary   accent      text
     { EffectId::iikuu,          "iikuu",         "Iikuu",                            "Parametric EQ",               "HIFK",            { 0xff0b1430, 0xff16224a, 0xffd2122e, 0xff1d3f8f, 0xffffffff, 0xffffffff } },
-    { EffectId::moltibandi,     "moltibandi",    "Moltib\xc3\xa4ndi",                "Multiband Compressor",        "K\xc3\xa4rp\xc3\xa4t", { 0xff0d0d0d, 0xff1c1c1c, 0xffffcc00, 0xff3a3a3a, 0xffffffff, 0xfff2f2f2 } },
+    { EffectId::moltibandi,     "moltibandi",    "MultiKompro",                        "Multiband Compressor",        "K\xc3\xa4rp\xc3\xa4t", { 0xff0d0d0d, 0xff1c1c1c, 0xffffcc00, 0xff3a3a3a, 0xffffffff, 0xfff2f2f2 } },
     { EffectId::masteri,        "masteri",       "M\xc3\xa4steri",                   "Mastering Suite",             "Leijonat",        { 0xff061a40, 0xff0c2a63, 0xff1e5bd8, 0xfff5f7fb, 0xffd4af37, 0xffffffff } },
     { EffectId::presoori,       "presoori",      "Pres\xc3\xb6\xc3\xb6ri",           "Compressor",                  "\xc3\x84ss\xc3\xa4t", { 0xff120707, 0xff241010, 0xffd71920, 0xff111111, 0xfff4f4f4, 0xfff4f4f4 } },
     { EffectId::diilei,         "diilei",        "Diilei",                           "Delay",                       "TPS",             { 0xff0a0a0a, 0xff1e1e1e, 0xfff0f0f0, 0xff5a5a5a, 0xffc8b27a, 0xfff0f0f0 } },

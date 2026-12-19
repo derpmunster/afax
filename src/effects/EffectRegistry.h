@@ -14,7 +14,7 @@ namespace afax
 enum class EffectId : int
 {
     iikuu = 0,       // Parametric EQ
-    moltibandi,      // Multiband compressor
+    moltibandi,      // Multiband compressor, shown as MultiKompro
     masteri,         // Mastering suite
     presoori,        // Single-band compressor
     diilei,          // Delay
