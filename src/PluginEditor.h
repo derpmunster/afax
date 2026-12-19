@@ -19,7 +19,7 @@ public:
     void resized() override;
 
     static constexpr int baseWidth = 900;
-    static constexpr int baseHeight = 560;
+    static constexpr int baseHeight = 600;
 
 private:
     void timerCallback() override;
@@ -37,6 +37,7 @@ private:
     AfaxProcessor& processor;
     Theme theme;
     EffectId shownEffect = EffectId::iikuu;
+    bool shownBypassed = false;
 
     juce::ComboBox effectSelector;
     std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> effectAttachment;
@@ -45,6 +46,7 @@ private:
 
     Knob inKnob, mixKnob, outKnob;
     juce::Rectangle<int> headerArea, effectArea, footerArea;
+    juce::Rectangle<float> lampArea, logoArea;
 };
 
 } // namespace afax

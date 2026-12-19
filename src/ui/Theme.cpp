@@ -67,6 +67,16 @@ void Theme::drawRotarySlider (juce::Graphics& g, int x, int y, int width, int he
     g.setColour (colour (palette.panel).brighter (0.2f));
     g.drawEllipse (juce::Rectangle<float> (puckRadius * 2.0f, puckRadius * 2.0f).withCentre (centre), 1.5f);
 
+    // Knurled puck edge.
+    g.setColour (juce::Colours::white.withAlpha (0.12f));
+    for (int i = 0; i < 36; ++i)
+    {
+        const float a = (float) i / 36.0f * juce::MathConstants<float>::twoPi;
+        const float r1 = puckRadius - arcThickness * 0.6f, r2 = puckRadius - 1.0f;
+        g.drawLine (centre.x + r1 * std::sin (a), centre.y - r1 * std::cos (a),
+                    centre.x + r2 * std::sin (a), centre.y - r2 * std::cos (a), 1.0f);
+    }
+
     juce::Path pointer;
     pointer.addRoundedRectangle (-arcThickness * 0.35f, -puckRadius * 0.95f, arcThickness * 0.7f,
                                  puckRadius * 0.5f, arcThickness * 0.3f);

@@ -10,7 +10,10 @@ namespace
     {
         juce::StringArray names;
         for (const auto& info : getAllEffects())
-            names.add (juce::String::fromUTF8 (info.displayName.data(), (int) info.displayName.size()));
+        {
+            const auto full = getFullDisplayName (info.id);
+            names.add (juce::String::fromUTF8 (full.data(), (int) full.size()));
+        }
         return names;
     }
 

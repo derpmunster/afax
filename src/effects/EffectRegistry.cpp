@@ -29,4 +29,10 @@ const EffectInfo& getEffectInfo (EffectId id)
     return effects[static_cast<size_t> (id)];
 }
 
+std::string getFullDisplayName (EffectId id)
+{
+    const auto& info = getEffectInfo (id);
+    return std::string (info.displayName) + " (" + std::string (info.category) + ")";
+}
+
 } // namespace afax

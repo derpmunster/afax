@@ -48,7 +48,8 @@ target_sources(AFAX PRIVATE
     src/effects/PassThroughEffect.cpp
     src/PluginProcessor.cpp
     src/PluginEditor.cpp
-    src/ui/Theme.cpp)
+    src/ui/Theme.cpp
+    src/ui/HockeyArt.cpp)
 target_include_directories(AFAX PUBLIC src)
 target_compile_definitions(AFAX PUBLIC
     JUCE_WEB_BROWSER=0
@@ -81,3 +82,9 @@ if(AFAX_BUILD_TESTS)
     enable_testing()
     add_subdirectory(tests)
 endif()
+
+# Renders every effect's UI to PNG (visual review / docs gallery).
+add_executable(afax_screenshots tools/Screenshots.cpp)
+target_link_libraries(afax_screenshots PRIVATE AFAX)
+target_include_directories(afax_screenshots PRIVATE $<TARGET_PROPERTY:AFAX,INCLUDE_DIRECTORIES>)
+target_compile_definitions(afax_screenshots PRIVATE $<TARGET_PROPERTY:AFAX,COMPILE_DEFINITIONS>)

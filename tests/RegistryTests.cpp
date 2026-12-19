@@ -76,3 +76,15 @@ TEST_CASE ("Every palette is opaque and text contrasts with the background", "[r
         CHECK (contrast >= 7.0); // WCAG AAA for body text
     }
 }
+
+TEST_CASE ("Full display name lists the English type in parentheses", "[registry]")
+{
+    CHECK (getFullDisplayName (EffectId::iikuu) == "Iikuu (Parametric EQ)");
+    CHECK (getFullDisplayName (EffectId::limitteri) == "Limitteri (Hard Limiter)");
+    for (const auto& info : getAllEffects())
+    {
+        const auto full = getFullDisplayName (info.id);
+        CHECK (full.back() == ')');
+        CHECK (full.find (" (") != std::string::npos);
+    }
+}

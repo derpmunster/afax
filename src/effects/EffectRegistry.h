@@ -2,6 +2,7 @@
 
 #include <array>
 #include <cstdint>
+#include <string>
 #include <string_view>
 
 namespace afax
@@ -54,5 +55,9 @@ struct EffectInfo
 
 const std::array<EffectInfo, numEffects>& getAllEffects();
 const EffectInfo& getEffectInfo (EffectId id);
+
+/** "Name (Type)", e.g. "Iikuu (Parametric EQ)". UTF-8. Used everywhere the
+    user or the host sees an effect name. */
+std::string getFullDisplayName (EffectId id);
 
 } // namespace afax
