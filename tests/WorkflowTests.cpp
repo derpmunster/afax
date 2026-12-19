@@ -118,7 +118,8 @@ TEST_CASE ("Every factory preset names real parameters with in-range values", "[
 
 TEST_CASE ("The big preset lists are distinct and change the sound safely", "[workflow][presets]")
 {
-    const auto [effect, expected] = GENERATE (std::pair { EffectId::iikuu, 45 }, std::pair { EffectId::moltibandi, 40 });
+    const auto [effect, expected] = GENERATE (std::pair { EffectId::iikuu, 45 }, std::pair { EffectId::moltibandi, 40 },
+                                                std::pair { EffectId::masteri, 43 });
     JuceInit j;
     AfaxProcessor p;
     p.setPlayConfigDetails (2, 2, 48000.0, 512);
@@ -145,6 +146,7 @@ TEST_CASE ("The big preset lists are distinct and change the sound safely", "[wo
         juce::AudioBuffer<float> buf (2, 512);
         juce::MidiBuffer midi;
         double in = 0.0, out = 0.0, diff = 0.0;
+        float peak = 0.0f;
         for (int b = 0; b < 100; ++b)
         {
             for (int ch = 0; ch < 2; ++ch)
@@ -158,12 +160,16 @@ TEST_CASE ("The big preset lists are distinct and change the sound safely", "[wo
                     const double x = dry.getSample (ch, i), y = buf.getSample (ch, i);
                     in += x * x;
                     out += y * y;
+                    peak = std::max (peak, (float) std::abs (y));
                     diff += (y - x) * (y - x);
                 }
         }
         CHECK (std::isfinite (out));
         CHECK (diff > in * 1.0e-4);                                      // it does something
-        CHECK (juce::Decibels::gainToDecibels (std::sqrt (out / in)) < 6.0); // and is never a volume jump
+        if (effect == EffectId::masteri) // mastering is meant to be loud, but must stay under its ceiling
+            CHECK (juce::Decibels::gainToDecibels (peak) <= plain (p, "masteri.ceiling") + 0.1f);
+        else
+            CHECK (juce::Decibels::gainToDecibels (std::sqrt (out / in)) < 6.0); // and is never a volume jump
     }
     CHECK (names.size() >= expected);
 }
