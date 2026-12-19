@@ -33,6 +33,6 @@ Screenshots of every theme: `docs/gallery/` (regenerate with `xvfb-run build/afa
 | Nakkimuki | KalPa | Yellow, black; warm, greasy | Grill-smoke animation on the Fat knob | ☐ |
 | Limitteri | SaiPa | Yellow, black; brick wall | Goaltender "wall" ceiling line | ☐ |
 | Diiässäri | Vaasan Sport | Red, white; coastal, surgical | Clean spectral sibilance highlight | ☐ |
-| Kuoro | Jukurit | Blue, yellow; lakeside summer night | Rows of singers, one per voice | ☐ |
+| Monistaja | Jukurit | Blue, yellow; lakeside summer night | Rows of singers, one per voice | ☐ |
 
 All text/background pairs must meet WCAG AAA contrast (enforced by `RegistryTests`).

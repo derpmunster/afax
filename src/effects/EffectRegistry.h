@@ -26,7 +26,7 @@ enum class EffectId : int
     nakkimuki,    // Fattener
     limitteri,       // Hard limiter
     diiassari,       // De-esser
-    chorus,          // Chorus, shown as Kuoro
+    chorus,          // Chorus, shown as Monistaja
     count
 };
 

@@ -58,7 +58,7 @@ All effect names have a **Finglish** flair: English words spelled the way a Finn
 | 11 | "Sausage Fattener"-style saturator | **Nakkimuki** | KalPa (Kuopio) | Yellow and black; warm, greasy, kalakukko-and-grill-smoke vibe |
 | 12 | Hard limiter for mastering | **Limitteri** | SaiPa (Lappeenranta) | Yellow and black; a solid "brick wall" / goaltender aesthetic |
 | 13 | De-esser | **Diiässäri** | Vaasan Sport (Vaasa) | Red and white; clean, coastal, surgical |
-| 14 | Chorus | **Kuoro** | Jukurit (Mikkeli) | Blue and yellow; lakeside summer night, a choir on stage |
+| 14 | Chorus | **Monistaja** | Jukurit (Mikkeli) | Blue and yellow; lakeside summer night, a choir on stage |
 
 **Trademark rule:** draw on each club's **colour palette, city and mood only**. Do **not** use any club's logo, crest, wordmark, mascot artwork or official name inside the product UI. All graphics must be original. Before finalising each theme, verify the club's real colours from its official site and record them in `docs/themes.md`. Put a disclaimer in the About box: "Visual themes are inspired by Finnish hockey culture. ÄfÄX is not affiliated with or endorsed by any club, Liiga or the Finnish Ice Hockey Association."
 

@@ -13,13 +13,13 @@ static const std::array<EffectInfo, numEffects> effects {{
     { EffectId::diilei,         "diilei",        "Kaikuu",                           "Delay",                       "TPS",             { 0xff0a0a0a, 0xff1e1e1e, 0xfff0f0f0, 0xff5a5a5a, 0xffc8b27a, 0xfff0f0f0 } },
     { EffectId::riiverbi,       "riiverbi",      "Kaivo",                            "Reverb",                      "Lukko",           { 0xff07182e, 0xff0f2b4f, 0xff2a6fdb, 0xffe8eef7, 0xffc9302c, 0xffffffff } },
     { EffectId::flainsari,      "flainsari",     "V\xc3\xa4p\xc3\xa4tt\xc3\xa4j\xc3\xa4", "Retro Flanger",               "Jokerit (90s)",   { 0xff120a18, 0xff22142e, 0xffe0262f, 0xff7a3fb0, 0xff00e5ff, 0xfff7f0ff } },
-    { EffectId::feisseri,       "feisseri",      "Feisseri",                         "Phaser",                      "Pelicans",        { 0xff081a2b, 0xff0f2d47, 0xff3fa9f5, 0xff1b4f8a, 0xffffffff, 0xffeef7ff } },
+    { EffectId::feisseri,       "feisseri",      "Piu-Pau",                          "Phaser",                      "Pelicans",        { 0xff081a2b, 0xff0f2d47, 0xff3fa9f5, 0xff1b4f8a, 0xffffffff, 0xffeef7ff } },
     { EffectId::dissari,        "dissari",       "Dissari",                          "Distortion",                  "JYP",             { 0xff100606, 0xff1f0c0c, 0xffe2231a, 0xff0d0d0d, 0xffff8a00, 0xfff7eeee } },
     { EffectId::bittikrassari,  "bittikrassari", "Bittikr\xc3\xa4ss\xc3\xa4ri",      "Bitcrusher",                  "KooKoo",          { 0xff101010, 0xff1e1e1e, 0xffff6a13, 0xff2b2b2b, 0xff7cff4f, 0xfff5f5f5 } },
     { EffectId::nakkimuki,   "nakkimuki",  "Nakkimuki",                     "Fattener",                    "KalPa",           { 0xff15110a, 0xff2a2114, 0xffffc20e, 0xff111111, 0xffd9622b, 0xfffff6e0 } },
     { EffectId::limitteri,      "limitteri",     "Limitteri",                        "Hard Limiter",                "SaiPa",           { 0xff0e0e0e, 0xff1d1d1d, 0xfff7d117, 0xff2c2c2c, 0xffffffff, 0xfff5f5f5 } },
     { EffectId::diiassari,      "diiassari",     "Dii\xc3\xa4ss\xc3\xa4ri",          "De-Esser",                    "Vaasan Sport",    { 0xff1a0b0d, 0xff2c1418, 0xffd2232a, 0xfff4f4f4, 0xff8fb8de, 0xffffffff } },
-    { EffectId::chorus,         "chorus",        "Kuoro",                            "Chorus",                      "Jukurit",         { 0xff071226, 0xff0e2144, 0xffffd200, 0xff1f4fa3, 0xff6cc0ff, 0xffffffff } },
+    { EffectId::chorus,         "chorus",        "Monistaja",                        "Chorus",                      "Jukurit",         { 0xff071226, 0xff0e2144, 0xffffd200, 0xff1f4fa3, 0xff6cc0ff, 0xffffffff } },
 }};
 // clang-format on
 

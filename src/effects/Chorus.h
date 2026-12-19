@@ -6,12 +6,21 @@
 namespace afax
 {
 
-/** Kuoro — chorus with up to eight voices.
+/** Monistaja — chorus with up to eight voices, plus models of classic hardware.
 
     Depth is the detune in cents, not the sweep in milliseconds: the sweep is worked out
     from the rate, so a faster Rate moves faster without also going further out of tune.
     Voices sit at golden-ratio phases, which stay evenly spread for any voice count, so
-    voices can fade in and out without the others jumping. */
+    voices can fade in and out without the others jumping.
+
+    The models (appended to Style, so older saved styles keep their meaning):
+    - Poly 60 I, II and I+II: the bucket-brigade chorus of an early-80s six-voice poly.
+      One delay per side, the right side swept by the inverted triangle; rate and sweep
+      are fixed like the original's buttons (I 0.513 Hz, II 0.863 Hz, both 9.75 Hz shallow),
+      so Rate, Depth and Voices are not used.
+    - Poly 8: a lush two-voice ensemble with a slow sweep plus a fast shimmer, in the spirit
+      of the big eight-voice polys of the era. Rate and Depth work as usual.
+    - Blue Pedal: a single-voice bucket-brigade guitar pedal, mono, dark and warm. */
 class Chorus final : public EffectBase
 {
 public:
@@ -19,7 +28,7 @@ public:
 
     static constexpr int maxVoices = 8;
     static constexpr float maxCents = 50.0f;
-    enum Style { modern, ensemble, dimension, tape };
+    enum Style { modern, ensemble, dimension, tape, poly60I, poly60II, poly60Both, poly8, bluePedal };
     enum P { rate, depth, voices, width, level, style,
              delay, feedback, tone, lowCut, drift, warmth, sync, note, killDry, numParams };
 
@@ -30,7 +39,8 @@ public:
         addChoice (g, "voices", "Voices", { "1", "2", "3", "4", "5", "6", "7", "8" }, 3, true);
         addFloat (g, "width", "Width", 0.0f, 150.0f, 100.0f, Unit::percent, true);
         addFloat (g, "level", "Chorus Level", 0.0f, 100.0f, 60.0f, Unit::percent, true);
-        addChoice (g, "style", "Style", { "Modern", "Ensemble", "Dimension", "Tape" }, 0, true);
+        addChoice (g, "style", "Style", { "Modern", "Ensemble", "Dimension", "Tape",
+                                           "Poly 60 I", "Poly 60 II", "Poly 60 I+II", "Poly 8", "Blue Pedal" }, 0, true);
         addFloat (g, "delay", "Delay", 2.0f, 30.0f, 10.0f, Unit::ms, false, 10.0f);
         addFloat (g, "feedback", "Feedback", -80.0f, 80.0f, 0.0f, Unit::percent, false);
         addFloat (g, "tone", "Tone", 1000.0f, 20000.0f, 12000.0f, Unit::Hz, false, 5000.0f);
@@ -73,11 +83,13 @@ public:
         const int nch = std::min (2, b.getNumChannels());
         const int st = pi (style);
 
-        hz = pb (sync) ? (float) (c.bpm / 60.0 / noteDivisionBeats (pi (note))) : p (rate);
-        const float styleTone = st == ensemble ? 7500.0f : (st == tape ? 9500.0f : 20000.0f); // bucket-brigade and tape roll-off
+        hz = isPoly60 (st) ? poly60Rate (st)
+           : pb (sync) ? (float) (c.bpm / 60.0 / noteDivisionBeats (pi (note))) : p (rate);
+        const float styleTone = styleRollOff (st); // bucket-brigade and tape roll-off
         hp.setup (true, sr, p (lowCut), 2);
         lp.setup (false, sr, std::min (p (tone), styleTone), 2);
-        const float drive = 1.0f + 3.0f * p (warmth) / 100.0f + (st == ensemble || st == tape ? 0.4f : 0.0f);
+        const float drive = 1.0f + 3.0f * p (warmth) / 100.0f + (isBucketBrigade (st) ? 0.4f : 0.0f)
+                          + (st == bluePedal ? 0.6f : 0.0f);
         const float fbAmt = p (feedback) / 100.0f;
 
         for (int i = 0; i < n; ++i)
@@ -125,7 +137,11 @@ public:
 
     juce::String getStatusText() const override
     {
-        const int count = pi (voices) + 1;
+        const int st = pi (style);
+        if (isPoly60 (st))
+            return juce::String (st == poly60I ? "MODE I" : (st == poly60II ? "MODE II" : "MODE I+II"))
+                 + ", " + juce::String (poly60Rate (st), 2) + " HZ, FIXED LIKE THE ORIGINAL";
+        const int count = activeVoices (st);
         return juce::String (count) + (count == 1 ? " VOICE, " : " VOICES, ")
              + juce::String (juce::roundToInt (maxCents * p (depth) / 100.0f)) + " CENTS";
     }
@@ -139,6 +155,32 @@ private:
         float gain = 0.0f, gainStep = 0.0f;
         float delay[2] {}, delayStep[2] {}; // samples
     };
+
+    static bool isPoly60 (int st) noexcept { return st == poly60I || st == poly60II || st == poly60Both; }
+    static bool isBucketBrigade (int st) noexcept { return st == ensemble || st == tape || isPoly60 (st) || st == poly8; }
+    static float poly60Rate (int st) noexcept { return st == poly60I ? 0.513f : (st == poly60II ? 0.863f : 9.75f); }
+
+    static float styleRollOff (int st) noexcept
+    {
+        switch (st)
+        {
+            case ensemble:   return 7500.0f;
+            case tape:       return 9500.0f;
+            case poly60I:
+            case poly60II:
+            case poly60Both: return 8000.0f;
+            case poly8:      return 10000.0f;
+            case bluePedal:  return 6500.0f;
+            default:         return 20000.0f;
+        }
+    }
+
+    int activeVoices (int st) const noexcept
+    {
+        if (isPoly60 (st) || st == bluePedal) return 1;
+        if (st == poly8) return 2;
+        return pi (voices) + 1;
+    }
 
     static float triangle (float ph) noexcept
     {
@@ -174,7 +216,7 @@ private:
 
         const float driftMs = p (drift) / 100.0f * (st == tape ? 2.5f : 1.2f);
         const float controlRate = (float) sr / controlStep;
-        const int active = pi (voices) + 1;
+        const int active = activeVoices (st);
         float sum = 0.0f, power = 0.0f;
 
         for (int k = 0; k < maxVoices; ++k)
@@ -189,18 +231,34 @@ private:
             const float random = wander[(size_t) k].process (controlRate, (st == tape ? 0.9f : 0.3f) + 0.05f * (float) k, dsp::Lfo::Shape::random);
             for (int ch = 0; ch < 2; ++ch)
             {
-                const float ph = phase + spread + (ch == 1 ? (st == dimension ? 0.5f : 0.25f) : 0.0f);
+                const float sideOffset = st == bluePedal ? 0.0f                                  // a mono pedal
+                                       : (st == dimension || isPoly60 (st)) ? 0.5f : 0.25f;      // inverted or quadrature
+                const float ph = phase + spread + (ch == 1 ? sideOffset : 0.0f);
                 float sweep = 0.0f, reach = sineMs;
+                float centre = 0.0f;
                 switch (st)
                 {
                     case ensemble:
                         sweep = 0.75f * sineMs * std::sin (dsp::twoPi * ph)
                                 + 0.25f * shimmerMs * std::sin (dsp::twoPi * (shimmerPhase + spread + 0.33f * (float) ch));
                         break;
-                    case dimension: sweep = triMs * triangle (ph); reach = triMs; break;
+                    case poly8:
+                        sweep = 0.85f * sineMs * std::sin (dsp::twoPi * ph)
+                                + 0.15f * shimmerMs * std::sin (dsp::twoPi * (shimmerPhase + spread + 0.25f * (float) ch));
+                        break;
+                    case dimension:
+                    case bluePedal: sweep = triMs * triangle (ph); reach = triMs; break;
+                    case poly60I:
+                    case poly60II:   // the original sweeps its delay between 1.66 and 5.35 ms
+                        sweep = 1.845f * triangle (ph); reach = 1.845f; centre = 3.505f; break;
+                    case poly60Both: // both buttons: a fast, shallow wobble between 3.3 and 3.7 ms
+                        sweep = 0.2f * std::sin (dsp::twoPi * ph); reach = 0.2f; centre = 3.5f; break;
                     default:        sweep = sineMs * std::sin (dsp::twoPi * ph); break;
                 }
-                const float centre = std::max (baseMs * (1.0f + 0.07f * (float) k), reach + driftMs + 1.0f);
+                if (centre <= 0.0f)
+                    centre = std::max (baseMs * (1.0f + 0.07f * (float) k), reach + driftMs + 1.0f);
+                else
+                    centre = std::max (centre, reach + driftMs + 0.25f);
                 const float target = 0.001f * (float) sr * (centre + sweep + driftMs * random);
                 auto& s = smoothed[(size_t) k][(size_t) ch];
                 s += (snap ? 1.0f : delayGlide) * (target - s);

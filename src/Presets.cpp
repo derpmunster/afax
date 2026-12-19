@@ -1103,6 +1103,56 @@ const std::vector<FactoryPreset>& getFactoryPresets()
         { E::feisseri, "Keys: Slow Swirl", { { "stages", 3.0f }, { "rate", 0.15f }, { "depth", 80.0f }, { "feedback", 55.0f }, { "centre", 1000.0f } } },
         { E::feisseri, "Endless Rise", { { "style", 2.0f }, { "stages", 4.0f }, { "rate", 0.1f }, { "depth", 100.0f }, { "feedback", 30.0f } } },
         { E::feisseri, "Guitar: Synced Quarter", { { "sync", 1.0f }, { "note", 9.0f }, { "stages", 2.0f }, { "feedback", 50.0f } } },
+        // Piu-Pau: classics. Stages: 0-6 = 2, 4, 6, 8, 12, 16, 24. Styles: 0 Vintage, 1 Modern, 2 Endless.
+        { E::feisseri, "Classic: Small Pedal, Four Stages", { { "stages", 1.0f }, { "style", 0.0f }, { "rate", 0.5f }, { "depth", 80.0f }, { "feedback", 0.0f }, { "centre", 700.0f } } },
+        { E::feisseri, "Classic: Script Pedal, Slow", { { "stages", 1.0f }, { "style", 0.0f }, { "rate", 0.2f }, { "depth", 75.0f }, { "feedback", 25.0f }, { "centre", 900.0f } } },
+        { E::feisseri, "Classic: Bi-Phase, Wide", { { "stages", 4.0f }, { "style", 0.0f }, { "rate", 0.3f }, { "depth", 85.0f }, { "feedback", 45.0f }, { "stereo", 180.0f } } },
+        { E::feisseri, "Classic: Studio Rack Sweep", { { "stages", 2.0f }, { "style", 1.0f }, { "rate", 0.25f }, { "depth", 70.0f }, { "feedback", 35.0f }, { "centre", 1200.0f } } },
+        { E::feisseri, "Classic: Twelve-Stage Jet", { { "stages", 4.0f }, { "style", 1.0f }, { "rate", 0.12f }, { "depth", 95.0f }, { "feedback", 70.0f } } },
+        { E::feisseri, "Classic: Barber Pole, Down", { { "stages", 3.0f }, { "style", 2.0f }, { "rate", 0.08f }, { "depth", 100.0f }, { "feedback", -40.0f } } },
+        // Piu-Pau: guitar and bass
+        { E::feisseri, "Guitar: Funk Rhythm", { { "stages", 1.0f }, { "rate", 0.9f }, { "depth", 65.0f }, { "feedback", 30.0f }, { "centre", 1000.0f }, { "mix", 80.0f } } },
+        { E::feisseri, "Guitar: Clean Arpeggio Swirl", { { "stages", 2.0f }, { "rate", 0.35f }, { "depth", 70.0f }, { "feedback", 40.0f }, { "stereo", 120.0f } } },
+        { E::feisseri, "Guitar: 70s Lead", { { "stages", 1.0f }, { "rate", 0.6f }, { "depth", 85.0f }, { "feedback", 55.0f }, { "centre", 1500.0f } } },
+        { E::feisseri, "Guitar: Brown Lead, Slow Sweep", { { "stages", 1.0f }, { "rate", 0.15f }, { "depth", 90.0f }, { "feedback", 20.0f }, { "centre", 600.0f } } },
+        { E::feisseri, "Guitar: Acoustic Shimmer", { { "stages", 0.0f }, { "rate", 0.45f }, { "depth", 50.0f }, { "feedback", 15.0f }, { "centre", 2500.0f }, { "mix", 55.0f } } },
+        { E::feisseri, "Guitar: Reggae Skank, 1/8", { { "sync", 1.0f }, { "note", 6.0f }, { "stages", 1.0f }, { "depth", 75.0f }, { "feedback", 35.0f } } },
+        { E::feisseri, "Guitar: Shoegaze Wash", { { "stages", 5.0f }, { "rate", 0.1f }, { "depth", 100.0f }, { "feedback", 60.0f }, { "stereo", 150.0f } } },
+        { E::feisseri, "Guitar: Metal Riff Jet", { { "stages", 3.0f }, { "style", 1.0f }, { "rate", 0.3f }, { "depth", 80.0f }, { "feedback", 65.0f }, { "centre", 1800.0f } } },
+        { E::feisseri, "Bass: Funk Slap Phase", { { "stages", 1.0f }, { "rate", 0.7f }, { "depth", 60.0f }, { "feedback", 30.0f }, { "centre", 500.0f }, { "mix", 70.0f } } },
+        { E::feisseri, "Bass: Synth Bass, 1 Bar", { { "sync", 1.0f }, { "note", 14.0f }, { "stages", 3.0f }, { "depth", 85.0f }, { "feedback", 50.0f }, { "centre", 400.0f } } },
+        { E::feisseri, "Bass: Deep Dub", { { "stages", 2.0f }, { "rate", 0.1f }, { "depth", 90.0f }, { "feedback", 45.0f }, { "centre", 250.0f } } },
+        { E::feisseri, "Bass: Fretless Swirl", { { "stages", 1.0f }, { "rate", 0.3f }, { "depth", 55.0f }, { "feedback", 20.0f }, { "centre", 450.0f }, { "mix", 65.0f } } },
+        // Piu-Pau: keys and synths
+        { E::feisseri, "Keys: Electric Piano Classic", { { "stages", 1.0f }, { "rate", 0.4f }, { "depth", 70.0f }, { "feedback", 25.0f }, { "centre", 900.0f } } },
+        { E::feisseri, "Keys: Clavinet Funk", { { "stages", 1.0f }, { "rate", 1.2f }, { "depth", 60.0f }, { "feedback", 40.0f }, { "centre", 1400.0f } } },
+        { E::feisseri, "Keys: Organ Phase", { { "stages", 2.0f }, { "rate", 0.55f }, { "depth", 65.0f }, { "feedback", 30.0f }, { "stereo", 100.0f } } },
+        { E::feisseri, "Keys: String Machine Swirl", { { "stages", 3.0f }, { "rate", 0.18f }, { "depth", 85.0f }, { "feedback", 50.0f }, { "centre", 1100.0f } } },
+        { E::feisseri, "Keys: Wurly, Slow", { { "stages", 1.0f }, { "rate", 0.22f }, { "depth", 60.0f }, { "feedback", 10.0f }, { "centre", 750.0f } } },
+        { E::feisseri, "Synth: Pad Breath", { { "stages", 4.0f }, { "rate", 0.06f }, { "depth", 100.0f }, { "feedback", 55.0f }, { "stereo", 160.0f } } },
+        { E::feisseri, "Synth: Lead Motion", { { "stages", 2.0f }, { "style", 1.0f }, { "rate", 1.5f }, { "depth", 50.0f }, { "feedback", 45.0f }, { "centre", 2000.0f } } },
+        { E::feisseri, "Synth: Pluck, Synced 1/16", { { "sync", 1.0f }, { "note", 3.0f }, { "stages", 2.0f }, { "depth", 60.0f }, { "feedback", 40.0f } } },
+        { E::feisseri, "Synth: Supersaw Sweep, 2 Bars", { { "sync", 1.0f }, { "note", 15.0f }, { "stages", 5.0f }, { "depth", 90.0f }, { "feedback", 55.0f }, { "stereo", 140.0f } } },
+        { E::feisseri, "Synth: Arp Swirl, 1/8", { { "sync", 1.0f }, { "note", 6.0f }, { "stages", 3.0f }, { "style", 1.0f }, { "depth", 70.0f }, { "feedback", 50.0f } } },
+        // Piu-Pau: drums and vocals
+        { E::feisseri, "Drums: Hi-Hat Swish, 1/4", { { "sync", 1.0f }, { "note", 9.0f }, { "stages", 3.0f }, { "depth", 80.0f }, { "feedback", 60.0f }, { "centre", 3500.0f } } },
+        { E::feisseri, "Drums: Break Phaser", { { "stages", 2.0f }, { "rate", 0.25f }, { "depth", 75.0f }, { "feedback", 45.0f }, { "centre", 1200.0f }, { "mix", 75.0f } } },
+        { E::feisseri, "Drums: Overhead Wash", { { "stages", 4.0f }, { "rate", 0.08f }, { "depth", 85.0f }, { "feedback", 40.0f }, { "centre", 2500.0f }, { "mix", 60.0f } } },
+        { E::feisseri, "Drums: Snare Jet", { { "stages", 4.0f }, { "style", 1.0f }, { "rate", 0.5f }, { "depth", 90.0f }, { "feedback", 70.0f }, { "centre", 1600.0f } } },
+        { E::feisseri, "Vocal: Psychedelic Verse", { { "stages", 2.0f }, { "rate", 0.3f }, { "depth", 70.0f }, { "feedback", 35.0f }, { "centre", 1300.0f }, { "mix", 70.0f } } },
+        { E::feisseri, "Vocal: Robot Swirl", { { "stages", 5.0f }, { "style", 1.0f }, { "rate", 2.5f }, { "depth", 40.0f }, { "feedback", 65.0f }, { "centre", 1000.0f } } },
+        { E::feisseri, "Vocal: Backing Movement", { { "stages", 1.0f }, { "rate", 0.2f }, { "depth", 55.0f }, { "feedback", 20.0f }, { "stereo", 130.0f }, { "mix", 50.0f } } },
+        // Piu-Pau: genres
+        { E::feisseri, "Trance: Pad Sweep, 4 Bars", { { "sync", 1.0f }, { "note", 16.0f }, { "stages", 5.0f }, { "depth", 100.0f }, { "feedback", 60.0f }, { "stereo", 150.0f } } },
+        { E::feisseri, "Trance: Acid Line Phase", { { "sync", 1.0f }, { "note", 12.0f }, { "stages", 3.0f }, { "style", 1.0f }, { "depth", 75.0f }, { "feedback", 65.0f }, { "centre", 900.0f } } },
+        { E::feisseri, "House: French Filter Phase", { { "stages", 4.0f }, { "rate", 0.15f }, { "depth", 90.0f }, { "feedback", 55.0f }, { "centre", 700.0f } } },
+        { E::feisseri, "Techno: Hypnotic 16 Stages", { { "stages", 5.0f }, { "style", 1.0f }, { "rate", 0.05f }, { "depth", 95.0f }, { "feedback", 50.0f } } },
+        { E::feisseri, "Drum and Bass: Reese Motion", { { "stages", 3.0f }, { "rate", 0.35f }, { "depth", 70.0f }, { "feedback", 45.0f }, { "centre", 350.0f } } },
+        { E::feisseri, "Dubstep: Growl Movement", { { "sync", 1.0f }, { "note", 3.0f }, { "stages", 4.0f }, { "style", 1.0f }, { "depth", 85.0f }, { "feedback", 70.0f }, { "centre", 600.0f } } },
+        { E::feisseri, "Funk: Disco Strings", { { "stages", 2.0f }, { "rate", 0.28f }, { "depth", 75.0f }, { "feedback", 35.0f }, { "centre", 1700.0f } } },
+        { E::feisseri, "Psychedelic: 60s Studio Sweep", { { "stages", 6.0f }, { "rate", 0.07f }, { "depth", 100.0f }, { "feedback", 30.0f }, { "stereo", 180.0f } } },
+        { E::feisseri, "Reggae: Dub Skank", { { "sync", 1.0f }, { "note", 9.0f }, { "stages", 1.0f }, { "depth", 85.0f }, { "feedback", 45.0f }, { "centre", 1100.0f } } },
+        { E::feisseri, "Lo-Fi: Wobbly Keys", { { "stages", 0.0f }, { "rate", 0.9f }, { "depth", 45.0f }, { "feedback", 10.0f }, { "centre", 1500.0f }, { "mix", 60.0f } } },
 
         // Dissari (Distortion). Characters: 0 Warm Tube, 1 Tape, 2 Crunch, 3 Fuzz, 4 Rectify, 5 Fold.
         { E::dissari, "Vocal: Warm Tube Edge", { { "character", 0.0f }, { "drive", 8.0f }, { "tone", 10.0f }, { "mix", 60.0f } } },
@@ -1136,9 +1186,9 @@ const std::vector<FactoryPreset>& getFactoryPresets()
         { E::diiassari, "Cymbal Tamer", { { "freq", 9000.0f }, { "threshold", -20.0f }, { "range", 6.0f }, { "tracking", 0.0f }, { "detection", 1.0f } } },
         { E::diiassari, "Gentle Wideband", { { "mode", 1.0f }, { "freq", 6500.0f }, { "threshold", -12.0f }, { "range", 4.0f } } },
 
-        // Kuoro (Chorus).
-        // Styles: 0 Modern, 1 Ensemble, 2 Dimension, 3 Tape. Voices: 0-7 = 1-8 voices. Depth 100 % = 50 cents of detune.
-        // Kuoro: classics
+        // Monistaja (Chorus).
+        // Styles: 0 Modern, 1 Ensemble, 2 Dimension, 3 Tape, 4-6 Poly 60 I/II/I+II, 7 Poly 8, 8 Blue Pedal. Voices: 0-7 = 1-8 voices. Depth 100 % = 50 cents of detune.
+        // Monistaja: classics
         { E::chorus, "Classic: 80s Rack",
           { { "style", 0.0f }, { "rate", 0.7f }, { "depth", 40.0f }, { "voices", 1.0f }, { "level", 70.0f },
             { "delay", 12.0f } } },
@@ -1154,7 +1204,7 @@ const std::vector<FactoryPreset>& getFactoryPresets()
         { E::chorus, "Classic: Pedal in Mono",
           { { "style", 1.0f }, { "rate", 0.9f }, { "depth", 45.0f }, { "voices", 0.0f }, { "level", 80.0f },
             { "delay", 7.0f }, { "width", 0.0f }, { "warmth", 30.0f } } },
-        // Kuoro: vocals
+        // Monistaja: vocals
         { E::chorus, "Vocal: Invisible Thickener",
           { { "style", 2.0f }, { "rate", 0.3f }, { "depth", 12.0f }, { "voices", 1.0f }, { "level", 35.0f },
             { "delay", 14.0f }, { "lowcut", 250.0f } } },
@@ -1176,7 +1226,7 @@ const std::vector<FactoryPreset>& getFactoryPresets()
         { E::chorus, "Vocal: Dreamy Falsetto",
           { { "style", 1.0f }, { "rate", 0.45f }, { "depth", 35.0f }, { "voices", 3.0f }, { "level", 65.0f },
             { "delay", 12.0f }, { "lowcut", 400.0f }, { "tone", 14000.0f } } },
-        // Kuoro: guitars and bass
+        // Monistaja: guitars and bass
         { E::chorus, "Guitar: Clean 80s Arpeggio",
           { { "style", 0.0f }, { "rate", 0.8f }, { "depth", 45.0f }, { "voices", 1.0f }, { "level", 80.0f },
             { "delay", 11.0f }, { "lowcut", 150.0f } } },
@@ -1204,7 +1254,7 @@ const std::vector<FactoryPreset>& getFactoryPresets()
         { E::chorus, "Bass: Post-Punk Melody",
           { { "style", 1.0f }, { "rate", 0.9f }, { "depth", 50.0f }, { "voices", 1.0f }, { "level", 75.0f },
             { "delay", 7.0f }, { "lowcut", 150.0f }, { "warmth", 25.0f } } },
-        // Kuoro: keys and strings
+        // Monistaja: keys and strings
         { E::chorus, "Keys: Electric Piano Classic",
           { { "style", 2.0f }, { "rate", 0.8f }, { "depth", 35.0f }, { "voices", 1.0f }, { "level", 70.0f },
             { "delay", 7.0f }, { "warmth", 25.0f } } },
@@ -1226,7 +1276,7 @@ const std::vector<FactoryPreset>& getFactoryPresets()
         { E::chorus, "Brass: Bigger Section",
           { { "style", 0.0f }, { "rate", 0.5f }, { "depth", 20.0f }, { "voices", 3.0f }, { "level", 60.0f },
             { "delay", 16.0f }, { "drift", 50.0f } } },
-        // Kuoro: synths and drums
+        // Monistaja: synths and drums
         { E::chorus, "Synth: Poly Pad, Button One",
           { { "style", 1.0f }, { "rate", 0.5f }, { "depth", 30.0f }, { "voices", 1.0f }, { "level", 100.0f },
             { "delay", 4.0f }, { "warmth", 15.0f } } },
@@ -1251,7 +1301,7 @@ const std::vector<FactoryPreset>& getFactoryPresets()
         { E::chorus, "Drums: Clap Crowd",
           { { "style", 0.0f }, { "rate", 0.4f }, { "depth", 20.0f }, { "voices", 7.0f }, { "level", 80.0f },
             { "delay", 22.0f }, { "drift", 100.0f }, { "width", 150.0f }, { "lowcut", 300.0f } } },
-        // Kuoro: electronic genres
+        // Monistaja: electronic genres
         { E::chorus, "Electronic: Trance Supersaw",
           { { "style", 0.0f }, { "rate", 0.4f }, { "depth", 40.0f }, { "voices", 7.0f }, { "level", 75.0f },
             { "delay", 9.0f }, { "width", 150.0f }, { "lowcut", 300.0f }, { "tone", 16000.0f } } },
@@ -1276,7 +1326,7 @@ const std::vector<FactoryPreset>& getFactoryPresets()
         { E::chorus, "Electronic: Ambient Cloud",
           { { "style", 3.0f }, { "rate", 0.1f }, { "depth", 50.0f }, { "voices", 7.0f }, { "level", 100.0f },
             { "delay", 28.0f }, { "drift", 90.0f }, { "width", 150.0f }, { "feedback", 35.0f } } },
-        // Kuoro: other genres
+        // Monistaja: other genres
         { E::chorus, "Pop: 80s Ballad Sheen",
           { { "style", 2.0f }, { "rate", 0.5f }, { "depth", 28.0f }, { "voices", 3.0f }, { "level", 65.0f },
             { "delay", 12.0f }, { "tone", 16000.0f } } },
@@ -1298,7 +1348,7 @@ const std::vector<FactoryPreset>& getFactoryPresets()
         { E::chorus, "Indie: Wobbly Jangle",
           { { "style", 3.0f }, { "rate", 0.9f }, { "depth", 60.0f }, { "voices", 1.0f }, { "level", 80.0f },
             { "delay", 9.0f }, { "drift", 50.0f } } },
-        // Kuoro: effects
+        // Monistaja: effects
         { E::chorus, "FX: Vibrato Only",
           { { "killdry", 1.0f }, { "style", 0.0f }, { "rate", 5.0f }, { "depth", 60.0f }, { "voices", 0.0f },
             { "level", 100.0f }, { "delay", 5.0f }, { "width", 0.0f } } },
@@ -1311,6 +1361,32 @@ const std::vector<FactoryPreset>& getFactoryPresets()
         { E::chorus, "Send: Chorus Only",
           { { "killdry", 1.0f }, { "style", 0.0f }, { "rate", 0.6f }, { "depth", 35.0f }, { "voices", 3.0f },
             { "level", 100.0f }, { "delay", 12.0f }, { "lowcut", 200.0f } } },
+        // Monistaja: models of classic hardware. Styles 4-6 Poly 60 I, II, I+II (fixed rate and sweep), 7 Poly 8, 8 Blue Pedal.
+        { E::chorus, "Poly 60: Mode I", { { "style", 4.0f }, { "level", 100.0f } } },
+        { E::chorus, "Poly 60: Mode II", { { "style", 5.0f }, { "level", 100.0f } } },
+        { E::chorus, "Poly 60: Mode I+II", { { "style", 6.0f }, { "level", 100.0f } } },
+        { E::chorus, "Poly 60: Mode I Strings", { { "style", 4.0f }, { "level", 100.0f }, { "warmth", 30.0f }, { "tone", 7000.0f } } },
+        { E::chorus, "Poly 60: Mode II Bass Lead", { { "style", 5.0f }, { "level", 90.0f }, { "lowcut", 200.0f } } },
+        { E::chorus, "Poly 60: Mode I+II Organ Shimmer", { { "style", 6.0f }, { "level", 80.0f }, { "warmth", 15.0f } } },
+        { E::chorus, "Poly 60: Mode II Brass Stab", { { "style", 5.0f }, { "level", 85.0f }, { "width", 120.0f } } },
+        { E::chorus, "Poly 8: Lush Pad", { { "style", 7.0f }, { "rate", 0.4f }, { "depth", 40.0f }, { "level", 90.0f }, { "width", 130.0f }, { "delay", 8.0f } } },
+        { E::chorus, "Poly 8: Brass Section", { { "style", 7.0f }, { "rate", 0.6f }, { "depth", 30.0f }, { "level", 75.0f } } },
+        { E::chorus, "Poly 8: Strings, Wide", { { "style", 7.0f }, { "rate", 0.3f }, { "depth", 50.0f }, { "level", 95.0f }, { "width", 140.0f }, { "warmth", 20.0f } } },
+        { E::chorus, "Poly 8: Soft Keys", { { "style", 7.0f }, { "rate", 0.5f }, { "depth", 25.0f }, { "level", 60.0f } } },
+        { E::chorus, "Blue Pedal: Clean Guitar", { { "style", 8.0f }, { "rate", 0.8f }, { "depth", 45.0f }, { "level", 100.0f }, { "lowcut", 100.0f } } },
+        { E::chorus, "Blue Pedal: Slow and Deep", { { "style", 8.0f }, { "rate", 0.3f }, { "depth", 70.0f }, { "level", 100.0f } } },
+        { E::chorus, "Blue Pedal: Fretless Bass", { { "style", 8.0f }, { "rate", 0.5f }, { "depth", 35.0f }, { "level", 80.0f }, { "lowcut", 250.0f } } },
+        { E::chorus, "Blue Pedal: Grunge Clean", { { "style", 8.0f }, { "rate", 1.2f }, { "depth", 55.0f }, { "level", 100.0f }, { "warmth", 40.0f } } },
+        { E::chorus, "Blue Pedal: Fast Warble", { { "style", 8.0f }, { "rate", 4.0f }, { "depth", 30.0f }, { "level", 100.0f } } },
+        // Monistaja: more instruments and genres
+        { E::chorus, "Vocal: Ballad Air", { { "style", 0.0f }, { "rate", 0.35f }, { "depth", 20.0f }, { "voices", 1.0f }, { "level", 45.0f }, { "width", 120.0f }, { "tone", 14000.0f }, { "lowcut", 250.0f } } },
+        { E::chorus, "Vocal: Choir Pad", { { "style", 1.0f }, { "rate", 0.4f }, { "depth", 40.0f }, { "voices", 4.0f }, { "level", 80.0f }, { "width", 130.0f } } },
+        { E::chorus, "Guitar: Funk Rhythm", { { "style", 0.0f }, { "rate", 1.1f }, { "depth", 30.0f }, { "voices", 0.0f }, { "level", 60.0f }, { "width", 110.0f } } },
+        { E::chorus, "Keys: Clavinet Swirl", { { "style", 0.0f }, { "rate", 1.6f }, { "depth", 35.0f }, { "voices", 1.0f }, { "level", 65.0f } } },
+        { E::chorus, "Synth: Poly 60 Arp", { { "style", 5.0f }, { "level", 90.0f }, { "feedback", 15.0f } } },
+        { E::chorus, "Electronic: French House Chords", { { "style", 4.0f }, { "level", 100.0f }, { "tone", 6000.0f } } },
+        { E::chorus, "Electronic: Synthwave Poly 8 Pad", { { "style", 7.0f }, { "rate", 0.35f }, { "depth", 45.0f }, { "level", 100.0f }, { "width", 140.0f }, { "warmth", 25.0f } } },
+        { E::chorus, "Lo-Fi: Cassette Keys", { { "style", 3.0f }, { "rate", 0.9f }, { "depth", 45.0f }, { "voices", 0.0f }, { "level", 70.0f }, { "drift", 60.0f }, { "warmth", 40.0f } } },
     };
     return presets;
 }

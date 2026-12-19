@@ -121,7 +121,8 @@ TEST_CASE ("The big preset lists are distinct and change the sound safely", "[wo
     const auto [effect, expected] = GENERATE (std::pair { EffectId::iikuu, 45 }, std::pair { EffectId::moltibandi, 40 },
                                                 std::pair { EffectId::masteri, 43 }, std::pair { EffectId::presoori, 50 },
                                                 std::pair { EffectId::diilei, 51 }, std::pair { EffectId::riiverbi, 59 },
-                                                std::pair { EffectId::flainsari, 59 }, std::pair { EffectId::chorus, 55 });
+                                                std::pair { EffectId::flainsari, 59 }, std::pair { EffectId::chorus, 79 },
+                                                std::pair { EffectId::feisseri, 49 });
     JuceInit j;
     AfaxProcessor p;
     p.setPlayConfigDetails (2, 2, 48000.0, 512);

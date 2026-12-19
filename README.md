@@ -17,7 +17,7 @@ One plugin, fourteen effects. Pick an effect from the selector and the sound eng
 | Nakkimuki | Fattener | KalPa |
 | Limitteri | Hard limiter | SaiPa |
 | Diiässäri | De-esser | Vaasan Sport |
-| Kuoro | Chorus | Jukurit |
+| Monistaja | Chorus | Jukurit |
 
 Formats: **VST3** (Windows, macOS), a **native FL Studio plugin** (Windows), plus CLAP, AU (macOS) and Standalone.
 

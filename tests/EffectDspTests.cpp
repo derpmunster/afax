@@ -419,3 +419,49 @@ TEST_CASE ("Chorus level at zero is the dry sound, and Width at zero keeps it mo
     run ([&] (float x, float l, float) { most = std::max (most, std::abs (l - x)); });
     CHECK (most < 1.0e-4f);
 }
+
+TEST_CASE ("Chorus Poly 60 modes ignore Rate, Depth and Voices, and sweep the sides in opposite directions", "[dsp][chorus]")
+{
+    auto render = [] (float styleIndex, float rate, float depth, float voices)
+    {
+        JuceInit j;
+        AfaxProcessor p;
+        configure (p);
+        selectAndSettle (p, EffectId::chorus);
+        setParam (p, "chorus.style", styleIndex);
+        setParam (p, "chorus.rate", rate);
+        setParam (p, "chorus.depth", depth);
+        setParam (p, "chorus.voices", voices);
+        setParam (p, "chorus.level", 100.0f);
+        juce::AudioBuffer<float> buf (2, block);
+        juce::MidiBuffer midi;
+        std::vector<float> left, right;
+        for (int k = 0; k < 200; ++k)
+        {
+            sine (buf, k * block, 440.0f, 0.25f);
+            p.processBlock (buf, midi);
+            for (int i = 0; i < block; ++i)
+            {
+                left.push_back (buf.getSample (0, i));
+                right.push_back (buf.getSample (1, i));
+            }
+        }
+        return std::pair { left, right };
+    };
+
+    for (const float mode : { 4.0f, 5.0f, 6.0f })
+    {
+        INFO ("style " << mode);
+        const auto a = render (mode, 0.1f, 10.0f, 0.0f);
+        const auto b = render (mode, 6.0f, 90.0f, 7.0f);
+        float differs = 0.0f, stereo = 0.0f;
+        for (size_t i = 0; i < a.first.size(); ++i)
+        {
+            differs = std::max (differs, std::abs (a.first[i] - b.first[i]));
+            stereo = std::max (stereo, std::abs (a.first[i] - a.second[i]));
+            REQUIRE (std::isfinite (a.first[i]));
+        }
+        CHECK (differs < 1.0e-5f); // fixed like the original's buttons
+        CHECK (stereo > 0.01f);    // the inverted sweep makes a mono input stereo
+    }
+}
