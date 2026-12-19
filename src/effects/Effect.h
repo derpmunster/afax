@@ -12,6 +12,17 @@ struct ProcessContext
 {
     juce::AudioBuffer<float>& main;                // in-place: input in, output out
     const juce::AudioBuffer<float>* sidechain;     // nullptr when the host has no key input connected
+    double bpm = 120.0;                            // host tempo (120 when unknown)
+};
+
+/** A control shown in the editor. Simple controls appear by default; the rest
+    appear when the user opens Advanced. */
+struct ParamSpec
+{
+    juce::String id;
+    juce::String label;
+    bool simple = false;
+    juce::String group; // Advanced view shows each group as its own row
 };
 
 /** Interface every ÄfÄX effect implements.
@@ -46,6 +57,28 @@ public:
     virtual void release() {}
     virtual void reset() = 0;
     virtual void process (const ProcessContext& context) = 0;
+
+    /** Controls for the editor, in display order. */
+    virtual const std::vector<ParamSpec>& getUiParams() const
+    {
+        static const std::vector<ParamSpec> none;
+        return none;
+    }
+
+    /** Current gain reduction in dB (positive number), for dynamics effects. Any thread. */
+    virtual bool hasGainReductionMeter() const { return false; }
+    virtual float getGainReductionDb() const { return 0.0f; }
+
+    /** Short live readout for the jumbotron (e.g. "-9.8 LUFS"). Message thread. */
+    virtual juce::String getStatusText() const { return {}; }
+
+    /** Frequency response in dB for a curve display (message thread; reads parameters only). */
+    virtual bool hasResponseCurve() const { return false; }
+    virtual float getResponseDb (float /*freqHz*/) const { return 0.0f; }
+
+    /** Called ~20 times a second on the message thread while this effect is active.
+        Effects may set their own parameters here (e.g. an assistant applying results). */
+    virtual void messageThreadTick (juce::AudioProcessorValueTreeState&) {}
 
     virtual bool usesSidechain() const { return false; }
     virtual int getLatencySamples() const { return 0; }

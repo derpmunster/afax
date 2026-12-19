@@ -26,6 +26,13 @@ void drawGoalLamp (juce::Graphics&, juce::Rectangle<float> area, bool lit, float
 /** Dasher boards strip with glass edge, team stripes and kick plate. */
 void drawBoards (juce::Graphics&, juce::Rectangle<float> area, const Palette&, float scale);
 
+/** Control surface: dark ice with faint rink markings, so the controls stay the focus. */
+void drawIceSurface (juce::Graphics&, juce::Rectangle<float> area, const Palette&, float scale, int jerseyNumber);
+
+/** Small LED scoreboard readout (label on top, digits below). */
+void drawLedReadout (juce::Graphics&, juce::Rectangle<float> area, const juce::String& label,
+                     const juce::String& value, float scale);
+
 /** Jersey-style shoulder stripes across a band. */
 void drawJerseyStripes (juce::Graphics&, juce::Rectangle<float> area, const Palette&, float scale);
 

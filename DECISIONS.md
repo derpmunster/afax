@@ -18,5 +18,8 @@ Mix 0 % passes the untouched dry signal through Output, so Output always sets th
 ## D6: clap-juce-extensions pinned to a main-branch commit
 Release 0.26.0 is incompatible with JUCE 8.0.15. Move to the next tagged release once one exists.
 
+## D8: Controls first, hockey as flair (Eetu, 2026-12-19)
+The rink no longer fills the window. Controls sit on a dark ice surface with faint markings; hockey shows in the scoreboard (status readout), LED-style selector, goal lamp, jersey nameplates on every control, faceoff-dot toggle buttons, the GR scoreboard and the boards along the bottom. The UI is laid out at 900x600 and scaled as one component, so it stays proportional and sharp at 75–200 %.
+
 ## D7: Sidechain is an optional stereo aux input
 Disabled by default (as hosts expect); mono or stereo accepted. Effects receive it via ProcessContext::sidechain (nullptr when not connected).

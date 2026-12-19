@@ -1,0 +1,141 @@
+#pragma once
+
+#include "Effect.h"
+#include <atomic>
+
+namespace afax
+{
+
+/** Common plumbing for real effects: parameter registration with stable IDs
+    ("<key>.<name>"), raw parameter access by index, and the UI control list.
+
+    Usage: declare an enum of parameter indices, then register parameters in
+    exactly that order in addParameters(). Read them on the audio thread with p(i). */
+class EffectBase : public Effect
+{
+public:
+    using Effect::Effect;
+
+    void attach (juce::AudioProcessorValueTreeState& state) final
+    {
+        raw.clear();
+        for (const auto& paramId : ids)
+        {
+            raw.push_back (state.getRawParameterValue (paramId));
+            jassert (raw.back() != nullptr);
+        }
+        onAttach (state);
+    }
+
+    const std::vector<ParamSpec>& getUiParams() const final { return ui; }
+
+    /** Loudness for the scoreboard: "--" until there is signal to measure. */
+    static juce::String lufsText (float lufs) { return lufs > -69.0f ? juce::String (lufs, 1) : juce::String ("--"); }
+
+protected:
+    virtual void onAttach (juce::AudioProcessorValueTreeState&) {}
+
+    juce::String key() const { return juce::String (getInfo().key.data(), getInfo().key.size()); }
+    juce::String pid (const juce::String& name) const { return key() + "." + name; }
+    juce::String hostName (const juce::String& label) const
+    {
+        return juce::String::fromUTF8 (getInfo().displayName.data(), (int) getInfo().displayName.size()) + " " + label;
+    }
+
+    float p (int index) const noexcept { return raw[(size_t) index]->load (std::memory_order_relaxed); }
+    int pi (int index) const noexcept { return juce::roundToInt (p (index)); }
+    bool pb (int index) const noexcept { return p (index) > 0.5f; }
+
+    enum class Unit { none, dB, Hz, ms, percent, ratio, seconds, semitones, bits, x };
+
+    static juce::String format (float v, Unit u)
+    {
+        switch (u)
+        {
+            case Unit::dB:        return juce::String (v, std::abs (v) < 10.0f ? 1 : 0) + " dB";
+            case Unit::Hz:        return v >= 1000.0f ? juce::String (v / 1000.0f, v >= 10000.0f ? 1 : 2) + " kHz"
+                                                      : juce::String (v, v < 100.0f ? 1 : 0) + " Hz";
+            case Unit::ms:        return v >= 1000.0f ? juce::String (v / 1000.0f, 2) + " s"
+                                                      : juce::String (v, v < 10.0f ? 2 : (v < 100.0f ? 1 : 0)) + " ms";
+            case Unit::percent:   return juce::String (juce::roundToInt (v)) + " %";
+            case Unit::ratio:     return v >= 20.0f ? juce::String (juce::CharPointer_UTF8 ("\xe2\x88\x9e")) + ":1"
+                                                    : juce::String (v, v < 10.0f ? 1 : 0) + ":1";
+            case Unit::seconds:   return juce::String (v, v < 10.0f ? 2 : 1) + " s";
+            case Unit::semitones: return juce::String (v, 1) + " st";
+            case Unit::bits:      return juce::String (v, 1) + " bit";
+            case Unit::x:         return juce::String (v, 2) + "x";
+            case Unit::none:      break;
+        }
+        return juce::String (v, 2);
+    }
+
+    void addFloat (juce::AudioProcessorParameterGroup& g, const juce::String& name, const juce::String& label,
+                   float min, float max, float def, Unit unit, bool simple, float skewCentre = 0.0f)
+    {
+        juce::NormalisableRange<float> range (min, max);
+        if (skewCentre > min && skewCentre < max)
+            range.setSkewForCentre (skewCentre);
+        g.addChild (std::make_unique<juce::AudioParameterFloat> (
+            juce::ParameterID { pid (name), 1 }, hostName (label), range, def,
+            juce::AudioParameterFloatAttributes().withStringFromValueFunction (
+                [unit] (float v, int) { return format (v, unit); })));
+        registerSpec (name, label, simple);
+    }
+
+    void addChoice (juce::AudioProcessorParameterGroup& g, const juce::String& name, const juce::String& label,
+                    const juce::StringArray& choices, int def, bool simple)
+    {
+        g.addChild (std::make_unique<juce::AudioParameterChoice> (juce::ParameterID { pid (name), 1 },
+                                                                  hostName (label), choices, def));
+        registerSpec (name, label, simple);
+    }
+
+    void addBool (juce::AudioProcessorParameterGroup& g, const juce::String& name, const juce::String& label,
+                  bool def, bool simple)
+    {
+        g.addChild (std::make_unique<juce::AudioParameterBool> (juce::ParameterID { pid (name), 1 },
+                                                                hostName (label), def));
+        registerSpec (name, label, simple);
+    }
+
+    /** Group for the parameters registered next (Advanced view row label). */
+    void setGroup (const juce::String& g) { currentGroup = g; }
+
+    /** Set one of this effect's parameters from the message thread. */
+    void setParam (juce::AudioProcessorValueTreeState& state, const juce::String& name, float plainValue)
+    {
+        if (auto* param = state.getParameter (pid (name)))
+            param->setValueNotifyingHost (param->convertTo0to1 (plainValue));
+    }
+
+private:
+    void registerSpec (const juce::String& name, const juce::String& label, bool simple)
+    {
+        ids.push_back (pid (name));
+        ui.push_back ({ pid (name), label, simple, currentGroup });
+    }
+
+    juce::String currentGroup;
+
+    std::vector<juce::String> ids;
+    std::vector<ParamSpec> ui;
+    std::vector<std::atomic<float>*> raw;
+};
+
+/** Tempo-synced note lengths shared by delay and modulation effects. */
+inline const juce::StringArray& noteDivisionNames()
+{
+    static const juce::StringArray names { "1/64", "1/32", "1/16T", "1/16", "1/16D", "1/8T", "1/8", "1/8D",
+                                           "1/4T", "1/4", "1/4D", "1/2T", "1/2", "1/2D", "1/1", "2/1", "4/1" };
+    return names;
+}
+
+/** Length of a note division in beats (quarter notes). */
+inline double noteDivisionBeats (int index)
+{
+    static const double beats[] { 1.0 / 16, 1.0 / 8, 1.0 / 6, 1.0 / 4, 3.0 / 8, 1.0 / 3, 1.0 / 2, 3.0 / 4,
+                                  2.0 / 3, 1.0, 1.5, 4.0 / 3, 2.0, 3.0, 4.0, 8.0, 16.0 };
+    return beats[juce::jlimit (0, (int) std::size (beats) - 1, index)];
+}
+
+} // namespace afax

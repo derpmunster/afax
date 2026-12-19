@@ -278,6 +278,70 @@ void drawBoards (juce::Graphics& g, juce::Rectangle<float> area, const Palette& 
     g.fillRect (area.getX(), area.getBottom() - 22.0f * s, area.getWidth(), 3.0f * s);
 }
 
+void drawIceSurface (juce::Graphics& g, juce::Rectangle<float> area, const Palette& pal, float s, int number)
+{
+    const float corner = 22.0f * s;
+    juce::ColourGradient iceGrad (col (pal.panel).brighter (0.06f), area.getCentreX(), area.getY(),
+                                  col (pal.background).darker (0.25f), area.getCentreX(), area.getBottom(), false);
+    g.setGradientFill (iceGrad);
+    g.fillRoundedRectangle (area, corner);
+
+    {
+    juce::Graphics::ScopedSaveState save (g);
+    juce::Path clip;
+    clip.addRoundedRectangle (area, corner);
+    g.reduceClipRegion (clip);
+
+    // Faint markings only: the controls on top are what matter.
+    const float a = 0.10f;
+    const float w = area.getWidth(), h = area.getHeight();
+    const float cx = area.getCentreX(), cy = area.getCentreY();
+    g.setColour (rinkBlue.withAlpha (a));
+    g.fillRect (area.getX() + w * 0.25f - 3.0f * s, area.getY(), 6.0f * s, h);
+    g.fillRect (area.getX() + w * 0.75f - 3.0f * s, area.getY(), 6.0f * s, h);
+    g.setColour (rinkRed.withAlpha (a));
+    g.fillRect (cx - 3.0f * s, area.getY(), 6.0f * s, h);
+    g.fillRect (area.getX() + w * 0.04f, area.getY(), 2.0f * s, h);
+    g.fillRect (area.getRight() - w * 0.04f - 2.0f * s, area.getY(), 2.0f * s, h);
+    g.setColour (rinkBlue.withAlpha (a));
+    g.drawEllipse (juce::Rectangle<float> (h * 0.5f, h * 0.5f).withCentre ({ cx, cy }), 2.0f * s);
+    g.setColour (rinkRed.withAlpha (a * 1.4f));
+    for (float fx : { 0.12f, 0.88f })
+        for (float fy : { 0.28f, 0.72f })
+        {
+            const juce::Point<float> c { area.getX() + w * fx, area.getY() + h * fy };
+            g.drawEllipse (juce::Rectangle<float> (h * 0.36f, h * 0.36f).withCentre (c), 1.5f * s);
+            g.fillEllipse (juce::Rectangle<float> (6.0f * s, 6.0f * s).withCentre (c));
+        }
+
+    // Jersey number painted in the corner of the ice.
+    g.setColour (col (pal.primary).withAlpha (0.07f));
+    g.setFont (juce::FontOptions (120.0f * s, juce::Font::bold | juce::Font::italic));
+    g.drawText (juce::String (number).paddedLeft ('0', 2), area.withTrimmedRight (18.0f * s).withTrimmedBottom (-14.0f * s),
+                juce::Justification::bottomRight);
+
+    }
+
+    g.setColour (col (pal.primary).withAlpha (0.55f));
+    g.drawRoundedRectangle (area.reduced (0.75f * s), corner, 1.5f * s);
+}
+
+void drawLedReadout (juce::Graphics& g, juce::Rectangle<float> area, const juce::String& label,
+                     const juce::String& value, float s)
+{
+    g.setColour (juce::Colour (0xff050505));
+    g.fillRoundedRectangle (area, 3.0f * s);
+    g.setColour (juce::Colours::white.withAlpha (0.15f));
+    g.drawRoundedRectangle (area, 3.0f * s, 1.0f * s);
+    auto r = area.reduced (2.0f * s);
+    g.setColour (juce::Colours::white.withAlpha (0.7f));
+    g.setFont (juce::FontOptions (9.0f * s, juce::Font::bold));
+    g.drawText (label, r.removeFromTop (r.getHeight() * 0.4f), juce::Justification::centred);
+    g.setColour (juce::Colour (0xffffb020));
+    g.setFont (juce::FontOptions (juce::Font::getDefaultMonospacedFontName(), 13.0f * s, juce::Font::bold));
+    g.drawText (value, r, juce::Justification::centred);
+}
+
 void drawJerseyStripes (juce::Graphics& g, juce::Rectangle<float> area, const Palette& pal, float s)
 {
     const float h = 3.0f * s;

@@ -24,7 +24,9 @@ Formats: **VST3** (Windows, macOS; works in FL Studio), plus CLAP, AU (macOS) an
 
 ## Status
 
-Phase 0 (foundations). All 13 effects are selectable and themed; their DSP is pass-through until each one is built. See [PLAN.md](PLAN.md) and [PROGRESS.md](PROGRESS.md).
+All 13 effects have working DSP (first versions) and a Simple and an Advanced view. Presets, A/B snapshots and gain-matched bypass are next. See [PLAN.md](PLAN.md), [PROGRESS.md](PROGRESS.md) and [KNOWN_ISSUES.md](KNOWN_ISSUES.md).
+
+Screenshots of every effect are in [docs/gallery](docs/gallery).
 
 ## Building
 

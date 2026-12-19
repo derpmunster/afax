@@ -1,0 +1,287 @@
+#pragma once
+
+// Shared dynamics engines: compressor gain computer/smoother and lookahead limiter.
+// Used by Presööri, Moltibändi, Diiässäri, Nakkimuki, Limitteri and Mästeri.
+
+#include "DspCore.h"
+#include <atomic>
+
+namespace afax::dsp
+{
+
+//==============================================================================
+/** Stereo compressor core. Feed it detector samples, get per-channel gains back. */
+class Compressor
+{
+public:
+    enum class Character { clean, opto, fet, vca, variMu };
+
+    struct Settings
+    {
+        float threshold = -18.0f; // dB
+        float ratio = 4.0f;
+        float knee = 6.0f;        // dB
+        float attackMs = 10.0f;
+        float releaseMs = 120.0f;
+        float rmsBlend = 0.0f;    // 0 = peak, 1 = RMS
+        float link = 1.0f;        // 0 = independent, 1 = fully linked
+        bool autoRelease = false;
+        Character character = Character::clean;
+    };
+
+    void prepare (double sampleRate) noexcept
+    {
+        sr = sampleRate;
+        rmsCoeff = msToCoeff (10.0f, sr);
+        reset();
+    }
+
+    void reset() noexcept
+    {
+        rms = {};
+        fast = {};
+        slow = {};
+        grDb = 0.0f;
+    }
+
+    /** Call once per block (computes coefficients). */
+    void setSettings (const Settings& s) noexcept
+    {
+        set = s;
+        float att = s.attackMs, rel = s.releaseMs;
+        switch (s.character)
+        {
+            case Character::opto:   att = std::max (att, 5.0f); set.knee = std::max (s.knee, 8.0f); set.rmsBlend = std::max (s.rmsBlend, 0.7f); break;
+            case Character::fet:    att *= 0.3f; rel *= 0.7f; break;
+            case Character::vca:    set.rmsBlend = std::max (s.rmsBlend, 0.5f); break;
+            case Character::variMu: att = std::max (att * 2.0f, 15.0f); rel *= 1.5f; set.knee = std::max (s.knee, 12.0f); break;
+            case Character::clean:  break;
+        }
+        attC = msToCoeff (std::max (att, 0.02f), sr);
+        relC = msToCoeff (std::max (rel, 1.0f), sr);
+        slowAttC = msToCoeff (std::max (att, 0.02f) * 6.0f, sr);
+        slowRelC = msToCoeff (std::max (rel, 1.0f) * 4.0f, sr);
+        fastRelC = msToCoeff (std::max (rel, 1.0f) * 0.35f, sr);
+    }
+
+    /** d0/d1: detector samples. g0/g1: resulting linear gains. */
+    void process (float d0, float d1, float& g0, float& g1, int numChannels) noexcept
+    {
+        float level[2];
+        const float in[2] { d0, d1 };
+        for (int ch = 0; ch < numChannels; ++ch)
+        {
+            rms[(size_t) ch] = in[ch] * in[ch] + rmsCoeff * (rms[(size_t) ch] - in[ch] * in[ch]);
+            level[ch] = (1.0f - set.rmsBlend) * std::abs (in[ch]) + set.rmsBlend * std::sqrt (rms[(size_t) ch]) * 1.414f;
+        }
+        if (numChannels == 1)
+            level[1] = level[0];
+
+        const float linked = std::max (level[0], level[1]);
+        float gains[2];
+        for (int ch = 0; ch < numChannels; ++ch)
+        {
+            const float lv = set.link * linked + (1.0f - set.link) * level[ch];
+            const float db = gainToDb (lv);
+            float ratio = set.ratio;
+            if (set.character == Character::variMu)
+                ratio = 1.0f + (set.ratio - 1.0f) * juce::jlimit (0.3f, 1.0f, (db - set.threshold) / 12.0f + 0.3f);
+            const float target = -compressorGainDb (db, set.threshold, ratio, set.knee); // ≥ 0 dB of reduction
+
+            auto& f = fast[(size_t) ch];
+            float rc = set.autoRelease ? fastRelC : relC;
+            if (set.character == Character::opto && target < f)
+                rc = std::pow (rc, 1.0f / (1.0f + f / 6.0f)); // deeper reduction releases slower
+            f = target + (target > f ? attC : rc) * (f - target);
+
+            float gr = f;
+            if (set.autoRelease)
+            {
+                auto& s = slow[(size_t) ch];
+                s = target + (target > s ? slowAttC : slowRelC) * (s - target);
+                gr = std::max (f, s);
+            }
+            gains[ch] = dbToGain (-gr);
+            grDb = std::max (grDb, gr);
+        }
+        g0 = gains[0];
+        g1 = numChannels > 1 ? gains[1] : gains[0];
+    }
+
+    /** Peak gain reduction since the last call (dB, positive). */
+    float takeGainReduction() noexcept
+    {
+        const float g = grDb;
+        grDb = 0.0f;
+        return g;
+    }
+
+    /** Rough makeup gain that brings typical material back to its input level. */
+    static float autoMakeupDb (const Settings& s) noexcept
+    {
+        return -0.5f * compressorGainDb (-6.0f, s.threshold, s.ratio, s.knee);
+    }
+
+private:
+    Settings set;
+    double sr = 44100.0;
+    float rmsCoeff = 0, attC = 0, relC = 0, slowAttC = 0, slowRelC = 0, fastRelC = 0;
+    std::array<float, 2> rms {}, fast {}, slow {};
+    float grDb = 0.0f;
+};
+
+//==============================================================================
+/** Lookahead brick-wall limiter with optional true-peak detection.
+    Gain path: required gain -> sliding minimum (lookahead + 1) -> release smoothing
+    -> moving average (lookahead). Every averaged value is ≤ the requirement of the
+    sample being played, so the ceiling is never exceeded; a final safety clip catches
+    rounding. Latency = lookahead samples. */
+class Limiter
+{
+public:
+    void prepare (double sampleRate, float maxLookaheadMs, int numChannelsIn)
+    {
+        sr = sampleRate;
+        numChannels = juce::jlimit (1, 2, numChannelsIn);
+        maxLookahead = std::max (8, (int) std::ceil (maxLookaheadMs * 0.001 * sr)) + TruePeakDetector::latency;
+        const int size = maxLookahead + 2;
+        for (auto& d : delay)
+            d.assign ((size_t) size, 0.0f);
+        holdVal.assign ((size_t) size, 1.0f);
+        holdIdx.assign ((size_t) size, 0);
+        box.assign ((size_t) size, 1.0f);
+        lookahead = -1;
+        setLookahead (2.0f);
+        reset();
+    }
+
+    void reset() noexcept
+    {
+        for (auto& d : delay)
+            std::fill (d.begin(), d.end(), 0.0f);
+        std::fill (box.begin(), box.end(), 1.0f);
+        dPos = 0;
+        boxPos = 0;
+        boxSum = (double) lookahead;
+        head = tail = 0;
+        sampleIndex = 0;
+        released = 1.0f;
+        tp[0].reset();
+        tp[1].reset();
+        grDb = 0.0f;
+    }
+
+    void setLookahead (float ms) noexcept
+    {
+        const int l = juce::jlimit (1, maxLookahead - TruePeakDetector::latency, (int) std::round (ms * 0.001 * sr));
+        if (l != lookahead)
+        {
+            lookahead = l;
+            reset();
+        }
+    }
+
+    void setParams (float ceilingDb, float releaseMs, bool truePeakOn) noexcept
+    {
+        ceiling = dbToGain (ceilingDb);
+        relC = msToCoeff (std::max (releaseMs, 1.0f), sr);
+        truePeak = truePeakOn;
+    }
+
+    int getLatency() const noexcept { return lookahead; }
+
+    void process (juce::AudioBuffer<float>& buffer, int numSamples) noexcept
+    {
+        const int size = (int) box.size();
+        const int window = lookahead + 1 + (truePeak ? TruePeakDetector::latency : 0);
+        float* const* data = buffer.getArrayOfWritePointers();
+        const int nch = std::min (numChannels, buffer.getNumChannels());
+
+        for (int i = 0; i < numSamples; ++i)
+        {
+            // 1. Required gain for the incoming sample.
+            float peak = 0.0f;
+            for (int ch = 0; ch < nch; ++ch)
+            {
+                const float x = data[ch][i];
+                peak = std::max (peak, truePeak ? tp[(size_t) ch].process (x, ch) : std::abs (x));
+            }
+            const float req = peak > ceiling ? ceiling / peak : 1.0f;
+
+            // 2. Sliding minimum over the window (monotonic deque in a ring).
+            while (head != tail && holdVal[(size_t) ((tail - 1 + size) % size)] >= req)
+                tail = (tail - 1 + size) % size;
+            holdVal[(size_t) tail] = req;
+            holdIdx[(size_t) tail] = sampleIndex;
+            tail = (tail + 1) % size;
+            while (holdIdx[(size_t) head] <= sampleIndex - window)
+                head = (head + 1) % size;
+            const float held = holdVal[(size_t) head];
+            ++sampleIndex;
+
+            // 3. Instant attack, smooth release.
+            released = held < released ? held : held + relC * (released - held);
+
+            // 4. Moving average over the lookahead.
+            boxSum += released - box[(size_t) boxPos];
+            box[(size_t) boxPos] = released;
+            boxPos = (boxPos + 1) % lookahead;
+            const float g = (float) (boxSum / lookahead);
+
+            // 5. Delay the audio and apply.
+            for (int ch = 0; ch < nch; ++ch)
+            {
+                auto& d = delay[(size_t) ch];
+                d[(size_t) dPos] = data[ch][i];
+                const float y = d[(size_t) ((dPos - lookahead + size) % size)] * g;
+                data[ch][i] = juce::jlimit (-ceiling, ceiling, y);
+            }
+            dPos = (dPos + 1) % size;
+            grDb = std::max (grDb, -gainToDb (g));
+        }
+        for (int ch = nch; ch < buffer.getNumChannels(); ++ch)
+            buffer.clear (ch, 0, numSamples);
+    }
+
+    float takeGainReduction() noexcept
+    {
+        const float g = grDb;
+        grDb = 0.0f;
+        return g;
+    }
+
+private:
+    double sr = 44100.0;
+    int numChannels = 2;
+    int maxLookahead = 8, lookahead = 1;
+    float ceiling = 1.0f, relC = 0.99f;
+    bool truePeak = true;
+
+    std::array<std::vector<float>, 2> delay;
+    int dPos = 0;
+    std::vector<float> holdVal;
+    std::vector<long long> holdIdx;
+    int head = 0, tail = 0;
+    long long sampleIndex = 0;
+    float released = 1.0f;
+    std::vector<float> box;
+    int boxPos = 0;
+    double boxSum = 1.0;
+    std::array<TruePeakDetector, 2> tp;
+    float grDb = 0.0f;
+};
+
+/** Thread-safe "peak since last read" value for meters. */
+struct AtomicMax
+{
+    std::atomic<float> value { 0.0f };
+    void store (float v) noexcept
+    {
+        float cur = value.load (std::memory_order_relaxed);
+        while (v > cur && ! value.compare_exchange_weak (cur, v, std::memory_order_relaxed)) {}
+    }
+    float take() noexcept { return value.exchange (0.0f); }
+    float peek() const noexcept { return value.load (std::memory_order_relaxed); }
+};
+
+} // namespace afax::dsp

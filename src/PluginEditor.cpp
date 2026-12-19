@@ -15,76 +15,161 @@ namespace
             .replace (juce::String::fromUTF8 ("\xc3\xb6"), juce::String::fromUTF8 ("\xc3\x96"))
             .replace (juce::String::fromUTF8 ("\xc3\xa5"), juce::String::fromUTF8 ("\xc3\x85"));
     }
-    juce::String utf8 (const std::string& s) { return juce::String::fromUTF8 (s.data(), (int) s.size()); }
+    float textWidth (const juce::Font& f, const juce::String& t) { return juce::GlyphArrangement::getStringWidth (f, t); }
 } // namespace
 
-AfaxEditor::AfaxEditor (AfaxProcessor& p) : AudioProcessorEditor (p), processor (p)
+//==============================================================================
+EditorView::EditorView (AfaxProcessor& p, Theme& t) : processor (p), theme (t)
 {
-    setLookAndFeel (&theme);
-
+    setOpaque (true);
+    setLookAndFeel (&theme); // children created later pick up the theme even before parenting
     auto& state = processor.getState();
 
     int itemId = 1;
     for (const auto& info : getAllEffects())
         effectSelector.addItem (hockey::jerseyLabel (info.id) + "  " + utf8 (getFullDisplayName (info.id)), itemId++);
     effectSelector.setTitle ("Effect");
+    effectSelector.setTooltip ("Pick the effect for this instance. Only the selected effect uses CPU and memory.");
     addAndMakeVisible (effectSelector);
-    effectAttachment = std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment> (
-        state, ParamIDs::effect, effectSelector);
+    effectAttachment = std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment> (state, ParamIDs::effect, effectSelector);
+
+    bypassButton.setClickingTogglesState (true);
+    bypassButton.setTooltip ("Bypass: sends the effect to the penalty box");
+    addAndMakeVisible (bypassButton);
+    bypassAttachment = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment> (state, ParamIDs::bypass, bypassButton);
 
     deltaButton.setClickingTogglesState (true);
     deltaButton.setTooltip ("Delta: hear only what the effect adds or removes");
     addAndMakeVisible (deltaButton);
-    deltaAttachment = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment> (
-        state, ParamIDs::delta, deltaButton);
+    deltaAttachment = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment> (state, ParamIDs::delta, deltaButton);
 
-    bypassButton.setClickingTogglesState (true);
-    addAndMakeVisible (bypassButton);
-    bypassAttachment = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment> (
-        state, ParamIDs::bypass, bypassButton);
+    for (auto* b : { &simpleButton, &advancedButton })
+    {
+        b->setClickingTogglesState (true);
+        b->setRadioGroupId (1001);
+        b->getProperties().set ("noDot", true);
+        addAndMakeVisible (*b);
+    }
+    simpleButton.setTooltip ("The few controls you need most");
+    advancedButton.setTooltip ("Every control, grouped like line changes");
+    simpleButton.onClick = [this] { if (simpleButton.getToggleState()) setAdvanced (false); };
+    advancedButton.onClick = [this] { if (advancedButton.getToggleState()) setAdvanced (true); };
 
-    setupKnob (inKnob, ParamIDs::inGain, "Input");
-    setupKnob (mixKnob, ParamIDs::mix, "Mix");
-    setupKnob (outKnob, ParamIDs::outGain, "Output");
+    setupKnob (inKnob, ParamIDs::inGain, "Input", "Level into the effect (dry signal is not affected)");
+    setupKnob (mixKnob, ParamIDs::mix, "Mix", "Blend between the dry and processed signal");
+    setupKnob (outKnob, ParamIDs::outGain, "Output", "Final level after the mix");
 
-    applyEffectTheme (processor.getSelectedEffect());
+    viewport.setScrollBarsShown (true, false, true, false);
+    viewport.setScrollBarThickness (8);
+    addAndMakeVisible (viewport);
 
-    setResizable (true, true);
-    setResizeLimits (baseWidth * 3 / 4, baseHeight * 3 / 4, baseWidth * 2, baseHeight * 2);
-    if (auto* c = getConstrainer())
-        c->setFixedAspectRatio ((double) baseWidth / (double) baseHeight);
+    advanced = (bool) state.state.getProperty (advancedProperty, false);
     setSize (baseWidth, baseHeight);
-
+    applyEffect (processor.getSelectedEffect());
     startTimerHz (30);
 }
 
-AfaxEditor::~AfaxEditor()
+EditorView::~EditorView()
 {
     stopTimer();
+    viewport.setViewedComponent (nullptr, false);
+    panel.reset();
+    curve.reset();
     setLookAndFeel (nullptr);
 }
 
-void AfaxEditor::setupKnob (Knob& k, const juce::String& paramId, const juce::String& text)
+void EditorView::setupKnob (Knob& k, const juce::String& paramId, const juce::String& text, const juce::String& tip)
 {
     k.slider.setTitle (text);
-    k.slider.setTextBoxStyle (juce::Slider::TextBoxBelow, false, 80, 20);
+    k.slider.setTooltip (tip);
+    k.slider.setTextBoxStyle (juce::Slider::TextBoxBelow, false, 80, 16);
     addAndMakeVisible (k.slider);
-    k.label.setText (text, juce::dontSendNotification);
-    k.label.setJustificationType (juce::Justification::centred);
+    k.label.setText (text);
     addAndMakeVisible (k.label);
-    k.attachment = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment> (
-        processor.getState(), paramId, k.slider);
+    k.attachment = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment> (processor.getState(), paramId, k.slider);
 }
 
-void AfaxEditor::timerCallback()
+bool EditorView::isBypassed() const
 {
-    const auto selected = processor.getSelectedEffect();
-    const bool bypassed = processor.getState().getRawParameterValue (ParamIDs::bypass)->load() > 0.5f;
-    if (selected != shownEffect)
-        applyEffectTheme (selected);
-    else if (bypassed != shownBypassed)
-        repaint();
+    return processor.getState().getRawParameterValue (ParamIDs::bypass)->load() > 0.5f;
+}
+
+void EditorView::setAdvanced (bool a)
+{
+    processor.getState().state.setProperty (advancedProperty, a, nullptr);
+    if (a != advanced)
+    {
+        advanced = a;
+        rebuildControls();
+    }
+}
+
+void EditorView::applyEffect (EffectId id)
+{
+    shownEffect = id;
+    theme.setEffect (id);
+    sendLookAndFeelChange();
+    rebuildControls();
+}
+
+void EditorView::rebuildControls()
+{
+    viewport.setViewedComponent (nullptr, false);
+    panel.reset();
+    curve.reset();
+
+    auto& effect = processor.getEffectHost().get ((int) shownEffect);
+    showGr = effect.hasGainReductionMeter();
+    grShownDb = 0.0f;
+    if (effect.hasResponseCurve())
+    {
+        curve = std::make_unique<ResponseCurve> (effect, processor.getState());
+        addAndMakeVisible (*curve);
+    }
+    panel = std::make_unique<ParamPanel> (processor.getState(), effect.getUiParams(), advanced);
+    viewport.setViewedComponent (panel.get(), false);
+    viewport.setViewPosition (0, 0);
+
+    simpleButton.setToggleState (! advanced, juce::dontSendNotification);
+    advancedButton.setToggleState (advanced, juce::dontSendNotification);
+
+    sendLookAndFeelChange(); // new sliders rebuild their text boxes with the team colours
+    layoutBody();
+    updateStatus();
+    repaint();
+}
+
+bool EditorView::updateStatus()
+{
+    const bool bypassed = isBypassed();
+    juce::String status = bypassed ? "IN THE PENALTY BOX (BYPASSED)"
+                                   : processor.getEffectHost().get ((int) shownEffect).getStatusText();
+    if (status.isEmpty())
+        status = "ON ICE";
+    const bool changed = bypassed != shownBypassed || status != shownStatus;
     shownBypassed = bypassed;
+    shownStatus = status;
+    return changed;
+}
+
+void EditorView::timerCallback()
+{
+    auto& state = processor.getState();
+    const auto selected = processor.getSelectedEffect();
+    if (selected != shownEffect)
+        applyEffect (selected);
+
+    const bool adv = (bool) state.state.getProperty (advancedProperty, false);
+    if (adv != advanced)
+    {
+        advanced = adv; // the host restored a session while the editor was open
+        rebuildControls();
+    }
+
+    if (updateStatus())
+        repaint (jumboArea.getUnion (lampArea.toNearestInt()).expanded (24));
+    const bool bypassed = shownBypassed;
+    auto& effect = processor.getEffectHost().get ((int) shownEffect);
 
     // Meters: take the peak since the last tick, fall back at ~24 dB/s.
     auto& m = processor.getMeters();
@@ -98,108 +183,107 @@ void AfaxEditor::timerCallback()
         update (inLevelDb[ch], m.inPeak[ch]);
         update (outLevelDb[ch], m.outPeak[ch]);
     }
-    repaint (inMeterArea);
-    repaint (outMeterArea);
+    repaint (inMeterArea.expanded (2));
+    repaint (outMeterArea.expanded (2));
+
+    if (showGr)
+    {
+        const float gr = bypassed ? 0.0f : std::abs (effect.getGainReductionDb());
+        const float next = juce::jmax (gr, grShownDb - 0.6f);
+        if (std::abs (next - grShownDb) > 0.01f)
+        {
+            grShownDb = next;
+            repaint (grArea);
+        }
+    }
 }
 
-void AfaxEditor::applyEffectTheme (EffectId id)
-{
-    shownEffect = id;
-    theme.setEffect (id);
-    sendLookAndFeelChange();
-    repaint();
-}
-
-void AfaxEditor::paint (juce::Graphics& g)
+//==============================================================================
+void EditorView::paint (juce::Graphics& g)
 {
     const auto& pal = theme.getPalette();
     const auto& info = getEffectInfo (shownEffect);
-    const float s = (float) getWidth() / (float) baseWidth;
-    const bool active = processor.getState().getRawParameterValue (ParamIDs::bypass)->load() < 0.5f;
+    const auto text = Theme::colour (pal.text);
+    const auto primary = Theme::colour (pal.primary);
+    const bool active = ! shownBypassed;
 
-    // Arena backdrop: dark stands fading up into the roof.
-    juce::ColourGradient arena (Theme::colour (pal.background).brighter (0.08f), 0.0f, (float) effectArea.getY(),
-                                Theme::colour (pal.background).darker (0.6f), 0.0f, 0.0f, false);
+    // Arena: dark stands fading up into the roof.
+    juce::ColourGradient arena (Theme::colour (pal.background).brighter (0.06f), 0.0f, (float) bodyArea.getBottom(),
+                                Theme::colour (pal.background).darker (0.5f), 0.0f, 0.0f, false);
     g.setGradientFill (arena);
     g.fillAll();
 
-    // Crowd: faint rows of dots in the stands behind the rink.
-    {
-        juce::Random rng (42);
-        auto stands = effectArea.toFloat();
-        for (float y = stands.getY() + 6.0f * s; y < stands.getBottom(); y += 9.0f * s)
-            for (float x = stands.getX() + 4.0f * s; x < stands.getRight(); x += 9.0f * s)
-            {
-                const float a = 0.03f + rng.nextFloat() * 0.05f;
-                g.setColour ((rng.nextFloat() < 0.5f ? Theme::colour (pal.primary) : Theme::colour (pal.text)).withAlpha (a));
-                g.fillEllipse (x, y, 3.0f * s, 3.0f * s);
-            }
-    }
-
-    // Header: jersey-style band.
+    // Header: jersey band with stripes, logo, scoreboard and goal lamp.
     g.setColour (Theme::colour (pal.panel));
     g.fillRect (headerArea);
-    hockey::drawJerseyStripes (g, headerArea.toFloat(), pal, s);
+    hockey::drawJerseyStripes (g, headerArea.toFloat(), pal, 1.0f);
 
     auto logo = logoArea;
-    hockey::drawCrossedSticks (g, logo.removeFromLeft (logoArea.getHeight()).reduced (2.0f * s),
-                               Theme::colour (pal.text).withAlpha (0.9f), Theme::colour (pal.primary));
-    g.setColour (Theme::colour (pal.text));
-    g.setFont (juce::FontOptions (28.0f * s, juce::Font::bold | juce::Font::italic));
-    g.drawText (juce::String::fromUTF8 ("\xc3\x84" "f" "\xc3\x84" "X"), logo.translated (8.0f * s, 0.0f),
-                juce::Justification::centredLeft);
+    hockey::drawCrossedSticks (g, logo.removeFromLeft (logoArea.getHeight()).reduced (2.0f), text.withAlpha (0.9f), primary);
+    g.setColour (text);
+    g.setFont (juce::FontOptions (28.0f, juce::Font::bold | juce::Font::italic));
+    g.drawText (juce::String::fromUTF8 ("\xc3\x84" "f" "\xc3\x84" "X"), logo.translated (8.0f, 0.0f), juce::Justification::centredLeft);
 
-    hockey::drawGoalLamp (g, lampArea, active, s);
+    hockey::drawJumbotron (g, jumboArea.toFloat(), pal, 1.0f,
+                           hockey::jerseyLabel (shownEffect) + "  " + upper (utf8 (info.displayName)), shownStatus);
+    hockey::drawGoalLamp (g, lampArea, active, 1.0f);
 
-    // Rink with the effect at centre ice.
-    auto rink = effectArea.toFloat().reduced (22.0f * s, 0.0f).withTrimmedTop (44.0f * s).withTrimmedBottom (8.0f * s);
-    hockey::drawRink (g, rink, pal, s);
+    // Title strip: the name and its plain-English type, like a jersey nameplate.
+    {
+        auto r = titleArea.toFloat().withTrimmedLeft (22.0f);
+        const juce::Font nameFont (juce::FontOptions (24.0f, juce::Font::bold | juce::Font::italic));
+        const juce::Font typeFont (juce::FontOptions (16.0f, juce::Font::bold));
+        const auto name = utf8 (info.displayName);
+        const auto type = "(" + utf8 (info.category) + ")";
 
-    const auto jumbo = juce::Rectangle<float> (300.0f * s, 58.0f * s).withCentre ({ rink.getCentreX(), rink.getY() - 2.0f * s });
-    hockey::drawJumbotron (g, jumbo, pal, s,
-                           hockey::jerseyLabel (shownEffect) + "  " + upper (utf8 (info.displayName)),
-                           active ? "ON ICE" : "IN THE PENALTY BOX (BYPASSED)");
+        g.setFont (nameFont);
+        g.setColour (juce::Colours::black.withAlpha (0.5f));
+        g.drawText (name, r.translated (2.0f, 2.0f), juce::Justification::centredLeft);
+        g.setColour (primary.brighter (0.3f));
+        g.drawText (name, r, juce::Justification::centredLeft);
+        r.removeFromLeft (textWidth (nameFont, name) + 10.0f);
 
-    auto centre = rink.withSizeKeepingCentre (rink.getWidth() * 0.6f, 130.0f * s).translated (0.0f, 6.0f * s);
-    auto nameArea = centre.removeFromTop (78.0f * s);
-    g.setFont (juce::FontOptions (64.0f * s, juce::Font::bold | juce::Font::italic));
-    g.setColour (juce::Colours::black.withAlpha (0.5f));
-    g.drawText (utf8 (info.displayName), nameArea.translated (3.0f * s, 3.0f * s), juce::Justification::centred);
-    g.setColour (Theme::colour (pal.primary).brighter (0.25f));
-    g.drawText (utf8 (info.displayName), nameArea, juce::Justification::centred);
+        g.setFont (typeFont);
+        g.setColour (text);
+        g.drawText (type, r, juce::Justification::centredLeft);
+        r.removeFromLeft (textWidth (typeFont, type) + 14.0f);
 
-    g.setFont (juce::FontOptions (22.0f * s, juce::Font::bold));
-    g.setColour (Theme::colour (pal.text));
-    g.drawText ("(" + utf8 (info.category) + ")", centre.removeFromTop (30.0f * s), juce::Justification::centred);
+        g.setFont (juce::FontOptions (12.0f));
+        g.setColour (text.withAlpha (0.6f));
+        g.drawText ("Look inspired by " + utf8 (info.inspiration), r, juce::Justification::centredLeft);
+    }
 
-    g.setColour (Theme::colour (pal.text).withAlpha (0.7f));
-    g.setFont (juce::FontOptions (13.0f * s));
-    g.drawText ("Look inspired by " + utf8 (info.inspiration) + "   |   DSP coming soon (pass-through)",
-                rink.withTrimmedBottom (18.0f * s).removeFromBottom (20.0f * s), juce::Justification::centred);
+    // Control surface: ice with only faint markings, so the controls are the focus.
+    hockey::drawIceSurface (g, iceArea.toFloat(), pal, 1.0f, hockey::jerseyNumber (shownEffect));
 
-    // Boards along the bottom, where the controls sit.
-    hockey::drawBoards (g, footerArea.toFloat(), pal, s);
-
-    g.setColour (Theme::colour (pal.text).withAlpha (0.4f));
-    g.setFont (juce::FontOptions (11.0f * s));
+    // Boards along the bottom, where the global controls sit.
+    hockey::drawBoards (g, footerArea.toFloat(), pal, 1.0f);
+    g.setColour (text.withAlpha (0.4f));
+    g.setFont (juce::FontOptions (11.0f));
     g.drawText ("v" AFAX_VERSION_STRING "  |  Not affiliated with any hockey club, Liiga or the Finnish Ice Hockey Association.",
-                footerArea.withTrimmedBottom (2.0f * s).removeFromBottom (juce::roundToInt (18 * s)).reduced (juce::roundToInt (12 * s), 0),
-                juce::Justification::centredLeft);
+                footerArea.withTrimmedBottom (2).removeFromBottom (18).reduced (14, 0), juce::Justification::centredLeft);
 
-    drawMeter (g, inMeterArea, inLevelDb);
-    drawMeter (g, outMeterArea, outLevelDb);
+    drawMeter (g, inMeterArea, inLevelDb, "IN");
+    drawMeter (g, outMeterArea, outLevelDb, "OUT");
+    if (showGr)
+        drawGainReduction (g, grArea);
 }
 
-void AfaxEditor::drawMeter (juce::Graphics& g, juce::Rectangle<int> area, const float* levelsDb)
+void EditorView::drawMeter (juce::Graphics& g, juce::Rectangle<int> area, const float* levelsDb, const juce::String& label)
 {
     // Neutral green/amber/red in every theme, so a red team colour never reads as clipping.
     auto r = area.toFloat();
+    auto labelArea = r.removeFromBottom (12.0f);
+    g.setColour (Theme::colour (theme.getPalette().text).withAlpha (0.7f));
+    g.setFont (juce::FontOptions (9.0f, juce::Font::bold));
+    g.drawText (label, labelArea.expanded (8.0f, 0.0f), juce::Justification::centred);
+
     const float gap = r.getWidth() * 0.2f;
     const float barW = (r.getWidth() - gap) * 0.5f;
     for (int ch = 0; ch < 2; ++ch)
     {
         auto bar = juce::Rectangle<float> (r.getX() + (float) ch * (barW + gap), r.getY(), barW, r.getHeight());
-        g.setColour (juce::Colours::black.withAlpha (0.5f));
+        g.setColour (juce::Colours::black.withAlpha (0.55f));
         g.fillRoundedRectangle (bar, 2.0f);
 
         const float norm = juce::jlimit (0.0f, 1.0f, (levelsDb[ch] + 60.0f) / 66.0f); // -60..+6 dB
@@ -218,42 +302,138 @@ void AfaxEditor::drawMeter (juce::Graphics& g, juce::Rectangle<int> area, const 
     }
 }
 
-void AfaxEditor::resized()
+void EditorView::drawGainReduction (juce::Graphics& g, juce::Rectangle<int> area)
 {
-    const float s = (float) getWidth() / (float) baseWidth;
-    auto r = getLocalBounds();
+    // Gain reduction as a scoreboard readout over a bar that grows downwards.
+    auto r = area.toFloat();
+    auto readout = r.removeFromTop (34.0f);
+    hockey::drawLedReadout (g, readout, "GR dB", grShownDb < 0.05f ? "0.0" : "-" + juce::String (grShownDb, 1), 1.0f);
+    r.removeFromTop (6.0f);
 
-    headerArea = r.removeFromTop (juce::roundToInt (70 * s));
-    footerArea = r.removeFromBottom (juce::roundToInt (170 * s));
-    effectArea = r;
+    auto bar = r.withSizeKeepingCentre (12.0f, r.getHeight());
+    g.setColour (juce::Colours::black.withAlpha (0.55f));
+    g.fillRoundedRectangle (bar, 2.0f);
+    const float maxDb = 24.0f;
+    const float norm = juce::jlimit (0.0f, 1.0f, grShownDb / maxDb);
+    g.setColour (juce::Colour (Theme::ledAmber));
+    g.fillRoundedRectangle (bar.withHeight (bar.getHeight() * norm), 2.0f);
 
-    auto header = headerArea.withTrimmedBottom (juce::roundToInt (12 * s)).reduced (juce::roundToInt (14 * s), juce::roundToInt (10 * s));
-    logoArea = header.removeFromLeft (juce::roundToInt (170 * s)).toFloat();
-    bypassButton.setBounds (header.removeFromRight (juce::roundToInt (96 * s)));
-    header.removeFromRight (juce::roundToInt (8 * s));
-    lampArea = header.removeFromRight (juce::roundToInt (26 * s)).toFloat().withSizeKeepingCentre (22.0f * s, 34.0f * s);
-    header.removeFromRight (juce::roundToInt (14 * s));
-    effectSelector.setBounds (header.removeFromRight (juce::roundToInt (340 * s)));
-
-    auto knobs = footerArea.reduced (juce::roundToInt (40 * s), 0)
-                     .withTrimmedTop (juce::roundToInt (30 * s))
-                     .withTrimmedBottom (juce::roundToInt (26 * s));
-    const int knobWidth = juce::roundToInt (120 * s);
-    auto place = [&] (Knob& k, juce::Rectangle<int> b)
+    g.setColour (Theme::colour (theme.getPalette().text).withAlpha (0.55f));
+    g.setFont (juce::FontOptions (9.0f));
+    for (float db : { 3.0f, 6.0f, 12.0f, 18.0f, 24.0f })
     {
-        k.label.setBounds (b.removeFromTop (juce::roundToInt (18 * s)));
+        const float y = bar.getY() + bar.getHeight() * db / maxDb;
+        g.fillRect (bar.getRight() + 1.0f, y - 0.5f, 3.0f, 1.0f);
+        g.drawText (juce::String ((int) db), juce::Rectangle<float> (bar.getRight() + 6.0f, y - 6.0f, 16.0f, 12.0f),
+                    juce::Justification::centredLeft);
+    }
+}
+
+//==============================================================================
+void EditorView::resized()
+{
+    auto r = getLocalBounds();
+    headerArea = r.removeFromTop (64);
+    titleArea = r.removeFromTop (36);
+    footerArea = r.removeFromBottom (150);
+    bodyArea = r;
+    iceArea = bodyArea.reduced (14, 4);
+
+    // Header: logo | scoreboard | selector, goal lamp, bypass.
+    auto header = headerArea.withTrimmedBottom (12).reduced (14, 7);
+    logoArea = header.removeFromLeft (170).toFloat();
+    header.removeFromLeft (10);
+    jumboArea = header.removeFromLeft (300).withSizeKeepingCentre (300, 46);
+    bypassButton.setBounds (header.removeFromRight (100).withSizeKeepingCentre (100, 30));
+    header.removeFromRight (10);
+    lampArea = header.removeFromRight (24).toFloat().withSizeKeepingCentre (20.0f, 30.0f);
+    header.removeFromRight (12);
+    effectSelector.setBounds (header.withSizeKeepingCentre (header.getWidth(), 32));
+
+    auto title = titleArea.reduced (22, 5);
+    advancedButton.setBounds (title.removeFromRight (100));
+    simpleButton.setBounds (title.removeFromRight (100).translated (-4, 0));
+
+    // Footer boards: IN meter, Input | Delta, Mix | Output, OUT meter.
+    auto knobs = footerArea.withTrimmedTop (25).withTrimmedBottom (24).reduced (30, 0);
+    auto place = [] (Knob& k, juce::Rectangle<int> b)
+    {
+        k.label.setBounds (b.removeFromTop (17).reduced (10, 0));
         k.slider.setBounds (b);
     };
-    const int meterW = juce::roundToInt (16 * s);
-    inMeterArea = knobs.removeFromLeft (meterW).withTrimmedTop (juce::roundToInt (18 * s)).withTrimmedBottom (juce::roundToInt (20 * s));
-    knobs.removeFromLeft (juce::roundToInt (8 * s));
-    outMeterArea = knobs.removeFromRight (meterW).withTrimmedTop (juce::roundToInt (18 * s)).withTrimmedBottom (juce::roundToInt (20 * s));
-    knobs.removeFromRight (juce::roundToInt (8 * s));
-    place (inKnob, knobs.removeFromLeft (knobWidth));
-    place (outKnob, knobs.removeFromRight (knobWidth));
-    place (mixKnob, knobs.removeFromRight (knobWidth));
-    deltaButton.setBounds (knobs.removeFromRight (juce::roundToInt (80 * s))
-                               .withSizeKeepingCentre (juce::roundToInt (70 * s), juce::roundToInt (28 * s)));
+    inMeterArea = knobs.removeFromLeft (16);
+    knobs.removeFromLeft (10);
+    outMeterArea = knobs.removeFromRight (16);
+    knobs.removeFromRight (10);
+    place (inKnob, knobs.removeFromLeft (110));
+    place (outKnob, knobs.removeFromRight (110));
+    auto centre = knobs.withSizeKeepingCentre (240, knobs.getHeight());
+    deltaButton.setBounds (centre.removeFromLeft (110).withSizeKeepingCentre (100, 30).translated (0, 8));
+    place (mixKnob, centre.removeFromRight (110));
+
+    layoutBody();
+}
+
+void EditorView::layoutBody()
+{
+    auto r = iceArea.reduced (12, 8);
+    grArea = {};
+    if (showGr)
+    {
+        grArea = r.removeFromRight (44);
+        r.removeFromRight (6);
+    }
+    if (curve != nullptr)
+    {
+        curve->setBounds (r.removeFromTop (advanced ? 120 : 160));
+        r.removeFromTop (4);
+    }
+    viewport.setBounds (r);
+
+    if (panel != nullptr)
+    {
+        int w = r.getWidth();
+        int h = r.getHeight();
+        if (advanced)
+        {
+            const int content = panel->getContentHeight (w);
+            if (content > h)
+            {
+                w -= viewport.getScrollBarThickness();
+                h = panel->getContentHeight (w);
+            }
+        }
+        panel->setBounds (0, 0, w, h);
+    }
+}
+
+//==============================================================================
+AfaxEditor::AfaxEditor (AfaxProcessor& p) : AudioProcessorEditor (p)
+{
+    setLookAndFeel (&theme);
+    view = std::make_unique<EditorView> (p, theme);
+    addAndMakeVisible (*view);
+
+    setResizable (true, true);
+    setResizeLimits (baseWidth * 3 / 4, baseHeight * 3 / 4, baseWidth * 2, baseHeight * 2);
+    if (auto* c = getConstrainer())
+        c->setFixedAspectRatio ((double) baseWidth / (double) baseHeight);
+    setSize (baseWidth, baseHeight);
+}
+
+AfaxEditor::~AfaxEditor()
+{
+    view.reset();
+    setLookAndFeel (nullptr);
+}
+
+void AfaxEditor::resized()
+{
+    if (view == nullptr)
+        return;
+    view->setBounds (0, 0, baseWidth, baseHeight);
+    view->setTransform (juce::AffineTransform::scale ((float) getWidth() / (float) baseWidth,
+                                                      (float) getHeight() / (float) baseHeight));
 }
 
 } // namespace afax

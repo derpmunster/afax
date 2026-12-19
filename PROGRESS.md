@@ -20,6 +20,14 @@
 - Output gain after blend; Delta param/button; per-effect parameter groups; in/out peak meters.
 - 22 test cases pass incl. a 60k-block concurrent switching stress test; pluginval 10 passes.
 
+## 2026-12-19: Real DSP for all 13 effects, controls-first layout
+- Eetu: "implement the coming-soon features now" and "the rink should not take up most of the space, rather functional buttons", "add hockey flair elsewhere".
+- Shared engines in `src/dsp/` (SVF, cut filters, envelopes, compressor characters, lookahead limiter, true peak, BS.1770, ADAA shapers, delay lines, LFOs).
+- All 13 effects now process audio; each lists Simple and Advanced controls. Latency is reported and the dry path is delay-compensated.
+- New editor: header scoreboard with live status (GR, LUFS, delay time, assistant advice), LED scoreboard effect selector, goal lamp, title strip with Simple/Advanced, controls on a faint-ice surface, EQ curve with draggable faceoff-dot bands, GR scoreboard meter, global controls on the boards. Whole UI scales as one.
+- Tests: 30 cases pass (new: stability and silence for every effect, random-automation fuzz, limiter ceiling, flat EQ, EQ bell gain, multiband flat sum, compressor GR, delay timing). pluginval strictness 10 passes.
+- Fixed: true-peak interpolator phases were 0.9x low; now unity gain.
+
 ## Needs human
 - **JUCE licence:** JUCE 8 is AGPLv3 or commercial. Choose before any closed-source or paid release.
 - **Code signing:** Apple Developer ID (Application + Installer) and a Windows Authenticode option (e.g. Azure Trusted Signing).

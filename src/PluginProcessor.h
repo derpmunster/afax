@@ -1,6 +1,7 @@
 #pragma once
 
 #include "EffectHost.h"
+#include "dsp/DspCore.h"
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <juce_dsp/juce_dsp.h>
 
@@ -77,7 +78,7 @@ public:
 
 private:
     void timerCallback() override { serviceEffects(); }
-    void processChunk (juce::AudioBuffer<float>& main, const juce::AudioBuffer<float>* sidechain);
+    void processChunk (juce::AudioBuffer<float>& main, const juce::AudioBuffer<float>* sidechain, double bpm);
 
     EffectHost host;
     juce::AudioProcessorValueTreeState state;
@@ -93,6 +94,7 @@ private:
     juce::SmoothedValue<float> mix, wetAmount, deltaAmount;
 
     juce::AudioBuffer<float> dryBuffer, fadeBuffer;
+    dsp::DelayLine dryDelay; // keeps the dry path aligned with effects that have latency
     MeterLevels meters;
 };
 

@@ -1,0 +1,627 @@
+#pragma once
+
+// Header-only DSP building blocks shared by the ÄfÄX effects.
+// Everything here is allocation-free after prepare()/setSize() and safe to use on the audio thread.
+
+#include <juce_dsp/juce_dsp.h>
+#include <array>
+#include <cmath>
+#include <complex>
+#include <vector>
+
+namespace afax::dsp
+{
+
+constexpr float pi = juce::MathConstants<float>::pi;
+constexpr float twoPi = juce::MathConstants<float>::twoPi;
+
+inline float dbToGain (float db) noexcept { return std::exp (db * 0.11512925464970229f); }
+inline float gainToDb (float g) noexcept { return 20.0f * std::log10 (std::max (g, 1.0e-9f)); }
+
+/** Time constant -> one-pole coefficient (reaches ~63 % in `ms`). */
+inline float msToCoeff (float ms, double sampleRate) noexcept
+{
+    return ms <= 0.0f ? 0.0f : std::exp (-1.0f / (0.001f * ms * (float) sampleRate));
+}
+
+/** Fast deterministic noise (xorshift32), output in [-1, 1). */
+struct Noise
+{
+    std::uint32_t state = 0x9e3779b9u;
+    float next() noexcept
+    {
+        state ^= state << 13;
+        state ^= state >> 17;
+        state ^= state << 5;
+        return (float) (std::int32_t) state * (1.0f / 2147483648.0f);
+    }
+};
+
+//==============================================================================
+/** Andrew Simper's linear trapezoidal state-variable filter. Stable under fast
+    modulation, so it is used for EQ bands, sidechain filters and phaser stages. */
+class Svf
+{
+public:
+    enum class Type { lowPass, highPass, bandPass, notch, bell, lowShelf, highShelf, allPass };
+
+    void setup (Type type, double sampleRate, float freq, float q, float gainDb = 0.0f) noexcept
+    {
+        freq = juce::jlimit (5.0f, (float) (sampleRate * 0.49), freq);
+        q = std::max (q, 0.025f);
+        float g = std::tan (pi * freq / (float) sampleRate);
+        float k = 1.0f / q;
+        const float A = std::pow (10.0f, gainDb / 40.0f);
+
+        switch (type)
+        {
+            case Type::lowPass:   m0 = 0; m1 = 0; m2 = 1; break;
+            case Type::highPass:  m0 = 1; m1 = -k; m2 = -1; break;
+            case Type::bandPass:  m0 = 0; m1 = k; m2 = 0; break; // unity peak gain
+            case Type::notch:     m0 = 1; m1 = -k; m2 = 0; break;
+            case Type::allPass:   m0 = 1; m1 = -2 * k; m2 = 0; break;
+            case Type::bell:      k = 1.0f / (q * A); m0 = 1; m1 = k * (A * A - 1); m2 = 0; break;
+            case Type::lowShelf:  g /= std::sqrt (A); m0 = 1; m1 = k * (A - 1); m2 = A * A - 1; break;
+            case Type::highShelf: g *= std::sqrt (A); m0 = A * A; m1 = k * (1 - A) * A; m2 = 1 - A * A; break;
+        }
+
+        a1 = 1.0f / (1.0f + g * (g + k));
+        a2 = g * a1;
+        a3 = g * a2;
+    }
+
+    float process (float v0, int ch) noexcept
+    {
+        auto& s = state[(size_t) ch];
+        const float v3 = v0 - s[1];
+        const float v1 = a1 * s[0] + a2 * v3;
+        const float v2 = s[1] + a2 * s[0] + a3 * v3;
+        s[0] = 2 * v1 - s[0];
+        s[1] = 2 * v2 - s[1];
+        return m0 * v0 + m1 * v1 + m2 * v2;
+    }
+
+    /** Magnitude response at `freq` (for curve displays). */
+    float magnitude (double sampleRate, float freq) const noexcept
+    {
+        // Evaluate H(z) on the unit circle from the equivalent biquad.
+        const double w = 2.0 * juce::MathConstants<double>::pi * freq / sampleRate;
+        const std::complex<double> z1 = std::polar (1.0, -w);
+        // Recover the prewarped analog prototype: H(s) = m0 + (m1·s + m2) / (s² + k·s + 1).
+        const double g = a2 / a1;
+        const double k = (1.0 / a1 - 1.0 - g * g) / g;
+        const std::complex<double> s = (1.0 - z1) / (g * (1.0 + z1)); // bilinear, normalised to wc
+        const std::complex<double> den = s * s + k * s + 1.0;
+        const std::complex<double> h = (double) m0 + ((double) m1 * s + (double) m2) / den;
+        return (float) std::abs (h);
+    }
+
+    void reset() noexcept { state = {}; }
+
+private:
+    float a1 = 1, a2 = 0, a3 = 0, m0 = 1, m1 = 0, m2 = 0;
+    std::array<std::array<float, 2>, 2> state {};
+};
+
+/** Butterworth high/low cut from cascaded SVF sections (12..48 dB/oct). */
+class CutFilter
+{
+public:
+    void setup (bool highPass, double sampleRate, float freq, int order) noexcept
+    {
+        sections = juce::jlimit (1, 4, order / 2);
+        for (int i = 0; i < sections; ++i)
+        {
+            const float q = 1.0f / (2.0f * std::cos (pi * (2.0f * (float) i + 1.0f) / (4.0f * (float) sections)));
+            svf[(size_t) i].setup (highPass ? Svf::Type::highPass : Svf::Type::lowPass, sampleRate, freq, q);
+        }
+    }
+
+    float process (float x, int ch) noexcept
+    {
+        for (int i = 0; i < sections; ++i)
+            x = svf[(size_t) i].process (x, ch);
+        return x;
+    }
+
+    float magnitude (double sr, float f) const noexcept
+    {
+        float m = 1.0f;
+        for (int i = 0; i < sections; ++i)
+            m *= svf[(size_t) i].magnitude (sr, f);
+        return m;
+    }
+
+    void reset() noexcept
+    {
+        for (auto& s : svf)
+            s.reset();
+    }
+
+private:
+    std::array<Svf, 4> svf;
+    int sections = 1;
+};
+
+/** Topology-preserving one-pole low-pass / high-pass. */
+class OnePole
+{
+public:
+    void setCutoff (double sampleRate, float freq) noexcept
+    {
+        const float g = std::tan (pi * juce::jlimit (1.0f, (float) (sampleRate * 0.49), freq) / (float) sampleRate);
+        G = g / (1.0f + g);
+    }
+    float lowPass (float x, int ch) noexcept
+    {
+        auto& s = z[(size_t) ch];
+        const float v = (x - s) * G;
+        const float y = v + s;
+        s = y + v;
+        return y;
+    }
+    float highPass (float x, int ch) noexcept { return x - lowPass (x, ch); }
+    void reset() noexcept { z = {}; }
+
+private:
+    float G = 0.5f;
+    std::array<float, 2> z {};
+};
+
+//==============================================================================
+/** Peak/RMS envelope follower with separate attack and release, in the linear domain. */
+class EnvelopeFollower
+{
+public:
+    void setup (double sampleRate, float attackMs, float releaseMs) noexcept
+    {
+        sr = sampleRate;
+        att = msToCoeff (attackMs, sampleRate);
+        rel = msToCoeff (releaseMs, sampleRate);
+    }
+    float process (float x, int ch) noexcept
+    {
+        auto& e = env[(size_t) ch];
+        const float coeff = x > e ? att : rel;
+        e = x + coeff * (e - x);
+        return e;
+    }
+    void reset() noexcept { env = {}; }
+    double sr = 44100.0;
+
+private:
+    float att = 0, rel = 0;
+    std::array<float, 2> env {};
+};
+
+/** Static compressor/expander curve with soft knee. Returns gain change in dB (≤ 0 for compression). */
+inline float compressorGainDb (float inDb, float threshold, float ratio, float knee) noexcept
+{
+    const float slope = 1.0f / std::max (ratio, 1.0f) - 1.0f;
+    const float over = inDb - threshold;
+    if (knee > 0.0f && std::abs (over) < knee * 0.5f)
+    {
+        const float x = over + knee * 0.5f;
+        return slope * x * x / (2.0f * knee);
+    }
+    return over > 0.0f ? slope * over : 0.0f;
+}
+
+//==============================================================================
+/** Ring-buffer delay with fractional (cubic Hermite) reads. */
+class DelayLine
+{
+public:
+    void setMaxSamples (int maxSamples, int numChannels)
+    {
+        int size = 1;
+        while (size < maxSamples + 4)
+            size <<= 1;
+        mask = size - 1;
+        buffer.assign ((size_t) numChannels, std::vector<float> ((size_t) size, 0.0f));
+        write = 0;
+    }
+
+    void push (int ch, float x) noexcept { buffer[(size_t) ch][(size_t) write] = x; }
+    void advance() noexcept { write = (write + 1) & mask; }
+
+    /** Read `delay` samples behind the most recently pushed sample. */
+    float read (int ch, float delay) const noexcept
+    {
+        const auto& b = buffer[(size_t) ch];
+        delay = juce::jlimit (1.0f, (float) (mask - 3), delay);
+        const int d = (int) delay;
+        const float f = delay - (float) d;
+        const float xm1 = b[(size_t) ((write - d + 1) & mask)];
+        const float x0 = b[(size_t) ((write - d) & mask)];
+        const float x1 = b[(size_t) ((write - d - 1) & mask)];
+        const float x2 = b[(size_t) ((write - d - 2) & mask)];
+        const float c1 = 0.5f * (x1 - xm1);
+        const float c2 = xm1 - 2.5f * x0 + 2.0f * x1 - 0.5f * x2;
+        const float c3 = 0.5f * (x2 - xm1) + 1.5f * (x0 - x1);
+        return ((c3 * f + c2) * f + c1) * f + x0;
+    }
+
+    float readInt (int ch, int delay) const noexcept
+    {
+        return buffer[(size_t) ch][(size_t) ((write - delay) & mask)];
+    }
+
+    void clear() noexcept
+    {
+        for (auto& b : buffer)
+            std::fill (b.begin(), b.end(), 0.0f);
+    }
+
+    void release() { buffer = {}; }
+    int capacity() const noexcept { return mask; }
+
+private:
+    std::vector<std::vector<float>> buffer;
+    int mask = 0;
+    int write = 0;
+};
+
+//==============================================================================
+/** Low-frequency oscillator. Phase in [0, 1). */
+class Lfo
+{
+public:
+    enum class Shape { sine, triangle, saw, square, random };
+
+    float process (double sampleRate, float rateHz, Shape shape, float phaseOffset = 0.0f) noexcept
+    {
+        float ph = phase + phaseOffset;
+        ph -= std::floor (ph);
+        float y = 0.0f;
+        switch (shape)
+        {
+            case Shape::sine:     y = std::sin (twoPi * ph); break;
+            case Shape::triangle: y = 1.0f - 4.0f * std::abs (ph - 0.5f); break;
+            case Shape::saw:      y = 2.0f * ph - 1.0f; break;
+            case Shape::square:   y = ph < 0.5f ? 1.0f : -1.0f; break;
+            case Shape::random:   y = randomCurrent + (randomTarget - randomCurrent) * (0.5f - 0.5f * std::cos (pi * ph)); break;
+        }
+        const float prev = phase;
+        phase += (float) (rateHz / sampleRate);
+        if (phase >= 1.0f)
+        {
+            phase -= std::floor (phase);
+            randomCurrent = randomTarget;
+            randomTarget = noise.next();
+        }
+        (void) prev;
+        return y;
+    }
+
+    void reset (float startPhase = 0.0f) noexcept { phase = startPhase; }
+    float getPhase() const noexcept { return phase; }
+
+private:
+    float phase = 0.0f;
+    float randomCurrent = 0.0f, randomTarget = 0.0f;
+    Noise noise;
+};
+
+//==============================================================================
+/** First-order antiderivative anti-aliasing (ADAA) for a static waveshaper.
+    f is the shaper, F its antiderivative. Removes most aliasing at a fraction of
+    the cost of heavy oversampling. */
+template <typename Shaper>
+class Adaa
+{
+public:
+    float process (float x, int ch) noexcept
+    {
+        auto& s = st[(size_t) ch];
+        const float dx = x - s.x1;
+        const float Fx = Shaper::F (x);
+        const float y = std::abs (dx) > 1.0e-4f ? (Fx - s.F1) / dx : Shaper::f (0.5f * (x + s.x1));
+        s.x1 = x;
+        s.F1 = Fx;
+        return y;
+    }
+    void reset() noexcept
+    {
+        for (auto& s : st)
+            s = { 0.0f, Shaper::F (0.0f) };
+    }
+
+private:
+    struct State { float x1 = 0.0f, F1 = 0.0f; };
+    std::array<State, 2> st {};
+};
+
+namespace shapers
+{
+    struct Tanh
+    {
+        static float f (float x) noexcept { return std::tanh (x); }
+        static float F (float x) noexcept
+        {
+            const float a = std::abs (x);
+            return a > 15.0f ? a - 0.6931472f : std::log (std::cosh (x)); // log(cosh) without overflow
+        }
+    };
+    struct HardClip
+    {
+        static float f (float x) noexcept { return juce::jlimit (-1.0f, 1.0f, x); }
+        static float F (float x) noexcept { return std::abs (x) <= 1.0f ? 0.5f * x * x : std::abs (x) - 0.5f; }
+    };
+    struct Atan // tape-like
+    {
+        static float f (float x) noexcept { return 0.6366198f * std::atan (1.5707963f * x); }
+        static float F (float x) noexcept
+        {
+            const float a = 1.5707963f * x;
+            return 0.6366198f * (x * std::atan (a) - std::log1p (a * a) / (2.0f * 1.5707963f));
+        }
+    };
+    struct SineFold
+    {
+        static float f (float x) noexcept { return std::sin (x); }
+        static float F (float x) noexcept { return -std::cos (x); }
+    };
+    struct Cubic // soft, gentle (x - x^3/3 inside |x|<1)
+    {
+        static float f (float x) noexcept
+        {
+            x = juce::jlimit (-1.0f, 1.0f, x);
+            return 1.5f * (x - x * x * x / 3.0f);
+        }
+        static float F (float x) noexcept
+        {
+            if (std::abs (x) > 1.0f)
+                return 1.5f * (2.0f / 3.0f) * std::abs (x) - 1.5f * (2.0f / 3.0f) + 1.5f * (0.5f - 0.25f / 3.0f);
+            return 1.5f * (0.5f * x * x - x * x * x * x / 12.0f);
+        }
+    };
+} // namespace shapers
+
+//==============================================================================
+/** Slowly matches output loudness to input loudness (±18 dB), so "more" never
+    just means "louder". Feed it the input and output RMS of each block. */
+class AutoGain
+{
+public:
+    void prepare (double sampleRate, int blockSize) noexcept
+    {
+        coeff = std::exp (-(float) blockSize / (0.4f * (float) sampleRate));
+        inPow = outPow = 1.0e-6f;
+        gain = 1.0f;
+    }
+    float update (float inRms, float outRms) noexcept
+    {
+        inPow = inRms * inRms + coeff * (inPow - inRms * inRms);
+        outPow = outRms * outRms + coeff * (outPow - outRms * outRms);
+        if (inPow > 1.0e-7f && outPow > 1.0e-7f)
+            gain = juce::jlimit (0.125f, 8.0f, std::sqrt (inPow / outPow));
+        return gain;
+    }
+    float current() const noexcept { return gain; }
+
+private:
+    float coeff = 0.99f, inPow = 1.0e-6f, outPow = 1.0e-6f, gain = 1.0f;
+};
+
+inline float blockRms (const juce::AudioBuffer<float>& b, int numSamples) noexcept
+{
+    double sum = 0.0;
+    for (int ch = 0; ch < b.getNumChannels(); ++ch)
+    {
+        const auto* d = b.getReadPointer (ch);
+        for (int i = 0; i < numSamples; ++i)
+            sum += (double) d[i] * d[i];
+    }
+    return (float) std::sqrt (sum / std::max (1, numSamples * b.getNumChannels()));
+}
+
+//==============================================================================
+/** 4x polyphase interpolator used to estimate inter-sample (true) peaks. */
+class TruePeakDetector
+{
+public:
+    TruePeakDetector()
+    {
+        // 48-tap Blackman-windowed sinc low-pass at 0.45·fs_in, split into 4 phases of 12 taps.
+        // Each phase is normalised to unity DC gain so the estimate is never biased low.
+        constexpr int taps = 48;
+        for (int n = 0; n < taps; ++n)
+        {
+            const double t = (n - (taps - 1) / 2.0) / 4.0; // never exactly 0 for an even tap count
+            const double sinc = std::sin (juce::MathConstants<double>::pi * 0.9 * t) / (juce::MathConstants<double>::pi * t);
+            const double w = 0.42 - 0.5 * std::cos (2 * juce::MathConstants<double>::pi * n / (taps - 1))
+                             + 0.08 * std::cos (4 * juce::MathConstants<double>::pi * n / (taps - 1));
+            coeffs[(size_t) (n % 4)][(size_t) (n / 4)] = (float) (sinc * w);
+        }
+        for (auto& phase : coeffs)
+        {
+            float sum = 0.0f;
+            for (auto c : phase)
+                sum += c;
+            for (auto& c : phase)
+                c /= sum;
+        }
+    }
+
+    /** Push one sample, return the max |value| of the 4 interpolated points. */
+    float process (float x, int ch) noexcept
+    {
+        auto& h = hist[(size_t) ch];
+        pos[(size_t) ch] = (pos[(size_t) ch] + 1) % 12;
+        h[(size_t) pos[(size_t) ch]] = x;
+        float peak = 0.0f;
+        for (int ph = 0; ph < 4; ++ph)
+        {
+            float acc = 0.0f;
+            for (int k = 0; k < 12; ++k)
+                acc += coeffs[(size_t) ph][(size_t) k] * h[(size_t) ((pos[(size_t) ch] - k + 12) % 12)];
+            peak = std::max (peak, std::abs (acc));
+        }
+        return std::max (peak, std::abs (x));
+    }
+
+    static constexpr int latency = 6; // group delay in input samples
+
+    void reset() noexcept
+    {
+        hist = {};
+        pos = {};
+    }
+
+private:
+    std::array<std::array<float, 12>, 4> coeffs {};
+    std::array<std::array<float, 12>, 2> hist {};
+    std::array<int, 2> pos {};
+};
+
+//==============================================================================
+/** ITU-R BS.1770 loudness meter: momentary, short-term and gated integrated LUFS. */
+class LoudnessMeter
+{
+public:
+    void prepare (double sampleRate)
+    {
+        sr = sampleRate;
+        // K-weighting filters (pre-filter shelf + RLB high-pass), coefficients per libebur128.
+        const double f0 = 1681.974450955533, G = 3.999843853973347, Q = 0.7071752369554196;
+        double K = std::tan (juce::MathConstants<double>::pi * f0 / sr);
+        double Vh = std::pow (10.0, G / 20.0), Vb = std::pow (Vh, 0.4996667741545416);
+        double a0 = 1.0 + K / Q + K * K;
+        pre = { (Vh + Vb * K / Q + K * K) / a0, 2.0 * (K * K - Vh) / a0, (Vh - Vb * K / Q + K * K) / a0,
+                2.0 * (K * K - 1.0) / a0, (1.0 - K / Q + K * K) / a0 };
+        const double f1 = 38.13547087602444, Q1 = 0.5003270373238773;
+        K = std::tan (juce::MathConstants<double>::pi * f1 / sr);
+        a0 = 1.0 + K / Q1 + K * K;
+        rlb = { 1.0, -2.0, 1.0, 2.0 * (K * K - 1.0) / a0, (1.0 - K / Q1 + K * K) / a0 };
+
+        stepSamples = (int) std::round (sr * 0.1);
+        histogram.assign (histBins, 0);
+        reset();
+    }
+
+    void reset() noexcept
+    {
+        z = {};
+        stepAcc = 0.0;
+        stepCount = 0;
+        steps = {};
+        stepIndex = 0;
+        stepsFilled = 0;
+        std::fill (histogram.begin(), histogram.end(), 0);
+        momentary = shortTerm = integrated = -70.0f;
+    }
+
+    void process (const juce::AudioBuffer<float>& b, int numSamples) noexcept
+    {
+        const int nch = std::min (2, b.getNumChannels());
+        for (int i = 0; i < numSamples; ++i)
+        {
+            double sum = 0.0;
+            for (int ch = 0; ch < nch; ++ch)
+            {
+                double x = b.getReadPointer (ch)[i];
+                x = biquad (pre, z[(size_t) ch][0], z[(size_t) ch][1], x);
+                x = biquad (rlb, z[(size_t) ch][2], z[(size_t) ch][3], x);
+                sum += x * x;
+            }
+            if (nch == 1)
+                sum *= 2.0; // mono played on two speakers
+            stepAcc += sum;
+            if (++stepCount >= stepSamples)
+                finishStep();
+        }
+    }
+
+    float momentary = -70.0f, shortTerm = -70.0f, integrated = -70.0f;
+
+private:
+    using Coeffs = std::array<double, 5>; // b0 b1 b2 a1 a2
+
+    static double biquad (const Coeffs& c, double& s1, double& s2, double x) noexcept
+    {
+        const double y = c[0] * x + s1;
+        s1 = c[1] * x - c[3] * y + s2;
+        s2 = c[2] * x - c[4] * y;
+        return y;
+    }
+
+    static float toLufs (double meanSquare) noexcept
+    {
+        return meanSquare <= 1.0e-10 ? -70.0f : (float) (-0.691 + 10.0 * std::log10 (meanSquare));
+    }
+
+    void finishStep() noexcept
+    {
+        steps[(size_t) stepIndex] = stepAcc / stepCount;
+        stepIndex = (stepIndex + 1) % 30;
+        stepsFilled = std::min (30, stepsFilled + 1);
+        stepAcc = 0.0;
+        stepCount = 0;
+
+        auto meanOf = [this] (int n)
+        {
+            double s = 0.0;
+            for (int k = 1; k <= n; ++k)
+                s += steps[(size_t) ((stepIndex - k + 30) % 30)];
+            return s / n;
+        };
+
+        if (stepsFilled >= 4)
+        {
+            const double m = meanOf (4);
+            momentary = toLufs (m);
+            // Integrated: 400 ms blocks, 75 % overlap, absolute gate -70, relative gate -10 LU.
+            if (momentary > -70.0f)
+            {
+                const int bin = juce::jlimit (0, histBins - 1, (int) ((momentary + 70.0f) * 10.0f));
+                ++histogram[(size_t) bin];
+                updateIntegrated();
+            }
+        }
+        if (stepsFilled >= 30)
+            shortTerm = toLufs (meanOf (30));
+        else if (stepsFilled > 0)
+            shortTerm = toLufs (meanOf (stepsFilled));
+    }
+
+    void updateIntegrated() noexcept
+    {
+        auto binPower = [] (int bin) { return std::pow (10.0, ((bin + 0.5) / 10.0 - 70.0 + 0.691) / 10.0); };
+        double sum = 0.0;
+        long count = 0;
+        for (int i = 0; i < histBins; ++i)
+            if (histogram[(size_t) i] > 0)
+            {
+                sum += histogram[(size_t) i] * binPower (i);
+                count += histogram[(size_t) i];
+            }
+        if (count == 0)
+            return;
+        const float relGate = toLufs (sum / (double) count) - 10.0f;
+        const int startBin = juce::jlimit (0, histBins - 1, (int) ((relGate + 70.0f) * 10.0f));
+        sum = 0.0;
+        count = 0;
+        for (int i = startBin; i < histBins; ++i)
+            if (histogram[(size_t) i] > 0)
+            {
+                sum += histogram[(size_t) i] * binPower (i);
+                count += histogram[(size_t) i];
+            }
+        if (count > 0)
+            integrated = toLufs (sum / (double) count);
+    }
+
+    static constexpr int histBins = 800; // -70 .. +10 LUFS in 0.1 LU steps
+    double sr = 48000.0;
+    Coeffs pre {}, rlb {};
+    std::array<std::array<double, 4>, 2> z {};
+    int stepSamples = 4800;
+    double stepAcc = 0.0;
+    int stepCount = 0;
+    std::array<double, 30> steps {};
+    int stepIndex = 0, stepsFilled = 0;
+    std::vector<int> histogram;
+};
+
+} // namespace afax::dsp

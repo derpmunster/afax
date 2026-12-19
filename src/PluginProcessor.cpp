@@ -127,6 +127,7 @@ void AfaxProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     host.prepareToPlay (spec, (int) getSelectedEffect());
 
     dryBuffer.setSize (mainChannels, samplesPerBlock, false, false, true);
+    dryDelay.setMaxSamples ((int) std::ceil (sampleRate * 0.05) + 64, juce::jmax (1, mainChannels));
     fadeBuffer.setSize (mainChannels, samplesPerBlock, false, false, true);
 
     constexpr double smoothing = 0.02;
@@ -151,6 +152,9 @@ void AfaxProcessor::releaseResources()
 void AfaxProcessor::serviceEffects()
 {
     host.service ((int) getSelectedEffect());
+    const int active = host.getActiveIndex();
+    if (host.isPrepared (active))
+        host.get (active).messageThreadTick (state);
 
     const int latency = host.get (host.getActiveIndex()).getLatencySamples();
     if (latency != getLatencySamples())
@@ -175,6 +179,12 @@ void AfaxProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBu
         sidechain = &sidechainStorage;
     }
 
+    double bpm = 120.0;
+    if (auto* ph = getPlayHead())
+        if (auto pos = ph->getPosition())
+            if (auto b = pos->getBpm())
+                bpm = *b;
+
     // Hosts may send blocks larger than announced; process in chunks so
     // scratch buffers are never reallocated on the audio thread.
     const int maxChunk = juce::jmax (1, dryBuffer.getNumSamples());
@@ -186,16 +196,16 @@ void AfaxProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBu
         if (sidechain != nullptr)
         {
             juce::AudioBuffer<float> scChunk (sidechainStorage.getArrayOfWritePointers(), sidechainStorage.getNumChannels(), pos, len);
-            processChunk (mainChunk, &scChunk);
+            processChunk (mainChunk, &scChunk, bpm);
         }
         else
         {
-            processChunk (mainChunk, nullptr);
+            processChunk (mainChunk, nullptr, bpm);
         }
     }
 }
 
-void AfaxProcessor::processChunk (juce::AudioBuffer<float>& buffer, const juce::AudioBuffer<float>* sidechain)
+void AfaxProcessor::processChunk (juce::AudioBuffer<float>& buffer, const juce::AudioBuffer<float>* sidechain, double bpm)
 {
     const int numSamples = buffer.getNumSamples();
     const int numChannels = juce::jmin (buffer.getNumChannels(), dryBuffer.getNumChannels());
@@ -227,7 +237,21 @@ void AfaxProcessor::processChunk (juce::AudioBuffer<float>& buffer, const juce::
         buffer.applyGain (inGain.getTargetValue());
     }
 
-    host.process ({ buffer, sidechain }, (int) getSelectedEffect(), isNonRealtime(), fadeBuffer);
+    host.process ({ buffer, sidechain, bpm }, (int) getSelectedEffect(), isNonRealtime(), fadeBuffer);
+
+    // Delay the dry copy by the active effect's latency so Mix, Delta and Bypass stay phase-aligned.
+    const int latency = juce::jlimit (0, dryDelay.capacity() - 4, host.get (host.getActiveIndex()).getLatencySamples());
+    for (int i = 0; i < numSamples; ++i)
+    {
+        for (int ch = 0; ch < numChannels; ++ch)
+        {
+            auto* d = dryBuffer.getWritePointer (ch);
+            dryDelay.push (ch, d[i]);
+            if (latency > 0)
+                d[i] = dryDelay.readInt (ch, latency);
+        }
+        dryDelay.advance();
+    }
 
     // blend = dry + wet·(fx − dry);  delta = blend − dry;  out = (delta mode ? delta : blend) · outGain.
     // Output gain applies after the blend, so it sets the level of the whole signal.

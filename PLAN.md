@@ -24,27 +24,39 @@ Full spec: [docs/BUILD_PROMPT.md](docs/BUILD_PROMPT.md). Tick items as they fini
 - [x] Delta button
 - [ ] Gain-matched bypass, A/B/C/D snapshots
 - [ ] Low-latency mode; separate real-time / render oversampling
-- [ ] Help strip, Focus toggle, rink fades to a frame behind real controls
+- [x] Rink fades to a faint backdrop behind real controls (hockey flair moved to scoreboard, nameplates, buttons, boards)
+- [ ] Help strip, Focus toggle
 - [ ] Starting-point presets (by source) as the browser's first page
-- [ ] Per-effect editor hosting (simple / advanced views)
+- [x] Per-effect editor hosting (Simple / Advanced views, saved with the session), EQ curve with draggable bands, GR scoreboard
 - [ ] Preset system (factory + user, `.afaxpreset`), preset browser
 - [ ] A/B compare, undo/redo
 - [x] Input/output peak meters (lock-free UI feed); LUFS later
-- [ ] Latency reporting per effect + dry-path delay compensation + optional "match latency"
-- [ ] UI scale setting, HiDPI check, accessibility pass
+- [x] Latency reporting per effect + dry-path delay compensation
+- [ ] Optional "match latency"
+- [x] Whole UI scales as one (75 % to 200 %), crisp at any size
+- [ ] UI scale setting, accessibility pass
 
 ## Phase 2: Core DSP library
-- [ ] Parameter smoothing helpers, oversampling (IIR + linear-phase FIR)
-- [ ] ZDF/TPT SVF + ladder, matched (Vicanek) biquads
-- [ ] Linkwitz-Riley + linear-phase crossovers (sum-to-flat tests)
-- [ ] Envelope followers, lookahead delay, true-peak detector, BS.1770 loudness meter
-- [ ] ADAA waveshapers, modulated delay lines (Lagrange/Thiran), FFT/STFT engine, dither
+- [x] Parameter smoothing, oversampling (polyphase IIR, 2x/4x)
+- [ ] Linear-phase FIR oversampling for offline renders
+- [x] ZDF/TPT SVF (all EQ shapes), Butterworth cut cascades, TPT one-poles
+- [ ] Ladder filter, matched (Vicanek) biquads
+- [x] Linkwitz-Riley crossovers with allpass compensation (sum-to-flat test)
+- [ ] Linear-phase crossovers
+- [x] Envelope followers, lookahead delay, 4x true-peak detector, BS.1770 loudness meter (M/S/I)
+- [x] ADAA waveshapers, modulated delay lines (cubic Hermite), TPDF dither, Householder FDN reverb
+- [ ] FFT/STFT engine (analyser, linear phase)
 - [ ] Offline render harness + golden metrics
 
 ## Phase 3: Dynamics: Presööri + Limitteri first (shared engines), then Moltibändi, Diiässäri
+- [x] DSP v1 for all four (characters, lookahead, sidechain, auto gain/release, loudness targets + Learn, relative de-essing with auto-tracking)
 ## Phase 4: Tone: Nakkimuki first (early beta), then Iikuu, Dissari, Bittikrässäri
+- [x] DSP v1 for all four (6-band EQ with dynamic bands and M/S routing, 6 oversampled distortion characters, 3 quantizers, source voicings)
 ## Phase 5: Time/mod: Diilei, Riiverbi, Fläinsäri, Feisseri
+- [x] DSP v1 for all four (tempo sync, tape/BBD modes, freeze, 5 reverb spaces, through-zero flanger, endless phaser)
 ## Phase 6: Mästeri (chain, assistant, reference matching)
+- [x] Chain, 8-second assistant, true-peak limiter, LUFS readout
+- [ ] Reference matching
 ## Phase 7: Design polish (final skins, signature elements, a11y, gallery)
 ## Phase 8: Presets and manual
 ## Phase 9: Release engineering (signing, notarization, installers)

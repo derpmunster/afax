@@ -7,13 +7,16 @@ Starting palettes live in `src/effects/EffectRegistry.cpp`. **Verify each agains
 Screenshots of every theme: `docs/gallery/` (regenerate with `xvfb-run build/afax_screenshots docs/gallery` on Linux, or run `afax_screenshots` directly on Windows/macOS).
 
 ## Shared hockey elements
-- Effect panel is a top-down rink: boards, kick plate, red goal lines, blue lines, dashed centre red line, centre circle, faceoff circles with hash marks, creases and nets, skate scratches.
-- Hanging arena jumbotron shows the jersey number and name; reads "ON ICE", or "IN THE PENALTY BOX (BYPASSED)" when bypassed.
+- Controls come first. They sit on a dark ice surface with only faint markings (centre red line, blue lines, centre circle, faceoff circles) and the effect's jersey number painted in the corner.
+- The header scoreboard shows the jersey number and name, plus a live readout: gain reduction, LUFS, delay time, assistant advice, "ON ICE", or "IN THE PENALTY BOX (BYPASSED)".
+- The effect selector is an LED scoreboard panel (amber text, dot grid, team-colour frame).
 - Red goal lamp in the header lights when the effect is active.
 - Header is a jersey band with shoulder stripes; crossed-sticks mark beside the wordmark.
-- Knobs are pucks with knurled edges; controls sit on the dasher boards (glass edge, team stripes, yellow kick plate).
+- Every control has a jersey nameplate label in the team colour. Knobs are pucks with knurled edges.
+- Toggle buttons are pills with a faceoff dot that lights red when on.
+- Gain reduction shows on a scoreboard readout over a bar.
+- Global controls (Input, Delta, Mix, Output, meters) sit on the dasher boards (glass edge, team stripes, yellow kick plate).
 - Every effect has a jersey number (#01 to #13) and is shown as "Name (Type)".
-- Crowd dots in the stands use the team colours.
 
 | Effect | Club | Direction | Signature element (planned) | Verified |
 |---|---|---|---|---|

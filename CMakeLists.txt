@@ -45,12 +45,14 @@ juce_add_plugin(AFAX
 # (VST3, AU, CLAP, Standalone) link to it, and so do the unit tests.
 target_sources(AFAX PRIVATE
     src/effects/EffectRegistry.cpp
-    src/effects/PassThroughEffect.cpp
+    src/effects/EffectFactory.cpp
     src/EffectHost.cpp
     src/PluginProcessor.cpp
     src/PluginEditor.cpp
     src/ui/Theme.cpp
-    src/ui/HockeyArt.cpp)
+    src/ui/HockeyArt.cpp
+    src/ui/ParamPanel.cpp
+    src/ui/ResponseCurve.cpp)
 target_include_directories(AFAX PUBLIC src)
 target_compile_definitions(AFAX PUBLIC
     JUCE_WEB_BROWSER=0
