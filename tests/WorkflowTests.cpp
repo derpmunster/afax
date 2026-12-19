@@ -2,7 +2,9 @@
 #include "PluginProcessor.h"
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 #include <cmath>
+#include <set>
 
 using namespace afax;
 
@@ -114,15 +116,17 @@ TEST_CASE ("Every factory preset names real parameters with in-range values", "[
         CHECK (perEffect[info.id] >= 4);
 }
 
-TEST_CASE ("Every Iikuu preset is distinct and changes the sound safely", "[workflow][presets]")
+TEST_CASE ("The big preset lists are distinct and change the sound safely", "[workflow][presets]")
 {
+    const auto [effect, expected] = GENERATE (std::pair { EffectId::iikuu, 45 }, std::pair { EffectId::moltibandi, 40 });
     JuceInit j;
     AfaxProcessor p;
     p.setPlayConfigDetails (2, 2, 48000.0, 512);
     p.prepareToPlay (48000.0, 512);
 
     juce::StringArray names;
-    for (const auto& entry : p.getPresets().getEntries (EffectId::iikuu))
+    std::set<std::vector<float>> settings;
+    for (const auto& entry : p.getPresets().getEntries (effect))
     {
         if (entry.kind != PresetManager::Entry::Kind::factory)
             continue;
@@ -130,6 +134,10 @@ TEST_CASE ("Every Iikuu preset is distinct and changes the sound safely", "[work
         CHECK_FALSE (names.contains (entry.name));
         names.add (entry.name);
         REQUIRE (p.getPresets().load (entry));
+        std::vector<float> values;
+        for (auto* prm : p.getParameters())
+            values.push_back (prm->getValue());
+        CHECK (settings.insert (values).second); // no two presets are the same
         p.prepareToPlay (48000.0, 512);
 
         // Wide noise at a typical mix level, so dynamic and mid/side bands work too.
@@ -157,7 +165,7 @@ TEST_CASE ("Every Iikuu preset is distinct and changes the sound safely", "[work
         CHECK (diff > in * 1.0e-4);                                      // it does something
         CHECK (juce::Decibels::gainToDecibels (std::sqrt (out / in)) < 6.0); // and is never a volume jump
     }
-    CHECK (names.size() >= 45);
+    CHECK (names.size() >= expected);
 }
 
 TEST_CASE ("Loading a preset sets its values, resets the rest, and is one undo step", "[workflow][presets]")
