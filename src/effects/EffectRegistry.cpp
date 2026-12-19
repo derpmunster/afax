@@ -12,7 +12,7 @@ static const std::array<EffectInfo, numEffects> effects {{
     { EffectId::presoori,       "presoori",      "PaineKompura",                     "Compressor",                  "\xc3\x84ss\xc3\xa4t", { 0xff120707, 0xff241010, 0xffd71920, 0xff111111, 0xfff4f4f4, 0xfff4f4f4 } },
     { EffectId::diilei,         "diilei",        "Kaikuu",                           "Delay",                       "TPS",             { 0xff0a0a0a, 0xff1e1e1e, 0xfff0f0f0, 0xff5a5a5a, 0xffc8b27a, 0xfff0f0f0 } },
     { EffectId::riiverbi,       "riiverbi",      "Kaivo",                            "Reverb",                      "Lukko",           { 0xff07182e, 0xff0f2b4f, 0xff2a6fdb, 0xffe8eef7, 0xffc9302c, 0xffffffff } },
-    { EffectId::flainsari,      "flainsari",     "Fl\xc3\xa4ins\xc3\xa4ri",          "Retro Flanger",               "Jokerit (90s)",   { 0xff120a18, 0xff22142e, 0xffe0262f, 0xff7a3fb0, 0xff00e5ff, 0xfff7f0ff } },
+    { EffectId::flainsari,      "flainsari",     "V\xc3\xa4p\xc3\xa4tt\xc3\xa4j\xc3\xa4", "Retro Flanger",               "Jokerit (90s)",   { 0xff120a18, 0xff22142e, 0xffe0262f, 0xff7a3fb0, 0xff00e5ff, 0xfff7f0ff } },
     { EffectId::feisseri,       "feisseri",      "Feisseri",                         "Phaser",                      "Pelicans",        { 0xff081a2b, 0xff0f2d47, 0xff3fa9f5, 0xff1b4f8a, 0xffffffff, 0xffeef7ff } },
     { EffectId::dissari,        "dissari",       "Dissari",                          "Distortion",                  "JYP",             { 0xff100606, 0xff1f0c0c, 0xffe2231a, 0xff0d0d0d, 0xffff8a00, 0xfff7eeee } },
     { EffectId::bittikrassari,  "bittikrassari", "Bittikr\xc3\xa4ss\xc3\xa4ri",      "Bitcrusher",                  "KooKoo",          { 0xff101010, 0xff1e1e1e, 0xffff6a13, 0xff2b2b2b, 0xff7cff4f, 0xfff5f5f5 } },

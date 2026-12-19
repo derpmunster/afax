@@ -19,7 +19,7 @@ enum class EffectId : int
     presoori,        // Single-band compressor, shown as PaineKompura
     diilei,          // Delay, shown as Kaikuu
     riiverbi,        // Reverb, shown as Kaivo
-    flainsari,       // Retro flanger
+    flainsari,       // Retro flanger, shown as Väpättäjä
     feisseri,        // Phaser
     dissari,         // Distortion
     bittikrassari,   // Bitcrusher

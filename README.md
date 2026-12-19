@@ -10,7 +10,7 @@ One plugin, thirteen effects. Pick an effect from the selector and the sound eng
 | PaineKompura | Single-band compressor | Ässät |
 | Kaikuu | Delay | TPS |
 | Kaivo | Reverb | Lukko |
-| Fläinsäri | Retro flanger | Jokerit (90s) |
+| Väpättäjä | Retro flanger | Jokerit (90s) |
 | Feisseri | Phaser | Pelicans |
 | Dissari | Distortion | JYP |
 | Bittikrässäri | Bitcrusher | KooKoo |

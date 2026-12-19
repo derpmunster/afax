@@ -51,7 +51,7 @@ All effect names have a **Finglish** flair: English words spelled the way a Finn
 | 4 | Single-band compressor (FL Pressure-style) | **PaineKompura** | Ässät (Pori) | Red, black and white; playing-card / ace motifs, punchy |
 | 5 | Delay | **Kaikuu** | TPS (Turku) | Black and white; old-port-city, tape-echo, archival look |
 | 6 | Reverb | **Kaivo** | Lukko (Rauma) | Blue and white; seaside, old-town wood textures, spacious |
-| 7 | Retro flanger | **Fläinsäri** | Jokerit (Helsinki, 90s era) | Retro 90s arena: jester-inspired motifs, CRT/VHS styling |
+| 7 | Retro flanger | **Väpättäjä** | Jokerit (Helsinki, 90s era) | Retro 90s arena: jester-inspired motifs, CRT/VHS styling |
 | 8 | Phaser | **Feisseri** | Pelicans (Lahti) | Blues and white; lakeside, smooth swirling waves |
 | 9 | Distortion | **Dissari** | JYP (Jyväskylä) | Red and black; industrial, heat, glowing filaments |
 | 10 | Bitcrusher | **Bittikrässäri** | KooKoo (Kouvola) | High-contrast, playful pixel/8-bit styling |
@@ -123,7 +123,7 @@ Build these once in the shell. They matter more to professionals than any single
 | Compressor detector + gain computer | PaineKompura, MultiKompro, Diiässäri, Iikuu dynamic bands |
 | EQ band | Iikuu, Maisteri EQ, every sidechain filter |
 | ADAA saturation | Dissari, Nakkimuki, PaineKompura saturation, Kaikuu tape |
-| Modulation (LFO, sync, envelope, stereo offset) | Fläinsäri, Feisseri, Kaikuu, Kaivo |
+| Modulation (LFO, sync, envelope, stereo offset) | Väpättäjä, Feisseri, Kaikuu, Kaivo |
 | Loudness + target picker | Limitteri, Maisteri |
 
 ### 4.0.2 Per-effect ease-of-use additions
@@ -134,7 +134,7 @@ Build these once in the shell. They matter more to professionals than any single
 - **PaineKompura:** Style picker (Glue, Punch, Smooth, Squash) and Character picker (Clean, Opto, FET, Vari-Mu, VCA); target-GR band on the meter; ratio to ∞.
 - **Kaikuu:** echo timeline display; Duck in the simple view; kill-dry for sends; presets by use (Vocal throw, Slapback, Dub, Ambient wash); reverse/pitch features on an FX sub-page.
 - **Kaivo:** one Size control through room→hall→cathedral; Distance knob (pre-delay + early/late); decay-curve display; low/high cut on the return; kill-dry.
-- **Fläinsäri / Feisseri:** Style picker first (Jet, Tape, Studio 70s, Through-zero / Vintage, Modern, Endless); live comb or notch display; Rate in Hz and note values; Feisseri Colour knob sets stages + spread.
+- **Väpättäjä / Feisseri:** Style picker first (Jet, Tape, Studio 70s, Through-zero / Vintage, Modern, Endless); live comb or notch display; Rate in Hz and note values; Feisseri Colour knob sets stages + spread.
 - **Dissari:** characters named by sound (Warm Tube, Tape, Crunch, Fuzz, Broken Speaker, Fold) with short descriptions; Drive with auto-gain; Tone as a dark↔bright tilt; harmonics display.
 - **Bittikrässäri:** 2D pad (rate × bits); Wobble modulation knob; classic hardware presets (8-bit console, 12-bit sampler, telephone).
 - **Nakkimuki:** Fat + Grease stay the whole simple view; Source picker (Drums, Bass, Vocal, Synth, Mix bus) re-maps the macros; bass-safe mono sub; ceiling clipper; harmonic fill display. Budget real listening time on 10–20 tracks to tune the macro curves.
@@ -175,7 +175,7 @@ For each effect: **Simple view** lists what appears by default. **Advanced** is 
 - **Advanced:** early reflection designer; size, density, diffusion, modulation depth/rate; frequency-dependent decay (low/mid/high multipliers and crossovers); damping; shimmer (±12 semitone); freeze; ducking; gating; stereo width; M/S EQ on the tail; algorithm modes: Hall, Plate, Room, Chamber, Spring, "Arena" (a big-hall algorithm signature for ÄfÄX).
 - **Algorithm:** high-order **feedback delay network** (16+ lines) with modulated, orthogonal (Householder/Hadamard) mixing; **velvet-noise** early reflections; allpass diffusion chains; frequency-dependent decay via per-line shelving filters tuned to target RT60.
 
-### 4.7 Fläinsäri — retro flanger (Jokerit, 90s)
+### 4.7 Väpättäjä — retro flanger (Jokerit, 90s)
 - **Simple:** Rate, Depth, Feedback (±), Mix, Style (Tape / Jet / BBD / Through-zero).
 - **Advanced:** manual sweep, LFO shapes (sine, triangle, random, envelope follower), stereo phase offset, tempo sync, **through-zero flanging**, negative feedback, BBD clock-noise and filtering emulation, "vintage age" control, filter in feedback path.
 - **Algorithm:** high-quality modulated delay (minimum 2× oversampled), through-zero achieved with delayed dry path, BBD model as in Kaikuu.
@@ -255,7 +255,7 @@ Inspired by the idea of a one-knob "make it fatter" processor, but with original
 - **Phase 2 — Core DSP library:** all shared blocks from §3.1 with tests and benchmarks.
 - **Phase 3 — Dynamics group:** PaineKompura and Limitteri first (they create the detector and limiter engines), then MultiKompro, Diiässäri.
 - **Phase 4 — Tone group:** Nakkimuki first (best candidate for an early public beta), then Iikuu, Dissari, Bittikrässäri.
-- **Phase 5 — Time/modulation group:** Kaikuu, Kaivo, Fläinsäri, Feisseri.
+- **Phase 5 — Time/modulation group:** Kaikuu, Kaivo, Väpättäjä, Feisseri.
 - **Phase 6 — Maisteri:** chain, assistant, reference matching, tonal balance; reuses earlier engines.
 - **Phase 7 — Design polish:** final per-team skins, signature elements, animations, accessibility, screenshot gallery.
 - **Phase 8 — Presets and manual:** at least 15 factory presets per effect (30 for Maisteri), user manual.

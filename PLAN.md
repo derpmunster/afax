@@ -53,7 +53,7 @@ Full spec: [docs/BUILD_PROMPT.md](docs/BUILD_PROMPT.md). Tick items as they fini
 - [x] DSP v1 for all four (characters, lookahead, sidechain, auto gain/release, loudness targets + Learn, relative de-essing with auto-tracking)
 ## Phase 4: Tone: Nakkimuki first (early beta), then Iikuu, Dissari, Bittikrässäri
 - [x] DSP v1 for all four (6-band EQ with dynamic bands and M/S routing, 6 oversampled distortion characters, 3 quantizers, source voicings)
-## Phase 5: Time/mod: Kaikuu, Kaivo, Fläinsäri, Feisseri
+## Phase 5: Time/mod: Kaikuu, Kaivo, Väpättäjä, Feisseri
 - [x] DSP v1 for all four (tempo sync, tape/BBD modes, freeze, 5 reverb spaces, through-zero flanger, endless phaser)
 ## Phase 6: Maisteri (chain, assistant, reference matching)
 - [x] Chain, 8-second assistant, true-peak limiter, LUFS readout

@@ -26,7 +26,7 @@ Screenshots of every theme: `docs/gallery/` (regenerate with `xvfb-run build/afa
 | PaineKompura | Ässät | Red, black, white | Playing-card frame around the GR meter | ☐ |
 | Kaikuu | TPS | Black, white; old port city | Tape reels / archival film look | ☐ |
 | Kaivo | Lukko | Blue, white, red accent; seaside old town | Wood-panel texture, wave-shaped decay view | ☐ |
-| Fläinsäri | Jokerit (90s) | Retro 90s arena | CRT scanlines, jester-inspired pattern | ☐ |
+| Väpättäjä | Jokerit (90s) | Retro 90s arena | CRT scanlines, jester-inspired pattern | ☐ |
 | Feisseri | Pelicans | Blues and white; lakeside | Swirling water ripple LFO display | ☐ |
 | Dissari | JYP | Red, black; industrial heat | Glowing filament drive meter | ☐ |
 | Bittikrässäri | KooKoo | Orange, black; playful | Pixel/8-bit scoreboard display | ☐ |

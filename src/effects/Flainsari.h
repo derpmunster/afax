@@ -6,7 +6,7 @@
 namespace afax
 {
 
-/** Fläinsäri — retro flanger: jet, tape, 70s studio (BBD) and through-zero styles. */
+/** Väpättäjä — retro flanger: jet, tape, 70s studio (BBD) and through-zero styles. */
 class Flainsari final : public EffectBase
 {
 public:

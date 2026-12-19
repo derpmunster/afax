@@ -918,7 +918,7 @@ const std::vector<FactoryPreset>& getFactoryPresets()
           { { "killdry", 1.0f }, { "mode", 2.0f }, { "size", 50.0f }, { "decay", 1.8f }, { "predelay", 35.0f },
             { "damping", 8000.0f }, { "level", 100.0f }, { "lowcut", 250.0f } } },
 
-        // Fläinsäri (Retro Flanger). Styles: 0 Jet, 1 Tape, 2 Studio 70s, 3 Through-Zero.
+        // Väpättäjä (Retro Flanger). Styles: 0 Jet, 1 Tape, 2 Studio 70s, 3 Through-Zero.
         { E::flainsari, "Classic Jet", { { "style", 0.0f }, { "rate", 0.15f }, { "depth", 80.0f }, { "feedback", 70.0f }, { "manual", 2.0f } } },
         { E::flainsari, "Tape: Through-Zero", { { "style", 3.0f }, { "rate", 0.1f }, { "depth", 90.0f }, { "feedback", 30.0f } } },
         { E::flainsari, "Studio 70s: Wide Shimmer", { { "style", 2.0f }, { "rate", 0.6f }, { "depth", 30.0f }, { "feedback", 10.0f },
