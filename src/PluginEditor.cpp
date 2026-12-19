@@ -30,6 +30,10 @@ EditorView::EditorView (AfaxProcessor& p, Theme& t) : processor (p), theme (t)
         effectSelector.addItem (hockey::jerseyLabel (info.id) + "  " + utf8 (getFullDisplayName (info.id)), itemId++);
     effectSelector.setTitle ("Effect");
     effectSelector.setTooltip ("Pick the effect for this instance. Only the selected effect uses CPU and memory.");
+    effectSelector.getProperties().set (paramIdProperty, ParamIDs::effect);
+    bypassButton.getProperties().set (paramIdProperty, ParamIDs::bypass);
+    deltaButton.getProperties().set (paramIdProperty, ParamIDs::delta);
+    matchButton.getProperties().set (paramIdProperty, ParamIDs::gainMatch);
     addAndMakeVisible (effectSelector);
     effectAttachment = std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment> (state, ParamIDs::effect, effectSelector);
 
@@ -135,6 +139,7 @@ EditorView::~EditorView()
 
 void EditorView::setupKnob (Knob& k, const juce::String& paramId, const juce::String& text, const juce::String& tip)
 {
+    k.slider.getProperties().set (paramIdProperty, paramId);
     k.slider.setTitle (text);
     k.slider.setTooltip (tip);
     k.slider.setTextBoxStyle (juce::Slider::TextBoxBelow, false, 80, 16);
@@ -627,11 +632,12 @@ void EditorView::layoutBody()
 }
 
 //==============================================================================
-AfaxEditor::AfaxEditor (AfaxProcessor& p) : AudioProcessorEditor (p)
+AfaxEditor::AfaxEditor (AfaxProcessor& p) : AudioProcessorEditor (p), afaxProcessor (p)
 {
     setLookAndFeel (&theme);
     view = std::make_unique<EditorView> (p, theme);
     addAndMakeVisible (*view);
+    view->addMouseListener (this, true);
 
     setResizable (true, true);
     setResizeLimits (baseWidth * 3 / 4, baseHeight * 3 / 4, baseWidth * 2, baseHeight * 2);
@@ -642,8 +648,24 @@ AfaxEditor::AfaxEditor (AfaxProcessor& p) : AudioProcessorEditor (p)
 
 AfaxEditor::~AfaxEditor()
 {
+    view->removeMouseListener (this);
     view.reset();
     setLookAndFeel (nullptr);
+}
+
+void AfaxEditor::mouseUp (const juce::MouseEvent& e)
+{
+    if (! e.mods.isPopupMenu() || e.mouseWasDraggedSinceMouseDown() || getHostContext() == nullptr)
+        return;
+    for (auto* c = e.eventComponent; c != nullptr && c != this; c = c->getParentComponent())
+    {
+        const auto id = c->getProperties()[paramIdProperty].toString();
+        if (id.isEmpty())
+            continue;
+        if (auto menu = getHostContext()->getContextMenuForParameter (afaxProcessor.getState().getParameter (id)))
+            menu->showNativeMenu (getMouseXYRelative());
+        return;
+    }
 }
 
 void AfaxEditor::resized()

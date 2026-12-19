@@ -42,7 +42,7 @@ ParamPanel::ParamPanel (juce::AudioProcessorValueTreeState& state, const std::ve
         }
         else if (dynamic_cast<juce::AudioParameterBool*> (param) != nullptr)
         {
-            c->toggle = std::make_unique<juce::TextButton> (label);
+            c->toggle = std::make_unique<ParamButton> (label);
             c->toggle->setClickingTogglesState (true);
             c->toggle->setTitle (spec.label);
             c->bAtt = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment> (state, spec.id, *c->toggle);
@@ -58,6 +58,7 @@ ParamPanel::ParamPanel (juce::AudioProcessorValueTreeState& state, const std::ve
         c->label = std::make_unique<Nameplate>();
         c->label->setText (label);
         addAndMakeVisible (*c->label);
+        c->main()->getProperties().set (paramIdProperty, spec.id);
         addAndMakeVisible (c->main());
         if (c->toggle)
             c->label->setVisible (false); // the button carries its own text

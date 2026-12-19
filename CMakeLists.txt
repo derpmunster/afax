@@ -89,6 +89,10 @@ if(AFAX_BUILD_TESTS)
     add_subdirectory(tests)
 endif()
 
+if(WIN32)
+    add_subdirectory(fl)
+endif()
+
 # Renders every effect's UI to PNG (visual review / docs gallery).
 add_executable(afax_screenshots tools/Screenshots.cpp)
 target_link_libraries(afax_screenshots PRIVATE AFAX)

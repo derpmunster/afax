@@ -23,3 +23,6 @@ The rink no longer fills the window. Controls sit on a dark ice surface with fai
 
 ## D7: Sidechain is an optional stereo aux input
 Disabled by default (as hosts expect); mono or stereo accepted. Effects receive it via ProcessContext::sidechain (nullptr when not connected).
+
+## D9: A native FL Studio plugin next to the VST3 (Eetu, 2026-12-19)
+`fl/` wraps the same `AfaxProcessor` with Image-Line's SDK; no DSP or UI is duplicated. FL stores native automation by parameter number, so `fl/FlParamIds.inc` freezes the order: append only, checked by the `[fl]` unit test. Smart disable is off for it, since it would cut delay and reverb tails. Windows only until the macOS version can be tested.

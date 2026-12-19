@@ -116,6 +116,8 @@ jobs:
             cp -R "build/AFAX_artefacts/${{ env.BUILD_TYPE }}/Standalone/AfAX.app" dist/
           else
             cp "build/AFAX_artefacts/${{ env.BUILD_TYPE }}/Standalone/AfAX.exe" dist/
+            mkdir -p "dist/FL Studio"
+            cp -R "build/AFAX_artefacts/${{ env.BUILD_TYPE }}/FL/AfAX" "dist/FL Studio/"
           fi
           echo "UNSIGNED development build. Not for distribution." > dist/README-UNSIGNED.txt
 

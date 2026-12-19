@@ -18,7 +18,7 @@ One plugin, thirteen effects. Pick an effect from the selector and the sound eng
 | Limitteri | Hard limiter | SaiPa |
 | Diiässäri | De-esser | Vaasan Sport |
 
-Formats: **VST3** (Windows, macOS; works in FL Studio), plus CLAP, AU (macOS) and Standalone.
+Formats: **VST3** (Windows, macOS), a **native FL Studio plugin** (Windows), plus CLAP, AU (macOS) and Standalone.
 
 > Visual themes are inspired by Finnish hockey culture. ÄfÄX is not affiliated with or endorsed by any club, Liiga or the Finnish Ice Hockey Association.
 
@@ -42,7 +42,15 @@ Plugins land in `build/AFAX_artefacts/Release/<Format>/`.
 
 For a macOS universal binary add `-DCMAKE_OSX_ARCHITECTURES="arm64;x86_64"`.
 
-### Installing for FL Studio (dev builds)
+### Native FL Studio plugin (Windows)
+
+Same engine, window and presets as the VST3, but FL treats it as one of its own effects: right-click a control for FL's automation and link menu, values show in FL's hint bar, and the mixer's sidechain routing feeds the key input directly.
+
+Copy the folder `build/AFAX_artefacts/Release/FL/AfAX` to `C:\Program Files\Image-Line\FL Studio 2026\Plugins\Fruity\Effects\`, then restart FL Studio. Projects made with the VST3 keep using the VST3; the two are separate plugins to FL.
+
+The FL SDK headers belong to Image-Line and are downloaded at configure time, not stored here.
+
+### Installing the VST3 for FL Studio (dev builds)
 
 - **Windows:** copy `AfAX.vst3` to `C:\Program Files\Common Files\VST3\`, then in FL Studio open *Options → Manage plugins → Find plugins*.
 - **macOS:** copy `AfAX.vst3` to `~/Library/Audio/Plug-Ins/VST3/`, then rescan in FL Studio's plugin manager. Unsigned builds may need `xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/VST3/AfAX.vst3`.

@@ -72,9 +72,9 @@ private:
 
     juce::ComboBox effectSelector;
     std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> effectAttachment;
-    juce::TextButton bypassButton { "Bypass" };
+    ParamButton bypassButton { "Bypass" };
     std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> bypassAttachment;
-    juce::TextButton deltaButton { "Delta" };
+    ParamButton deltaButton { "Delta" };
     std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> deltaAttachment;
     juce::TextButton simpleButton { "Simple" }, advancedButton { "Advanced" };
 
@@ -87,7 +87,7 @@ private:
     // Line changes (A/B/C/D), Level Match, Undo/Redo on the boards.
     Nameplate linesLabel;
     std::array<LineButton, Lines::numLines> lineButtons;
-    juce::TextButton matchButton { "Level Match" };
+    ParamButton matchButton { "Level Match" };
     std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> matchAttachment;
     juce::TextButton undoButton { "Undo" }, redoButton { "Redo" };
     juce::Rectangle<int> matchInfoArea;
@@ -119,10 +119,14 @@ public:
     void paint (juce::Graphics&) override {}
     void resized() override;
 
+    /** Right-click on a control: the host's menu for that parameter (automation, MIDI link...). */
+    void mouseUp (const juce::MouseEvent&) override;
+
     static constexpr int baseWidth = EditorView::baseWidth;
     static constexpr int baseHeight = EditorView::baseHeight;
 
 private:
+    AfaxProcessor& afaxProcessor;
     Theme theme;
     std::unique_ptr<EditorView> view;
 };
