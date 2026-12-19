@@ -19,12 +19,13 @@ public:
 
     void paint (juce::Graphics&) override;
     void resized() override;
+    bool keyPressed (const juce::KeyPress&) override;
+
+    /** Runs one UI refresh now (meters, scoreboard, analyser); for tools and tests. */
+    void pollNow();
 
     static constexpr int baseWidth = 900;
     static constexpr int baseHeight = 600;
-
-    /** Saved with the session so the editor reopens in the same mode. */
-    static constexpr const char* advancedProperty = "uiAdvanced";
 
 private:
     void timerCallback() override;
@@ -36,6 +37,23 @@ private:
     bool updateStatus(); // true when the scoreboard text or lamp changed
     void drawMeter (juce::Graphics&, juce::Rectangle<int>, const float* levelsDb, const juce::String& label);
     void drawGainReduction (juce::Graphics&, juce::Rectangle<int>);
+    void refreshPresetList();
+    void stepPreset (int delta);
+    void showSaveDialog();
+    void refreshWorkflowButtons();
+
+    /** Line-change button: click recalls the line, right-click offers "copy here". */
+    struct LineButton final : public juce::TextButton
+    {
+        std::function<void()> onRightClick;
+        void mouseDown (const juce::MouseEvent& e) override
+        {
+            if (e.mods.isPopupMenu() && onRightClick != nullptr)
+                onRightClick();
+            else
+                juce::TextButton::mouseDown (e);
+        }
+    };
 
     struct Knob
     {
@@ -59,6 +77,21 @@ private:
     juce::TextButton deltaButton { "Delta" };
     std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> deltaAttachment;
     juce::TextButton simpleButton { "Simple" }, advancedButton { "Advanced" };
+
+    // Presets: < [name] > Save
+    juce::TextButton prevPreset { "<" }, nextPreset { ">" }, savePreset { "Save" };
+    juce::ComboBox presetBox;
+    std::vector<PresetManager::Entry> presetEntries;
+    juce::String shownPresetName;
+
+    // Line changes (A/B/C/D), Level Match, Undo/Redo on the boards.
+    Nameplate linesLabel;
+    std::array<LineButton, Lines::numLines> lineButtons;
+    juce::TextButton matchButton { "Level Match" };
+    std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> matchAttachment;
+    juce::TextButton undoButton { "Undo" }, redoButton { "Redo" };
+    juce::Rectangle<int> matchInfoArea;
+    float shownMatchDb = 0.0f;
 
     Knob inKnob, mixKnob, outKnob;
 

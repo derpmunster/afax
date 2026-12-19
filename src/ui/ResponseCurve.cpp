@@ -10,16 +10,63 @@ ResponseCurve::ResponseCurve (Effect& effectIn, juce::AudioProcessorValueTreeSta
     prefix = juce::String (info.key.data(), info.key.size()) + ".b";
     while (state.getParameter (prefix + juce::String (numBands + 1) + "freq") != nullptr)
         ++numBands;
+    spectrumDb.fill (-120.0f);
+    if (effect.hasAnalyser())
+        effect.setAnalyserActive (true);
     startTimerHz (30);
+}
+
+ResponseCurve::~ResponseCurve()
+{
+    stopTimer();
+    if (effect.hasAnalyser())
+        effect.setAnalyserActive (false);
+}
+
+void ResponseCurve::timerCallback()
+{
+    if (effect.hasAnalyser())
+        updateSpectrum();
+    repaint();
+}
+
+void ResponseCurve::updateSpectrum()
+{
+    double rate = 48000.0;
+    if (effect.readAnalyser (fftData.data(), fftSize, rate) != fftSize)
+        return;
+
+    std::fill (fftData.begin() + fftSize, fftData.end(), 0.0f);
+    window.multiplyWithWindowingTable (fftData.data(), (size_t) fftSize);
+    fft.performFrequencyOnlyForwardTransform (fftData.data(), true);
+
+    // One point per 1/16 octave or so; take the loudest bin in each slot,
+    // tilt +4.5 dB/octave around 1 kHz so a typical mix reads flat, decay ~36 dB/s.
+    const float norm = 4.0f / (float) fftSize; // Hann coherent gain is 0.5
+    const float binHz = (float) rate / (float) fftSize;
+    for (int p = 0; p < numPoints; ++p)
+    {
+        const float f0 = 20.0f * std::pow (1000.0f, (float) p / numPoints);
+        const float f1 = 20.0f * std::pow (1000.0f, (float) (p + 1) / numPoints);
+        const int b0 = juce::jlimit (1, fftSize / 2, (int) std::floor (f0 / binHz));
+        const int b1 = juce::jlimit (b0, fftSize / 2, (int) std::ceil (f1 / binHz));
+        float mag = 0.0f;
+        for (int b = b0; b <= b1; ++b)
+            mag = std::max (mag, fftData[(size_t) b]);
+        const float fc = std::sqrt (f0 * f1);
+        const float db = juce::Decibels::gainToDecibels (mag * norm, -120.0f) + 4.5f * std::log2 (fc / 1000.0f);
+        spectrumDb[(size_t) p] = std::max (db, spectrumDb[(size_t) p] - 1.2f);
+    }
+    haveSpectrum = true;
 }
 
 float ResponseCurve::freqToX (float f) const
 {
-    return (float) getWidth() * std::log (f / 20.0f) / std::log (20000.0f / 20.0f);
+    return inset + ((float) getWidth() - 2.0f * inset) * std::log (f / 20.0f) / std::log (20000.0f / 20.0f);
 }
 float ResponseCurve::xToFreq (float x) const
 {
-    return 20.0f * std::pow (1000.0f, juce::jlimit (0.0f, 1.0f, x / (float) getWidth()));
+    return 20.0f * std::pow (1000.0f, juce::jlimit (0.0f, 1.0f, (x - inset) / ((float) getWidth() - 2.0f * inset)));
 }
 float ResponseCurve::dbToY (float db) const
 {
@@ -85,6 +132,31 @@ void ResponseCurve::paint (juce::Graphics& g)
     g.setFont (juce::FontOptions (10.0f));
     for (auto [f, s] : { std::pair { 100.0f, "100" }, { 1000.0f, "1k" }, { 10000.0f, "10k" } })
         g.drawText (s, juce::Rectangle<float> (freqToX (f) + 3.0f, bounds.getBottom() - 14.0f, 30.0f, 12.0f), juce::Justification::left);
+
+    // Live spectrum, drawn in neutral white so it never reads as the EQ curve.
+    if (haveSpectrum)
+    {
+        juce::Path line;
+        const float h = bounds.getHeight();
+        auto toY = [h] (float db) { return juce::jlimit (0.0f, h, h * (1.0f - (db + 90.0f) / 90.0f)); };
+        for (int p = 0; p < numPoints; ++p)
+        {
+            const float fc = 20.0f * std::pow (1000.0f, ((float) p + 0.5f) / numPoints);
+            const juce::Point<float> pt { freqToX (fc), toY (spectrumDb[(size_t) p]) };
+            if (p == 0)
+                line.startNewSubPath (pt);
+            else
+                line.lineTo (pt);
+        }
+        juce::Path area (line);
+        area.lineTo (line.getCurrentPosition().x, h);
+        area.lineTo (freqToX (20.0f), h);
+        area.closeSubPath();
+        g.setColour (text.withAlpha (0.10f));
+        g.fillPath (area);
+        g.setColour (text.withAlpha (0.25f));
+        g.strokePath (line, juce::PathStrokeType (1.0f));
+    }
 
     juce::Path curve;
     const int steps = juce::jmax (64, getWidth() / 3);

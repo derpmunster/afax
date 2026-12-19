@@ -2,6 +2,7 @@
 
 #include "effects/Effect.h"
 #include <juce_audio_processors/juce_audio_processors.h>
+#include <juce_dsp/juce_dsp.h>
 
 namespace afax
 {
@@ -13,6 +14,10 @@ class ResponseCurve final : public juce::Component, private juce::Timer
 {
 public:
     ResponseCurve (Effect& effectIn, juce::AudioProcessorValueTreeState& stateIn);
+    ~ResponseCurve() override;
+
+    /** One refresh now (for tools and tests). */
+    void pollNow() { timerCallback(); }
 
     void paint (juce::Graphics&) override;
     void mouseDown (const juce::MouseEvent&) override;
@@ -22,7 +27,8 @@ public:
     void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails&) override;
 
 private:
-    void timerCallback() override { repaint(); }
+    void timerCallback() override;
+    void updateSpectrum();
 
     float freqToX (float f) const;
     float xToFreq (float x) const;
@@ -40,6 +46,15 @@ private:
     int numBands = 0;
     int dragging = -1;
     static constexpr float rangeDb = 18.0f;
+    static constexpr float inset = 12.0f; // keeps edge nodes fully visible
+
+    // Live spectrum behind the curve (Pro-Q style), only while this component exists.
+    static constexpr int fftOrder = 11, fftSize = 1 << fftOrder, numPoints = 160;
+    juce::dsp::FFT fft { fftOrder };
+    juce::dsp::WindowingFunction<float> window { (size_t) fftSize, juce::dsp::WindowingFunction<float>::hann, true };
+    std::vector<float> fftData = std::vector<float> ((size_t) fftSize * 2, 0.0f);
+    std::array<float, numPoints> spectrumDb {};
+    bool haveSpectrum = false;
 };
 
 } // namespace afax

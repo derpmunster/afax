@@ -45,7 +45,35 @@ public:
         }
     }
 
-    void prepare (const juce::dsp::ProcessSpec& spec) override { sr = spec.sampleRate; }
+    void prepare (const juce::dsp::ProcessSpec& spec) override
+    {
+        sr = spec.sampleRate;
+        const juce::SpinLock::ScopedLockType sl (analyserLock);
+        if ((int) analyser.size() != analyserSize)
+            analyser.assign ((size_t) analyserSize, 0.0f);
+    }
+
+    void release() override
+    {
+        const juce::SpinLock::ScopedLockType sl (analyserLock);
+        analyser.clear();
+        analyser.shrink_to_fit();
+    }
+
+    bool hasAnalyser() const override { return true; }
+    void setAnalyserActive (bool wanted) override { analyserWanted.store (wanted); }
+
+    int readAnalyser (float* dest, int num, double& rate) override
+    {
+        const juce::SpinLock::ScopedTryLockType sl (analyserLock);
+        if (! sl.isLocked() || analyser.empty() || num > analyserSize)
+            return 0;
+        rate = sr;
+        const int wp = analyserPos.load (std::memory_order_acquire);
+        for (int i = 0; i < num; ++i)
+            dest[i] = analyser[(size_t) ((wp - num + i) & (analyserSize - 1))];
+        return num;
+    }
 
     void reset() override
     {
@@ -75,6 +103,9 @@ public:
             if (bd.dynamic)
                 bd.detector.setup (dsp::Svf::Type::bandPass, sr, bp (k, freq), std::max (0.5f, bp (k, q)));
         }
+
+        const bool feed = analyserWanted.load (std::memory_order_relaxed) && ! analyser.empty();
+        int wp = analyserPos.load (std::memory_order_relaxed);
 
         for (int i = 0; i < n; ++i)
         {
@@ -120,7 +151,14 @@ public:
             b.getWritePointer (0)[i] = l;
             if (nch > 1)
                 b.getWritePointer (1)[i] = r;
+            if (feed)
+            {
+                analyser[(size_t) wp] = 0.5f * (l + r);
+                wp = (wp + 1) & (analyserSize - 1);
+            }
         }
+        if (feed)
+            analyserPos.store (wp, std::memory_order_release);
     }
 
     bool hasResponseCurve() const override { return true; }
@@ -189,6 +227,13 @@ private:
 
     double sr = 44100.0;
     static constexpr double curveRate = 48000.0;
+
+    // Spectrum feed: written by the audio thread only while the editor shows the curve.
+    static constexpr int analyserSize = 8192;
+    std::vector<float> analyser;
+    std::atomic<int> analyserPos { 0 };
+    std::atomic<bool> analyserWanted { false };
+    juce::SpinLock analyserLock;
     std::array<Band, numBands> bands;
 };
 

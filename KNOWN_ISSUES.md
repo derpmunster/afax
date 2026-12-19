@@ -1,7 +1,9 @@
 # Known issues
 
 - DSP is v1 for every effect: it works and is tested for stability, but has not had listening tests or golden-metric renders yet.
-- Not built yet: Iikuu spectrum analyser and linear-phase mode, Mästeri reference matching, presets, A/B snapshots, gain-matched bypass, undo/redo, help strip.
+- Not built yet: Iikuu linear-phase mode, Mästeri reference matching, help strip, Focus mode, Quick macros, preset tagging/search.
+- Presets show the loaded name even after you change a control (no "modified" mark yet).
+- Undo covers parameter edits only; view mode and line contents are not undoable.
 - In real time, a switch waits for the processor's 20 Hz service timer (≤ 50 ms + prepare time) before crossfading. Offline renders switch immediately.
 - Latency changes when switching between effects with different latency (e.g. Limitteri lookahead, Dissari oversampling). Hosts re-sync on the next transport start.
 - Lifecycle concurrency is stress-tested but not yet run under ThreadSanitizer; add a TSan CI job.

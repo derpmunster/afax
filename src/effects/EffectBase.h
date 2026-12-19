@@ -50,6 +50,8 @@ protected:
 
     static juce::String format (float v, Unit u)
     {
+        if (std::abs (v) < 0.005f)
+            v = 0.0f; // never show "-0.0"
         switch (u)
         {
             case Unit::dB:        return juce::String (v, std::abs (v) < 10.0f ? 1 : 0) + " dB";

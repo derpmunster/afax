@@ -1,0 +1,66 @@
+#pragma once
+
+#include "UndoHistory.h"
+#include "effects/EffectRegistry.h"
+#include <juce_audio_processors/juce_audio_processors.h>
+
+namespace afax
+{
+
+/** A built-in starting point. Values are plain (display) units, keyed by the parameter
+    name inside the effect ("threshold", "b3gain"), or "mix" for the global Mix. */
+struct FactoryPreset
+{
+    EffectId effect;
+    const char* name;
+    std::vector<std::pair<const char*, float>> values;
+};
+
+const std::vector<FactoryPreset>& getFactoryPresets();
+
+/** Lists, loads and saves presets for one effect at a time.
+
+    Loading a preset resets every parameter of its effect to the default, applies the
+    preset's values and sets Mix (100 % unless the preset says otherwise). Input and
+    Output gain are left alone. A load is one undo step. User presets are XML files
+    (.afaxpreset) in Documents/AfAX/Presets/<effect>/. */
+class PresetManager
+{
+public:
+    PresetManager (juce::AudioProcessorValueTreeState&, UndoHistory&);
+
+    struct Entry
+    {
+        enum class Kind { init, factory, user };
+        juce::String name;
+        Kind kind = Kind::init;
+        int factoryIndex = -1;
+        juce::File file;
+    };
+
+    std::vector<Entry> getEntries (EffectId) const;
+    bool load (const Entry&);
+    bool saveUser (EffectId, const juce::String& name);
+
+    juce::File getUserFolder (EffectId) const;
+    void setUserRoot (const juce::File& root) { userRoot = root; }
+
+    /** Name of the last loaded or saved preset; safe from any thread. */
+    juce::String getCurrentName() const;
+    void setCurrentName (const juce::String&);
+
+    static constexpr const char* fileExtension = ".afaxpreset";
+    static constexpr const char* defaultName = "Default";
+
+private:
+    using Values = std::vector<std::pair<juce::String, float>>; // full parameter ID -> plain value
+    void apply (EffectId, const Values&, const juce::String& name);
+
+    juce::AudioProcessorValueTreeState& state;
+    UndoHistory& undo;
+    juce::File userRoot;
+    juce::CriticalSection nameLock;
+    juce::String currentName { defaultName };
+};
+
+} // namespace afax

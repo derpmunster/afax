@@ -1,0 +1,279 @@
+#include "Presets.h"
+#include "PluginProcessor.h"
+
+namespace afax
+{
+
+namespace
+{
+    juce::String keyOf (EffectId id)
+    {
+        const auto k = getEffectInfo (id).key;
+        return juce::String (k.data(), k.size());
+    }
+} // namespace
+
+// Starting points, named by source. Choice values are item indices; switches are 0/1.
+const std::vector<FactoryPreset>& getFactoryPresets()
+{
+    using E = EffectId;
+    static const std::vector<FactoryPreset> presets {
+        // Iikuu (Parametric EQ). Bands: 1 Low Cut, 2 Low shelf, 3 Low Mid, 4 High Mid, 5 High shelf, 6 High Cut.
+        { E::iikuu, "Vocal: Clean and Present", { { "b1freq", 90.0f }, { "b3freq", 300.0f }, { "b3gain", -2.5f }, { "b3q", 1.2f },
+                                                  { "b4freq", 3200.0f }, { "b4gain", 2.0f }, { "b4q", 0.9f }, { "b5freq", 10000.0f }, { "b5gain", 2.5f } } },
+        { E::iikuu, "Vocal: Tame Mud (Dynamic)", { { "b1freq", 80.0f }, { "b3freq", 450.0f }, { "b3q", 1.4f }, { "b3dynthr", -30.0f }, { "b3dynrange", -5.0f },
+                                                   { "b4freq", 5000.0f }, { "b4gain", 1.5f } } },
+        { E::iikuu, "Drums: Kick Punch", { { "b1freq", 30.0f }, { "b2freq", 60.0f }, { "b2gain", 3.0f }, { "b3freq", 350.0f }, { "b3gain", -4.0f },
+                                           { "b3q", 1.5f }, { "b4freq", 4000.0f }, { "b4gain", 3.0f } } },
+        { E::iikuu, "Bass: Tight Low End", { { "b1freq", 35.0f }, { "b2freq", 80.0f }, { "b2gain", 2.0f }, { "b3freq", 250.0f }, { "b3gain", -3.0f },
+                                             { "b4freq", 900.0f }, { "b4gain", 1.5f }, { "b6freq", 8000.0f } } },
+        { E::iikuu, "Mix Bus: Gentle Smile", { { "b2freq", 60.0f }, { "b2gain", 1.5f }, { "b3freq", 400.0f }, { "b3gain", -1.0f }, { "b3q", 0.7f },
+                                               { "b5freq", 12000.0f }, { "b5gain", 1.5f } } },
+
+        // Moltibändi (Multiband Compressor)
+        { E::moltibandi, "Mix Bus: Glue", { { "lowamount", 25.0f }, { "midamount", 20.0f }, { "highamount", 20.0f }, { "speed", 40.0f } } },
+        { E::moltibandi, "Drums: Punchy Bus", { { "lowamount", 45.0f }, { "midamount", 30.0f }, { "highamount", 25.0f }, { "speed", 70.0f }, { "lowthr", -20.0f } } },
+        { E::moltibandi, "Vocal: Smooth", { { "lowamount", 20.0f }, { "midamount", 40.0f }, { "highamount", 50.0f }, { "speed", 60.0f }, { "highx", 5000.0f } } },
+        { E::moltibandi, "Bass: Even Out", { { "lowamount", 60.0f }, { "midamount", 35.0f }, { "highamount", 10.0f }, { "lowx", 120.0f } } },
+        { E::moltibandi, "Upward: Bring Up Details", { { "lowamount", 15.0f }, { "midamount", 15.0f }, { "highamount", 15.0f }, { "upward", 40.0f } } },
+
+        // Mästeri (Mastering Suite). Targets: 0 Off, 1 Streaming -14, 2 Apple -16, 3 Podcast -16, 4 CD -9, 5 Club -8.
+        { E::masteri, "Streaming: Balanced", { { "loudness", 4.0f }, { "intensity", 55.0f }, { "glue", 30.0f }, { "target", 1.0f } } },
+        { E::masteri, "Club: Loud and Wide", { { "loudness", 9.0f }, { "intensity", 75.0f }, { "glue", 45.0f }, { "width", 110.0f },
+                                               { "target", 5.0f }, { "ceiling", -0.8f } } },
+        { E::masteri, "Acoustic: Gentle", { { "loudness", 2.0f }, { "intensity", 35.0f }, { "glue", 15.0f }, { "tone", 10.0f },
+                                            { "warmth", 10.0f }, { "target", 2.0f } } },
+        { E::masteri, "Analog: Warm", { { "loudness", 4.0f }, { "intensity", 55.0f }, { "tone", -15.0f }, { "glue", 40.0f },
+                                        { "warmth", 45.0f }, { "bass", 1.0f } } },
+        { E::masteri, "Podcast: Voice", { { "loudness", 6.0f }, { "intensity", 60.0f }, { "glue", 35.0f }, { "width", 80.0f },
+                                          { "target", 3.0f }, { "monobass", 200.0f } } },
+
+        // Presööri (Compressor). Characters: 0 Clean, 1 Opto, 2 FET, 3 VCA, 4 Vari-Mu.
+        { E::presoori, "Vocal: Leveler", { { "character", 1.0f }, { "threshold", -24.0f }, { "ratio", 3.0f }, { "attack", 15.0f },
+                                           { "release", 120.0f }, { "autorelease", 1.0f }, { "knee", 8.0f } } },
+        { E::presoori, "Drums: Bus Glue", { { "character", 3.0f }, { "threshold", -18.0f }, { "ratio", 2.0f }, { "attack", 30.0f }, { "release", 100.0f } } },
+        { E::presoori, "Drums: Parallel Smash", { { "character", 2.0f }, { "threshold", -35.0f }, { "ratio", 12.0f }, { "attack", 1.0f },
+                                                  { "release", 60.0f }, { "saturation", 30.0f }, { "mix", 35.0f } } },
+        { E::presoori, "Bass: Even Notes", { { "character", 1.0f }, { "threshold", -22.0f }, { "ratio", 4.0f }, { "attack", 20.0f }, { "release", 150.0f } } },
+        { E::presoori, "Mix Bus: Vari-Mu Warmth", { { "character", 4.0f }, { "threshold", -16.0f }, { "ratio", 1.8f }, { "attack", 25.0f },
+                                                    { "release", 300.0f }, { "saturation", 15.0f } } },
+        { E::presoori, "Sidechain: Ducking (needs key input)", { { "scsource", 1.0f }, { "threshold", -30.0f }, { "ratio", 8.0f }, { "attack", 1.0f },
+                                                                 { "release", 150.0f }, { "automakeup", 0.0f } } },
+
+        // Diilei (Delay). Notes: 6 = 1/8, 7 = 1/8D, 9 = 1/4, 12 = 1/2. Modes: 0 Digital, 1 Tape, 2 BBD.
+        { E::diilei, "Vocal: Slapback", { { "sync", 0.0f }, { "time", 110.0f }, { "feedback", 10.0f }, { "level", 35.0f }, { "tone", 5000.0f } } },
+        { E::diilei, "Vocal: Dotted Eighth Throw", { { "note", 7.0f }, { "feedback", 35.0f }, { "level", 40.0f }, { "duck", 60.0f } } },
+        { E::diilei, "Guitar: Analog Ping-Pong", { { "mode", 2.0f }, { "note", 9.0f }, { "pingpong", 1.0f }, { "feedback", 45.0f },
+                                                   { "level", 40.0f }, { "tone", 3500.0f }, { "mod", 30.0f } } },
+        { E::diilei, "Synth: Dub Space", { { "note", 9.0f }, { "feedback", 70.0f }, { "drive", 50.0f }, { "tone", 2500.0f },
+                                           { "lowcut", 300.0f }, { "level", 45.0f } } },
+        { E::diilei, "Ambient: Long Wash", { { "note", 12.0f }, { "feedback", 80.0f }, { "mod", 50.0f }, { "level", 40.0f }, { "spread", 20.0f } } },
+
+        // Riiverbi (Reverb). Spaces: 0 Room, 1 Hall, 2 Plate, 3 Chamber, 4 Arena.
+        { E::riiverbi, "Vocal: Plate", { { "mode", 2.0f }, { "size", 50.0f }, { "decay", 1.8f }, { "predelay", 30.0f },
+                                         { "damping", 8000.0f }, { "level", 25.0f }, { "lowcut", 200.0f } } },
+        { E::riiverbi, "Drums: Tight Room", { { "mode", 0.0f }, { "size", 30.0f }, { "decay", 0.7f }, { "predelay", 5.0f },
+                                              { "level", 20.0f }, { "early", 65.0f } } },
+        { E::riiverbi, "Strings: Big Hall", { { "mode", 1.0f }, { "size", 75.0f }, { "decay", 3.5f }, { "predelay", 40.0f }, { "level", 30.0f } } },
+        { E::riiverbi, "Arena: Goal Horn", { { "mode", 4.0f }, { "size", 90.0f }, { "decay", 6.0f }, { "predelay", 60.0f }, { "level", 35.0f } } },
+        { E::riiverbi, "Chamber: Warm", { { "mode", 3.0f }, { "size", 45.0f }, { "decay", 1.4f }, { "damping", 5000.0f }, { "level", 25.0f } } },
+
+        // Fläinsäri (Retro Flanger). Styles: 0 Jet, 1 Tape, 2 Studio 70s, 3 Through-Zero.
+        { E::flainsari, "Classic Jet", { { "style", 0.0f }, { "rate", 0.15f }, { "depth", 80.0f }, { "feedback", 70.0f }, { "manual", 2.0f } } },
+        { E::flainsari, "Tape: Through-Zero", { { "style", 3.0f }, { "rate", 0.1f }, { "depth", 90.0f }, { "feedback", 30.0f } } },
+        { E::flainsari, "Studio 70s: Wide Shimmer", { { "style", 2.0f }, { "rate", 0.6f }, { "depth", 30.0f }, { "feedback", 10.0f },
+                                                      { "manual", 5.0f }, { "stereo", 180.0f } } },
+        { E::flainsari, "Drums: Synced Swoosh", { { "sync", 1.0f }, { "note", 14.0f }, { "depth", 75.0f }, { "feedback", 60.0f } } },
+
+        // Feisseri (Phaser). Stages: 0 = 2, 1 = 4, 2 = 6, 3 = 8, 4 = 12, 5 = 16, 6 = 24. Styles: 0 Vintage, 1 Modern, 2 Endless.
+        { E::feisseri, "Vintage 4-Stage", { { "stages", 1.0f }, { "style", 0.0f }, { "rate", 0.4f }, { "feedback", 40.0f } } },
+        { E::feisseri, "Keys: Slow Swirl", { { "stages", 3.0f }, { "rate", 0.15f }, { "depth", 80.0f }, { "feedback", 55.0f }, { "centre", 1000.0f } } },
+        { E::feisseri, "Endless Rise", { { "style", 2.0f }, { "stages", 4.0f }, { "rate", 0.1f }, { "depth", 100.0f }, { "feedback", 30.0f } } },
+        { E::feisseri, "Guitar: Synced Quarter", { { "sync", 1.0f }, { "note", 9.0f }, { "stages", 2.0f }, { "feedback", 50.0f } } },
+
+        // Dissari (Distortion). Characters: 0 Warm Tube, 1 Tape, 2 Crunch, 3 Fuzz, 4 Rectify, 5 Fold.
+        { E::dissari, "Vocal: Warm Tube Edge", { { "character", 0.0f }, { "drive", 8.0f }, { "tone", 10.0f }, { "mix", 60.0f } } },
+        { E::dissari, "Bass: Grit", { { "character", 2.0f }, { "drive", 18.0f }, { "prehp", 30.0f }, { "postlp", 6000.0f }, { "mix", 50.0f } } },
+        { E::dissari, "Drums: Tape Crush", { { "character", 1.0f }, { "drive", 20.0f }, { "tone", -10.0f }, { "dynamics", 30.0f } } },
+        { E::dissari, "Synth: Fuzz Wall", { { "character", 3.0f }, { "drive", 30.0f }, { "tone", 20.0f }, { "postlp", 9000.0f } } },
+        { E::dissari, "Lo-fi: Wavefolder", { { "character", 5.0f }, { "drive", 24.0f }, { "bias", 20.0f } } },
+
+        // Bittikrässäri (Bitcrusher). Quantizers: 0 Linear, 1 Mu-law, 2 Console.
+        { E::bittikrassari, "Retro Console 8-bit", { { "bits", 8.0f }, { "rate", 16000.0f }, { "quantizer", 2.0f } } },
+        { E::bittikrassari, "Phone Line", { { "bits", 8.0f }, { "rate", 8000.0f }, { "quantizer", 1.0f }, { "smooth", 1.0f }, { "noise", 10.0f } } },
+        { E::bittikrassari, "Gentle Grit (12-bit)", { { "bits", 12.0f }, { "rate", 26040.0f }, { "antialias", 1.0f }, { "smooth", 1.0f } } },
+        { E::bittikrassari, "Broken VHS", { { "bits", 10.0f }, { "wobble", 40.0f }, { "wobblerate", 0.7f }, { "noise", 20.0f }, { "jitter", 30.0f } } },
+
+        // Nakkimuki (Fattener). Sources: 0 Drums, 1 Bass, 2 Vocal, 3 Synth, 4 Mix Bus.
+        { E::nakkimuki, "Drums: Thick Kit", { { "source", 0.0f }, { "fat", 50.0f }, { "grease", 30.0f } } },
+        { E::nakkimuki, "Bass: Sausage Fat", { { "source", 1.0f }, { "fat", 60.0f }, { "grease", 25.0f }, { "sub", 140.0f } } },
+        { E::nakkimuki, "Vocal: Upfront", { { "source", 2.0f }, { "fat", 35.0f }, { "grease", 20.0f }, { "high", 120.0f } } },
+        { E::nakkimuki, "Synth: Wide and Heavy", { { "source", 3.0f }, { "fat", 45.0f }, { "grease", 35.0f } } },
+        { E::nakkimuki, "Mix Bus: Little Extra", { { "source", 4.0f }, { "fat", 20.0f }, { "grease", 10.0f }, { "squash", 60.0f } } },
+
+        // Limitteri (Hard Limiter). Styles: 0 Transparent, 1 Punchy, 2 Loud, 3 Safe. Dither: 0 Off, 1 16-bit, 2 24-bit.
+        { E::limitteri, "Streaming: Safe -1 dBTP", { { "gain", 4.0f }, { "ceiling", -1.0f }, { "style", 0.0f }, { "target", 1.0f } } },
+        { E::limitteri, "Loud and Punchy", { { "gain", 8.0f }, { "ceiling", -0.8f }, { "style", 1.0f }, { "release", 50.0f }, { "target", 5.0f } } },
+        { E::limitteri, "CD Master (16-bit Dither)", { { "gain", 6.0f }, { "ceiling", -0.3f }, { "style", 2.0f }, { "target", 4.0f }, { "dither", 1.0f } } },
+        { E::limitteri, "Podcast: Broadcast Safe", { { "gain", 5.0f }, { "ceiling", -2.0f }, { "style", 3.0f }, { "target", 3.0f } } },
+
+        // Diiässäri (De-Esser). Modes: 0 Split-band, 1 Wideband. Detection: 0 Relative, 1 Absolute.
+        { E::diiassari, "Vocal: Bright Voice", { { "freq", 7500.0f }, { "threshold", -16.0f }, { "range", 8.0f } } },
+        { E::diiassari, "Vocal: Deep Voice", { { "freq", 5500.0f }, { "threshold", -16.0f }, { "range", 8.0f } } },
+        { E::diiassari, "Cymbal Tamer", { { "freq", 9000.0f }, { "threshold", -20.0f }, { "range", 6.0f }, { "tracking", 0.0f }, { "detection", 1.0f } } },
+        { E::diiassari, "Gentle Wideband", { { "mode", 1.0f }, { "freq", 6500.0f }, { "threshold", -12.0f }, { "range", 4.0f } } },
+    };
+    return presets;
+}
+
+//==============================================================================
+PresetManager::PresetManager (juce::AudioProcessorValueTreeState& s, UndoHistory& u)
+    : state (s),
+      undo (u),
+      userRoot (juce::File::getSpecialLocation (juce::File::userDocumentsDirectory).getChildFile ("AfAX").getChildFile ("Presets"))
+{
+}
+
+juce::File PresetManager::getUserFolder (EffectId id) const
+{
+    return userRoot.getChildFile (keyOf (id));
+}
+
+juce::String PresetManager::getCurrentName() const
+{
+    const juce::ScopedLock sl (nameLock);
+    return currentName;
+}
+
+void PresetManager::setCurrentName (const juce::String& n)
+{
+    const juce::ScopedLock sl (nameLock);
+    currentName = n;
+}
+
+std::vector<PresetManager::Entry> PresetManager::getEntries (EffectId id) const
+{
+    std::vector<Entry> entries;
+    entries.push_back ({ defaultName, Entry::Kind::init, -1, {} });
+
+    const auto& factory = getFactoryPresets();
+    for (int i = 0; i < (int) factory.size(); ++i)
+        if (factory[(size_t) i].effect == id)
+            entries.push_back ({ juce::String::fromUTF8 (factory[(size_t) i].name), Entry::Kind::factory, i, {} });
+
+    auto files = getUserFolder (id).findChildFiles (juce::File::findFiles, false, juce::String ("*") + fileExtension);
+    files.sort();
+    for (const auto& f : files)
+    {
+        juce::String name = f.getFileNameWithoutExtension();
+        if (auto xml = juce::XmlDocument::parse (f))
+            name = xml->getStringAttribute ("name", name);
+        entries.push_back ({ name, Entry::Kind::user, -1, f });
+    }
+    return entries;
+}
+
+bool PresetManager::load (const Entry& e)
+{
+    auto* effectParam = dynamic_cast<juce::AudioParameterChoice*> (state.getParameter (ParamIDs::effect));
+    EffectId id = static_cast<EffectId> (effectParam->getIndex());
+    Values values;
+
+    if (e.kind == Entry::Kind::factory)
+    {
+        const auto& preset = getFactoryPresets()[(size_t) e.factoryIndex];
+        id = preset.effect;
+        const auto prefix = keyOf (id) + ".";
+        for (const auto& [name, value] : preset.values)
+        {
+            const juce::String n (name);
+            values.push_back ({ n == ParamIDs::mix ? n : prefix + n, value });
+        }
+    }
+    else if (e.kind == Entry::Kind::user)
+    {
+        auto xml = juce::XmlDocument::parse (e.file);
+        if (xml == nullptr || ! xml->hasTagName ("AfaxPreset"))
+            return false;
+        const auto key = xml->getStringAttribute ("effect");
+        bool found = false;
+        for (const auto& info : getAllEffects())
+            if (keyOf (info.id) == key)
+            {
+                id = info.id;
+                found = true;
+            }
+        if (! found)
+            return false;
+        for (auto* p : xml->getChildWithTagNameIterator ("Param"))
+            values.push_back ({ p->getStringAttribute ("id"), (float) p->getDoubleAttribute ("value") });
+    }
+
+    apply (id, values, e.name);
+    return true;
+}
+
+void PresetManager::apply (EffectId id, const Values& values, const juce::String& name)
+{
+    const UndoHistory::ScopedGroup group (undo, "Preset: " + name);
+    auto set = [] (juce::AudioProcessorParameter& p, float normalised)
+    {
+        if (std::abs (p.getValue() - normalised) > 1.0e-7f)
+            UndoHistory::setAsGesture (p, normalised);
+    };
+
+    auto* effectParam = state.getParameter (ParamIDs::effect);
+    set (*effectParam, effectParam->convertTo0to1 ((float) id));
+
+    const auto prefix = keyOf (id) + ".";
+    auto plainFor = [&values] (const juce::String& pid, juce::RangedAudioParameter& p)
+    {
+        for (const auto& [vid, v] : values)
+            if (vid == pid)
+                return p.convertTo0to1 (v);
+        return p.getDefaultValue();
+    };
+
+    for (auto* p : state.processor.getParameters())
+        if (auto* ranged = dynamic_cast<juce::RangedAudioParameter*> (p))
+            if (ranged->getParameterID().startsWith (prefix))
+                set (*ranged, plainFor (ranged->getParameterID(), *ranged));
+
+    if (auto* mix = state.getParameter (ParamIDs::mix))
+        set (*mix, plainFor (ParamIDs::mix, *mix));
+
+    setCurrentName (name);
+}
+
+bool PresetManager::saveUser (EffectId id, const juce::String& rawName)
+{
+    const auto name = rawName.trim();
+    if (name.isEmpty())
+        return false;
+
+    juce::XmlElement xml ("AfaxPreset");
+    xml.setAttribute ("version", 1);
+    xml.setAttribute ("effect", keyOf (id));
+    xml.setAttribute ("name", name);
+
+    const auto prefix = keyOf (id) + ".";
+    for (auto* p : state.processor.getParameters())
+        if (auto* ranged = dynamic_cast<juce::RangedAudioParameter*> (p))
+            if (ranged->getParameterID().startsWith (prefix) || ranged->getParameterID() == ParamIDs::mix)
+            {
+                auto* e = xml.createNewChildElement ("Param");
+                e->setAttribute ("id", ranged->getParameterID());
+                e->setAttribute ("value", ranged->convertFrom0to1 (ranged->getValue()));
+            }
+
+    const auto folder = getUserFolder (id);
+    if (! folder.createDirectory().wasOk())
+        return false;
+    const auto file = folder.getChildFile (juce::File::createLegalFileName (name) + fileExtension);
+    if (! xml.writeTo (file))
+        return false;
+    setCurrentName (name);
+    return true;
+}
+
+} // namespace afax

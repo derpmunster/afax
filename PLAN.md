@@ -22,14 +22,14 @@ Full spec: [docs/BUILD_PROMPT.md](docs/BUILD_PROMPT.md). Tick items as they fini
 - [ ] Short host names, 8 Quick macros
 - [x] Output gain after the dry/wet blend
 - [x] Delta button
-- [ ] Gain-matched bypass, A/B/C/D snapshots
+- [x] Level Match (gain-matched bypass), line changes 1–4 (A/B/C/D snapshots, saved with the session)
 - [ ] Low-latency mode; separate real-time / render oversampling
 - [x] Rink fades to a faint backdrop behind real controls (hockey flair moved to scoreboard, nameplates, buttons, boards)
 - [ ] Help strip, Focus toggle
-- [ ] Starting-point presets (by source) as the browser's first page
+- [x] Starting-point presets (by source) as the browser's first page (61 factory presets)
 - [x] Per-effect editor hosting (Simple / Advanced views, saved with the session), EQ curve with draggable bands, GR scoreboard
-- [ ] Preset system (factory + user, `.afaxpreset`), preset browser
-- [ ] A/B compare, undo/redo
+- [x] Preset system (factory + user, `.afaxpreset` in Documents/AfAX/Presets), prev/next browser, Save
+- [x] Undo/redo (per gesture; presets and line changes are one step; Ctrl+Z / Ctrl+Shift+Z)
 - [x] Input/output peak meters (lock-free UI feed); LUFS later
 - [x] Latency reporting per effect + dry-path delay compensation
 - [ ] Optional "match latency"
@@ -45,7 +45,8 @@ Full spec: [docs/BUILD_PROMPT.md](docs/BUILD_PROMPT.md). Tick items as they fini
 - [ ] Linear-phase crossovers
 - [x] Envelope followers, lookahead delay, 4x true-peak detector, BS.1770 loudness meter (M/S/I)
 - [x] ADAA waveshapers, modulated delay lines (cubic Hermite), TPDF dither, Householder FDN reverb
-- [ ] FFT/STFT engine (analyser, linear phase)
+- [x] Live spectrum analyser behind the Iikuu curve (runs only while shown)
+- [ ] FFT/STFT engine for linear phase
 - [ ] Offline render harness + golden metrics
 
 ## Phase 3: Dynamics: Presööri + Limitteri first (shared engines), then Moltibändi, Diiässäri

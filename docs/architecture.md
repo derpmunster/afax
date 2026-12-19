@@ -9,9 +9,14 @@ AfaxProcessor (juce::AudioProcessor)
     ├── Theme (LookAndFeel_V4)    ← re-skins from the selected effect's Palette
     └── EditorView (900x600 base)
         ├── header: logo, scoreboard (live status), effect selector, goal lamp, Bypass
-        ├── title strip: Name (Type), Simple / Advanced (saved in the state tree)
+        ├── title strip: Name (Type), preset bar (< name > Save), Simple / Advanced
         ├── ice surface: ResponseCurve (EQ) + ParamPanel in a Viewport + GR meter
-        └── boards: IN meter, Input, Delta, Mix, Output, OUT meter
+        └── boards: IN meter, Input, Line change 1-4, Delta, Mix, Level Match, Undo/Redo, Output, OUT meter
+
+Processor-side helpers (message thread):
+- UndoHistory: records one step per edit gesture via AudioProcessorParameter::Listener.
+- Lines: four snapshots; PresetManager: factory + user presets. Both apply values as gestures inside an UndoHistory::ScopedGroup.
+- Saved state = APVTS tree + an EXTRAS child (uiAdvanced, preset name, LINES).
 ```
 
 ## Signal flow (per block)

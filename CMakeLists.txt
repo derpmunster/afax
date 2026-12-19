@@ -47,6 +47,9 @@ target_sources(AFAX PRIVATE
     src/effects/EffectRegistry.cpp
     src/effects/EffectFactory.cpp
     src/EffectHost.cpp
+    src/UndoHistory.cpp
+    src/Lines.cpp
+    src/Presets.cpp
     src/PluginProcessor.cpp
     src/PluginEditor.cpp
     src/ui/Theme.cpp

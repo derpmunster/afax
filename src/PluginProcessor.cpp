@@ -6,6 +6,8 @@ namespace afax
 
 namespace
 {
+    const juce::Identifier extrasType { "EXTRAS" };
+
     juce::String utf8 (const std::string& s) { return juce::String::fromUTF8 (s.data(), (int) s.size()); }
 
     juce::StringArray effectChoiceNames()
@@ -54,6 +56,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout AfaxProcessor::createLayout 
         AudioParameterFloatAttributes().withLabel ("%").withStringFromValueFunction (percentString)));
     global->addChild (std::make_unique<AudioParameterBool> (ParameterID { ParamIDs::bypass, 1 }, "Bypass", false));
     global->addChild (std::make_unique<AudioParameterBool> (ParameterID { ParamIDs::delta, 1 }, "Delta", false));
+    global->addChild (std::make_unique<AudioParameterBool> (ParameterID { ParamIDs::gainMatch, 1 }, "Level Match", false));
     layout.add (std::move (global));
 
     // One folder per effect in the host's parameter list.
@@ -84,7 +87,8 @@ AfaxProcessor::AfaxProcessor()
     mixParam = dynamic_cast<juce::AudioParameterFloat*> (state.getParameter (ParamIDs::mix));
     bypassParam = dynamic_cast<juce::AudioParameterBool*> (state.getParameter (ParamIDs::bypass));
     deltaParam = dynamic_cast<juce::AudioParameterBool*> (state.getParameter (ParamIDs::delta));
-    jassert (effectParam && inGainParam && outGainParam && mixParam && bypassParam && deltaParam);
+    gainMatchParam = dynamic_cast<juce::AudioParameterBool*> (state.getParameter (ParamIDs::gainMatch));
+    jassert (effectParam && inGainParam && outGainParam && mixParam && bypassParam && deltaParam && gainMatchParam);
 
     for (auto& e : host.all())
         e->attach (state);
@@ -140,6 +144,10 @@ void AfaxProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     mix.setCurrentAndTargetValue (mixParam->get() / 100.0f);
     wetAmount.setCurrentAndTargetValue (bypassParam->get() ? 0.0f : 1.0f);
     deltaAmount.setCurrentAndTargetValue (deltaParam->get() ? 1.0f : 0.0f);
+    matchGain.reset (sampleRate, 0.2);
+    matchGain.setCurrentAndTargetValue (1.0f);
+    matchDryPow = matchFxPow = 0.0;
+    levelMatchDb.store (0.0f);
 
     setLatencySamples (host.get (host.getActiveIndex()).getLatencySamples());
 }
@@ -253,18 +261,21 @@ void AfaxProcessor::processChunk (juce::AudioBuffer<float>& buffer, const juce::
         dryDelay.advance();
     }
 
-    // blend = dry + wet·(fx − dry);  delta = blend − dry;  out = (delta mode ? delta : blend) · outGain.
+    updateLevelMatch (buffer, numSamples, numChannels);
+
+    // blend = dry + wet·(fx·match − dry);  delta = blend − dry;  out = (delta mode ? delta : blend) · outGain.
     // Output gain applies after the blend, so it sets the level of the whole signal.
     for (int i = 0; i < numSamples; ++i)
     {
         const float wet = mix.getNextValue() * wetAmount.getNextValue();
         const float d = deltaAmount.getNextValue();
         const float og = outGain.getNextValue();
+        const float mg = matchGain.getNextValue();
         for (int ch = 0; ch < numChannels; ++ch)
         {
             auto* out = buffer.getWritePointer (ch);
             const float dry = dryBuffer.getReadPointer (ch)[i];
-            const float diff = wet * (out[i] - dry);
+            const float diff = wet * (out[i] * mg - dry);
             out[i] = (dry * (1.0f - d) + diff) * og;
         }
     }
@@ -273,11 +284,46 @@ void AfaxProcessor::processChunk (juce::AudioBuffer<float>& buffer, const juce::
         storeMax (meters.outPeak[ch], blockPeak (buffer, ch, numSamples));
 }
 
+void AfaxProcessor::updateLevelMatch (const juce::AudioBuffer<float>& fx, int numSamples, int numChannels)
+{
+    // Level Match keeps the processed signal as loud as the input (slow RMS, ±24 dB),
+    // so Bypass and A/B comparisons judge the sound rather than the volume.
+    double dryPow = 0.0, fxPow = 0.0;
+    for (int ch = 0; ch < numChannels; ++ch)
+    {
+        const auto* dr = dryBuffer.getReadPointer (ch);
+        const auto* fr = fx.getReadPointer (ch);
+        for (int i = 0; i < numSamples; ++i)
+        {
+            dryPow += (double) dr[i] * dr[i];
+            fxPow += (double) fr[i] * fr[i];
+        }
+    }
+    const double count = (double) juce::jmax (1, numSamples * numChannels);
+    const double a = 1.0 - std::exp (-(double) numSamples / (1.5 * getSampleRate()));
+    matchDryPow += a * (dryPow / count - matchDryPow);
+    matchFxPow += a * (fxPow / count - matchFxPow);
+
+    if (! gainMatchParam->get())
+        matchGain.setTargetValue (1.0f);
+    else if (matchDryPow > 1.0e-8 && matchFxPow > 1.0e-10) // hold the last value through silence
+        matchGain.setTargetValue ((float) juce::jlimit (1.0 / 16.0, 16.0, std::sqrt (matchDryPow / matchFxPow)));
+    levelMatchDb.store (juce::Decibels::gainToDecibels (matchGain.getTargetValue()), std::memory_order_relaxed);
+}
+
 void AfaxProcessor::getStateInformation (juce::MemoryBlock& destData)
 {
     auto tree = state.copyState();
     tree.setProperty ("stateVersion", stateVersion, nullptr);
     tree.setProperty ("pluginVersion", AFAX_VERSION_STRING, nullptr);
+
+    // Editor-side settings that are not parameters.
+    juce::ValueTree extras (extrasType);
+    extras.setProperty ("uiAdvanced", uiAdvanced.load(), nullptr);
+    extras.setProperty ("preset", presets.getCurrentName(), nullptr);
+    extras.appendChild (lines.toValueTree(), nullptr);
+    tree.appendChild (extras, nullptr);
+
     if (auto xml = tree.createXml())
         copyXmlToBinary (*xml, destData);
 }
@@ -290,6 +336,13 @@ void AfaxProcessor::setStateInformation (const void* data, int sizeInBytes)
         if (tree.hasType (state.state.getType()))
         {
             // Future: migrate from older stateVersion values here.
+            auto extras = tree.getChildWithName (extrasType);
+            if (extras.isValid())
+                tree.removeChild (extras, nullptr);
+            uiAdvanced.store ((bool) extras.getProperty ("uiAdvanced", tree.getProperty ("uiAdvanced", false)));
+            tree.removeProperty ("uiAdvanced", nullptr);
+            presets.setCurrentName (extras.getProperty ("preset", PresetManager::defaultName).toString());
+            lines.fromValueTree (extras.getChildWithName ("LINES"));
             state.replaceState (tree);
         }
     }

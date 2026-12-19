@@ -55,6 +55,61 @@ EditorView::EditorView (AfaxProcessor& p, Theme& t) : processor (p), theme (t)
     simpleButton.onClick = [this] { if (simpleButton.getToggleState()) setAdvanced (false); };
     advancedButton.onClick = [this] { if (advancedButton.getToggleState()) setAdvanced (true); };
 
+    // Presets.
+    presetBox.setTitle ("Preset");
+    presetBox.setTooltip ("Starting points for this effect, and the presets you have saved");
+    presetBox.onChange = [this]
+    {
+        const int idx = presetBox.getSelectedId() - 1;
+        if (idx >= 0 && idx < (int) presetEntries.size())
+            processor.getPresets().load (presetEntries[(size_t) idx]);
+    };
+    addAndMakeVisible (presetBox);
+    prevPreset.setTooltip ("Previous preset");
+    nextPreset.setTooltip ("Next preset");
+    savePreset.setTooltip ("Save the current settings as your own preset");
+    prevPreset.onClick = [this] { stepPreset (-1); };
+    nextPreset.onClick = [this] { stepPreset (1); };
+    savePreset.onClick = [this] { showSaveDialog(); };
+    for (auto* b : { &prevPreset, &nextPreset, &savePreset })
+        addAndMakeVisible (*b);
+
+    // Line changes.
+    linesLabel.setText ("Line change");
+    addAndMakeVisible (linesLabel);
+    for (int i = 0; i < Lines::numLines; ++i)
+    {
+        auto& b = lineButtons[(size_t) i];
+        b.setButtonText (juce::String (i + 1));
+        b.getProperties().set ("noDot", true);
+        b.setTooltip ("Line " + juce::String (i + 1) + ": click to switch to these settings (A/B compare). "
+                      "Right-click to copy the current line here.");
+        b.onClick = [this, i] { processor.getLines().select (i); refreshWorkflowButtons(); };
+        b.onRightClick = [this, i]
+        {
+            auto& lines = processor.getLines();
+            if (i == lines.getActive())
+                return;
+            juce::PopupMenu m;
+            m.addItem (1, "Copy line " + juce::String (lines.getActive() + 1) + " to line " + juce::String (i + 1));
+            m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&lineButtons[(size_t) i]),
+                             [this, i] (int r) { if (r == 1) { processor.getLines().copyActiveTo (i); refreshWorkflowButtons(); } });
+        };
+        addAndMakeVisible (b);
+    }
+
+    matchButton.setClickingTogglesState (true);
+    matchButton.setTooltip ("Level Match: keeps the effect as loud as the input, so Bypass and line changes "
+                            "compare the sound, not the volume");
+    addAndMakeVisible (matchButton);
+    matchAttachment = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment> (state, ParamIDs::gainMatch, matchButton);
+
+    undoButton.onClick = [this] { processor.getUndo().undo(); refreshWorkflowButtons(); };
+    redoButton.onClick = [this] { processor.getUndo().redo(); refreshWorkflowButtons(); };
+    addAndMakeVisible (undoButton);
+    addAndMakeVisible (redoButton);
+    setWantsKeyboardFocus (true);
+
     setupKnob (inKnob, ParamIDs::inGain, "Input", "Level into the effect (dry signal is not affected)");
     setupKnob (mixKnob, ParamIDs::mix, "Mix", "Blend between the dry and processed signal");
     setupKnob (outKnob, ParamIDs::outGain, "Output", "Final level after the mix");
@@ -63,7 +118,7 @@ EditorView::EditorView (AfaxProcessor& p, Theme& t) : processor (p), theme (t)
     viewport.setScrollBarThickness (8);
     addAndMakeVisible (viewport);
 
-    advanced = (bool) state.state.getProperty (advancedProperty, false);
+    advanced = processor.getUiAdvanced();
     setSize (baseWidth, baseHeight);
     applyEffect (processor.getSelectedEffect());
     startTimerHz (30);
@@ -96,7 +151,7 @@ bool EditorView::isBypassed() const
 
 void EditorView::setAdvanced (bool a)
 {
-    processor.getState().state.setProperty (advancedProperty, a, nullptr);
+    processor.setUiAdvanced (a);
     if (a != advanced)
     {
         advanced = a;
@@ -132,6 +187,8 @@ void EditorView::rebuildControls()
 
     simpleButton.setToggleState (! advanced, juce::dontSendNotification);
     advancedButton.setToggleState (advanced, juce::dontSendNotification);
+    refreshPresetList();
+    refreshWorkflowButtons();
 
     sendLookAndFeelChange(); // new sliders rebuild their text boxes with the team colours
     layoutBody();
@@ -152,6 +209,13 @@ bool EditorView::updateStatus()
     return changed;
 }
 
+void EditorView::pollNow()
+{
+    timerCallback();
+    if (curve != nullptr)
+        curve->pollNow();
+}
+
 void EditorView::timerCallback()
 {
     auto& state = processor.getState();
@@ -159,7 +223,7 @@ void EditorView::timerCallback()
     if (selected != shownEffect)
         applyEffect (selected);
 
-    const bool adv = (bool) state.state.getProperty (advancedProperty, false);
+    const bool adv = processor.getUiAdvanced();
     if (adv != advanced)
     {
         advanced = adv; // the host restored a session while the editor was open
@@ -168,6 +232,16 @@ void EditorView::timerCallback()
 
     if (updateStatus())
         repaint (jumboArea.getUnion (lampArea.toNearestInt()).expanded (24));
+
+    refreshWorkflowButtons();
+    if (processor.getPresets().getCurrentName() != shownPresetName)
+        refreshPresetList(); // a preset was loaded or saved elsewhere (or a session restored)
+    const float matchDb = state.getRawParameterValue (ParamIDs::gainMatch)->load() > 0.5f ? processor.getLevelMatchDb() : 0.0f;
+    if (std::abs (matchDb - shownMatchDb) > 0.05f)
+    {
+        shownMatchDb = matchDb;
+        repaint (matchInfoArea);
+    }
     const bool bypassed = shownBypassed;
     auto& effect = processor.getEffectHost().get ((int) shownEffect);
 
@@ -196,6 +270,114 @@ void EditorView::timerCallback()
             repaint (grArea);
         }
     }
+}
+
+void EditorView::refreshWorkflowButtons()
+{
+    auto& undo = processor.getUndo();
+    undoButton.setEnabled (undo.canUndo());
+    redoButton.setEnabled (undo.canRedo());
+    undoButton.setTooltip (undo.canUndo() ? "Undo " + undo.getUndoDescription() + " (Ctrl+Z)" : "Nothing to undo");
+    redoButton.setTooltip (undo.canRedo() ? "Redo " + undo.getRedoDescription() + " (Ctrl+Shift+Z)" : "Nothing to redo");
+
+    auto& lines = processor.getLines();
+    for (int i = 0; i < Lines::numLines; ++i)
+    {
+        auto& b = lineButtons[(size_t) i];
+        b.setToggleState (i == lines.getActive(), juce::dontSendNotification);
+        b.setAlpha (lines.isStored (i) || i == lines.getActive() ? 1.0f : 0.55f);
+    }
+}
+
+void EditorView::refreshPresetList()
+{
+    auto& presets = processor.getPresets();
+    presetEntries = presets.getEntries (shownEffect);
+    shownPresetName = presets.getCurrentName();
+
+    presetBox.clear (juce::dontSendNotification);
+    bool factoryHeading = false, userHeading = false;
+    int selected = 0;
+    for (int i = 0; i < (int) presetEntries.size(); ++i)
+    {
+        const auto& e = presetEntries[(size_t) i];
+        if (e.kind == PresetManager::Entry::Kind::factory && ! factoryHeading)
+        {
+            presetBox.addSectionHeading ("Starting points");
+            factoryHeading = true;
+        }
+        if (e.kind == PresetManager::Entry::Kind::user && ! userHeading)
+        {
+            presetBox.addSectionHeading ("Your presets");
+            userHeading = true;
+        }
+        presetBox.addItem (e.name, i + 1);
+        if (selected == 0 && e.name == shownPresetName)
+            selected = i + 1;
+    }
+    if (selected > 0)
+        presetBox.setSelectedId (selected, juce::dontSendNotification);
+    else
+        presetBox.setText (shownPresetName, juce::dontSendNotification);
+}
+
+void EditorView::stepPreset (int delta)
+{
+    if (presetEntries.empty())
+        return;
+    const int n = (int) presetEntries.size();
+    int idx = presetBox.getSelectedId() - 1;
+    if (idx < 0)
+        idx = delta > 0 ? -1 : 0;
+    idx = ((idx + delta) % n + n) % n;
+    processor.getPresets().load (presetEntries[(size_t) idx]);
+    refreshPresetList();
+}
+
+void EditorView::showSaveDialog()
+{
+    const auto& info = getEffectInfo (shownEffect);
+    auto* w = new juce::AlertWindow ("Save preset", "Name your " + utf8 (info.displayName) + " preset.",
+                                     juce::MessageBoxIconType::NoIcon, this);
+    const auto current = processor.getPresets().getCurrentName();
+    w->addTextEditor ("name", current == PresetManager::defaultName ? juce::String() : current, "Name");
+    w->addButton ("Save", 1, juce::KeyPress (juce::KeyPress::returnKey));
+    w->addButton ("Cancel", 0, juce::KeyPress (juce::KeyPress::escapeKey));
+    juce::Component::SafePointer<EditorView> safe (this);
+    w->enterModalState (true, juce::ModalCallbackFunction::create ([safe, w] (int result)
+    {
+        if (result != 1 || safe == nullptr)
+            return;
+        const auto name = w->getTextEditorContents ("name").trim();
+        if (name.isEmpty())
+            return;
+        auto& presets = safe->processor.getPresets();
+        if (! presets.saveUser (safe->shownEffect, name))
+            juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, "Save preset",
+                                                    "Could not write the preset file to " + presets.getUserFolder (safe->shownEffect).getFullPathName());
+        safe->refreshPresetList();
+    }), true);
+}
+
+bool EditorView::keyPressed (const juce::KeyPress& key)
+{
+    const auto mods = key.getModifiers();
+    if (mods.isCommandDown() && key.getKeyCode() == 'Z')
+    {
+        if (mods.isShiftDown())
+            processor.getUndo().redo();
+        else
+            processor.getUndo().undo();
+        refreshWorkflowButtons();
+        return true;
+    }
+    if (mods.isCommandDown() && key.getKeyCode() == 'Y')
+    {
+        processor.getUndo().redo();
+        refreshWorkflowButtons();
+        return true;
+    }
+    return false;
 }
 
 //==============================================================================
@@ -230,7 +412,7 @@ void EditorView::paint (juce::Graphics& g)
 
     // Title strip: the name and its plain-English type, like a jersey nameplate.
     {
-        auto r = titleArea.toFloat().withTrimmedLeft (22.0f);
+        auto r = titleArea.toFloat().withTrimmedLeft (22.0f).withRight ((float) prevPreset.getX() - 10.0f);
         const juce::Font nameFont (juce::FontOptions (24.0f, juce::Font::bold | juce::Font::italic));
         const juce::Font typeFont (juce::FontOptions (16.0f, juce::Font::bold));
         const auto name = utf8 (info.displayName);
@@ -245,12 +427,7 @@ void EditorView::paint (juce::Graphics& g)
 
         g.setFont (typeFont);
         g.setColour (text);
-        g.drawText (type, r, juce::Justification::centredLeft);
-        r.removeFromLeft (textWidth (typeFont, type) + 14.0f);
-
-        g.setFont (juce::FontOptions (12.0f));
-        g.setColour (text.withAlpha (0.6f));
-        g.drawText ("Look inspired by " + utf8 (info.inspiration), r, juce::Justification::centredLeft);
+        g.drawFittedText (type, r.toNearestInt(), juce::Justification::centredLeft, 1, 0.7f);
     }
 
     // Control surface: ice with only faint markings, so the controls are the focus.
@@ -260,8 +437,17 @@ void EditorView::paint (juce::Graphics& g)
     hockey::drawBoards (g, footerArea.toFloat(), pal, 1.0f);
     g.setColour (text.withAlpha (0.4f));
     g.setFont (juce::FontOptions (11.0f));
-    g.drawText ("v" AFAX_VERSION_STRING "  |  Not affiliated with any hockey club, Liiga or the Finnish Ice Hockey Association.",
+    g.drawText ("Look inspired by " + utf8 (info.inspiration) + "  |  v" AFAX_VERSION_STRING
+                    "  |  Not affiliated with any hockey club, Liiga or the Finnish Ice Hockey Association.",
                 footerArea.withTrimmedBottom (2).removeFromBottom (18).reduced (14, 0), juce::Justification::centredLeft);
+
+    if (matchButton.getToggleState())
+    {
+        g.setColour (text.withAlpha (0.75f));
+        g.setFont (juce::FontOptions (11.0f, juce::Font::bold));
+        g.drawText ("MATCH " + juce::String (shownMatchDb >= 0.0f ? "+" : "") + juce::String (shownMatchDb, 1) + " dB",
+                    matchInfoArea, juce::Justification::centred);
+    }
 
     drawMeter (g, inMeterArea, inLevelDb, "IN");
     drawMeter (g, outMeterArea, outLevelDb, "OUT");
@@ -351,8 +537,17 @@ void EditorView::resized()
     effectSelector.setBounds (header.withSizeKeepingCentre (header.getWidth(), 32));
 
     auto title = titleArea.reduced (22, 5);
-    advancedButton.setBounds (title.removeFromRight (100));
-    simpleButton.setBounds (title.removeFromRight (100).translated (-4, 0));
+    advancedButton.setBounds (title.removeFromRight (84));
+    title.removeFromRight (4);
+    simpleButton.setBounds (title.removeFromRight (84));
+    title.removeFromRight (16);
+    savePreset.setBounds (title.removeFromRight (58));
+    title.removeFromRight (6);
+    nextPreset.setBounds (title.removeFromRight (26));
+    title.removeFromRight (4);
+    presetBox.setBounds (title.removeFromRight (200));
+    title.removeFromRight (4);
+    prevPreset.setBounds (title.removeFromRight (26));
 
     // Footer boards: IN meter, Input | Delta, Mix | Output, OUT meter.
     auto knobs = footerArea.withTrimmedTop (25).withTrimmedBottom (24).reduced (30, 0);
@@ -370,6 +565,30 @@ void EditorView::resized()
     auto centre = knobs.withSizeKeepingCentre (240, knobs.getHeight());
     deltaButton.setBounds (centre.removeFromLeft (110).withSizeKeepingCentre (100, 30).translated (0, 8));
     place (mixKnob, centre.removeFromRight (110));
+
+    // Line changes between Input and Delta.
+    auto linesArea = juce::Rectangle<int> (inKnob.slider.getRight() + 8, knobs.getY(), 0, knobs.getHeight())
+                         .withRight (deltaButton.getX() - 8);
+    linesArea = linesArea.withSizeKeepingCentre (148, linesArea.getHeight());
+    linesLabel.setBounds (linesArea.removeFromTop (17));
+    linesArea.removeFromTop (12);
+    auto lineRow = linesArea.removeFromTop (30);
+    for (auto& b : lineButtons)
+    {
+        b.setBounds (lineRow.removeFromLeft (34));
+        lineRow.removeFromLeft (4);
+    }
+
+    // Level Match and Undo/Redo between Mix and Output.
+    auto right = juce::Rectangle<int> (mixKnob.slider.getRight() + 8, knobs.getY(), 0, knobs.getHeight())
+                     .withRight (outKnob.slider.getX() - 8);
+    right = right.withSizeKeepingCentre (144, right.getHeight());
+    matchButton.setBounds (right.removeFromTop (28));
+    matchInfoArea = right.removeFromTop (18);
+    right.removeFromTop (6);
+    auto undoRow = right.removeFromTop (26);
+    undoButton.setBounds (undoRow.removeFromLeft (70));
+    redoButton.setBounds (undoRow.removeFromRight (70));
 
     layoutBody();
 }

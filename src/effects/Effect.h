@@ -80,6 +80,13 @@ public:
         Effects may set their own parameters here (e.g. an assistant applying results). */
     virtual void messageThreadTick (juce::AudioProcessorValueTreeState&) {}
 
+    /** Optional live spectrum feed for the editor. The audio thread writes only while
+        the editor has asked for it; readAnalyser (message thread) copies the latest
+        samples and returns how many it copied (0 when the effect is not prepared). */
+    virtual bool hasAnalyser() const { return false; }
+    virtual void setAnalyserActive (bool) {}
+    virtual int readAnalyser (float* /*dest*/, int /*num*/, double& /*sampleRate*/) { return 0; }
+
     virtual bool usesSidechain() const { return false; }
     virtual int getLatencySamples() const { return 0; }
     virtual double getTailSeconds() const { return 0.0; }

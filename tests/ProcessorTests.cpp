@@ -51,7 +51,7 @@ TEST_CASE ("Processor exposes the global parameters", "[processor]")
 {
     JuceInit j;
     AfaxProcessor p;
-    for (auto* id : { ParamIDs::effect, ParamIDs::inGain, ParamIDs::outGain, ParamIDs::mix, ParamIDs::bypass, ParamIDs::delta })
+    for (auto* id : { ParamIDs::effect, ParamIDs::inGain, ParamIDs::outGain, ParamIDs::mix, ParamIDs::bypass, ParamIDs::delta, ParamIDs::gainMatch })
         CHECK (p.getState().getParameter (id) != nullptr);
     CHECK (p.getBypassParameter() != nullptr);
 }

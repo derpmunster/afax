@@ -1,6 +1,9 @@
 #pragma once
 
 #include "EffectHost.h"
+#include "Lines.h"
+#include "Presets.h"
+#include "UndoHistory.h"
 #include "dsp/DspCore.h"
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <juce_dsp/juce_dsp.h>
@@ -17,6 +20,7 @@ namespace ParamIDs
     inline constexpr const char* mix     = "mix";
     inline constexpr const char* bypass  = "bypass";
     inline constexpr const char* delta   = "delta";
+    inline constexpr const char* gainMatch = "gain_match";
 } // namespace ParamIDs
 
 /** Version of the saved-state format; bump when a migration is needed. */
@@ -68,6 +72,16 @@ public:
     EffectId getActiveEffect() const noexcept { return static_cast<EffectId> (host.getActiveIndex()); }
     EffectHost& getEffectHost() noexcept { return host; }
     MeterLevels& getMeters() noexcept { return meters; }
+    UndoHistory& getUndo() noexcept { return undo; }
+    Lines& getLines() noexcept { return lines; }
+    PresetManager& getPresets() noexcept { return presets; }
+
+    /** Editor view mode (Simple / Advanced), saved with the session. */
+    bool getUiAdvanced() const noexcept { return uiAdvanced.load(); }
+    void setUiAdvanced (bool a) noexcept { uiAdvanced.store (a); }
+
+    /** Current Level Match correction in dB (for the editor). */
+    float getLevelMatchDb() const noexcept { return levelMatchDb.load (std::memory_order_relaxed); }
 
     /** Prepares the selected effect and frees unused ones. Runs on a message-thread
         timer; public so tests and offline tools can drive it directly. */
@@ -79,6 +93,7 @@ public:
 private:
     void timerCallback() override { serviceEffects(); }
     void processChunk (juce::AudioBuffer<float>& main, const juce::AudioBuffer<float>* sidechain, double bpm);
+    void updateLevelMatch (const juce::AudioBuffer<float>& fx, int numSamples, int numChannels);
 
     EffectHost host;
     juce::AudioProcessorValueTreeState state;
@@ -89,6 +104,7 @@ private:
     juce::AudioParameterFloat* mixParam = nullptr;
     juce::AudioParameterBool* bypassParam = nullptr;
     juce::AudioParameterBool* deltaParam = nullptr;
+    juce::AudioParameterBool* gainMatchParam = nullptr;
 
     juce::SmoothedValue<float, juce::ValueSmoothingTypes::Multiplicative> inGain, outGain;
     juce::SmoothedValue<float> mix, wetAmount, deltaAmount;
@@ -96,6 +112,16 @@ private:
     juce::AudioBuffer<float> dryBuffer, fadeBuffer;
     dsp::DelayLine dryDelay; // keeps the dry path aligned with effects that have latency
     MeterLevels meters;
+
+    // Level Match: slow power averages of the dry and processed signals.
+    double matchDryPow = 0.0, matchFxPow = 0.0;
+    juce::SmoothedValue<float> matchGain;
+    std::atomic<float> levelMatchDb { 0.0f };
+
+    UndoHistory undo { *this };
+    Lines lines { state, undo };
+    PresetManager presets { state, undo };
+    std::atomic<bool> uiAdvanced { false };
 };
 
 } // namespace afax

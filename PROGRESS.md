@@ -28,6 +28,16 @@
 - Tests: 30 cases pass (new: stability and silence for every effect, random-automation fuzz, limiter ceiling, flat EQ, EQ bell gain, multiband flat sum, compressor GR, delay timing). pluginval strictness 10 passes.
 - Fixed: true-peak interpolator phases were 0.9x low; now unity gain.
 
+## 2026-12-19: Workflow features
+- Eetu: "looks good, let's build!" Built the next Phase 1 items.
+- Undo/redo: one step per edit gesture, so host automation never fills the history; preset loads and line changes are a single step.
+- Level Match: slow RMS match of the processed signal to the input (±24 dB), so Bypass and A/B compare sound, not volume.
+- Line changes 1–4: A/B/C/D snapshots of the effect, its parameters, Input, Mix and Output; right-click copies the active line.
+- Presets: 61 factory starting points named by source, user presets as `.afaxpreset` XML, prev/next and Save in the title strip.
+- Iikuu live spectrum behind the EQ curve; the audio thread only feeds it while the curve is on screen.
+- Session state now carries an EXTRAS child (view mode, preset name, lines), written and read under locks.
+- Tests: 38 cases pass (new: undo, automation not recorded, preset validity/load/undo, user preset round trip, lines + state, Level Match, analyser feed). pluginval strictness 10 passes.
+
 ## Needs human
 - **JUCE licence:** JUCE 8 is AGPLv3 or commercial. Choose before any closed-source or paid release.
 - **Code signing:** Apple Developer ID (Application + Installer) and a Windows Authenticode option (e.g. Azure Trusted Signing).
