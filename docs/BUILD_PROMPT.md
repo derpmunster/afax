@@ -48,7 +48,7 @@ All effect names have a **Finglish** flair: English words spelled the way a Finn
 | 1 | Advanced parametric EQ | **Iikuu** | HIFK (Helsinki) | Red, navy and white; bold, big-city, classic arena glow |
 | 2 | Advanced multiband compressor | **MultiKompro** | Kärpät (Oulu) | Black and yellow; northern cold, stoat-sharp, precise |
 | 3 | Mastering suite (Ozone-class) | **Maisteri** | Leijonat (national team) | Blue and white with gold; lion crest motif, flag-like layout, premium "championship" feel |
-| 4 | Single-band compressor (FL Pressure-style) | **Presööri** | Ässät (Pori) | Red, black and white; playing-card / ace motifs, punchy |
+| 4 | Single-band compressor (FL Pressure-style) | **PaineKompura** | Ässät (Pori) | Red, black and white; playing-card / ace motifs, punchy |
 | 5 | Delay | **Diilei** | TPS (Turku) | Black and white; old-port-city, tape-echo, archival look |
 | 6 | Reverb | **Riiverbi** | Lukko (Rauma) | Blue and white; seaside, old-town wood textures, spacious |
 | 7 | Retro flanger | **Fläinsäri** | Jokerit (Helsinki, 90s era) | Retro 90s arena: jester-inspired motifs, CRT/VHS styling |
@@ -120,9 +120,9 @@ Build these once in the shell. They matter more to professionals than any single
 | Engine | Used by |
 |---|---|
 | Limiter + true-peak | Limitteri, Maisteri Maximizer, Nakkimuki ceiling clipper |
-| Compressor detector + gain computer | Presööri, MultiKompro, Diiässäri, Iikuu dynamic bands |
+| Compressor detector + gain computer | PaineKompura, MultiKompro, Diiässäri, Iikuu dynamic bands |
 | EQ band | Iikuu, Maisteri EQ, every sidechain filter |
-| ADAA saturation | Dissari, Nakkimuki, Presööri saturation, Diilei tape |
+| ADAA saturation | Dissari, Nakkimuki, PaineKompura saturation, Diilei tape |
 | Modulation (LFO, sync, envelope, stereo offset) | Fläinsäri, Feisseri, Diilei, Riiverbi |
 | Loudness + target picker | Limitteri, Maisteri |
 
@@ -131,7 +131,7 @@ Build these once in the shell. They matter more to professionals than any single
 - **Iikuu:** double-click the curve to add a band (type chosen by position), scroll for Q, click a spectrum peak to grab it, Auto-gain, Gentle/Surgical switch, piano ruler and MIDI-note band frequency. Spectrum match moves to Maisteri.
 - **MultiKompro:** 3-band simple view with one Amount per band plus Glue and Speed; drag crossovers on the spectrum; per-band GR coloured live; presets by job (Tame mud, Control low end, Brighten, Upward/OTT-style); extra per-band controls behind a per-band gear.
 - **Maisteri:** the Assistant proposes, never silently applies; it shows what it changed and why in plain words; one Intensity knob scales all its moves; before/after always loudness-matched; target picker shared with Limitteri; correlation meter and PLR.
-- **Presööri:** Style picker (Glue, Punch, Smooth, Squash) and Character picker (Clean, Opto, FET, Vari-Mu, VCA); target-GR band on the meter; ratio to ∞.
+- **PaineKompura:** Style picker (Glue, Punch, Smooth, Squash) and Character picker (Clean, Opto, FET, Vari-Mu, VCA); target-GR band on the meter; ratio to ∞.
 - **Diilei:** echo timeline display; Duck in the simple view; kill-dry for sends; presets by use (Vocal throw, Slapback, Dub, Ambient wash); reverse/pitch features on an FX sub-page.
 - **Riiverbi:** one Size control through room→hall→cathedral; Distance knob (pre-delay + early/late); decay-curve display; low/high cut on the return; kill-dry.
 - **Fläinsäri / Feisseri:** Style picker first (Jet, Tape, Studio 70s, Through-zero / Vintage, Modern, Endless); live comb or notch display; Rate in Hz and note values; Feisseri Colour knob sets stages + spread.
@@ -160,7 +160,7 @@ For each effect: **Simple view** lists what appears by default. **Advanced** is 
 - **Assistant:** analyse ~10–20 s of playback (spectrum, crest factor, dynamics, stereo correlation, LUFS), compare to genre target curves and/or a reference track, then **suggest** settings for the whole chain. Everything it sets stays editable. The "AI" can be classic DSP analysis plus heuristics; if you add an ML model, it must run on-device, be small, and never block the audio thread.
 - **Algorithm:** BS.1770-5 loudness, 4× true-peak, linear-phase multiband where requested, transient-aware exciter.
 
-### 4.4 Presööri — single-band compressor (Ässät, FL Pressure-style)
+### 4.4 PaineKompura — single-band compressor (Ässät, FL Pressure-style)
 - **Simple:** big gain-reduction display with drag-to-set threshold line, Threshold, Ratio, Attack, Release, Gain, Mix.
 - **Advanced:** knee, feed-forward/feedback blend, peak/RMS blend, auto-release (program-dependent dual time constants), lookahead (0–10 ms), sidechain (internal/external, HP filter, listen), stereo link, M/S, input/output saturation stage, **transient-preserving mode**, gate/expander below threshold, waveform + GR history scroller like Pressure.
 - **Algorithm:** log-domain detector with smooth-branching ballistics; optional vari-mu / opto / FET character models; oversampled saturation with ADAA.
@@ -216,7 +216,7 @@ Inspired by the idea of a one-knob "make it fatter" processor, but with original
 ## 5. UI and visual design
 
 - **Shell:** top bar with the ÄfÄX logo (original design), an **effect selector** (13 tiles in a puck-shaped carousel or dropdown, each tile in its team colours), preset browser, A/B, undo/redo, Simple/Advanced toggle, settings (oversampling, scale, theme-contrast).
-- **Per-effect skin:** each effect has its own colours, textures, typography accents and one signature visual element drawn from its theme (e.g. Leijonat's gold lion-crest frame for Maisteri, Ässät's playing-card frame for Presööri, SaiPa's goalie-wall for Limitteri). Original art only.
+- **Per-effect skin:** each effect has its own colours, textures, typography accents and one signature visual element drawn from its theme (e.g. Leijonat's gold lion-crest frame for Maisteri, Ässät's playing-card frame for PaineKompura, SaiPa's goalie-wall for Limitteri). Original art only.
 - **Shared rules:** consistent control positions across effects (input left, output right, mix bottom-right) so users never feel lost. Large readable values, double-click to type a value, Ctrl/Cmd-drag fine adjust, Alt/Option-click reset, mouse-wheel support, tooltips with plain-language explanations.
 - **Analysers:** smooth 60 fps spectrum, GR meters, LUFS/true-peak where relevant. All drawing off the audio thread.
 - **Accessibility:** colour-blind-safe meters (don't rely on colour alone), high-contrast mode, full keyboard navigation, screen-reader labels.
@@ -253,7 +253,7 @@ Inspired by the idea of a one-knob "make it fatter" processor, but with original
 - **Phase 0 — Foundations:** repo, CMake + JUCE 8 + Catch2 + pluginval, CI green on both platforms with an empty pass-through plugin; architecture doc; parameter ID scheme; theme token system.
 - **Phase 1 — Shell:** effect selector, crossfaded switching, global params, sidechain bus, parameter groups + Quick macros, Output after Mix, gain-matched bypass, A/B/C/D, Delta, undo, metering, preset system with starting points, help strip, Focus mode, Low-latency mode, real-time/render oversampling, latency reporting. pluginval passes.
 - **Phase 2 — Core DSP library:** all shared blocks from §3.1 with tests and benchmarks.
-- **Phase 3 — Dynamics group:** Presööri and Limitteri first (they create the detector and limiter engines), then MultiKompro, Diiässäri.
+- **Phase 3 — Dynamics group:** PaineKompura and Limitteri first (they create the detector and limiter engines), then MultiKompro, Diiässäri.
 - **Phase 4 — Tone group:** Nakkimuki first (best candidate for an early public beta), then Iikuu, Dissari, Bittikrässäri.
 - **Phase 5 — Time/modulation group:** Diilei, Riiverbi, Fläinsäri, Feisseri.
 - **Phase 6 — Maisteri:** chain, assistant, reference matching, tonal balance; reuses earlier engines.

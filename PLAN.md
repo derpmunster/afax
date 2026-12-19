@@ -49,7 +49,7 @@ Full spec: [docs/BUILD_PROMPT.md](docs/BUILD_PROMPT.md). Tick items as they fini
 - [ ] FFT/STFT engine for linear phase
 - [ ] Offline render harness + golden metrics
 
-## Phase 3: Dynamics: Presööri + Limitteri first (shared engines), then MultiKompro, Diiässäri
+## Phase 3: Dynamics: PaineKompura + Limitteri first (shared engines), then MultiKompro, Diiässäri
 - [x] DSP v1 for all four (characters, lookahead, sidechain, auto gain/release, loudness targets + Learn, relative de-essing with auto-tracking)
 ## Phase 4: Tone: Nakkimuki first (early beta), then Iikuu, Dissari, Bittikrässäri
 - [x] DSP v1 for all four (6-band EQ with dynamic bands and M/S routing, 6 oversampled distortion characters, 3 quantizers, source voicings)

@@ -7,7 +7,7 @@ One plugin, thirteen effects. Pick an effect from the selector and the sound eng
 | Iikuu | Parametric EQ | HIFK |
 | MultiKompro | Multiband compressor | Kärpät |
 | Maisteri | Mastering suite | Leijonat |
-| Presööri | Single-band compressor | Ässät |
+| PaineKompura | Single-band compressor | Ässät |
 | Diilei | Delay | TPS |
 | Riiverbi | Reverb | Lukko |
 | Fläinsäri | Retro flanger | Jokerit (90s) |

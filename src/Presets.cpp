@@ -437,7 +437,7 @@ const std::vector<FactoryPreset>& getFactoryPresets()
           { { "loudness", 2.0f }, { "intensity", 40.0f }, { "glue", 15.0f }, { "width", 120.0f }, { "bass", 1.0f },
             { "air", 0.5f }, { "warmth", 10.0f }, { "monobass", 60.0f }, { "release", 300.0f }, { "target", 2.0f } } },
 
-        // Presööri (Compressor). Characters: 0 Clean, 1 Opto, 2 FET, 3 VCA, 4 Vari-Mu.
+        // PaineKompura (Compressor). Characters: 0 Clean, 1 Opto, 2 FET, 3 VCA, 4 Vari-Mu.
         // Vocals
         { E::presoori, "Vocal: Leveler", { { "character", 1.0f }, { "threshold", -24.0f }, { "ratio", 3.0f }, { "attack", 15.0f },
                                            { "release", 120.0f }, { "autorelease", 1.0f }, { "knee", 8.0f } } },

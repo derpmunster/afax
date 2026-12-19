@@ -354,16 +354,16 @@ int main (int argc, char** argv)
     check (sound, "all 13 effects play while FL switches between them");
 
     {
-        // Presoori with lookahead reports latency; external sidechain ducks.
+        // PaineKompura with lookahead reports latency; external sidechain ducks.
         a.set (effect, 3 / 12.0);
-        a.set (a.find ("Presoori Lookahead"), 1.0);
+        a.set (a.find ("PaineKompura Lookahead"), 1.0);
         check (pumpUntil ([&] { render (a, 4); return host.latency == 480; }), "10 ms of lookahead is reported to FL as 480 samples");
-        a.set (a.find ("Presoori Lookahead"), 0.0);
+        a.set (a.find ("PaineKompura Lookahead"), 0.0);
         check (pumpUntil ([&] { render (a, 4); return host.latency == 0; }), "and back to none");
 
-        a.set (a.find ("Presoori Auto Gain"), 0.0);
-        a.set (a.find ("Presoori Threshold"), 0.5);
-        a.set (a.find ("Presoori Sidechain"), 1.0);
+        a.set (a.find ("PaineKompura Auto Gain"), 0.0);
+        a.set (a.find ("PaineKompura Threshold"), 0.5);
+        a.set (a.find ("PaineKompura Sidechain"), 1.0);
         const double open = rms (render (a, 200), 0);
         std::vector<float> key (1024);
         for (size_t i = 0; i < key.size(); ++i)

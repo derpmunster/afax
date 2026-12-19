@@ -6,7 +6,7 @@
 namespace afax
 {
 
-/** Presööri — single-band compressor in the spirit of FL Pressure. */
+/** PaineKompura — single-band compressor in the spirit of FL Pressure. */
 class Presoori final : public EffectBase
 {
 public:

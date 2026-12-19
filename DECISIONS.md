@@ -28,4 +28,4 @@ Disabled by default (as hosts expect); mono or stereo accepted. Effects receive 
 `fl/` wraps the same `AfaxProcessor` with Image-Line's SDK; no DSP or UI is duplicated. FL stores native automation by parameter number, so `fl/FlParamIds.inc` freezes the order: append only, checked by the `[fl]` unit test. Smart disable is off for it, since it would cut delay and reverb tails. Windows only until the macOS version can be tested.
 
 ## D10: Renaming an effect changes only its display name (Eetu, 2026-12-20)
-Moltibändi is now MultiKompro. Its key stays `moltibandi`, because saved projects, presets and automation refer to it. Mästeri is now Maisteri in the same way (key `masteri`).
+Moltibändi is now MultiKompro. Its key stays `moltibandi`, because saved projects, presets and automation refer to it. Mästeri is now Maisteri in the same way (key `masteri`). Presööri is now PaineKompura (key `presoori`).
