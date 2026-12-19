@@ -14,7 +14,7 @@ One plugin, thirteen effects. Pick an effect from the selector and the sound eng
 | Feisseri | Phaser | Pelicans |
 | Dissari | Distortion | JYP |
 | Bittikrässäri | Bitcrusher | KooKoo |
-| Makkarafätti | Fattener | KalPa |
+| Nakkimuki | Fattener | KalPa |
 | Limitteri | Hard limiter | SaiPa |
 | Diiässäri | De-esser | Vaasan Sport |
 

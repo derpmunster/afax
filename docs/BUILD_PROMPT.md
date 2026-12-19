@@ -46,7 +46,7 @@ All effect names have a **Finglish** flair: English words spelled the way a Finn
 | 8 | Phaser | **Feisseri** | Pelicans (Lahti) | Blues and white; lakeside, smooth swirling waves |
 | 9 | Distortion | **Dissari** | JYP (Jyväskylä) | Red and black; industrial, heat, glowing filaments |
 | 10 | Bitcrusher | **Bittikrässäri** | KooKoo (Kouvola) | High-contrast, playful pixel/8-bit styling |
-| 11 | "Sausage Fattener"-style saturator | **Makkarafätti** | KalPa (Kuopio) | Yellow and black; warm, greasy, kalakukko-and-grill-smoke vibe |
+| 11 | "Sausage Fattener"-style saturator | **Nakkimuki** | KalPa (Kuopio) | Yellow and black; warm, greasy, kalakukko-and-grill-smoke vibe |
 | 12 | Hard limiter for mastering | **Limitteri** | SaiPa (Lappeenranta) | Yellow and black; a solid "brick wall" / goaltender aesthetic |
 | 13 | De-esser | **Diiässäri** | Vaasan Sport (Vaasa) | Red and white; clean, coastal, surgical |
 
@@ -139,7 +139,7 @@ For each effect: **Simple view** lists what appears by default. **Advanced** is 
 - **Advanced:** fractional bit depth, quantiser types (linear, μ-law, A-law, "console" non-linear), jitter, anti-alias on/off (clean vs gritty), reconstruction filter selector, bit/rate modulation by LFO or envelope, **spectral crushing** (STFT-based bin quantisation as an extra mode), DC/glitch mode, stereo detune.
 - **Algorithm:** band-limited sample-and-hold (polyBLEP-style edge correction when anti-alias is on), dithering options.
 
-### 4.11 Makkarafätti — fattener (KalPa)
+### 4.11 Nakkimuki — fattener (KalPa)
 Inspired by the idea of a one-knob "make it fatter" processor, but with original algorithms.
 - **Simple:** one giant **Fat** knob, a **Grease** knob, Output (auto-gain on by default), Mix.
 - **Advanced:** what Fat and Grease control under the hood: multiband saturation (low/mid/high drive and character), parallel compression amount, low-end enhancer (sub harmonics, psychoacoustic bass), harmonic exciter, transient smoothing, soft clipper, stereo width of mids/highs; "Grill" mode for extra-aggressive grit.
@@ -198,7 +198,7 @@ Inspired by the idea of a one-knob "make it fatter" processor, but with original
 - **Phase 1 — Shell:** effect selector, crossfaded switching, global params, preset system, A/B, undo, metering, resizable UI, latency reporting. pluginval passes.
 - **Phase 2 — Core DSP library:** all shared blocks from §3.1 with tests and benchmarks.
 - **Phase 3 — Dynamics group:** Presööri, Limitteri, Moltibändi, Diiässäri.
-- **Phase 4 — Tone group:** Iikuu, Dissari, Makkarafätti, Bittikrässäri.
+- **Phase 4 — Tone group:** Iikuu, Dissari, Nakkimuki, Bittikrässäri.
 - **Phase 5 — Time/modulation group:** Diilei, Riiverbi, Fläinsäri, Feisseri.
 - **Phase 6 — Mästeri:** chain, assistant, reference matching, tonal balance; reuses earlier engines.
 - **Phase 7 — Design polish:** final per-team skins, signature elements, animations, accessibility, screenshot gallery.

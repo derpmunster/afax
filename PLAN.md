@@ -32,7 +32,7 @@ Full spec: [docs/BUILD_PROMPT.md](docs/BUILD_PROMPT.md). Tick items as they fini
 - [ ] Offline render harness + golden metrics
 
 ## Phase 3: Dynamics: Presööri, Limitteri, Moltibändi, Diiässäri
-## Phase 4: Tone: Iikuu, Dissari, Makkarafätti, Bittikrässäri
+## Phase 4: Tone: Iikuu, Dissari, Nakkimuki, Bittikrässäri
 ## Phase 5: Time/mod: Diilei, Riiverbi, Fläinsäri, Feisseri
 ## Phase 6: Mästeri (chain, assistant, reference matching)
 ## Phase 7: Design polish (final skins, signature elements, a11y, gallery)

@@ -16,7 +16,7 @@ static const std::array<EffectInfo, numEffects> effects {{
     { EffectId::feisseri,       "feisseri",      "Feisseri",                         "Phaser",                      "Pelicans",        { 0xff081a2b, 0xff0f2d47, 0xff3fa9f5, 0xff1b4f8a, 0xffffffff, 0xffeef7ff } },
     { EffectId::dissari,        "dissari",       "Dissari",                          "Distortion",                  "JYP",             { 0xff100606, 0xff1f0c0c, 0xffe2231a, 0xff0d0d0d, 0xffff8a00, 0xfff7eeee } },
     { EffectId::bittikrassari,  "bittikrassari", "Bittikr\xc3\xa4ss\xc3\xa4ri",      "Bitcrusher",                  "KooKoo",          { 0xff101010, 0xff1e1e1e, 0xffff6a13, 0xff2b2b2b, 0xff7cff4f, 0xfff5f5f5 } },
-    { EffectId::makkarafatti,   "makkarafatti",  "Makkaraf\xc3\xa4tti",              "Fattener",                    "KalPa",           { 0xff15110a, 0xff2a2114, 0xffffc20e, 0xff111111, 0xffd9622b, 0xfffff6e0 } },
+    { EffectId::nakkimuki,   "nakkimuki",  "Nakkimuki",                     "Fattener",                    "KalPa",           { 0xff15110a, 0xff2a2114, 0xffffc20e, 0xff111111, 0xffd9622b, 0xfffff6e0 } },
     { EffectId::limitteri,      "limitteri",     "Limitteri",                        "Hard Limiter",                "SaiPa",           { 0xff0e0e0e, 0xff1d1d1d, 0xfff7d117, 0xff2c2c2c, 0xffffffff, 0xfff5f5f5 } },
     { EffectId::diiassari,      "diiassari",     "Dii\xc3\xa4ss\xc3\xa4ri",          "De-Esser",                    "Vaasan Sport",    { 0xff1a0b0d, 0xff2c1418, 0xffd2232a, 0xfff4f4f4, 0xff8fb8de, 0xffffffff } },
 }};

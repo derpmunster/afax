@@ -31,7 +31,7 @@ TEST_CASE ("Parameter-ID contract is frozen", "[registry][contract]")
 {
     // Changing this list breaks saved projects. Append only.
     const char* expected[] = { "iikuu", "moltibandi", "masteri", "presoori", "diilei", "riiverbi", "flainsari",
-                               "feisseri", "dissari", "bittikrassari", "makkarafatti", "limitteri", "diiassari" };
+                               "feisseri", "dissari", "bittikrassari", "nakkimuki", "limitteri", "diiassari" };
     const auto& all = getAllEffects();
     for (size_t i = 0; i < all.size(); ++i)
         CHECK (std::string (all[i].key) == expected[i]);

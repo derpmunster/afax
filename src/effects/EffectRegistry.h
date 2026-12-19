@@ -23,7 +23,7 @@ enum class EffectId : int
     feisseri,        // Phaser
     dissari,         // Distortion
     bittikrassari,   // Bitcrusher
-    makkarafatti,    // Fattener
+    nakkimuki,    // Fattener
     limitteri,       // Hard limiter
     diiassari,       // De-esser
     count

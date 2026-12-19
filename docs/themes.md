@@ -27,7 +27,7 @@ Screenshots of every theme: `docs/gallery/` (regenerate with `xvfb-run build/afa
 | Feisseri | Pelicans | Blues and white; lakeside | Swirling water ripple LFO display | ☐ |
 | Dissari | JYP | Red, black; industrial heat | Glowing filament drive meter | ☐ |
 | Bittikrässäri | KooKoo | Orange, black; playful | Pixel/8-bit scoreboard display | ☐ |
-| Makkarafätti | KalPa | Yellow, black; warm, greasy | Grill-smoke animation on the Fat knob | ☐ |
+| Nakkimuki | KalPa | Yellow, black; warm, greasy | Grill-smoke animation on the Fat knob | ☐ |
 | Limitteri | SaiPa | Yellow, black; brick wall | Goaltender "wall" ceiling line | ☐ |
 | Diiässäri | Vaasan Sport | Red, white; coastal, surgical | Clean spectral sibilance highlight | ☐ |
 
