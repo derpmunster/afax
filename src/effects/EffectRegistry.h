@@ -1,0 +1,58 @@
+#pragma once
+
+#include <array>
+#include <cstdint>
+#include <string_view>
+
+namespace afax
+{
+
+/** Stable index of every effect. The order is part of the saved-state
+    contract (it backs the "effect" choice parameter): append only, never
+    reorder or remove. */
+enum class EffectId : int
+{
+    iikuu = 0,       // Parametric EQ
+    moltibandi,      // Multiband compressor
+    masteri,         // Mastering suite
+    presoori,        // Single-band compressor
+    diilei,          // Delay
+    riiverbi,        // Reverb
+    flainsari,       // Retro flanger
+    feisseri,        // Phaser
+    dissari,         // Distortion
+    bittikrassari,   // Bitcrusher
+    makkarafatti,    // Fattener
+    limitteri,       // Hard limiter
+    diiassari,       // De-esser
+    count
+};
+
+inline constexpr int numEffects = static_cast<int> (EffectId::count);
+
+/** ARGB colours. Starting palettes only: verify against each club's official
+    colours before final release (see docs/themes.md). */
+struct Palette
+{
+    std::uint32_t background;
+    std::uint32_t panel;
+    std::uint32_t primary;
+    std::uint32_t secondary;
+    std::uint32_t accent;
+    std::uint32_t text;
+};
+
+struct EffectInfo
+{
+    EffectId id;
+    std::string_view key;         // stable parameter-ID prefix, ASCII only
+    std::string_view displayName; // UTF-8 Finglish name
+    std::string_view category;    // plain-English description
+    std::string_view inspiration; // hockey club the look is inspired by
+    Palette palette;
+};
+
+const std::array<EffectInfo, numEffects>& getAllEffects();
+const EffectInfo& getEffectInfo (EffectId id);
+
+} // namespace afax

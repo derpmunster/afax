@@ -1,0 +1,50 @@
+#pragma once
+
+#include "PluginProcessor.h"
+#include "ui/Theme.h"
+#include <juce_audio_processors/juce_audio_processors.h>
+
+namespace afax
+{
+
+/** Phase 0 shell editor: effect selector, global controls and per-effect theme.
+    Each effect's own simple/advanced view will be hosted in effectArea. */
+class AfaxEditor final : public juce::AudioProcessorEditor, private juce::Timer
+{
+public:
+    explicit AfaxEditor (AfaxProcessor&);
+    ~AfaxEditor() override;
+
+    void paint (juce::Graphics&) override;
+    void resized() override;
+
+    static constexpr int baseWidth = 900;
+    static constexpr int baseHeight = 560;
+
+private:
+    void timerCallback() override;
+    void applyEffectTheme (EffectId id);
+
+    struct Knob
+    {
+        juce::Slider slider { juce::Slider::RotaryHorizontalVerticalDrag, juce::Slider::TextBoxBelow };
+        juce::Label label;
+        std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> attachment;
+    };
+
+    void setupKnob (Knob&, const juce::String& paramId, const juce::String& text);
+
+    AfaxProcessor& processor;
+    Theme theme;
+    EffectId shownEffect = EffectId::iikuu;
+
+    juce::ComboBox effectSelector;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> effectAttachment;
+    juce::TextButton bypassButton { "Bypass" };
+    std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> bypassAttachment;
+
+    Knob inKnob, mixKnob, outKnob;
+    juce::Rectangle<int> headerArea, effectArea, footerArea;
+};
+
+} // namespace afax

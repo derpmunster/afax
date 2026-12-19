@@ -1,0 +1,127 @@
+name: Build & Validate
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  BUILD_TYPE: Release
+
+jobs:
+  build:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Windows x64
+            os: windows-latest
+            cmake_args: -A x64
+            pluginval_zip: pluginval_Windows.zip
+            pluginval_bin: ./pluginval.exe
+            artifact: AfAX-Windows-x64
+          - name: macOS Universal
+            os: macos-latest
+            cmake_args: -G Ninja -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64"
+            pluginval_zip: pluginval_macOS.zip
+            pluginval_bin: ./pluginval.app/Contents/MacOS/pluginval
+            artifact: AfAX-macOS-Universal
+          - name: Linux (tests only)
+            os: ubuntu-24.04
+            cmake_args: -G Ninja
+            pluginval_zip: pluginval_Linux.zip
+            pluginval_bin: xvfb-run -a ./pluginval
+            artifact: AfAX-Linux-x64
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Linux dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build xvfb libasound2-dev libx11-dev libxrandr-dev \
+            libxinerama-dev libxcursor-dev libxcomposite-dev libxext-dev libfreetype-dev \
+            libfontconfig1-dev libgl1-mesa-dev
+
+      - name: Install Ninja (macOS)
+        if: runner.os == 'macOS'
+        run: brew install ninja
+
+      - name: Cache dependencies
+        uses: actions/cache@v4
+        with:
+          path: build/_deps
+          key: deps-${{ runner.os }}-${{ hashFiles('CMakeLists.txt', 'tests/CMakeLists.txt') }}
+
+      - name: Configure
+        shell: bash
+        run: cmake -B build -DCMAKE_BUILD_TYPE=${{ env.BUILD_TYPE }} ${{ matrix.cmake_args }}
+
+      - name: Build
+        shell: bash
+        run: cmake --build build --config ${{ env.BUILD_TYPE }} --parallel 4
+
+      - name: Unit tests
+        shell: bash
+        run: ctest --test-dir build -C ${{ env.BUILD_TYPE }} --output-on-failure
+
+      - name: Download pluginval
+        shell: bash
+        run: |
+          curl -sSL -o pluginval.zip https://github.com/Tracktion/pluginval/releases/latest/download/${{ matrix.pluginval_zip }}
+          unzip -q pluginval.zip
+
+      - name: pluginval (VST3, strictness 10)
+        shell: bash
+        run: |
+          ${{ matrix.pluginval_bin }} --strictness-level 10 --validate-in-process --timeout-ms 300000 \
+            "build/AFAX_artefacts/${{ env.BUILD_TYPE }}/VST3/AfAX.vst3"
+
+      - name: pluginval (CLAP)
+        if: runner.os == 'macOS'
+        continue-on-error: true # pluginval's CLAP support is still in beta
+        shell: bash
+        run: |
+          ${{ matrix.pluginval_bin }} --strictness-level 10 --validate-in-process --timeout-ms 300000 \
+            "build/AFAX_artefacts/${{ env.BUILD_TYPE }}/CLAP/AfAX.clap" || true
+
+      - name: pluginval (AU)
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          mkdir -p ~/Library/Audio/Plug-Ins/Components
+          cp -R "build/AFAX_artefacts/${{ env.BUILD_TYPE }}/AU/AfAX.component" ~/Library/Audio/Plug-Ins/Components/
+          killall -9 AudioComponentRegistrar || true
+          ${{ matrix.pluginval_bin }} --strictness-level 10 --validate-in-process --timeout-ms 300000 \
+            ~/Library/Audio/Plug-Ins/Components/AfAX.component
+
+      - name: Package (unsigned)
+        if: runner.os != 'Linux'
+        shell: bash
+        run: |
+          mkdir -p dist
+          cp -R "build/AFAX_artefacts/${{ env.BUILD_TYPE }}/VST3/AfAX.vst3" dist/
+          cp -R "build/AFAX_artefacts/${{ env.BUILD_TYPE }}/CLAP/AfAX.clap" dist/ || true
+          if [ "$RUNNER_OS" = "macOS" ]; then
+            cp -R "build/AFAX_artefacts/${{ env.BUILD_TYPE }}/AU/AfAX.component" dist/
+            cp -R "build/AFAX_artefacts/${{ env.BUILD_TYPE }}/Standalone/AfAX.app" dist/
+          else
+            cp "build/AFAX_artefacts/${{ env.BUILD_TYPE }}/Standalone/AfAX.exe" dist/
+          fi
+          echo "UNSIGNED development build. Not for distribution." > dist/README-UNSIGNED.txt
+
+      - name: Upload artifact
+        if: runner.os != 'Linux'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}-unsigned
+          path: dist
