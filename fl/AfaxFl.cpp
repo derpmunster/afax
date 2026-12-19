@@ -357,6 +357,7 @@ private:
         if (! editorSize.isOrigin())
             editor->setSize (editorSize.getX(), editorSize.getY());
         editor->setTopLeftPosition (0, 0);
+        editor->setOpaque (true); // a see-through window would show nothing inside FL's
         editor->addToDesktop (0, parent);
         editor->setVisible (true);
         EditorHandle = (HWND) editor->getWindowHandle();

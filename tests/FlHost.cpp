@@ -11,7 +11,9 @@
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+#include <cstdint>
 #include <functional>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -201,42 +203,85 @@ bool clickUntil (HWND w, UINT down, UINT up, int x, int y, const std::function<b
     return false;
 }
 
-void screenshot (HWND w, const char* path)
+constexpr COLORREF backdrop = RGB (255, 0, 255); // the test window's own colour: the plugin must cover it
+
+/** True when every sampled point of w on screen belongs to our own test window, so a
+    capture can never contain anything else that is on the user's desktop. */
+bool ownsItsScreenArea (HWND w)
 {
     RECT r;
+    GetWindowRect (w, &r);
+    const HWND root = GetAncestor (w, GA_ROOT);
+    for (int y = 0; y <= 20; ++y)
+        for (int x = 0; x <= 20; ++x)
+        {
+            const POINT p { r.left + (r.right - r.left - 1) * x / 20, r.top + (r.bottom - r.top - 1) * y / 20 };
+            if (GetAncestor (WindowFromPoint (p), GA_ROOT) != root)
+                return false;
+        }
+    return true;
+}
+
+struct Picture
+{
+    int width = 0, height = 0;
+    std::vector<std::uint32_t> pixels;
+    double covered = 0.0; // share of pixels that are not the backdrop
+    size_t colours = 0;
+};
+
+/** What the plugin window shows on screen (PrintWindow returns black for Direct2D child windows). */
+Picture capture (HWND w)
+{
+    Picture pic;
+    if (! ownsItsScreenArea (w))
+        return pic;
+    RECT r;
     GetClientRect (w, &r);
-    HDC dc = GetDC (w), mem = CreateCompatibleDC (dc);
-    BITMAPINFO bi {};
-    bi.bmiHeader.biSize = sizeof (bi.bmiHeader);
-    bi.bmiHeader.biWidth = r.right;
-    bi.bmiHeader.biHeight = -r.bottom;
-    bi.bmiHeader.biPlanes = 1;
-    bi.bmiHeader.biBitCount = 32;
-    void* bits = nullptr;
-    HBITMAP bmp = CreateDIBSection (dc, &bi, DIB_RGB_COLORS, &bits, nullptr, 0);
-    HGDIOBJ old = SelectObject (mem, bmp);
-    // From the screen: PrintWindow returns black for Direct2D content in a child window.
     POINT origin { 0, 0 };
     ClientToScreen (w, &origin);
-    HDC screen = GetDC (nullptr);
+    HDC screen = GetDC (nullptr), mem = CreateCompatibleDC (screen);
+    BITMAPINFO bi {};
+    bi.bmiHeader = { sizeof (bi.bmiHeader), r.right, -r.bottom, 1, 32, BI_RGB, 0, 0, 0, 0, 0 };
+    void* bits = nullptr;
+    HBITMAP bmp = CreateDIBSection (screen, &bi, DIB_RGB_COLORS, &bits, nullptr, 0);
+    HGDIOBJ old = SelectObject (mem, bmp);
     BitBlt (mem, 0, 0, r.right, r.bottom, screen, origin.x, origin.y, SRCCOPY);
-    ReleaseDC (nullptr, screen);
     GdiFlush();
-    const DWORD size = (DWORD) (r.right * r.bottom * 4);
-    BITMAPFILEHEADER h { 0x4D42, 54 + size, 0, 0, 54 };
-    if (FILE* f = nullptr; fopen_s (&f, path, "wb") == 0)
-    {
-        fwrite (&h, sizeof (h), 1, f);
-        fwrite (&bi.bmiHeader, sizeof (bi.bmiHeader), 1, f);
-        fwrite (bits, size, 1, f);
-        fclose (f);
-    }
+    pic.width = r.right;
+    pic.height = r.bottom;
+    pic.pixels.assign ((std::uint32_t*) bits, (std::uint32_t*) bits + (size_t) r.right * (size_t) r.bottom);
     SelectObject (mem, old);
     DeleteObject (bmp);
     DeleteDC (mem);
-    ReleaseDC (w, dc);
+    ReleaseDC (nullptr, screen);
+
+    std::set<std::uint32_t> seen;
+    size_t ours = 0;
+    for (auto& p : pic.pixels)
+    {
+        p &= 0xffffff;
+        ours += p != 0xff00ff;
+        seen.insert (p);
+    }
+    pic.covered = (double) ours / (double) pic.pixels.size();
+    pic.colours = seen.size();
+    return pic;
 }
 
+void save (const Picture& pic, const char* path)
+{
+    BITMAPINFOHEADER info { sizeof (info), pic.width, -pic.height, 1, 32, BI_RGB, 0, 0, 0, 0, 0 };
+    const DWORD size = (DWORD) (pic.pixels.size() * 4);
+    BITMAPFILEHEADER h { 0x4D42, 54 + size, 0, 0, 54 };
+    if (FILE* f = nullptr; size > 0 && fopen_s (&f, path, "wb") == 0)
+    {
+        fwrite (&h, sizeof (h), 1, f);
+        fwrite (&info, sizeof (info), 1, f);
+        fwrite (pic.pixels.data(), size, 1, f);
+        fclose (f);
+    }
+}
 } // namespace
 
 int main (int argc, char** argv)
@@ -358,8 +403,9 @@ int main (int argc, char** argv)
         WNDCLASSW wc {};
         wc.lpfnWndProc = DefWindowProcW;
         wc.lpszClassName = L"AfaxFlHost";
+        wc.hbrBackground = CreateSolidBrush (backdrop);
         RegisterClassW (&wc);
-        HWND parent = CreateWindowExW (WS_EX_TOPMOST, L"AfaxFlHost", L"AfAX FL test", WS_POPUP | WS_VISIBLE, 40, 40, 1000, 700, nullptr, nullptr, nullptr, nullptr);
+        HWND parent = CreateWindowExW (WS_EX_TOPMOST, L"AfaxFlHost", L"AfAX FL test", WS_POPUP | WS_VISIBLE | WS_CLIPCHILDREN, 40, 40, 1000, 700, nullptr, nullptr, nullptr, nullptr);
 
         a.p->Dispatcher (FPD_ShowEditor, 0, (intptr_t) parent);
         HWND w = a.p->EditorHandle;
@@ -381,12 +427,17 @@ int main (int argc, char** argv)
         check (clickUntil (w, WM_RBUTTONDOWN, WM_RBUTTONUP, at (836), at (26), [&] { return host.menuParam == bypass; }) && a.get (bypass) == was, "right-clicking a button opens FL's menu for it without switching it");
         pump (50);
 
+        SetWindowPos (parent, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW);
+        Picture pic;
+        const bool drawn = pumpUntil ([&] { render (a, 2); pic = capture (w); return pic.covered > 0.99 && pic.colours > 200; }, 5000);
+        std::printf ("      on screen: visible %d, unobstructed %d, %.1f %% drawn, %zu colours\n",
+                     IsWindowVisible (w), ownsItsScreenArea (w), pic.covered * 100.0, pic.colours);
+        if (pic.pixels.empty())
+            std::printf ("SKIP  the window could not be seen on this desktop, so its drawing was not checked\n");
+        else
+            check (drawn, "the plugin draws its whole window");
         if (argc > 2)
-        {
-            render (a, 100);
-            pump (200);
-            screenshot (w, argv[2]);
-        }
+            save (pic, argv[2]);
 
         a.p->Dispatcher (FPD_ShowEditor, 0, 0);
         check (! IsWindow (w) && a.p->EditorHandle == nullptr, "the window closes");
