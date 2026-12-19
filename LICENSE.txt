@@ -1,0 +1,44 @@
+ÄfÄX Freeware Licence
+Copyright (c) 2026 derpmunster (github.com/derpmunster). All rights reserved.
+
+ÄfÄX is free. This licence covers the ÄfÄX plugins (VST3, AU, CLAP and the
+native FL Studio plugin), the standalone app and the source code in this
+repository.
+
+1. Free to use
+   You may download, install and use ÄfÄX at no cost, on any number of
+   computers, for personal and commercial work. The music and audio you make
+   with ÄfÄX is yours: there are no royalties and no credit is required.
+
+2. Sharing
+   You may share the unmodified zip files from the official release page
+   (github.com/derpmunster/afax/releases), free of charge and with this
+   licence included.
+
+3. You may not
+   - sell ÄfÄX, or bundle it with anything you sell, without written
+     permission;
+   - change, rebrand or repackage ÄfÄX and distribute the result;
+   - remove or change this licence or the third-party notices.
+
+4. Source code
+   The source code is published so people can see how ÄfÄX works and build it
+   for their own use. It is not open source: reusing parts of it in other
+   software needs written permission from the copyright holder.
+
+5. No warranty
+   ÄfÄX is provided "as is", without warranty of any kind. To the extent the
+   law allows, the copyright holder is not liable for any damage or loss that
+   comes from using it.
+
+6. Third-party software
+   ÄfÄX is built with JUCE under the JUCE 8 End User Licence Agreement
+   (Starter tier) and includes other third-party components under their own
+   licences. See THIRD_PARTY_NOTICES.md.
+
+7. Trademarks
+   VST is a trademark of Steinberg Media Technologies GmbH. FL Studio is a
+   trademark of Image-Line Software. Audio Units is a trademark of Apple Inc.
+   Other names belong to their owners. ÄfÄX is not affiliated with or endorsed
+   by any of them, or by any hockey club or team whose colours inspired its
+   looks.
