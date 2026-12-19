@@ -8,7 +8,7 @@ One plugin, thirteen effects. Pick an effect from the selector and the sound eng
 | MultiKompro | Multiband compressor | Kärpät |
 | Maisteri | Mastering suite | Leijonat |
 | PaineKompura | Single-band compressor | Ässät |
-| Diilei | Delay | TPS |
+| Kaikuu | Delay | TPS |
 | Riiverbi | Reverb | Lukko |
 | Fläinsäri | Retro flanger | Jokerit (90s) |
 | Feisseri | Phaser | Pelicans |

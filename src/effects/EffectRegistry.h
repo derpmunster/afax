@@ -17,7 +17,7 @@ enum class EffectId : int
     moltibandi,      // Multiband compressor, shown as MultiKompro
     masteri,         // Mastering suite, shown as Maisteri
     presoori,        // Single-band compressor, shown as PaineKompura
-    diilei,          // Delay
+    diilei,          // Delay, shown as Kaikuu
     riiverbi,        // Reverb
     flainsari,       // Retro flanger
     feisseri,        // Phaser

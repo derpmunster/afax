@@ -6,7 +6,7 @@
 namespace afax
 {
 
-/** Diilei — stereo delay with tempo sync, ping-pong, ducking, and digital / tape / BBD
+/** Kaikuu — stereo delay with tempo sync, ping-pong, ducking, and digital / tape / BBD
     characters in the feedback loop. */
 class Diilei final : public EffectBase
 {

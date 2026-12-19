@@ -49,7 +49,7 @@ All effect names have a **Finglish** flair: English words spelled the way a Finn
 | 2 | Advanced multiband compressor | **MultiKompro** | Kärpät (Oulu) | Black and yellow; northern cold, stoat-sharp, precise |
 | 3 | Mastering suite (Ozone-class) | **Maisteri** | Leijonat (national team) | Blue and white with gold; lion crest motif, flag-like layout, premium "championship" feel |
 | 4 | Single-band compressor (FL Pressure-style) | **PaineKompura** | Ässät (Pori) | Red, black and white; playing-card / ace motifs, punchy |
-| 5 | Delay | **Diilei** | TPS (Turku) | Black and white; old-port-city, tape-echo, archival look |
+| 5 | Delay | **Kaikuu** | TPS (Turku) | Black and white; old-port-city, tape-echo, archival look |
 | 6 | Reverb | **Riiverbi** | Lukko (Rauma) | Blue and white; seaside, old-town wood textures, spacious |
 | 7 | Retro flanger | **Fläinsäri** | Jokerit (Helsinki, 90s era) | Retro 90s arena: jester-inspired motifs, CRT/VHS styling |
 | 8 | Phaser | **Feisseri** | Pelicans (Lahti) | Blues and white; lakeside, smooth swirling waves |
@@ -122,8 +122,8 @@ Build these once in the shell. They matter more to professionals than any single
 | Limiter + true-peak | Limitteri, Maisteri Maximizer, Nakkimuki ceiling clipper |
 | Compressor detector + gain computer | PaineKompura, MultiKompro, Diiässäri, Iikuu dynamic bands |
 | EQ band | Iikuu, Maisteri EQ, every sidechain filter |
-| ADAA saturation | Dissari, Nakkimuki, PaineKompura saturation, Diilei tape |
-| Modulation (LFO, sync, envelope, stereo offset) | Fläinsäri, Feisseri, Diilei, Riiverbi |
+| ADAA saturation | Dissari, Nakkimuki, PaineKompura saturation, Kaikuu tape |
+| Modulation (LFO, sync, envelope, stereo offset) | Fläinsäri, Feisseri, Kaikuu, Riiverbi |
 | Loudness + target picker | Limitteri, Maisteri |
 
 ### 4.0.2 Per-effect ease-of-use additions
@@ -132,7 +132,7 @@ Build these once in the shell. They matter more to professionals than any single
 - **MultiKompro:** 3-band simple view with one Amount per band plus Glue and Speed; drag crossovers on the spectrum; per-band GR coloured live; presets by job (Tame mud, Control low end, Brighten, Upward/OTT-style); extra per-band controls behind a per-band gear.
 - **Maisteri:** the Assistant proposes, never silently applies; it shows what it changed and why in plain words; one Intensity knob scales all its moves; before/after always loudness-matched; target picker shared with Limitteri; correlation meter and PLR.
 - **PaineKompura:** Style picker (Glue, Punch, Smooth, Squash) and Character picker (Clean, Opto, FET, Vari-Mu, VCA); target-GR band on the meter; ratio to ∞.
-- **Diilei:** echo timeline display; Duck in the simple view; kill-dry for sends; presets by use (Vocal throw, Slapback, Dub, Ambient wash); reverse/pitch features on an FX sub-page.
+- **Kaikuu:** echo timeline display; Duck in the simple view; kill-dry for sends; presets by use (Vocal throw, Slapback, Dub, Ambient wash); reverse/pitch features on an FX sub-page.
 - **Riiverbi:** one Size control through room→hall→cathedral; Distance knob (pre-delay + early/late); decay-curve display; low/high cut on the return; kill-dry.
 - **Fläinsäri / Feisseri:** Style picker first (Jet, Tape, Studio 70s, Through-zero / Vintage, Modern, Endless); live comb or notch display; Rate in Hz and note values; Feisseri Colour knob sets stages + spread.
 - **Dissari:** characters named by sound (Warm Tube, Tape, Crunch, Fuzz, Broken Speaker, Fold) with short descriptions; Drive with auto-gain; Tone as a dark↔bright tilt; harmonics display.
@@ -165,7 +165,7 @@ For each effect: **Simple view** lists what appears by default. **Advanced** is 
 - **Advanced:** knee, feed-forward/feedback blend, peak/RMS blend, auto-release (program-dependent dual time constants), lookahead (0–10 ms), sidechain (internal/external, HP filter, listen), stereo link, M/S, input/output saturation stage, **transient-preserving mode**, gate/expander below threshold, waveform + GR history scroller like Pressure.
 - **Algorithm:** log-domain detector with smooth-branching ballistics; optional vari-mu / opto / FET character models; oversampled saturation with ADAA.
 
-### 4.5 Diilei — delay (TPS)
+### 4.5 Kaikuu — delay (TPS)
 - **Simple:** Time (sync or ms), Feedback, Tone, Mix, Mode (Digital / Tape / BBD / Ping-Pong).
 - **Advanced:** independent L/R times, dotted/triplet, swing; feedback filters (HP/LP with resonance); **tape model** (wow/flutter, saturation, head bump, age); **BBD model** (clock-noise, companding, anti-alias filtering); diffusion (smears echoes towards reverb); ducking (sidechain on dry input); freeze; reverse; pitch-shifted feedback; modulation; stereo width; tap-tempo.
 - **Algorithm:** fractional delay with Thiran/Lagrange interpolation; smooth time changes (tape-style pitch glide or crossfade); stable non-linear feedback loop.
@@ -178,7 +178,7 @@ For each effect: **Simple view** lists what appears by default. **Advanced** is 
 ### 4.7 Fläinsäri — retro flanger (Jokerit, 90s)
 - **Simple:** Rate, Depth, Feedback (±), Mix, Style (Tape / Jet / BBD / Through-zero).
 - **Advanced:** manual sweep, LFO shapes (sine, triangle, random, envelope follower), stereo phase offset, tempo sync, **through-zero flanging**, negative feedback, BBD clock-noise and filtering emulation, "vintage age" control, filter in feedback path.
-- **Algorithm:** high-quality modulated delay (minimum 2× oversampled), through-zero achieved with delayed dry path, BBD model as in Diilei.
+- **Algorithm:** high-quality modulated delay (minimum 2× oversampled), through-zero achieved with delayed dry path, BBD model as in Kaikuu.
 
 ### 4.8 Feisseri — phaser (Pelicans)
 - **Simple:** Rate, Depth, Feedback, Stages, Mix.
@@ -255,7 +255,7 @@ Inspired by the idea of a one-knob "make it fatter" processor, but with original
 - **Phase 2 — Core DSP library:** all shared blocks from §3.1 with tests and benchmarks.
 - **Phase 3 — Dynamics group:** PaineKompura and Limitteri first (they create the detector and limiter engines), then MultiKompro, Diiässäri.
 - **Phase 4 — Tone group:** Nakkimuki first (best candidate for an early public beta), then Iikuu, Dissari, Bittikrässäri.
-- **Phase 5 — Time/modulation group:** Diilei, Riiverbi, Fläinsäri, Feisseri.
+- **Phase 5 — Time/modulation group:** Kaikuu, Riiverbi, Fläinsäri, Feisseri.
 - **Phase 6 — Maisteri:** chain, assistant, reference matching, tonal balance; reuses earlier engines.
 - **Phase 7 — Design polish:** final per-team skins, signature elements, animations, accessibility, screenshot gallery.
 - **Phase 8 — Presets and manual:** at least 15 factory presets per effect (30 for Maisteri), user manual.

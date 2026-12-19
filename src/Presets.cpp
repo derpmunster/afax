@@ -586,7 +586,7 @@ const std::vector<FactoryPreset>& getFactoryPresets()
           { { "scsource", 1.0f }, { "threshold", -34.0f }, { "ratio", 3.0f }, { "attack", 25.0f }, { "release", 500.0f },
             { "knee", 10.0f }, { "automakeup", 0.0f } } },
 
-        // Diilei (Delay). Notes: 6 = 1/8, 7 = 1/8D, 9 = 1/4, 12 = 1/2. Modes: 0 Digital, 1 Tape, 2 BBD.
+        // Kaikuu (Delay). Notes: 6 = 1/8, 7 = 1/8D, 9 = 1/4, 12 = 1/2. Modes: 0 Digital, 1 Tape, 2 BBD.
         { E::diilei, "Vocal: Slapback", { { "sync", 0.0f }, { "time", 110.0f }, { "feedback", 10.0f }, { "level", 35.0f }, { "tone", 5000.0f } } },
         { E::diilei, "Vocal: Dotted Eighth Throw", { { "note", 7.0f }, { "feedback", 35.0f }, { "level", 40.0f }, { "duck", 60.0f } } },
         { E::diilei, "Guitar: Analog Ping-Pong", { { "mode", 2.0f }, { "note", 9.0f }, { "pingpong", 1.0f }, { "feedback", 45.0f },

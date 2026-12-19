@@ -10,7 +10,7 @@ static const std::array<EffectInfo, numEffects> effects {{
     { EffectId::moltibandi,     "moltibandi",    "MultiKompro",                        "Multiband Compressor",        "K\xc3\xa4rp\xc3\xa4t", { 0xff0d0d0d, 0xff1c1c1c, 0xffffcc00, 0xff3a3a3a, 0xffffffff, 0xfff2f2f2 } },
     { EffectId::masteri,        "masteri",       "Maisteri",                         "Mastering Suite",             "Leijonat",        { 0xff061a40, 0xff0c2a63, 0xff1e5bd8, 0xfff5f7fb, 0xffd4af37, 0xffffffff } },
     { EffectId::presoori,       "presoori",      "PaineKompura",                     "Compressor",                  "\xc3\x84ss\xc3\xa4t", { 0xff120707, 0xff241010, 0xffd71920, 0xff111111, 0xfff4f4f4, 0xfff4f4f4 } },
-    { EffectId::diilei,         "diilei",        "Diilei",                           "Delay",                       "TPS",             { 0xff0a0a0a, 0xff1e1e1e, 0xfff0f0f0, 0xff5a5a5a, 0xffc8b27a, 0xfff0f0f0 } },
+    { EffectId::diilei,         "diilei",        "Kaikuu",                           "Delay",                       "TPS",             { 0xff0a0a0a, 0xff1e1e1e, 0xfff0f0f0, 0xff5a5a5a, 0xffc8b27a, 0xfff0f0f0 } },
     { EffectId::riiverbi,       "riiverbi",      "Riiverbi",                         "Reverb",                      "Lukko",           { 0xff07182e, 0xff0f2b4f, 0xff2a6fdb, 0xffe8eef7, 0xffc9302c, 0xffffffff } },
     { EffectId::flainsari,      "flainsari",     "Fl\xc3\xa4ins\xc3\xa4ri",          "Retro Flanger",               "Jokerit (90s)",   { 0xff120a18, 0xff22142e, 0xffe0262f, 0xff7a3fb0, 0xff00e5ff, 0xfff7f0ff } },
     { EffectId::feisseri,       "feisseri",      "Feisseri",                         "Phaser",                      "Pelicans",        { 0xff081a2b, 0xff0f2d47, 0xff3fa9f5, 0xff1b4f8a, 0xffffffff, 0xffeef7ff } },

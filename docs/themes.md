@@ -24,7 +24,7 @@ Screenshots of every theme: `docs/gallery/` (regenerate with `xvfb-run build/afa
 | MultiKompro | Kärpät | Black, yellow; northern cold, precise | Frost-edged band dividers | ☐ |
 | Maisteri | Leijonat | Blue, white, gold | Gold lion-crest frame, flag-cross layout | ☐ |
 | PaineKompura | Ässät | Red, black, white | Playing-card frame around the GR meter | ☐ |
-| Diilei | TPS | Black, white; old port city | Tape reels / archival film look | ☐ |
+| Kaikuu | TPS | Black, white; old port city | Tape reels / archival film look | ☐ |
 | Riiverbi | Lukko | Blue, white, red accent; seaside old town | Wood-panel texture, wave-shaped decay view | ☐ |
 | Fläinsäri | Jokerit (90s) | Retro 90s arena | CRT scanlines, jester-inspired pattern | ☐ |
 | Feisseri | Pelicans | Blues and white; lakeside | Swirling water ripple LFO display | ☐ |
