@@ -1,6 +1,6 @@
 #pragma once
 
-#include "effects/Effect.h"
+#include "EffectHost.h"
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <juce_dsp/juce_dsp.h>
 
@@ -15,23 +15,30 @@ namespace ParamIDs
     inline constexpr const char* outGain = "out_gain";
     inline constexpr const char* mix     = "mix";
     inline constexpr const char* bypass  = "bypass";
+    inline constexpr const char* delta   = "delta";
 } // namespace ParamIDs
 
 /** Version of the saved-state format; bump when a migration is needed. */
 inline constexpr int stateVersion = 1;
 
-class AfaxProcessor final : public juce::AudioProcessor
+/** Peak levels for the editor's meters, written by the audio thread. */
+struct MeterLevels
+{
+    std::atomic<float> inPeak[2] { 0.0f, 0.0f };
+    std::atomic<float> outPeak[2] { 0.0f, 0.0f };
+};
+
+class AfaxProcessor final : public juce::AudioProcessor, private juce::Timer
 {
 public:
     AfaxProcessor();
-    ~AfaxProcessor() override = default;
+    ~AfaxProcessor() override;
 
     // AudioProcessor
     void prepareToPlay (double sampleRate, int samplesPerBlock) override;
-    void releaseResources() override {}
+    void releaseResources() override;
     bool isBusesLayoutSupported (const BusesLayout& layouts) const override;
     void processBlock (juce::AudioBuffer<float>&, juce::MidiBuffer&) override;
-    void processBlockBypassed (juce::AudioBuffer<float>&, juce::MidiBuffer&) override;
     using AudioProcessor::processBlock;
 
     juce::AudioProcessorEditor* createEditor() override;
@@ -57,18 +64,22 @@ public:
     // ÄfÄX
     juce::AudioProcessorValueTreeState& getState() noexcept { return state; }
     EffectId getSelectedEffect() const noexcept;
-    Effect& getEffect (EffectId id) noexcept { return *effects[(size_t) id]; }
+    EffectId getActiveEffect() const noexcept { return static_cast<EffectId> (host.getActiveIndex()); }
+    EffectHost& getEffectHost() noexcept { return host; }
+    MeterLevels& getMeters() noexcept { return meters; }
 
-    /** Length of the crossfade used when the user switches effect. */
-    static constexpr double switchFadeSeconds = 0.03;
+    /** Prepares the selected effect and frees unused ones. Runs on a message-thread
+        timer; public so tests and offline tools can drive it directly. */
+    void serviceEffects();
 
     static juce::AudioProcessorValueTreeState::ParameterLayout createLayout (
         std::vector<std::unique_ptr<Effect>>& effects);
 
 private:
-    void processWet (juce::AudioBuffer<float>& buffer);
+    void timerCallback() override { serviceEffects(); }
+    void processChunk (juce::AudioBuffer<float>& main, const juce::AudioBuffer<float>* sidechain);
 
-    std::vector<std::unique_ptr<Effect>> effects;
+    EffectHost host;
     juce::AudioProcessorValueTreeState state;
 
     juce::AudioParameterChoice* effectParam = nullptr;
@@ -76,15 +87,13 @@ private:
     juce::AudioParameterFloat* outGainParam = nullptr;
     juce::AudioParameterFloat* mixParam = nullptr;
     juce::AudioParameterBool* bypassParam = nullptr;
+    juce::AudioParameterBool* deltaParam = nullptr;
 
     juce::SmoothedValue<float, juce::ValueSmoothingTypes::Multiplicative> inGain, outGain;
-    juce::SmoothedValue<float> mix, wetAmount;
+    juce::SmoothedValue<float> mix, wetAmount, deltaAmount;
 
     juce::AudioBuffer<float> dryBuffer, fadeBuffer;
-    int activeIndex = 0;
-    int fadingFromIndex = -1;
-    int fadeSamplesTotal = 1;
-    int fadeSamplesDone = 0;
+    MeterLevels meters;
 };
 
 } // namespace afax

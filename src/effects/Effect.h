@@ -7,14 +7,26 @@
 namespace afax
 {
 
+/** Audio handed to an effect for one block. */
+struct ProcessContext
+{
+    juce::AudioBuffer<float>& main;                // in-place: input in, output out
+    const juce::AudioBuffer<float>* sidechain;     // nullptr when the host has no key input connected
+};
+
 /** Interface every ÄfÄX effect implements.
 
-    Rules for implementations:
-    - process() is called on the audio thread: no allocation, locks, I/O or exceptions.
-    - Parameters are registered once, up front, by addParameters(), with IDs that
-      start with "<effect key>." and never change after a public release.
-    - Only the selected effect is processed; the others receive no calls besides
-      prepare()/reset(), so an idle effect uses no CPU. */
+    Lifecycle (see DECISIONS.md D4):
+    - Construction must be cheap: no buffers, FFTs or tables. All 13 effects are
+      constructed with the plugin, but only the selected one is ever prepared.
+    - prepare() allocates everything the effect needs. Called on the message thread
+      (or inline during offline rendering), never concurrently with process().
+    - release() frees that memory again. Called on the message thread after the
+      effect has been switched away from.
+    - process() runs on the audio thread: no allocation, locks, I/O or exceptions.
+
+    Parameters are registered once, up front, with IDs that start with
+    "<effect key>." and never change after a public release. */
 class Effect
 {
 public:
@@ -24,17 +36,18 @@ public:
     EffectId getId() const noexcept { return id; }
     const EffectInfo& getInfo() const noexcept { return getEffectInfo (id); }
 
-    /** Add this effect's parameters to the layout. Called once, before construction
-        of the AudioProcessorValueTreeState. */
-    virtual void addParameters (juce::AudioProcessorValueTreeState::ParameterLayout&) {}
+    /** Add this effect's parameters to its own group (shown as a folder in hosts). */
+    virtual void addParameters (juce::AudioProcessorParameterGroup&) {}
 
     /** Bind to parameters after the value tree exists (cache raw pointers here). */
     virtual void attach (juce::AudioProcessorValueTreeState&) {}
 
     virtual void prepare (const juce::dsp::ProcessSpec& spec) = 0;
+    virtual void release() {}
     virtual void reset() = 0;
-    virtual void process (juce::AudioBuffer<float>& buffer) = 0;
+    virtual void process (const ProcessContext& context) = 0;
 
+    virtual bool usesSidechain() const { return false; }
     virtual int getLatencySamples() const { return 0; }
     virtual double getTailSeconds() const { return 0.0; }
 
@@ -42,7 +55,7 @@ private:
     EffectId id;
 };
 
-/** Builds one instance of each effect, in EffectId order. */
+/** Builds one (unprepared) instance of each effect, in EffectId order. */
 std::vector<std::unique_ptr<Effect>> createAllEffects();
 
 } // namespace afax

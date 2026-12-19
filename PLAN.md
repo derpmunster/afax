@@ -16,17 +16,20 @@ Full spec: [docs/BUILD_PROMPT.md](docs/BUILD_PROMPT.md). Tick items as they fini
 - [x] Architecture, decisions, known-issues docs
 
 ## Phase 1: Shell
-- [ ] Optional stereo sidechain input bus
-- [ ] Parameter groups per effect, short host names, 8 Quick macros
-- [ ] Output gain after the dry/wet blend (pending Eetu's OK, see review doc)
-- [ ] Gain-matched bypass, A/B/C/D snapshots, Delta button
+- [x] Lazy effect lifecycle: only the selected effect is prepared/allocated; switch prepared off the audio thread; lock-free claim/prepared handshake (stress-tested)
+- [x] Optional stereo sidechain input bus
+- [x] Parameter groups per effect (global + one folder per effect)
+- [ ] Short host names, 8 Quick macros
+- [x] Output gain after the dry/wet blend
+- [x] Delta button
+- [ ] Gain-matched bypass, A/B/C/D snapshots
 - [ ] Low-latency mode; separate real-time / render oversampling
 - [ ] Help strip, Focus toggle, rink fades to a frame behind real controls
 - [ ] Starting-point presets (by source) as the browser's first page
 - [ ] Per-effect editor hosting (simple / advanced views)
 - [ ] Preset system (factory + user, `.afaxpreset`), preset browser
 - [ ] A/B compare, undo/redo
-- [ ] Input/output meters (lock-free UI feed)
+- [x] Input/output peak meters (lock-free UI feed); LUFS later
 - [ ] Latency reporting per effect + dry-path delay compensation + optional "match latency"
 - [ ] UI scale setting, HiDPI check, accessibility pass
 

@@ -31,6 +31,14 @@ namespace
         auto* param = p.getState().getParameter (id);
         REQUIRE (param != nullptr);
         param->setValueNotifyingHost (param->convertTo0to1 (plainValue));
+        p.serviceEffects(); // what the message-thread timer does in a host
+    }
+
+    void configure (AfaxProcessor& p, int blockSize)
+    {
+        // Main stereo in/out, sidechain disabled (the default in most hosts).
+        p.setPlayConfigDetails (2, 2, sr, blockSize);
+        p.prepareToPlay (sr, blockSize);
     }
 
     struct JuceInit
@@ -43,7 +51,7 @@ TEST_CASE ("Processor exposes the global parameters", "[processor]")
 {
     JuceInit j;
     AfaxProcessor p;
-    for (auto* id : { ParamIDs::effect, ParamIDs::inGain, ParamIDs::outGain, ParamIDs::mix, ParamIDs::bypass })
+    for (auto* id : { ParamIDs::effect, ParamIDs::inGain, ParamIDs::outGain, ParamIDs::mix, ParamIDs::bypass, ParamIDs::delta })
         CHECK (p.getState().getParameter (id) != nullptr);
     CHECK (p.getBypassParameter() != nullptr);
 }
@@ -52,8 +60,7 @@ TEST_CASE ("Default settings pass audio through unchanged for every effect", "[p
 {
     JuceInit j;
     AfaxProcessor p;
-    p.setPlayConfigDetails (2, 2, sr, block);
-    p.prepareToPlay (sr, block);
+    configure (p, block);
 
     for (int e = 0; e < numEffects; ++e)
     {
@@ -82,9 +89,8 @@ TEST_CASE ("Output gain of -6 dB halves the level", "[processor]")
 {
     JuceInit j;
     AfaxProcessor p;
-    p.setPlayConfigDetails (2, 2, sr, block);
     setParam (p, ParamIDs::outGain, -6.0206f);
-    p.prepareToPlay (sr, block);
+    configure (p, block);
 
     juce::AudioBuffer<float> buf (2, block), ref (2, block);
     juce::MidiBuffer midi;
@@ -100,8 +106,7 @@ TEST_CASE ("Switching effects mid-stream stays finite and click-free", "[process
 {
     JuceInit j;
     AfaxProcessor p;
-    p.setPlayConfigDetails (2, 2, sr, block);
-    p.prepareToPlay (sr, block);
+    configure (p, block);
 
     juce::AudioBuffer<float> buf (2, block);
     juce::MidiBuffer midi;
@@ -127,8 +132,7 @@ TEST_CASE ("Blocks larger than announced are handled without reallocation", "[pr
 {
     JuceInit j;
     AfaxProcessor p;
-    p.setPlayConfigDetails (2, 2, sr, 64);
-    p.prepareToPlay (sr, 64);
+    configure (p, 64);
 
     juce::AudioBuffer<float> buf (2, 1000), ref (2, 1000);
     juce::MidiBuffer midi;
@@ -154,4 +158,149 @@ TEST_CASE ("State round-trips through save and load", "[processor][state]")
     q.setStateInformation (saved.getData(), (int) saved.getSize());
     CHECK (q.getSelectedEffect() == EffectId::limitteri);
     CHECK (q.getState().getRawParameterValue (ParamIDs::mix)->load() == Catch::Approx (42.0f).margin (0.05));
+}
+
+TEST_CASE ("Only the selected effect is prepared", "[processor][resources]")
+{
+    JuceInit j;
+    AfaxProcessor p;
+    configure (p, block);
+    auto& host = p.getEffectHost();
+    CHECK (host.getNumPrepared() == 1);
+    CHECK (host.isPrepared ((int) EffectId::iikuu));
+
+    setParam (p, ParamIDs::effect, (float) EffectId::riiverbi);
+    // Run past the crossfade, then let the service free the old effect.
+    juce::AudioBuffer<float> buf (2, block);
+    juce::MidiBuffer midi;
+    for (int k = 0; k < 20; ++k)
+    {
+        fillSine (buf, k * block);
+        p.processBlock (buf, midi);
+    }
+    p.serviceEffects();
+
+    CHECK (p.getActiveEffect() == EffectId::riiverbi);
+    CHECK (host.getNumPrepared() == 1);
+    CHECK (host.isPrepared ((int) EffectId::riiverbi));
+    CHECK_FALSE (host.isPrepared ((int) EffectId::iikuu));
+
+    p.releaseResources();
+    CHECK (host.getNumPrepared() == 0);
+}
+
+TEST_CASE ("Real-time switch waits until the new effect is prepared", "[processor][resources]")
+{
+    JuceInit j;
+    AfaxProcessor p;
+    configure (p, block);
+
+    auto* param = p.getState().getParameter (ParamIDs::effect);
+    param->setValueNotifyingHost (param->convertTo0to1 ((float) EffectId::diilei)); // no service yet
+
+    juce::AudioBuffer<float> buf (2, block);
+    juce::MidiBuffer midi;
+    fillSine (buf, 0);
+    p.processBlock (buf, midi);
+    CHECK (p.getActiveEffect() == EffectId::iikuu);
+
+    p.serviceEffects();
+    p.processBlock (buf, midi);
+    CHECK (p.getActiveEffect() == EffectId::diilei);
+}
+
+TEST_CASE ("Offline rendering switches effect immediately", "[processor][resources]")
+{
+    JuceInit j;
+    AfaxProcessor p;
+    p.setNonRealtime (true);
+    configure (p, block);
+
+    auto* param = p.getState().getParameter (ParamIDs::effect);
+    param->setValueNotifyingHost (param->convertTo0to1 ((float) EffectId::limitteri));
+
+    juce::AudioBuffer<float> buf (2, block);
+    juce::MidiBuffer midi;
+    fillSine (buf, 0);
+    p.processBlock (buf, midi);
+    CHECK (p.getActiveEffect() == EffectId::limitteri);
+}
+
+TEST_CASE ("Sidechain bus is offered and optional", "[processor][sidechain]")
+{
+    JuceInit j;
+    AfaxProcessor p;
+    REQUIRE (p.getBusCount (true) == 2);
+
+    auto layout = p.getBusesLayout();
+    layout.inputBuses.getReference (1) = juce::AudioChannelSet::stereo();
+    CHECK (p.checkBusesLayoutSupported (layout));
+    layout.inputBuses.getReference (1) = juce::AudioChannelSet::disabled();
+    CHECK (p.checkBusesLayoutSupported (layout));
+    layout.inputBuses.getReference (1) = juce::AudioChannelSet::create5point1();
+    CHECK_FALSE (p.checkBusesLayoutSupported (layout));
+}
+
+TEST_CASE ("Processing with the sidechain enabled leaves the main signal intact", "[processor][sidechain]")
+{
+    JuceInit j;
+    AfaxProcessor p;
+    auto layout = p.getBusesLayout();
+    layout.inputBuses.getReference (1) = juce::AudioChannelSet::stereo();
+    REQUIRE (p.setBusesLayout (layout));
+    p.prepareToPlay (sr, block);
+
+    juce::AudioBuffer<float> buf (4, block), ref (2, block);
+    juce::MidiBuffer midi;
+    fillSine (buf, 0);
+    for (int ch = 2; ch < 4; ++ch)
+        buf.applyGain (ch, 0, block, 0.25f); // key signal
+    ref.makeCopyOf (buf);
+    p.processBlock (buf, midi);
+    for (int i = 0; i < block; ++i)
+        REQUIRE (buf.getSample (0, i) == Catch::Approx (ref.getSample (0, i)).margin (1e-6));
+}
+
+TEST_CASE ("Output gain applies to the whole signal, even at Mix 0", "[processor]")
+{
+    JuceInit j;
+    AfaxProcessor p;
+    setParam (p, ParamIDs::mix, 0.0f);
+    setParam (p, ParamIDs::outGain, -6.0206f);
+    configure (p, block);
+
+    juce::AudioBuffer<float> buf (2, block), ref (2, block);
+    juce::MidiBuffer midi;
+    fillSine (buf, 0);
+    ref.makeCopyOf (buf);
+    p.processBlock (buf, midi);
+    for (int i = 0; i < block; ++i)
+        CHECK (buf.getSample (0, i) == Catch::Approx (ref.getSample (0, i) * 0.5f).margin (1e-4));
+}
+
+TEST_CASE ("Delta on a pass-through effect is silent", "[processor]")
+{
+    JuceInit j;
+    AfaxProcessor p;
+    setParam (p, ParamIDs::delta, 1.0f);
+    configure (p, block);
+
+    juce::AudioBuffer<float> buf (2, block);
+    juce::MidiBuffer midi;
+    fillSine (buf, 0);
+    p.processBlock (buf, midi);
+    CHECK (buf.getMagnitude (0, block) < 1e-6f);
+}
+
+TEST_CASE ("Meters report input and output peaks", "[processor][meters]")
+{
+    JuceInit j;
+    AfaxProcessor p;
+    configure (p, block);
+    juce::AudioBuffer<float> buf (2, block);
+    juce::MidiBuffer midi;
+    fillSine (buf, 0);
+    p.processBlock (buf, midi);
+    CHECK (p.getMeters().inPeak[0].load() == Catch::Approx (0.5f).margin (0.01));
+    CHECK (p.getMeters().outPeak[1].load() == Catch::Approx (0.5f).margin (0.01));
 }

@@ -14,7 +14,7 @@ public:
 
     void prepare (const juce::dsp::ProcessSpec&) override {}
     void reset() override {}
-    void process (juce::AudioBuffer<float>&) override {}
+    void process (const ProcessContext&) override {}
 };
 
 } // namespace afax

@@ -9,11 +9,14 @@ FL Studio loads VST3 natively on Windows and macOS. CLAP and AU are cheap extras
 ## D3: One processor, all effects' parameters registered up front
 Hosts need a fixed parameter list for automation. Every effect registers namespaced IDs (`<key>.<param>`), and the `effect` choice parameter selects which one runs. Effect keys are ASCII and frozen (tested in `RegistryTests`). Append-only.
 
-## D4: Only the selected effect processes audio
-Idle effects use no CPU. Switching crossfades over 30 ms, then resets the outgoing effect.
+## D4: One effect per instance; only the selected effect uses CPU or memory
+Eetu (2026-12-19): effects run separately with low resource usage; multiple effects never run in the same instance. So there is no chain mode. Unselected effects hold no DSP memory. A switch is prepared on the message thread (or inline when rendering offline), then crossfaded over 30 ms; the outgoing effect is released on the message thread after the fade. A lock-free claim/prepared handshake keeps the audio thread from ever touching an effect that is being prepared or released.
 
-## D5: Input gain applies to the wet path only; Mix 0 % is the untouched dry signal
-Makes Mix a true parallel blend. Output gain is also wet-only for now; revisit with the user if they expect output gain on the dry path.
+## D5: Input gain drives the effect only; Output gain applies after the blend
+Mix 0 % passes the untouched dry signal through Output, so Output always sets the level of the whole signal (pro-review recommendation, 2026-12-19). Delta outputs (blend − dry) × Output.
 
 ## D6: clap-juce-extensions pinned to a main-branch commit
 Release 0.26.0 is incompatible with JUCE 8.0.15. Move to the next tagged release once one exists.
+
+## D7: Sidechain is an optional stereo aux input
+Disabled by default (as hosts expect); mono or stereo accepted. Effects receive it via ProcessContext::sidechain (nullptr when not connected).

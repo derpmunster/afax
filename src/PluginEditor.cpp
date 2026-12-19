@@ -32,6 +32,12 @@ AfaxEditor::AfaxEditor (AfaxProcessor& p) : AudioProcessorEditor (p), processor 
     effectAttachment = std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment> (
         state, ParamIDs::effect, effectSelector);
 
+    deltaButton.setClickingTogglesState (true);
+    deltaButton.setTooltip ("Delta: hear only what the effect adds or removes");
+    addAndMakeVisible (deltaButton);
+    deltaAttachment = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment> (
+        state, ParamIDs::delta, deltaButton);
+
     bypassButton.setClickingTogglesState (true);
     addAndMakeVisible (bypassButton);
     bypassAttachment = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment> (
@@ -79,6 +85,21 @@ void AfaxEditor::timerCallback()
     else if (bypassed != shownBypassed)
         repaint();
     shownBypassed = bypassed;
+
+    // Meters: take the peak since the last tick, fall back at ~24 dB/s.
+    auto& m = processor.getMeters();
+    for (int ch = 0; ch < 2; ++ch)
+    {
+        auto update = [] (float& shownDb, std::atomic<float>& peak)
+        {
+            const float db = juce::Decibels::gainToDecibels (peak.exchange (0.0f), -100.0f);
+            shownDb = juce::jmax (db, shownDb - 0.8f);
+        };
+        update (inLevelDb[ch], m.inPeak[ch]);
+        update (outLevelDb[ch], m.outPeak[ch]);
+    }
+    repaint (inMeterArea);
+    repaint (outMeterArea);
 }
 
 void AfaxEditor::applyEffectTheme (EffectId id)
@@ -164,6 +185,37 @@ void AfaxEditor::paint (juce::Graphics& g)
     g.drawText ("v" AFAX_VERSION_STRING "  |  Not affiliated with any hockey club, Liiga or the Finnish Ice Hockey Association.",
                 footerArea.withTrimmedBottom (2.0f * s).removeFromBottom (juce::roundToInt (18 * s)).reduced (juce::roundToInt (12 * s), 0),
                 juce::Justification::centredLeft);
+
+    drawMeter (g, inMeterArea, inLevelDb);
+    drawMeter (g, outMeterArea, outLevelDb);
+}
+
+void AfaxEditor::drawMeter (juce::Graphics& g, juce::Rectangle<int> area, const float* levelsDb)
+{
+    // Neutral green/amber/red in every theme, so a red team colour never reads as clipping.
+    auto r = area.toFloat();
+    const float gap = r.getWidth() * 0.2f;
+    const float barW = (r.getWidth() - gap) * 0.5f;
+    for (int ch = 0; ch < 2; ++ch)
+    {
+        auto bar = juce::Rectangle<float> (r.getX() + (float) ch * (barW + gap), r.getY(), barW, r.getHeight());
+        g.setColour (juce::Colours::black.withAlpha (0.5f));
+        g.fillRoundedRectangle (bar, 2.0f);
+
+        const float norm = juce::jlimit (0.0f, 1.0f, (levelsDb[ch] + 60.0f) / 66.0f); // -60..+6 dB
+        auto fill = bar.withTop (bar.getBottom() - bar.getHeight() * norm);
+        juce::ColourGradient grad (juce::Colour (0xff35d07f), bar.getX(), bar.getBottom(),
+                                   juce::Colour (0xffff3b30), bar.getX(), bar.getY(), false);
+        grad.addColour (54.0 / 66.0, juce::Colour (0xffffc23a)); // -6 dB
+        g.setGradientFill (grad);
+        g.fillRoundedRectangle (fill, 2.0f);
+
+        if (levelsDb[ch] > 0.0f)
+        {
+            g.setColour (juce::Colour (0xffff3b30));
+            g.fillRect (bar.withHeight (3.0f));
+        }
+    }
 }
 
 void AfaxEditor::resized()
@@ -192,9 +244,16 @@ void AfaxEditor::resized()
         k.label.setBounds (b.removeFromTop (juce::roundToInt (18 * s)));
         k.slider.setBounds (b);
     };
+    const int meterW = juce::roundToInt (16 * s);
+    inMeterArea = knobs.removeFromLeft (meterW).withTrimmedTop (juce::roundToInt (18 * s)).withTrimmedBottom (juce::roundToInt (20 * s));
+    knobs.removeFromLeft (juce::roundToInt (8 * s));
+    outMeterArea = knobs.removeFromRight (meterW).withTrimmedTop (juce::roundToInt (18 * s)).withTrimmedBottom (juce::roundToInt (20 * s));
+    knobs.removeFromRight (juce::roundToInt (8 * s));
     place (inKnob, knobs.removeFromLeft (knobWidth));
     place (outKnob, knobs.removeFromRight (knobWidth));
     place (mixKnob, knobs.removeFromRight (knobWidth));
+    deltaButton.setBounds (knobs.removeFromRight (juce::roundToInt (80 * s))
+                               .withSizeKeepingCentre (juce::roundToInt (70 * s), juce::roundToInt (28 * s)));
 }
 
 } // namespace afax

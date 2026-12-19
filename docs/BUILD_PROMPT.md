@@ -26,7 +26,16 @@ Work autonomously for a long time. Follow these rules for the whole run:
 
 ## 1. Product overview
 
-ÄfÄX is **one plugin** containing **13 separate effects**. The user picks one effect from a selector at the top of the window; the whole UI, sound engine and colour scheme switch to that effect. Only the selected effect processes audio (the others are fully idle, using no CPU).
+ÄfÄX is **one plugin** containing **13 separate effects**. The user picks one effect from a selector at the top of the window; the whole UI, sound engine and colour scheme switch to that effect.
+
+**One effect per instance, always.** An ÄfÄX instance runs exactly one effect. To use an EQ and a compressor, the user loads two instances. There is no chain or multi-effect mode inside one instance, and none is planned. (Mästeri is the one exception by nature: it is a single mastering effect whose internal modules reuse the other effects' engines.)
+
+**Low resource use is a core feature.** Each instance should cost about as much as a dedicated single-purpose plugin:
+- Only the selected effect processes audio and **only the selected effect allocates memory**. Unselected effects are empty objects (no buffers, FFTs, delay lines or IRs) until chosen.
+- Switching effect prepares the new effect **off the audio thread**, then crossfades to it; the old effect's memory is freed off the audio thread once the fade ends.
+- Budgets per instance at 48 kHz / 64 samples on a mid-range laptop: ≤ 3 % of one core for default modes, ≤ 20 MB RAM including the editor (Riiverbi/Mästeri may use more, documented), zero CPU when the input is silent and the effect's tail has finished.
+- The editor is optional: closing it stops all UI timers and analysers. Analysers run only while visible.
+- Measure and log CPU and memory per effect in `docs/performance.md`; CI fails on regressions beyond 15 %.
 
 Each effect has its own **visual identity inspired by a Finnish ice hockey club** (colours, mood, materials, arena atmosphere). **Tappara and Ilves must never be used.** The flagship mastering effect is inspired by **Leijonat**, the Finnish national team.
 
@@ -74,7 +83,7 @@ Design this before writing DSP code, and document it in `docs/architecture.md`.
 1. **Core library (`afax_dsp`)** — a JUCE-independent static library of reusable DSP blocks: smoothed parameters, oversampling (polyphase IIR + linear-phase FIR options), ZDF/TPT SVF and ladder filters, biquad with Vicanek/Orfanidis matched (analog-accurate) responses, Linkwitz-Riley and linear-phase crossovers, envelope followers (peak/RMS/program-dependent), lookahead delay lines, true-peak detector (ITU-R BS.1770 4× oversampled), K-weighted loudness meter (momentary/short-term/integrated LUFS, LRA), ADAA waveshapers, modulated delay lines with high-quality interpolation (Lagrange / Thiran allpass), FFT/STFT engine, dithering (TPDF + noise-shaped).
 2. **Effect modules** — each effect is a class implementing a common interface:
    `prepare(spec)`, `reset()`, `process(buffer, midi)`, `getLatencySamples()`, `getTailSeconds()`, `createParameters(layout)`, `createEditor()`, `getTheme()`.
-3. **Host shell** — one `AudioProcessor` that owns all 13 effect modules but only runs the selected one.
+3. **Host shell** — one `AudioProcessor` that owns 13 lightweight effect objects but prepares, allocates and runs only the selected one (see §1, low resource use).
    - **Parameters:** register **all** parameters of **all** effects up front with namespaced, stable IDs (e.g. `iikuu.band3.freq`), plus a global `effect` choice parameter, `mix`, `in_gain`, `out_gain` and `bypass`. IDs are a frozen public contract: never rename or reorder after the first public build. Version them so old projects reload.
    - **Switching effect:** crossfade (≈30 ms) between old and new effect to avoid clicks; update reported latency; call `updateHostDisplay`.
    - **Latency:** report accurate latency per effect and per mode (e.g. linear-phase EQ, lookahead limiter). Add an optional "match latency across effects" switch.

@@ -46,6 +46,7 @@ juce_add_plugin(AFAX
 target_sources(AFAX PRIVATE
     src/effects/EffectRegistry.cpp
     src/effects/PassThroughEffect.cpp
+    src/EffectHost.cpp
     src/PluginProcessor.cpp
     src/PluginEditor.cpp
     src/ui/Theme.cpp

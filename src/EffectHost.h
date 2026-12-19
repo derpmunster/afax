@@ -1,0 +1,64 @@
+#pragma once
+
+#include "effects/Effect.h"
+#include <atomic>
+
+namespace afax
+{
+
+/** Owns the 13 effects and makes sure only the selected one holds memory.
+
+    Threads:
+    - prepareToPlay()/releaseAll(): message thread, audio stopped.
+    - service(): message thread timer, or the audio thread when rendering offline.
+      Prepares the wanted effect and releases unused ones.
+    - process(): audio thread. Switches (with a crossfade) only to an effect that
+      service() has fully prepared.
+
+    The audio thread "claims" an effect before using it and the service "unprepares"
+    an effect before releasing it; both use sequentially consistent atomics, so at
+    least one side always sees the other (Dekker-style handshake). */
+class EffectHost
+{
+public:
+    explicit EffectHost (std::vector<std::unique_ptr<Effect>> effectsIn);
+
+    Effect& get (int index) noexcept { return *effects[(size_t) index]; }
+    const Effect& get (int index) const noexcept { return *effects[(size_t) index]; }
+    auto& all() noexcept { return effects; }
+
+    void prepareToPlay (const juce::dsp::ProcessSpec& spec, int selected);
+    void releaseAll();
+
+    /** Prepare `target` if needed and release every effect that is not in use. */
+    void service (int target);
+
+    /** Run the active effect, starting a crossfade to `target` once it is ready.
+        `scratch` must have at least as many channels/samples as `context.main`. */
+    void process (const ProcessContext& context, int target, bool nonRealtime, juce::AudioBuffer<float>& scratch) noexcept;
+
+    int getActiveIndex() const noexcept { return activeIndex.load(); }
+    bool isPrepared (int index) const noexcept { return (prepared.load() & bit (index)) != 0; }
+    int getNumPrepared() const noexcept;
+
+    static constexpr double fadeSeconds = 0.03;
+
+private:
+    static std::uint32_t bit (int i) noexcept { return std::uint32_t (1) << (unsigned) i; }
+
+    std::vector<std::unique_ptr<Effect>> effects;
+    juce::dsp::ProcessSpec spec {};
+    bool specValid = false;
+    juce::SpinLock serviceLock;
+
+    std::atomic<std::uint32_t> prepared { 0 }; // written by service, read by audio
+    std::atomic<std::uint32_t> claimed { 0 };  // written by audio, read by service
+    std::atomic<int> activeIndex { 0 };
+
+    // Audio-thread state.
+    int fadingFrom = -1;
+    int fadeTotal = 1;
+    int fadeDone = 0;
+};
+
+} // namespace afax

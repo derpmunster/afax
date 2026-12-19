@@ -44,7 +44,15 @@ private:
     juce::TextButton bypassButton { "Bypass" };
     std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> bypassAttachment;
 
+    juce::TextButton deltaButton { "Delta" };
+    std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> deltaAttachment;
+
     Knob inKnob, mixKnob, outKnob;
+
+    // Meter state (dB, decayed in the timer).
+    float inLevelDb[2] { -100.0f, -100.0f }, outLevelDb[2] { -100.0f, -100.0f };
+    juce::Rectangle<int> inMeterArea, outMeterArea;
+    void drawMeter (juce::Graphics&, juce::Rectangle<int>, const float* levelsDb);
     juce::Rectangle<int> headerArea, effectArea, footerArea;
     juce::Rectangle<float> lampArea, logoArea;
 };

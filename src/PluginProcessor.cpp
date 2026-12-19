@@ -6,19 +6,30 @@ namespace afax
 
 namespace
 {
+    juce::String utf8 (const std::string& s) { return juce::String::fromUTF8 (s.data(), (int) s.size()); }
+
     juce::StringArray effectChoiceNames()
     {
         juce::StringArray names;
         for (const auto& info : getAllEffects())
-        {
-            const auto full = getFullDisplayName (info.id);
-            names.add (juce::String::fromUTF8 (full.data(), (int) full.size()));
-        }
+            names.add (utf8 (getFullDisplayName (info.id)));
         return names;
     }
 
     juce::String dbString (float v, int) { return juce::String (v, 1) + " dB"; }
     juce::String percentString (float v, int) { return juce::String (juce::roundToInt (v)) + " %"; }
+
+    float blockPeak (const juce::AudioBuffer<float>& b, int ch, int n)
+    {
+        return ch < b.getNumChannels() ? b.getMagnitude (ch, 0, n) : 0.0f;
+    }
+
+    void storeMax (std::atomic<float>& a, float v)
+    {
+        // Editor reads and decays these; keep the highest peak since its last read.
+        float cur = a.load (std::memory_order_relaxed);
+        while (v > cur && ! a.compare_exchange_weak (cur, v, std::memory_order_relaxed)) {}
+    }
 } // namespace
 
 juce::AudioProcessorValueTreeState::ParameterLayout AfaxProcessor::createLayout (
@@ -27,23 +38,34 @@ juce::AudioProcessorValueTreeState::ParameterLayout AfaxProcessor::createLayout 
     using namespace juce;
     AudioProcessorValueTreeState::ParameterLayout layout;
 
-    layout.add (std::make_unique<AudioParameterChoice> (ParameterID { ParamIDs::effect, 1 }, "Effect",
-                                                        effectChoiceNames(), 0));
+    auto global = std::make_unique<AudioProcessorParameterGroup> ("global", "Global", "|");
+    global->addChild (std::make_unique<AudioParameterChoice> (ParameterID { ParamIDs::effect, 1 }, "Effect",
+                                                              effectChoiceNames(), 0));
 
     const NormalisableRange<float> gainRange { -24.0f, 24.0f, 0.01f };
-    layout.add (std::make_unique<AudioParameterFloat> (
+    global->addChild (std::make_unique<AudioParameterFloat> (
         ParameterID { ParamIDs::inGain, 1 }, "Input Gain", gainRange, 0.0f,
         AudioParameterFloatAttributes().withLabel ("dB").withStringFromValueFunction (dbString)));
-    layout.add (std::make_unique<AudioParameterFloat> (
+    global->addChild (std::make_unique<AudioParameterFloat> (
         ParameterID { ParamIDs::outGain, 1 }, "Output Gain", gainRange, 0.0f,
         AudioParameterFloatAttributes().withLabel ("dB").withStringFromValueFunction (dbString)));
-    layout.add (std::make_unique<AudioParameterFloat> (
+    global->addChild (std::make_unique<AudioParameterFloat> (
         ParameterID { ParamIDs::mix, 1 }, "Mix", NormalisableRange<float> { 0.0f, 100.0f, 0.1f }, 100.0f,
         AudioParameterFloatAttributes().withLabel ("%").withStringFromValueFunction (percentString)));
-    layout.add (std::make_unique<AudioParameterBool> (ParameterID { ParamIDs::bypass, 1 }, "Bypass", false));
+    global->addChild (std::make_unique<AudioParameterBool> (ParameterID { ParamIDs::bypass, 1 }, "Bypass", false));
+    global->addChild (std::make_unique<AudioParameterBool> (ParameterID { ParamIDs::delta, 1 }, "Delta", false));
+    layout.add (std::move (global));
 
+    // One folder per effect in the host's parameter list.
     for (auto& e : fx)
-        e->addParameters (layout);
+    {
+        const auto& info = e->getInfo();
+        auto group = std::make_unique<AudioProcessorParameterGroup> (
+            String (info.key.data(), info.key.size()), utf8 (getFullDisplayName (info.id)), "|");
+        e->addParameters (*group);
+        if (group->getParameters (false).size() > 0)
+            layout.add (std::move (group));
+    }
 
     return layout;
 }
@@ -51,19 +73,28 @@ juce::AudioProcessorValueTreeState::ParameterLayout AfaxProcessor::createLayout 
 AfaxProcessor::AfaxProcessor()
     : AudioProcessor (BusesProperties()
                           .withInput ("Input", juce::AudioChannelSet::stereo(), true)
-                          .withOutput ("Output", juce::AudioChannelSet::stereo(), true)),
-      effects (createAllEffects()),
-      state (*this, nullptr, "AFAX", createLayout (effects))
+                          .withOutput ("Output", juce::AudioChannelSet::stereo(), true)
+                          .withInput ("Sidechain", juce::AudioChannelSet::stereo(), false)),
+      host (createAllEffects()),
+      state (*this, nullptr, "AFAX", createLayout (host.all()))
 {
     effectParam = dynamic_cast<juce::AudioParameterChoice*> (state.getParameter (ParamIDs::effect));
     inGainParam = dynamic_cast<juce::AudioParameterFloat*> (state.getParameter (ParamIDs::inGain));
     outGainParam = dynamic_cast<juce::AudioParameterFloat*> (state.getParameter (ParamIDs::outGain));
     mixParam = dynamic_cast<juce::AudioParameterFloat*> (state.getParameter (ParamIDs::mix));
     bypassParam = dynamic_cast<juce::AudioParameterBool*> (state.getParameter (ParamIDs::bypass));
-    jassert (effectParam && inGainParam && outGainParam && mixParam && bypassParam);
+    deltaParam = dynamic_cast<juce::AudioParameterBool*> (state.getParameter (ParamIDs::delta));
+    jassert (effectParam && inGainParam && outGainParam && mixParam && bypassParam && deltaParam);
 
-    for (auto& e : effects)
+    for (auto& e : host.all())
         e->attach (state);
+
+    startTimerHz (20);
+}
+
+AfaxProcessor::~AfaxProcessor()
+{
+    stopTimer();
 }
 
 EffectId AfaxProcessor::getSelectedEffect() const noexcept
@@ -76,129 +107,112 @@ bool AfaxProcessor::isBusesLayoutSupported (const BusesLayout& layouts) const
     const auto& out = layouts.getMainOutputChannelSet();
     if (out != juce::AudioChannelSet::mono() && out != juce::AudioChannelSet::stereo())
         return false;
-    return layouts.getMainInputChannelSet() == out;
+    if (layouts.getMainInputChannelSet() != out)
+        return false;
+
+    if (layouts.inputBuses.size() > 1)
+    {
+        const auto& sc = layouts.inputBuses[1];
+        if (! sc.isDisabled() && sc != juce::AudioChannelSet::mono() && sc != juce::AudioChannelSet::stereo())
+            return false;
+    }
+    return true;
 }
 
 void AfaxProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
 {
-    const auto channels = (juce::uint32) juce::jmax (getTotalNumInputChannels(), getTotalNumOutputChannels());
-    const juce::dsp::ProcessSpec spec { sampleRate, (juce::uint32) samplesPerBlock, channels };
+    const auto mainChannels = getMainBusNumOutputChannels();
+    const juce::dsp::ProcessSpec spec { sampleRate, (juce::uint32) samplesPerBlock, (juce::uint32) mainChannels };
 
-    for (auto& e : effects)
-    {
-        e->prepare (spec);
-        e->reset();
-    }
+    host.prepareToPlay (spec, (int) getSelectedEffect());
 
-    dryBuffer.setSize ((int) channels, samplesPerBlock, false, false, true);
-    fadeBuffer.setSize ((int) channels, samplesPerBlock, false, false, true);
+    dryBuffer.setSize (mainChannels, samplesPerBlock, false, false, true);
+    fadeBuffer.setSize (mainChannels, samplesPerBlock, false, false, true);
 
     constexpr double smoothing = 0.02;
+    for (auto* s : { &mix, &wetAmount, &deltaAmount })
+        s->reset (sampleRate, smoothing);
     inGain.reset (sampleRate, smoothing);
     outGain.reset (sampleRate, smoothing);
-    mix.reset (sampleRate, smoothing);
-    wetAmount.reset (sampleRate, smoothing);
     inGain.setCurrentAndTargetValue (juce::Decibels::decibelsToGain (inGainParam->get()));
     outGain.setCurrentAndTargetValue (juce::Decibels::decibelsToGain (outGainParam->get()));
     mix.setCurrentAndTargetValue (mixParam->get() / 100.0f);
     wetAmount.setCurrentAndTargetValue (bypassParam->get() ? 0.0f : 1.0f);
+    deltaAmount.setCurrentAndTargetValue (deltaParam->get() ? 1.0f : 0.0f);
 
-    activeIndex = (int) getSelectedEffect();
-    fadingFromIndex = -1;
-    fadeSamplesTotal = juce::jmax (1, juce::roundToInt (sampleRate * switchFadeSeconds));
-    fadeSamplesDone = 0;
+    setLatencySamples (host.get (host.getActiveIndex()).getLatencySamples());
+}
 
-    // Phase 0: every effect reports zero latency. Once effects with latency land,
-    // report the selected effect's latency and delay the dry path to match.
-    setLatencySamples (effects[(size_t) activeIndex]->getLatencySamples());
+void AfaxProcessor::releaseResources()
+{
+    host.releaseAll();
+}
+
+void AfaxProcessor::serviceEffects()
+{
+    host.service ((int) getSelectedEffect());
+
+    const int latency = host.get (host.getActiveIndex()).getLatencySamples();
+    if (latency != getLatencySamples())
+        setLatencySamples (latency);
 }
 
 double AfaxProcessor::getTailLengthSeconds() const
 {
-    return effects[(size_t) activeIndex]->getTailSeconds();
-}
-
-void AfaxProcessor::processWet (juce::AudioBuffer<float>& buffer)
-{
-    const int numSamples = buffer.getNumSamples();
-    const int selected = (int) getSelectedEffect();
-
-    if (selected != activeIndex && fadingFromIndex < 0)
-    {
-        fadingFromIndex = activeIndex;
-        activeIndex = selected;
-        fadeSamplesDone = 0;
-        effects[(size_t) activeIndex]->reset();
-    }
-
-    if (fadingFromIndex < 0)
-    {
-        effects[(size_t) activeIndex]->process (buffer);
-        return;
-    }
-
-    // Crossfade from the previous effect to the new one.
-    for (int ch = 0; ch < buffer.getNumChannels(); ++ch)
-        fadeBuffer.copyFrom (ch, 0, buffer, ch, 0, numSamples);
-
-    juce::AudioBuffer<float> fadeView (fadeBuffer.getArrayOfWritePointers(), buffer.getNumChannels(), numSamples);
-    effects[(size_t) fadingFromIndex]->process (fadeView);
-    effects[(size_t) activeIndex]->process (buffer);
-
-    const int start = fadeSamplesDone;
-    for (int ch = 0; ch < buffer.getNumChannels(); ++ch)
-    {
-        auto* out = buffer.getWritePointer (ch);
-        const auto* old = fadeView.getReadPointer (ch);
-        for (int i = 0; i < numSamples; ++i)
-        {
-            const float t = juce::jmin (1.0f, (float) (start + i) / (float) fadeSamplesTotal);
-            out[i] = old[i] + t * (out[i] - old[i]);
-        }
-    }
-
-    fadeSamplesDone += numSamples;
-    if (fadeSamplesDone >= fadeSamplesTotal)
-    {
-        effects[(size_t) fadingFromIndex]->reset();
-        fadingFromIndex = -1;
-    }
+    return host.get (host.getActiveIndex()).getTailSeconds();
 }
 
 void AfaxProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer&)
 {
     juce::ScopedNoDenormals noDenormals;
 
-    const int numSamples = buffer.getNumSamples();
-    const int numChannels = juce::jmin (buffer.getNumChannels(), dryBuffer.getNumChannels());
-
-    for (int ch = getTotalNumInputChannels(); ch < getTotalNumOutputChannels(); ++ch)
-        buffer.clear (ch, 0, numSamples);
+    auto main = getBusBuffer (buffer, true, 0);
+    juce::AudioBuffer<float> sidechainStorage;
+    const juce::AudioBuffer<float>* sidechain = nullptr;
+    if (getBusCount (true) > 1 && getBus (true, 1)->isEnabled() && getBus (true, 1)->getNumberOfChannels() > 0)
+    {
+        sidechainStorage = getBusBuffer (buffer, true, 1);
+        sidechain = &sidechainStorage;
+    }
 
     // Hosts may send blocks larger than announced; process in chunks so
     // scratch buffers are never reallocated on the audio thread.
-    const int maxChunk = dryBuffer.getNumSamples();
-    if (numSamples > maxChunk)
+    const int maxChunk = juce::jmax (1, dryBuffer.getNumSamples());
+    const int numSamples = main.getNumSamples();
+    for (int pos = 0; pos < numSamples; pos += maxChunk)
     {
-        juce::MidiBuffer dummy;
-        for (int pos = 0; pos < numSamples; pos += maxChunk)
+        const int len = juce::jmin (maxChunk, numSamples - pos);
+        juce::AudioBuffer<float> mainChunk (main.getArrayOfWritePointers(), main.getNumChannels(), pos, len);
+        if (sidechain != nullptr)
         {
-            const int len = juce::jmin (maxChunk, numSamples - pos);
-            juce::AudioBuffer<float> sub (buffer.getArrayOfWritePointers(), buffer.getNumChannels(), pos, len);
-            processBlock (sub, dummy);
+            juce::AudioBuffer<float> scChunk (sidechainStorage.getArrayOfWritePointers(), sidechainStorage.getNumChannels(), pos, len);
+            processChunk (mainChunk, &scChunk);
         }
-        return;
+        else
+        {
+            processChunk (mainChunk, nullptr);
+        }
     }
+}
+
+void AfaxProcessor::processChunk (juce::AudioBuffer<float>& buffer, const juce::AudioBuffer<float>* sidechain)
+{
+    const int numSamples = buffer.getNumSamples();
+    const int numChannels = juce::jmin (buffer.getNumChannels(), dryBuffer.getNumChannels());
+
+    for (int ch = 0; ch < juce::jmin (2, numChannels); ++ch)
+        storeMax (meters.inPeak[ch], blockPeak (buffer, ch, numSamples));
 
     inGain.setTargetValue (juce::Decibels::decibelsToGain (inGainParam->get()));
     outGain.setTargetValue (juce::Decibels::decibelsToGain (outGainParam->get()));
     mix.setTargetValue (mixParam->get() / 100.0f);
     wetAmount.setTargetValue (bypassParam->get() ? 0.0f : 1.0f);
+    deltaAmount.setTargetValue (deltaParam->get() && ! bypassParam->get() ? 1.0f : 0.0f);
 
     for (int ch = 0; ch < numChannels; ++ch)
         dryBuffer.copyFrom (ch, 0, buffer, ch, 0, numSamples);
 
-    // Input gain applies to the wet path only, so Mix = 0 is a true dry signal.
+    // Input gain drives the effect only, so Mix 0 % is the untouched dry signal.
     if (inGain.isSmoothing())
     {
         for (int i = 0; i < numSamples; ++i)
@@ -213,25 +227,26 @@ void AfaxProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBu
         buffer.applyGain (inGain.getTargetValue());
     }
 
-    processWet (buffer);
+    host.process ({ buffer, sidechain }, (int) getSelectedEffect(), isNonRealtime(), fadeBuffer);
 
+    // blend = dry + wet·(fx − dry);  delta = blend − dry;  out = (delta mode ? delta : blend) · outGain.
+    // Output gain applies after the blend, so it sets the level of the whole signal.
     for (int i = 0; i < numSamples; ++i)
     {
         const float wet = mix.getNextValue() * wetAmount.getNextValue();
+        const float d = deltaAmount.getNextValue();
         const float og = outGain.getNextValue();
         for (int ch = 0; ch < numChannels; ++ch)
         {
             auto* out = buffer.getWritePointer (ch);
             const float dry = dryBuffer.getReadPointer (ch)[i];
-            out[i] = dry + wet * (out[i] * og - dry);
+            const float diff = wet * (out[i] - dry);
+            out[i] = (dry * (1.0f - d) + diff) * og;
         }
     }
-}
 
-void AfaxProcessor::processBlockBypassed (juce::AudioBuffer<float>&, juce::MidiBuffer&)
-{
-    // Host bypass: audio passes through untouched. Latency compensation for
-    // effects with lookahead will be handled here once they exist.
+    for (int ch = 0; ch < juce::jmin (2, numChannels); ++ch)
+        storeMax (meters.outPeak[ch], blockPeak (buffer, ch, numSamples));
 }
 
 void AfaxProcessor::getStateInformation (juce::MemoryBlock& destData)
