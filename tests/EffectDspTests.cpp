@@ -1,7 +1,8 @@
-// DSP checks for the 13 real effects: stability, silence, ceilings and neutral settings.
+// DSP checks for the 14 real effects: stability, silence, ceilings and neutral settings.
 #include "PluginProcessor.h"
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 #include <cmath>
 
 using namespace afax;
@@ -337,4 +338,84 @@ TEST_CASE ("Diilei repeats the input after the set delay time", "[dsp][diilei]")
             }
     }
     CHECK (firstEcho == Catch::Approx (4800).margin (8));
+}
+
+TEST_CASE ("Chorus detune follows Depth in cents, whatever the Rate", "[dsp][chorus]")
+{
+    const float rate = GENERATE (0.5f, 1.0f, 3.0f);
+    const float depth = GENERATE (40.0f, 80.0f); // 20 and 40 cents
+    INFO ("rate " << rate << " Hz, depth " << depth << " %");
+    JuceInit j;
+    AfaxProcessor p;
+    configure (p);
+    selectAndSettle (p, EffectId::chorus);
+    for (const auto& [name, value] : std::initializer_list<std::pair<const char*, float>> {
+             { "killdry", 1.0f }, { "level", 100.0f }, { "voices", 0.0f }, { "style", 0.0f }, { "drift", 0.0f },
+             { "warmth", 0.0f }, { "lowcut", 20.0f }, { "tone", 20000.0f }, { "rate", rate }, { "depth", depth } })
+        setParam (p, juce::String ("chorus.") + name, value);
+
+    // Pitch of a 2 kHz tone from its zero crossings, over 20 cycles at a time.
+    juce::AudioBuffer<float> buf (2, block);
+    juce::MidiBuffer midi;
+    std::vector<double> crossings;
+    float last = 0.0f;
+    for (int k = 0; k < (int) (5.0 * sr) / block; ++k)
+    {
+        sine (buf, k * block, 2000.0f, 0.25f);
+        p.processBlock (buf, midi);
+        for (int i = 0; i < block; ++i)
+        {
+            const float x = buf.getSample (0, i);
+            if (k * block > (int) sr && last < 0.0f && x >= 0.0f)
+                crossings.push_back (k * block + i - (double) x / ((double) x - last));
+            last = x;
+        }
+    }
+    double sharpest = 0.0, flattest = 0.0;
+    for (size_t i = 20; i < crossings.size(); ++i)
+    {
+        const double hz = 20.0 * sr / (crossings[i] - crossings[i - 20]);
+        const double cents = 1200.0 * std::log2 (hz / 2000.0);
+        sharpest = std::max (sharpest, cents);
+        flattest = std::min (flattest, cents);
+    }
+    const double expected = 0.5 * depth;
+    CHECK (sharpest == Catch::Approx (expected).epsilon (0.08));
+    CHECK (-flattest == Catch::Approx (expected).epsilon (0.08));
+}
+
+TEST_CASE ("Chorus level at zero is the dry sound, and Width at zero keeps it mono", "[dsp][chorus]")
+{
+    JuceInit j;
+    AfaxProcessor p;
+    configure (p);
+    selectAndSettle (p, EffectId::chorus);
+    juce::AudioBuffer<float> buf (2, block);
+    juce::MidiBuffer midi;
+    auto run = [&] (auto&& perSample)
+    {
+        for (int k = 0; k < 400; ++k)
+        {
+            sine (buf, k * block, 440.0f, 0.25f);
+            const juce::AudioBuffer<float> dry (buf);
+            p.processBlock (buf, midi);
+            if (k >= 300)
+                for (int i = 0; i < block; ++i)
+                    perSample (dry.getSample (0, i), buf.getSample (0, i), buf.getSample (1, i));
+        }
+    };
+
+    float most = 0.0f;
+    run ([&] (float, float l, float r) { most = std::max (most, std::abs (l - r)); });
+    CHECK (most > 0.01f); // stereo by default, from a mono input
+
+    setParam (p, "chorus.width", 0.0f);
+    most = 0.0f;
+    run ([&] (float, float l, float r) { most = std::max (most, std::abs (l - r)); });
+    CHECK (most < 1.0e-4f);
+
+    setParam (p, "chorus.level", 0.0f);
+    most = 0.0f;
+    run ([&] (float x, float l, float) { most = std::max (most, std::abs (l - x)); });
+    CHECK (most < 1.0e-4f);
 }

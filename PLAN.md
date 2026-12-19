@@ -6,7 +6,7 @@ Full spec: [docs/BUILD_PROMPT.md](docs/BUILD_PROMPT.md). Tick items as they fini
 - [x] Repo, CMake, JUCE 8.0.15 via FetchContent
 - [x] Catch2 tests wired into CTest
 - [x] Pass-through plugin shell: VST3, CLAP, AU (macOS), Standalone
-- [x] Effect registry: 13 effects, stable keys, palettes, team inspiration
+- [x] Effect registry: 14 effects, stable keys, palettes, team inspiration
 - [x] Global params (effect, in/out gain, mix, bypass) with versioned IDs
 - [x] Crossfaded effect switching, oversized-block handling, state save/load with version
 - [x] Themed shell editor (per-effect colours, resizable, fixed aspect)

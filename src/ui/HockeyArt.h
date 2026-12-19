@@ -6,7 +6,7 @@
 namespace afax::hockey
 {
 
-/** Jersey number shown for an effect (#01 to #13). */
+/** Jersey number shown for an effect (#01 to #14). */
 int jerseyNumber (EffectId id);
 juce::String jerseyLabel (EffectId id);
 

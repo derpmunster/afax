@@ -450,9 +450,9 @@ int main (int argc, char** argv)
     }
 
     bool sound = true;
-    for (int e = 0; e < 13; ++e)
+    for (int e = 0; e < 14; ++e)
     {
-        a.set (effect, e / 12.0);
+        a.set (effect, e / 13.0);
         // The plugin prepares the new effect on the message thread, so keep it running.
         for (int i = 0; i < 10; ++i)
         {
@@ -461,11 +461,11 @@ int main (int argc, char** argv)
             sound &= finite (x) && (i < 9 || rms (x, 0) > 0.001);
         }
     }
-    check (sound, "all 13 effects play while FL switches between them");
+    check (sound, "all 14 effects play while FL switches between them");
 
     {
         // PaineKompura with lookahead reports latency; external sidechain ducks.
-        a.set (effect, 3 / 12.0);
+        a.set (effect, 3 / 13.0);
         a.set (a.find ("PaineKompura Lookahead"), 1.0);
         check (pumpUntil ([&] { render (a, 4); return host.latency == 480; }), "10 ms of lookahead is reported to FL as 480 samples");
         a.set (a.find ("PaineKompura Lookahead"), 0.0);

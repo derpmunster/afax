@@ -16,7 +16,7 @@ Screenshots of every theme: `docs/gallery/` (regenerate with `xvfb-run build/afa
 - Toggle buttons are pills with a faceoff dot that lights red when on.
 - Gain reduction shows on a scoreboard readout over a bar.
 - Global controls (Input, Delta, Mix, Output, meters) sit on the dasher boards (glass edge, team stripes, yellow kick plate).
-- Every effect has a jersey number (#01 to #13) and is shown as "Name (Type)".
+- Every effect has a jersey number (#01 to #14) and is shown as "Name (Type)".
 
 | Effect | Club | Direction | Signature element (planned) | Verified |
 |---|---|---|---|---|
@@ -33,5 +33,6 @@ Screenshots of every theme: `docs/gallery/` (regenerate with `xvfb-run build/afa
 | Nakkimuki | KalPa | Yellow, black; warm, greasy | Grill-smoke animation on the Fat knob | ☐ |
 | Limitteri | SaiPa | Yellow, black; brick wall | Goaltender "wall" ceiling line | ☐ |
 | Diiässäri | Vaasan Sport | Red, white; coastal, surgical | Clean spectral sibilance highlight | ☐ |
+| Kuoro | Jukurit | Blue, yellow; lakeside summer night | Rows of singers, one per voice | ☐ |
 
 All text/background pairs must meet WCAG AAA contrast (enforced by `RegistryTests`).

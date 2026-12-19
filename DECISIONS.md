@@ -29,3 +29,6 @@ Disabled by default (as hosts expect); mono or stereo accepted. Effects receive 
 
 ## D10: Renaming an effect changes only its display name (Eetu, 2026-12-20)
 Moltibändi is now MultiKompro. Its key stays `moltibandi`, because saved projects, presets and automation refer to it. Mästeri is now Maisteri in the same way (key `masteri`). Presööri is now PaineKompura (key `presoori`). Diilei is now Kaikuu (key `diilei`). Riiverbi is now Kaivo (key `riiverbi`). Fläinsäri is now Väpättäjä (key `flainsari`).
+
+## D11: Kuoro, a chorus, is effect 14 (Eetu, 2026-12-20)
+Added at the end of every frozen list. Its key is the neutral `chorus`, so a new display name never looks odd next to it. Depth is the detune in cents rather than the sweep in milliseconds, so Rate and Depth can be set independently. The `effect` selector now has 14 steps, so host automation of the selector itself recorded with 13 effects lands on the wrong effect; saved settings are unaffected.

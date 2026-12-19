@@ -1,6 +1,6 @@
 # ÄfÄX
 
-One plugin, thirteen effects. Pick an effect from the selector and the sound engine and the whole look switch to it. Every effect is deep under the hood but opens in a simple view.
+One plugin, fourteen effects. Pick an effect from the selector and the sound engine and the whole look switch to it. Every effect is deep under the hood but opens in a simple view.
 
 | Effect | What it is | Look inspired by |
 |---|---|---|
@@ -17,6 +17,7 @@ One plugin, thirteen effects. Pick an effect from the selector and the sound eng
 | Nakkimuki | Fattener | KalPa |
 | Limitteri | Hard limiter | SaiPa |
 | Diiässäri | De-esser | Vaasan Sport |
+| Kuoro | Chorus | Jukurit |
 
 Formats: **VST3** (Windows, macOS), a **native FL Studio plugin** (Windows), plus CLAP, AU (macOS) and Standalone.
 
@@ -24,7 +25,7 @@ Formats: **VST3** (Windows, macOS), a **native FL Studio plugin** (Windows), plu
 
 ## Status
 
-All 13 effects have working DSP (first versions) and a Simple and an Advanced view. Presets, A/B snapshots and gain-matched bypass are next. See [PLAN.md](PLAN.md), [PROGRESS.md](PROGRESS.md) and [KNOWN_ISSUES.md](KNOWN_ISSUES.md).
+All 14 effects have working DSP (first versions) and a Simple and an Advanced view. Presets, A/B snapshots and gain-matched bypass are next. See [PLAN.md](PLAN.md), [PROGRESS.md](PROGRESS.md) and [KNOWN_ISSUES.md](KNOWN_ISSUES.md).
 
 Screenshots of every effect are in [docs/gallery](docs/gallery).
 
