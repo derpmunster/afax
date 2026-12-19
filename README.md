@@ -59,3 +59,9 @@ The FL SDK headers belong to Image-Line and are downloaded at configure time, no
 ## Long-running build prompt
 
 [docs/BUILD_PROMPT.md](docs/BUILD_PROMPT.md) is the full spec an autonomous coding agent works from.
+
+## Licence
+
+ÄfÄX is **freeware**: free to download and use for personal and commercial work, with no royalties. You may share the unmodified release zips. Selling it, or changing and redistributing it, needs written permission. The source is published so you can see how it works and build it yourself, but it is not open source. Full terms are in [LICENSE.txt](LICENSE.txt).
+
+ÄfÄX is built with JUCE under the JUCE 8 Starter licence. Other third-party components and their licences are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
