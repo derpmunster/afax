@@ -28,12 +28,12 @@ Work autonomously for a long time. Follow these rules for the whole run:
 
 ÄfÄX is **one plugin** containing **13 separate effects**. The user picks one effect from a selector at the top of the window; the whole UI, sound engine and colour scheme switch to that effect.
 
-**One effect per instance, always.** An ÄfÄX instance runs exactly one effect. To use an EQ and a compressor, the user loads two instances. There is no chain or multi-effect mode inside one instance, and none is planned. (Mästeri is the one exception by nature: it is a single mastering effect whose internal modules reuse the other effects' engines.)
+**One effect per instance, always.** An ÄfÄX instance runs exactly one effect. To use an EQ and a compressor, the user loads two instances. There is no chain or multi-effect mode inside one instance, and none is planned. (Maisteri is the one exception by nature: it is a single mastering effect whose internal modules reuse the other effects' engines.)
 
 **Low resource use is a core feature.** Each instance should cost about as much as a dedicated single-purpose plugin:
 - Only the selected effect processes audio and **only the selected effect allocates memory**. Unselected effects are empty objects (no buffers, FFTs, delay lines or IRs) until chosen.
 - Switching effect prepares the new effect **off the audio thread**, then crossfades to it; the old effect's memory is freed off the audio thread once the fade ends.
-- Budgets per instance at 48 kHz / 64 samples on a mid-range laptop: ≤ 3 % of one core for default modes, ≤ 20 MB RAM including the editor (Riiverbi/Mästeri may use more, documented), zero CPU when the input is silent and the effect's tail has finished.
+- Budgets per instance at 48 kHz / 64 samples on a mid-range laptop: ≤ 3 % of one core for default modes, ≤ 20 MB RAM including the editor (Riiverbi/Maisteri may use more, documented), zero CPU when the input is silent and the effect's tail has finished.
 - The editor is optional: closing it stops all UI timers and analysers. Analysers run only while visible.
 - Measure and log CPU and memory per effect in `docs/performance.md`; CI fails on regressions beyond 15 %.
 
@@ -47,7 +47,7 @@ All effect names have a **Finglish** flair: English words spelled the way a Finn
 |---|--------|------|------------------|-----------------------------------|
 | 1 | Advanced parametric EQ | **Iikuu** | HIFK (Helsinki) | Red, navy and white; bold, big-city, classic arena glow |
 | 2 | Advanced multiband compressor | **MultiKompro** | Kärpät (Oulu) | Black and yellow; northern cold, stoat-sharp, precise |
-| 3 | Mastering suite (Ozone-class) | **Mästeri** | Leijonat (national team) | Blue and white with gold; lion crest motif, flag-like layout, premium "championship" feel |
+| 3 | Mastering suite (Ozone-class) | **Maisteri** | Leijonat (national team) | Blue and white with gold; lion crest motif, flag-like layout, premium "championship" feel |
 | 4 | Single-band compressor (FL Pressure-style) | **Presööri** | Ässät (Pori) | Red, black and white; playing-card / ace motifs, punchy |
 | 5 | Delay | **Diilei** | TPS (Turku) | Black and white; old-port-city, tape-echo, archival look |
 | 6 | Reverb | **Riiverbi** | Lukko (Rauma) | Blue and white; seaside, old-town wood textures, spacious |
@@ -119,18 +119,18 @@ Build these once in the shell. They matter more to professionals than any single
 
 | Engine | Used by |
 |---|---|
-| Limiter + true-peak | Limitteri, Mästeri Maximizer, Nakkimuki ceiling clipper |
+| Limiter + true-peak | Limitteri, Maisteri Maximizer, Nakkimuki ceiling clipper |
 | Compressor detector + gain computer | Presööri, MultiKompro, Diiässäri, Iikuu dynamic bands |
-| EQ band | Iikuu, Mästeri EQ, every sidechain filter |
+| EQ band | Iikuu, Maisteri EQ, every sidechain filter |
 | ADAA saturation | Dissari, Nakkimuki, Presööri saturation, Diilei tape |
 | Modulation (LFO, sync, envelope, stereo offset) | Fläinsäri, Feisseri, Diilei, Riiverbi |
-| Loudness + target picker | Limitteri, Mästeri |
+| Loudness + target picker | Limitteri, Maisteri |
 
 ### 4.0.2 Per-effect ease-of-use additions
 
-- **Iikuu:** double-click the curve to add a band (type chosen by position), scroll for Q, click a spectrum peak to grab it, Auto-gain, Gentle/Surgical switch, piano ruler and MIDI-note band frequency. Spectrum match moves to Mästeri.
+- **Iikuu:** double-click the curve to add a band (type chosen by position), scroll for Q, click a spectrum peak to grab it, Auto-gain, Gentle/Surgical switch, piano ruler and MIDI-note band frequency. Spectrum match moves to Maisteri.
 - **MultiKompro:** 3-band simple view with one Amount per band plus Glue and Speed; drag crossovers on the spectrum; per-band GR coloured live; presets by job (Tame mud, Control low end, Brighten, Upward/OTT-style); extra per-band controls behind a per-band gear.
-- **Mästeri:** the Assistant proposes, never silently applies; it shows what it changed and why in plain words; one Intensity knob scales all its moves; before/after always loudness-matched; target picker shared with Limitteri; correlation meter and PLR.
+- **Maisteri:** the Assistant proposes, never silently applies; it shows what it changed and why in plain words; one Intensity knob scales all its moves; before/after always loudness-matched; target picker shared with Limitteri; correlation meter and PLR.
 - **Presööri:** Style picker (Glue, Punch, Smooth, Squash) and Character picker (Clean, Opto, FET, Vari-Mu, VCA); target-GR band on the meter; ratio to ∞.
 - **Diilei:** echo timeline display; Duck in the simple view; kill-dry for sends; presets by use (Vocal throw, Slapback, Dub, Ambient wash); reverse/pitch features on an FX sub-page.
 - **Riiverbi:** one Size control through room→hall→cathedral; Distance knob (pre-delay + early/late); decay-curve display; low/high cut on the return; kill-dry.
@@ -154,9 +154,9 @@ For each effect: **Simple view** lists what appears by default. **Advanced** is 
 - **Advanced:** 1–6 bands; crossover type (minimum-phase Linkwitz-Riley 24/48 dB or linear-phase); per band: threshold, ratio, knee, attack, release (auto/program-dependent), range, makeup, **downward + upward compression and expansion** in one transfer curve (OTT-style "both ways"), stereo link %, M/S mode, internal/external sidechain with HP/LP filter, solo/mute/delta; lookahead; transfer-curve editor; per-band gain-reduction history.
 - **Algorithm:** phase-coherent band split that sums flat when bypassed (verify with a null test); RMS/peak blend detection; program-dependent release; optional spectral (STFT-based) dynamics mode as a "next-gen" mode.
 
-### 4.3 Mästeri — mastering suite (Leijonat, flagship)
+### 4.3 Maisteri — mastering suite (Leijonat, flagship)
 - **Simple:** "Assistant" button, target preset (Streaming −14 LUFS, Club, CD/Loud, Podcast −16), Intensity, Width, Loudness, live LUFS and true-peak readouts.
-- **Advanced:** reorderable module chain: Mästeri EQ, dynamic EQ, multiband dynamics, exciter (multiband harmonic), imager (multiband stereo width with mono-safe low end), "Maximizer" (uses the Limitteri engine), tonal balance view against genre target curves; reference track A/B with loudness-matched playback; dither on output.
+- **Advanced:** reorderable module chain: Maisteri EQ, dynamic EQ, multiband dynamics, exciter (multiband harmonic), imager (multiband stereo width with mono-safe low end), "Maximizer" (uses the Limitteri engine), tonal balance view against genre target curves; reference track A/B with loudness-matched playback; dither on output.
 - **Assistant:** analyse ~10–20 s of playback (spectrum, crest factor, dynamics, stereo correlation, LUFS), compare to genre target curves and/or a reference track, then **suggest** settings for the whole chain. Everything it sets stays editable. The "AI" can be classic DSP analysis plus heuristics; if you add an ML model, it must run on-device, be small, and never block the audio thread.
 - **Algorithm:** BS.1770-5 loudness, 4× true-peak, linear-phase multiband where requested, transient-aware exciter.
 
@@ -216,7 +216,7 @@ Inspired by the idea of a one-knob "make it fatter" processor, but with original
 ## 5. UI and visual design
 
 - **Shell:** top bar with the ÄfÄX logo (original design), an **effect selector** (13 tiles in a puck-shaped carousel or dropdown, each tile in its team colours), preset browser, A/B, undo/redo, Simple/Advanced toggle, settings (oversampling, scale, theme-contrast).
-- **Per-effect skin:** each effect has its own colours, textures, typography accents and one signature visual element drawn from its theme (e.g. Leijonat's gold lion-crest frame for Mästeri, Ässät's playing-card frame for Presööri, SaiPa's goalie-wall for Limitteri). Original art only.
+- **Per-effect skin:** each effect has its own colours, textures, typography accents and one signature visual element drawn from its theme (e.g. Leijonat's gold lion-crest frame for Maisteri, Ässät's playing-card frame for Presööri, SaiPa's goalie-wall for Limitteri). Original art only.
 - **Shared rules:** consistent control positions across effects (input left, output right, mix bottom-right) so users never feel lost. Large readable values, double-click to type a value, Ctrl/Cmd-drag fine adjust, Alt/Option-click reset, mouse-wheel support, tooltips with plain-language explanations.
 - **Analysers:** smooth 60 fps spectrum, GR meters, LUFS/true-peak where relevant. All drawing off the audio thread.
 - **Accessibility:** colour-blind-safe meters (don't rely on colour alone), high-contrast mode, full keyboard navigation, screen-reader labels.
@@ -256,9 +256,9 @@ Inspired by the idea of a one-knob "make it fatter" processor, but with original
 - **Phase 3 — Dynamics group:** Presööri and Limitteri first (they create the detector and limiter engines), then MultiKompro, Diiässäri.
 - **Phase 4 — Tone group:** Nakkimuki first (best candidate for an early public beta), then Iikuu, Dissari, Bittikrässäri.
 - **Phase 5 — Time/modulation group:** Diilei, Riiverbi, Fläinsäri, Feisseri.
-- **Phase 6 — Mästeri:** chain, assistant, reference matching, tonal balance; reuses earlier engines.
+- **Phase 6 — Maisteri:** chain, assistant, reference matching, tonal balance; reuses earlier engines.
 - **Phase 7 — Design polish:** final per-team skins, signature elements, animations, accessibility, screenshot gallery.
-- **Phase 8 — Presets and manual:** at least 15 factory presets per effect (30 for Mästeri), user manual.
+- **Phase 8 — Presets and manual:** at least 15 factory presets per effect (30 for Maisteri), user manual.
 - **Phase 9 — Release engineering:** signing, notarization, installers, release workflow, v1.0.0 release candidate.
 - **Phase 10 — Hardening:** host-compatibility sweep, performance pass, fuzzing parameter automation, fix everything in `KNOWN_ISSUES.md` that is fixable.
 
@@ -268,7 +268,7 @@ For each effect inside phases 3–6, follow the same loop: spec → DSP + unit t
 
 ### Deferred to v1.x (do not build for v1.0)
 
-ML-based Mästeri Assistant (use analysis + target curves), sibilance classifier in Diiässäri, wave-digital-filter circuits in Dissari, spectral crushing in Bittikrässäri, spectral dynamics mode in MultiKompro, codec preview in Mästeri. Spectrum match lives in Mästeri, not Iikuu.
+ML-based Maisteri Assistant (use analysis + target curves), sibilance classifier in Diiässäri, wave-digital-filter circuits in Dissari, spectral crushing in Bittikrässäri, spectral dynamics mode in MultiKompro, codec preview in Maisteri. Spectrum match lives in Maisteri, not Iikuu.
 
 ## 9. Definition of done for v1.0
 

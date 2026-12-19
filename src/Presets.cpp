@@ -284,7 +284,7 @@ const std::vector<FactoryPreset>& getFactoryPresets()
             { "upward", 20.0f }, { "lowx", 120.0f }, { "highx", 4500.0f }, { "lowgain", 1.5f }, { "midgain", 1.5f },
             { "highgain", 1.5f } } },
 
-        // Mästeri (Mastering Suite). Targets: 0 Off, 1 Streaming -14, 2 Apple -16, 3 Podcast -16, 4 CD -9, 5 Club -8.
+        // Maisteri (Mastering Suite). Targets: 0 Off, 1 Streaming -14, 2 Apple -16, 3 Podcast -16, 4 CD -9, 5 Club -8.
         { E::masteri, "Streaming: Balanced", { { "loudness", 4.0f }, { "intensity", 55.0f }, { "glue", 30.0f }, { "target", 1.0f } } },
         { E::masteri, "Club: Loud and Wide", { { "loudness", 9.0f }, { "intensity", 75.0f }, { "glue", 45.0f }, { "width", 110.0f },
                                                { "target", 5.0f }, { "ceiling", -0.8f } } },

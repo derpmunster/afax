@@ -55,7 +55,7 @@ Full spec: [docs/BUILD_PROMPT.md](docs/BUILD_PROMPT.md). Tick items as they fini
 - [x] DSP v1 for all four (6-band EQ with dynamic bands and M/S routing, 6 oversampled distortion characters, 3 quantizers, source voicings)
 ## Phase 5: Time/mod: Diilei, Riiverbi, Fläinsäri, Feisseri
 - [x] DSP v1 for all four (tempo sync, tape/BBD modes, freeze, 5 reverb spaces, through-zero flanger, endless phaser)
-## Phase 6: Mästeri (chain, assistant, reference matching)
+## Phase 6: Maisteri (chain, assistant, reference matching)
 - [x] Chain, 8-second assistant, true-peak limiter, LUFS readout
 - [ ] Reference matching
 ## Phase 7: Design polish (final skins, signature elements, a11y, gallery)

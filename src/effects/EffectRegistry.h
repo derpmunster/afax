@@ -15,7 +15,7 @@ enum class EffectId : int
 {
     iikuu = 0,       // Parametric EQ
     moltibandi,      // Multiband compressor, shown as MultiKompro
-    masteri,         // Mastering suite
+    masteri,         // Mastering suite, shown as Maisteri
     presoori,        // Single-band compressor
     diilei,          // Delay
     riiverbi,        // Reverb
