@@ -90,6 +90,7 @@ jobs:
       - name: pluginval (CLAP)
         if: runner.os == 'macOS'
         continue-on-error: true # pluginval's CLAP support is still in beta
+        timeout-minutes: 4 # it can hang on CLAP; the VST3 run above takes about a minute
         shell: bash
         run: |
           ${{ matrix.pluginval_bin }} --strictness-level 10 --validate-in-process --timeout-ms 300000 \
