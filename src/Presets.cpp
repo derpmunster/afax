@@ -739,7 +739,7 @@ const std::vector<FactoryPreset>& getFactoryPresets()
           { { "killdry", 1.0f }, { "note", 9.0f }, { "feedback", 35.0f }, { "level", 100.0f }, { "tone", 5000.0f },
             { "lowcut", 300.0f } } },
 
-        // Riiverbi (Reverb). Spaces: 0 Room, 1 Hall, 2 Plate, 3 Chamber, 4 Arena.
+        // Kaivo (Reverb). Spaces: 0 Room, 1 Hall, 2 Plate, 3 Chamber, 4 Arena.
         { E::riiverbi, "Vocal: Plate", { { "mode", 2.0f }, { "size", 50.0f }, { "decay", 1.8f }, { "predelay", 30.0f },
                                          { "damping", 8000.0f }, { "level", 25.0f }, { "lowcut", 200.0f } } },
         { E::riiverbi, "Drums: Tight Room", { { "mode", 0.0f }, { "size", 30.0f }, { "decay", 0.7f }, { "predelay", 5.0f },

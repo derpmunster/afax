@@ -9,7 +9,7 @@ One plugin, thirteen effects. Pick an effect from the selector and the sound eng
 | Maisteri | Mastering suite | Leijonat |
 | PaineKompura | Single-band compressor | Ässät |
 | Kaikuu | Delay | TPS |
-| Riiverbi | Reverb | Lukko |
+| Kaivo | Reverb | Lukko |
 | Fläinsäri | Retro flanger | Jokerit (90s) |
 | Feisseri | Phaser | Pelicans |
 | Dissari | Distortion | JYP |

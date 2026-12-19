@@ -6,7 +6,7 @@
 namespace afax
 {
 
-/** Riiverbi — algorithmic reverb: velvet-style early reflections, allpass input
+/** Kaivo — algorithmic reverb: velvet-style early reflections, allpass input
     diffusion and an 8-line modulated feedback delay network with Householder mixing
     and frequency-dependent decay. */
 class Riiverbi final : public EffectBase

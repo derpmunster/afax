@@ -18,7 +18,7 @@ enum class EffectId : int
     masteri,         // Mastering suite, shown as Maisteri
     presoori,        // Single-band compressor, shown as PaineKompura
     diilei,          // Delay, shown as Kaikuu
-    riiverbi,        // Reverb
+    riiverbi,        // Reverb, shown as Kaivo
     flainsari,       // Retro flanger
     feisseri,        // Phaser
     dissari,         // Distortion
