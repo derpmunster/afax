@@ -78,7 +78,8 @@ jobs:
         shell: bash
         run: |
           curl -sSL -o pluginval.zip https://github.com/Tracktion/pluginval/releases/latest/download/${{ matrix.pluginval_zip }}
-          unzip -q pluginval.zip
+          # Windows runners no longer ship unzip; 7-Zip is there instead.
+          if command -v unzip > /dev/null; then unzip -q pluginval.zip; else 7z x -y pluginval.zip > /dev/null; fi
 
       - name: pluginval (VST3, strictness 10)
         shell: bash
