@@ -123,7 +123,8 @@ TEST_CASE ("The big preset lists are distinct and change the sound safely", "[wo
                                                 std::pair { EffectId::diilei, 51 }, std::pair { EffectId::riiverbi, 59 },
                                                 std::pair { EffectId::flainsari, 59 }, std::pair { EffectId::chorus, 79 },
                                                 std::pair { EffectId::feisseri, 49 }, std::pair { EffectId::dissari, 53 },
-                                                std::pair { EffectId::bittikrassari, 44 });
+                                                std::pair { EffectId::bittikrassari, 44 }, std::pair { EffectId::nakkimuki, 35 },
+                                                std::pair { EffectId::limitteri, 16 }, std::pair { EffectId::diiassari, 16 });
     JuceInit j;
     AfaxProcessor p;
     p.setPlayConfigDetails (2, 2, 48000.0, 512);
@@ -172,6 +173,8 @@ TEST_CASE ("The big preset lists are distinct and change the sound safely", "[wo
         CHECK (diff > in * 1.0e-4);                                      // it does something
         if (effect == EffectId::masteri) // mastering is meant to be loud, but must stay under its ceiling
             CHECK (juce::Decibels::gainToDecibels (peak) <= plain (p, "masteri.ceiling") + 0.1f);
+        else if (effect == EffectId::limitteri) // so is Kuri-Kalle, the mastering limiter
+            CHECK (juce::Decibels::gainToDecibels (peak) <= plain (p, "limitteri.ceiling") + 0.1f);
         else
             CHECK (juce::Decibels::gainToDecibels (std::sqrt (out / in)) < 6.0); // and is never a volume jump
     }

@@ -1,7 +1,7 @@
 #pragma once
 
 // Shared dynamics engines: compressor gain computer/smoother and lookahead limiter.
-// Used by PaineKompura, MultiKompro, Diiässäri, Nakkimuki, Limitteri and Maisteri.
+// Used by PaineKompura, MultiKompro, Shhh!, Nakkimuki, Kuri-Kalle and Maisteri.
 
 #include "DspCore.h"
 #include <atomic>

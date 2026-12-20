@@ -17,8 +17,8 @@ static const std::array<EffectInfo, numEffects> effects {{
     { EffectId::dissari,        "dissari",       "R\xc3\xa4yh\xc3\xa4\xc3\xa4j\xc3\xa4", "Distortion",                  "JYP",             { 0xff100606, 0xff1f0c0c, 0xffe2231a, 0xff0d0d0d, 0xffff8a00, 0xfff7eeee } },
     { EffectId::bittikrassari,  "bittikrassari", "Murskaaja",                        "Bitcrusher",                  "KooKoo",          { 0xff101010, 0xff1e1e1e, 0xffff6a13, 0xff2b2b2b, 0xff7cff4f, 0xfff5f5f5 } },
     { EffectId::nakkimuki,   "nakkimuki",  "Nakkimuki",                     "Fattener",                    "KalPa",           { 0xff15110a, 0xff2a2114, 0xffffc20e, 0xff111111, 0xffd9622b, 0xfffff6e0 } },
-    { EffectId::limitteri,      "limitteri",     "Limitteri",                        "Hard Limiter",                "SaiPa",           { 0xff0e0e0e, 0xff1d1d1d, 0xfff7d117, 0xff2c2c2c, 0xffffffff, 0xfff5f5f5 } },
-    { EffectId::diiassari,      "diiassari",     "Dii\xc3\xa4ss\xc3\xa4ri",          "De-Esser",                    "Vaasan Sport",    { 0xff1a0b0d, 0xff2c1418, 0xffd2232a, 0xfff4f4f4, 0xff8fb8de, 0xffffffff } },
+    { EffectId::limitteri,      "limitteri",     "Kuri-Kalle",                       "Hard Limiter",                "SaiPa",           { 0xff0e0e0e, 0xff1d1d1d, 0xfff7d117, 0xff2c2c2c, 0xffffffff, 0xfff5f5f5 } },
+    { EffectId::diiassari,      "diiassari",     "Shhh!",                            "De-Esser",                    "Vaasan Sport",    { 0xff1a0b0d, 0xff2c1418, 0xffd2232a, 0xfff4f4f4, 0xff8fb8de, 0xffffffff } },
     { EffectId::chorus,         "chorus",        "Monistaja",                        "Chorus",                      "Jukurit",         { 0xff071226, 0xff0e2144, 0xffffd200, 0xff1f4fa3, 0xff6cc0ff, 0xffffffff } },
 }};
 // clang-format on

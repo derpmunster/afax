@@ -20,12 +20,12 @@ enum class EffectId : int
     diilei,          // Delay, shown as Kaikuu
     riiverbi,        // Reverb, shown as Kaivo
     flainsari,       // Retro flanger, shown as Väpättäjä
-    feisseri,        // Phaser
-    dissari,         // Distortion
-    bittikrassari,   // Bitcrusher
-    nakkimuki,    // Fattener
-    limitteri,       // Hard limiter
-    diiassari,       // De-esser
+    feisseri,        // Phaser, shown as Piu-Pau
+    dissari,         // Distortion, shown as Räyhääjä
+    bittikrassari,   // Bitcrusher, shown as Murskaaja
+    nakkimuki,       // Fattener
+    limitteri,       // Hard limiter, shown as Kuri-Kalle
+    diiassari,       // De-esser, shown as Shhh!
     chorus,          // Chorus, shown as Monistaja
     count
 };

@@ -164,7 +164,7 @@ TEST_CASE ("Random parameter automation never produces NaN, Inf or runaway outpu
     }
 }
 
-TEST_CASE ("Limitteri never lets a sample past its ceiling", "[dsp][limitteri]")
+TEST_CASE ("Kuri-Kalle never lets a sample past its ceiling", "[dsp][limitteri]")
 {
     JuceInit j;
     AfaxProcessor p;
@@ -547,5 +547,76 @@ TEST_CASE ("Bitcrusher models stay finite, and Broken Digital freezes and drops 
             CHECK (longestRun > (int) (0.01 * sr)); // at least one 10 ms freeze or dropout
         else
             CHECK (longestRun < (int) (0.002 * sr)); // a 220 Hz sine never holds still that long
+    }
+}
+
+TEST_CASE ("Nakkimuki Lard lifts the hits of a drum loop, and every source stays finite", "[dsp][nakkimuki]")
+{
+    // A kick-like hit every 250 ms: a decaying 70 Hz body plus a short noise click.
+    auto measure = [] (float lard, float source)
+    {
+        JuceInit j;
+        AfaxProcessor p;
+        configure (p);
+        selectAndSettle (p, EffectId::nakkimuki);
+        setParam (p, "nakkimuki.source", source);
+        setParam (p, "nakkimuki.fat", 60.0f);
+        setParam (p, "nakkimuki.lard", lard);
+        juce::AudioBuffer<float> buf (2, block);
+        juce::MidiBuffer midi;
+        juce::Random rng (7);
+        const int period = (int) (0.25 * sr);
+        double attackDb = 0.0, bodyDb = 0.0;
+        int hits = 0;
+        std::vector<float> hit ((size_t) period);
+        int pos = 0;
+        for (int k = 0; k < 1200; ++k)
+        {
+            for (int i = 0; i < block; ++i)
+            {
+                const int t = (pos + i) % period;
+                const float ts = (float) t / (float) sr;
+                const float x = 0.12f * std::exp (-ts / 0.04f) * std::sin (2.0f * juce::MathConstants<float>::pi * 70.0f * ts)
+                                + 0.06f * std::exp (-ts / 0.003f) * (rng.nextFloat() * 2.0f - 1.0f);
+                buf.setSample (0, i, x);
+                buf.setSample (1, i, x);
+            }
+            p.processBlock (buf, midi);
+            REQUIRE (allFinite (buf));
+            for (int i = 0; i < block; ++i)
+            {
+                const int t = (pos + i) % period;
+                hit[(size_t) t] = buf.getSample (0, i);
+                if (t == period - 1 && pos + i > (int) (2.0 * sr)) // skip the first 2 s while Auto Gain settles
+                {
+                    float peak = 0.0f;
+                    for (int s = 0; s < (int) (0.005 * sr); ++s)
+                        peak = std::max (peak, std::abs (hit[(size_t) s]));
+                    double body = 0.0;
+                    const int b0 = (int) (0.06 * sr), b1 = (int) (0.15 * sr);
+                    for (int s = b0; s < b1; ++s)
+                        body += (double) hit[(size_t) s] * hit[(size_t) s];
+                    attackDb += juce::Decibels::gainToDecibels (peak);
+                    bodyDb += juce::Decibels::gainToDecibels ((float) std::sqrt (body / (b1 - b0)));
+                    ++hits;
+                }
+            }
+            pos += block;
+        }
+        REQUIRE (hits > 0);
+        return std::pair { attackDb / hits, bodyDb / hits };
+    };
+
+    const auto [dryAttack, dryBody] = measure (0.0f, 0.0f);
+    const auto [lardAttack, lardBody] = measure (100.0f, 0.0f);
+    INFO ("attack-to-body " << dryAttack - dryBody << " dB without Lard, " << lardAttack - lardBody << " dB with it");
+    CHECK ((lardAttack - lardBody) > (dryAttack - dryBody) + 3.0);
+
+    for (const float source : { 5.0f, 6.0f, 7.0f, 8.0f })
+    {
+        INFO ("source " << source);
+        const auto [attack, body] = measure (60.0f, source);
+        CHECK (std::isfinite (attack));
+        CHECK (attack < 0.0);
     }
 }

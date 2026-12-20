@@ -80,7 +80,7 @@ TEST_CASE ("Every palette is opaque and text contrasts with the background", "[r
 TEST_CASE ("Full display name lists the English type in parentheses", "[registry]")
 {
     CHECK (getFullDisplayName (EffectId::iikuu) == "Iikuu (Parametric EQ)");
-    CHECK (getFullDisplayName (EffectId::limitteri) == "Limitteri (Hard Limiter)");
+    CHECK (getFullDisplayName (EffectId::limitteri) == "Kuri-Kalle (Hard Limiter)");
     for (const auto& info : getAllEffects())
     {
         const auto full = getFullDisplayName (info.id);
