@@ -50,7 +50,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y ninja-build xvfb libasound2-dev libx11-dev libxrandr-dev \
             libxinerama-dev libxcursor-dev libxcomposite-dev libxext-dev libfreetype-dev \
-            libfontconfig1-dev libgl1-mesa-dev
+            libfontconfig1-dev libgl1-mesa-dev gdb
 
       - name: Install Ninja (macOS)
         if: runner.os == 'macOS'
@@ -84,8 +84,20 @@ jobs:
       - name: pluginval (VST3, strictness 10)
         shell: bash
         run: |
+          # On Linux, keep a core dump so a crash comes with a backtrace in the log.
+          if [ "$RUNNER_OS" = "Linux" ]; then
+            ulimit -c unlimited
+            sudo sysctl -q -w kernel.core_pattern="$PWD/core.%p"
+          fi
+          status=0
           ${{ matrix.pluginval_bin }} --strictness-level 10 --validate-in-process --timeout-ms 300000 \
-            "build/AFAX_artefacts/${{ env.BUILD_TYPE }}/VST3/AfAX.vst3"
+            "build/AFAX_artefacts/${{ env.BUILD_TYPE }}/VST3/AfAX.vst3" || status=$?
+          if [ "$status" -ne 0 ] && [ "$RUNNER_OS" = "Linux" ]; then
+            for core in core.*; do
+              [ -f "$core" ] && gdb -q -batch -ex "info sharedlibrary" -ex "thread apply all bt 40" ./pluginval "$core"
+            done
+          fi
+          exit "$status"
 
       - name: pluginval (CLAP)
         if: runner.os == 'macOS'
