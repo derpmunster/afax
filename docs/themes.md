@@ -34,5 +34,6 @@ Screenshots of every theme: `docs/gallery/` (regenerate with `xvfb-run build/afa
 | Kuri-Kalle | SaiPa | Yellow, black; brick wall | Goaltender "wall" ceiling line | ☐ |
 | Shhh! | Vaasan Sport | Red, white; coastal, surgical | Clean spectral sibilance highlight | ☐ |
 | Monistaja | Jukurit | Blue, yellow; lakeside summer night | Rows of singers, one per voice | ☐ |
+| Löyly | Finnish sauna (not a club) | Smoke-darkened wood, amber lantern light, glowing stove | Wall boards, bench top under the controls, thermometer readout, stove stones as the on/off light | ☑ |
 
 All text/background pairs must meet WCAG AAA contrast (enforced by `RegistryTests`).

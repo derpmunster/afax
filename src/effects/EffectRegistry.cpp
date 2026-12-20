@@ -20,6 +20,7 @@ static const std::array<EffectInfo, numEffects> effects {{
     { EffectId::limitteri,      "limitteri",     "Kuri-Kalle",                       "Hard Limiter",                "SaiPa",           { 0xff0e0e0e, 0xff1d1d1d, 0xfff7d117, 0xff2c2c2c, 0xffffffff, 0xfff5f5f5 } },
     { EffectId::diiassari,      "diiassari",     "Shhh!",                            "De-Esser",                    "Vaasan Sport",    { 0xff1a0b0d, 0xff2c1418, 0xffd2232a, 0xfff4f4f4, 0xff8fb8de, 0xffffffff } },
     { EffectId::chorus,         "chorus",        "Monistaja",                        "Chorus",                      "Jukurit",         { 0xff071226, 0xff0e2144, 0xffffd200, 0xff1f4fa3, 0xff6cc0ff, 0xffffffff } },
+    { EffectId::loyly,          "loyly",         "L\xc3\xb6yly",                    "Analog Warmth & Grain",       "Finnish sauna",   { 0xff1a110b, 0xff2e1e13, 0xffe8913a, 0xff7a4a2a, 0xffff5a1f, 0xfffff0dc } },
 }};
 // clang-format on
 

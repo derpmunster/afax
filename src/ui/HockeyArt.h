@@ -10,9 +10,6 @@ namespace afax::hockey
 int jerseyNumber (EffectId id);
 juce::String jerseyLabel (EffectId id);
 
-/** Top-down rink: ice, boards, red/blue lines, faceoff circles, creases and nets. */
-void drawRink (juce::Graphics&, juce::Rectangle<float> area, const Palette&, float scale);
-
 /** Hanging arena scoreboard (jumbotron) with LED-style text. */
 void drawJumbotron (juce::Graphics&, juce::Rectangle<float> area, const Palette&, float scale,
                     const juce::String& bigText, const juce::String& smallText);
@@ -23,11 +20,11 @@ void drawCrossedSticks (juce::Graphics&, juce::Rectangle<float> area, juce::Colo
 /** Goal lamp: lit when the effect is active, dark when bypassed. */
 void drawGoalLamp (juce::Graphics&, juce::Rectangle<float> area, bool lit, float scale);
 
-/** Dasher boards strip with glass edge, team stripes and kick plate. */
-void drawBoards (juce::Graphics&, juce::Rectangle<float> area, const Palette&, float scale);
+/** Footer band behind the global controls, with team stripes along its top edge. */
+void drawFooterBand (juce::Graphics&, juce::Rectangle<float> area, const Palette&, float scale);
 
-/** Control surface: dark ice with faint rink markings, so the controls stay the focus. */
-void drawIceSurface (juce::Graphics&, juce::Rectangle<float> area, const Palette&, float scale, int jerseyNumber);
+/** Plain control surface in the effect's colours, so the controls stay the focus. */
+void drawControlSurface (juce::Graphics&, juce::Rectangle<float> area, const Palette&, float scale);
 
 /** Small LED scoreboard readout (label on top, digits below). */
 void drawLedReadout (juce::Graphics&, juce::Rectangle<float> area, const juce::String& label,

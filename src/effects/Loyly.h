@@ -1,0 +1,228 @@
+#pragma once
+
+#include "EffectBase.h"
+#include "dsp/Dynamics.h"
+
+namespace afax
+{
+
+/** Löyly — analog warmth and grain. Warmth pushes the sound through a choice of
+    analog stages (tube, tape, console, transformer, vinyl); Grain adds the hiss and
+    texture of old gear, following the music so it never hisses on its own; Wobble
+    adds tape wow and flutter. Loudness-matched, so warmer never just means louder. */
+class Loyly final : public EffectBase
+{
+public:
+    Loyly() : EffectBase (EffectId::loyly) {}
+
+    enum P { warmth, grain, character, tone, wobble, autoGain, bias, body, age, crackle, grainTone, flutter, drift, numParams };
+    enum Character { tube, tape, console, transformer, vinyl, numCharacters };
+
+    static const juce::StringArray& characterNames()
+    {
+        static const juce::StringArray names { "Tube", "Tape", "Console", "Transformer", "Vinyl" };
+        return names;
+    }
+
+    void addParameters (juce::AudioProcessorParameterGroup& g) override
+    {
+        addFloat (g, "warmth", "Warmth", 0.0f, 100.0f, 40.0f, Unit::percent, true);
+        addFloat (g, "grain", "Grain", 0.0f, 100.0f, 15.0f, Unit::percent, true);
+        addChoice (g, "character", "Character", characterNames(), 0, true);
+        addFloat (g, "tone", "Tone", -100.0f, 100.0f, 0.0f, Unit::percent, true);
+        addFloat (g, "wobble", "Wobble", 0.0f, 100.0f, 0.0f, Unit::percent, true);
+        addBool (g, "autogain", "Auto Gain", true, true);
+        setGroup ("Colour");
+        addFloat (g, "bias", "Even Harmonics", 0.0f, 100.0f, 35.0f, Unit::percent, false);
+        addFloat (g, "body", "Body", 0.0f, 100.0f, 30.0f, Unit::percent, false);
+        addFloat (g, "age", "Age", 0.0f, 100.0f, 20.0f, Unit::percent, false);
+        setGroup ("Grain and wobble");
+        addFloat (g, "crackle", "Crackle", 0.0f, 100.0f, 0.0f, Unit::percent, false);
+        addFloat (g, "graintone", "Grain Tone", 1000.0f, 16000.0f, 6000.0f, Unit::Hz, false, 5000.0f);
+        addFloat (g, "flutter", "Flutter", 0.0f, 100.0f, 35.0f, Unit::percent, false);
+        addFloat (g, "drift", "Stereo Drift", 0.0f, 100.0f, 30.0f, Unit::percent, false);
+    }
+
+    void prepare (const juce::dsp::ProcessSpec& spec) override
+    {
+        sr = spec.sampleRate;
+        baseDelay = (float) std::round (baseDelayMs * 0.001 * sr); // whole samples: no interpolation blur when Wobble is off
+        line.setMaxSamples ((int) std::ceil (2.0 * baseDelay) + 8, 2);
+        latency.store (juce::roundToInt (baseDelay));
+        ag.prepare (sr, (int) spec.maximumBlockSize);
+        envelope.setup (sr, 5.0f, 200.0f);
+        reset();
+    }
+
+    void release() override { line.release(); }
+
+    void reset() override
+    {
+        line.clear();
+        sat.reset(); soft.reset();
+        for (auto* f : { &preEmph, &deEmph, &bump, &lowShelf, &highShelf })
+            f->reset();
+        ageLp.reset(); noiseLp.reset(); noiseHp.reset(); crackleHp.reset();
+        splitLp.reset(); dcBlock.reset();
+        envelope.reset();
+        wow[0].reset (0.0f); wow[1].reset (0.25f);
+        flut[0].reset (0.0f); flut[1].reset (0.4f);
+        wander[0].reset (0.0f); wander[1].reset (0.5f);
+        click = {};
+        lastGain = 1.0f;
+    }
+
+    void process (const ProcessContext& c) override
+    {
+        auto& b = c.main;
+        const int n = b.getNumSamples();
+        const int nch = std::min (2, b.getNumChannels());
+        const float inRms = dsp::blockRms (b, n);
+
+        // How each analog stage behaves: drive range, even-harmonic bias scale, how much
+        // the lows saturate more than the highs, tape-style emphasis, top-end roll-off,
+        // low-end bump, the colour of its noise and how much it crackles on its own.
+        struct Voicing { float maxDriveDb, biasScale, lowDrive, emphasisDb, topHz, bumpHz, bumpDb, noiseHz, noiseLevel, crackleBase; };
+        static constexpr Voicing voicings[numCharacters] {
+            { 24.0f, 1.0f, 0.0f, 0.0f, 18000.0f,  80.0f, 1.5f, 0.8f, 0.7f, 0.0f },  // Tube: warm, even harmonics
+            { 20.0f, 0.3f, 0.3f, 6.0f, 15000.0f,  90.0f, 3.0f, 1.0f, 1.0f, 0.0f },  // Tape: soft top, head bump, hiss
+            { 16.0f, 0.2f, 0.0f, 0.0f, 20000.0f,  60.0f, 1.0f, 1.2f, 0.5f, 0.0f },  // Console: tight, odd harmonics
+            { 18.0f, 0.5f, 1.5f, 0.0f, 19000.0f,  50.0f, 2.5f, 0.6f, 0.6f, 0.0f },  // Transformer: lows saturate first
+            { 14.0f, 0.4f, 0.2f, 0.0f, 12000.0f, 120.0f, 1.0f, 0.5f, 0.9f, 1.0f },  // Vinyl: gentle, dusty, crackly
+        };
+        const int model = juce::jlimit (0, numCharacters - 1, pi (character));
+        const auto& v = voicings[model];
+
+        const float W = p (warmth) / 100.0f, G = p (grain) / 100.0f, ageAmt = p (age) / 100.0f;
+        const float drive = dsp::dbToGain (W * v.maxDriveDb);
+        const float norm = std::pow (drive, -0.85f); // +3.6 dB at most when Auto Gain is off
+        const float biasAmt = 0.6f * (p (bias) / 100.0f) * v.biasScale;
+        const float lowExtra = v.lowDrive * W;
+        const float bodyAmt = p (body) / 100.0f;
+        const float tilt = p (tone) / 100.0f;
+
+        splitLp.setCutoff (sr, 220.0f);
+        dcBlock.setCutoff (sr, 12.0f);
+        preEmph.setup (dsp::Svf::Type::highShelf, sr, 3000.0f, 0.7f, v.emphasisDb * W);
+        deEmph.setup (dsp::Svf::Type::highShelf, sr, 3000.0f, 0.7f, -v.emphasisDb * W);
+        bump.setup (dsp::Svf::Type::bell, sr, v.bumpHz, 0.9f, v.bumpDb * bodyAmt * 2.0f);
+        lowShelf.setup (dsp::Svf::Type::lowShelf, sr, 250.0f, 0.7f, -4.0f * tilt);
+        highShelf.setup (dsp::Svf::Type::highShelf, sr, 2500.0f, 0.7f, 4.0f * tilt);
+        const float topHz = v.topHz * std::pow (0.3f, ageAmt); // age 100 % takes the top down to ~30 %
+        ageLp.setup (false, sr, topHz, 2);
+
+        // Grain: noise that follows the music, plus crackle.
+        noiseLp.setCutoff (sr, juce::jlimit (500.0f, 18000.0f, p (grainTone) * v.noiseHz));
+        noiseHp.setCutoff (sr, 250.0f);
+        crackleHp.setCutoff (sr, 900.0f);
+        const float noiseAmt = G * G * 0.35f * v.noiseLevel;
+        const float crackleRate = (p (crackle) / 100.0f * 40.0f + G * v.crackleBase * 12.0f) / (float) sr;
+        const float spread = p (drift) / 100.0f;
+
+        // Wobble: slow wow plus fast flutter on a short modulated delay.
+        const float wob = p (wobble) / 100.0f;
+        const float flutShare = p (flutter) / 100.0f;
+        const float wowDepth = wob * (1.0f - 0.5f * flutShare) * 0.9f * baseDelay;
+        const float flutDepth = wob * flutShare * 0.08f * baseDelay;
+
+        for (int i = 0; i < n; ++i)
+        {
+            float d = std::abs (b.getReadPointer (0)[i]);
+            if (nch > 1)
+                d = std::max (d, std::abs (b.getReadPointer (1)[i]));
+            const float env = envelope.process (d, 0);
+            const float noiseGain = noiseAmt * std::pow (env, 0.6f);
+
+            // One crackle event shared by both channels, slightly offset in level.
+            if (crackleRate > 0.0f && rng.next() * 0.5f + 0.5f < crackleRate)
+            {
+                const float u = 0.5f + 0.5f * rng.next();
+                click.amp = (rng.next() > 0.0f ? 1.0f : -1.0f) * u * u * u * 0.5f;
+                click.pan = rng.next() * spread;
+            }
+            const float clickOut = click.amp * std::min (1.0f, 6.0f * std::sqrt (env)) * G;
+            click.amp *= 0.86f; // ~0.15 ms decay at 48 kHz
+
+            float shared = rng.next();
+            for (int ch = 0; ch < nch; ++ch)
+            {
+                auto* x = b.getWritePointer (ch);
+                float s = x[i];
+
+                // Analog stage: lows can be driven harder (transformer), highs emphasised
+                // before and restored after (tape), with a bias for even harmonics.
+                const float lo = splitLp.lowPass (s, ch);
+                s = preEmph.process (s + lo * lowExtra, ch);
+                float y = model == console ? soft.process (s * drive * 0.5f, ch) * 2.0f
+                                           : sat.process (s * drive + biasAmt, ch) - std::tanh (biasAmt);
+                y = deEmph.process (y * norm, ch);
+                y = y / (1.0f + 0.5f * lowExtra);
+                y = dcBlock.highPass (y, ch);
+                y = bump.process (y, ch);
+                y = ageLp.process (y, ch);
+                y = highShelf.process (lowShelf.process (y, ch), ch);
+
+                // Grain on top, spread across the stereo field by Stereo Drift.
+                const float own = rng.next();
+                float hiss = noiseLp.lowPass ((1.0f - spread) * shared + spread * own, ch);
+                hiss = noiseHp.highPass (hiss, ch);
+                const float pan = ch == 0 ? 1.0f - std::max (0.0f, click.pan) : 1.0f + std::min (0.0f, click.pan);
+                y += noiseGain * hiss + crackleHp.highPass (clickOut * pan, ch);
+
+                // Wobble.
+                line.push (ch, y);
+                const float off = ch == 0 ? 0.0f : spread * 0.35f;
+                const float mod = wowDepth * (0.7f * wow[(size_t) ch].process (sr, 0.55f, dsp::Lfo::Shape::sine, off)
+                                              + 0.3f * wander[(size_t) ch].process (sr, 0.3f, dsp::Lfo::Shape::random))
+                                  + flutDepth * flut[(size_t) ch].process (sr, 6.5f, dsp::Lfo::Shape::sine, off);
+                x[i] = line.read (ch, baseDelay + mod);
+            }
+            line.advance();
+        }
+
+        const float gStart = lastGain;
+        const float gEnd = pb (autoGain) ? ag.update (inRms, dsp::blockRms (b, n)) : 1.0f;
+        lastGain = gEnd;
+        for (int ch = 0; ch < nch; ++ch)
+        {
+            auto* x = b.getWritePointer (ch);
+            for (int i = 0; i < n; ++i)
+                x[i] *= gStart + (gEnd - gStart) * (float) (i + 1) / (float) n;
+        }
+    }
+
+    juce::String getStatusText() const override
+    {
+        // The sauna thermometer: Warmth 0-100 % reads 60-110 degrees.
+        auto text = characterNames()[juce::jlimit (0, numCharacters - 1, pi (character))].toUpperCase() + ", "
+                    + juce::String (60 + juce::roundToInt (p (warmth) * 0.5f)) + juce::String::fromUTF8 (" \xc2\xb0" "C")
+                    + ", GRAIN " + juce::String (juce::roundToInt (p (grain))) + " %";
+        if (p (wobble) > 0.5f)
+            text << ", WOBBLE " << juce::roundToInt (p (wobble)) << " %";
+        return text;
+    }
+
+    int getLatencySamples() const override { return latency.load(); }
+    double getTailSeconds() const override { return 1.0; }
+
+private:
+    static constexpr double baseDelayMs = 1.5;
+    double sr = 44100.0;
+    float baseDelay = 72.0f;
+    std::atomic<int> latency { 0 };
+
+    dsp::Adaa<dsp::shapers::Tanh> sat;
+    dsp::Adaa<dsp::shapers::Cubic> soft;
+    dsp::Svf preEmph, deEmph, bump, lowShelf, highShelf;
+    dsp::CutFilter ageLp;
+    dsp::OnePole noiseLp, noiseHp, crackleHp, splitLp, dcBlock;
+    dsp::EnvelopeFollower envelope;
+    dsp::Noise rng;
+    dsp::Lfo wow[2], flut[2], wander[2];
+    dsp::DelayLine line;
+    dsp::AutoGain ag;
+    float lastGain = 1.0f;
+    struct Click { float amp = 0.0f, pan = 0.0f; } click;
+};
+
+} // namespace afax

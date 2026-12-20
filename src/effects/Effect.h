@@ -28,7 +28,7 @@ struct ParamSpec
 /** Interface every ÄfÄX effect implements.
 
     Lifecycle (see DECISIONS.md D4):
-    - Construction must be cheap: no buffers, FFTs or tables. All 14 effects are
+    - Construction must be cheap: no buffers, FFTs or tables. All 15 effects are
       constructed with the plugin, but only the selected one is ever prepared.
     - prepare() allocates everything the effect needs. Called on the message thread
       (or inline during offline rendering), never concurrently with process().

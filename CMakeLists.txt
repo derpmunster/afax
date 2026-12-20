@@ -54,6 +54,7 @@ target_sources(AFAX PRIVATE
     src/PluginEditor.cpp
     src/ui/Theme.cpp
     src/ui/HockeyArt.cpp
+    src/ui/SaunaArt.cpp
     src/ui/ParamPanel.cpp
     src/ui/ResponseCurve.cpp)
 target_include_directories(AFAX PUBLIC src)

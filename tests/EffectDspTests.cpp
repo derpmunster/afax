@@ -620,3 +620,89 @@ TEST_CASE ("Nakkimuki Lard lifts the hits of a drum loop, and every source stays
         CHECK (attack < 0.0);
     }
 }
+
+TEST_CASE ("Loyly Warmth adds harmonics, Grain follows the music, and Wobble bends the pitch", "[dsp][loyly]")
+{
+    // Plays a sine through Löyly and returns the last second of the left channel.
+    auto play = [] (std::initializer_list<std::pair<const char*, float>> settings, float freq, float amp)
+    {
+        JuceInit j;
+        AfaxProcessor p;
+        configure (p);
+        selectAndSettle (p, EffectId::loyly);
+        setParam (p, "loyly.grain", 0.0f);
+        for (const auto& [name, value] : settings)
+            setParam (p, juce::String ("loyly.") + name, value);
+        juce::AudioBuffer<float> buf (2, block);
+        juce::MidiBuffer midi;
+        std::vector<float> out;
+        const int blocks = (int) (2.0 * sr / block);
+        for (int k = 0; k < blocks; ++k)
+        {
+            sine (buf, k * block, freq, amp);
+            p.processBlock (buf, midi);
+            REQUIRE (allFinite (buf));
+            if (k >= blocks / 2)
+                for (int i = 0; i < block; ++i)
+                    out.push_back (buf.getSample (0, i));
+        }
+        return out;
+    };
+    auto level = [] (const std::vector<float>& x, float freq)
+    {
+        // Goertzel: amplitude of one frequency.
+        const double w = 2.0 * juce::MathConstants<double>::pi * freq / sr, c = 2.0 * std::cos (w);
+        double s1 = 0.0, s2 = 0.0;
+        for (float v : x)
+        {
+            const double s0 = v + c * s1 - s2;
+            s2 = s1;
+            s1 = s0;
+        }
+        return std::sqrt (s1 * s1 + s2 * s2 - c * s1 * s2) * 2.0 / (double) x.size();
+    };
+
+    SECTION ("Warmth adds harmonics in every character")
+    {
+        for (const float character : { 0.0f, 1.0f, 2.0f, 3.0f, 4.0f })
+        {
+            INFO ("character " << character);
+            const auto clean = play ({ { "warmth", 0.0f }, { "character", character } }, 200.0f, 0.3f);
+            const auto warm = play ({ { "warmth", 90.0f }, { "character", character } }, 200.0f, 0.3f);
+            auto harmonics = [&] (const std::vector<float>& x) { return (level (x, 400.0f) + level (x, 600.0f)) / level (x, 200.0f); };
+            INFO ("clean " << juce::Decibels::gainToDecibels ((float) harmonics (clean)) << " dB, warm " << juce::Decibels::gainToDecibels ((float) harmonics (warm)) << " dB, h2 " << level (warm, 400.0f) << " h3 " << level (warm, 600.0f) << " f " << level (warm, 200.0f));
+            CHECK (juce::Decibels::gainToDecibels ((float) harmonics (warm)) > juce::Decibels::gainToDecibels ((float) harmonics (clean)) + 15.0f);
+        }
+    }
+
+    SECTION ("Grain adds noise while the music plays")
+    {
+        const auto quiet = play ({ { "grain", 0.0f } }, 200.0f, 0.3f);
+        const auto grainy = play ({ { "grain", 100.0f } }, 200.0f, 0.3f);
+        // Energy away from the tone and its first harmonics: 7.3 kHz is nowhere near either.
+        CHECK (level (grainy, 7300.0f) > 10.0 * level (quiet, 7300.0f) + 1.0e-6);
+    }
+
+    SECTION ("Wobble makes the pitch wander")
+    {
+        auto periodSpread = [] (const std::vector<float>& x)
+        {
+            std::vector<double> crossings;
+            for (size_t i = 1; i < x.size(); ++i)
+                if (x[i - 1] < 0.0f && x[i] >= 0.0f)
+                    crossings.push_back ((double) i - 1.0 + x[i - 1] / (x[i - 1] - x[i]));
+            double mean = 0.0, var = 0.0;
+            const size_t n = crossings.size() - 1;
+            for (size_t i = 0; i < n; ++i)
+                mean += crossings[i + 1] - crossings[i];
+            mean /= (double) n;
+            for (size_t i = 0; i < n; ++i)
+                var += std::pow (crossings[i + 1] - crossings[i] - mean, 2.0);
+            return std::sqrt (var / (double) n);
+        };
+        const auto steady = play ({ { "warmth", 0.0f }, { "wobble", 0.0f } }, 1000.0f, 0.3f);
+        const auto wobbly = play ({ { "warmth", 0.0f }, { "wobble", 100.0f } }, 1000.0f, 0.3f);
+        CHECK (periodSpread (steady) < 0.01);
+        CHECK (periodSpread (wobbly) > 0.05);
+    }
+}

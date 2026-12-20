@@ -26,7 +26,7 @@ Work autonomously for a long time. Follow these rules for the whole run:
 
 ## 1. Product overview
 
-ÄfÄX is **one plugin** containing **14 separate effects**. The user picks one effect from a selector at the top of the window; the whole UI, sound engine and colour scheme switch to that effect.
+ÄfÄX is **one plugin** containing **15 separate effects**. The user picks one effect from a selector at the top of the window; the whole UI, sound engine and colour scheme switch to that effect.
 
 **One effect per instance, always.** An ÄfÄX instance runs exactly one effect. To use an EQ and a compressor, the user loads two instances. There is no chain or multi-effect mode inside one instance, and none is planned. (Maisteri is the one exception by nature: it is a single mastering effect whose internal modules reuse the other effects' engines.)
 
@@ -41,7 +41,7 @@ Each effect has its own **visual identity inspired by a Finnish ice hockey club*
 
 All effect names have a **Finglish** flair: English words spelled the way a Finn would say them.
 
-### The 14 effects
+### The 15 effects
 
 | # | Effect | Name | Team inspiration | Visual direction (starting point) |
 |---|--------|------|------------------|-----------------------------------|
@@ -59,8 +59,9 @@ All effect names have a **Finglish** flair: English words spelled the way a Finn
 | 12 | Hard limiter for mastering | **Kuri-Kalle** | SaiPa (Lappeenranta) | Yellow and black; a solid "brick wall" / goaltender aesthetic |
 | 13 | De-esser | **Shhh!** | Vaasan Sport (Vaasa) | Red and white; clean, coastal, surgical |
 | 14 | Chorus | **Monistaja** | Jukurit (Mikkeli) | Blue and yellow; lakeside summer night, a choir on stage |
+| 15 | Analog warmth and grain | **Löyly** | Not a club: the Finnish sauna | Smoke-darkened wooden sauna interior: wall boards, bench top under the controls, amber lantern light, thermometer readout, glowing stove stones |
 
-**Trademark rule:** draw on each club's **colour palette, city and mood only**. Do **not** use any club's logo, crest, wordmark, mascot artwork or official name inside the product UI. All graphics must be original. Before finalising each theme, verify the club's real colours from its official site and record them in `docs/themes.md`. Put a disclaimer in the About box: "Visual themes are inspired by Finnish hockey culture. ÄfÄX is not affiliated with or endorsed by any club, Liiga or the Finnish Ice Hockey Association."
+**Trademark rule:** draw on each club's **colour palette, city and mood only**. Do **not** use any club's logo, crest, wordmark, mascot artwork or official name inside the product UI. All graphics must be original. Before finalising each theme, verify the club's real colours from its official site and record them in `docs/themes.md`. Keep the not-affiliated notice in README.md and LICENSE.txt only. **Eetu (2026-12-21): the plugin window shows no "look inspired by" or "not affiliated" text**, since it gives the user nothing and takes space.
 
 ---
 
@@ -114,7 +115,7 @@ Build these once in the shell. They matter more to professionals than any single
 - **Auto-gain on by default** for saturation, compression and Nakkimuki, matched by perceived loudness, not peak.
 - **Safe extremes:** every simple-view control sounds usable across its whole range.
 - **Meters:** input/output peak, RMS and short-term LUFS on every effect; neutral green/amber/red meter colours in every theme so a red team colour never reads as clipping. Per-instance CPU readout.
-- **Theme vs. usability:** the rink art becomes a frame once real controls exist (ice markings ≈10 % behind graphs and meters) and a **Focus** toggle hides decoration entirely.
+- **Theme vs. usability (Eetu, 2026-12-21):** no hockey rink anywhere in the backgrounds. The control surface is a plain panel in the effect's colours; hockey shows only as small flair (scoreboard readout, goal lamp, jersey stripes and numbers). Controls take the space.
 
 ### 4.0.1 Shared engines (build once, reuse)
 
@@ -218,6 +219,12 @@ Inspired by the idea of a one-knob "make it fatter" processor, but with original
 - **Advanced:** delay time, feedback, tone (high cut), low cut, drift, warmth, tempo sync, Kill Dry for sends.
 - **Algorithm:** modulated fractional delay lines; bucket-brigade styles add the original's high-frequency roll-off and soft saturation.
 
+
+### 4.15 Löyly — analog warmth and grain (the Finnish sauna)
+- **Simple:** Warmth, Grain, Character (Tube, Tape, Console, Transformer, Vinyl), Tone (dark to bright tilt), Wobble, Auto Gain.
+- **Advanced:** Even Harmonics (bias), Body (low-end bump), Age (top-end roll-off), Crackle, Grain Tone, Flutter (share of fast flutter vs slow wow), Stereo Drift.
+- **Algorithm:** ADAA saturation with a bias for even harmonics; tape pre/de-emphasis and head bump; transformer stage drives the lows harder; console uses a soft cubic stage. Grain is filtered noise and crackle scaled by the input's envelope, so it never hisses in silence. Wobble is wow and flutter on a 1.5 ms modulated delay (constant 1.5 ms latency). Auto Gain matches loudness.
+- **Look:** the inside of a smoke sauna; the status readout is a thermometer (Warmth 0–100 % reads 60–110 °C).
 ---
 
 ## 5. UI and visual design
@@ -279,7 +286,7 @@ ML-based Maisteri Assistant (use analysis + target curves), sibilance classifier
 
 ## 9. Definition of done for v1.0
 
-- All 14 effects implemented with simple and advanced views, own team-inspired theme, and factory presets.
+- All 15 effects implemented with simple and advanced views, own team-inspired theme, and factory presets.
 - CI green on Windows and macOS; pluginval strictness 10 passes for VST3 (and CLAP/AU).
 - Signed and notarized installers for macOS (universal) and Windows (x64), or unsigned builds plus a clear `## Needs human` list if credentials are missing.
 - Manual, changelog, architecture, themes and performance docs complete.

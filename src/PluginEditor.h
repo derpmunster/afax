@@ -107,6 +107,9 @@ private:
     juce::Rectangle<int> inMeterArea, outMeterArea, grArea, jumboArea, statusArea;
     juce::Rectangle<float> lampArea, logoArea;
 
+    juce::Image woodCache; // Löyly's wood, drawn once
+    float woodCacheScale = 0.0f;
+
     juce::TooltipWindow tooltips { this, 600 };
 };
 

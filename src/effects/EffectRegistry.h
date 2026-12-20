@@ -27,6 +27,7 @@ enum class EffectId : int
     limitteri,       // Hard limiter, shown as Kuri-Kalle
     diiassari,       // De-esser, shown as Shhh!
     chorus,          // Chorus, shown as Monistaja
+    loyly,           // Analog warmth and grain, shown as Löyly
     count
 };
 
@@ -50,7 +51,7 @@ struct EffectInfo
     std::string_view key;         // stable parameter-ID prefix, ASCII only
     std::string_view displayName; // UTF-8 Finglish name
     std::string_view category;    // plain-English description
-    std::string_view inspiration; // hockey club the look is inspired by
+    std::string_view inspiration; // what the look is inspired by (a hockey club, or the sauna for Löyly)
     Palette palette;
 };
 

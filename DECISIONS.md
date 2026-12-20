@@ -18,8 +18,8 @@ Mix 0 % passes the untouched dry signal through Output, so Output always sets th
 ## D6: clap-juce-extensions pinned to a main-branch commit
 Release 0.26.0 is incompatible with JUCE 8.0.15. Move to the next tagged release once one exists.
 
-## D8: Controls first, hockey as flair (Eetu, 2026-12-19)
-The rink no longer fills the window. Controls sit on a dark ice surface with faint markings; hockey shows in the scoreboard (status readout), LED-style selector, goal lamp, jersey nameplates on every control, faceoff-dot toggle buttons, the GR scoreboard and the boards along the bottom. The UI is laid out at 900x600 and scaled as one component, so it stays proportional and sharp at 75–200 %.
+## D8: Controls first, hockey as flair (Eetu, 2026-12-19; rink removed 2026-12-21)
+The rink no longer fills the window. Since 2026-12-21 (Eetu) there is no rink at all: the control surface is a plain panel in the effect's colours, the footer is a plain band, and the plugin no longer shows "Look inspired by" or "Not affiliated" text, which gave the user nothing and took space (the trademark notice stays in README.md and LICENSE.txt). Earlier: Controls sit on a dark ice surface with faint markings; hockey shows in the scoreboard (status readout), LED-style selector, goal lamp, jersey nameplates on every control, faceoff-dot toggle buttons, the GR scoreboard and the boards along the bottom. The UI is laid out at 900x600 and scaled as one component, so it stays proportional and sharp at 75–200 %.
 
 ## D7: Sidechain is an optional stereo aux input
 Disabled by default (as hosts expect); mono or stereo accepted. Effects receive it via ProcessContext::sidechain (nullptr when not connected).
@@ -43,3 +43,6 @@ No local builds on Eetu's PC unless a step specifically needs it. `build.yml` bu
 
 ## D14: Nakkimuki's Lard and drum sources (Eetu, 2026-12-20)
 Lard adds punch on top of Fat and Grease: a transient lift of up to 12 dB on each hit, a squashed parallel layer and extra low-end weight. Auto Gain now runs before the ceiling clip, so the lifted hits survive. Kick, Snare, Hat and Cymbals are appended to the Source list after Drums, Bass, Vocal, Synth and Mix Bus.
+
+## D15: Löyly, analog warmth and grain, is effect 15 (Eetu, 2026-12-21)
+Key `loyly`, appended to every frozen list. Characters: Tube, Tape, Console, Transformer, Vinyl. Grain (hiss and crackle) follows the music's envelope, so it never hisses on its own and falls silent with the input. Wobble is wow and flutter on a 1.5 ms modulated delay, so Löyly always reports 1.5 ms of latency (constant, so automating Wobble never changes the latency). Its look is the inside of a wooden smoke sauna instead of a hockey club: wall boards, a bench top under the controls, a thermometer instead of the scoreboard and stove stones instead of the goal lamp. The wood is drawn once into an image (at most 2x pixels) because the meters repaint 30 times a second.
