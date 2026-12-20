@@ -1,6 +1,7 @@
 #include "PluginEditor.h"
 #include "ui/HockeyArt.h"
 #include "ui/SaunaArt.h"
+#include "ui/Icons.h"
 
 namespace afax
 {
@@ -436,6 +437,8 @@ void EditorView::paint (juce::Graphics& g)
     if (sauna)
         sauna::drawLadle (g, logo.removeFromLeft (logoArea.getHeight()).reduced (2.0f), Theme::colour (pal.secondary).brighter (0.4f),
                           juce::Colour (0xffc8743a));
+    else if (shownEffect == EffectId::nakkimuki)
+        icons::drawNakkimuki (g, logo.removeFromLeft (logoArea.getHeight()).expanded (3.0f, 3.0f));
     else
         hockey::drawCrossedSticks (g, logo.removeFromLeft (logoArea.getHeight()).reduced (2.0f), text.withAlpha (0.9f), primary);
     g.setColour (text);
