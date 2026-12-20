@@ -11,13 +11,13 @@ One plugin, fourteen effects. Pick an effect from the selector and the sound eng
 | Kaikuu | Delay | TPS |
 | Kaivo | Reverb | Lukko |
 | Väpättäjä | Retro flanger | Jokerit (90s) |
-| Feisseri | Phaser | Pelicans |
-| Dissari | Distortion | JYP |
-| Bittikrässäri | Bitcrusher | KooKoo |
-| Nakkimuki | Fattener | KalPa |
-| Limitteri | Hard limiter | SaiPa |
-| Diiässäri | De-esser | Vaasan Sport |
-| Monistaja | Chorus | Jukurit |
+| Piu-Pau | Phaser | Pelicans |
+| Räyhääjä | Distortion with amp and cabinet models | JYP |
+| Murskaaja | Bitcrusher with Sampler, Console and Broken Digital models | KooKoo |
+| Nakkimuki | Fattener with Lard punch | KalPa |
+| Kuri-Kalle | Hard limiter | SaiPa |
+| Shhh! | De-esser | Vaasan Sport |
+| Monistaja | Chorus with vintage poly-synth and pedal models | Jukurit |
 
 Formats: **VST3** (Windows, macOS), a **native FL Studio plugin** (Windows), plus CLAP, AU (macOS) and Standalone.
 
@@ -25,9 +25,13 @@ Formats: **VST3** (Windows, macOS), a **native FL Studio plugin** (Windows), plu
 
 ## Status
 
-All 14 effects have working DSP (first versions) and a Simple and an Advanced view. Presets, A/B snapshots and gain-matched bypass are next. See [PLAN.md](PLAN.md), [PROGRESS.md](PROGRESS.md) and [KNOWN_ISSUES.md](KNOWN_ISSUES.md).
+All 14 effects have working DSP (first versions), a Simple and an Advanced view, and over 750 factory presets sorted by genre and instrument, plus user presets, A/B line changes, Level Match and undo/redo. See [PLAN.md](PLAN.md), [PROGRESS.md](PROGRESS.md) and [KNOWN_ISSUES.md](KNOWN_ISSUES.md).
 
 Screenshots of every effect are in [docs/gallery](docs/gallery).
+
+## Downloads
+
+Ready-made builds are on the [Releases page](https://github.com/derpmunster/afax/releases): one zip for Windows (VST3, CLAP, Standalone and the native FL Studio plugin) and one for macOS (VST3, AU, CLAP and Standalone, Universal). They are not code-signed yet; the README-UNSIGNED.txt inside each zip says how to install.
 
 ## Building
 

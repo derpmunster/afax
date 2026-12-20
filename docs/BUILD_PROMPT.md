@@ -52,12 +52,12 @@ All effect names have a **Finglish** flair: English words spelled the way a Finn
 | 5 | Delay | **Kaikuu** | TPS (Turku) | Black and white; old-port-city, tape-echo, archival look |
 | 6 | Reverb | **Kaivo** | Lukko (Rauma) | Blue and white; seaside, old-town wood textures, spacious |
 | 7 | Retro flanger | **Väpättäjä** | Jokerit (Helsinki, 90s era) | Retro 90s arena: jester-inspired motifs, CRT/VHS styling |
-| 8 | Phaser | **Feisseri** | Pelicans (Lahti) | Blues and white; lakeside, smooth swirling waves |
-| 9 | Distortion | **Dissari** | JYP (Jyväskylä) | Red and black; industrial, heat, glowing filaments |
-| 10 | Bitcrusher | **Bittikrässäri** | KooKoo (Kouvola) | High-contrast, playful pixel/8-bit styling |
+| 8 | Phaser | **Piu-Pau** | Pelicans (Lahti) | Blues and white; lakeside, smooth swirling waves |
+| 9 | Distortion | **Räyhääjä** | JYP (Jyväskylä) | Red and black; industrial, heat, glowing filaments |
+| 10 | Bitcrusher | **Murskaaja** | KooKoo (Kouvola) | High-contrast, playful pixel/8-bit styling |
 | 11 | "Sausage Fattener"-style saturator | **Nakkimuki** | KalPa (Kuopio) | Yellow and black; warm, greasy, kalakukko-and-grill-smoke vibe |
-| 12 | Hard limiter for mastering | **Limitteri** | SaiPa (Lappeenranta) | Yellow and black; a solid "brick wall" / goaltender aesthetic |
-| 13 | De-esser | **Diiässäri** | Vaasan Sport (Vaasa) | Red and white; clean, coastal, surgical |
+| 12 | Hard limiter for mastering | **Kuri-Kalle** | SaiPa (Lappeenranta) | Yellow and black; a solid "brick wall" / goaltender aesthetic |
+| 13 | De-esser | **Shhh!** | Vaasan Sport (Vaasa) | Red and white; clean, coastal, surgical |
 | 14 | Chorus | **Monistaja** | Jukurit (Mikkeli) | Blue and yellow; lakeside summer night, a choir on stage |
 
 **Trademark rule:** draw on each club's **colour palette, city and mood only**. Do **not** use any club's logo, crest, wordmark, mascot artwork or official name inside the product UI. All graphics must be original. Before finalising each theme, verify the club's real colours from its official site and record them in `docs/themes.md`. Put a disclaimer in the About box: "Visual themes are inspired by Finnish hockey culture. ÄfÄX is not affiliated with or endorsed by any club, Liiga or the Finnish Ice Hockey Association."
@@ -68,7 +68,7 @@ All effect names have a **Finglish** flair: English words spelled the way a Finn
 
 - **Language:** C++20.
 - **Framework:** JUCE 8 (latest stable) with CMake. Start from the **Pamplejuce** template (`sudara/pamplejuce`) or an equivalent CMake + Catch2 + GitHub Actions setup.
-  - JUCE 8 is dual-licensed (AGPLv3 or commercial). Record in `DECISIONS.md` which licence applies and add it to `## Needs human` so the owner can confirm before any paid release.
+  - JUCE 8 licence: **decided (Eetu, 2026-12-19): the free JUCE 8 Starter licence**, not AGPLv3. ÄfÄX itself is **freeware**: free for personal and commercial use, unmodified zips may be shared, no resale or modified redistribution, source visible but not open source (`LICENSE.txt`, `THIRD_PARTY_NOTICES.md`, DECISIONS D12). Revisit only if revenue or funding approaches the Starter cap.
 - **Formats:** VST3 (required). Also build **CLAP** (via `clap-juce-extensions`) and **AU** on macOS as low-cost extras, and a **Standalone** app for quick testing. FL Studio loads VST3 natively on Windows and macOS, so VST3 is the release target for FL.
 - **Platforms:** Windows 10/11 x64 (add ARM64 if CI allows), macOS 11+ **universal binary** (arm64 + x86_64).
 - **VST3 SDK:** now MIT-licensed (VST 3.8, Oct 2025), bundled via JUCE.
@@ -120,27 +120,27 @@ Build these once in the shell. They matter more to professionals than any single
 
 | Engine | Used by |
 |---|---|
-| Limiter + true-peak | Limitteri, Maisteri Maximizer, Nakkimuki ceiling clipper |
-| Compressor detector + gain computer | PaineKompura, MultiKompro, Diiässäri, Iikuu dynamic bands |
+| Limiter + true-peak | Kuri-Kalle, Maisteri Maximizer, Nakkimuki ceiling clipper |
+| Compressor detector + gain computer | PaineKompura, MultiKompro, Shhh!, Iikuu dynamic bands |
 | EQ band | Iikuu, Maisteri EQ, every sidechain filter |
-| ADAA saturation | Dissari, Nakkimuki, PaineKompura saturation, Kaikuu tape |
-| Modulation (LFO, sync, envelope, stereo offset) | Väpättäjä, Feisseri, Kaikuu, Kaivo |
-| Loudness + target picker | Limitteri, Maisteri |
+| ADAA saturation | Räyhääjä, Nakkimuki, PaineKompura saturation, Kaikuu tape |
+| Modulation (LFO, sync, envelope, stereo offset) | Väpättäjä, Piu-Pau, Kaikuu, Kaivo |
+| Loudness + target picker | Kuri-Kalle, Maisteri |
 
 ### 4.0.2 Per-effect ease-of-use additions
 
 - **Iikuu:** double-click the curve to add a band (type chosen by position), scroll for Q, click a spectrum peak to grab it, Auto-gain, Gentle/Surgical switch, piano ruler and MIDI-note band frequency. Spectrum match moves to Maisteri.
 - **MultiKompro:** 3-band simple view with one Amount per band plus Glue and Speed; drag crossovers on the spectrum; per-band GR coloured live; presets by job (Tame mud, Control low end, Brighten, Upward/OTT-style); extra per-band controls behind a per-band gear.
-- **Maisteri:** the Assistant proposes, never silently applies; it shows what it changed and why in plain words; one Intensity knob scales all its moves; before/after always loudness-matched; target picker shared with Limitteri; correlation meter and PLR.
+- **Maisteri:** the Assistant proposes, never silently applies; it shows what it changed and why in plain words; one Intensity knob scales all its moves; before/after always loudness-matched; target picker shared with Kuri-Kalle; correlation meter and PLR.
 - **PaineKompura:** Style picker (Glue, Punch, Smooth, Squash) and Character picker (Clean, Opto, FET, Vari-Mu, VCA); target-GR band on the meter; ratio to ∞.
 - **Kaikuu:** echo timeline display; Duck in the simple view; kill-dry for sends; presets by use (Vocal throw, Slapback, Dub, Ambient wash); reverse/pitch features on an FX sub-page.
 - **Kaivo:** one Size control through room→hall→cathedral; Distance knob (pre-delay + early/late); decay-curve display; low/high cut on the return; kill-dry.
-- **Väpättäjä / Feisseri:** Style picker first (Jet, Tape, Studio 70s, Through-zero / Vintage, Modern, Endless); live comb or notch display; Rate in Hz and note values; Feisseri Colour knob sets stages + spread.
-- **Dissari:** characters named by sound (Warm Tube, Tape, Crunch, Fuzz, Broken Speaker, Fold) with short descriptions; Drive with auto-gain; Tone as a dark↔bright tilt; harmonics display.
-- **Bittikrässäri:** 2D pad (rate × bits); Wobble modulation knob; classic hardware presets (8-bit console, 12-bit sampler, telephone).
-- **Nakkimuki:** Fat + Grease stay the whole simple view; Source picker (Drums, Bass, Vocal, Synth, Mix bus) re-maps the macros; bass-safe mono sub; ceiling clipper; harmonic fill display. Budget real listening time on 10–20 tracks to tune the macro curves.
-- **Limitteri:** Target picker (Streaming −14, Apple −16, Club −8, CD −9 LUFS) with distance-to-target; Learn button; warning above ~6 dB GR; separate transient stage.
-- **Diiässäri:** one Amount knob with automatic frequency tracking by default; Auto-find; source picker (Female, Male, Dialogue, Cymbals); separate S and SH ranges.
+- **Väpättäjä / Piu-Pau:** Style picker first (Jet, Tape, Studio 70s, Through-zero / Vintage, Modern, Endless); live comb or notch display; Rate in Hz and note values; Piu-Pau Colour knob sets stages + spread.
+- **Räyhääjä:** characters named by sound (Warm Tube, Tape, Crunch, Fuzz, Broken Speaker, Fold) with short descriptions; Drive with auto-gain; Tone as a dark↔bright tilt; harmonics display.
+- **Murskaaja:** 2D pad (rate × bits); Wobble modulation knob; classic hardware presets (8-bit console, 12-bit sampler, telephone).
+- **Nakkimuki:** Fat, Grease and Lard stay the whole simple view; Source picker (Drums, Bass, Vocal, Synth, Mix bus, Kick, Snare, Hat, Cymbals) re-maps the macros; bass-safe mono sub; ceiling clipper; harmonic fill display. Budget real listening time on 10–20 tracks to tune the macro curves.
+- **Kuri-Kalle:** Target picker (Streaming −14, Apple −16, Club −8, CD −9 LUFS) with distance-to-target; Learn button; warning above ~6 dB GR; separate transient stage.
+- **Shhh!:** one Amount knob with automatic frequency tracking by default; Auto-find; source picker (Female, Male, Dialogue, Cymbals); separate S and SH ranges.
 
 
 For each effect: **Simple view** lists what appears by default. **Advanced** is revealed by a toggle. **Algorithm** gives the techniques to implement (aim higher if you find better published methods, and document them in `DECISIONS.md`).
@@ -157,7 +157,7 @@ For each effect: **Simple view** lists what appears by default. **Advanced** is 
 
 ### 4.3 Maisteri — mastering suite (Leijonat, flagship)
 - **Simple:** "Assistant" button, target preset (Streaming −14 LUFS, Club, CD/Loud, Podcast −16), Intensity, Width, Loudness, live LUFS and true-peak readouts.
-- **Advanced:** reorderable module chain: Maisteri EQ, dynamic EQ, multiband dynamics, exciter (multiband harmonic), imager (multiband stereo width with mono-safe low end), "Maximizer" (uses the Limitteri engine), tonal balance view against genre target curves; reference track A/B with loudness-matched playback; dither on output.
+- **Advanced:** reorderable module chain: Maisteri EQ, dynamic EQ, multiband dynamics, exciter (multiband harmonic), imager (multiband stereo width with mono-safe low end), "Maximizer" (uses the Kuri-Kalle engine), tonal balance view against genre target curves; reference track A/B with loudness-matched playback; dither on output.
 - **Assistant:** analyse ~10–20 s of playback (spectrum, crest factor, dynamics, stereo correlation, LUFS), compare to genre target curves and/or a reference track, then **suggest** settings for the whole chain. Everything it sets stays editable. The "AI" can be classic DSP analysis plus heuristics; if you add an ML model, it must run on-device, be small, and never block the audio thread.
 - **Algorithm:** BS.1770-5 loudness, 4× true-peak, linear-phase multiband where requested, transient-aware exciter.
 
@@ -181,43 +181,49 @@ For each effect: **Simple view** lists what appears by default. **Advanced** is 
 - **Advanced:** manual sweep, LFO shapes (sine, triangle, random, envelope follower), stereo phase offset, tempo sync, **through-zero flanging**, negative feedback, BBD clock-noise and filtering emulation, "vintage age" control, filter in feedback path.
 - **Algorithm:** high-quality modulated delay (minimum 2× oversampled), through-zero achieved with delayed dry path, BBD model as in Kaikuu.
 
-### 4.8 Feisseri — phaser (Pelicans)
+### 4.8 Piu-Pau — phaser (Pelicans)
 - **Simple:** Rate, Depth, Feedback, Stages, Mix.
 - **Advanced:** 2–24 stages, centre frequency, spread, LFO shapes, tempo sync, stereo offset, envelope follower modulation, **barber-pole** (endless) mode, vintage OTA/FET character, feedback polarity.
 - **Algorithm:** virtual-analog allpass stages as **ZDF/TPT** filters with non-linear (OTA tanh) modelling; barber-pole via frequency-shifted/crossfaded allpass banks.
 
-### 4.9 Dissari — distortion (JYP)
-- **Simple:** Drive, Tone, Character (Tube / Tape / Transistor / Fuzz / Rectify / Foldback), Mix, Output.
+### 4.9 Räyhääjä — distortion (JYP)
+- **Simple:** Drive, Tone, Character, Cabinet, Mix, Output. Characters: Warm Tube, Tape, Crunch, Fuzz, Rectify, Fold, plus vintage models named by sound, not brand: Green Overdrive, Rodent Distortion, Germanium Fuzz, Triangle Fuzz, Plexi Crunch, British Stack, US Clean Amp. Cabinets: Off, 1x12 Open Back, 2x12 Vintage, 4x12 British, 4x10 Bass, Radio Speaker.
 - **Advanced:** pre/post EQ, multi-stage drive, bias (asymmetry), dynamic response (drive follows input envelope), multiband distortion (up to 3 bands with different characters), cab/tone filter, noise gate, oversampling 1–16×.
 - **Algorithm:** **antiderivative anti-aliasing (ADAA, 1st/2nd order)** for static waveshapers; wave-digital-filter models for at least one circuit (e.g. a diode clipper or tube stage); oversampling with minimum-phase or linear-phase filters.
 
-### 4.10 Bittikrässäri — bitcrusher (KooKoo)
-- **Simple:** Bits, Rate (sample-rate reduction), Mix, Noise/Dither, Output.
+### 4.10 Murskaaja — bitcrusher (KooKoo)
+- **Simple:** Model (Free, Sampler, Console, Broken Digital), Bits, Rate (sample-rate reduction), Mix, Noise/Dither, Output. Sampler = 12-bit-era sampler with filtered, warm input; Console = 8-bit game console DAC with no anti-aliasing; Broken Digital = mu-law crush with Glitch-controlled freezes and dropouts.
 - **Advanced:** fractional bit depth, quantiser types (linear, μ-law, A-law, "console" non-linear), jitter, anti-alias on/off (clean vs gritty), reconstruction filter selector, bit/rate modulation by LFO or envelope, **spectral crushing** (STFT-based bin quantisation as an extra mode), DC/glitch mode, stereo detune.
 - **Algorithm:** band-limited sample-and-hold (polyBLEP-style edge correction when anti-alias is on), dithering options.
 
 ### 4.11 Nakkimuki — fattener (KalPa)
 Inspired by the idea of a one-knob "make it fatter" processor, but with original algorithms.
-- **Simple:** one giant **Fat** knob, a **Grease** knob, Output (auto-gain on by default), Mix.
+- **Simple:** one giant **Fat** knob, a **Grease** knob, a **Lard** knob for punch (transient lift up to +12 dB, a squashed parallel layer and extra low-end weight), Source (Drums, Bass, Vocal, Synth, Mix Bus, Kick, Snare, Hat, Cymbals), Output (auto-gain on by default, applied before the ceiling clip), Mix.
 - **Advanced:** what Fat and Grease control under the hood: multiband saturation (low/mid/high drive and character), parallel compression amount, low-end enhancer (sub harmonics, psychoacoustic bass), harmonic exciter, transient smoothing, soft clipper, stereo width of mids/highs; "Grill" mode for extra-aggressive grit.
 - **Algorithm:** macro curves tuned so the full knob range always sounds musical; loudness-compensated so louder never fakes "better"; ADAA saturation, oversampled.
 
-### 4.12 Limitteri — hard limiter for mastering (SaiPa)
+### 4.12 Kuri-Kalle — hard limiter for mastering (SaiPa)
 - **Simple:** Gain (input drive), Ceiling, Release, Style (Transparent / Punchy / Loud / Safe), live gain-reduction and LUFS.
 - **Advanced:** lookahead (0.1–10 ms), attack/release shaping, multi-stage limiting (fast + slow stages), transient emphasis, channel link, M/S link, **true-peak** ceiling with inter-sample peak detection, oversampling up to 8×, dither and noise-shaping on output, loudness targeting ("hit −9 LUFS"), "unity gain monitoring" to compare at equal loudness, histogram of GR.
 - **Algorithm:** lookahead brickwall with smooth gain computer (e.g. sliding-window minimum + windowed smoothing), guaranteed zero overs at the ceiling (verify in tests with true-peak meter), minimal distortion at low release times.
 
-### 4.13 Diiässäri — de-esser (Vaasan Sport)
+### 4.13 Shhh! — de-esser (Vaasan Sport)
 - **Simple:** Threshold (or "Amount"), Frequency (auto-find button), Mode (Split-band / Wideband), Listen.
 - **Advanced:** detection range (min/max frequency), Q, ratio, attack/release, lookahead, M/S, stereo link, absolute vs relative threshold, **frequency-tracking** de-essing (follows the sibilant peak), **spectral de-essing** mode (STFT, only affects sibilant bins), sibilance classifier detection (distinguish "s/sh/t" from cymbals and breaths), real-time spectral display with highlighted reduction.
 - **Algorithm:** relative detector (sibilant band energy vs full band), smooth gain application, latency-compensated lookahead.
+
+### 4.14 Monistaja — chorus (Jukurit)
+- **Simple:** Rate, Depth (detune in cents, independent of Rate), Voices, Width, Chorus Level, Style.
+- **Styles:** Modern, Ensemble, Dimension, Tape, then classic hardware models named by sound, not brand: Poly 60 I, Poly 60 II, Poly 60 I+II (fixed rates and sweeps like the original buttons, so Rate, Depth and Voices do nothing there), Poly 8 (lush ensemble in the spirit of a classic 8-voice poly synth), Blue Pedal (mono bucket-brigade pedal).
+- **Advanced:** delay time, feedback, tone (high cut), low cut, drift, warmth, tempo sync, Kill Dry for sends.
+- **Algorithm:** modulated fractional delay lines; bucket-brigade styles add the original's high-frequency roll-off and soft saturation.
 
 ---
 
 ## 5. UI and visual design
 
 - **Shell:** top bar with the ÄfÄX logo (original design), an **effect selector** (14 tiles in a puck-shaped carousel or dropdown, each tile in its team colours), preset browser, A/B, undo/redo, Simple/Advanced toggle, settings (oversampling, scale, theme-contrast).
-- **Per-effect skin:** each effect has its own colours, textures, typography accents and one signature visual element drawn from its theme (e.g. Leijonat's gold lion-crest frame for Maisteri, Ässät's playing-card frame for PaineKompura, SaiPa's goalie-wall for Limitteri). Original art only.
+- **Per-effect skin:** each effect has its own colours, textures, typography accents and one signature visual element drawn from its theme (e.g. Leijonat's gold lion-crest frame for Maisteri, Ässät's playing-card frame for PaineKompura, SaiPa's goalie-wall for Kuri-Kalle). Original art only.
 - **Shared rules:** consistent control positions across effects (input left, output right, mix bottom-right) so users never feel lost. Large readable values, double-click to type a value, Ctrl/Cmd-drag fine adjust, Alt/Option-click reset, mouse-wheel support, tooltips with plain-language explanations.
 - **Analysers:** smooth 60 fps spectrum, GR meters, LUFS/true-peak where relevant. All drawing off the audio thread.
 - **Accessibility:** colour-blind-safe meters (don't rely on colour alone), high-contrast mode, full keyboard navigation, screen-reader labels.
@@ -240,12 +246,12 @@ Inspired by the idea of a one-knob "make it fatter" processor, but with original
 
 ## 7. Build, packaging and release
 
-1. **CI:** GitHub Actions matrix — `windows-latest` (MSVC) and `macos-latest` (universal). Cache JUCE and build dirs. Run tests, render harness and pluginval. Upload artifacts.
+1. **CI:** GitHub Actions matrix — `windows-latest` (MSVC) and `macos-latest` (universal). Cache JUCE and build dirs. Run tests, render harness and pluginval. Upload artifacts. The repo is public so Actions minutes are free; build on GitHub, not on the owner's PC, unless a step specifically needs a local machine. Release zips are **separate per platform** (Windows zip, macOS zip): a push to main or a manual run refreshes a "dev" pre-release, a `v*` tag makes its own release.
 2. **macOS:** code-sign with Developer ID Application, build a `.pkg` installer (pkgbuild/productbuild) that installs VST3, AU, CLAP and Standalone to standard locations, **notarize and staple**. Secrets come from GitHub Actions secrets; never commit them.
 3. **Windows:** Inno Setup (or WiX) installer for VST3 (`C:\Program Files\Common Files\VST3`), CLAP and Standalone; sign with Authenticode (e.g. Azure Trusted Signing).
 4. **Versioning:** SemVer, single source of truth in CMake; changelog in `CHANGELOG.md`; tagged `vX.Y.Z` builds produce a GitHub Release with both installers and checksums.
 5. **Docs for users:** `docs/manual/` with one page per effect (what it does, simple controls, advanced controls, tips), an install guide for FL Studio on Windows and Mac, and factory preset descriptions.
-6. Add certificates, Apple Developer account and the JUCE licence decision to `## Needs human`. Until certificates exist, CI produces unsigned builds clearly labelled "unsigned".
+6. Add certificates and the Apple Developer account to `## Needs human` (the JUCE licence is decided: Starter, freeware). Until certificates exist, CI produces unsigned builds clearly labelled "unsigned".
 
 ---
 
@@ -254,9 +260,9 @@ Inspired by the idea of a one-knob "make it fatter" processor, but with original
 - **Phase 0 — Foundations:** repo, CMake + JUCE 8 + Catch2 + pluginval, CI green on both platforms with an empty pass-through plugin; architecture doc; parameter ID scheme; theme token system.
 - **Phase 1 — Shell:** effect selector, crossfaded switching, global params, sidechain bus, parameter groups + Quick macros, Output after Mix, gain-matched bypass, A/B/C/D, Delta, undo, metering, preset system with starting points, help strip, Focus mode, Low-latency mode, real-time/render oversampling, latency reporting. pluginval passes.
 - **Phase 2 — Core DSP library:** all shared blocks from §3.1 with tests and benchmarks.
-- **Phase 3 — Dynamics group:** PaineKompura and Limitteri first (they create the detector and limiter engines), then MultiKompro, Diiässäri.
-- **Phase 4 — Tone group:** Nakkimuki first (best candidate for an early public beta), then Iikuu, Dissari, Bittikrässäri.
-- **Phase 5 — Time/modulation group:** Kaikuu, Kaivo, Väpättäjä, Feisseri.
+- **Phase 3 — Dynamics group:** PaineKompura and Kuri-Kalle first (they create the detector and limiter engines), then MultiKompro, Shhh!.
+- **Phase 4 — Tone group:** Nakkimuki first (best candidate for an early public beta), then Iikuu, Räyhääjä, Murskaaja.
+- **Phase 5 — Time/modulation group:** Kaikuu, Kaivo, Väpättäjä, Piu-Pau.
 - **Phase 6 — Maisteri:** chain, assistant, reference matching, tonal balance; reuses earlier engines.
 - **Phase 7 — Design polish:** final per-team skins, signature elements, animations, accessibility, screenshot gallery.
 - **Phase 8 — Presets and manual:** at least 15 factory presets per effect (30 for Maisteri), user manual.
@@ -269,7 +275,7 @@ For each effect inside phases 3–6, follow the same loop: spec → DSP + unit t
 
 ### Deferred to v1.x (do not build for v1.0)
 
-ML-based Maisteri Assistant (use analysis + target curves), sibilance classifier in Diiässäri, wave-digital-filter circuits in Dissari, spectral crushing in Bittikrässäri, spectral dynamics mode in MultiKompro, codec preview in Maisteri. Spectrum match lives in Maisteri, not Iikuu.
+ML-based Maisteri Assistant (use analysis + target curves), sibilance classifier in Shhh!, wave-digital-filter circuits in Räyhääjä, spectral crushing in Murskaaja, spectral dynamics mode in MultiKompro, codec preview in Maisteri. Spectrum match lives in Maisteri, not Iikuu.
 
 ## 9. Definition of done for v1.0
 

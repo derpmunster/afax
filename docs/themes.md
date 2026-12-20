@@ -27,12 +27,12 @@ Screenshots of every theme: `docs/gallery/` (regenerate with `xvfb-run build/afa
 | Kaikuu | TPS | Black, white; old port city | Tape reels / archival film look | ☐ |
 | Kaivo | Lukko | Blue, white, red accent; seaside old town | Wood-panel texture, wave-shaped decay view | ☐ |
 | Väpättäjä | Jokerit (90s) | Retro 90s arena | CRT scanlines, jester-inspired pattern | ☐ |
-| Feisseri | Pelicans | Blues and white; lakeside | Swirling water ripple LFO display | ☐ |
-| Dissari | JYP | Red, black; industrial heat | Glowing filament drive meter | ☐ |
-| Bittikrässäri | KooKoo | Orange, black; playful | Pixel/8-bit scoreboard display | ☐ |
+| Piu-Pau | Pelicans | Blues and white; lakeside | Swirling water ripple LFO display | ☐ |
+| Räyhääjä | JYP | Red, black; industrial heat | Glowing filament drive meter | ☐ |
+| Murskaaja | KooKoo | Orange, black; playful | Pixel/8-bit scoreboard display | ☐ |
 | Nakkimuki | KalPa | Yellow, black; warm, greasy | Grill-smoke animation on the Fat knob | ☐ |
-| Limitteri | SaiPa | Yellow, black; brick wall | Goaltender "wall" ceiling line | ☐ |
-| Diiässäri | Vaasan Sport | Red, white; coastal, surgical | Clean spectral sibilance highlight | ☐ |
+| Kuri-Kalle | SaiPa | Yellow, black; brick wall | Goaltender "wall" ceiling line | ☐ |
+| Shhh! | Vaasan Sport | Red, white; coastal, surgical | Clean spectral sibilance highlight | ☐ |
 | Monistaja | Jukurit | Blue, yellow; lakeside summer night | Rows of singers, one per voice | ☐ |
 
 All text/background pairs must meet WCAG AAA contrast (enforced by `RegistryTests`).
