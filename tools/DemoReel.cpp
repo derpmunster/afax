@@ -617,12 +617,20 @@ public:
                         p->setValueNotifyingHost (moveValue (m, *p, u));
             }
 
+            // The "on" section replays the same two bars as the "off" section, so switching the
+            // effect on never coincides with a chord change (which sounded like the effect moving
+            // the pitch). The tweak section carries on from there. The jump back is crossfaded.
             const int start = f * frameSamples;
+            const int replay = toSamples (offEnd), xfade = toSamples (0.02);
+            auto sampleAt = [&music] (const std::vector<float>& ch, int src) {
+                return src >= 0 && src < music.size() ? ch[(size_t) src] : 0.0f;
+            };
             for (int i = 0; i < frameSamples; ++i)
             {
-                const int src = start + i;
-                buf.setSample (0, i, src < music.size() ? music.l[(size_t) src] : 0.0f);
-                buf.setSample (1, i, src < music.size() ? music.r[(size_t) src] : 0.0f);
+                const int n = start + i, src = n < replay ? n : n - replay;
+                const float jump = n < replay ? 1.0f : std::min (1.0f, (float) (n - replay) / (float) xfade);
+                buf.setSample (0, i, sampleAt (music.l, src) * jump + sampleAt (music.l, n) * (1.0f - jump));
+                buf.setSample (1, i, sampleAt (music.r, src) * jump + sampleAt (music.r, n) * (1.0f - jump));
             }
             processor.processBlock (buf, midi);
             const int fadeIn = toSamples (0.01), fadeOut = toSamples (0.12);
@@ -855,7 +863,7 @@ public:
 
         const auto reelTitle = juce::String::fromUTF8 ("\xc3\x84" "f" "\xc3\x84" "X demo reel");
         juce::String json = "{\n  \"title\": \"" + reelTitle + "\",\n  \"duration\": " + num (total)
-                            + ",\n  \"sections\": \"Each effect plays its music bypassed (off), then on, then with its knobs turned (tweak). Times are in seconds.\",\n  \"chapters\": [\n";
+                            + ",\n  \"sections\": \"Each effect plays the same two bars bypassed (off), then on, then carries on with its knobs turned (tweak). Times are in seconds.\",\n  \"chapters\": [\n";
         juce::String vtt = "WEBVTT\n\n", txt, meta = ";FFMETADATA1\ntitle=" + reelTitle + "\n";
         for (size_t i = 0; i < chapters.size(); ++i)
         {
