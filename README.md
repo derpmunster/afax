@@ -33,7 +33,7 @@ Screenshots of every effect are in [docs/gallery](docs/gallery). A demo reel (ev
 
 ## Downloads
 
-Ready-made builds are on the [Releases page](https://github.com/derpmunster/afax/releases): one zip for Windows (VST3, CLAP, Standalone and the native FL Studio plugin) and one for macOS (VST3, AU, CLAP and Standalone, Universal). They are not code-signed yet; the README-UNSIGNED.txt inside each zip says how to install.
+Ready-made builds are on the [Releases page](https://github.com/derpmunster/afax/releases): numbered releases (the newest is marked Latest) and a "dev" pre-release that follows main. Each has one zip for Windows (VST3, CLAP, Standalone and the native FL Studio plugin) and one for macOS (VST3, AU, CLAP and Standalone, Universal). They are not code-signed yet; the README-UNSIGNED.txt inside each zip says how to install.
 
 ## Building
 
