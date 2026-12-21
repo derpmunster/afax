@@ -205,6 +205,10 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v4 # only for the release notes
+        with:
+          sparse-checkout: docs/releases
+
       - uses: actions/download-artifact@v4
         with:
           pattern: AfAX-*-zip
@@ -219,8 +223,15 @@ jobs:
           ls -l zips
           notes="ÄfÄX is freeware: free to use for personal and commercial work (see LICENSE.txt in each zip). Unsigned development build of ${GITHUB_REF_NAME} at ${GITHUB_SHA::7}. Windows and Mac come as separate zips; each has a README-UNSIGNED.txt with install steps."
           if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
-            gh release create "$GITHUB_REF_NAME" zips/*.zip --repo "$GITHUB_REPOSITORY" \
-              --title "ÄfÄX $GITHUB_REF_NAME" --notes "$notes" --prerelease
+            # A numbered release is a full release, with its notes from docs/releases/<tag>.md when there is one.
+            notes_file="docs/releases/${GITHUB_REF_NAME}.md"
+            if [[ -f "$notes_file" ]]; then
+              gh release create "$GITHUB_REF_NAME" zips/*.zip --repo "$GITHUB_REPOSITORY" \
+                --title "ÄfÄX $GITHUB_REF_NAME" --notes-file "$notes_file" --latest
+            else
+              gh release create "$GITHUB_REF_NAME" zips/*.zip --repo "$GITHUB_REPOSITORY" \
+                --title "ÄfÄX $GITHUB_REF_NAME" --notes "$notes" --latest
+            fi
           else
             gh release delete dev --repo "$GITHUB_REPOSITORY" --yes --cleanup-tag || true
             gh release create dev zips/*.zip --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
