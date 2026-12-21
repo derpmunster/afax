@@ -15,7 +15,8 @@ public:
     Riiverbi() : EffectBase (EffectId::riiverbi) {}
 
     enum P { mode, size, decay, predelay, damping, level,
-             lowCut, highCut, early, diffusion, modDepth, width, bassMult, duck, freeze, killDry, numParams };
+             lowCut, highCut, early, diffusion, modDepth, width, bassMult, duck, freeze, killDry,
+             scSource, numParams }; // v0.5.0: scSource appended
 
     static constexpr int numLines = 8;
 
@@ -37,6 +38,8 @@ public:
         addFloat (g, "duck", "Duck", 0.0f, 100.0f, 0.0f, Unit::percent, false);
         addBool (g, "freeze", "Freeze", false, false);
         addBool (g, "killdry", "Kill Dry", false, false);
+        // v0.5.0 (appended): Duck listens to the sidechain (key) input when External.
+        addChoice (g, "scsource", "Duck Source", { "Internal", "External" }, 0, false);
     }
 
     void prepare (const juce::dsp::ProcessSpec& spec) override
@@ -121,6 +124,9 @@ public:
         highCutF.setup (false, sr, p (highCut), 2);
         duckEnv.setup (sr, 10.0f, 300.0f);
         const float duckAmt = p (duck) / 100.0f;
+        // External listens only to the key: with no key connected, nothing ducks.
+        const bool external = pi (scSource) == 1;
+        const int keyCh = external && c.sidechain != nullptr ? std::min (2, c.sidechain->getNumChannels()) : 0;
         const float wid = p (width) / 100.0f;
         const float lvl = p (level) / 100.0f;
         const float dryGain = pb (killDry) ? 0.0f : 1.0f;
@@ -192,7 +198,14 @@ public:
             wetL = highCutF.process (lowCutF.process (wetL, 0), 0);
             wetR = highCutF.process (lowCutF.process (wetR, 1), 1);
             const float mid = 0.5f * (wetL + wetR), side = 0.5f * (wetL - wetR) * wid;
-            const float dk = duckEnv.process (std::max (std::abs (inL), std::abs (inR)), 0);
+            float duckIn = external ? 0.0f : std::max (std::abs (inL), std::abs (inR));
+            if (keyCh > 0)
+            {
+                duckIn = std::abs (c.sidechain->getReadPointer (0)[i]);
+                if (keyCh > 1)
+                    duckIn = std::max (duckIn, std::abs (c.sidechain->getReadPointer (1)[i]));
+            }
+            const float dk = duckEnv.process (duckIn, 0);
             const float duckGain = 1.0f - duckAmt * juce::jlimit (0.0f, 1.0f, (dsp::gainToDb (dk) + 40.0f) / 34.0f);
             const float g = lvl * duckGain;
 
@@ -203,6 +216,7 @@ public:
         rtShown.store (rt60);
     }
 
+    bool usesSidechain() const override { return true; }
     double getTailSeconds() const override { return std::min (30.0, (double) rtShown.load() * 1.5 + 0.3); }
     juce::String getStatusText() const override
     {

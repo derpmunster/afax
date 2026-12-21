@@ -11,7 +11,8 @@ add_executable(afax_tests
     EffectDspTests.cpp
     WorkflowTests.cpp
     FlParamOrderTests.cpp
-    MaisteriTests.cpp)
+    MaisteriTests.cpp
+    V050Tests.cpp)
 target_link_libraries(afax_tests PRIVATE AFAX Catch2::Catch2WithMain)
 target_compile_definitions(afax_tests PRIVATE JUCE_MODAL_LOOPS_PERMITTED=1)
 

@@ -171,7 +171,8 @@ TEST_CASE ("The big preset lists are distinct and change the sound safely", "[wo
                 }
         }
         CHECK (std::isfinite (out));
-        CHECK (diff > in * 1.0e-4);                                      // it does something
+        if (! entry.name.contains ("(needs key input)")) // those wait for a key on the sidechain input
+            CHECK (diff > in * 1.0e-4);                                  // it does something
         if (effect == EffectId::masteri) // mastering is meant to be loud, but must stay under its ceiling
             CHECK (juce::Decibels::gainToDecibels (peak) <= plain (p, "masteri.ceiling") + 0.1f);
         else if (effect == EffectId::limitteri) // so is Kuri-Kalle, the mastering limiter

@@ -384,9 +384,11 @@ namespace shapers
 class AutoGain
 {
 public:
-    void prepare (double sampleRate, int blockSize) noexcept
+    /** `seconds` is how slowly the gain follows: 0.4 s for saturation, longer for
+        effects whose level moves on purpose (a rhythmic filter must keep its pulse). */
+    void prepare (double sampleRate, int blockSize, float seconds = 0.4f) noexcept
     {
-        coeff = std::exp (-(float) blockSize / (0.4f * (float) sampleRate));
+        coeff = std::exp (-(float) blockSize / (seconds * (float) sampleRate));
         inPow = outPow = 1.0e-6f;
         gain = 1.0f;
     }

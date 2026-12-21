@@ -18,6 +18,10 @@ struct FactoryPreset
 
 const std::vector<FactoryPreset>& getFactoryPresets();
 
+/** Every factory preset is named "<Category>: <name>", with the category from this
+    list. Frozen in v0.5.0: add categories only when nothing here fits. */
+const juce::StringArray& presetCategories();
+
 /** Lists, loads and saves presets for one effect at a time.
 
     Loading a preset resets every parameter of its effect to the default, applies the

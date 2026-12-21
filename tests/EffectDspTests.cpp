@@ -726,6 +726,8 @@ namespace
         AfaxProcessor p;
         configure (p);
         selectAndSettle (p, EffectId::suodatin);
+    setParam (p, "suodatin.autogain", 0.0f); // this test measures the filter itself
+        setParam (p, "suodatin.autogain", 0.0f); // these tests measure the filter itself
         setParam (p, "suodatin.drive", 0.0f);
         for (const auto& [name, value] : settings)
             setParam (p, juce::String ("suodatin.") + name, value);
@@ -942,6 +944,8 @@ TEST_CASE ("Suodatin never rings on by itself at full resonance", "[dsp][suodati
         AfaxProcessor p;
         configure (p);
         selectAndSettle (p, EffectId::suodatin);
+    setParam (p, "suodatin.autogain", 0.0f); // this test measures the filter itself
+        setParam (p, "suodatin.autogain", 0.0f); // these tests measure the filter itself
         setParam (p, "suodatin.type", type);
         setParam (p, "suodatin.resonance", 100.0f);
         setParam (p, "suodatin.drive", 100.0f);
@@ -971,6 +975,7 @@ TEST_CASE ("Suodatin response curve follows the filter", "[dsp][suodatin]")
     AfaxProcessor p;
     configure (p);
     selectAndSettle (p, EffectId::suodatin);
+    setParam (p, "suodatin.autogain", 0.0f); // this test measures the filter itself
     auto& effect = p.getEffectHost().get ((int) EffectId::suodatin);
     REQUIRE (effect.hasResponseCurve());
 

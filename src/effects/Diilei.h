@@ -19,7 +19,8 @@ public:
     Diilei() : EffectBase (EffectId::diilei) {}
 
     enum P { sync, note, feedback, level, tone, duck, mode,
-             timeMs, pingPong, lowCut, modulation, drive, spread, width, freeze, killDry, repitch, numParams };
+             timeMs, pingPong, lowCut, modulation, drive, spread, width, freeze, killDry, repitch,
+             scSource, numParams }; // v0.5.0: scSource appended
 
     void addParameters (juce::AudioProcessorParameterGroup& g) override
     {
@@ -40,6 +41,8 @@ public:
         addBool (g, "freeze", "Freeze", false, false);
         addBool (g, "killdry", "Kill Dry", false, false);
         addBool (g, "repitch", "Repitch", false, false); // glide to a new time like tape, bending the pitch
+        // v0.5.0 (appended): Duck listens to the sidechain (key) input when External.
+        addChoice (g, "scsource", "Duck Source", { "Internal", "External" }, 0, false);
     }
 
     void prepare (const juce::dsp::ProcessSpec& spec) override
@@ -82,6 +85,9 @@ public:
         hp.setup (true, sr, p (lowCut), 2);
         duckEnv.setup (sr, 5.0f, 250.0f);
         const float duckAmt = p (duck) / 100.0f;
+        // External listens only to the key: with no key connected, nothing ducks.
+        const bool external = pi (scSource) == 1;
+        const int keyCh = external && c.sidechain != nullptr ? std::min (2, c.sidechain->getNumChannels()) : 0;
         const float lvl = p (level) / 100.0f;
         const float drv = 1.0f + 3.0f * p (drive) / 100.0f * (m == 0 ? 0.3f : 1.0f);
         const float modAmt = p (modulation) / 100.0f * (m == 0 ? 0.2f : 1.0f);
@@ -113,7 +119,14 @@ public:
 
             const float inL = b.getReadPointer (0)[i];
             const float inR = nch > 1 ? b.getReadPointer (1)[i] : inL;
-            const float d = duckEnv.process (std::max (std::abs (inL), std::abs (inR)), 0);
+            float duckIn = external ? 0.0f : std::max (std::abs (inL), std::abs (inR));
+            if (keyCh > 0)
+            {
+                duckIn = std::abs (c.sidechain->getReadPointer (0)[i]);
+                if (keyCh > 1)
+                    duckIn = std::max (duckIn, std::abs (c.sidechain->getReadPointer (1)[i]));
+            }
+            const float d = duckEnv.process (duckIn, 0);
             const float duckGain = 1.0f - duckAmt * juce::jlimit (0.0f, 1.0f, (dsp::gainToDb (d) + 40.0f) / 34.0f);
 
             // Wow (slow) and flutter (fast) for tape/BBD; tiny drift for digital.
@@ -168,6 +181,7 @@ public:
         delayMs.store (ms);
     }
 
+    bool usesSidechain() const override { return true; }
     double getTailSeconds() const override { return 10.0; }
     juce::String getStatusText() const override { return juce::String (juce::roundToInt (delayMs.load())) + " ms"; }
 

@@ -13,7 +13,8 @@ class Diiassari final : public EffectBase
 public:
     Diiassari() : EffectBase (EffectId::diiassari) {}
 
-    enum P { threshold, frequency, range, mode, listen, tracking, detection, attack, releaseTime, numParams };
+    enum P { threshold, frequency, range, mode, listen, tracking, detection, attack, releaseTime,
+             scSource, numParams }; // v0.5.0: scSource appended
 
     void addParameters (juce::AudioProcessorParameterGroup& g) override
     {
@@ -26,6 +27,9 @@ public:
         addChoice (g, "detection", "Detection", { "Relative", "Absolute" }, 0, false);
         addFloat (g, "attack", "Attack", 0.1f, 10.0f, 0.5f, Unit::ms, false);
         addFloat (g, "release", "Release", 5.0f, 300.0f, 50.0f, Unit::ms, false, 50.0f);
+        // v0.5.0 (appended): the detector listens to the sidechain (key) input when External,
+        // for example a dry vocal keying the de-essing of its reverb or doubles.
+        addChoice (g, "scsource", "Sidechain", { "Internal", "External" }, 0, false);
     }
 
     void prepare (const juce::dsp::ProcessSpec& spec) override
@@ -72,15 +76,27 @@ public:
         const bool relative = pi (detection) == 0;
         const bool wide = pi (mode) == 1;
         const bool listenOn = pb (listen);
+        // External listens only to the key: with no key connected, nothing is de-essed.
+        const bool external = pi (scSource) == 1;
+        const int keyCh = external && c.sidechain != nullptr ? std::min (2, c.sidechain->getNumChannels()) : 0;
         float blockGr = 0.0f;
 
         for (int i = 0; i < n; ++i)
         {
-            // Detector on the mono sum.
+            // Detector on the mono sum (of the key input when External).
             float mono = 0.0f;
-            for (int ch = 0; ch < nch; ++ch)
-                mono += b.getReadPointer (ch)[i];
-            mono /= (float) nch;
+            if (keyCh > 0)
+            {
+                for (int ch = 0; ch < keyCh; ++ch)
+                    mono += c.sidechain->getReadPointer (ch)[i];
+                mono /= (float) keyCh;
+            }
+            else if (! external)
+            {
+                for (int ch = 0; ch < nch; ++ch)
+                    mono += b.getReadPointer (ch)[i];
+                mono /= (float) nch;
+            }
 
             const float band = detBand.process (mono, 0);
             const float be = bandEnv.process (std::abs (band), 0);
@@ -129,6 +145,7 @@ public:
         freqNow.store (f);
     }
 
+    bool usesSidechain() const override { return true; }
     bool hasGainReductionMeter() const override { return true; }
     float getGainReductionDb() const override { return grNow.load(); }
     juce::String getStatusText() const override
