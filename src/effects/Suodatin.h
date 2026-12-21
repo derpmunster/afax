@@ -29,6 +29,7 @@ public:
         envAttack, envRelease, envSens, scSource,
         lfoShape, lfoSync, lfoNote, lfoStereo,
         seqAmount, seqSteps, seqNote, seqGlide, step1, step2, step3, step4, step5, step6, step7, step8,
+        autoGain, // v0.5.0, appended
         numParams
     };
 
@@ -90,6 +91,11 @@ public:
         const float pattern[8] { 100.0f, 20.0f, 60.0f, 0.0f, 80.0f, 35.0f, 50.0f, 10.0f };
         for (int s = 0; s < 8; ++s)
             addFloat (g, "step" + juce::String (s + 1), "Step " + juce::String (s + 1), 0.0f, 100.0f, pattern[s], Unit::percent, false);
+
+        // v0.5.0 (appended). Projects saved before 0.5.0 load with Auto Gain off (see legacyDefaults).
+        setGroup ({});
+        addBool (g, "autogain", "Auto Gain", true, false);
+        orderUiGroups ({ juce::String() }); // shown with the main controls
     }
 
     void prepare (const juce::dsp::ProcessSpec& spec) override
@@ -100,6 +106,7 @@ public:
             for (auto& c : *bank)
                 c.comb.assign ((size_t) combSize, 0.0f);
         envelope.setup (sr, p (envAttack), p (envRelease));
+        ag.prepare (sr, (int) spec.maximumBlockSize, 3.0f);
         {
             const juce::SpinLock::ScopedLockType sl (analyserLock);
             if (analyser.empty())
@@ -135,6 +142,9 @@ public:
         seqValue = -1.0f;
         smoothedCutoff = -1.0f;
         liveModOct.store (0.0f);
+        lastGain = 1.0f;
+        dcIn = { 0.0f, 0.0f };
+        dcOut = { 0.0f, 0.0f };
         controlCountdown = 0;
     }
 
@@ -143,6 +153,7 @@ public:
         auto& b = c.main;
         const int n = b.getNumSamples();
         const int nch = std::min (2, b.getNumChannels());
+        const float inRms = dsp::blockRms (b, n);
         float* L = b.getWritePointer (0);
         float* R = nch > 1 ? b.getWritePointer (1) : nullptr;
 
@@ -242,6 +253,37 @@ public:
         }
         if (feed)
             analyserPos.store (wp, std::memory_order_release);
+
+        // DC blocker (v0.5.0): the ladder left a tiny offset (about -88 dBFS) that never
+        // decayed, so hosts could never let the plugin sleep after the music stopped.
+        const float dcR = 1.0f - 2.0f * dsp::pi * 5.0f / (float) sr;
+        for (int ch = 0; ch < nch; ++ch)
+        {
+            auto* d = b.getWritePointer (ch);
+            float x1 = dcIn[(size_t) ch], y1 = dcOut[(size_t) ch];
+            for (int i = 0; i < n; ++i)
+            {
+                const float y = d[i] - x1 + dcR * y1;
+                x1 = d[i];
+                y1 = std::abs (y) < 1.0e-20f ? 0.0f : y;
+                d[i] = y1;
+            }
+            dcIn[(size_t) ch] = x1;
+            dcOut[(size_t) ch] = y1;
+        }
+
+        // Auto Gain (v0.5.0): slow (3 s), so band-pass and formant settings come back up
+        // to the input's level while LFO, envelope and sequencer pulses keep their shape.
+        const float gStart = lastGain;
+        const float gEnd = pb (autoGain) ? ag.update (inRms, dsp::blockRms (b, n)) : 1.0f;
+        lastGain = gEnd;
+        if (std::abs (gStart - 1.0f) > 1.0e-6f || std::abs (gEnd - 1.0f) > 1.0e-6f)
+            for (int ch = 0; ch < nch; ++ch)
+            {
+                auto* d = b.getWritePointer (ch);
+                for (int i = 0; i < n; ++i)
+                    d[i] *= gStart + (gEnd - gStart) * (float) (i + 1) / (float) n;
+            }
     }
 
     juce::String getStatusText() const override
@@ -736,6 +778,9 @@ private:
     std::array<Coef, 2> coefA, coefB;
     dsp::EnvelopeFollower envelope;
     dsp::Noise rng;
+    dsp::AutoGain ag;
+    float lastGain = 1.0f;
+    std::array<float, 2> dcIn {}, dcOut {};
     double lfoPhase = 0.0;
     std::array<std::pair<float, float>, 2> lfoRandom {}; // (current, previous)
     std::array<float, 2> lfoSmoothed {};

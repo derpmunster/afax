@@ -15,7 +15,8 @@ class Loyly final : public EffectBase
 public:
     Loyly() : EffectBase (EffectId::loyly) {}
 
-    enum P { warmth, grain, character, tone, wobble, autoGain, bias, body, age, crackle, grainTone, flutter, drift, numParams };
+    enum P { warmth, grain, character, tone, wobble, autoGain, bias, body, age, crackle, grainTone, flutter, drift,
+             quality, numParams }; // v0.5.0: quality appended
     enum Character { tube, tape, console, transformer, vinyl, numCharacters };
 
     static const juce::StringArray& characterNames()
@@ -41,6 +42,10 @@ public:
         addFloat (g, "graintone", "Grain Tone", 1000.0f, 16000.0f, 6000.0f, Unit::Hz, false, 5000.0f);
         addFloat (g, "flutter", "Flutter", 0.0f, 100.0f, 35.0f, Unit::percent, false);
         addFloat (g, "drift", "Stereo Drift", 0.0f, 100.0f, 30.0f, Unit::percent, false);
+        // v0.5.0 (appended): High runs the analog stage at twice the sample rate.
+        setGroup ("Colour");
+        addChoice (g, "quality", "Quality", { "Eco", "High (2x)" }, 0, false);
+        orderUiGroups ({ juce::String(), "Colour", "Grain and wobble" });
     }
 
     void prepare (const juce::dsp::ProcessSpec& spec) override
@@ -51,19 +56,31 @@ public:
         latency.store (juce::roundToInt (baseDelay));
         ag.prepare (sr, (int) spec.maximumBlockSize);
         envelope.setup (sr, 5.0f, 200.0f);
+        oversampler = std::make_unique<juce::dsp::Oversampling<float>> (
+            2, 1, juce::dsp::Oversampling<float>::filterHalfBandPolyphaseIIR, true, true);
+        oversampler->initProcessing (spec.maximumBlockSize);
+        input.setSize (2, (int) spec.maximumBlockSize);
         reset();
     }
 
-    void release() override { line.release(); }
+    void release() override
+    {
+        line.release();
+        oversampler.reset();
+        input.setSize (0, 0);
+    }
 
     void reset() override
     {
         line.clear();
-        sat.reset(); soft.reset();
-        for (auto* f : { &preEmph, &deEmph, &bump, &lowShelf, &highShelf })
+        for (auto& a : analog)
+            a.reset();
+        if (oversampler != nullptr)
+            oversampler->reset();
+        for (auto* f : { &bump, &lowShelf, &highShelf })
             f->reset();
         ageLp.reset(); noiseLp.reset(); noiseHp.reset(); crackleHp.reset();
-        splitLp.reset(); dcBlock.reset();
+        dcBlock.reset();
         envelope.reset();
         wow[0].reset (0.0f); wow[1].reset (0.25f);
         flut[0].reset (0.0f); flut[1].reset (0.4f);
@@ -101,10 +118,7 @@ public:
         const float bodyAmt = p (body) / 100.0f;
         const float tilt = p (tone) / 100.0f;
 
-        splitLp.setCutoff (sr, 220.0f);
         dcBlock.setCutoff (sr, 12.0f);
-        preEmph.setup (dsp::Svf::Type::highShelf, sr, 3000.0f, 0.7f, v.emphasisDb * W);
-        deEmph.setup (dsp::Svf::Type::highShelf, sr, 3000.0f, 0.7f, -v.emphasisDb * W);
         bump.setup (dsp::Svf::Type::bell, sr, v.bumpHz, 0.9f, v.bumpDb * bodyAmt * 2.0f);
         lowShelf.setup (dsp::Svf::Type::lowShelf, sr, 250.0f, 0.7f, -4.0f * tilt);
         highShelf.setup (dsp::Svf::Type::highShelf, sr, 2500.0f, 0.7f, 4.0f * tilt);
@@ -125,11 +139,55 @@ public:
         const float wowDepth = wob * (1.0f - 0.5f * flutShare) * 0.9f * baseDelay;
         const float flutDepth = wob * flutShare * 0.08f * baseDelay;
 
+        // Pass 1, the analog stage: lows can be driven harder (transformer), highs
+        // emphasised before and restored after (tape), with a bias for even harmonics.
+        // It runs at the plugin rate (Eco) or twice that (High) so harmonics don't fold back.
+        for (int ch = 0; ch < nch; ++ch)
+            input.copyFrom (ch, 0, b, ch, 0, n); // the grain follows the dry input
+        auto runAnalog = [&] (Analog& a, float* const* data, int num, double rate)
+        {
+            a.splitLp.setCutoff (rate, 220.0f);
+            a.preEmph.setup (dsp::Svf::Type::highShelf, rate, 3000.0f, 0.7f, v.emphasisDb * W);
+            a.deEmph.setup (dsp::Svf::Type::highShelf, rate, 3000.0f, 0.7f, -v.emphasisDb * W);
+            for (int ch = 0; ch < nch; ++ch)
+            {
+                auto* x = data[ch];
+                for (int i = 0; i < num; ++i)
+                {
+                    float s = x[i];
+                    const float lo = a.splitLp.lowPass (s, ch);
+                    s = a.preEmph.process (s + lo * lowExtra, ch);
+                    const float y = model == console ? a.soft.process (s * drive * 0.5f, ch) * 2.0f
+                                                     : a.sat.process (s * drive + biasAmt, ch) - std::tanh (biasAmt);
+                    x[i] = a.deEmph.process (y * norm, ch);
+                }
+            }
+        };
+        const bool useHigh = pi (quality) == 1 && oversampler != nullptr;
+        if (useHigh != lastHigh)
+        {
+            analog[useHigh ? 0 : 1].reset();
+            lastHigh = useHigh;
+        }
+        if (useHigh)
+        {
+            juce::dsp::AudioBlock<float> block (b.getArrayOfWritePointers(), (size_t) nch, (size_t) n);
+            auto up = oversampler->processSamplesUp (block);
+            float* ptrs[2] { up.getChannelPointer (0), up.getChannelPointer (nch > 1 ? 1 : 0) };
+            runAnalog (analog[1], ptrs, (int) up.getNumSamples(), sr * 2.0);
+            oversampler->processSamplesDown (block);
+        }
+        else
+        {
+            runAnalog (analog[0], b.getArrayOfWritePointers(), n, sr);
+        }
+
+        // Pass 2: tone, grain and wobble at the plugin rate.
         for (int i = 0; i < n; ++i)
         {
-            float d = std::abs (b.getReadPointer (0)[i]);
+            float d = std::abs (input.getSample (0, i));
             if (nch > 1)
-                d = std::max (d, std::abs (b.getReadPointer (1)[i]));
+                d = std::max (d, std::abs (input.getSample (1, i)));
             const float env = envelope.process (d, 0);
             const float noiseGain = noiseAmt * std::pow (env, 0.6f);
 
@@ -147,16 +205,7 @@ public:
             for (int ch = 0; ch < nch; ++ch)
             {
                 auto* x = b.getWritePointer (ch);
-                float s = x[i];
-
-                // Analog stage: lows can be driven harder (transformer), highs emphasised
-                // before and restored after (tape), with a bias for even harmonics.
-                const float lo = splitLp.lowPass (s, ch);
-                s = preEmph.process (s + lo * lowExtra, ch);
-                float y = model == console ? soft.process (s * drive * 0.5f, ch) * 2.0f
-                                           : sat.process (s * drive + biasAmt, ch) - std::tanh (biasAmt);
-                y = deEmph.process (y * norm, ch);
-                y = y / (1.0f + 0.5f * lowExtra);
+                float y = x[i] / (1.0f + 0.5f * lowExtra);
                 y = dcBlock.highPass (y, ch);
                 y = bump.process (y, ch);
                 y = ageLp.process (y, ch);
@@ -202,8 +251,12 @@ public:
         return text;
     }
 
-    int getLatencySamples() const override { return latency.load(); }
-    double getTailSeconds() const override { return 1.0; }
+    int getLatencySamples() const override
+    {
+        const int os = pi (quality) == 1 && oversampler != nullptr ? (int) std::round (oversampler->getLatencyInSamples()) : 0;
+        return latency.load() + os;
+    }
+    double getTailSeconds() const override { return 1.5; } // grain fades out over about 1.3 s
 
 private:
     static constexpr double baseDelayMs = 1.5;
@@ -211,11 +264,25 @@ private:
     float baseDelay = 72.0f;
     std::atomic<int> latency { 0 };
 
-    dsp::Adaa<dsp::shapers::Tanh> sat;
-    dsp::Adaa<dsp::shapers::Cubic> soft;
-    dsp::Svf preEmph, deEmph, bump, lowShelf, highShelf;
+    /** The analog stage, one per rate: Eco and High (2x). */
+    struct Analog
+    {
+        dsp::Adaa<dsp::shapers::Tanh> sat;
+        dsp::Adaa<dsp::shapers::Cubic> soft;
+        dsp::Svf preEmph, deEmph;
+        dsp::OnePole splitLp;
+        void reset()
+        {
+            sat.reset(); soft.reset(); preEmph.reset(); deEmph.reset(); splitLp.reset();
+        }
+    };
+    std::array<Analog, 2> analog;
+    std::unique_ptr<juce::dsp::Oversampling<float>> oversampler;
+    juce::AudioBuffer<float> input;
+    bool lastHigh = false;
+    dsp::Svf bump, lowShelf, highShelf;
     dsp::CutFilter ageLp;
-    dsp::OnePole noiseLp, noiseHp, crackleHp, splitLp, dcBlock;
+    dsp::OnePole noiseLp, noiseHp, crackleHp, dcBlock;
     dsp::EnvelopeFollower envelope;
     dsp::Noise rng;
     dsp::Lfo wow[2], flut[2], wander[2];

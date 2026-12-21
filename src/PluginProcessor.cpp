@@ -335,7 +335,19 @@ void AfaxProcessor::setStateInformation (const void* data, int sizeInBytes)
         auto tree = juce::ValueTree::fromXml (*xml);
         if (tree.hasType (state.state.getType()))
         {
-            // Future: migrate from older stateVersion values here.
+            // Parameters added after a project was saved take their default, except
+            // these, which keep the old sound: projects from before v0.5.0 had no Auto
+            // Gain on MultiKompro or Suodatin, so it stays off for them.
+            struct LegacyDefault { const char* id; float value; };
+            static constexpr LegacyDefault legacyDefaults[] { { "moltibandi.autogain", 0.0f }, { "suodatin.autogain", 0.0f } };
+            for (const auto& ld : legacyDefaults)
+                if (! tree.getChildWithProperty ("id", ld.id).isValid())
+                {
+                    juce::ValueTree param ("PARAM");
+                    param.setProperty ("id", ld.id, nullptr);
+                    param.setProperty ("value", ld.value, nullptr);
+                    tree.appendChild (param, nullptr);
+                }
             auto extras = tree.getChildWithName (extrasType);
             if (extras.isValid())
                 tree.removeChild (extras, nullptr);
