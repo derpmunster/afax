@@ -12,6 +12,7 @@
 #include <juce_gui_basics/juce_gui_basics.h>
 #include <cstdio>
 #include <functional>
+#include <tuple>
 
 namespace
 {
@@ -175,7 +176,7 @@ Stereo makeKeys()
     return s;
 }
 
-// Sustained, slightly detuned saw chords.
+// Sustained saw chords, the left and right voices slightly detuned.
 Stereo makePad()
 {
     Stereo s (songLength);
@@ -196,7 +197,9 @@ Stereo makePad()
             for (int d = 0; d < 2; ++d)
             {
                 auto& ph = phases[(size_t) (v * 2 + d)];
-                ph = std::fmod (ph + f * (d == 0 ? 0.996 : 1.004) / sr, 1.0);
+                // ±2.6 cents (it was ±7): wide enough for a stereo pad, narrow enough that an
+                // effect folding left and right together doesn't sound out of tune.
+                ph = std::fmod (ph + f * (d == 0 ? 0.9985 : 1.0015) / sr, 1.0);
                 const float saw = (float) (2.0 * ph - 1.0);
                 (d == 0 ? l : r) += saw;
             }
@@ -212,13 +215,15 @@ Stereo makePluck()
 {
     Stereo s (songLength);
     dsp::Svf lp;
-    // (step in 8ths, semitones above the chord's first note)
-    const std::pair<int, int> motif[] = { { 0, 12 }, { 3, 7 }, { 6, 15 } };
+    // (step in 8ths, chord tone, octave shift). Every note is a tone of the bar's chord: a fixed
+    // interval (a minor third on top) clashed with the C and G major chords and made the
+    // echoes and chorus sound out of tune.
+    const std::tuple<int, int, int> motif[] = { { 0, 0, 12 }, { 3, 2, 0 }, { 6, 1, 12 } };
     for (int barIndex = 0; barIndex < songBars; ++barIndex)
     {
-        for (auto [step, semis] : motif)
+        for (auto [step, tone, octave] : motif)
         {
-            const double f = midiToHz (chordNotes[chordAt (barIndex)][0] + semis);
+            const double f = midiToHz (chordNotes[chordAt (barIndex)][tone] + octave);
             const int start = toSamples (barIndex * bar + step * beat / 2.0);
             double phase = 0.0;
             lp.reset();
