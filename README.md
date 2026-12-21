@@ -28,7 +28,7 @@ Formats: **VST3** (Windows, macOS), a **native FL Studio plugin** (Windows), plu
 
 All 15 effects have working DSP (first versions), a Simple and an Advanced view, and over 800 factory presets sorted by genre and instrument, plus user presets, A/B line changes, Level Match and undo/redo. See [PLAN.md](PLAN.md), [PROGRESS.md](PROGRESS.md) and [KNOWN_ISSUES.md](KNOWN_ISSUES.md).
 
-Screenshots of every effect are in [docs/gallery](docs/gallery).
+Screenshots of every effect are in [docs/gallery](docs/gallery). A demo reel (every effect off, on, then with its knobs turned, about 3.5 minutes) is rendered by `tools/DemoReel.cpp`: build the `afax_demo_reel` target and run `xvfb-run -a build/afax_demo_reel <folder>` on Linux (needs ffmpeg). The music is synthesized by the tool, so it needs no samples.
 
 ## Downloads
 
