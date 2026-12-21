@@ -190,20 +190,39 @@ Advanced: **Low/Mid** crossover (40–1000 Hz, 200), **Mid/High** (1–12 kHz, 3
 ---
 
 #### #03 Maisteri (Mastering Suite) · key `masteri`
-A mastering chain in one: tone shelves → glue compressor → warmth → width with mono bass → loudness gain → true-peak limiter, plus an **Assistant** that listens and sets things for you. Shows LUFS on the scoreboard. **Best on:** the master bus, finished stems.
+A full mastering chain in a fixed order: clean-up (DC and sub filter) → 4-band EQ (Natural or Linear phase) → 2 dynamic EQ bands → glue compressor (single or 3-band) → warmth → imager with mono bass → maximizer (true-peak limiter) → dither. On top of that: loudness meters, a tonal-balance view against genre targets, a **reference track** slot, a level-matched **Compare**, and an **Assistant** that listens and *proposes* changes you can review. **Best on:** the master bus, finished stems.
 
 | Control | ID | Range (default) | Low → Mid → High |
 |---|---|---|---|
 | Loudness | `masteri.loudness` | 0–24 dB (3) | 0: no push → 4–6: streaming-loud → 12+: crushed, club-only |
-| Intensity | `masteri.intensity` | 0–100 % (60) | Scales Tone, Glue and Warmth (and Width up to as-set) together. 0: just Bass/Air, Loudness and the limiter → 80: settings apply as set → 100: 25 % stronger |
+| Intensity | `masteri.intensity` | 0–100 % (60) | Scales Tone, Glue and Warmth (and Width up to as-set) together, and how strong the Assistant's proposals are. 0: just EQ, Loudness and the limiter → 80: settings apply as set → 100: 25 % stronger |
 | Tone | `masteri.tone` | −100 to +100 % (0) | −: warmer (more low, less top) → 0 → +: brighter (less low, more air) |
 | Glue | `masteri.glue` | 0–100 % (30) | 0: off → 30: gentle glue → 100: obvious bus compression |
 | Width | `masteri.width` | 0–200 % (100) | 0: mono → 100: as is → 200: very wide (bass stays mono below Mono Bass) |
-| Target | `masteri.target` | Off / Streaming −14 / Apple Music −16 / Podcast −16 / CD −9 / Club −8 (Streaming −14) | Loudness the Assistant aims for |
-| Assistant | `masteri.assistant` | Off/On (Off) | Turn on, play the loudest part ~8 s. It sets Bass, Air, Glue, Width and Loudness, then turns itself off. "NEED MORE AUDIO" = play longer. |
+| Target | `masteri.target` | Off / Streaming −14 / Apple Music −16 / Podcast −16 / CD −9 / Club −8 / YouTube −14 / Amazon Music −14 / Deezer −15 / Broadcast EBU R128 −23 / Broadcast ATSC A/85 −24 (Streaming −14) | Loudness and true-peak ceiling the Assistant aims for |
+| Assistant | `masteri.assistant` | Off/On (Off) | Turn on and play the song (the loudest part is enough). When it has heard enough it turns itself off and the strip shows **Review N suggestions**. Nothing changes until you apply them. |
+| Genre | `masteri.genre` | Pop / Hip-Hop / EDM / Rock / Acoustic / Orchestral / Podcast (Pop) | Tonal-balance target drawn as a gold band on the curve, and used by the Assistant |
+| Compare | `masteri.compare` | Off/On (Off) | Plays the unprocessed input at the *same loudness* as the master, so you hear the change, not the volume |
+| Reference | `masteri.reference` | Off/On (Off) | Plays the loaded reference track, level-matched to your master |
 
-Advanced: **Bass** and **Air** (±6 dB, 0), **Warmth** (0–100 %, 15), **Mono Bass** (20–300 Hz, 120), **Ceiling** (−3 to 0 dB, −1), **Release** (10–500 ms, 60).
-**Don't:** master into Maisteri and then Kuri-Kalle with both pushing loudness. Pick one.
+**The strip under the curve**
+- **Load reference / x**: load a WAV, AIFF, FLAC, MP3 or OGG (the first 4 minutes are used). Its loudness and tonal balance are measured once; its curve is drawn dashed on the display. The file path is saved with the project.
+- **Meter line**: momentary, short-term and integrated LUFS, true-peak max, loudness range (LRA) and stereo correlation. Click it to reset. A playback note says how platforms will treat your level (e.g. "Spotify will turn this down 3.2 dB"); it turns orange if the ceiling is too high for lossy streaming.
+- **Review N suggestions**: a list with a tick box per suggestion and the reason in plain words ("Band 2 −1.5 dB at 300 Hz: this area sticks out compared with most Pop masters."). **Apply selected** makes it one undo step. If Loudness is applied, Maisteri then fine-trims Loudness to the target over the next few seconds of playback.
+
+**Advanced** (in this order on the panel):
+- **Tone:** Bass and Air (±6 dB, 0), Sub Filter (Off/20/25/30 Hz), **EQ Phase** Natural or Linear. Linear phase adds about 21 ms latency (1023 samples at 48 kHz) and keeps the phase of the mix intact.
+- **Band 1–4:** low shelf 80 Hz, bells 300 Hz and 2.5 kHz, high shelf 12 kHz. Freq, Gain (±12 dB), Q (0.3–2) and Channels (Stereo/Mid/Side).
+- **Dynamic EQ 1/2:** On, Freq (100 Hz–12 kHz; 300 Hz and 3.5 kHz), Threshold (0–12 dB above the band's own average, 4), Range (0–6 dB cut, 3). **Listen** solos a band so you hear what it catches. Use it for mud that comes and goes, or harsh peaks on loud notes.
+- **Glue:** Ratio (Auto/1.5/2/3/4:1), Attack (0.1–100 ms, 15), Release (20–1000 ms, 150), Auto Release (on), Sidechain HP (20–300 Hz; 20 = off) so kick and bass don't pump the mix, Glue Mix (parallel, 100 %).
+- **Multiband glue:** Multiband (off), Low Split (150 Hz), High Split (4 kHz). Three bands glued separately.
+- **Warmth:** Warmth (0–100 %, 15), Warmth Band (Full/Low/High), Quality (Eco / High 2x oversampled).
+- **Imager:** Mono Bass (20–300 Hz, 120), Low/Mid/High Width (low band can only narrow).
+- **Maximizer:** Ceiling (−3 to 0 dB, −1), Release (10–500 ms, 60), Style (Transparent/Punchy/Loud/Safe), Lookahead (0.5–5 ms, 1.5).
+- **Output:** Dither (Off/16-bit/24-bit), Dither Shape (Flat/Shaped). Only dither when you export at that bit depth.
+
+27 extra presets cover genres (e.g. Pop: Iskelmä, Hip-Hop, EDM, Rock, Acoustic, Orchestral, Podcast) and a **Start Here: <target>** preset for every Target.
+**Don't:** master into Maisteri and then Kuri-Kalle with both pushing loudness. Pick one. Maisteri leaves deliberate clipping to Kuri-Kalle.
 
 ---
 
@@ -349,7 +368,7 @@ Lookahead true-peak limiter with loudness targets and Learn Gain. **Best on:** t
 | Ceiling | `limitteri.ceiling` | −12 to 0 dB (−1) | max output peak. −1 dB is safe for streaming |
 | Release | `limitteri.release` | 1 ms–1 s (80 ms) | 1 ms: loud but distorts lows → 80 → 500+: smooth, more pumping |
 | Style | `limitteri.style` | Transparent / Punchy / Loud / Safe (Transparent) | Punchy: faster release, ≥1 ms lookahead · Loud: soft-clips the top 2 dB first · Safe: slower, 0.3 dB lower ceiling, ≥3 ms lookahead |
-| Target | `limitteri.target` | Off / Streaming −14 / Apple Music −16 / Podcast −16 / CD −9 / Club −8 (Streaming −14) | Loudness for Learn Gain |
+| Target | `limitteri.target` | Off / Streaming −14 / Apple Music −16 / Podcast −16 / CD −9 / Club −8 / YouTube −14 / Amazon Music −14 / Deezer −15 / Broadcast EBU R128 −23 / Broadcast ATSC A/85 −24 (Streaming −14) | Loudness for Learn Gain |
 | Learn Gain | `limitteri.learn` | Off/On (Off) | Play ~6 s of music; it sets Gain to hit the Target, then switches off |
 
 Advanced: **Lookahead** (0.5–10 ms, 2; = latency), **True Peak** (On), **Dither** (Off / 16-bit / 24-bit).
@@ -537,8 +556,8 @@ Only these add latency, and ÄfÄX reports it to your DAW so it compensates auto
 
 | Effect | Latency (from the code) |
 |---|---|
-| Kuri-Kalle | Lookahead (default 2 ms ≈ 96 samples at 48 kHz). Punchy ≥ 1 ms, Safe ≥ 3 ms |
-| Maisteri | 1.5 ms limiter lookahead (72 samples at 48 kHz) |
+| Kuri-Kalle | Lookahead (default 2 ms ≈ 96 samples at 48 kHz), plus 24 samples when True Peak is on. Punchy ≥ 1 ms, Safe ≥ 3 ms |
+| Maisteri | Lookahead (default 1.5 ms = 72 samples at 48 kHz) + 24 samples true-peak detection. Linear EQ Phase adds about 21 ms (1023 samples at 48 kHz); Quality High (2x) adds a few samples more. The host compensates automatically. |
 | Löyly | 1.5 ms (72 samples at 48 kHz), always |
 | PaineKompura | Lookahead knob, 0–10 ms (default 0 = no latency) |
 | Väpättäjä | Only in Through-Zero style: equal to Manual (default 2.5 ms) |
@@ -551,7 +570,7 @@ If you play live through ÄfÄX, avoid those settings on the record-armed track.
 The DSP is identical in every host. Two real differences: FL shows effect names without umlauts, and the FL native plugin and the VST3 are separate plugins (a project keeps the one it was made with). Tempo-synced controls (Kaikuu Note, Sync on Väpättäjä/Piu-Pau/Monistaja/Suodatin) follow the host tempo. If a host reports none, ÄfÄX uses 120 BPM.
 
 **Mono or stereo? What happens to the stereo image?**
-Both work: mono in = mono out, stereo in = stereo out. On mono, Width, Stereo Phase and Stereo Drift have nothing to widen, and Suodatin's Stereo and Mid/Side routings fall back to Single. Widening controls: Maisteri Width (keeps bass mono below Mono Bass), Kaikuu Width/Ping-Pong/L/R Offset, Kaivo Width, Monistaja Width, Löyly Stereo Drift, Iikuu per-band Mid/Side/Left/Right. Nakkimuki's Mono Bass (on by default) keeps its low end centred.
+Both work: mono in = mono out, stereo in = stereo out. On mono, Width, Stereo Phase and Stereo Drift have nothing to widen, and Suodatin's Stereo and Mid/Side routings fall back to Single. Widening controls: Maisteri Width and Low/Mid/High Width (keeps bass mono below Mono Bass), Kaikuu Width/Ping-Pong/L/R Offset, Kaivo Width, Monistaja Width, Löyly Stereo Drift, Iikuu per-band Mid/Side/Left/Right. Nakkimuki's Mono Bass (on by default) keeps its low end centred.
 
 **How heavy is it on CPU?**
 Only the selected effect runs, and unused effects free their memory. From the code, the heavier ones are Kaivo (8-line reverb network), Räyhääjä at **Best (4×)** quality, Suodatin in Serial/Parallel routings with non-linear types (runs at 2× internally), and Monistaja with 8 voices. To reduce: Räyhääjä Quality → Good (2×), fewer Monistaja Voices, Suodatin Routing → Single, and put reverb on one send instead of on every track. These are estimates from the code's structure, not benchmarks.
