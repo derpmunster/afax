@@ -6,6 +6,11 @@ on:
     tags: ["v*"]
   pull_request:
   workflow_dispatch:
+    inputs:
+      release:
+        description: "Numbered release to publish from this commit, e.g. v0.3.0 (it must match the version in CMakeLists.txt). Leave empty to refresh the dev pre-release."
+        required: false
+        default: ""
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -205,7 +210,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4 # only for the release notes
+      - uses: actions/checkout@v4 # only for the release notes and the version in CMakeLists.txt
         with:
           sparse-checkout: docs/releases
 
@@ -219,19 +224,34 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
+          RELEASE_INPUT: ${{ github.event.inputs.release }}
         run: |
           ls -l zips
           notes="ÄfÄX is freeware: free to use for personal and commercial work (see LICENSE.txt in each zip). Unsigned development build of ${GITHUB_REF_NAME} at ${GITHUB_SHA::7}. Windows and Mac come as separate zips; each has a README-UNSIGNED.txt with install steps."
+
+          # A numbered release comes from a v* tag, or from "Run workflow" with a version typed in.
+          tag=""
           if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
-            # A numbered release is a full release, with its notes from docs/releases/<tag>.md when there is one.
-            notes_file="docs/releases/${GITHUB_REF_NAME}.md"
-            if [[ -f "$notes_file" ]]; then
-              gh release create "$GITHUB_REF_NAME" zips/*.zip --repo "$GITHUB_REPOSITORY" \
-                --title "ÄfÄX $GITHUB_REF_NAME" --notes-file "$notes_file" --latest
-            else
-              gh release create "$GITHUB_REF_NAME" zips/*.zip --repo "$GITHUB_REPOSITORY" \
-                --title "ÄfÄX $GITHUB_REF_NAME" --notes "$notes" --latest
+            tag="$GITHUB_REF_NAME"
+          elif [[ -n "$RELEASE_INPUT" ]]; then
+            tag="$RELEASE_INPUT"
+          fi
+
+          if [[ -n "$tag" ]]; then
+            if [[ ! "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+              echo "::error::Release must look like v1.2.3, got '$tag'"; exit 1
             fi
+            version=$(sed -n 's/^project(AFAX VERSION \([0-9.]*\).*/\1/p' CMakeLists.txt)
+            if [[ "v$version" != "$tag" ]]; then
+              echo "::error::Release $tag does not match the version in CMakeLists.txt ($version)"; exit 1
+            fi
+            # A numbered release is a full release marked Latest, with notes from docs/releases/<tag>.md when there is one.
+            notes_args=(--notes "$notes")
+            if [[ -f "docs/releases/$tag.md" ]]; then
+              notes_args=(--notes-file "docs/releases/$tag.md")
+            fi
+            gh release create "$tag" zips/*.zip --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+              --title "ÄfÄX $tag" "${notes_args[@]}" --latest
           else
             gh release delete dev --repo "$GITHUB_REPOSITORY" --yes --cleanup-tag || true
             gh release create dev zips/*.zip --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
