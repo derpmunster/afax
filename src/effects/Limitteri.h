@@ -14,16 +14,47 @@ public:
 
     enum P { gain, ceiling, releaseTime, style, target, learn, lookaheadMs, truePeak, dither, numParams };
 
-    static const juce::StringArray& targetNames()
+    /** Loudness targets shared with Maisteri. Items are only ever appended. */
+    struct TargetInfo
     {
-        static const juce::StringArray t { "Off", "Streaming -14", "Apple Music -16", "Podcast -16", "CD -9", "Club -8" };
+        const char* name;
+        float lufs;        // integrated loudness to aim for (0 = no target)
+        float maxTruePeak; // recommended ceiling in dBTP
+        const char* playback; // who normalises playback to this level ("" = nobody)
+    };
+    static const std::vector<TargetInfo>& targets()
+    {
+        static const std::vector<TargetInfo> t {
+            { "Off", 0.0f, -1.0f, "" },
+            { "Streaming -14", -14.0f, -1.0f, "Spotify" },
+            { "Apple Music -16", -16.0f, -1.0f, "Apple Music" },
+            { "Podcast -16", -16.0f, -1.0f, "Podcast apps" },
+            { "CD -9", -9.0f, -0.3f, "" },
+            { "Club -8", -8.0f, -0.3f, "" },
+            { "YouTube -14", -14.0f, -1.0f, "YouTube" },
+            { "Amazon Music -14", -14.0f, -2.0f, "Amazon Music" },
+            { "Deezer -15", -15.0f, -1.0f, "Deezer" },
+            { "Broadcast EBU R128 -23", -23.0f, -1.0f, "" },
+            { "Broadcast ATSC A/85 -24", -24.0f, -2.0f, "" },
+        };
         return t;
     }
-    static float targetLufs (int index)
+    static const TargetInfo& targetInfo (int index)
     {
-        static const float v[] { 0.0f, -14.0f, -16.0f, -16.0f, -9.0f, -8.0f };
-        return v[juce::jlimit (0, 5, index)];
+        return targets()[(size_t) juce::jlimit (0, (int) targets().size() - 1, index)];
     }
+    static const juce::StringArray& targetNames()
+    {
+        static const juce::StringArray t = []
+        {
+            juce::StringArray names;
+            for (const auto& x : targets())
+                names.add (x.name);
+            return names;
+        }();
+        return t;
+    }
+    static float targetLufs (int index) { return targetInfo (index).lufs; }
 
     void addParameters (juce::AudioProcessorParameterGroup& g) override
     {
@@ -135,6 +166,9 @@ public:
     }
 
     int getLatencySamples() const override { return latency.load(); }
+    /** A loud master limited above -1 dBTP: lossy streaming codecs may distort it. */
+    bool codecRisk() const { return integrated.load() > -11.0f && p (ceiling) > -1.0f && juce::String (targetInfo (pi (target)).playback).isNotEmpty(); }
+    bool isWarning() const override { return codecRisk(); }
     bool hasGainReductionMeter() const override { return true; }
     float getGainReductionDb() const override { return grNow.load(); }
 
@@ -149,6 +183,8 @@ public:
             const float diff = integrated.load() - targetLufs (t);
             s << "  " << (diff >= 0 ? "+" : "") << juce::String (diff, 1) << " vs " << juce::String (targetLufs (t), 0);
         }
+        if (codecRisk())
+            s << "  CEILING -1 FOR STREAMING";
         return s;
     }
 

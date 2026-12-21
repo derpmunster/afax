@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.25)
 
 # Single source of truth for the version.
-project(AFAX VERSION 0.3.1 LANGUAGES C CXX)
+project(AFAX VERSION 0.4.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -58,11 +58,13 @@ target_sources(AFAX PRIVATE
     src/ui/GarageArt.cpp
     src/ui/Icons.cpp
     src/ui/ParamPanel.cpp
-    src/ui/ResponseCurve.cpp)
+    src/ui/ResponseCurve.cpp
+    src/ui/MaisteriStrip.cpp)
 target_include_directories(AFAX PUBLIC src)
 target_compile_definitions(AFAX PUBLIC
     JUCE_WEB_BROWSER=0
     JUCE_USE_CURL=0
+    JUCE_USE_MP3AUDIOFORMAT=1
     JUCE_VST3_CAN_REPLACE_VST2=0
     JUCE_DISPLAY_SPLASH_SCREEN=0
     AFAX_VERSION_STRING="${PROJECT_VERSION}")

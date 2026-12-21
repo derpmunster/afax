@@ -89,7 +89,7 @@ bool ResponseCurve::bandHasGain (int band) const
         const int type = juce::roundToInt (t->convertFrom0to1 (t->getValue()));
         return type <= 2; // bell, low shelf, high shelf
     }
-    return false;
+    return bandParam (band, "gain") != nullptr; // fixed-type bands (Maisteri) always have gain
 }
 
 juce::Point<float> ResponseCurve::nodePosition (int band) const
@@ -132,6 +132,50 @@ void ResponseCurve::paint (juce::Graphics& g)
     g.setFont (juce::FontOptions (10.0f));
     for (auto [f, s] : { std::pair { 100.0f, "100" }, { 1000.0f, "1k" }, { 10000.0f, "10k" } })
         g.drawText (s, juce::Rectangle<float> (freqToX (f) + 3.0f, bounds.getBottom() - 14.0f, 30.0f, 12.0f), juce::Justification::left);
+
+    // Tonal balance (Maisteri): the genre's target range, the reference and the master.
+    TonalBalance tb;
+    if (effect.getTonalBalance (tb))
+    {
+        auto bandPath = [&] (const std::array<float, TonalBalance::numBands>& v)
+        {
+            juce::Path pth;
+            for (int k = 0; k < TonalBalance::numBands; ++k)
+            {
+                const juce::Point<float> pt { freqToX (TonalBalance::bandFrequency (k)), dbToY (v[(size_t) k]) };
+                if (k == 0) pth.startNewSubPath (pt); else pth.lineTo (pt);
+            }
+            return pth;
+        };
+        if (tb.haveTarget)
+        {
+            juce::Path band = bandPath (tb.targetHigh);
+            for (int k = TonalBalance::numBands - 1; k >= 0; --k)
+                band.lineTo (freqToX (TonalBalance::bandFrequency (k)), dbToY (tb.targetLow[(size_t) k]));
+            band.closeSubPath();
+            g.setColour (juce::Colour (0xffe0b84a).withAlpha (0.22f));
+            g.fillPath (band);
+        }
+        if (tb.haveReference)
+        {
+            juce::Path dashed;
+            const float dashes[] { 5.0f, 4.0f };
+            juce::PathStrokeType (1.3f).createDashedStroke (dashed, bandPath (tb.reference), dashes, 2);
+            g.setColour (text.withAlpha (0.55f));
+            g.fillPath (dashed);
+        }
+        if (tb.haveMaster)
+        {
+            g.setColour (juce::Colour (0xffe0b84a).withAlpha (0.9f));
+            g.strokePath (bandPath (tb.master), juce::PathStrokeType (1.6f));
+        }
+        g.setColour (text.withAlpha (0.55f));
+        g.setFont (juce::FontOptions (11.0f));
+        juce::String legend = "Tonal balance: gold line = your master, band = typical " + tb.targetName;
+        if (tb.haveReference)
+            legend << ", dashed = reference";
+        g.drawText (legend, bounds.reduced (8.0f, 4.0f).removeFromTop (14.0f), juce::Justification::left);
+    }
 
     // Live spectrum, drawn in neutral white so it never reads as the EQ curve.
     if (haveSpectrum)

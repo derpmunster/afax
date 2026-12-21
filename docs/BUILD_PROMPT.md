@@ -158,10 +158,12 @@ For each effect: **Simple view** lists what appears by default. **Advanced** is 
 - **Algorithm:** phase-coherent band split that sums flat when bypassed (verify with a null test); RMS/peak blend detection; program-dependent release; optional spectral (STFT-based) dynamics mode as a "next-gen" mode.
 
 ### 4.3 Maisteri — mastering suite (Leijonat, flagship)
-- **Simple:** "Assistant" button, target preset (Streaming −14 LUFS, Club, CD/Loud, Podcast −16), Intensity, Width, Loudness, live LUFS and true-peak readouts.
-- **Advanced:** reorderable module chain: Maisteri EQ, dynamic EQ, multiband dynamics, exciter (multiband harmonic), imager (multiband stereo width with mono-safe low end), "Maximizer" (uses the Kuri-Kalle engine), tonal balance view against genre target curves; reference track A/B with loudness-matched playback; dither on output.
-- **Assistant:** analyse ~10–20 s of playback (spectrum, crest factor, dynamics, stereo correlation, LUFS), compare to genre target curves and/or a reference track, then **suggest** settings for the whole chain. Everything it sets stays editable. The "AI" can be classic DSP analysis plus heuristics; if you add an ML model, it must run on-device, be small, and never block the audio thread.
-- **Algorithm:** BS.1770-5 loudness, 4× true-peak, linear-phase multiband where requested, transient-aware exciter.
+Built to `docs/prompts/MAISTERI.md` in v0.4.0 (owner's choices: fixed module order, reference track, low-latency linear-phase EQ, no clipper — loud-genre clipping stays in Kuri-Kalle).
+- **Simple:** Loudness, Intensity, Tone, Glue, Width, Target; Assistant, Genre, Compare, Reference; the EQ display with tonal balance; the meter strip (I/S/M LUFS, LRA, true peak, PLR, correlation, "Spotify will turn this down …", codec warning).
+- **Chain (fixed order):** clean-up (DC, sub filter) → EQ (Bass/Air/Tone + 4 bands, Stereo/Mid/Side per band, Natural or Linear phase ≈ 21 ms) → dynamic EQ (2 bands, relative threshold, Listen) → glue (ratio, attack, release/auto, sidechain HP, mix, 3-band Linkwitz-Riley mode) → warmth (Full/Low/High, Eco or 2× oversampled) → imager (low/mid/high width, 24 dB/oct mono bass, low band ≤ 100 %) → loudness + maximizer (Kuri-Kalle engine, styles, lookahead, 8× true peak) → dither (16/24-bit, flat/shaped).
+- **Monitoring:** Compare (input at the master's loudness), Reference (a loaded file at the master's loudness, path saved with the session, ≤ 4 min kept in memory).
+- **Assistant:** listens until playback stops (10–45 s), measures 1/3-octave balance against the genre target, harshness/mud jumps, crest factor, low-end stereo and LUFS, then **proposes** a list with plain-words reasons; Apply is one undo step; afterwards it trims Loudness onto the target (two passes max). Never applies anything by itself.
+- **Compatibility:** v0.1 parameters keep IDs, ranges and defaults; new modules default to off, so old sessions measure within 0.5 dB of v0.3 (tested).
 
 ### 4.4 PaineKompura — single-band compressor (Ässät, FL Pressure-style)
 - **Simple:** big gain-reduction display with drag-to-set threshold line, Threshold, Ratio, Attack, Release, Gain, Mix.
