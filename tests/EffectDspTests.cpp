@@ -1018,3 +1018,158 @@ TEST_CASE ("Suodatin Resonance and Drive never make a volume jump", "[dsp][suoda
                 CHECK (juce::Decibels::gainToDecibels ((float) std::sqrt (out / in)) < 3.0f);
             }
 }
+
+namespace
+{
+    // A sine computed in double precision, so its phase stays exact over many seconds
+    // (the float sine() above drifts by several cents after a few seconds).
+    void pureSine (juce::AudioBuffer<float>& b, int offset, double freq, float amp)
+    {
+        for (int i = 0; i < b.getNumSamples(); ++i)
+        {
+            const double cycles = freq * (double) (offset + i) / sr;
+            const float v = amp * (float) std::sin (2.0 * juce::MathConstants<double>::pi * (cycles - std::floor (cycles)));
+            for (int ch = 0; ch < b.getNumChannels(); ++ch)
+                b.setSample (ch, i, v);
+        }
+    }
+
+    // Band-passes x around 440 Hz and returns the pitch of every 20 ms window, in cents from 440 Hz,
+    // from the mean period between interpolated upward zero crossings. The first 100 ms are skipped.
+    std::vector<double> pitchTrackCents (const std::vector<float>& x)
+    {
+        juce::IIRFilter bp1, bp2;
+        bp1.setCoefficients (juce::IIRCoefficients::makeBandPass (sr, 440.0, 2.0));
+        bp2.setCoefficients (juce::IIRCoefficients::makeBandPass (sr, 440.0, 2.0));
+        std::vector<float> y (x);
+        bp1.processSamples (y.data(), (int) y.size());
+        bp2.processSamples (y.data(), (int) y.size());
+
+        std::vector<double> crossings;
+        for (size_t i = 1; i < y.size(); ++i)
+            if (y[i - 1] < 0.0f && y[i] >= 0.0f)
+                crossings.push_back ((double) i - 1.0 + y[i - 1] / (y[i - 1] - y[i]));
+
+        std::vector<double> cents;
+        const double window = 0.02 * sr;
+        size_t first = 0;
+        while (first < crossings.size() && crossings[first] < 0.1 * sr) // skip the band-pass settling
+            ++first;
+        for (size_t i = 1; i < crossings.size(); ++i)
+            if (crossings[i] - crossings[first] >= window)
+            {
+                const double period = (crossings[i] - crossings[first]) / (double) (i - first);
+                cents.push_back (1200.0 * std::log2 ((sr / period) / 440.0));
+                first = i;
+            }
+        return cents;
+    }
+
+    double maxAbs (const std::vector<double>& v)
+    {
+        double m = 0.0;
+        for (auto c : v)
+            m = std::max (m, std::abs (c));
+        return m;
+    }
+} // namespace
+
+TEST_CASE ("Effects at default settings keep the pitch of a steady tone", "[dsp][pitch]")
+{
+    // Chorus, flanger and phaser move the pitch on purpose; everything else must leave it alone.
+    JuceInit j;
+    for (const auto& info : getAllEffects())
+    {
+        if (info.id == EffectId::chorus || info.id == EffectId::flainsari || info.id == EffectId::feisseri)
+            continue;
+        INFO ("effect " << key (info.id));
+        AfaxProcessor p;
+        configure (p);
+        selectAndSettle (p, info.id);
+
+        juce::AudioBuffer<float> buf (2, block);
+        juce::MidiBuffer midi;
+        std::vector<float> out;
+        const int blocks = (int) (4.0 * sr / block);
+        for (int k = 0; k < blocks; ++k)
+        {
+            pureSine (buf, k * block, 440.0, 0.25f);
+            p.processBlock (buf, midi);
+            if (k >= blocks / 2) // the last 2 s, after echoes and reverb have built up
+                for (int i = 0; i < block; ++i)
+                    out.push_back (buf.getSample (0, i));
+        }
+        const auto cents = pitchTrackCents (out);
+        REQUIRE (cents.size() > 50);
+        CHECK (maxAbs (cents) < 1.5);
+    }
+}
+
+TEST_CASE ("Kaikuu crossfades time changes instead of bending the pitch, unless Repitch is on", "[dsp][pitch][diilei]")
+{
+    // Plays a steady tone through the echo alone while the time knob sweeps from 300 to 600 ms,
+    // and returns the pitch track of the echo during and after the sweep.
+    auto sweep = [] (bool repitch)
+    {
+        JuceInit j;
+        AfaxProcessor p;
+        configure (p);
+        selectAndSettle (p, EffectId::diilei);
+        setParam (p, "diilei.sync", 0.0f);
+        setParam (p, "diilei.mode", 0.0f); // Digital
+        setParam (p, "diilei.feedback", 0.0f);
+        setParam (p, "diilei.killdry", 1.0f);
+        setParam (p, "diilei.repitch", repitch ? 1.0f : 0.0f);
+        setParam (p, "diilei.time", 300.0f);
+
+        juce::AudioBuffer<float> buf (2, block);
+        juce::MidiBuffer midi;
+        std::vector<float> during, after;
+        const int settle = (int) (1.5 * sr / block), move = (int) (1.0 * sr / block), rest = (int) (3.0 * sr / block);
+        int k = 0;
+        for (; k < settle; ++k)
+        {
+            pureSine (buf, k * block, 440.0, 0.25f);
+            p.processBlock (buf, midi);
+        }
+        for (int s = 0; s < move; ++s, ++k)
+        {
+            setParam (p, "diilei.time", 300.0f + 300.0f * (float) (s + 1) / (float) move);
+            pureSine (buf, k * block, 440.0, 0.25f);
+            p.processBlock (buf, midi);
+            for (int i = 0; i < block; ++i)
+                during.push_back (buf.getSample (0, i));
+        }
+        for (int s = 0; s < rest; ++s, ++k)
+        {
+            pureSine (buf, k * block, 440.0, 0.25f);
+            p.processBlock (buf, midi);
+            if (s >= rest / 2)
+                for (int i = 0; i < block; ++i)
+                    after.push_back (buf.getSample (0, i));
+        }
+        return std::make_pair (pitchTrackCents (during), pitchTrackCents (after));
+    };
+    auto mean = [] (const std::vector<double>& v)
+    {
+        double s = 0.0;
+        for (auto c : v)
+            s += c;
+        return v.empty() ? 0.0 : s / (double) v.size();
+    };
+
+    SECTION ("Default: the echo keeps its pitch while the time moves")
+    {
+        // A tape-style delay bends a 300 to 600 ms sweep down by about 600 cents. The crossfades leave
+        // only small phase steps between the old and new echo (a few cents on average).
+        const auto [during, after] = sweep (false);
+        CHECK (std::abs (mean (during)) < 40.0);
+        CHECK (maxAbs (after) < 1.0);
+    }
+    SECTION ("Repitch: the echo glides down like a tape delay, then comes back")
+    {
+        const auto [during, after] = sweep (true);
+        CHECK (mean (during) < -300.0);
+        CHECK (maxAbs (after) < 1.0);
+    }
+}

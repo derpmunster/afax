@@ -171,7 +171,7 @@ For each effect: **Simple view** lists what appears by default. **Advanced** is 
 ### 4.5 Kaikuu — delay (TPS)
 - **Simple:** Time (sync or ms), Feedback, Tone, Mix, Mode (Digital / Tape / BBD / Ping-Pong).
 - **Advanced:** independent L/R times, dotted/triplet, swing; feedback filters (HP/LP with resonance); **tape model** (wow/flutter, saturation, head bump, age); **BBD model** (clock-noise, companding, anti-alias filtering); diffusion (smears echoes towards reverb); ducking (sidechain on dry input); freeze; reverse; pitch-shifted feedback; modulation; stereo width; tap-tempo.
-- **Algorithm:** fractional delay with Thiran/Lagrange interpolation; smooth time changes (tape-style pitch glide or crossfade); stable non-linear feedback loop.
+- **Algorithm:** fractional delay with Thiran/Lagrange interpolation; time changes crossfade over 50 ms by default so echoes keep their pitch, with a Repitch switch for the tape-style glide; modulation (wow/flutter) is off by default; stable non-linear feedback loop.
 
 ### 4.6 Kaivo — reverb (Lukko)
 - **Simple:** Space (room → hall → cathedral), Decay, Pre-delay, Tone, Mix.
