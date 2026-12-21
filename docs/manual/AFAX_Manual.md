@@ -71,7 +71,7 @@ Input ───┤                                                  ▼
 | 5. Blend | `out = dry + mix × (wet − dry)`. Delta outputs only the difference. Bypass ramps the wet path to zero. | `processChunk()` |
 | 6. Output Gain | Sets the final level of the whole blend. | `processChunk()` |
 
-Stereo handling: ÄfÄX runs in mono or stereo (input layout = output layout). Most effects process left and right with linked settings, and many have their own stereo controls (Width, Stereo Phase, Stereo Link, per-band Mid/Side/Left/Right routing). An optional stereo **Sidechain** input feeds PaineKompura and Suodatin.
+Stereo handling: ÄfÄX runs in mono or stereo (input layout = output layout). Most effects process left and right with linked settings, and many have their own stereo controls (Width, Stereo Phase, Stereo Link, per-band Mid/Side/Left/Right routing). An optional stereo **Sidechain** input feeds PaineKompura, Suodatin, MultiKompro and Shhh!, and the Duck of Kaikuu and Kaivo. With Sidechain (or Duck Source) set to External and no key routed, those effects don't react at all, so nothing moves by surprise.
 
 ### Why would a producer want this?
 
@@ -183,8 +183,9 @@ Three bands on phase-coherent Linkwitz-Riley crossovers, compressing down **and*
 | High Amount | `moltibandi.highamount` | 0–100 % (30) | 0 → smoother top → 100: flat, lifeless cymbals |
 | Speed | `moltibandi.speed` | 0–100 % (50) | 0: slow (30 ms attack, 400 ms release), smooth → 100: fast (1 ms / 40 ms), grabby and aggressive |
 | Upward | `moltibandi.upward` | 0–100 % (0) | 0: normal → 50: quiet details come up → 100: everything dense, breaths and room loud |
+| Auto Gain | `moltibandi.autogain` | Off/On (On) | On: more compression ≠ quieter. Projects saved before v0.5.0 load with it Off, so they sound the same |
 
-Advanced: **Low/Mid** crossover (40–1000 Hz, 200), **Mid/High** (1–12 kHz, 3 kHz), and per band **Threshold** (−60 to 0 dB, −24) and **Gain** (−12 to +12 dB, 0). Amount maps to ratio 1:1–8:1.
+Advanced: **Low/Mid** crossover (40–1000 Hz, 200), **Mid/High** (1–12 kHz, 3 kHz), and per band **Threshold** (−60 to 0 dB, −24) and **Gain** (−12 to +12 dB, 0). Amount maps to ratio 1:1–8:1. **Sidechain** (Internal/External): External lets a key signal (e.g. the kick) drive all three bands.
 **Don't:** raise Upward on a noisy recording. It lifts the noise too.
 
 ---
@@ -256,7 +257,7 @@ Stereo delay with tempo sync, ping-pong, ducking and Digital / Tape / BBD charac
 | Duck | `diilei.duck` | 0–100 % (0) | 0: echoes always loud → 60: echoes hide while you sing, bloom in gaps |
 | Mode | `diilei.mode` | Digital / Tape / BBD (Tape) | Digital: clean · Tape: warm, saturated · BBD: dark (tone capped at 4.5 kHz), with a little noise |
 
-Advanced: **Time** (1–2000 ms, 375), **Ping-Pong**, **Low Cut** (20–2000 Hz, 120), **Modulation** (0–100 %, 0), **Saturation** (0–100 %, 20), **L/R Offset** (0–50 %, 0), **Width** (0–100 %, 100), **Freeze**, **Kill Dry**, **Repitch**.
+Advanced: **Time** (1–2000 ms, 375), **Ping-Pong**, **Low Cut** (20–2000 Hz, 120), **Modulation** (0–100 %, 0), **Saturation** (0–100 %, 20), **L/R Offset** (0–50 %, 0), **Width** (0–100 %, 100), **Freeze**, **Kill Dry**, **Repitch**, **Duck Source** (Internal/External: External ducks the echoes under the sidechain key, e.g. the lead vocal, while the delay sits on another track).
 **Don't:** leave Kill Dry off on a send. Use the "Send: … Echo Only" preset.
 
 ---
@@ -273,7 +274,7 @@ Algorithmic reverb: early reflections, diffusion and an 8-line modulated feedbac
 | Tone | `riiverbi.damping` | 1–20 kHz (7 kHz) | 1 kHz: dark, wool → 7 kHz → 20 kHz: shiny, can get splashy |
 | Reverb Level | `riiverbi.level` | 0–100 % (30) | Reverb volume on top of the dry signal |
 
-Advanced: **Low Cut** (20–1000 Hz, 100), **High Cut** (2–20 kHz, 16 kHz), **Early/Late** (0–100 %, 40), **Diffusion** (0–100 %, 75), **Modulation** (0–100 %, 30), **Width** (0–150 %, 100), **Bass Decay** (0.5–2×, 1.1×), **Duck** (0–100 %, 0), **Freeze**, **Kill Dry**.
+Advanced: **Low Cut** (20–1000 Hz, 100), **High Cut** (2–20 kHz, 16 kHz), **Early/Late** (0–100 %, 40), **Diffusion** (0–100 %, 75), **Modulation** (0–100 %, 30), **Width** (0–150 %, 100), **Bass Decay** (0.5–2×, 1.1×), **Duck** (0–100 %, 0), **Duck Source** (Internal/External), **Freeze**, **Kill Dry**.
 **Don't:** set Low Cut to 20 Hz on a vocal reverb. Mud. Start at 200–250 Hz.
 
 ---
@@ -354,7 +355,8 @@ Advanced: **Wobble Rate** (0.05–20 Hz, 2), **Quantizer** (Linear / Mu-law / So
 | Source | `nakkimuki.source` | Drums / Bass / Vocal / Synth / Mix Bus / Kick / Snare / Hat / Cymbals (Drums) | Re-maps the crossovers and how hard each region is pushed. **Set this to what you're processing.** |
 | Auto Gain | `nakkimuki.autogain` | Off/On (On) | On: fatter, not louder |
 
-Advanced: **Low Drive, Mid Drive, Exciter, Sub Weight, Squash** (each 0–200 %, 100), **Ceiling Clip** (On), **Mono Bass** (On).
+Advanced: **Low Drive, Mid Drive, Exciter, Sub Weight, Squash** (each 0–200 %, 100), **Ceiling Clip** (On), **Mono Bass** (On), **Quality** (Eco / High 2x: oversampled saturation, less harshness on bright sources, a few samples of latency).
+Since v0.5.0 Ceiling Clip no longer adds about 3 dB to everything, so Nakkimuki at its default is as loud as the input. Older projects get the corrected level too.
 **Don't:** leave Source on Drums when it's on a vocal. Switch to Vocal (or use **Vocal: Upfront**).
 
 ---
@@ -387,7 +389,7 @@ De-esser with a level-independent (Relative) detector, split-band or wideband re
 | Mode | `diiassari.mode` | Split-band / Wideband (Split-band) | Split-band: cuts only the "s" range · Wideband: turns the whole voice down on "s" (smoother, more natural on some voices) |
 | Listen | `diiassari.listen` | Off/On (Off) | Hear only what Shhh! removes. If you hear words, not just "sss", it's cutting too much |
 
-Advanced: **Auto-Track** (On), **Detection** (Relative/Absolute), **Attack** (0.1–10 ms, 0.5), **Release** (5–300 ms, 50).
+Advanced: **Auto-Track** (On), **Detection** (Relative/Absolute), **Attack** (0.1–10 ms, 0.5), **Release** (5–300 ms, 50), **Sidechain** (Internal/External: External listens to a key signal for the esses, e.g. an unprocessed vocal copy).
 **Don't:** forget Listen is on. You'll hear only the removed esses, not your vocal.
 
 ---
@@ -421,7 +423,7 @@ Analog stages (Tube, Tape, Console, Transformer, Vinyl), music-following grain, 
 | Wobble | `loyly.wobble` | 0–100 % (0) | tape wow: 0 → 20 subtle drift → 100 broken tape machine |
 | Auto Gain | `loyly.autogain` | Off/On (On) | warmer ≠ louder |
 
-Advanced, *Colour*: **Even Harmonics** (0–100 %, 35), **Body** (0–100 %, 30), **Age** (0–100 %, 20). *Grain and wobble*: **Crackle** (0–100 %, 0), **Grain Tone** (1–16 kHz, 6 kHz), **Flutter** (0–100 %, 35), **Stereo Drift** (0–100 %, 30).
+Advanced, *Colour*: **Even Harmonics** (0–100 %, 35), **Body** (0–100 %, 30), **Age** (0–100 %, 20), **Quality** (Eco / High 2x: the analog stages run oversampled, cleaner top end). *Grain and wobble*: **Crackle** (0–100 %, 0), **Grain Tone** (1–16 kHz, 6 kHz), **Flutter** (0–100 %, 35), **Stereo Drift** (0–100 %, 30).
 **Don't:** use Wobble on the master. Pitch drift on a whole mix sounds like a fault, not a vibe.
 
 ---
@@ -439,7 +441,7 @@ Two filters (A, and B tuned relative to A) in five routings. 18 types: Poly, Lad
 | LFO Depth | `suodatin.lfodepth` | 0–100 % (0) | how far the LFO moves Cutoff |
 | LFO Rate | `suodatin.lforate` | 0.02–20 Hz (1) | slow sweep → fast wobble (or Sync in Advanced) |
 
-Advanced: *Routing* **Routing** (Single / Serial / Parallel / Stereo A-left B-right / Mid-Side), **A/B Balance**, **Stereo Spread** (±24 st). *Filter B* **B Type, B Offset** (±48 st, +12), **B Resonance**. *Envelope* **Attack, Release, Sensitivity, Sidechain**. *LFO* **Shape** (7 shapes), **Sync, Note, Stereo Phase**. *Sequencer* **Amount, Steps** (2–8), **Step Length**, **Glide**, **Step 1–8**.
+Advanced: *Routing* **Routing** (Single / Serial / Parallel / Stereo A-left B-right / Mid-Side), **A/B Balance**, **Stereo Spread** (±24 st). *Filter B* **B Type, B Offset** (±48 st, +12), **B Resonance**. *Envelope* **Attack, Release, Sensitivity, Sidechain**. *LFO* **Shape** (7 shapes), **Sync, Note, Stereo Phase**. *Sequencer* **Amount, Steps** (2–8), **Step Length**, **Glide**, **Step 1–8**. **Auto Gain** (On; Off in projects saved before v0.5.0) keeps a filtered sound about as loud as the input.
 **Don't:** turn Drive and Resonance up together on a full mix. When the check-engine lamp lights, back off.
 
 > **Try This (whole section):** On any effect, set Mix to 0 %, then slowly bring it up while watching Level Match's readout. The point where it starts to sound "different" rather than "louder" is usually your Mix setting.
@@ -451,7 +453,7 @@ Advanced: *Routing* **Routing** (Single / Serial / Parallel / Stereo A-left B-ri
 ÄfÄX ships with **{{PRESETS}} factory presets**. Each one is filed under its effect, so switch the effect first and then pick a preset. The **ÄfÄX Factory Preset Reference** (separate document) lists every one with its exact values.
 
 ### How presets behave (from the code)
-- Names follow **Source: Job**, so the bit before the colon tells you where it goes: *Vocal:*, *Drums:*, *Bass:*, *Mix Bus:*, *Master:*, a genre (*Electronic:*, *Hip-Hop:*, *Metal:*), *Send:* (for an aux/return track), *Sidechain:* (needs a key input) or *FX:*.
+- Names follow **Category: Job**, so the bit before the colon tells you where it goes. Since v0.5.0 every effect uses one fixed list of categories: *Start Here*, *Basic*, *Classic*, *Mix Bus*, *Master*, *Send* (for an aux/return track), *Sidechain* (needs a key input), *Fix*, *FX*, *Rhythmic*, *Space*, sources (*Drums*, *Kick*, *Snare*, *Hats*, *Vocal*, *Bass*, *Guitar*, *Keys*, *Synth* …), gear (*Pedal*, *Amp*, *Sampler*, *Console*) and genres (*Pop*, *Hip-Hop*, *Metal*, *Techno*, *Lo-Fi* …). The list is frozen, so names you learn now stay. A few v0.4 names moved into it (e.g. *Streaming: Balanced* is now *Master: Streaming, Balanced*); the settings are unchanged.
 - Loading a preset **resets every control of that effect to default**, applies the preset, and sets **Mix to 100 %** unless the preset has its own Mix (67 presets do, e.g. *Send: Crushed Parallel* = 25 %). **Input and Output are kept.**
 - *Default* at the top of the list = all controls at default.
 - One preset load = one undo step. Ctrl+Z gets your old settings back.
@@ -480,7 +482,7 @@ Advanced: *Routing* **Routing** (Single / Serial / Parallel / Stereo A-left B-ri
 | Pad, nostalgic | Löyly › **Synth: Pad Cassette** | Löyly › FX: Broken Tape Machine (too broken for a bed) |
 | Pad, endless space | Kaivo › **Synth: Pad, Endless** | Kaivo › Drums: Tight Room (short, drum room) |
 | Synth, filter sweep build | Suodatin › **Pop: Intro Low-Pass Build** | Suodatin › Techno: Acid Squelch (resonant acid, not a build) |
-| Mix bus, a little extra | Nakkimuki › **Mix Bus: Little Extra** or Löyly › **Mix Bus: Tape Machine** | anything "Extreme:" or "FX:" |
+| Mix bus, a little extra | Nakkimuki › **Mix Bus: Little Extra** or Löyly › **Mix Bus: Tape Machine** | anything "FX:" |
 | Master, streaming | Maisteri › **Master: Streaming, Balanced** or Kuri-Kalle › **Master: Streaming Safe -1 dBTP** | Kuri-Kalle › Master: Club, Hard and Loud (aims for −8 LUFS) |
 | Master, final 16-bit file | Kuri-Kalle › **Master: CD (16-bit Dither)** | Kuri-Kalle › Master: 24-bit Final (24-bit dither) |
 | Podcast voice | PaineKompura › **Vocal: Podcast and Voice-Over**, then Kuri-Kalle › **Voice: Podcast Broadcast Safe** | Maisteri › Master: Club, Loud and Wide |
@@ -546,10 +548,10 @@ Each recipe uses only factory presets. Values in brackets are the preset's own v
 ## 7. Troubleshooting + FAQ
 
 **It's too quiet or too loud.**
-Input only feeds the effect, and Output sets the final level. Effects with **Auto Gain** (PaineKompura, Räyhääjä, Nakkimuki, Löyly) compensate automatically, so if it's still loud, check Auto Gain is on. Maisteri and Kuri-Kalle are *meant* to be louder (Loudness/Gain). Delay and reverb add their echo on top of the dry signal, so Echo/Reverb Level adds volume. Quick fix: turn on **Level Match**.
+Input only feeds the effect, and Output sets the final level. Effects with **Auto Gain** (PaineKompura, MultiKompro, Räyhääjä, Nakkimuki, Löyly, Suodatin) compensate automatically, so if it's still loud, check Auto Gain is on. Maisteri and Kuri-Kalle are *meant* to be louder (Loudness/Gain). Delay and reverb add their echo on top of the dry signal, so Echo/Reverb Level adds volume. Quick fix: turn on **Level Match**.
 
 **It sounds too harsh.**
-First, you probably loaded the wrong preset family: check the name before the colon matches your source (a *Drums:* preset on a vocal, an *Extreme:* or *FX:* preset on a bus). Then turn down, in this order: Mix → Drive/Grease/Bits/Resonance (the effect's "danger" knob) → Input. On Suodatin, the check-engine lamp means Drive or Resonance is near the edge.
+First, you probably loaded the wrong preset family: check the name before the colon matches your source (a *Drums:* preset on a vocal, an *FX:* preset on a bus). Then turn down, in this order: Mix → Drive/Grease/Bits/Resonance (the effect's "danger" knob) → Input. On Suodatin, the check-engine lamp means Drive or Resonance is near the edge.
 
 **There's latency / delay.**
 Only these add latency, and ÄfÄX reports it to your DAW so it compensates automatically:
@@ -558,7 +560,8 @@ Only these add latency, and ÄfÄX reports it to your DAW so it compensates auto
 |---|---|
 | Kuri-Kalle | Lookahead (default 2 ms ≈ 96 samples at 48 kHz), plus 24 samples when True Peak is on. Punchy ≥ 1 ms, Safe ≥ 3 ms |
 | Maisteri | Lookahead (default 1.5 ms = 72 samples at 48 kHz) + 24 samples true-peak detection. Linear EQ Phase adds about 21 ms (1023 samples at 48 kHz); Quality High (2x) adds a few samples more. The host compensates automatically. |
-| Löyly | 1.5 ms (72 samples at 48 kHz), always |
+| Löyly | 1.5 ms (72 samples at 48 kHz), always; Quality High (2x) adds a few samples |
+| Nakkimuki | Only with Quality High (2x): a few samples |
 | PaineKompura | Lookahead knob, 0–10 ms (default 0 = no latency) |
 | Väpättäjä | Only in Through-Zero style: equal to Manual (default 2.5 ms) |
 | Räyhääjä | A few samples from the 2×/4× oversampling filters |
@@ -573,10 +576,10 @@ The DSP is identical in every host. Two real differences: FL shows effect names 
 Both work: mono in = mono out, stereo in = stereo out. On mono, Width, Stereo Phase and Stereo Drift have nothing to widen, and Suodatin's Stereo and Mid/Side routings fall back to Single. Widening controls: Maisteri Width and Low/Mid/High Width (keeps bass mono below Mono Bass), Kaikuu Width/Ping-Pong/L/R Offset, Kaivo Width, Monistaja Width, Löyly Stereo Drift, Iikuu per-band Mid/Side/Left/Right. Nakkimuki's Mono Bass (on by default) keeps its low end centred.
 
 **How heavy is it on CPU?**
-Only the selected effect runs, and unused effects free their memory. From the code, the heavier ones are Kaivo (8-line reverb network), Räyhääjä at **Best (4×)** quality, Suodatin in Serial/Parallel routings with non-linear types (runs at 2× internally), and Monistaja with 8 voices. To reduce: Räyhääjä Quality → Good (2×), fewer Monistaja Voices, Suodatin Routing → Single, and put reverb on one send instead of on every track. These are estimates from the code's structure, not benchmarks.
+Only the selected effect runs, and unused effects free their memory. From the code, the heavier ones are Maisteri (a full mastering chain, more with Linear EQ Phase), Kaivo (8-line reverb network), Räyhääjä at **Best (4×)** quality, Suodatin in Serial/Parallel routings with non-linear types (runs at 2× internally), and Monistaja with 8 voices. To reduce: Räyhääjä Quality → Good (2×), Nakkimuki and Löyly Quality → Eco, fewer Monistaja Voices, Suodatin Routing → Single, and put reverb on one send instead of on every track. These are estimates from the code's structure, not benchmarks.
 
 **My sidechain preset does nothing special.**
-"Sidechain:" presets need a key signal routed into ÄfÄX's sidechain input (PaineKompura and Suodatin only), and Sidechain set to External. With no key, they react to their own input.
+"Sidechain:" presets need a key signal routed into ÄfÄX's sidechain input. The ones marked *(needs key input)* on Kaikuu, Kaivo and Shhh! do nothing until a key arrives. Effects with a key input: PaineKompura, Suodatin, MultiKompro, Shhh!, Kaikuu and Kaivo (Duck Source).
 
 **Where are my presets?**
 `Documents/AfAX/Presets/<effect key>/*.afaxpreset`, e.g. `Documents/AfAX/Presets/diilei/` for Kaikuu.
