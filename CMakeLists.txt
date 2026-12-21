@@ -107,3 +107,9 @@ add_executable(afax_demo_reel EXCLUDE_FROM_ALL tools/DemoReel.cpp)
 target_link_libraries(afax_demo_reel PRIVATE AFAX)
 target_include_directories(afax_demo_reel PRIVATE $<TARGET_PROPERTY:AFAX,INCLUDE_DIRECTORIES>)
 target_compile_definitions(afax_demo_reel PRIVATE $<TARGET_PROPERTY:AFAX,COMPILE_DEFINITIONS>)
+
+# Prints every parameter and factory preset as JSON for the manual (tools/manual). Not part of "all".
+add_executable(afax_manual_dump EXCLUDE_FROM_ALL tools/ManualDump.cpp)
+target_link_libraries(afax_manual_dump PRIVATE AFAX)
+target_include_directories(afax_manual_dump PRIVATE $<TARGET_PROPERTY:AFAX,INCLUDE_DIRECTORIES>)
+target_compile_definitions(afax_manual_dump PRIVATE $<TARGET_PROPERTY:AFAX,COMPILE_DEFINITIONS>)
