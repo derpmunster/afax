@@ -69,6 +69,8 @@ private:
     bool shownBypassed = false;
     bool advanced = false;
     juce::String shownStatus;
+    float shownGauge = -1.0f;
+    bool shownWarning = false;
 
     juce::ComboBox effectSelector;
     std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> effectAttachment;
@@ -107,8 +109,8 @@ private:
     juce::Rectangle<int> inMeterArea, outMeterArea, grArea, jumboArea, statusArea;
     juce::Rectangle<float> lampArea, logoArea;
 
-    juce::Image woodCache; // Löyly's wood, drawn once
-    float woodCacheScale = 0.0f;
+    juce::Image backdropCache; // Löyly's wood or Suodatin's garage, drawn once
+    float backdropCacheScale = 0.0f;
 
     juce::TooltipWindow tooltips { this, 600 };
 };

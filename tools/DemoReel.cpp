@@ -481,6 +481,14 @@ std::vector<Scene> makeScript()
             { "crackle", { { 0.0f, 45.0f } }, false }, // an Advanced knob: set, but not named
             { "wobble", { { 0.0f, 15.0f }, { 0.5f, 80.0f }, { 1.0f, 60.0f } } },
             { "warmth", { { 0.4f, 60.0f }, { 0.85f, 95.0f } } } } },
+        { E::suodatin,
+          [] (const Stems& s) { return mixStems ({ { &s.kick, 1.0f }, { &s.snare, 0.8f }, { &s.hats, 0.8f }, { &s.bass, 0.9f },
+                                                   { &s.pad, 0.8f }, { &s.pluck, 0.7f } }, peak); },
+          { { "type", 4.0f }, { "cutoff", 600.0f }, { "resonance", 45.0f }, { "drive", 25.0f },
+            { "lfosync", 1.0f }, { "lfonote", 6.0f } }, // the LFO waits on 1/8 notes for the wobble at the end
+          { { "cutoff", { { 0.0f, 600.0f }, { 0.4f, 9000.0f }, { 0.5f, 9000.0f }, { 0.68f, 450.0f } } },
+            { "resonance", { { 0.0f, 45.0f }, { 0.4f, 80.0f } } },
+            { "lfodepth", { { 0.66f, 0.0f }, { 0.8f, 60.0f } } } } },
     };
 }
 
@@ -800,7 +808,7 @@ private:
         g.drawText (juce::String::fromUTF8 ("\xc3\x84" "f" "\xc3\x84" "X"), 0, 250, videoW, 240, juce::Justification::centred);
         g.setColour (text.withMultipliedAlpha (0.75f));
         g.setFont (font (40.0f, false));
-        g.drawText (intro ? "15 effects in one free plugin" : "VST3, FL Studio, CLAP and AU for Windows and Mac",
+        g.drawText (intro ? "16 effects in one free plugin" : "VST3, FL Studio, CLAP and AU for Windows and Mac",
                     0, 500, videoW, 60, juce::Justification::centred);
         if (! intro)
         {
@@ -839,7 +847,7 @@ int main (int argc, char** argv)
 
     std::vector<int> order;
     for (int i = 0; i < (int) reel.script.size(); ++i)
-        if (! quick || i == 0 || i == 8 || i == 14)
+        if (! quick || i == 0 || i == 8 || i == 15)
             order.push_back (i);
 
     for (size_t k = 0; k < order.size(); ++k)

@@ -1,9 +1,11 @@
-// DSP checks for the 14 real effects: stability, silence, ceilings and neutral settings.
+// DSP checks for every effect: stability, silence, ceilings and neutral settings.
 #include "PluginProcessor.h"
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
+#include <algorithm>
 #include <cmath>
+#include <functional>
 
 using namespace afax;
 
@@ -705,4 +707,314 @@ TEST_CASE ("Loyly Warmth adds harmonics, Grain follows the music, and Wobble ben
         CHECK (periodSpread (steady) < 0.01);
         CHECK (periodSpread (wobbly) > 0.05);
     }
+}
+
+namespace
+{
+    /** Plays two seconds through Suodatin with the given settings and returns the last second
+        of both channels. `input` fills each block (block index, buffer). */
+    struct Suodatin2s
+    {
+        std::vector<float> left, right;
+        std::vector<float> gauge; // the dashboard needle, once per block
+    };
+
+    Suodatin2s playSuodatin (std::initializer_list<std::pair<const char*, float>> settings,
+                             const std::function<void (int, juce::AudioBuffer<float>&)>& input, double seconds = 2.0)
+    {
+        JuceInit j;
+        AfaxProcessor p;
+        configure (p);
+        selectAndSettle (p, EffectId::suodatin);
+        setParam (p, "suodatin.drive", 0.0f);
+        for (const auto& [name, value] : settings)
+            setParam (p, juce::String ("suodatin.") + name, value);
+        auto& effect = p.getEffectHost().get ((int) EffectId::suodatin);
+
+        Suodatin2s result;
+        juce::AudioBuffer<float> buf (2, block);
+        juce::MidiBuffer midi;
+        const int blocks = (int) (seconds * sr / block);
+        for (int k = 0; k < blocks; ++k)
+        {
+            input (k, buf);
+            p.processBlock (buf, midi);
+            REQUIRE (allFinite (buf));
+            result.gauge.push_back (effect.getGaugePosition());
+            if (k >= blocks / 2)
+                for (int i = 0; i < block; ++i)
+                {
+                    result.left.push_back (buf.getSample (0, i));
+                    result.right.push_back (buf.getSample (1, i));
+                }
+        }
+        return result;
+    }
+
+    /** Amplitude of one frequency (Goertzel). */
+    double toneLevel (const std::vector<float>& x, float freq)
+    {
+        const double w = 2.0 * juce::MathConstants<double>::pi * freq / sr, c = 2.0 * std::cos (w);
+        double s1 = 0.0, s2 = 0.0;
+        for (float v : x)
+        {
+            const double s0 = v + c * s1 - s2;
+            s2 = s1;
+            s1 = s0;
+        }
+        return std::sqrt (std::max (0.0, s1 * s1 + s2 * s2 - c * s1 * s2)) * 2.0 / (double) x.size();
+    }
+
+    /** Level in dB of a quiet sine at `freq` after Suodatin, relative to the input. */
+    double suodatinGainDb (std::initializer_list<std::pair<const char*, float>> settings, float freq)
+    {
+        const float amp = 0.05f;
+        auto out = playSuodatin (settings, [&] (int k, juce::AudioBuffer<float>& b) { sine (b, k * block, freq, amp); }, 1.0);
+        return juce::Decibels::gainToDecibels ((float) (toneLevel (out.left, freq) / amp), -200.0f);
+    }
+
+    float gaugeSpread (const std::vector<float>& g)
+    {
+        const auto [lo, hi] = std::minmax_element (g.begin() + (long) g.size() / 2, g.end());
+        return *hi - *lo;
+    }
+} // namespace
+
+TEST_CASE ("Suodatin filter types pass and cut the right frequencies", "[dsp][suodatin]")
+{
+    // Type indices: see Suodatin::Type.
+    auto at = [] (float type, float freq, float reso = 30.0f)
+    {
+        return suodatinGainDb ({ { "type", type }, { "cutoff", 1000.0f }, { "resonance", reso } }, freq);
+    };
+
+    SECTION ("Low-pass types keep the lows and cut the highs")
+    {
+        for (const int t : { 0, 1, 4, 5, 6, 8 })
+        {
+            const double low = at ((float) t, 125.0f), high = at ((float) t, 8000.0f);
+            INFO ("type " << t << ": 125 Hz " << low << " dB, 8 kHz " << high << " dB");
+            CHECK (std::abs (low) < 4.0);
+            // The 12 dB types tap a resonant 4-pole loop (as in TapparSAW), which trades some depth for character.
+            CHECK (high < low - (t == 1 || t == 5 ? 20.0 : 30.0));
+        }
+    }
+
+    SECTION ("High-pass types keep the highs and cut the lows")
+    {
+        for (const float t : { 3.0f, 7.0f, 11.0f })
+        {
+            const double low = at (t, 125.0f), high = at (t, 8000.0f);
+            INFO ("type " << t << ": 125 Hz " << low << " dB, 8 kHz " << high << " dB");
+            CHECK (std::abs (high) < 4.0);
+            CHECK (low < high - 30.0);
+        }
+    }
+
+    SECTION ("Band-pass types keep the cutoff and cut both sides")
+    {
+        for (const float t : { 2.0f, 9.0f, 17.0f })
+        {
+            const double mid = at (t, 1000.0f), low = at (t, 125.0f), high = at (t, 8000.0f);
+            INFO ("type " << t << ": 125 Hz " << low << ", 1 kHz " << mid << ", 8 kHz " << high);
+            CHECK (low < mid - 12.0);
+            CHECK (high < mid - 12.0);
+        }
+    }
+
+    SECTION ("Notch, peak and all-pass")
+    {
+        CHECK (at (10.0f, 1000.0f) < at (10.0f, 125.0f) - 20.0);    // notch cuts the cutoff
+        CHECK (at (12.0f, 1000.0f, 80.0f) > at (12.0f, 125.0f) + 6.0); // peak boosts it
+        for (const float f : { 125.0f, 1000.0f, 8000.0f })            // all-pass keeps every level
+            CHECK (std::abs (at (13.0f, f)) < 1.5);
+    }
+
+    SECTION ("Combs: Comb + peaks on the cutoff's harmonics, Comb - between them")
+    {
+        const double plusOn = at (14.0f, 2000.0f, 70.0f), plusOff = at (14.0f, 1500.0f, 70.0f);
+        const double minusOn = at (15.0f, 1500.0f, 70.0f), minusOff = at (15.0f, 2000.0f, 70.0f);
+        INFO ("Comb +: " << plusOn << " / " << plusOff << " dB, Comb -: " << minusOn << " / " << minusOff << " dB");
+        CHECK (plusOn > plusOff + 9.0);
+        CHECK (minusOn > minusOff + 9.0);
+    }
+
+    SECTION ("Vowel moves its formants from A to I as the cutoff rises")
+    {
+        // A sits at 373 Hz on the Cutoff knob (formants 700 and 1150 Hz), I at the top (290 and 2250 Hz).
+        auto contrast = [] (float cutoff)
+        {
+            return suodatinGainDb ({ { "type", 16.0f }, { "cutoff", cutoff }, { "resonance", 50.0f } }, 700.0f)
+                   - suodatinGainDb ({ { "type", 16.0f }, { "cutoff", cutoff }, { "resonance", 50.0f } }, 2250.0f);
+        };
+        const double a = contrast (100.0f * std::pow (100.0f, 2.0f / 7.0f)), i = contrast (10000.0f);
+        INFO ("700 Hz over 2.25 kHz: A " << a << " dB, I " << i << " dB");
+        CHECK (a > 10.0);
+        CHECK (i < -10.0);
+    }
+}
+
+TEST_CASE ("Suodatin envelope, LFO and step sequencer move the cutoff", "[dsp][suodatin]")
+{
+    auto loud = [] (int k, juce::AudioBuffer<float>& b) { sine (b, k * block, 3000.0f, 0.5f); };
+
+    SECTION ("A positive envelope opens a closed low-pass on loud input, a negative one closes an open one")
+    {
+        const auto closed = playSuodatin ({ { "cutoff", 200.0f } }, loud);
+        const auto opened = playSuodatin ({ { "cutoff", 200.0f }, { "envamount", 100.0f } }, loud);
+        CHECK (toneLevel (opened.left, 3000.0f) > 10.0 * toneLevel (closed.left, 3000.0f));
+
+        const auto open = playSuodatin ({ { "cutoff", 8000.0f } }, loud);
+        const auto ducked = playSuodatin ({ { "cutoff", 8000.0f }, { "envamount", -100.0f } }, loud);
+        CHECK (toneLevel (ducked.left, 3000.0f) < 0.3 * toneLevel (open.left, 3000.0f));
+    }
+
+    SECTION ("The LFO sweeps the needle, and Stereo Phase splits left from right")
+    {
+        const auto still = playSuodatin ({ { "lfodepth", 0.0f } }, loud);
+        const auto swept = playSuodatin ({ { "lfodepth", 100.0f }, { "lforate", 2.0f } }, loud);
+        CHECK (gaugeSpread (still.gauge) < 0.01f);
+        CHECK (gaugeSpread (swept.gauge) > 0.3f);
+
+        const auto mono = playSuodatin ({ { "lfodepth", 80.0f }, { "lforate", 1.0f } }, loud);
+        const auto wide = playSuodatin ({ { "lfodepth", 80.0f }, { "lforate", 1.0f }, { "lfostereo", 180.0f } }, loud);
+        double monoDiff = 0.0, wideDiff = 0.0;
+        for (size_t i = 0; i < mono.left.size(); ++i)
+        {
+            monoDiff += std::abs (mono.left[i] - mono.right[i]);
+            wideDiff += std::abs (wide.left[i] - wide.right[i]);
+        }
+        CHECK (monoDiff < 1.0e-3);
+        CHECK (wideDiff > 100.0);
+    }
+
+    SECTION ("The step sequencer steps through its pattern in time")
+    {
+        // 120 BPM without a host: a 1/16 step is 125 ms, so two seconds play every step at least once.
+        const auto seq = playSuodatin ({ { "cutoff", 300.0f }, { "seqamount", 100.0f }, { "seqglide", 0.0f } }, loud);
+        std::vector<int> levels;
+        for (size_t k = seq.gauge.size() / 2; k < seq.gauge.size(); ++k)
+            levels.push_back (juce::roundToInt (seq.gauge[k] * 40.0f));
+        std::sort (levels.begin(), levels.end());
+        levels.erase (std::unique (levels.begin(), levels.end()), levels.end());
+        INFO ("distinct needle positions: " << levels.size());
+        CHECK (levels.size() >= 6);
+        CHECK (gaugeSpread (seq.gauge) > 0.25f);
+    }
+}
+
+TEST_CASE ("Suodatin routings: Stereo splits A and B, Mid/Side keeps a mono input mono", "[dsp][suodatin]")
+{
+    auto tone = [] (int k, juce::AudioBuffer<float>& b) { sine (b, k * block, 2000.0f, 0.3f); };
+
+    // A: low-pass at 300 Hz (closed for 2 kHz). B: four octaves up at 4.8 kHz (open).
+    const auto split = playSuodatin ({ { "type", 4.0f }, { "cutoff", 300.0f }, { "routing", 3.0f }, { "typeb", 4.0f }, { "offsetb", 48.0f } }, tone);
+    CHECK (toneLevel (split.right, 2000.0f) > 10.0 * toneLevel (split.left, 2000.0f));
+
+    const auto ms = playSuodatin ({ { "type", 4.0f }, { "cutoff", 300.0f }, { "routing", 4.0f }, { "typeb", 11.0f } }, tone);
+    double diff = 0.0;
+    for (size_t i = 0; i < ms.left.size(); ++i)
+        diff += std::abs (ms.left[i] - ms.right[i]);
+    CHECK (diff < 1.0e-3);
+
+    // Every routing with every type stays finite and bounded on loud noise at full resonance and drive.
+    juce::Random rng (16);
+    for (float routing = 0.0f; routing < 5.0f; routing += 1.0f)
+        for (float type = 0.0f; type < 18.0f; type += 1.0f)
+        {
+            INFO ("routing " << routing << ", type " << type);
+            const auto out = playSuodatin ({ { "type", type }, { "typeb", 17.0f - type }, { "routing", routing }, { "resonance", 100.0f },
+                                             { "resonanceb", 100.0f }, { "drive", 100.0f }, { "cutoff", 900.0f } },
+                                           [&] (int, juce::AudioBuffer<float>& b) { noise (b, rng, 0.9f); }, 0.5);
+            float peak = 0.0f;
+            for (float v : out.left)
+                peak = std::max (peak, std::abs (v));
+            CHECK (peak < 4.0f);
+        }
+}
+
+TEST_CASE ("Suodatin never rings on by itself at full resonance", "[dsp][suodatin]")
+{
+    for (float type = 0.0f; type < 18.0f; type += 1.0f)
+    {
+        INFO ("type " << type);
+        JuceInit j;
+        AfaxProcessor p;
+        configure (p);
+        selectAndSettle (p, EffectId::suodatin);
+        setParam (p, "suodatin.type", type);
+        setParam (p, "suodatin.resonance", 100.0f);
+        setParam (p, "suodatin.drive", 100.0f);
+        setParam (p, "suodatin.cutoff", 1000.0f);
+        juce::AudioBuffer<float> buf (2, block);
+        juce::MidiBuffer midi;
+        juce::Random rng (3);
+        for (int k = 0; k < 40; ++k) // a burst of loud noise
+        {
+            noise (buf, rng, 0.8f);
+            p.processBlock (buf, midi);
+        }
+        const int tailBlocks = (int) std::ceil ((p.getTailLengthSeconds() + 0.5) * sr / block);
+        for (int k = 0; k < tailBlocks; ++k)
+        {
+            buf.clear();
+            p.processBlock (buf, midi);
+            REQUIRE (allFinite (buf));
+        }
+        CHECK (buf.getMagnitude (0, block) < 1.0e-4f);
+    }
+}
+
+TEST_CASE ("Suodatin response curve follows the filter", "[dsp][suodatin]")
+{
+    JuceInit j;
+    AfaxProcessor p;
+    configure (p);
+    selectAndSettle (p, EffectId::suodatin);
+    auto& effect = p.getEffectHost().get ((int) EffectId::suodatin);
+    REQUIRE (effect.hasResponseCurve());
+
+    setParam (p, "suodatin.type", 4.0f); // Ladder 24 LP
+    setParam (p, "suodatin.cutoff", 1000.0f);
+    setParam (p, "suodatin.resonance", 0.0f);
+    CHECK (std::abs (effect.getResponseDb (100.0f)) < 1.5f);
+    CHECK (effect.getResponseDb (8000.0f) < -40.0f);
+
+    setParam (p, "suodatin.type", 11.0f); // State HP
+    CHECK (effect.getResponseDb (100.0f) < -20.0f);
+    CHECK (std::abs (effect.getResponseDb (8000.0f)) < 1.5f);
+
+    // Serial with B as a high-pass makes a band: both ends fall.
+    setParam (p, "suodatin.type", 4.0f);
+    setParam (p, "suodatin.cutoff", 4000.0f);
+    setParam (p, "suodatin.routing", 1.0f);
+    setParam (p, "suodatin.typeb", 11.0f);
+    setParam (p, "suodatin.offsetb", -36.0f); // 500 Hz
+    CHECK (effect.getResponseDb (60.0f) < -20.0f);
+    CHECK (std::abs (effect.getResponseDb (1400.0f)) < 3.0f);
+    CHECK (effect.getResponseDb (16000.0f) < -20.0f);
+}
+
+TEST_CASE ("Suodatin Resonance and Drive never make a volume jump", "[dsp][suodatin]")
+{
+    // Wide noise at a typical mix level through every type at the edges of Resonance and Drive.
+    for (int type = 0; type < 18; ++type)
+        for (const float reso : { 0.0f, 50.0f, 100.0f })
+            for (const float drive : { 0.0f, 100.0f })
+            {
+                INFO ("type " << type << ", resonance " << reso << ", drive " << drive);
+                juce::Random rng (7);
+                double in = 0.0, out = 0.0;
+                auto result = playSuodatin ({ { "type", (float) type }, { "resonance", reso }, { "drive", drive }, { "cutoff", 1000.0f } },
+                                            [&] (int, juce::AudioBuffer<float>& b)
+                                            {
+                                                noise (b, rng, 0.25f);
+                                                for (int i = 0; i < b.getNumSamples(); ++i)
+                                                    in += (double) b.getSample (0, i) * b.getSample (0, i);
+                                            }, 1.0);
+                for (float v : result.left)
+                    out += (double) v * v;
+                in *= 0.5; // only the second half is kept
+                CHECK (juce::Decibels::gainToDecibels ((float) std::sqrt (out / in)) < 3.0f);
+            }
 }

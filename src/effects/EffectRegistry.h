@@ -28,6 +28,7 @@ enum class EffectId : int
     diiassari,       // De-esser, shown as Shhh!
     chorus,          // Chorus, shown as Monistaja
     loyly,           // Analog warmth and grain, shown as Löyly
+    suodatin,        // Filter, shown as Suodatin
     count
 };
 

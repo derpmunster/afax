@@ -12,6 +12,7 @@
 #include "Nakkimuki.h"
 #include "Presoori.h"
 #include "Riiverbi.h"
+#include "Suodatin.h"
 
 namespace afax
 {
@@ -37,6 +38,7 @@ std::vector<std::unique_ptr<Effect>> createAllEffects()
     result.push_back (std::make_unique<Diiassari>());
     result.push_back (std::make_unique<Chorus>());
     result.push_back (std::make_unique<Loyly>());
+    result.push_back (std::make_unique<Suodatin>());
 
     for (size_t i = 0; i < result.size(); ++i)
         jassert ((size_t) result[i]->getId() == i);

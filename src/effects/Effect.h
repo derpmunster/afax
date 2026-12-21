@@ -28,7 +28,7 @@ struct ParamSpec
 /** Interface every ÄfÄX effect implements.
 
     Lifecycle (see DECISIONS.md D4):
-    - Construction must be cheap: no buffers, FFTs or tables. All 15 effects are
+    - Construction must be cheap: no buffers, FFTs or tables. All 16 effects are
       constructed with the plugin, but only the selected one is ever prepared.
     - prepare() allocates everything the effect needs. Called on the message thread
       (or inline during offline rendering), never concurrently with process().
@@ -71,6 +71,11 @@ public:
 
     /** Short live readout for the jumbotron (e.g. "-9.8 LUFS"). Message thread. */
     virtual juce::String getStatusText() const { return {}; }
+
+    /** Optional live gauge position 0..1 for a needle in the readout (below 0: no gauge),
+        and a warning flag that lights the lamp harder. Message thread. */
+    virtual float getGaugePosition() const { return -1.0f; }
+    virtual bool isWarning() const { return false; }
 
     /** Frequency response in dB for a curve display (message thread; reads parameters only). */
     virtual bool hasResponseCurve() const { return false; }

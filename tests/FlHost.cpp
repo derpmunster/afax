@@ -461,7 +461,7 @@ int main (int argc, char** argv)
             sound &= finite (x) && (i < 9 || rms (x, 0) > 0.001);
         }
     }
-    check (sound, "all 15 effects play while FL switches between them");
+    check (sound, "all 16 effects play while FL switches between them");
 
     {
         // PaineKompura with lookahead reports latency; external sidechain ducks.

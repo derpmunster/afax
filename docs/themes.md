@@ -35,5 +35,6 @@ Screenshots of every theme: `docs/gallery/` (regenerate with `xvfb-run build/afa
 | Shhh! | Vaasan Sport | Red, white; coastal, surgical | Clean spectral sibilance highlight | ☐ |
 | Monistaja | Jukurit | Blue, yellow; lakeside summer night | Rows of singers, one per voice | ☐ |
 | Löyly | Finnish sauna (not a club) | Smoke-darkened wood, amber lantern light, glowing stove | Wall boards, bench top under the controls, thermometer readout, stove stones as the on/off light | ☑ |
+| Suodatin | Car mechanic's garage (not a club) | Gunmetal steel, oil-filter orange, hazard yellow | Pegboard wall, hazard stripes, workbench and diamond plate, dashboard readout with a cutoff needle, check-engine lamp, oil-filter icon | ☑ |
 
 All text/background pairs must meet WCAG AAA contrast (enforced by `RegistryTests`).
