@@ -54,6 +54,8 @@ target_sources(AFAX PRIVATE
     src/PluginEditor.cpp
     src/ui/Theme.cpp
     src/ui/HockeyArt.cpp
+    src/ui/SaunaArt.cpp
+    src/ui/Icons.cpp
     src/ui/ParamPanel.cpp
     src/ui/ResponseCurve.cpp)
 target_include_directories(AFAX PUBLIC src)
@@ -89,8 +91,18 @@ if(AFAX_BUILD_TESTS)
     add_subdirectory(tests)
 endif()
 
+if(WIN32)
+    add_subdirectory(fl)
+endif()
+
 # Renders every effect's UI to PNG (visual review / docs gallery).
 add_executable(afax_screenshots tools/Screenshots.cpp)
 target_link_libraries(afax_screenshots PRIVATE AFAX)
 target_include_directories(afax_screenshots PRIVATE $<TARGET_PROPERTY:AFAX,INCLUDE_DIRECTORIES>)
 target_compile_definitions(afax_screenshots PRIVATE $<TARGET_PROPERTY:AFAX,COMPILE_DEFINITIONS>)
+
+# Renders the demo reel video (every effect off, on, then tweaked). Needs ffmpeg; not part of "all".
+add_executable(afax_demo_reel EXCLUDE_FROM_ALL tools/DemoReel.cpp)
+target_link_libraries(afax_demo_reel PRIVATE AFAX)
+target_include_directories(afax_demo_reel PRIVATE $<TARGET_PROPERTY:AFAX,INCLUDE_DIRECTORIES>)
+target_compile_definitions(afax_demo_reel PRIVATE $<TARGET_PROPERTY:AFAX,COMPILE_DEFINITIONS>)

@@ -3,7 +3,7 @@
 ```
 AfaxProcessor (juce::AudioProcessor)
 ├── AudioProcessorValueTreeState  ← all params of all effects, registered once
-├── effects[13]  (afax::Effect)   ← one instance per EffectId; only the selected one runs
+├── effects[14]  (afax::Effect)   ← one instance per EffectId; only the selected one runs
 ├── dry / fade scratch buffers    ← allocated in prepareToPlay only
 └── AfaxEditor                    ← scales EditorView as one unit (AffineTransform)
     ├── Theme (LookAndFeel_V4)    ← re-skins from the selected effect's Palette

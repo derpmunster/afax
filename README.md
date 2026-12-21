@@ -1,32 +1,38 @@
 # ÄfÄX
 
-One plugin, thirteen effects. Pick an effect from the selector and the sound engine and the whole look switch to it. Every effect is deep under the hood but opens in a simple view.
+One plugin, fifteen effects. Pick an effect from the selector and the sound engine and the whole look switch to it. Every effect is deep under the hood but opens in a simple view.
 
 | Effect | What it is | Look inspired by |
 |---|---|---|
 | Iikuu | Parametric EQ | HIFK |
-| Moltibändi | Multiband compressor | Kärpät |
-| Mästeri | Mastering suite | Leijonat |
-| Presööri | Single-band compressor | Ässät |
-| Diilei | Delay | TPS |
-| Riiverbi | Reverb | Lukko |
-| Fläinsäri | Retro flanger | Jokerit (90s) |
-| Feisseri | Phaser | Pelicans |
-| Dissari | Distortion | JYP |
-| Bittikrässäri | Bitcrusher | KooKoo |
-| Nakkimuki | Fattener | KalPa |
-| Limitteri | Hard limiter | SaiPa |
-| Diiässäri | De-esser | Vaasan Sport |
+| MultiKompro | Multiband compressor | Kärpät |
+| Maisteri | Mastering suite | Leijonat |
+| PaineKompura | Single-band compressor | Ässät |
+| Kaikuu | Delay | TPS |
+| Kaivo | Reverb | Lukko |
+| Väpättäjä | Retro flanger | Jokerit (90s) |
+| Piu-Pau | Phaser | Pelicans |
+| Räyhääjä | Distortion with amp and cabinet models | JYP |
+| Murskaaja | Bitcrusher with Sampler, Console and Broken Digital models | KooKoo |
+| Nakkimuki | Fattener with Lard punch | KalPa |
+| Kuri-Kalle | Hard limiter | SaiPa |
+| Shhh! | De-esser | Vaasan Sport |
+| Monistaja | Chorus with vintage poly-synth and pedal models | Jukurit |
+| Löyly | Analog warmth and grain: Tube, Tape, Console, Transformer and Vinyl | A wooden Finnish sauna |
 
-Formats: **VST3** (Windows, macOS; works in FL Studio), plus CLAP, AU (macOS) and Standalone.
+Formats: **VST3** (Windows, macOS), a **native FL Studio plugin** (Windows), plus CLAP, AU (macOS) and Standalone.
 
 > Visual themes are inspired by Finnish hockey culture. ÄfÄX is not affiliated with or endorsed by any club, Liiga or the Finnish Ice Hockey Association.
 
 ## Status
 
-All 13 effects have working DSP (first versions) and a Simple and an Advanced view. Presets, A/B snapshots and gain-matched bypass are next. See [PLAN.md](PLAN.md), [PROGRESS.md](PROGRESS.md) and [KNOWN_ISSUES.md](KNOWN_ISSUES.md).
+All 15 effects have working DSP (first versions), a Simple and an Advanced view, and over 800 factory presets sorted by genre and instrument, plus user presets, A/B line changes, Level Match and undo/redo. See [PLAN.md](PLAN.md), [PROGRESS.md](PROGRESS.md) and [KNOWN_ISSUES.md](KNOWN_ISSUES.md).
 
-Screenshots of every effect are in [docs/gallery](docs/gallery).
+Screenshots of every effect are in [docs/gallery](docs/gallery). A demo reel (every effect off, on, then with its knobs turned, about 3.5 minutes) is rendered by `tools/DemoReel.cpp`: build the `afax_demo_reel` target and run `xvfb-run -a build/afax_demo_reel <folder>` on Linux (needs ffmpeg). The music is synthesized by the tool, so it needs no samples.
+
+## Downloads
+
+Ready-made builds are on the [Releases page](https://github.com/derpmunster/afax/releases): one zip for Windows (VST3, CLAP, Standalone and the native FL Studio plugin) and one for macOS (VST3, AU, CLAP and Standalone, Universal). They are not code-signed yet; the README-UNSIGNED.txt inside each zip says how to install.
 
 ## Building
 
@@ -42,7 +48,15 @@ Plugins land in `build/AFAX_artefacts/Release/<Format>/`.
 
 For a macOS universal binary add `-DCMAKE_OSX_ARCHITECTURES="arm64;x86_64"`.
 
-### Installing for FL Studio (dev builds)
+### Native FL Studio plugin (Windows)
+
+Same engine, window and presets as the VST3, but FL treats it as one of its own effects: right-click a control for FL's automation and link menu, values show in FL's hint bar, and the mixer's sidechain routing feeds the key input directly.
+
+Copy the folder `build/AFAX_artefacts/Release/FL/AfAX` to `C:\Program Files\Image-Line\FL Studio 2026\Plugins\Fruity\Effects\`, then restart FL Studio. Projects made with the VST3 keep using the VST3; the two are separate plugins to FL.
+
+The FL SDK headers belong to Image-Line and are downloaded at configure time, not stored here.
+
+### Installing the VST3 for FL Studio (dev builds)
 
 - **Windows:** copy `AfAX.vst3` to `C:\Program Files\Common Files\VST3\`, then in FL Studio open *Options → Manage plugins → Find plugins*.
 - **macOS:** copy `AfAX.vst3` to `~/Library/Audio/Plug-Ins/VST3/`, then rescan in FL Studio's plugin manager. Unsigned builds may need `xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/VST3/AfAX.vst3`.
@@ -50,3 +64,9 @@ For a macOS universal binary add `-DCMAKE_OSX_ARCHITECTURES="arm64;x86_64"`.
 ## Long-running build prompt
 
 [docs/BUILD_PROMPT.md](docs/BUILD_PROMPT.md) is the full spec an autonomous coding agent works from.
+
+## Licence
+
+ÄfÄX is **freeware**: free to download and use for personal and commercial work, with no royalties. You may share the unmodified release zips. Selling it, or changing and redistributing it, needs written permission. The source is published so you can see how it works and build it yourself, but it is not open source. Full terms are in [LICENSE.txt](LICENSE.txt).
+
+ÄfÄX is built with JUCE under the JUCE 8 Starter licence. Other third-party components and their licences are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

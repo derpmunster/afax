@@ -16,22 +16,24 @@ Screenshots of every theme: `docs/gallery/` (regenerate with `xvfb-run build/afa
 - Toggle buttons are pills with a faceoff dot that lights red when on.
 - Gain reduction shows on a scoreboard readout over a bar.
 - Global controls (Input, Delta, Mix, Output, meters) sit on the dasher boards (glass edge, team stripes, yellow kick plate).
-- Every effect has a jersey number (#01 to #13) and is shown as "Name (Type)".
+- Every effect has a jersey number (#01 to #14) and is shown as "Name (Type)".
 
 | Effect | Club | Direction | Signature element (planned) | Verified |
 |---|---|---|---|---|
 | Iikuu | HIFK | Red, navy, white; big-city arena glow | Spotlight sweep over the EQ curve | ☐ |
-| Moltibändi | Kärpät | Black, yellow; northern cold, precise | Frost-edged band dividers | ☐ |
-| Mästeri | Leijonat | Blue, white, gold | Gold lion-crest frame, flag-cross layout | ☐ |
-| Presööri | Ässät | Red, black, white | Playing-card frame around the GR meter | ☐ |
-| Diilei | TPS | Black, white; old port city | Tape reels / archival film look | ☐ |
-| Riiverbi | Lukko | Blue, white, red accent; seaside old town | Wood-panel texture, wave-shaped decay view | ☐ |
-| Fläinsäri | Jokerit (90s) | Retro 90s arena | CRT scanlines, jester-inspired pattern | ☐ |
-| Feisseri | Pelicans | Blues and white; lakeside | Swirling water ripple LFO display | ☐ |
-| Dissari | JYP | Red, black; industrial heat | Glowing filament drive meter | ☐ |
-| Bittikrässäri | KooKoo | Orange, black; playful | Pixel/8-bit scoreboard display | ☐ |
+| MultiKompro | Kärpät | Black, yellow; northern cold, precise | Frost-edged band dividers | ☐ |
+| Maisteri | Leijonat | Blue, white, gold | Gold lion-crest frame, flag-cross layout | ☐ |
+| PaineKompura | Ässät | Red, black, white | Playing-card frame around the GR meter | ☐ |
+| Kaikuu | TPS | Black, white; old port city | Tape reels / archival film look | ☐ |
+| Kaivo | Lukko | Blue, white, red accent; seaside old town | Wood-panel texture, wave-shaped decay view | ☐ |
+| Väpättäjä | Jokerit (90s) | Retro 90s arena | CRT scanlines, jester-inspired pattern | ☐ |
+| Piu-Pau | Pelicans | Blues and white; lakeside | Swirling water ripple LFO display | ☐ |
+| Räyhääjä | JYP | Red, black; industrial heat | Glowing filament drive meter | ☐ |
+| Murskaaja | KooKoo | Orange, black; playful | Pixel/8-bit scoreboard display | ☐ |
 | Nakkimuki | KalPa | Yellow, black; warm, greasy | Grill-smoke animation on the Fat knob | ☐ |
-| Limitteri | SaiPa | Yellow, black; brick wall | Goaltender "wall" ceiling line | ☐ |
-| Diiässäri | Vaasan Sport | Red, white; coastal, surgical | Clean spectral sibilance highlight | ☐ |
+| Kuri-Kalle | SaiPa | Yellow, black; brick wall | Goaltender "wall" ceiling line | ☐ |
+| Shhh! | Vaasan Sport | Red, white; coastal, surgical | Clean spectral sibilance highlight | ☐ |
+| Monistaja | Jukurit | Blue, yellow; lakeside summer night | Rows of singers, one per voice | ☐ |
+| Löyly | Finnish sauna (not a club) | Smoke-darkened wood, amber lantern light, glowing stove | Wall boards, bench top under the controls, thermometer readout, stove stones as the on/off light | ☑ |
 
 All text/background pairs must meet WCAG AAA contrast (enforced by `RegistryTests`).

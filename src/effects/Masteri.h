@@ -7,7 +7,7 @@
 namespace afax
 {
 
-/** Mästeri — mastering chain (tone, glue, warmth, width, maximizer) with an
+/** Maisteri — mastering chain (tone, glue, warmth, width, maximizer) with an
     assistant that listens to the track and proposes settings for a loudness target. */
 class Masteri final : public EffectBase
 {

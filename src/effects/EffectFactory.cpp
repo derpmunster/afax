@@ -1,10 +1,12 @@
 #include "Bittikrassari.h"
+#include "Chorus.h"
 #include "Diiassari.h"
 #include "Diilei.h"
 #include "Dissari.h"
 #include "Flainsari.h"
 #include "Iikuu.h"
 #include "Limitteri.h"
+#include "Loyly.h"
 #include "Masteri.h"
 #include "Moltibandi.h"
 #include "Nakkimuki.h"
@@ -33,6 +35,8 @@ std::vector<std::unique_ptr<Effect>> createAllEffects()
     result.push_back (std::make_unique<Nakkimuki>());
     result.push_back (std::make_unique<Limitteri>());
     result.push_back (std::make_unique<Diiassari>());
+    result.push_back (std::make_unique<Chorus>());
+    result.push_back (std::make_unique<Loyly>());
 
     for (size_t i = 0; i < result.size(); ++i)
         jassert ((size_t) result[i]->getId() == i);

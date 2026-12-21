@@ -6,7 +6,7 @@
 namespace afax
 {
 
-/** Diiässäri — de-esser with a level-independent (relative) detector, split-band or
+/** Shhh! (internal key "diiassari") — de-esser with a level-independent (relative) detector, split-band or
     wideband reduction, and automatic frequency tracking. */
 class Diiassari final : public EffectBase
 {

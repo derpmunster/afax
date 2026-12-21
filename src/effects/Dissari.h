@@ -6,18 +6,29 @@
 namespace afax
 {
 
-/** Dissari — distortion with anti-aliased (ADAA + oversampled) shapers. */
+/** Räyhääjä — distortion with anti-aliased (ADAA + oversampled) shapers.
+
+    Characters 6-12 model classic pedals and amps by their voicing: an EQ before the
+    clipper decides which frequencies get driven hardest, the clipper's curve (soft,
+    hard, asymmetric, two stages) sets the harmonics, and an EQ after it shapes the result.
+    They are appended to the list so the first six keep their saved index. Cabinet adds a
+    speaker-cabinet voicing (resonance, mid shape, steep top roll-off) after the tone. */
 class Dissari final : public EffectBase
 {
 public:
     Dissari() : EffectBase (EffectId::dissari) {}
 
-    enum P { drive, character, tone, autoGain, bias, dynamics, preHp, postLp, quality, numParams };
+    enum P { drive, character, tone, autoGain, bias, dynamics, preHp, postLp, quality, cabinet, numParams };
+    enum Character { warmTube, tape, crunch, fuzz, rectify, fold,
+                     greenOverdrive, rodent, germanium, triangleFuzz, plexi, britishStack, usClean };
+    enum Cabinet { cabOff, cab1x12, cab2x12, cab4x12, cab4x10Bass, cabRadio };
 
     void addParameters (juce::AudioProcessorParameterGroup& g) override
     {
         addFloat (g, "drive", "Drive", 0.0f, 48.0f, 12.0f, Unit::dB, true);
-        addChoice (g, "character", "Character", { "Warm Tube", "Tape", "Crunch", "Fuzz", "Rectify", "Fold" }, 0, true);
+        addChoice (g, "character", "Character", { "Warm Tube", "Tape", "Crunch", "Fuzz", "Rectify", "Fold",
+                                                    "Green Overdrive", "Rodent Distortion", "Germanium Fuzz", "Triangle Fuzz",
+                                                    "Plexi Crunch", "British Stack", "US Clean Amp" }, 0, true);
         addFloat (g, "tone", "Tone", -100.0f, 100.0f, 0.0f, Unit::percent, true);
         addBool (g, "autogain", "Auto Gain", true, true);
         addFloat (g, "bias", "Bias", 0.0f, 100.0f, 0.0f, Unit::percent, false);
@@ -25,6 +36,8 @@ public:
         addFloat (g, "prehp", "Pre High-Pass", 20.0f, 1000.0f, 20.0f, Unit::Hz, false, 120.0f);
         addFloat (g, "postlp", "Post Low-Pass", 1000.0f, 20000.0f, 20000.0f, Unit::Hz, false, 6000.0f);
         addChoice (g, "quality", "Quality", { "Good (2x)", "Best (4x)" }, 0, false);
+        addChoice (g, "cabinet", "Cabinet", { "Off", "1x12 Open Back", "2x12 Vintage", "4x12 British",
+                                                "4x10 Bass", "Radio Speaker" }, 0, true);
     }
 
     void prepare (const juce::dsp::ProcessSpec& spec) override
@@ -50,6 +63,9 @@ public:
         if (os4) os4->reset();
         tanhS.reset(); atanS.reset(); cubicS.reset(); hardS.reset(); foldS.reset();
         pre.reset(); post.reset(); lowShelf.reset(); highShelf.reset(); dc.reset(); envF.reset();
+        voicePreLow.reset(); voicePreHigh.reset(); voicePostLow.reset(); voicePostMid.reset(); voicePostMid2.reset(); voiceLp.reset();
+        cabHp.reset(); cabLp.reset();
+        for (auto& f : cabBell) f.reset();
     }
 
     void process (const ProcessContext& c) override
@@ -71,6 +87,21 @@ public:
             }
         }
 
+        const int character_ = pi (character);
+        const auto& vc = voicing (character_);
+        const bool voiced = character_ >= greenOverdrive;
+        if (voiced)
+        {
+            voicePreLow.setup (dsp::Svf::Type::lowShelf, sr, vc.preLowHz, 0.6f, vc.preLowDb);
+            voicePreHigh.setup (dsp::Svf::Type::highShelf, sr, 2000.0f, 0.6f, vc.preHighDb);
+            for (int ch = 0; ch < nch; ++ch)
+            {
+                auto* x = b.getWritePointer (ch);
+                for (int i = 0; i < n; ++i)
+                    x[i] = voicePreHigh.process (voicePreLow.process (x[i], ch), ch);
+            }
+        }
+
         const bool best = pi (quality) == 1;
         auto& os = best ? *os4 : *os2;
         latency.store (juce::roundToInt (os.getLatencyInSamples()));
@@ -78,8 +109,8 @@ public:
         juce::dsp::AudioBlock<float> block (b.getArrayOfWritePointers(), (size_t) nch, (size_t) n);
         auto up = os.processSamplesUp (block);
 
-        const float driveGain = dsp::dbToGain (p (drive));
-        const int ch_ = pi (character);
+        const float driveGain = dsp::dbToGain (p (drive)) * (voiced ? vc.gain : 1.0f);
+        const int ch_ = character_;
         const float biasAmt = p (bias) / 100.0f;
         const float dyn = p (dynamics) / 100.0f;
         envF.setup (sr * (double) os.getOversamplingFactor(), 5.0f, 80.0f);
@@ -103,6 +134,16 @@ public:
                     case 3: { const float bb = 0.2f + biasAmt * 0.5f; y = hardS.process (v * 2.0f + bb, c2) - bb; break; }
                     case 4: { y = tanhS.process (v, c2); y = y + (0.5f + 0.5f * biasAmt) * (std::abs (y) - y); break; }
                     case 5: y = foldS.process (v * 1.5707963f + biasAmt, c2); break;
+                    case greenOverdrive: y = atanS.process (v, c2); break;                       // diodes in the feedback loop: soft, symmetric
+                    case rodent:         y = hardS.process (v * 1.5f, c2); break;                // diodes to ground after a big gain: hard
+                    case germanium:      { const float bb = 0.35f + biasAmt * 0.4f;               // starved transistor: asymmetric, even harmonics
+                                           y = tanhS.process (v * 1.5f + bb, c2) - std::tanh (bb); break; }
+                    case triangleFuzz:   y = std::tanh (2.5f * tanhS.process (v * 1.5f, c2)); break; // two clipping stages in a row
+                    case plexi:          { const float bb = 0.15f + biasAmt * 0.3f;
+                                           y = tanhS.process (v + bb, c2) - std::tanh (bb); break; }
+                    case britishStack:   { const float bb = 0.2f + biasAmt * 0.3f;                // cascaded preamp stages
+                                           y = std::tanh (2.0f * (tanhS.process (v * 1.2f + bb, c2) - std::tanh (bb))); break; }
+                    case usClean:        y = cubicS.process (v * 0.5f, c2); break;               // lots of headroom, breaks up late
                     default: break;
                 }
                 x[i] = y;
@@ -134,6 +175,41 @@ public:
             }
         }
 
+        if (voiced)
+        {
+            voicePostLow.setup (dsp::Svf::Type::lowShelf, sr, vc.preLowHz, 0.6f, vc.postLowDb);
+            voicePostMid.setup (dsp::Svf::Type::bell, sr, vc.midHz, vc.midQ, vc.midDb);
+            voicePostMid2.setup (dsp::Svf::Type::bell, sr, 2800.0f, 0.8f, vc.presenceDb);
+            voiceLp.setup (false, sr, vc.lpHz, 2);
+            for (int ch = 0; ch < nch; ++ch)
+            {
+                auto* x = b.getWritePointer (ch);
+                for (int i = 0; i < n; ++i)
+                    x[i] = voiceLp.process (voicePostMid2.process (voicePostMid.process (voicePostLow.process (x[i], ch), ch), ch), ch);
+            }
+        }
+
+        const int cab = pi (cabinet);
+        if (cab != cabOff)
+        {
+            const auto& cv = cabinetVoicing (cab);
+            cabHp.setup (true, sr, cv.hpHz, 2);
+            cabLp.setup (false, sr, cv.lpHz, 4);
+            for (size_t k = 0; k < cabBell.size(); ++k)
+                cabBell[k].setup (dsp::Svf::Type::bell, sr, cv.bell[k].hz, cv.bell[k].q, cv.bell[k].db);
+            for (int ch = 0; ch < nch; ++ch)
+            {
+                auto* x = b.getWritePointer (ch);
+                for (int i = 0; i < n; ++i)
+                {
+                    float y = cabHp.process (x[i], ch);
+                    for (auto& f : cabBell)
+                        y = f.process (y, ch);
+                    x[i] = cabLp.process (y, ch);
+                }
+            }
+        }
+
         if (pb (autoGain))
         {
             const float g = autoGainState.update (inRms, dsp::blockRms (b, n));
@@ -143,7 +219,57 @@ public:
 
     int getLatencySamples() const override { return latency.load(); }
 
+    juce::String getStatusText() const override
+    {
+        static const char* cabs[] = { "", "1X12", "2X12", "4X12", "4X10 BASS", "RADIO" };
+        const auto names = juce::StringArray { "WARM TUBE", "TAPE", "CRUNCH", "FUZZ", "RECTIFY", "FOLD", "GREEN OD",
+                                               "RODENT", "GERMANIUM", "TRIANGLE FUZZ", "PLEXI", "BRITISH STACK", "US CLEAN" };
+        auto text = names[juce::jlimit (0, names.size() - 1, pi (character))] + ", " + juce::String (p (drive), 1) + " DB";
+        const int cab = pi (cabinet);
+        if (cab > 0 && cab < 6)
+            text << " INTO " << cabs[cab];
+        return text;
+    }
+
 private:
+    struct Voicing
+    {
+        float preLowHz, preLowDb, preHighDb, postLowDb, midHz, midDb, midQ, presenceDb, lpHz, gain;
+    };
+
+    static const Voicing& voicing (int character) noexcept
+    {
+        //                                  preLowHz preLow preHigh postLow  midHz  midDb midQ presence  lpHz    gain
+        static const Voicing table[] = {
+            /* green overdrive */         { 720.0f, -12.0f,  0.0f,   8.0f,   900.0f,  3.0f, 0.7f,  0.0f, 4500.0f, 2.0f },
+            /* rodent distortion */       { 300.0f,  -6.0f,  2.0f,   3.0f,  1200.0f,  1.0f, 0.7f, -2.0f, 3000.0f, 3.0f },
+            /* germanium fuzz */          { 200.0f,  -3.0f,  0.0f,   2.0f,   800.0f,  1.0f, 0.7f,  0.0f, 5500.0f, 3.0f },
+            /* triangle fuzz */           { 150.0f,   0.0f,  0.0f,   2.0f,  1000.0f, -9.0f, 0.6f,  1.0f, 6000.0f, 2.5f },
+            /* plexi crunch */            { 200.0f,  -6.0f,  4.0f,   3.0f,   700.0f,  2.0f, 0.8f,  2.0f, 7000.0f, 1.5f },
+            /* british stack */           { 250.0f,  -9.0f,  6.0f,   5.0f,   500.0f, -4.0f, 0.8f,  3.0f, 6500.0f, 2.0f },
+            /* us clean amp */            { 120.0f,   0.0f,  2.0f,   1.0f,   450.0f, -5.0f, 0.7f,  2.0f, 9000.0f, 1.0f },
+        };
+        return table[juce::jlimit (0, 6, character - greenOverdrive)];
+    }
+
+    struct CabinetVoicing
+    {
+        float hpHz, lpHz;
+        struct Bell { float hz, db, q; } bell[3];
+    };
+
+    static const CabinetVoicing& cabinetVoicing (int cab) noexcept
+    {
+        static const CabinetVoicing table[] = {
+            /* 1x12 open back */ {  90.0f, 5500.0f, { { 120.0f,  1.0f, 1.0f }, {  400.0f, -3.0f, 0.8f }, { 2500.0f, 3.0f, 1.0f } } },
+            /* 2x12 vintage */   {  80.0f, 5000.0f, { { 120.0f,  2.0f, 1.0f }, {  600.0f, -2.0f, 0.8f }, { 2000.0f, 4.0f, 1.0f } } },
+            /* 4x12 british */   {  70.0f, 4800.0f, { { 100.0f,  4.0f, 1.2f }, {  500.0f, -4.0f, 0.8f }, { 3000.0f, 5.0f, 1.2f } } },
+            /* 4x10 bass */      {  40.0f, 4000.0f, { {  80.0f,  3.0f, 0.9f }, {  700.0f, -2.0f, 0.7f }, { 1500.0f, 2.0f, 0.9f } } },
+            /* radio speaker */  { 300.0f, 3500.0f, { { 400.0f,  2.0f, 1.0f }, { 1500.0f,  6.0f, 1.0f }, { 2600.0f, 2.0f, 1.5f } } },
+        };
+        return table[juce::jlimit (0, 4, cab - 1)];
+    }
+
     double sr = 44100.0;
     std::unique_ptr<juce::dsp::Oversampling<float>> os2, os4;
     dsp::Adaa<dsp::shapers::Tanh> tanhS;
@@ -153,6 +279,9 @@ private:
     dsp::Adaa<dsp::shapers::SineFold> foldS;
     dsp::CutFilter pre, post;
     dsp::Svf lowShelf, highShelf;
+    dsp::Svf voicePreLow, voicePreHigh, voicePostLow, voicePostMid, voicePostMid2;
+    dsp::CutFilter voiceLp, cabHp, cabLp;
+    std::array<dsp::Svf, 3> cabBell;
     dsp::OnePole dc;
     dsp::EnvelopeFollower envF;
     dsp::AutoGain autoGainState;

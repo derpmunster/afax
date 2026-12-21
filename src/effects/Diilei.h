@@ -6,7 +6,7 @@
 namespace afax
 {
 
-/** Diilei — stereo delay with tempo sync, ping-pong, ducking, and digital / tape / BBD
+/** Kaikuu — stereo delay with tempo sync, ping-pong, ducking, and digital / tape / BBD
     characters in the feedback loop. */
 class Diilei final : public EffectBase
 {
@@ -143,7 +143,7 @@ public:
     }
 
     double getTailSeconds() const override { return 10.0; }
-    juce::String getStatusText() const override { return juce::String (delayMs.load(), 0) + " ms"; }
+    juce::String getStatusText() const override { return juce::String (juce::roundToInt (delayMs.load())) + " ms"; }
 
 private:
     double sr = 44100.0;

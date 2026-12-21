@@ -1,7 +1,7 @@
 # Decisions
 
 ## D1: JUCE 8 + CMake, dependencies via FetchContent
-JUCE gives VST3/AU/Standalone from one codebase and is the industry default. FetchContent pins exact versions without submodules. Alternative: iPlug2 (permissive licence, smaller community). Licence choice is open (see PROGRESS.md › Needs human).
+JUCE gives VST3/AU/Standalone from one codebase and is the industry default. FetchContent pins exact versions without submodules. Alternative: iPlug2 (permissive licence, smaller community). Licence: see D12.
 
 ## D2: VST3 is the release format for FL Studio
 FL Studio loads VST3 natively on Windows and macOS. CLAP and AU are cheap extras. VST2 is not built (no SDK licence available to new developers).
@@ -18,8 +18,31 @@ Mix 0 % passes the untouched dry signal through Output, so Output always sets th
 ## D6: clap-juce-extensions pinned to a main-branch commit
 Release 0.26.0 is incompatible with JUCE 8.0.15. Move to the next tagged release once one exists.
 
-## D8: Controls first, hockey as flair (Eetu, 2026-12-19)
-The rink no longer fills the window. Controls sit on a dark ice surface with faint markings; hockey shows in the scoreboard (status readout), LED-style selector, goal lamp, jersey nameplates on every control, faceoff-dot toggle buttons, the GR scoreboard and the boards along the bottom. The UI is laid out at 900x600 and scaled as one component, so it stays proportional and sharp at 75–200 %.
+## D8: Controls first, hockey as flair (Eetu, 2026-12-19; rink removed 2026-12-21)
+The rink no longer fills the window. Since 2026-12-21 (Eetu) there is no rink at all: the control surface is a plain panel in the effect's colours, the footer is a plain band, and the plugin no longer shows "Look inspired by" or "Not affiliated" text, which gave the user nothing and took space (the trademark notice stays in README.md and LICENSE.txt). Earlier: Controls sit on a dark ice surface with faint markings; hockey shows in the scoreboard (status readout), LED-style selector, goal lamp, jersey nameplates on every control, faceoff-dot toggle buttons, the GR scoreboard and the boards along the bottom. The UI is laid out at 900x600 and scaled as one component, so it stays proportional and sharp at 75–200 %.
 
 ## D7: Sidechain is an optional stereo aux input
 Disabled by default (as hosts expect); mono or stereo accepted. Effects receive it via ProcessContext::sidechain (nullptr when not connected).
+
+## D9: A native FL Studio plugin next to the VST3 (Eetu, 2026-12-19)
+`fl/` wraps the same `AfaxProcessor` with Image-Line's SDK; no DSP or UI is duplicated. FL stores native automation by parameter number, so `fl/FlParamIds.inc` freezes the order: append only, checked by the `[fl]` unit test. Smart disable is off for it, since it would cut delay and reverb tails. Windows only until the macOS version can be tested.
+
+## D10: Renaming an effect changes only its display name (Eetu, 2026-12-20)
+Moltibändi is now MultiKompro. Its key stays `moltibandi`, because saved projects, presets and automation refer to it. Mästeri is now Maisteri in the same way (key `masteri`). Presööri is now PaineKompura (key `presoori`). Diilei is now Kaikuu (key `diilei`). Riiverbi is now Kaivo (key `riiverbi`). Fläinsäri is now Väpättäjä (key `flainsari`). Feisseri is now Piu-Pau (key `feisseri`). Dissari is now Räyhääjä (key `dissari`). Bittikrässäri is now Murskaaja (key `bittikrassari`). Limitteri is now Kuri-Kalle (key `limitteri`). Diiässäri is now Shhh! (key `diiassari`). Iikuu and Nakkimuki keep their names.
+New choices (Räyhääjä characters and cabinets, Murskaaja models, Nakkimuki sources) are appended to their lists, so saved projects keep their settings.
+
+## D11: Monistaja, a chorus, is effect 14 (Eetu, 2026-12-20)
+First built under the working name Kuoro; Eetu named it Monistaja. Added at the end of every frozen list. Its key is the neutral `chorus`, so a new display name never looks odd next to it. Depth is the detune in cents rather than the sweep in milliseconds, so Rate and Depth can be set independently. The `effect` selector now has 14 steps, so host automation of the selector itself recorded with 13 effects lands on the wrong effect; saved settings are unaffected.
+Models of classic hardware are appended to its Style list (Poly 60 I, II and I+II, Poly 8, Blue Pedal) so earlier style indices keep their meaning. Their names describe the sound without using any manufacturer's trademarks. The Poly 60 modes fix rate and sweep like the original buttons, so Rate, Depth and Voices do nothing there; the status line says so.
+
+## D12: ÄfÄX is freeware, built under the JUCE 8 Starter licence (Eetu, 2026-12-19)
+Free for personal and commercial use; the unmodified release zips may be shared; no resale or modified redistribution. The source is public so GitHub Actions builds run for free, but it is not open source (LICENSE.txt). JUCE is used under the free Starter tier (no splash screen, revenue/funding cap around $20k a year), not AGPLv3. Third-party licences are listed in THIRD_PARTY_NOTICES.md and ship in every zip.
+
+## D13: Builds run on GitHub Actions; releases are separate Windows and macOS zips (Eetu, 2026-12-19)
+No local builds on Eetu's PC unless a step specifically needs it. `build.yml` builds Windows x64 and macOS Universal, runs the tests and pluginval, and zips each platform on its own. A push to main or a manual run publishes a "dev" pre-release; a `v*` tag publishes its own release.
+
+## D14: Nakkimuki's Lard and drum sources (Eetu, 2026-12-20)
+Lard adds punch on top of Fat and Grease: a transient lift of up to 12 dB on each hit, a squashed parallel layer and extra low-end weight. Auto Gain now runs before the ceiling clip, so the lifted hits survive. Kick, Snare, Hat and Cymbals are appended to the Source list after Drums, Bass, Vocal, Synth and Mix Bus.
+
+## D15: Löyly, analog warmth and grain, is effect 15 (Eetu, 2026-12-21)
+Key `loyly`, appended to every frozen list. Characters: Tube, Tape, Console, Transformer, Vinyl. Grain (hiss and crackle) follows the music's envelope, so it never hisses on its own and falls silent with the input. Wobble is wow and flutter on a 1.5 ms modulated delay, so Löyly always reports 1.5 ms of latency (constant, so automating Wobble never changes the latency). Its look is the inside of a wooden smoke sauna instead of a hockey club: wall boards, a bench top under the controls, a thermometer instead of the scoreboard and stove stones instead of the goal lamp. The wood is drawn once into an image (at most 2x pixels) because the meters repaint 30 times a second.

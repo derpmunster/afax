@@ -294,3 +294,34 @@ TEST_CASE ("Meters report input and output peaks", "[processor][meters]")
     CHECK (p.getMeters().inPeak[0].load() == Catch::Approx (0.5f).margin (0.01));
     CHECK (p.getMeters().outPeak[1].load() == Catch::Approx (0.5f).margin (0.01));
 }
+
+TEST_CASE ("Knob readouts never show stray digits", "[processor][ui]")
+{
+    // juce::String (v, 0) prints every digit ("12.7857 dB"); readouts must stay short at any value,
+    // including the in-between values automation and dragging produce.
+    AfaxProcessor processor;
+    for (auto* p : processor.getParameters())
+    {
+        auto* f = dynamic_cast<juce::AudioParameterFloat*> (p);
+        if (f == nullptr)
+            continue;
+        for (int i = 0; i <= 200; ++i)
+        {
+            const float norm = (float) i / 200.0f * 0.9973f + 0.0011f; // avoid round numbers
+            const auto text = static_cast<juce::AudioProcessorParameter*> (f)->getText (norm, 0);
+            int run = -1; // digits after the last '.', or -1 when not inside a decimal part
+            int longest = 0;
+            for (auto c : text)
+            {
+                if (c == '.')
+                    run = 0;
+                else if (juce::CharacterFunctions::isDigit (c) && run >= 0)
+                    longest = std::max (longest, ++run);
+                else
+                    run = -1;
+            }
+            INFO (f->paramID << " = " << text);
+            CHECK (longest <= 2);
+        }
+    }
+}

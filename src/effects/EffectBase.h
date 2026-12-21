@@ -48,20 +48,27 @@ protected:
 
     enum class Unit { none, dB, Hz, ms, percent, ratio, seconds, semitones, bits, x };
 
+    /** `v` with a fixed number of decimals. juce::String (v, 0) would print every digit
+        ("12.7857"), so whole numbers are rounded here instead. */
+    static juce::String fixed (float v, int decimals)
+    {
+        return decimals > 0 ? juce::String (v, decimals) : juce::String (juce::roundToInt (v));
+    }
+
     static juce::String format (float v, Unit u)
     {
         if (std::abs (v) < 0.005f)
             v = 0.0f; // never show "-0.0"
         switch (u)
         {
-            case Unit::dB:        return juce::String (v, std::abs (v) < 10.0f ? 1 : 0) + " dB";
-            case Unit::Hz:        return v >= 1000.0f ? juce::String (v / 1000.0f, v >= 10000.0f ? 1 : 2) + " kHz"
-                                                      : juce::String (v, v < 100.0f ? 1 : 0) + " Hz";
+            case Unit::dB:        return fixed (v, std::abs (v) < 10.0f ? 1 : 0) + " dB";
+            case Unit::Hz:        return v >= 1000.0f ? fixed (v / 1000.0f, v >= 10000.0f ? 1 : 2) + " kHz"
+                                                      : fixed (v, v < 100.0f ? 1 : 0) + " Hz";
             case Unit::ms:        return v >= 1000.0f ? juce::String (v / 1000.0f, 2) + " s"
-                                                      : juce::String (v, v < 10.0f ? 2 : (v < 100.0f ? 1 : 0)) + " ms";
+                                                      : fixed (v, v < 10.0f ? 2 : (v < 100.0f ? 1 : 0)) + " ms";
             case Unit::percent:   return juce::String (juce::roundToInt (v)) + " %";
             case Unit::ratio:     return v >= 20.0f ? juce::String (juce::CharPointer_UTF8 ("\xe2\x88\x9e")) + ":1"
-                                                    : juce::String (v, v < 10.0f ? 1 : 0) + ":1";
+                                                    : fixed (v, v < 10.0f ? 1 : 0) + ":1";
             case Unit::seconds:   return juce::String (v, v < 10.0f ? 2 : 1) + " s";
             case Unit::semitones: return juce::String (v, 1) + " st";
             case Unit::bits:      return juce::String (v, 1) + " bit";

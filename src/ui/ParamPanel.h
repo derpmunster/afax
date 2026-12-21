@@ -17,6 +17,18 @@ private:
     juce::String text;
 };
 
+/** Names the parameter a control belongs to, so the editor can open the host's menu for it. */
+inline const juce::Identifier paramIdProperty { "paramId" };
+
+/** Toggle for a parameter. Right-clicks are left for the host's parameter menu. */
+struct ParamButton final : public juce::TextButton
+{
+    using juce::TextButton::TextButton;
+    void mouseDown (const juce::MouseEvent& e) override { if (! e.mods.isPopupMenu()) juce::TextButton::mouseDown (e); }
+    void mouseDrag (const juce::MouseEvent& e) override { if (! e.mods.isPopupMenu()) juce::TextButton::mouseDrag (e); }
+    void mouseUp (const juce::MouseEvent& e) override { if (! e.mods.isPopupMenu()) juce::TextButton::mouseUp (e); }
+};
+
 /** Builds the controls for one effect from its ParamSpec list and lays them out.
     Simple mode: one or two rows of big puck knobs. Advanced mode: each parameter group
     as its own labelled row (or a grid when ungrouped), scrollable when needed. */

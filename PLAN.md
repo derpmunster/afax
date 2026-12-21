@@ -6,7 +6,7 @@ Full spec: [docs/BUILD_PROMPT.md](docs/BUILD_PROMPT.md). Tick items as they fini
 - [x] Repo, CMake, JUCE 8.0.15 via FetchContent
 - [x] Catch2 tests wired into CTest
 - [x] Pass-through plugin shell: VST3, CLAP, AU (macOS), Standalone
-- [x] Effect registry: 13 effects, stable keys, palettes, team inspiration
+- [x] Effect registry: 14 effects, stable keys, palettes, team inspiration
 - [x] Global params (effect, in/out gain, mix, bypass) with versioned IDs
 - [x] Crossfaded effect switching, oversized-block handling, state save/load with version
 - [x] Themed shell editor (per-effect colours, resizable, fixed aspect)
@@ -49,13 +49,13 @@ Full spec: [docs/BUILD_PROMPT.md](docs/BUILD_PROMPT.md). Tick items as they fini
 - [ ] FFT/STFT engine for linear phase
 - [ ] Offline render harness + golden metrics
 
-## Phase 3: Dynamics: Presööri + Limitteri first (shared engines), then Moltibändi, Diiässäri
+## Phase 3: Dynamics: PaineKompura + Kuri-Kalle first (shared engines), then MultiKompro, Shhh!
 - [x] DSP v1 for all four (characters, lookahead, sidechain, auto gain/release, loudness targets + Learn, relative de-essing with auto-tracking)
-## Phase 4: Tone: Nakkimuki first (early beta), then Iikuu, Dissari, Bittikrässäri
+## Phase 4: Tone: Nakkimuki first (early beta), then Iikuu, Räyhääjä, Murskaaja
 - [x] DSP v1 for all four (6-band EQ with dynamic bands and M/S routing, 6 oversampled distortion characters, 3 quantizers, source voicings)
-## Phase 5: Time/mod: Diilei, Riiverbi, Fläinsäri, Feisseri
+## Phase 5: Time/mod: Kaikuu, Kaivo, Väpättäjä, Piu-Pau, Monistaja
 - [x] DSP v1 for all four (tempo sync, tape/BBD modes, freeze, 5 reverb spaces, through-zero flanger, endless phaser)
-## Phase 6: Mästeri (chain, assistant, reference matching)
+## Phase 6: Maisteri (chain, assistant, reference matching)
 - [x] Chain, 8-second assistant, true-peak limiter, LUFS readout
 - [ ] Reference matching
 ## Phase 7: Design polish (final skins, signature elements, a11y, gallery)

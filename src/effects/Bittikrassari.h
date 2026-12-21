@@ -6,14 +6,25 @@
 namespace afax
 {
 
-/** Bittikrässäri — bit-depth and sample-rate reduction with modulation, dither and
-    optional anti-aliasing (clean) or none (gritty). */
+/** Murskaaja — bit-depth and sample-rate reduction with modulation, dither and
+    optional anti-aliasing (clean) or none (gritty).
+
+    Model colours the converter around the crusher:
+    - Free: only the controls below, as before.
+    - Sampler: a late-80s drum sampler. The input stage saturates when hit hard, the
+      anti-alias filter is gentle so some aliasing gets through, and the output filter
+      rounds off the steps. Pairs with about 12 bits at 26-40 kHz.
+    - Console: an 8-bit game console. No filtering at all, slightly uneven DAC steps, and
+      the output capacitor's low cut and RC top roll-off.
+    - Broken Digital: a failing codec. Mu-law steps plus random freezes and dropouts;
+      Glitch sets how often. */
 class Bittikrassari final : public EffectBase
 {
 public:
     Bittikrassari() : EffectBase (EffectId::bittikrassari) {}
 
-    enum P { bits, rate, noiseAmt, wobble, wobbleRate, quantizer, antiAlias, smooth, jitter, numParams };
+    enum P { bits, rate, noiseAmt, wobble, wobbleRate, quantizer, antiAlias, smooth, jitter, model, glitch, numParams };
+    enum Model { free, sampler, console, broken };
 
     void addParameters (juce::AudioProcessorParameterGroup& g) override
     {
@@ -22,10 +33,12 @@ public:
         addFloat (g, "noise", "Noise", 0.0f, 100.0f, 0.0f, Unit::percent, true);
         addFloat (g, "wobble", "Wobble", 0.0f, 100.0f, 0.0f, Unit::percent, true);
         addFloat (g, "wobblerate", "Wobble Rate", 0.05f, 20.0f, 2.0f, Unit::Hz, false, 1.0f);
-        addChoice (g, "quantizer", "Quantizer", { "Linear", "Mu-law", "Console" }, 0, false);
+        addChoice (g, "quantizer", "Quantizer", { "Linear", "Mu-law", "Soft Input" }, 0, false);
         addBool (g, "antialias", "Anti-Alias", false, false);
         addBool (g, "smooth", "Smooth Output", false, false);
         addFloat (g, "jitter", "Jitter", 0.0f, 100.0f, 0.0f, Unit::percent, false);
+        addChoice (g, "model", "Model", { "Free", "Sampler", "Console", "Broken Digital" }, 0, true);
+        addFloat (g, "glitch", "Glitch", 0.0f, 100.0f, 30.0f, Unit::percent, false);
     }
 
     void prepare (const juce::dsp::ProcessSpec& spec) override { sr = spec.sampleRate; }
@@ -37,6 +50,11 @@ public:
         preLp.reset();
         postLp.reset();
         lfo.reset();
+        dcCut.reset();
+        rcTop.reset();
+        glitchLeft = 0;
+        glitchMute = false;
+        gate = 1.0f;
     }
 
     void process (const ProcessContext& c) override
@@ -50,13 +68,21 @@ public:
         const float noise = p (noiseAmt) / 100.0f;
         const float wob = p (wobble) / 100.0f;
         const float jit = p (jitter) / 100.0f;
-        const int quant = pi (quantizer);
-        const bool aa = pb (antiAlias);
-        const bool sm = pb (smooth);
+        const int mdl = pi (model);
+        const int quant = mdl == broken ? 1 : pi (quantizer);
+        const bool aa = mdl == sampler || (mdl == free && pb (antiAlias));
+        const bool sm = mdl == sampler || (mdl == free && pb (smooth));
         if (aa)
-            preLp.setup (false, sr, baseRate * 0.45f, 4);
+            preLp.setup (false, sr, baseRate * (mdl == sampler ? 0.5f : 0.45f), mdl == sampler ? 2 : 4); // the sampler's filter is gentle
         if (sm)
-            postLp.setup (false, sr, baseRate * 0.45f, 4);
+            postLp.setup (false, sr, baseRate * 0.45f, mdl == sampler ? 2 : 4);
+        if (mdl == console)
+        {
+            dcCut.setCutoff (sr, 90.0f);
+            rcTop.setCutoff (sr, 14000.0f);
+        }
+        const float glitchPerSecond = mdl == broken ? 3.0f * p (glitch) / 100.0f : 0.0f;
+        const float gateStep = 1.0f / (0.002f * (float) sr);
 
         for (int i = 0; i < n; ++i)
         {
@@ -66,19 +92,45 @@ public:
             if (jit > 0.0f)
                 r *= 1.0f + jit * 0.5f * rng.next();
             phase += r / (float) sr;
-            const bool sample = phase >= 1.0f;
+            bool sample = phase >= 1.0f;
             if (sample)
                 phase -= std::floor (phase);
+
+            if (glitchPerSecond > 0.0f)
+            {
+                if (glitchLeft > 0)
+                    --glitchLeft;
+                else if (0.5f + 0.5f * rng.next() < glitchPerSecond / (float) sr) // a new freeze or dropout
+                {
+                    glitchMute = rng.next() < 0.0f; // half are dropouts, half are freezes
+                    glitchLeft = (int) ((0.015f + 0.035f * (0.5f + 0.5f * rng.next())) * (float) sr);
+                }
+                if (glitchLeft > 0 && ! glitchMute)
+                    sample = false; // frozen: keep repeating the last value
+                const float target = (glitchLeft > 0 && glitchMute) ? 0.0f : 1.0f;
+                gate += juce::jlimit (-gateStep, gateStep, target - gate);
+            }
 
             for (int ch = 0; ch < nch; ++ch)
             {
                 auto* x = b.getWritePointer (ch);
                 float v = aa ? preLp.process (x[i], ch) : x[i];
+                if (mdl == sampler)
+                    v = std::tanh (1.3f * v) / std::tanh (1.3f); // the input stage runs out of headroom
                 if (sample)
-                    held[(size_t) ch] = quantize (v, levels, quant, noise);
+                {
+                    float q = quantize (v, levels, quant, noise);
+                    if (mdl == console) // uneven DAC steps: the louder steps are slightly bigger
+                        q = (q < 0.0f ? -1.0f : 1.0f) * std::pow (std::abs (q), 0.92f);
+                    held[(size_t) ch] = q;
+                }
                 float y = held[(size_t) ch];
                 if (sm)
                     y = postLp.process (y, ch);
+                if (mdl == console)
+                    y = rcTop.lowPass (dcCut.highPass (y, ch), ch);
+                if (glitchPerSecond > 0.0f)
+                    y *= gate;
                 x[i] = y;
             }
         }
@@ -105,6 +157,10 @@ private:
     float phase = 1.0f;
     std::array<float, 2> held {};
     dsp::CutFilter preLp, postLp;
+    dsp::OnePole dcCut, rcTop;
+    int glitchLeft = 0;
+    bool glitchMute = false;
+    float gate = 1.0f;
     dsp::Lfo lfo;
     dsp::Noise rng;
 };

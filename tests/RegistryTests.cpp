@@ -7,10 +7,10 @@
 
 using namespace afax;
 
-TEST_CASE ("Registry lists all 13 effects in EffectId order", "[registry]")
+TEST_CASE ("Registry lists all 15 effects in EffectId order", "[registry]")
 {
     const auto& all = getAllEffects();
-    REQUIRE (all.size() == 13);
+    REQUIRE (all.size() == 15);
     for (size_t i = 0; i < all.size(); ++i)
         CHECK (static_cast<size_t> (all[i].id) == i);
 }
@@ -31,7 +31,7 @@ TEST_CASE ("Parameter-ID contract is frozen", "[registry][contract]")
 {
     // Changing this list breaks saved projects. Append only.
     const char* expected[] = { "iikuu", "moltibandi", "masteri", "presoori", "diilei", "riiverbi", "flainsari",
-                               "feisseri", "dissari", "bittikrassari", "nakkimuki", "limitteri", "diiassari" };
+                               "feisseri", "dissari", "bittikrassari", "nakkimuki", "limitteri", "diiassari", "chorus", "loyly" };
     const auto& all = getAllEffects();
     for (size_t i = 0; i < all.size(); ++i)
         CHECK (std::string (all[i].key) == expected[i]);
@@ -80,7 +80,7 @@ TEST_CASE ("Every palette is opaque and text contrasts with the background", "[r
 TEST_CASE ("Full display name lists the English type in parentheses", "[registry]")
 {
     CHECK (getFullDisplayName (EffectId::iikuu) == "Iikuu (Parametric EQ)");
-    CHECK (getFullDisplayName (EffectId::limitteri) == "Limitteri (Hard Limiter)");
+    CHECK (getFullDisplayName (EffectId::limitteri) == "Kuri-Kalle (Hard Limiter)");
     for (const auto& info : getAllEffects())
     {
         const auto full = getFullDisplayName (info.id);

@@ -6,7 +6,7 @@
 namespace afax
 {
 
-/** Limitteri — lookahead true-peak limiter for mastering, with loudness targets. */
+/** Kuri-Kalle (internal key "limitteri") — lookahead true-peak limiter for mastering, with loudness targets. */
 class Limitteri final : public EffectBase
 {
 public:

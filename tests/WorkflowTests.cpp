@@ -2,7 +2,9 @@
 #include "PluginProcessor.h"
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 #include <cmath>
+#include <set>
 
 using namespace afax;
 
@@ -112,6 +114,72 @@ TEST_CASE ("Every factory preset names real parameters with in-range values", "[
     }
     for (const auto& info : getAllEffects())
         CHECK (perEffect[info.id] >= 4);
+}
+
+TEST_CASE ("The big preset lists are distinct and change the sound safely", "[workflow][presets]")
+{
+    const auto [effect, expected] = GENERATE (std::pair { EffectId::iikuu, 71 }, std::pair { EffectId::moltibandi, 52 },
+                                                std::pair { EffectId::masteri, 55 }, std::pair { EffectId::presoori, 62 },
+                                                std::pair { EffectId::diilei, 75 }, std::pair { EffectId::riiverbi, 83 },
+                                                std::pair { EffectId::flainsari, 83 }, std::pair { EffectId::chorus, 79 },
+                                                std::pair { EffectId::feisseri, 49 }, std::pair { EffectId::dissari, 53 },
+                                                std::pair { EffectId::bittikrassari, 44 }, std::pair { EffectId::nakkimuki, 35 },
+                                                std::pair { EffectId::limitteri, 16 }, std::pair { EffectId::diiassari, 16 },
+                                                std::pair { EffectId::loyly, 42 });
+    JuceInit j;
+    AfaxProcessor p;
+    p.setPlayConfigDetails (2, 2, 48000.0, 512);
+    p.prepareToPlay (48000.0, 512);
+
+    juce::StringArray names;
+    std::set<std::vector<float>> settings;
+    for (const auto& entry : p.getPresets().getEntries (effect))
+    {
+        if (entry.kind != PresetManager::Entry::Kind::factory)
+            continue;
+        INFO ("preset " << entry.name);
+        CHECK_FALSE (names.contains (entry.name));
+        names.add (entry.name);
+        REQUIRE (p.getPresets().load (entry));
+        std::vector<float> values;
+        for (auto* prm : p.getParameters())
+            values.push_back (prm->getValue());
+        CHECK (settings.insert (values).second); // no two presets are the same
+        p.prepareToPlay (48000.0, 512);
+
+        // Wide noise at a typical mix level, so dynamic and mid/side bands work too.
+        juce::Random rng (7);
+        juce::AudioBuffer<float> buf (2, 512);
+        juce::MidiBuffer midi;
+        double in = 0.0, out = 0.0, diff = 0.0;
+        float peak = 0.0f;
+        for (int b = 0; b < 100; ++b)
+        {
+            for (int ch = 0; ch < 2; ++ch)
+                for (int i = 0; i < 512; ++i)
+                    buf.setSample (ch, i, 0.5f * (rng.nextFloat() - 0.5f));
+            const juce::AudioBuffer<float> dry (buf);
+            p.processBlock (buf, midi);
+            for (int ch = 0; ch < 2; ++ch)
+                for (int i = 0; i < 512; ++i)
+                {
+                    const double x = dry.getSample (ch, i), y = buf.getSample (ch, i);
+                    in += x * x;
+                    out += y * y;
+                    peak = std::max (peak, (float) std::abs (y));
+                    diff += (y - x) * (y - x);
+                }
+        }
+        CHECK (std::isfinite (out));
+        CHECK (diff > in * 1.0e-4);                                      // it does something
+        if (effect == EffectId::masteri) // mastering is meant to be loud, but must stay under its ceiling
+            CHECK (juce::Decibels::gainToDecibels (peak) <= plain (p, "masteri.ceiling") + 0.1f);
+        else if (effect == EffectId::limitteri) // so is Kuri-Kalle, the mastering limiter
+            CHECK (juce::Decibels::gainToDecibels (peak) <= plain (p, "limitteri.ceiling") + 0.1f);
+        else
+            CHECK (juce::Decibels::gainToDecibels (std::sqrt (out / in)) < 6.0); // and is never a volume jump
+    }
+    CHECK (names.size() >= expected);
 }
 
 TEST_CASE ("Loading a preset sets its values, resets the rest, and is one undo step", "[workflow][presets]")

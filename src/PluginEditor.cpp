@@ -1,5 +1,7 @@
 #include "PluginEditor.h"
 #include "ui/HockeyArt.h"
+#include "ui/SaunaArt.h"
+#include "ui/Icons.h"
 
 namespace afax
 {
@@ -30,6 +32,10 @@ EditorView::EditorView (AfaxProcessor& p, Theme& t) : processor (p), theme (t)
         effectSelector.addItem (hockey::jerseyLabel (info.id) + "  " + utf8 (getFullDisplayName (info.id)), itemId++);
     effectSelector.setTitle ("Effect");
     effectSelector.setTooltip ("Pick the effect for this instance. Only the selected effect uses CPU and memory.");
+    effectSelector.getProperties().set (paramIdProperty, ParamIDs::effect);
+    bypassButton.getProperties().set (paramIdProperty, ParamIDs::bypass);
+    deltaButton.getProperties().set (paramIdProperty, ParamIDs::delta);
+    matchButton.getProperties().set (paramIdProperty, ParamIDs::gainMatch);
     addAndMakeVisible (effectSelector);
     effectAttachment = std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment> (state, ParamIDs::effect, effectSelector);
 
@@ -135,6 +141,7 @@ EditorView::~EditorView()
 
 void EditorView::setupKnob (Knob& k, const juce::String& paramId, const juce::String& text, const juce::String& tip)
 {
+    k.slider.getProperties().set (paramIdProperty, paramId);
     k.slider.setTitle (text);
     k.slider.setTooltip (tip);
     k.slider.setTextBoxStyle (juce::Slider::TextBoxBelow, false, 80, 16);
@@ -199,10 +206,11 @@ void EditorView::rebuildControls()
 bool EditorView::updateStatus()
 {
     const bool bypassed = isBypassed();
-    juce::String status = bypassed ? "IN THE PENALTY BOX (BYPASSED)"
+    const bool sauna = shownEffect == EffectId::loyly;
+    juce::String status = bypassed ? juce::String (sauna ? "COOLING OFF OUTSIDE (BYPASSED)" : "IN THE PENALTY BOX (BYPASSED)")
                                    : processor.getEffectHost().get ((int) shownEffect).getStatusText();
     if (status.isEmpty())
-        status = "ON ICE";
+        status = sauna ? "THE STOVE IS HOT" : "ON ICE";
     const bool changed = bypassed != shownBypassed || status != shownStatus;
     shownBypassed = bypassed;
     shownStatus = status;
@@ -388,29 +396,68 @@ void EditorView::paint (juce::Graphics& g)
     const auto text = Theme::colour (pal.text);
     const auto primary = Theme::colour (pal.primary);
     const bool active = ! shownBypassed;
+    const bool sauna = shownEffect == EffectId::loyly;
 
-    // Arena: dark stands fading up into the roof.
-    juce::ColourGradient arena (Theme::colour (pal.background).brighter (0.06f), 0.0f, (float) bodyArea.getBottom(),
-                                Theme::colour (pal.background).darker (0.5f), 0.0f, 0.0f, false);
-    g.setGradientFill (arena);
-    g.fillAll();
+    if (sauna)
+    {
+        // Wood is detailed, so it is drawn once into an image and reused on every repaint
+        // (meters repaint 30 times a second). Capped at 2x pixels to keep memory low.
+        const float scale = juce::jlimit (1.0f, 2.0f, g.getInternalContext().getPhysicalPixelScaleFactor());
+        if (! woodCache.isValid() || std::abs (woodCacheScale - scale) > 0.01f)
+        {
+            woodCache = juce::Image (juce::Image::RGB, juce::roundToInt ((float) getWidth() * scale),
+                                     juce::roundToInt ((float) getHeight() * scale), true);
+            juce::Graphics wg (woodCache);
+            wg.addTransform (juce::AffineTransform::scale (scale));
+            sauna::drawWall (wg, getLocalBounds().toFloat(), pal, 1.0f);
+            sauna::drawBeam (wg, headerArea.toFloat(), pal, 1.0f);
+            sauna::drawBenchTop (wg, iceArea.toFloat(), pal, 1.0f);
+            sauna::drawBenchFront (wg, footerArea.toFloat(), pal, 1.0f);
+            woodCacheScale = scale;
+        }
+        g.drawImageTransformed (woodCache, juce::AffineTransform::scale (1.0f / woodCacheScale));
+    }
+    else
+    {
+        // Plain backdrop in the effect's colours; the controls are the picture.
+        juce::ColourGradient backdrop (Theme::colour (pal.background).brighter (0.06f), 0.0f, (float) bodyArea.getBottom(),
+                                       Theme::colour (pal.background).darker (0.5f), 0.0f, 0.0f, false);
+        g.setGradientFill (backdrop);
+        g.fillAll();
 
-    // Header: jersey band with stripes, logo, scoreboard and goal lamp.
-    g.setColour (Theme::colour (pal.panel));
-    g.fillRect (headerArea);
-    hockey::drawJerseyStripes (g, headerArea.toFloat(), pal, 1.0f);
+        g.setColour (Theme::colour (pal.panel));
+        g.fillRect (headerArea);
+        hockey::drawJerseyStripes (g, headerArea.toFloat(), pal, 1.0f);
+        hockey::drawControlSurface (g, iceArea.toFloat(), pal, 1.0f);
+        hockey::drawFooterBand (g, footerArea.toFloat(), pal, 1.0f);
+    }
 
+    // Header: logo, readout and the on/off light.
     auto logo = logoArea;
-    hockey::drawCrossedSticks (g, logo.removeFromLeft (logoArea.getHeight()).reduced (2.0f), text.withAlpha (0.9f), primary);
+    if (sauna)
+        sauna::drawLadle (g, logo.removeFromLeft (logoArea.getHeight()).reduced (2.0f), Theme::colour (pal.secondary).brighter (0.4f),
+                          juce::Colour (0xffc8743a));
+    else if (shownEffect == EffectId::nakkimuki)
+        icons::drawNakkimuki (g, logo.removeFromLeft (logoArea.getHeight()).expanded (3.0f, 3.0f));
+    else
+        hockey::drawCrossedSticks (g, logo.removeFromLeft (logoArea.getHeight()).reduced (2.0f), text.withAlpha (0.9f), primary);
     g.setColour (text);
     g.setFont (juce::FontOptions (28.0f, juce::Font::bold | juce::Font::italic));
     g.drawText (juce::String::fromUTF8 ("\xc3\x84" "f" "\xc3\x84" "X"), logo.translated (8.0f, 0.0f), juce::Justification::centredLeft);
 
-    hockey::drawJumbotron (g, jumboArea.toFloat(), pal, 1.0f,
-                           hockey::jerseyLabel (shownEffect) + "  " + upper (utf8 (info.displayName)), shownStatus);
-    hockey::drawGoalLamp (g, lampArea, active, 1.0f);
+    const auto readout = hockey::jerseyLabel (shownEffect) + "  " + upper (utf8 (info.displayName));
+    if (sauna)
+    {
+        sauna::drawThermometer (g, jumboArea.toFloat(), pal, 1.0f, upper (utf8 (info.displayName)), shownStatus);
+        sauna::drawStones (g, lampArea, active, 1.0f);
+    }
+    else
+    {
+        hockey::drawJumbotron (g, jumboArea.toFloat(), pal, 1.0f, readout, shownStatus);
+        hockey::drawGoalLamp (g, lampArea, active, 1.0f);
+    }
 
-    // Title strip: the name and its plain-English type, like a jersey nameplate.
+    // Title strip: the name and its plain-English type, like a nameplate.
     {
         auto r = titleArea.toFloat().withTrimmedLeft (22.0f).withRight ((float) prevPreset.getX() - 10.0f);
         const juce::Font nameFont (juce::FontOptions (24.0f, juce::Font::bold | juce::Font::italic));
@@ -430,16 +477,9 @@ void EditorView::paint (juce::Graphics& g)
         g.drawFittedText (type, r.toNearestInt(), juce::Justification::centredLeft, 1, 0.7f);
     }
 
-    // Control surface: ice with only faint markings, so the controls are the focus.
-    hockey::drawIceSurface (g, iceArea.toFloat(), pal, 1.0f, hockey::jerseyNumber (shownEffect));
-
-    // Boards along the bottom, where the global controls sit.
-    hockey::drawBoards (g, footerArea.toFloat(), pal, 1.0f);
-    g.setColour (text.withAlpha (0.4f));
-    g.setFont (juce::FontOptions (11.0f));
-    g.drawText ("Look inspired by " + utf8 (info.inspiration) + "  |  v" AFAX_VERSION_STRING
-                    "  |  Not affiliated with any hockey club, Liiga or the Finnish Ice Hockey Association.",
-                footerArea.withTrimmedBottom (2).removeFromBottom (18).reduced (14, 0), juce::Justification::centredLeft);
+    g.setColour (text.withAlpha (0.3f));
+    g.setFont (juce::FontOptions (9.0f));
+    g.drawText ("v" AFAX_VERSION_STRING, footerArea.withTop (footerArea.getBottom() - 12).withTrimmedRight (44), juce::Justification::centredRight);
 
     if (matchButton.getToggleState())
     {
@@ -521,9 +561,10 @@ void EditorView::resized()
     auto r = getLocalBounds();
     headerArea = r.removeFromTop (64);
     titleArea = r.removeFromTop (36);
-    footerArea = r.removeFromBottom (150);
+    footerArea = r.removeFromBottom (136);
     bodyArea = r;
     iceArea = bodyArea.reduced (14, 4);
+    woodCache = {};
 
     // Header: logo | scoreboard | selector, goal lamp, bypass.
     auto header = headerArea.withTrimmedBottom (12).reduced (14, 7);
@@ -549,8 +590,8 @@ void EditorView::resized()
     title.removeFromRight (4);
     prevPreset.setBounds (title.removeFromRight (26));
 
-    // Footer boards: IN meter, Input | Delta, Mix | Output, OUT meter.
-    auto knobs = footerArea.withTrimmedTop (25).withTrimmedBottom (24).reduced (30, 0);
+    // Footer: IN meter, Input | Delta, Mix | Output, OUT meter.
+    auto knobs = footerArea.withTrimmedTop (22).withTrimmedBottom (12).reduced (30, 0);
     auto place = [] (Knob& k, juce::Rectangle<int> b)
     {
         k.label.setBounds (b.removeFromTop (17).reduced (10, 0));
@@ -627,11 +668,12 @@ void EditorView::layoutBody()
 }
 
 //==============================================================================
-AfaxEditor::AfaxEditor (AfaxProcessor& p) : AudioProcessorEditor (p)
+AfaxEditor::AfaxEditor (AfaxProcessor& p) : AudioProcessorEditor (p), afaxProcessor (p)
 {
     setLookAndFeel (&theme);
     view = std::make_unique<EditorView> (p, theme);
     addAndMakeVisible (*view);
+    view->addMouseListener (this, true);
 
     setResizable (true, true);
     setResizeLimits (baseWidth * 3 / 4, baseHeight * 3 / 4, baseWidth * 2, baseHeight * 2);
@@ -642,8 +684,24 @@ AfaxEditor::AfaxEditor (AfaxProcessor& p) : AudioProcessorEditor (p)
 
 AfaxEditor::~AfaxEditor()
 {
+    view->removeMouseListener (this);
     view.reset();
     setLookAndFeel (nullptr);
+}
+
+void AfaxEditor::mouseUp (const juce::MouseEvent& e)
+{
+    if (! e.mods.isPopupMenu() || e.mouseWasDraggedSinceMouseDown() || getHostContext() == nullptr)
+        return;
+    for (auto* c = e.eventComponent; c != nullptr && c != this; c = c->getParentComponent())
+    {
+        const auto id = c->getProperties()[paramIdProperty].toString();
+        if (id.isEmpty())
+            continue;
+        if (auto menu = getHostContext()->getContextMenuForParameter (afaxProcessor.getState().getParameter (id)))
+            menu->showNativeMenu (getMouseXYRelative());
+        return;
+    }
 }
 
 void AfaxEditor::resized()
