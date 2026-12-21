@@ -112,7 +112,9 @@ public:
         }
         const float diffG = 0.75f * sp.diff * p (diffusion) / 100.0f;
         const float preSamples = p (predelay) * 0.001f * (float) sr;
-        const float modSamples = p (modDepth) / 100.0f * 12.0f * fsScale;
+        // Slow, shallow line modulation: enough to break up metallic ringing without the tail
+        // drifting off pitch (it recirculates, so every pass adds a little).
+        const float modSamples = p (modDepth) / 100.0f * 6.0f * fsScale;
         const float erMix = sp.erAmt * (1.0f - p (early) / 100.0f) * 1.2f;
         const float lateMix = 0.5f + p (early) / 100.0f;
         lowCutF.setup (true, sr, p (lowCut), 2);
@@ -165,7 +167,7 @@ public:
             float sum = 0.0f;
             for (int k = 0; k < numLines; ++k)
             {
-                const float mod = modSamples * lfos[(size_t) k].process (sr, 0.3f + 0.07f * (float) k, dsp::Lfo::Shape::sine);
+                const float mod = modSamples * lfos[(size_t) k].process (sr, 0.15f + 0.035f * (float) k, dsp::Lfo::Shape::sine);
                 float v = lines[(size_t) k].read (0, len[k] + mod);
                 const float lowPart = bassSplit[(size_t) k].lowPass (v, 0);
                 v = lowPart * gLow[(size_t) k] + (v - lowPart) * gHigh[(size_t) k];
