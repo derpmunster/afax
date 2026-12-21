@@ -55,7 +55,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y ninja-build xvfb libasound2-dev libx11-dev libxrandr-dev \
             libxinerama-dev libxcursor-dev libxcomposite-dev libxext-dev libfreetype-dev \
-            libfontconfig1-dev libgl1-mesa-dev gdb
+            libfontconfig1-dev libgl1-mesa-dev gdb python3-markdown fonts-dejavu-core
 
       - name: Install Ninja (macOS)
         if: runner.os == 'macOS'
@@ -78,6 +78,33 @@ jobs:
       - name: Unit tests
         shell: bash
         run: ctest --test-dir build -C ${{ env.BUILD_TYPE }} --output-on-failure
+
+      # The manual, Quick Start and Preset Reference, built from docs/manual and the plugin's own
+      # parameters and presets, so the PDFs in every release match the code. The release job adds
+      # them to the Windows and Mac zips. A failure here only leaves the manual out of the zips.
+      - name: Manual (PDFs)
+        id: manual
+        if: runner.os == 'Linux'
+        continue-on-error: true
+        shell: bash
+        run: |
+          version=$(sed -n 's/^project(AFAX VERSION \([0-9.]*\).*/\1/p' CMakeLists.txt)
+          cmake --build build --target afax_manual_dump --parallel 4
+          ./build/afax_manual_dump > manual-data.json
+          python3 tools/manual/build_manual.py manual-data.json "$version" docs/manual manual-out
+          pw="$RUNNER_TEMP/playwright"
+          mkdir -p "$pw"
+          (cd "$pw" && npm init -y > /dev/null && npm install --silent playwright@1 && npx playwright install --with-deps chromium)
+          NODE_PATH="$pw/node_modules" node tools/manual/pdf.js manual-out "$version"
+          mkdir -p manual-pdf
+          cp manual-out/*.pdf manual-pdf/
+
+      - name: Upload manual
+        if: runner.os == 'Linux' && steps.manual.outcome == 'success'
+        uses: actions/upload-artifact@v4
+        with:
+          name: AfAX-Manual
+          path: manual-pdf
 
       - name: Download pluginval
         shell: bash
@@ -149,6 +176,7 @@ jobs:
           - AU (Logic, GarageBand): copy AfAX.component to ~/Library/Audio/Plug-Ins/Components
           - CLAP: copy AfAX.clap to ~/Library/Audio/Plug-Ins/CLAP
           - AfAX.app runs on its own.
+          - Manual/ has the user manual, a 1-page Quick Start and the Preset Reference (PDF).
 
           These files are not signed or notarized yet, so macOS blocks them at first.
           After copying, run this once in Terminal:
@@ -167,6 +195,7 @@ jobs:
           - VST3: copy AfAX.vst3 to C:\Program Files\Common Files\VST3
           - CLAP: copy AfAX.clap to C:\Program Files\Common Files\CLAP
           - AfAX.exe runs on its own.
+          - Manual\ has the user manual, a 1-page Quick Start and the Preset Reference (PDF).
 
           Windows may warn about an unknown publisher, because these files are not signed yet.
           EOF
@@ -219,6 +248,25 @@ jobs:
           pattern: AfAX-*-zip
           merge-multiple: true
           path: zips
+
+      - uses: actions/download-artifact@v4
+        id: manual
+        continue-on-error: true
+        with:
+          name: AfAX-Manual
+          path: manual
+
+      - name: Add the manual to the zips
+        shell: bash
+        run: |
+          if ls manual/*.pdf > /dev/null 2>&1; then
+            mkdir -p staging/Manual
+            cp manual/*.pdf staging/Manual/
+            for z in zips/*.zip; do (cd staging && zip -q -r "../$z" Manual); done
+            unzip -l "zips/$(ls zips | head -1)" | grep Manual/
+          else
+            echo "::warning::The manual PDFs were not built, so the zips go out without them."
+          fi
 
       - name: Publish
         shell: bash

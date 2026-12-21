@@ -1,0 +1,82 @@
+<!-- ÄfÄX manual section for eetusalin.fi/projects/afax/
+     Paste where the manual should appear. All styles are scoped under .afax-manual.
+     Upload the three PDFs next to the page (or change the href values below). -->
+<section class="afax-manual" id="manual">
+  <style>
+    .afax-manual{--ink:#0b1430;--blue:#1d3f8f;--amber:#ffb000;font-family:inherit;line-height:1.5;color:inherit;max-width:960px;margin:2rem auto}
+    .afax-manual h2{font-size:1.6rem;margin:0 0 .4rem;border-bottom:3px solid var(--amber);padding-bottom:.3rem}
+    .afax-manual h3{font-size:1.1rem;margin:1.4rem 0 .4rem}
+    .afax-manual .afax-dl{display:flex;flex-wrap:wrap;gap:.6rem;margin:1rem 0}
+    .afax-manual .afax-dl a{display:inline-block;padding:.55rem .9rem;border-radius:6px;background:var(--ink);color:#fff;text-decoration:none;font-weight:600}
+    .afax-manual .afax-dl a.alt{background:transparent;color:var(--blue);border:2px solid var(--blue)}
+    .afax-manual ol,.afax-manual ul{padding-left:1.3rem}
+    .afax-manual table{width:100%;border-collapse:collapse;font-size:.92rem}
+    .afax-manual th{background:var(--blue);color:#fff;text-align:left;padding:.35rem .5rem}
+    .afax-manual td{border-bottom:1px solid rgba(127,127,127,.3);padding:.35rem .5rem;vertical-align:top}
+    .afax-manual .afax-try{background:rgba(255,176,0,.15);border-left:4px solid var(--amber);padding:.6rem .8rem;border-radius:4px;margin:1rem 0}
+    .afax-manual .afax-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:.4rem;padding:0;list-style:none}
+    .afax-manual .afax-grid li{border:1px solid rgba(127,127,127,.3);border-radius:6px;padding:.4rem .6rem}
+    .afax-manual .afax-grid b{display:block}
+    .afax-manual details{margin:.5rem 0}
+    .afax-manual summary{cursor:pointer;font-weight:600}
+  </style>
+
+  <h2>Manual</h2>
+  <p>ÄfÄX is one plugin holding 16 separate effects. You pick one per instance, and only that one uses CPU. Every effect has a Simple view, an Advanced view and factory presets named <b>Source: Job</b>, so you can tell what each one is for.</p>
+
+  <div class="afax-dl">
+    <a href="AFAX_Manual.pdf">Full manual (PDF, 15 pages)</a>
+    <a href="AFAX_QuickStart.pdf" class="alt">1-page Quick Start</a>
+    <a href="AFAX_Preset_Reference.pdf" class="alt">Preset Reference (every preset)</a>
+  </div>
+
+  <h3>Quick Start in 30 seconds</h3>
+  <ol>
+    <li>Load ÄfÄX on a drum loop.</li>
+    <li>In the effect menu choose <b>#11 Nakkimuki (Fattener)</b>, then the preset <b>Drums: Thick Kit</b>.</li>
+    <li>Turn <b>Mix</b> to 50 %. Do it after loading the preset, because a preset load sets Mix back to 100 %.</li>
+    <li>Turn on <b>Level Match</b> and click <b>Bypass</b> to compare.</li>
+  </ol>
+  <div class="afax-try"><b>Try this:</b> click <b>Delta</b> to hear only what the effect adds.</div>
+
+  <h3>The 16 effects</h3>
+  <ul class="afax-grid">
+    <li><b>#01 Iikuu</b>Parametric EQ</li><li><b>#02 MultiKompro</b>Multiband Compressor</li>
+    <li><b>#03 Maisteri</b>Mastering Suite</li><li><b>#04 PaineKompura</b>Compressor</li>
+    <li><b>#05 Kaikuu</b>Delay</li><li><b>#06 Kaivo</b>Reverb</li>
+    <li><b>#07 Väpättäjä</b>Retro Flanger</li><li><b>#08 Piu-Pau</b>Phaser</li>
+    <li><b>#09 Räyhääjä</b>Distortion</li><li><b>#10 Murskaaja</b>Bitcrusher</li>
+    <li><b>#11 Nakkimuki</b>Fattener</li><li><b>#12 Kuri-Kalle</b>Hard Limiter</li>
+    <li><b>#13 Shhh!</b>De-Esser</li><li><b>#14 Monistaja</b>Chorus</li>
+    <li><b>#15 Löyly</b>Analog Warmth &amp; Grain</li><li><b>#16 Suodatin</b>Filter</li>
+  </ul>
+
+  <h3>Which preset for which job</h3>
+  <table>
+    <thead><tr><th>Job</th><th>Use (Effect › Preset)</th><th>Avoid</th></tr></thead>
+    <tbody>
+      <tr><td>Drum loop, thicker</td><td>Nakkimuki › Drums: Thick Kit</td><td>Mix Bus: Little Extra</td></tr>
+      <tr><td>Drum loop, lo-fi</td><td>Murskaaja › Drums: Lo-Fi Break</td><td>Console: Arcade Drums</td></tr>
+      <tr><td>Vocal EQ</td><td>Iikuu › Vocal: Clean and Present</td><td>FX: Telephone</td></tr>
+      <tr><td>Vocal levelling</td><td>PaineKompura › Vocal: Leveler</td><td>Vocal: Catch the Peaks</td></tr>
+      <tr><td>Vocal lo-fi but clear</td><td>Löyly › Vocal: Lo-Fi Bedroom</td><td>Murskaaja › Vocal: Radio Robot</td></tr>
+      <tr><td>Vocal telephone</td><td>Iikuu › FX: Telephone</td><td>Murskaaja › Broken Digital: Dropouts</td></tr>
+      <tr><td>Vocal delay on a send</td><td>Kaikuu › Send: Vocal Delay, Echo Only</td><td>Vocal: Slapback</td></tr>
+      <tr><td>Vocal reverb on a send</td><td>Kaivo › Send: Vocal Plate, Reverb Only</td><td>Space: Cathedral</td></tr>
+      <tr><td>Bass thicker</td><td>Nakkimuki › Bass: Sausage Fat</td><td>Drums: Thick Kit</td></tr>
+      <tr><td>Pad, nostalgic</td><td>Löyly › Synth: Pad Cassette</td><td>FX: Broken Tape Machine</td></tr>
+      <tr><td>Filter build</td><td>Suodatin › Pop: Intro Low-Pass Build</td><td>Techno: Acid Squelch</td></tr>
+      <tr><td>Master for streaming</td><td>Maisteri › Streaming: Balanced</td><td>Kuri-Kalle › Club: Hard and Loud</td></tr>
+    </tbody>
+  </table>
+
+  <details>
+    <summary>Installation</summary>
+    <ul>
+      <li><b>Windows VST3:</b> copy <code>AfAX.vst3</code> to <code>C:\Program Files\Common Files\VST3</code></li>
+      <li><b>FL Studio native (Windows):</b> copy the folder <code>FL Studio\AfAX</code> to <code>C:\Program Files\Image-Line\FL Studio 2026\Plugins\Fruity\Effects</code>, then rescan via <i>Options › Manage plugins</i></li>
+      <li><b>macOS VST3 / AU:</b> copy to <code>~/Library/Audio/Plug-Ins/VST3</code> / <code>~/Library/Audio/Plug-Ins/Components</code>. The builds are unsigned, so see the README in the zip</li>
+      <li>Downloads: <a href="https://github.com/derpmunster/afax/releases">github.com/derpmunster/afax/releases</a></li>
+    </ul>
+  </details>
+</section>
