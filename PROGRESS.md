@@ -39,7 +39,6 @@
 - Tests: 38 cases pass (new: undo, automation not recorded, preset validity/load/undo, user preset round trip, lines + state, Level Match, analyser feed). pluginval strictness 10 passes.
 
 ## Needs human
-- **JUCE licence:** JUCE 8 is AGPLv3 or commercial. Choose before any closed-source or paid release.
 - **Code signing:** Apple Developer ID (Application + Installer) and a Windows Authenticode option (e.g. Azure Trusted Signing).
 - **FL Studio testing:** load the CI artifact in FL Studio on Windows and macOS (see README).
 - **Theme colours:** confirm each club's official colours (see docs/themes.md).
