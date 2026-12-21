@@ -75,16 +75,21 @@ namespace
             would), returning the output. */
         juce::AudioBuffer<float> run (const juce::AudioBuffer<float>& in)
         {
+            // Every output sample is written (the last block may be short), so nothing is
+            // left uninitialised: on macOS fresh memory is not zeroed.
             juce::AudioBuffer<float> out (2, in.getNumSamples());
-            for (int pos = 0; pos + block <= in.getNumSamples(); pos += block)
+            out.clear();
+            for (int pos = 0; pos < in.getNumSamples(); pos += block)
             {
+                const int len = std::min (block, in.getNumSamples() - pos);
+                juce::AudioBuffer<float> chunk (buf.getArrayOfWritePointers(), 2, len);
                 for (int ch = 0; ch < 2; ++ch)
-                    buf.copyFrom (ch, 0, in, std::min (ch, in.getNumChannels() - 1), pos, block);
-                p.processBlock (buf, midi);
+                    chunk.copyFrom (ch, 0, in, std::min (ch, in.getNumChannels() - 1), pos, len);
+                p.processBlock (chunk, midi);
                 for (int ch = 0; ch < 2; ++ch)
-                    out.copyFrom (ch, pos, buf, ch, 0, block);
-                processed += block;
-                if (processed % tickSamples < block)
+                    out.copyFrom (ch, pos, chunk, ch, 0, len);
+                processed += len;
+                if (processed % tickSamples < len)
                     p.serviceEffects();
             }
             return out;
