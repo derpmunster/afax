@@ -160,9 +160,7 @@ void AfaxProcessor::releaseResources()
 void AfaxProcessor::serviceEffects()
 {
     host.service ((int) getSelectedEffect());
-    const int active = host.getActiveIndex();
-    if (host.isPrepared (active))
-        host.get (active).messageThreadTick (state);
+    host.withPreparedActive ([this] (Effect& e) { e.messageThreadTick (state); });
 
     const int latency = host.get (host.getActiveIndex()).getLatencySamples();
     if (latency != getLatencySamples())
