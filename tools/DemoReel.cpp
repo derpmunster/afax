@@ -3,7 +3,8 @@
 // reel needs no samples and can be rebuilt after any UI or DSP change.
 //
 // Usage: afax_demo_reel <output-dir> [--quick]
-//   Writes <output-dir>/afax-demo-reel.mp4, afax-demo-reel.wav and a few still frames.
+//   Writes <output-dir>/afax-demo-reel.mp4 (with chapters), afax-demo-reel.wav, a few still
+//   frames, and the chapter timings as timings.json, chapters.vtt and timings.txt.
 //   Needs ffmpeg on the PATH. --quick renders only three effects (for checking the look).
 #include "PluginEditor.h"
 #include "PluginProcessor.h"
@@ -540,6 +541,7 @@ public:
     void titleCard (const Stereo& music, double seconds, bool intro)
     {
         const int frames = (int) (seconds * fps);
+        chapters.push_back ({ {}, intro ? "Intro" : "Outro", {}, 0, framesWritten, -1, -1, framesWritten + frames });
         for (int f = 0; f < frames; ++f)
         {
             const int start = f * frameSamples;
@@ -595,6 +597,10 @@ public:
         const Stereo music = sc.source (stems);
         const double offEnd = 2 * bar, onEnd = 4 * bar, tweakEnd = 7 * bar;
         const int frames = (int) std::ceil (tweakEnd * fps);
+        chapters.push_back ({ key, juce::String::fromUTF8 (info.displayName.data(), (int) info.displayName.size()),
+                              juce::String::fromUTF8 (info.category.data(), (int) info.category.size()), number, framesWritten,
+                              framesWritten + (int) std::ceil (offEnd * fps), framesWritten + (int) std::ceil (onEnd * fps),
+                              framesWritten + frames });
         juce::AudioBuffer<float> buf (2, frameSamples);
         juce::MidiBuffer midi;
 
@@ -697,6 +703,7 @@ private:
         const juce::Image::BitmapData data (img, juce::Image::BitmapData::readOnly);
         for (int y = 0; y < videoH; ++y)
             std::fwrite (data.getLinePointer (y), 4, (size_t) videoW, video);
+        ++framesWritten;
     }
 
     void saveStill (const juce::Image& img, const juce::String& name)
@@ -819,9 +826,72 @@ private:
         juce::ignoreUnused (pal);
     }
 
+public:
+    /** Where each part of the reel starts, for a website or a video page. Frame numbers;
+        `on` and `tweak` are -1 for the title cards. */
+    struct Chapter
+    {
+        juce::String key, name, type;
+        int number = 0, start = 0, on = -1, tweak = -1, end = 0;
+        juce::String title() const { return type.isEmpty() ? name : name + " (" + type + ")"; }
+    };
+
+    /** Writes the chapter timings three ways: timings.json (for a website), chapters.vtt
+        (WebVTT chapters for an HTML5 <video> track) and timings.txt (a plain list that also
+        works as YouTube chapters), plus chapters.ffmeta, which the final mux embeds in the MP4. */
+    void writeTimings() const
+    {
+        auto secs = [] (int frame) { return (double) frame / fps; };
+        auto clock = [&] (int frame, bool millis)
+        {
+            const double t = secs (frame);
+            const int whole = (int) t, m = whole / 60, sec = whole % 60, ms = (int) std::lround ((t - whole) * 1000.0) % 1000;
+            auto two = [] (int v) { return juce::String (v).paddedLeft ('0', 2); };
+            return millis ? "00:" + two (m) + ":" + two (sec) + "." + juce::String (ms).paddedLeft ('0', 3)
+                          : juce::String (m) + ":" + two (sec);
+        };
+        auto num = [&] (int frame) { return juce::String (secs (frame), 3); };
+        const int total = chapters.empty() ? 0 : chapters.back().end;
+
+        const auto reelTitle = juce::String::fromUTF8 ("\xc3\x84" "f" "\xc3\x84" "X demo reel");
+        juce::String json = "{\n  \"title\": \"" + reelTitle + "\",\n  \"duration\": " + num (total)
+                            + ",\n  \"sections\": \"Each effect plays its music bypassed (off), then on, then with its knobs turned (tweak). Times are in seconds.\",\n  \"chapters\": [\n";
+        juce::String vtt = "WEBVTT\n\n", txt, meta = ";FFMETADATA1\ntitle=" + reelTitle + "\n";
+        for (size_t i = 0; i < chapters.size(); ++i)
+        {
+            const auto& c = chapters[i];
+            json << "    { ";
+            if (c.number > 0)
+                json << "\"number\": " << c.number << ", \"key\": \"" << c.key << "\", \"name\": \"" << c.name << "\", \"type\": \"" << c.type
+                     << "\", \"start\": " << num (c.start) << ", \"off\": " << num (c.start) << ", \"on\": " << num (c.on)
+                     << ", \"tweak\": " << num (c.tweak) << ", \"end\": " << num (c.end);
+            else
+                json << "\"name\": \"" << c.name << "\", \"start\": " << num (c.start) << ", \"end\": " << num (c.end);
+            json << " }" << (i + 1 < chapters.size() ? "," : "") << "\n";
+
+            vtt << (int) i + 1 << "\n" << clock (c.start, true) << " --> " << clock (c.end, true) << "\n" << c.title() << "\n\n";
+            meta << "[CHAPTER]\nTIMEBASE=1/1000\nSTART=" << juce::roundToInt (secs (c.start) * 1000.0)
+                 << "\nEND=" << juce::roundToInt (secs (c.end) * 1000.0) << "\ntitle=" << c.title() << "\n";
+
+            // YouTube wants the first chapter at 0:00 and none shorter than 10 s, so the title
+            // cards are folded into the first and last effects in this list.
+            if (c.number > 0)
+                txt << clock (i == 1 ? 0 : c.start, false) << " " << c.title() << "\n";
+        }
+        json << "  ]\n}\n";
+        outDir.getChildFile ("timings.json").replaceWithText (json, false, false, "\n");
+        outDir.getChildFile ("chapters.vtt").replaceWithText (vtt, false, false, "\n");
+        outDir.getChildFile ("timings.txt").replaceWithText (txt, false, false, "\n");
+        outDir.getChildFile ("chapters.ffmeta").replaceWithText (meta, false, false, "\n");
+    }
+
+private:
+
     juce::File outDir;
     AfaxProcessor processor;
     FILE* video = nullptr;
+    int framesWritten = 0;
+    std::vector<Chapter> chapters;
     std::vector<float> audioL, audioR;
 };
 } // namespace
@@ -860,14 +930,21 @@ int main (int argc, char** argv)
     reel.titleCard (intro, 4.0, false);
     reel.closeVideo();
     reel.writeAudio();
+    reel.writeTimings();
 
     const auto v = outDir.getChildFile ("video-only.mp4").getFullPathName();
     const auto a = outDir.getChildFile ("afax-demo-reel.wav").getFullPathName();
     const auto o = outDir.getChildFile ("afax-demo-reel.mp4").getFullPathName();
-    const auto cmd = "ffmpeg -loglevel error -y -i \"" + v + "\" -i \"" + a + "\" -c:v copy -c:a aac -b:a 256k -movflags +faststart -shortest \"" + o + "\"";
+    const auto meta = outDir.getChildFile ("chapters.ffmeta").getFullPathName();
+    const auto cmd = "ffmpeg -loglevel error -y -i \"" + v + "\" -i \"" + a + "\" -i \"" + meta
+                     + "\" -map 0:v -map 1:a -map_metadata 2 -map_chapters 2 -c:v copy -c:a aac -b:a 256k -movflags +faststart -shortest \""
+                     + o + "\"";
     const int rc = std::system (cmd.toRawUTF8());
     if (rc == 0)
+    {
         outDir.getChildFile ("video-only.mp4").deleteFile();
+        outDir.getChildFile ("chapters.ffmeta").deleteFile();
+    }
     std::printf ("%s\n", o.toRawUTF8());
     return rc == 0 ? 0 : 1;
 }

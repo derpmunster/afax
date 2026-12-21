@@ -29,7 +29,7 @@ Formats: **VST3** (Windows, macOS), a **native FL Studio plugin** (Windows), plu
 
 All 16 effects have working DSP (first versions), a Simple and an Advanced view, and over 850 factory presets sorted by genre and instrument, plus user presets, A/B line changes, Level Match and undo/redo. See [PLAN.md](PLAN.md), [PROGRESS.md](PROGRESS.md) and [KNOWN_ISSUES.md](KNOWN_ISSUES.md).
 
-Screenshots of every effect are in [docs/gallery](docs/gallery). A demo reel (every effect off, on, then with its knobs turned, about 3.6 minutes) is rendered by `tools/DemoReel.cpp`: build the `afax_demo_reel` target and run `xvfb-run -a build/afax_demo_reel <folder>` on Linux (needs ffmpeg). The music is synthesized by the tool, so it needs no samples.
+Screenshots of every effect are in [docs/gallery](docs/gallery). A demo reel (every effect off, on, then with its knobs turned, about 3.6 minutes) is rendered by `tools/DemoReel.cpp`: build the `afax_demo_reel` target and run `xvfb-run -a build/afax_demo_reel <folder>` on Linux (needs ffmpeg). The music is synthesized by the tool, so it needs no samples. It also writes the chapter timings for a website: `timings.json` (start of each effect and of its off, on and tweak parts), `chapters.vtt` (WebVTT chapters for an HTML5 video) and `timings.txt` (a plain list that also works as YouTube chapters); the MP4 carries the same chapters.
 
 ## Downloads
 
