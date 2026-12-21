@@ -2,10 +2,11 @@
 // turned, while the editor is filmed at 30 fps. The music is synthesized here, so the
 // reel needs no samples and can be rebuilt after any UI or DSP change.
 //
-// Usage: afax_demo_reel <output-dir> [--quick]
+// Usage: afax_demo_reel <output-dir> [--quick] [--audio-only]
 //   Writes <output-dir>/afax-demo-reel.mp4 (with chapters), afax-demo-reel.wav, a few still
 //   frames, and the chapter timings as timings.json, chapters.vtt and timings.txt.
 //   Needs ffmpeg on the PATH. --quick renders only three effects (for checking the look).
+//   --audio-only skips the pictures and writes the WAV, an MP3 and the timings (much faster).
 #include "PluginEditor.h"
 #include "PluginProcessor.h"
 #include "dsp/DspCore.h"
@@ -477,9 +478,12 @@ std::vector<Scene> makeScript()
             { "threshold", { { 0.34f, -32.0f }, { 0.7f, -40.0f } } } } },
         { E::chorus,
           [] (const Stems& s) { return mixStems ({ { &s.pad, 1.0f }, { &s.pluck, 0.6f } }, peak); },
-          { { "style", 6.0f }, { "rate", 0.6f }, { "depth", 50.0f }, { "level", 70.0f } },
-          { { "depth", { { 0.0f, 50.0f }, { 0.5f, 100.0f } } },
-            { "rate", { { 0.3f, 0.6f }, { 0.7f, 3.0f }, { 1.0f, 0.6f } } } } },
+          // The "Guitar: Acoustic Shimmer" preset (Eetu's pick); the tweak only deepens and widens
+          // it gently (fast, deep settings turn a chorus into vibrato, which sounded out of tune).
+          { { "style", 2.0f }, { "rate", 0.35f }, { "depth", 18.0f }, { "voices", 1.0f }, { "level", 45.0f },
+            { "delay", 10.0f }, { "lowcut", 250.0f } },
+          { { "depth", { { 0.0f, 18.0f }, { 0.5f, 35.0f }, { 1.0f, 25.0f } } },
+            { "width", { { 0.2f, 100.0f }, { 0.7f, 140.0f } } } } },
         { E::loyly,
           [] (const Stems& s) { return mixStems ({ { &s.keys, 1.0f }, { &s.kick, 0.8f }, { &s.snare, 0.6f }, { &s.hats, 0.6f }, { &s.bass, 0.8f } }, peak); },
           { { "character", 1.0f }, { "warmth", 60.0f }, { "grain", 30.0f }, { "tone", -20.0f }, { "wobble", 15.0f } },
@@ -559,6 +563,11 @@ public:
                 audioL.push_back (music.l[(size_t) src] * gain);
                 audioR.push_back (music.r[(size_t) src] * gain);
             }
+            if (audioOnly)
+            {
+                writeFrame ({});
+                continue;
+            }
             juce::Image frame (juce::Image::ARGB, videoW, videoH, true);
             juce::Graphics g (frame);
             drawTitle (g, intro, (float) f / (float) frames);
@@ -589,9 +598,10 @@ public:
         bypass->setValueNotifyingHost (1.0f);
         processor.getEffectHost().get ((int) sc.effect).reset();
 
-        std::unique_ptr<juce::AudioProcessorEditor> editor (processor.createEditor());
-        editor->setSize (EditorView::baseWidth, EditorView::baseHeight);
-        auto* view = dynamic_cast<EditorView*> (editor->getChildComponent (0));
+        std::unique_ptr<juce::AudioProcessorEditor> editor (audioOnly ? nullptr : processor.createEditor());
+        if (editor != nullptr)
+            editor->setSize (EditorView::baseWidth, EditorView::baseHeight);
+        auto* view = editor != nullptr ? dynamic_cast<EditorView*> (editor->getChildComponent (0)) : nullptr;
 
         juce::StringArray tweakNames;
         const auto prefix = juce::String::fromUTF8 (info.displayName.data(), (int) info.displayName.size()) + " ";
@@ -646,6 +656,11 @@ public:
                 const float g = std::min ({ 1.0f, (float) n / (float) fadeIn, (float) (totalSamples - n) / (float) fadeOut });
                 audioL.push_back (buf.getSample (0, i) * g);
                 audioR.push_back (buf.getSample (1, i) * g);
+            }
+            if (audioOnly)
+            {
+                writeFrame ({});
+                continue;
             }
 
             if (view != nullptr)
@@ -712,7 +727,10 @@ private:
     void writeFrame (const juce::Image& img)
     {
         if (video == nullptr)
+        {
+            framesWritten += audioOnly ? 1 : 0;
             return;
+        }
         const juce::Image::BitmapData data (img, juce::Image::BitmapData::readOnly);
         for (int y = 0; y < videoH; ++y)
             std::fwrite (data.getLinePointer (y), 4, (size_t) videoW, video);
@@ -904,6 +922,9 @@ private:
     AfaxProcessor processor;
     FILE* video = nullptr;
     int framesWritten = 0;
+public:
+    bool audioOnly = false; // count frames for the timings, but draw and encode nothing
+private:
     std::vector<Chapter> chapters;
     std::vector<float> audioL, audioR;
 };
@@ -914,11 +935,17 @@ int main (int argc, char** argv)
     juce::ScopedJuceInitialiser_GUI init;
     const juce::File outDir (argc > 1 ? juce::File::getCurrentWorkingDirectory().getChildFile (argv[1])
                                       : juce::File::getCurrentWorkingDirectory().getChildFile ("demo-reel"));
-    const bool quick = argc > 2 && juce::String (argv[2]) == "--quick";
+    bool quick = false, audioOnly = false;
+    for (int i = 2; i < argc; ++i)
+    {
+        quick = quick || juce::String (argv[i]) == "--quick";
+        audioOnly = audioOnly || juce::String (argv[i]) == "--audio-only";
+    }
     outDir.createDirectory();
 
     Reel reel (outDir);
-    if (! reel.openVideo())
+    reel.audioOnly = audioOnly;
+    if (! audioOnly && ! reel.openVideo())
     {
         std::fprintf (stderr, "could not start ffmpeg\n");
         return 1;
@@ -944,6 +971,16 @@ int main (int argc, char** argv)
     reel.closeVideo();
     reel.writeAudio();
     reel.writeTimings();
+
+    if (audioOnly)
+    {
+        outDir.getChildFile ("chapters.ffmeta").deleteFile();
+        const auto wav = outDir.getChildFile ("afax-demo-reel.wav").getFullPathName();
+        const auto mp3 = outDir.getChildFile ("afax-demo-reel-audio.mp3").getFullPathName();
+        const int rc = std::system (("ffmpeg -loglevel error -y -i \"" + wav + "\" -codec:a libmp3lame -b:a 192k \"" + mp3 + "\"").toRawUTF8());
+        std::printf ("%s\n", mp3.toRawUTF8());
+        return rc == 0 ? 0 : 1;
+    }
 
     const auto v = outDir.getChildFile ("video-only.mp4").getFullPathName();
     const auto a = outDir.getChildFile ("afax-demo-reel.wav").getFullPathName();
