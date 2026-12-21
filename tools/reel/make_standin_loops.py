@@ -1,0 +1,177 @@
+#!/usr/bin/env python3
+"""Stand-in source loops for the ÄfÄX demo reel, until real recordings replace them.
+
+Writes drums.wav, vocal.wav, vocalchop.wav, pad.wav, keys.wav, bass.wav and fullmix.wav
+(48 kHz, 32-bit float, stereo) at 120 BPM in A minor (Am7, Fmaj7, Cmaj7, G6) into the
+folder given on the command line. Every pitched note is a chord tone of its bar.
+
+Needs numpy and scipy. The vocal uses Festival's text2wave with the cmu_us_slt_arctic_hts
+voice (apt: festival festvox-us-slt-hts); without it the vocal loops are skipped.
+"""
+import os, subprocess, sys, tempfile
+import numpy as np
+from scipy import signal
+from scipy.io import wavfile
+
+SR = 48000
+BPM = 120.0
+BEAT = 60.0 / BPM
+BAR = 4 * BEAT
+rng = np.random.default_rng(7)
+
+def n(seconds): return int(round(seconds * SR))
+def hz(midi): return 440.0 * 2 ** ((midi - 69) / 12)
+
+# Am7, Fmaj7, Cmaj7, G6: (bass root, chord tones low to high)
+CHORDS = [(45, [57, 60, 64, 67]), (41, [57, 60, 64, 65]), (48, [55, 59, 60, 64]), (43, [55, 59, 62, 64])]
+
+def stereo(length): return np.zeros((n(length), 2))
+
+def add(buf, start, mono, pan=0.0, gain=1.0):
+    a = (pan + 1) * np.pi / 4
+    s = n(start) if isinstance(start, float) else start
+    e = min(len(buf), s + len(mono))
+    if e <= s: return
+    buf[s:e, 0] += mono[:e - s] * np.cos(a) * np.sqrt(2) * gain
+    buf[s:e, 1] += mono[:e - s] * np.sin(a) * np.sqrt(2) * gain
+
+def env(length, attack, decay):
+    t = np.arange(n(length)) / SR
+    return np.minimum(1, t / max(attack, 1e-4)) * np.exp(-t / decay)
+
+def normalise(buf, peak_db=-6.0):
+    return buf * (10 ** (peak_db / 20) / max(1e-9, np.abs(buf).max()))
+
+# ---------------------------------------------------------------- drums
+def kick():
+    t = np.arange(n(0.45)) / SR
+    f = 46 + 110 * np.exp(-t / 0.035)
+    body = np.sin(2 * np.pi * np.cumsum(f) / SR) * np.exp(-t / 0.28)
+    click = rng.standard_normal(len(t)) * np.exp(-t / 0.002) * 0.4
+    return np.tanh(1.6 * (body + click))
+
+def snare():
+    t = np.arange(n(0.3)) / SR
+    noise = signal.sosfilt(signal.butter(2, [1500, 7500], 'bandpass', fs=SR, output='sos'), rng.standard_normal(len(t)))
+    tone = np.sin(2 * np.pi * 185 * t) * np.exp(-t / 0.06) + 0.5 * np.sin(2 * np.pi * 330 * t) * np.exp(-t / 0.04)
+    return 0.9 * noise * np.exp(-t / 0.13) * 3 + 0.8 * tone
+
+def hat(open_hat=False):
+    length = 0.32 if open_hat else 0.06
+    t = np.arange(n(length)) / SR
+    x = signal.sosfilt(signal.butter(4, 7000, 'highpass', fs=SR, output='sos'), rng.standard_normal(len(t)))
+    return x * np.exp(-t / (0.11 if open_hat else 0.018))
+
+def drums(bars=4):
+    buf = stereo(bars * BAR + 1)
+    k, s = kick(), snare()
+    for b in range(bars):
+        t0 = b * BAR
+        for pos in [0, 1.5, 2.0] + ([3.75] if b % 2 else [2.75]):           # boom-bap kick pattern
+            add(buf, t0 + pos * BEAT, k, 0.0, 1.0 if pos in (0, 2.0) else 0.8)
+        for pos in (1.0, 3.0):
+            add(buf, t0 + pos * BEAT, s, 0.05, 0.85)
+        for pos in (1.75, 3.25) if b % 2 else (2.25,):                       # ghost notes
+            add(buf, t0 + pos * BEAT, s, 0.05, 0.18)
+        for i in range(8):                                                   # swung 8th hats
+            pos = i * 0.5 + (0.06 if i % 2 else 0.0)
+            is_open = i == 7 and b % 2 == 1
+            add(buf, t0 + pos * BEAT, hat(is_open), 0.35, (0.55 if i % 2 == 0 else 0.35) * rng.uniform(0.85, 1.0))
+    return normalise(buf[:n(bars * BAR)])
+
+# ---------------------------------------------------------------- bass, keys, pad
+def bass(bars=4):
+    buf = stereo(bars * BAR + 1)
+    for b in range(bars):
+        root = CHORDS[b % 4][0]
+        for pos, length, octave in ((0, 1.4, 0), (1.5, 0.45, 0), (2.0, 1.2, 0), (3.5, 0.4, 12)):
+            t = np.arange(n(length * BEAT)) / SR
+            f = hz(root + octave)
+            x = np.sin(2 * np.pi * f * t) + 0.25 * np.sin(4 * np.pi * f * t)
+            x *= np.minimum(1, t / 0.004) * np.minimum(1, (t[-1] - t) / 0.02 + 1e-9) * np.exp(-t / 0.9)
+            add(buf, b * BAR + pos * BEAT, np.tanh(1.3 * x))
+    return normalise(buf[:n(bars * BAR)])
+
+def epiano_note(midi, length):
+    t = np.arange(n(length)) / SR
+    f = hz(midi)
+    index = 1.4 * np.exp(-t / 0.25)
+    x = np.sin(2 * np.pi * f * t + index * np.sin(2 * np.pi * f * t)) + 0.15 * np.sin(2 * np.pi * 2 * f * t) * np.exp(-t / 0.3)
+    return x * np.minimum(1, t / 0.003) * np.exp(-t / 1.1) * np.minimum(1, (t[-1] - t) / 0.05 + 1e-9)
+
+def keys(bars=4):
+    buf = stereo(bars * BAR + 1)
+    for b in range(bars):
+        notes = CHORDS[b % 4][1]
+        for pos, length in ((0, 1.4), (1.5, 0.9), (3.0, 0.9)):
+            for j, m in enumerate(notes):
+                add(buf, b * BAR + pos * BEAT + j * 0.008, epiano_note(m, length * BEAT), (j - 1.5) * 0.25, 0.3)
+    return normalise(buf[:n(bars * BAR)])
+
+def pad(bars=4):
+    buf = stereo(bars * BAR + 1)
+    sos = signal.butter(2, 1800, 'lowpass', fs=SR, output='sos')
+    for b in range(bars):
+        notes = CHORDS[b % 4][1] + [CHORDS[b % 4][0] + 12]
+        length = BAR + 0.25
+        t = np.arange(n(length)) / SR
+        shape = np.minimum(1, t / 0.35) * np.minimum(1, (length - t) / 0.3)
+        for j, m in enumerate(notes):
+            for d, pan in ((-3, -0.4), (0, 0.0), (3, 0.4)):                  # three saws, +-3 cents
+                f = hz(m + d / 100)
+                ph = (f * t + rng.uniform()) % 1.0
+                add(buf, b * BAR, (2 * ph - 1) * shape * 0.12, pan + (j - 2) * 0.05)
+    buf = signal.sosfilt(sos, buf, axis=0)
+    return normalise(buf[:n(bars * BAR)])
+
+# ---------------------------------------------------------------- vocal
+def tts(text):
+    with tempfile.TemporaryDirectory() as d:
+        txt, wav = os.path.join(d, "l.txt"), os.path.join(d, "l.wav")
+        open(txt, "w").write(text)
+        subprocess.run(["text2wave", "-eval", "(voice_cmu_us_slt_arctic_hts)", txt, "-o", wav], check=True,
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        rate, x = wavfile.read(wav)
+    x = x.astype(np.float64) / 32768.0
+    return signal.resample_poly(x, SR, rate)
+
+def vocal(bars=2):
+    buf = stereo(bars * BAR)
+    line = tts("Turn it up. Make it sound like nothing else.")
+    add(buf, 0.05, line[: n(bars * BAR - 0.1)])
+    return normalise(buf), line
+
+def vocal_chop(line, bars=2):
+    # Slice the phrase at its loudest syllables and replay them on a 16th-note pattern.
+    hop = n(0.01)
+    energy = np.array([np.sum(line[i:i + hop] ** 2) for i in range(0, len(line) - hop, hop)])
+    peaks = signal.find_peaks(energy, distance=12, height=energy.max() * 0.15)[0]
+    starts = [max(0, p * hop - n(0.03)) for p in peaks][:6]
+    pattern = [0, 3, 6, 8, 10, 12, 14]                                        # 16th steps per bar
+    buf = stereo(bars * BAR)
+    for b in range(bars):
+        for k, step in enumerate(pattern):
+            s = starts[(k + b) % len(starts)]
+            length = n(0.11 if step not in (6, 14) else 0.2)
+            piece = line[s:s + length] * np.hanning(length)[: len(line[s:s + length])]
+            add(buf, b * BAR + step * BEAT / 4, piece, 0.0)
+    return normalise(buf)
+
+def main():
+    out = sys.argv[1] if len(sys.argv) > 1 else "reel-loops"
+    os.makedirs(out, exist_ok=True)
+    loops = {"drums": drums(), "bass": bass(), "keys": keys(), "pad": pad()}
+    try:
+        loops["vocal"], line = vocal()
+        loops["vocalchop"] = vocal_chop(line)
+    except (OSError, subprocess.CalledProcessError) as e:
+        print("vocal skipped:", e)
+    chop4 = np.concatenate([loops.get("vocalchop", np.zeros((n(2 * BAR), 2)))] * 2)
+    mix = (loops["drums"] * 1.0 + loops["bass"] * 0.8 + loops["keys"] * 0.55 + loops["pad"] * 0.3 + chop4 * 0.45)
+    loops["fullmix"] = normalise(np.tanh(mix * 1.2) / 1.2)
+    for name, x in loops.items():
+        wavfile.write(os.path.join(out, name + ".wav"), SR, x.astype(np.float32))
+        print(name, f"{len(x) / SR:.2f} s")
+
+if __name__ == "__main__":
+    main()
