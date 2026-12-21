@@ -21,7 +21,7 @@ namespace
 
         void prepare (const juce::dsp::ProcessSpec&) override
         {
-            if (inProcess.load())
+            if (inProcess.load() || inTick.load())
                 ++violations;
             memory.assign (4096, 0.0f);
             ++liveAllocations;
@@ -30,7 +30,7 @@ namespace
 
         void release() override
         {
-            if (inProcess.load())
+            if (inProcess.load() || inTick.load())
                 ++violations;
             isReady = false;
             memory = {};
@@ -38,6 +38,18 @@ namespace
         }
 
         void reset() override {}
+
+        std::atomic<bool> inTick { false };
+        void tick()
+        {
+            inTick = true;
+            if (! isReady.load() || memory.empty())
+                ++violations;
+            std::this_thread::yield();
+            if (! isReady.load() || memory.empty())
+                ++violations;
+            inTick = false;
+        }
 
         void process (const ProcessContext& c) override
         {
@@ -103,5 +115,37 @@ TEST_CASE ("EffectHost never processes an unprepared effect under concurrent swi
     CHECK (host.getActiveIndex() == target.load());
 
     host.releaseAll();
+    CHECK (ProbeEffect::liveAllocations.load() == 0);
+}
+
+TEST_CASE ("Message-thread ticks never overlap prepare or release from another thread", "[host][threads]")
+{
+    // AU hosts (and pluginval's AU run) may prepare and release on a non-message thread
+    // while the message-thread timer ticks the active effect.
+    ProbeEffect::violations = 0;
+    ProbeEffect::liveAllocations = 0;
+
+    EffectHost host (makeProbes());
+    std::atomic<bool> running { true };
+
+    std::thread hostThread ([&]
+    {
+        for (int i = 0; i < 20000; ++i)
+        {
+            host.prepareToPlay ({ 48000.0, 64, 2 }, i % 3);
+            host.releaseAll();
+        }
+        running = false;
+    });
+
+    int ticks = 0;
+    while (running.load())
+    {
+        host.withPreparedActive ([&] (Effect& e) { static_cast<ProbeEffect&> (e).tick(); ++ticks; });
+        std::this_thread::yield();
+    }
+    hostThread.join();
+
+    CHECK (ProbeEffect::violations.load() == 0);
     CHECK (ProbeEffect::liveAllocations.load() == 0);
 }

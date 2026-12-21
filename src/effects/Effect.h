@@ -3,6 +3,8 @@
 #include "EffectRegistry.h"
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <juce_dsp/juce_dsp.h>
+#include <array>
+#include <cmath>
 
 namespace afax
 {
@@ -23,6 +25,18 @@ struct ParamSpec
     juce::String label;
     bool simple = false;
     juce::String group; // Advanced view shows each group as its own row
+};
+
+/** Long-term tonal balance in 1/3-octave bands (Maisteri): the output, the genre's
+    target range and an optional reference track, each in dB relative to its own
+    100 Hz - 10 kHz average. */
+struct TonalBalance
+{
+    static constexpr int numBands = 29; // 31.5 Hz .. 20 kHz
+    static float bandFrequency (int band) noexcept { return 1000.0f * std::pow (2.0f, (float) (band - 15) / 3.0f); }
+    std::array<float, numBands> master {}, targetLow {}, targetHigh {}, reference {};
+    bool haveMaster = false, haveTarget = false, haveReference = false;
+    juce::String targetName;
 };
 
 /** Interface every ÄfÄX effect implements.
@@ -88,6 +102,8 @@ public:
     /** Optional live spectrum feed for the editor. The audio thread writes only while
         the editor has asked for it; readAnalyser (message thread) copies the latest
         samples and returns how many it copied (0 when the effect is not prepared). */
+    virtual bool getTonalBalance (TonalBalance&) const { return false; }
+
     virtual bool hasAnalyser() const { return false; }
     virtual void setAnalyserActive (bool) {}
     virtual int readAnalyser (float* /*dest*/, int /*num*/, double& /*sampleRate*/) { return 0; }

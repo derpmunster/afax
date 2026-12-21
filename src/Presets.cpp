@@ -489,6 +489,34 @@ const std::vector<FactoryPreset>& getFactoryPresets()
         { E::masteri, "Metal: Black Metal", { { "loudness", 6.5f }, { "intensity", 65.0f }, { "tone", 20.0f }, { "glue", 20.0f }, { "width", 130.0f }, { "warmth", 5.0f }, { "target", 1.0f } } },
         { E::masteri, "Groove: Latin and Salsa", { { "loudness", 6.0f }, { "intensity", 55.0f }, { "tone", 10.0f }, { "glue", 30.0f }, { "width", 115.0f }, { "air", 1.5f }, { "target", 1.0f } } },
         { E::masteri, "Soul and Gospel", { { "loudness", 5.0f }, { "intensity", 50.0f }, { "tone", -5.0f }, { "glue", 35.0f }, { "warmth", 40.0f }, { "bass", 1.0f }, { "target", 2.0f } } },
+        // v0.4 (Eetu, 2026-12-21): genre presets using the new modules, and a Start Here per target.
+        { E::masteri, "Hip-Hop: Heavy Low End", { { "genre", 1.0f }, { "target", 1.0f }, { "loudness", 8.0f }, { "intensity", 70.0f }, { "glue", 35.0f }, { "gluehp", 100.0f }, { "monobass", 150.0f }, { "bass", 1.5f }, { "b2freq", 300.0f }, { "b2gain", -1.5f }, { "b2q", 1.0f }, { "widthlow", 80.0f }, { "limstyle", 1.0f } } },
+        { E::masteri, "Pop: Radio Bright", { { "genre", 0.0f }, { "target", 1.0f }, { "loudness", 7.0f }, { "intensity", 60.0f }, { "air", 2.0f }, { "glue", 30.0f }, { "glueratio", 2.0f }, { "gluehp", 90.0f }, { "d2on", 1.0f }, { "d2freq", 3500.0f }, { "d2thresh", 5.0f }, { "d2range", 2.0f }, { "widthhigh", 115.0f } } },
+        { E::masteri, "Techno: Club Master", { { "genre", 2.0f }, { "target", 5.0f }, { "loudness", 12.0f }, { "intensity", 70.0f }, { "glue", 40.0f }, { "gluemulti", 1.0f }, { "monobass", 160.0f }, { "subfilter", 2.0f }, { "limstyle", 2.0f }, { "ceiling", -0.3f }, { "lookahead", 1.0f } } },
+        { E::masteri, "Lo-Fi: Tape Bus", { { "genre", 1.0f }, { "target", 1.0f }, { "loudness", 5.0f }, { "intensity", 65.0f }, { "warmth", 50.0f }, { "warmband", 1.0f }, { "quality", 1.0f }, { "air", -2.0f }, { "glue", 35.0f }, { "glueattack", 30.0f }, { "widthhigh", 90.0f } } },
+        { E::masteri, "Metal: Dense Wall", { { "genre", 3.0f }, { "target", 1.0f }, { "loudness", 10.0f }, { "intensity", 70.0f }, { "glue", 45.0f }, { "gluemulti", 1.0f }, { "d1on", 1.0f }, { "d1freq", 300.0f }, { "d1range", 3.0f }, { "d2on", 1.0f }, { "d2freq", 3000.0f }, { "d2range", 3.0f }, { "subfilter", 3.0f }, { "monobass", 140.0f }, { "limstyle", 1.0f } } },
+        { E::masteri, "Jazz: Open Dynamics", { { "genre", 4.0f }, { "target", 2.0f }, { "loudness", 3.0f }, { "intensity", 45.0f }, { "glue", 12.0f }, { "glueratio", 1.0f }, { "glueattack", 40.0f }, { "gluerelease", 300.0f }, { "glueauto", 0.0f }, { "warmth", 20.0f }, { "limstyle", 3.0f }, { "lookahead", 3.0f } } },
+        { E::masteri, "Podcast: Spoken Word -16", { { "genre", 6.0f }, { "target", 3.0f }, { "loudness", 8.0f }, { "intensity", 60.0f }, { "subfilter", 3.0f }, { "b1freq", 100.0f }, { "b1gain", -2.0f }, { "d2on", 1.0f }, { "d2freq", 6000.0f }, { "d2range", 4.0f }, { "glue", 40.0f }, { "width", 60.0f }, { "monobass", 300.0f } } },
+        { E::masteri, "Orchestral: Wide and Natural", { { "genre", 5.0f }, { "target", 2.0f }, { "eqmode", 1.0f }, { "loudness", 2.0f }, { "intensity", 40.0f }, { "glue", 10.0f }, { "glueratio", 1.0f }, { "widthmid", 110.0f }, { "limstyle", 3.0f } } },
+        { E::masteri, "EDM: Festival Drop", { { "genre", 2.0f }, { "target", 5.0f }, { "loudness", 12.0f }, { "intensity", 75.0f }, { "glue", 45.0f }, { "gluehp", 120.0f }, { "monobass", 170.0f }, { "widthhigh", 130.0f }, { "air", 1.5f }, { "limstyle", 2.0f }, { "ceiling", -0.3f } } },
+        { E::masteri, "Rock: Punchy Guitars", { { "genre", 3.0f }, { "target", 1.0f }, { "loudness", 8.0f }, { "intensity", 60.0f }, { "glue", 35.0f }, { "glueattack", 30.0f }, { "gluehp", 90.0f }, { "d2on", 1.0f }, { "d2freq", 2500.0f }, { "d2range", 2.5f }, { "b2freq", 400.0f }, { "b2gain", -1.0f }, { "limstyle", 1.0f } } },
+        { E::masteri, "Acoustic: Singer-Songwriter", { { "genre", 4.0f }, { "target", 2.0f }, { "eqmode", 1.0f }, { "loudness", 4.0f }, { "intensity", 45.0f }, { "b2freq", 250.0f }, { "b2gain", -1.5f }, { "air", 1.5f }, { "glue", 15.0f }, { "warmth", 20.0f }, { "limstyle", 3.0f } } },
+        { E::masteri, "Pop: Mid-Side Polish", { { "genre", 0.0f }, { "target", 1.0f }, { "loudness", 6.0f }, { "intensity", 60.0f }, { "b1freq", 150.0f }, { "b1gain", -3.0f }, { "b1ms", 2.0f }, { "b4freq", 12000.0f }, { "b4gain", 2.0f }, { "b4ms", 2.0f }, { "widthhigh", 120.0f }, { "glue", 30.0f } } },
+        { E::masteri, "Mastering: Linear-Phase Clean", { { "target", 1.0f }, { "eqmode", 1.0f }, { "loudness", 4.0f }, { "intensity", 50.0f }, { "glue", 20.0f }, { "warmth", 0.0f }, { "gluehp", 100.0f } } },
+        { E::masteri, "Hip-Hop: Boom Bap Grit", { { "genre", 1.0f }, { "target", 1.0f }, { "loudness", 7.0f }, { "intensity", 65.0f }, { "warmth", 45.0f }, { "quality", 1.0f }, { "glue", 40.0f }, { "glueattack", 25.0f }, { "gluehp", 80.0f }, { "d2on", 1.0f }, { "d2freq", 3500.0f }, { "d2range", 2.0f } } },
+        { E::masteri, "R&B: Silky Top", { { "genre", 0.0f }, { "target", 2.0f }, { "loudness", 6.0f }, { "intensity", 55.0f }, { "d2on", 1.0f }, { "d2freq", 5000.0f }, { "d2thresh", 3.0f }, { "d2range", 3.0f }, { "air", 1.5f }, { "warmth", 25.0f }, { "glue", 25.0f } } },
+        { E::masteri, "Broadcast: EBU R128 Delivery", { { "target", 9.0f }, { "loudness", 0.0f }, { "intensity", 50.0f }, { "glue", 20.0f }, { "limstyle", 3.0f }, { "ceiling", -1.0f }, { "lookahead", 5.0f }, { "dither", 2.0f } } },
+        { E::masteri, "Mastering: CD Final 16-bit", { { "target", 4.0f }, { "loudness", 9.0f }, { "intensity", 60.0f }, { "glue", 30.0f }, { "limstyle", 1.0f }, { "ceiling", -0.3f }, { "dither", 1.0f }, { "dithershape", 1.0f } } },
+        { E::masteri, "Start Here: Streaming -14", { { "target", 1.0f }, { "loudness", 5.0f }, { "intensity", 55.0f }, { "glue", 25.0f }, { "gluehp", 100.0f }, { "ceiling", -1.0f } } },
+        { E::masteri, "Start Here: Apple Music -16", { { "target", 2.0f }, { "loudness", 3.0f }, { "intensity", 55.0f }, { "glue", 25.0f }, { "gluehp", 100.0f }, { "ceiling", -1.0f } } },
+        { E::masteri, "Start Here: Podcast -16", { { "target", 3.0f }, { "loudness", 6.0f }, { "intensity", 55.0f }, { "glue", 25.0f }, { "gluehp", 100.0f }, { "ceiling", -1.0f }, { "genre", 6.0f } } },
+        { E::masteri, "Start Here: CD -9", { { "target", 4.0f }, { "loudness", 10.0f }, { "intensity", 55.0f }, { "glue", 25.0f }, { "gluehp", 100.0f }, { "ceiling", -0.3f } } },
+        { E::masteri, "Start Here: Club -8", { { "target", 5.0f }, { "loudness", 11.0f }, { "intensity", 55.0f }, { "glue", 25.0f }, { "gluehp", 100.0f }, { "ceiling", -0.3f } } },
+        { E::masteri, "Start Here: YouTube -14", { { "target", 6.0f }, { "loudness", 5.0f }, { "intensity", 55.0f }, { "glue", 25.0f }, { "gluehp", 100.0f }, { "ceiling", -1.0f } } },
+        { E::masteri, "Start Here: Amazon Music -14", { { "target", 7.0f }, { "loudness", 5.0f }, { "intensity", 55.0f }, { "glue", 25.0f }, { "gluehp", 100.0f }, { "ceiling", -2.0f } } },
+        { E::masteri, "Start Here: Deezer -15", { { "target", 8.0f }, { "loudness", 4.0f }, { "intensity", 55.0f }, { "glue", 25.0f }, { "gluehp", 100.0f }, { "ceiling", -1.0f } } },
+        { E::masteri, "Start Here: Broadcast EBU R128 -23", { { "target", 9.0f }, { "loudness", 0.0f }, { "intensity", 55.0f }, { "glue", 25.0f }, { "gluehp", 100.0f }, { "ceiling", -1.0f } } },
+        { E::masteri, "Start Here: Broadcast ATSC A-85 -24", { { "target", 10.0f }, { "loudness", 0.0f }, { "intensity", 55.0f }, { "glue", 25.0f }, { "gluehp", 100.0f }, { "ceiling", -2.0f } } },
 
         // PaineKompura (Compressor). Characters: 0 Clean, 1 Opto, 2 FET, 3 VCA, 4 Vari-Mu.
         // Vocals
@@ -829,6 +857,9 @@ const std::vector<FactoryPreset>& getFactoryPresets()
         { E::diilei, "Pop: Bedroom Pop Haze", { { "note", 10.0f }, { "feedback", 45.0f }, { "level", 35.0f }, { "mode", 1.0f }, { "mod", 50.0f }, { "tone", 4000.0f } } },
         { E::diilei, "Reggae: Melodica Dub", { { "note", 10.0f }, { "feedback", 65.0f }, { "level", 45.0f }, { "mode", 1.0f }, { "tone", 3000.0f }, { "lowcut", 350.0f } } },
         { E::diilei, "Ambient: Granite Canyon", { { "note", 12.0f }, { "feedback", 75.0f }, { "level", 40.0f }, { "tone", 5000.0f }, { "mod", 30.0f }, { "spread", 40.0f } } },
+        // Demo reel v2 (Eetu, 2026-12-21).
+        { E::diilei, "Ambient: Ghost Transmission", { { "sync", 1.0f }, { "note", 10.0f }, { "feedback", 68.0f }, { "level", 45.0f }, { "tone", 2400.0f },
+            { "duck", 35.0f }, { "mode", 2.0f }, { "pingpong", 1.0f }, { "lowcut", 350.0f }, { "mod", 35.0f }, { "drive", 45.0f }, { "spread", 12.0f } } },
 
         // Kaivo (Reverb). Spaces: 0 Room, 1 Hall, 2 Plate, 3 Chamber, 4 Arena.
         // Early/Late: 0 = all early reflections, 100 = mostly tail.
@@ -1355,6 +1386,11 @@ const std::vector<FactoryPreset>& getFactoryPresets()
         { E::dissari, "Dubstep: Wobble Grit", { { "character", 4.0f }, { "drive", 18.0f }, { "bias", 30.0f }, { "mix", 75.0f } } },
         { E::dissari, "Hardstyle: Kick Drive", { { "character", 7.0f }, { "drive", 36.0f }, { "tone", -10.0f }, { "postlp", 9000.0f } } },
         { E::dissari, "Trance: Lead Edge", { { "character", 6.0f }, { "drive", 14.0f }, { "tone", 20.0f }, { "mix", 60.0f } } },
+        // Demo reel v2 (Eetu, 2026-12-21).
+        { E::dissari, "Vocal: Phone Booth Vocal", { { "character", 2.0f }, { "drive", 14.0f }, { "tone", 25.0f }, { "cabinet", 5.0f }, { "bias", 10.0f },
+            { "dynamics", 30.0f }, { "prehp", 350.0f }, { "postlp", 4200.0f }, { "quality", 1.0f }, { "mix", 85.0f } } },
+        { E::dissari, "Send: Parallel Dirt", { { "character", 3.0f }, { "drive", 30.0f }, { "tone", -20.0f }, { "bias", 20.0f }, { "dynamics", 0.0f },
+            { "prehp", 150.0f }, { "postlp", 7000.0f }, { "cabinet", 0.0f }, { "quality", 0.0f } } },
 
         // Murskaaja (Bitcrusher). Quantizers: 0 Linear, 1 Mu-law, 2 Soft Input.
         { E::bittikrassari, "Retro Console 8-bit", { { "bits", 8.0f }, { "rate", 16000.0f }, { "quantizer", 2.0f } } },
@@ -1405,6 +1441,11 @@ const std::vector<FactoryPreset>& getFactoryPresets()
         { E::bittikrassari, "FX: Old Game Speaker", { { "model", 2.0f }, { "bits", 3.0f }, { "rate", 8000.0f }, { "mix", 70.0f } } },
         { E::bittikrassari, "FX: Sample Rate Sweep", { { "bits", 10.0f }, { "rate", 9000.0f }, { "wobble", 80.0f }, { "wobblerate", 0.15f } } },
         { E::bittikrassari, "Send: Crushed Parallel", { { "bits", 6.0f }, { "rate", 15000.0f }, { "mix", 25.0f } } },
+        // Demo reel v2 (Eetu, 2026-12-21).
+        { E::bittikrassari, "Drums: Lo-Fi Drums", { { "model", 1.0f }, { "bits", 12.0f }, { "rate", 26040.0f }, { "noise", 4.0f }, { "wobble", 0.0f },
+            { "quantizer", 0.0f }, { "antialias", 0.0f }, { "smooth", 1.0f }, { "jitter", 8.0f }, { "mix", 70.0f } } },
+        { E::bittikrassari, "FX: Drop Destroyer", { { "model", 3.0f }, { "bits", 5.0f }, { "rate", 3000.0f }, { "noise", 10.0f }, { "wobble", 0.0f },
+            { "quantizer", 1.0f }, { "antialias", 0.0f }, { "smooth", 0.0f }, { "jitter", 35.0f }, { "glitch", 65.0f } } },
 
         // Nakkimuki (Fattener). Sources: 0 Drums, 1 Bass, 2 Vocal, 3 Synth, 4 Mix Bus, 5 Kick, 6 Snare, 7 Hat, 8 Cymbals.
         { E::nakkimuki, "Drums: Thick Kit", { { "source", 0.0f }, { "fat", 50.0f }, { "grease", 30.0f } } },
@@ -1727,6 +1768,9 @@ const std::vector<FactoryPreset>& getFactoryPresets()
         { E::loyly, "FX: Broken Tape Machine", { { "character", 1.0f }, { "warmth", 80.0f }, { "grain", 50.0f }, { "wobble", 100.0f }, { "flutter", 80.0f }, { "age", 70.0f } } },
         { E::loyly, "FX: Steam Room", { { "character", 0.0f }, { "warmth", 90.0f }, { "grain", 25.0f }, { "tone", -40.0f }, { "body", 70.0f } } },
         { E::loyly, "FX: Stove Overload", { { "character", 0.0f }, { "warmth", 100.0f }, { "grain", 30.0f }, { "bias", 100.0f }, { "body", 80.0f } } },
+        // Demo reel v2 (Eetu, 2026-12-21).
+        { E::loyly, "Mix Bus: Subtle Fax", { { "character", 1.0f }, { "warmth", 30.0f }, { "grain", 6.0f }, { "tone", -10.0f }, { "wobble", 0.0f },
+            { "bias", 35.0f }, { "body", 40.0f }, { "age", 25.0f }, { "crackle", 0.0f }, { "graintone", 5000.0f }, { "flutter", 0.0f }, { "drift", 20.0f } } },
 
         // Suodatin (Filter). Types: 0 Poly 24 LP, 1 Poly 12 LP, 2 Poly BP, 3 Poly 24 HP, 4 Ladder 24 LP, 5 Ladder 12 LP,
         // 6 Grit LP, 7 Grit HP, 8 State LP, 9 State BP, 10 State Notch, 11 State HP, 12 State Peak, 13 State All-Pass,

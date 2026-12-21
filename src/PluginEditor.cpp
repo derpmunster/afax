@@ -137,6 +137,7 @@ EditorView::~EditorView()
     viewport.setViewedComponent (nullptr, false);
     panel.reset();
     curve.reset();
+    maisteriStrip.reset();
     setLookAndFeel (nullptr);
 }
 
@@ -181,6 +182,7 @@ void EditorView::rebuildControls()
     viewport.setViewedComponent (nullptr, false);
     panel.reset();
     curve.reset();
+    maisteriStrip.reset();
 
     auto& effect = processor.getEffectHost().get ((int) shownEffect);
     showGr = effect.hasGainReductionMeter();
@@ -189,6 +191,11 @@ void EditorView::rebuildControls()
     {
         curve = std::make_unique<ResponseCurve> (effect, processor.getState());
         addAndMakeVisible (*curve);
+    }
+    if (auto* m = dynamic_cast<Masteri*> (&effect))
+    {
+        maisteriStrip = std::make_unique<MaisteriStrip> (processor, *m);
+        addAndMakeVisible (*maisteriStrip);
     }
     panel = std::make_unique<ParamPanel> (processor.getState(), effect.getUiParams(), advanced);
     viewport.setViewedComponent (panel.get(), false);
@@ -232,6 +239,8 @@ void EditorView::pollNow()
     timerCallback();
     if (curve != nullptr)
         curve->pollNow();
+    if (maisteriStrip != nullptr)
+        maisteriStrip->pollNow();
 }
 
 void EditorView::timerCallback()
@@ -674,7 +683,12 @@ void EditorView::layoutBody()
     }
     if (curve != nullptr)
     {
-        curve->setBounds (r.removeFromTop (advanced ? 120 : 160));
+        curve->setBounds (r.removeFromTop (maisteriStrip != nullptr ? (advanced ? 110 : 104) : (advanced ? 120 : 160)));
+        r.removeFromTop (4);
+    }
+    if (maisteriStrip != nullptr)
+    {
+        maisteriStrip->setBounds (r.removeFromTop (46));
         r.removeFromTop (4);
     }
     viewport.setBounds (r);

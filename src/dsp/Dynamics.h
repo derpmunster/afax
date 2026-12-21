@@ -188,12 +188,15 @@ public:
         truePeak = truePeakOn;
     }
 
-    int getLatency() const noexcept { return lookahead; }
+    /** The audio is delayed by the lookahead plus, with true peak on, the detector's own
+        delay, so the gain is fully down when the peak it found is played. */
+    int getLatency() const noexcept { return lookahead + (truePeak ? TruePeakDetector::latency : 0); }
 
     void process (juce::AudioBuffer<float>& buffer, int numSamples) noexcept
     {
         const int size = (int) box.size();
         const int window = lookahead + 1 + (truePeak ? TruePeakDetector::latency : 0);
+        const int audioDelay = getLatency();
         float* const* data = buffer.getArrayOfWritePointers();
         const int nch = std::min (numChannels, buffer.getNumChannels());
 
@@ -233,7 +236,7 @@ public:
             {
                 auto& d = delay[(size_t) ch];
                 d[(size_t) dPos] = data[ch][i];
-                const float y = d[(size_t) ((dPos - lookahead + size) % size)] * g;
+                const float y = d[(size_t) ((dPos - audioDelay + size) % size)] * g;
                 data[ch][i] = juce::jlimit (-ceiling, ceiling, y);
             }
             dPos = (dPos + 1) % size;

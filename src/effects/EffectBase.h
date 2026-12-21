@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Effect.h"
+#include <algorithm>
 #include <atomic>
 
 namespace afax
@@ -109,6 +110,14 @@ protected:
 
     /** Group for the parameters registered next (Advanced view row label). */
     void setGroup (const juce::String& g) { currentGroup = g; }
+
+    /** Reorders the editor's rows so the groups appear in `order` (parameter IDs and
+        their registration order are untouched). Groups not listed keep their place after. */
+    void orderUiGroups (const juce::StringArray& order)
+    {
+        auto rank = [&order] (const ParamSpec& s) { const int r = order.indexOf (s.group); return r < 0 ? order.size() : r; };
+        std::stable_sort (ui.begin(), ui.end(), [&rank] (const ParamSpec& a, const ParamSpec& b) { return rank (a) < rank (b); });
+    }
 
     /** Set one of this effect's parameters from the message thread. */
     void setParam (juce::AudioProcessorValueTreeState& state, const juce::String& name, float plainValue)

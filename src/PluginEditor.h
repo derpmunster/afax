@@ -3,6 +3,7 @@
 #include "PluginProcessor.h"
 #include "ui/ParamPanel.h"
 #include "ui/ResponseCurve.h"
+#include "ui/MaisteriStrip.h"
 #include "ui/Theme.h"
 #include <juce_audio_processors/juce_audio_processors.h>
 
@@ -98,6 +99,7 @@ private:
     Knob inKnob, mixKnob, outKnob;
 
     std::unique_ptr<ResponseCurve> curve;
+    std::unique_ptr<MaisteriStrip> maisteriStrip;
     std::unique_ptr<ParamPanel> panel;
     juce::Viewport viewport;
 
