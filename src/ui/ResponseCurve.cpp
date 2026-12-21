@@ -193,10 +193,13 @@ void ResponseCurve::paint (juce::Graphics& g)
         g.drawText (juce::String (b + 1), dot, juce::Justification::centred);
     }
 
-    g.setColour (text.withAlpha (0.35f));
-    g.setFont (juce::FontOptions (11.0f));
-    g.drawText ("Drag a dot: frequency/gain  |  Wheel: Q  |  Double-click: on/off",
-                bounds.reduced (8.0f, 4.0f).removeFromTop (14.0f), juce::Justification::right);
+    if (numBands > 0) // effects without band dots just show their curve
+    {
+        g.setColour (text.withAlpha (0.35f));
+        g.setFont (juce::FontOptions (11.0f));
+        g.drawText ("Drag a dot: frequency/gain  |  Wheel: Q  |  Double-click: on/off",
+                    bounds.reduced (8.0f, 4.0f).removeFromTop (14.0f), juce::Justification::right);
+    }
 }
 
 void ResponseCurve::mouseDown (const juce::MouseEvent& e)

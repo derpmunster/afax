@@ -26,7 +26,7 @@ Work autonomously for a long time. Follow these rules for the whole run:
 
 ## 1. Product overview
 
-ÄfÄX is **one plugin** containing **15 separate effects**. The user picks one effect from a selector at the top of the window; the whole UI, sound engine and colour scheme switch to that effect.
+ÄfÄX is **one plugin** containing **16 separate effects**. The user picks one effect from a selector at the top of the window; the whole UI, sound engine and colour scheme switch to that effect.
 
 **One effect per instance, always.** An ÄfÄX instance runs exactly one effect. To use an EQ and a compressor, the user loads two instances. There is no chain or multi-effect mode inside one instance, and none is planned. (Maisteri is the one exception by nature: it is a single mastering effect whose internal modules reuse the other effects' engines.)
 
@@ -41,7 +41,7 @@ Each effect has its own **visual identity inspired by a Finnish ice hockey club*
 
 All effect names have a **Finglish** flair: English words spelled the way a Finn would say them.
 
-### The 15 effects
+### The 16 effects
 
 | # | Effect | Name | Team inspiration | Visual direction (starting point) |
 |---|--------|------|------------------|-----------------------------------|
@@ -60,6 +60,7 @@ All effect names have a **Finglish** flair: English words spelled the way a Finn
 | 13 | De-esser | **Shhh!** | Vaasan Sport (Vaasa) | Red and white; clean, coastal, surgical |
 | 14 | Chorus | **Monistaja** | Jukurit (Mikkeli) | Blue and yellow; lakeside summer night, a choir on stage |
 | 15 | Analog warmth and grain | **Löyly** | Not a club: the Finnish sauna | Smoke-darkened wooden sauna interior: wall boards, bench top under the controls, amber lantern light, thermometer readout, glowing stove stones |
+| 16 | Filter | **Suodatin** | Not a club: a car mechanic's garage | Pegboard wall, hazard stripes, workbench and diamond plate, a dashboard readout with a needle, a check-engine lamp, an oil filter as the icon |
 
 **Trademark rule:** draw on each club's **colour palette, city and mood only**. Do **not** use any club's logo, crest, wordmark, mascot artwork or official name inside the product UI. All graphics must be original. Before finalising each theme, verify the club's real colours from its official site and record them in `docs/themes.md`. Keep the not-affiliated notice in README.md and LICENSE.txt only. **Eetu (2026-12-21): the plugin window shows no "look inspired by" or "not affiliated" text**, since it gives the user nothing and takes space.
 
@@ -225,11 +226,18 @@ Inspired by the idea of a one-knob "make it fatter" processor, but with original
 - **Advanced:** Even Harmonics (bias), Body (low-end bump), Age (top-end roll-off), Crackle, Grain Tone, Flutter (share of fast flutter vs slow wow), Stereo Drift.
 - **Algorithm:** ADAA saturation with a bias for even harmonics; tape pre/de-emphasis and head bump; transformer stage drives the lows harder; console uses a soft cubic stage. Grain is filtered noise and crackle scaled by the input's envelope, so it never hisses in silence. Wobble is wow and flutter on a 1.5 ms modulated delay (constant 1.5 ms latency). Auto Gain matches loudness.
 - **Look:** the inside of a smoke sauna; the status readout is a thermometer (Warmth 0–100 % reads 60–110 °C).
+
+### 4.16 Suodatin — filter (a car mechanic's garage)
+- **Simple:** Type, Cutoff, Resonance, Drive, Envelope (amount, ±), LFO Depth, LFO Rate.
+- **Types (18):** every filter of Eetu's TapparSAW synth (Poly 24 LP, Poly 12 LP, Poly BP, Poly 24 HP, Ladder 24 LP, Ladder 12 LP, Grit LP, Grit HP, State LP, State BP, State Notch) with the same topologies and saturation, plus State HP, State Peak, State All-Pass, Comb +, Comb -, Vowel (sweeps the eight Finnish vowels) and Grit BP. New types are appended.
+- **Advanced:** Routing (Single, Serial, Parallel, Stereo A-left/B-right, Mid/Side), A/B Balance, Stereo Spread; Filter B type, offset (±48 st from A) and resonance; envelope attack, release, sensitivity and internal/external sidechain; LFO shape (7), sync, note, stereo phase; step sequencer with amount, 2–8 steps, step length, glide and eight step values.
+- **Algorithm:** non-linear types run at 2x like the synth; Resonance stops short of self-oscillation and the resonant peak is held to +18 dB above the input; Drive is level-matched at -12 dBFS. The response curve follows the live cutoff.
+- **Look:** a car mechanic's garage; the status readout is a dashboard with a needle on the live cutoff, the on/off light is a check-engine lamp, the icon is an oil filter. Full spec: `docs/prompts/SUODATIN.md`.
 ---
 
 ## 5. UI and visual design
 
-- **Shell:** top bar with the ÄfÄX logo (original design), an **effect selector** (14 tiles in a puck-shaped carousel or dropdown, each tile in its team colours), preset browser, A/B, undo/redo, Simple/Advanced toggle, settings (oversampling, scale, theme-contrast).
+- **Shell:** top bar with the ÄfÄX logo (original design), an **effect selector** (16 tiles in a puck-shaped carousel or dropdown, each tile in its team colours), preset browser, A/B, undo/redo, Simple/Advanced toggle, settings (oversampling, scale, theme-contrast).
 - **Per-effect skin:** each effect has its own colours, textures, typography accents and one signature visual element drawn from its theme (e.g. Leijonat's gold lion-crest frame for Maisteri, Ässät's playing-card frame for PaineKompura, SaiPa's goalie-wall for Kuri-Kalle). Original art only.
 - **Shared rules:** consistent control positions across effects (input left, output right, mix bottom-right) so users never feel lost. Large readable values, double-click to type a value, Ctrl/Cmd-drag fine adjust, Alt/Option-click reset, mouse-wheel support, tooltips with plain-language explanations.
 - **Analysers:** smooth 60 fps spectrum, GR meters, LUFS/true-peak where relevant. All drawing off the audio thread.
@@ -286,7 +294,7 @@ ML-based Maisteri Assistant (use analysis + target curves), sibilance classifier
 
 ## 9. Definition of done for v1.0
 
-- All 15 effects implemented with simple and advanced views, own team-inspired theme, and factory presets.
+- All 16 effects implemented with simple and advanced views, own team-inspired theme, and factory presets.
 - CI green on Windows and macOS; pluginval strictness 10 passes for VST3 (and CLAP/AU).
 - Signed and notarized installers for macOS (universal) and Windows (x64), or unsigned builds plus a clear `## Needs human` list if credentials are missing.
 - Manual, changelog, architecture, themes and performance docs complete.
