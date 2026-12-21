@@ -9,7 +9,9 @@ namespace afax
 /** Owns the 16 effects and makes sure only the selected one holds memory.
 
     Threads:
-    - prepareToPlay()/releaseAll(): message thread, audio stopped.
+    - prepareToPlay()/releaseAll(): audio stopped. Usually the message thread, but an
+      AU host may call them from any thread, so they take the same lock as service()
+      and withPreparedActive().
     - service(): message thread timer, or the audio thread when rendering offline.
       Prepares the wanted effect and releases unused ones.
     - process(): audio thread. Switches (with a crossfade) only to an effect that
@@ -36,6 +38,18 @@ public:
     /** Run the active effect, starting a crossfade to `target` once it is ready.
         `scratch` must have at least as many channels/samples as `context.main`. */
     void process (const ProcessContext& context, int target, bool nonRealtime, juce::AudioBuffer<float>& scratch) noexcept;
+
+    /** Message thread: run `fn (effect)` on the active effect if it is prepared, holding the
+        lock that prepareToPlay()/releaseAll() take, so a host preparing or releasing on
+        another thread can never free the effect's memory while `fn` uses it. */
+    template <typename Fn>
+    void withPreparedActive (Fn&& fn)
+    {
+        const juce::SpinLock::ScopedLockType lock (serviceLock);
+        const int active = activeIndex.load();
+        if (specValid && isPrepared (active))
+            fn (*effects[(size_t) active]);
+    }
 
     int getActiveIndex() const noexcept { return activeIndex.load(); }
     bool isPrepared (int index) const noexcept { return (prepared.load() & bit (index)) != 0; }
