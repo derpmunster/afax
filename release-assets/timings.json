@@ -1,0 +1,31 @@
+{
+  "title": "ÄfÄX demo reel",
+  "duration": 134.00,
+  "bpm": 120,
+  "note": "Times are in seconds. Each clip after the hook plays one bar dry (wetStart marks the effect switching on); wet parts are level-matched to the dry source within 1 LU.",
+  "sections": [
+    { "name": "Hook", "start": 0.00, "end": 8.00 },
+    { "name": "Core idea", "start": 8.00, "end": 28.00 },
+    { "name": "Sources", "start": 28.00, "end": 60.00 },
+    { "name": "Tricks", "start": 60.00, "end": 86.00 },
+    { "name": "Before and after", "start": 86.00, "end": 104.00 },
+    { "name": "Outro", "start": 104.00, "end": 134.00 }
+  ],
+  "clips": [
+    { "section": "Hook", "title": "Talking filter", "effect": "Suodatin (Filter)", "preset": "", "start": 0.00, "wetStart": 0.00, "end": 8.00 },
+    { "section": "Core idea", "title": "Always-on character", "effect": "Löyly (Analog Warmth & Grain)", "preset": "Subtle Fax", "start": 8.00, "wetStart": 10.00, "end": 16.00 },
+    { "section": "Core idea", "title": "The 12-bit crunch", "effect": "Murskaaja (Bitcrusher)", "preset": "Lo-Fi Drums", "start": 16.00, "wetStart": 16.00, "end": 22.00 },
+    { "section": "Core idea", "title": "Full destruction", "effect": "Murskaaja (Bitcrusher)", "preset": "Drop Destroyer", "start": 22.00, "wetStart": 22.00, "end": 28.00 },
+    { "section": "Sources", "title": "Punch plus grit", "effect": "Nakkimuki (Fattener)", "preset": "", "start": 28.00, "wetStart": 30.00, "end": 36.00 },
+    { "section": "Sources", "title": "Telephone vocal, still clear", "effect": "Räyhääjä (Distortion)", "preset": "Phone Booth Vocal", "start": 36.00, "wetStart": 38.00, "end": 44.00 },
+    { "section": "Sources", "title": "Haunted echoes", "effect": "Kaikuu (Delay)", "preset": "Ghost Transmission", "start": 44.00, "wetStart": 46.00, "end": 52.00 },
+    { "section": "Sources", "title": "Glue at 18%", "effect": "Löyly (Analog Warmth & Grain)", "preset": "", "start": 52.00, "wetStart": 54.00, "end": 60.00 },
+    { "section": "Tricks", "title": "Riser into the drop", "effect": "Murskaaja (Bitcrusher)", "preset": "Drop Destroyer", "start": 60.00, "wetStart": 60.00, "end": 70.00 },
+    { "section": "Tricks", "title": "Parallel dirt", "effect": "Räyhääjä (Distortion)", "preset": "Parallel Dirt", "start": 70.00, "wetStart": 72.00, "end": 78.00 },
+    { "section": "Tricks", "title": "Stack two instances", "effect": "Räyhääjä (Distortion)", "preset": "Phone Booth Vocal", "effect2": "Kaikuu (Delay)", "preset2": "Ghost Transmission", "start": 78.00, "wetStart": 80.00, "end": 86.00 },
+    { "section": "Before and after", "title": "Subtle", "effect": "Kaivo (Reverb)", "preset": "", "start": 86.00, "wetStart": 88.00, "end": 92.00 },
+    { "section": "Before and after", "title": "Medium", "effect": "Väpättäjä (Retro Flanger)", "preset": "", "start": 92.00, "wetStart": 94.00, "end": 98.00 },
+    { "section": "Before and after", "title": "Extreme", "effect": "Suodatin (Filter)", "preset": "", "start": 98.00, "wetStart": 100.00, "end": 104.00 },
+    { "section": "Outro", "title": "All 16 effects, download", "start": 104.00, "end": 134.00 }
+  ]
+}

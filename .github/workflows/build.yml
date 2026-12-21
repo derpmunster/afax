@@ -239,9 +239,11 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4 # only for the release notes and the version in CMakeLists.txt
+      - uses: actions/checkout@v4 # only for the release notes, the reel and the version in CMakeLists.txt
         with:
-          sparse-checkout: docs/releases
+          sparse-checkout: |
+            docs/releases
+            release-assets
 
       - uses: actions/download-artifact@v4
         with:
@@ -285,9 +287,20 @@ jobs:
             tag="$RELEASE_INPUT"
           fi
 
+          # Files in release-assets/ (the approved demo reel and its timings) go on every numbered release.
+          extra=()
+          if compgen -G "release-assets/*" > /dev/null; then extra=(release-assets/*); fi
+
           if [[ -n "$tag" ]]; then
             if [[ ! "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
               echo "::error::Release must look like v1.2.3, got '$tag'"; exit 1
+            fi
+            # Already published: only add the release-assets files, never replace its zips.
+            if gh release view "$tag" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+              if (( ${#extra[@]} )); then
+                gh release upload "$tag" "${extra[@]}" --repo "$GITHUB_REPOSITORY" --clobber
+              fi
+              exit 0
             fi
             version=$(sed -n 's/^project(AFAX VERSION \([0-9.]*\).*/\1/p' CMakeLists.txt)
             if [[ "v$version" != "$tag" ]]; then
@@ -298,7 +311,7 @@ jobs:
             if [[ -f "docs/releases/$tag.md" ]]; then
               notes_args=(--notes-file "docs/releases/$tag.md")
             fi
-            gh release create "$tag" zips/*.zip --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            gh release create "$tag" zips/*.zip "${extra[@]}" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
               --title "ÄfÄX $tag" "${notes_args[@]}" --latest
           else
             gh release delete dev --repo "$GITHUB_REPOSITORY" --yes --cleanup-tag || true
