@@ -5,6 +5,8 @@
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 #include <cmath>
+#include <map>
+#include <set>
 
 using namespace afax;
 
@@ -267,4 +269,17 @@ TEST_CASE ("Suodatin goes fully silent after the music stops", "[dsp][suodatin][
         for (int i = (int) (48000 * 1.5); i < tail.getNumSamples(); ++i)
             peak = std::max (peak, std::abs (tail.getSample (ch, i)));
     CHECK (juce::Decibels::gainToDecibels (peak, -300.0f) < -120.0f);
+}
+
+TEST_CASE ("Every factory preset is named after a category from the frozen list", "[presets][v050]")
+{
+    std::map<std::string, std::set<std::string>> seen;
+    for (const auto& fp : getFactoryPresets())
+    {
+        const auto name = juce::String::fromUTF8 (fp.name);
+        INFO (key (fp.effect) << ": " << name);
+        CHECK (name.contains (": "));
+        CHECK (presetCategories().contains (name.upToFirstOccurrenceOf (": ", false, false)));
+        CHECK (seen[key (fp.effect).toStdString()].insert (name.toStdString()).second); // no duplicate names
+    }
 }

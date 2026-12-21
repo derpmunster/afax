@@ -148,11 +148,11 @@ TEST_CASE ("Maisteri presets keep their v0.3 loudness (within 0.5 dB)", "[dsp][m
 {
     static const std::map<std::string, float> before {
         { "Default", -13.26f },
-        { "Streaming: Balanced", -12.47f },
-        { "Club: Loud and Wide", -9.19f },
+        { "Master: Streaming, Balanced", -12.47f },
+        { "Master: Club, Loud and Wide", -9.19f },
         { "Acoustic: Gentle", -13.81f },
-        { "Analog: Warm", -12.28f },
-        { "Podcast: Voice", -11.37f },
+        { "Master: Analog Warm", -12.28f },
+        { "Voice: Podcast", -11.37f },
         { "Electronic: House", -10.26f },
         { "Electronic: Deep House", -11.33f },
         { "Electronic: Techno", -9.61f },
@@ -186,10 +186,10 @@ TEST_CASE ("Maisteri presets keep their v0.3 loudness (within 0.5 dB)", "[dsp][m
         { "Acoustic: Country", -11.76f },
         { "Acoustic: Jazz", -14.31f },
         { "Acoustic: Classical", -14.73f },
-        { "Groove: Funk and Disco", -11.74f },
-        { "Groove: Reggae and Dub", -11.81f },
-        { "Groove: Reggaeton", -9.42f },
-        { "Groove: Afrobeats", -10.49f },
+        { "Funk: Funk and Disco", -11.74f },
+        { "Reggae: Reggae and Dub", -11.81f },
+        { "Latin: Reggaeton", -9.42f },
+        { "World: Afrobeats", -10.49f },
         { "Cinematic: Film and Game Score", -13.68f },
         { "Electronic: Psytrance", -9.72f },
         { "Electronic: Minimal Techno", -10.37f },
@@ -201,8 +201,8 @@ TEST_CASE ("Maisteri presets keep their v0.3 loudness (within 0.5 dB)", "[dsp][m
         { "Rock: Indie and Alternative", -11.50f },
         { "Metal: Metalcore", -9.38f },
         { "Metal: Black Metal", -10.24f },
-        { "Groove: Latin and Salsa", -10.84f },
-        { "Soul and Gospel", -11.38f },
+        { "Latin: Latin and Salsa", -10.84f },
+        { "Soul: Soul and Gospel", -11.38f },
     };
     const auto sig = test::makeMasterTestSignal (sr, 8.0);
     for (const auto& [name, lufs] : before)

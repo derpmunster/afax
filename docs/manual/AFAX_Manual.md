@@ -76,7 +76,7 @@ Stereo handling: ÄfÄX runs in mono or stereo (input layout = output layout). M
 ### Why would a producer want this?
 
 - **Lo-fi character:** Murskaaja (bitcrusher), Löyly (tape, vinyl, grain, wobble) and Räyhääjä's Radio Speaker cabinet turn clean sounds into dusty, crunchy, nostalgic ones.
-- **Vocal telephone and radio effects:** Iikuu **FX: Telephone**, Suodatin **Basic: Band-Pass Telephone**, Murskaaja **Phone Line** and Räyhääjä **Vocal: Megaphone** give you four flavours of "voice through a bad speaker".
+- **Vocal telephone and radio effects:** Iikuu **FX: Telephone**, Suodatin **Basic: Band-Pass Telephone**, Murskaaja **FX: Phone Line** and Räyhääjä **Vocal: Megaphone** give you four flavours of "voice through a bad speaker".
 - **Experimental sound design:** Suodatin's step sequencer and Vowel filter, Väpättäjä's Through-Zero flanger, Piu-Pau's endless phaser and Kaikuu/Kaivo's Freeze turn any source into motion and texture.
 
 > **Try This:** Put ÄfÄX on a vocal, choose Iikuu and load **FX: Telephone**. Then switch the effect menu to Suodatin and load **Basic: Band-Pass Telephone**. Same job, two different phones.
@@ -468,9 +468,9 @@ Advanced: *Routing* **Routing** (Single / Serial / Parallel / Stereo A-left B-ri
 | Snare, ring removal | Iikuu › **Drums: Snare, Remove Ring** | Iikuu › Drums: Snare, Body and Crack (boosts, doesn't remove) |
 | Lead vocal, clean EQ | Iikuu › **Vocal: Clean and Present** | Iikuu › FX: Telephone (telephone band only) |
 | Lead vocal, levelling | PaineKompura › **Vocal: Leveler** | PaineKompura › Vocal: Catch the Peaks (fast peak control, not levelling) |
-| Vocal sibilance | Shhh! › **Vocal: Bright Voice** / **Vocal: Deep Voice** (by voice) | Shhh! › Cymbal Tamer (tuned for cymbals) |
+| Vocal sibilance | Shhh! › **Vocal: Bright Voice** / **Vocal: Deep Voice** (by voice) | Shhh! › Cymbals: Tamer (tuned for cymbals) |
 | Vocal, lo-fi but clear | Löyly › **Vocal: Lo-Fi Bedroom** | Murskaaja › Vocal: Radio Robot (destroys intelligibility) |
-| Vocal, telephone | Iikuu › **FX: Telephone** or Suodatin › **Basic: Band-Pass Telephone** | Murskaaja › Broken Digital: Dropouts (glitches out words) |
+| Vocal, telephone | Iikuu › **FX: Telephone** or Suodatin › **Basic: Band-Pass Telephone** | Murskaaja › FX: Dropouts (glitches out words) |
 | Vocal, megaphone | Räyhääjä › **Vocal: Megaphone** or Suodatin › **Vocal: Megaphone** | Räyhääjä › Synth: Fuzz Wall (way too much drive) |
 | Vocal delay on a send | Kaikuu › **Send: Vocal Delay, Echo Only** | Kaikuu › Vocal: Slapback on a send (dry not killed, doubles the vocal) |
 | Vocal reverb on a send | Kaivo › **Send: Vocal Plate, Reverb Only** | Kaivo › Space: Cathedral (huge, washes out a vocal) |
@@ -481,12 +481,12 @@ Advanced: *Routing* **Routing** (Single / Serial / Parallel / Stereo A-left B-ri
 | Pad, endless space | Kaivo › **Synth: Pad, Endless** | Kaivo › Drums: Tight Room (short, drum room) |
 | Synth, filter sweep build | Suodatin › **Pop: Intro Low-Pass Build** | Suodatin › Techno: Acid Squelch (resonant acid, not a build) |
 | Mix bus, a little extra | Nakkimuki › **Mix Bus: Little Extra** or Löyly › **Mix Bus: Tape Machine** | anything "Extreme:" or "FX:" |
-| Master, streaming | Maisteri › **Streaming: Balanced** or Kuri-Kalle › **Streaming: Safe -1 dBTP** | Kuri-Kalle › Club: Hard and Loud (aims for −8 LUFS) |
-| Master, final 16-bit file | Kuri-Kalle › **CD Master (16-bit Dither)** | Kuri-Kalle › Mastering: 24-bit Final (24-bit dither) |
-| Podcast voice | PaineKompura › **Vocal: Podcast and Voice-Over**, then Kuri-Kalle › **Podcast: Broadcast Safe** | Maisteri › Club: Loud and Wide |
+| Master, streaming | Maisteri › **Master: Streaming, Balanced** or Kuri-Kalle › **Master: Streaming Safe -1 dBTP** | Kuri-Kalle › Master: Club, Hard and Loud (aims for −8 LUFS) |
+| Master, final 16-bit file | Kuri-Kalle › **Master: CD (16-bit Dither)** | Kuri-Kalle › Master: 24-bit Final (24-bit dither) |
+| Podcast voice | PaineKompura › **Vocal: Podcast and Voice-Over**, then Kuri-Kalle › **Voice: Podcast Broadcast Safe** | Maisteri › Master: Club, Loud and Wide |
 | Ducking under a kick | PaineKompura › **Sidechain: Ducking (needs key input)** + a routed sidechain | the same preset with no key routed (compresses itself) |
-| Guitar, classic jet | Väpättäjä › **Classic Jet** | Väpättäjä › FX: Goal Siren (an FX, not a guitar sound) |
-| Keys, slow swirl | Piu-Pau › **Keys: Slow Swirl** | Piu-Pau › Endless Rise (barber-pole riser) |
+| Guitar, classic jet | Väpättäjä › **Classic: Jet** | Väpättäjä › FX: Goal Siren (an FX, not a guitar sound) |
+| Keys, slow swirl | Piu-Pau › **Keys: Slow Swirl** | Piu-Pau › FX: Endless Rise (barber-pole riser) |
 | Synth, wider | Monistaja › **Synth: Supersaw Spread** | Monistaja › FX: Seasick Tape (Kill Dry on, full pitch wobble) |
 
 **Preset families at a glance:** {{PRESET_FAMILIES}}.
@@ -516,7 +516,7 @@ Each recipe uses only factory presets. Values in brackets are the preset's own v
 
 **4. Drums sampled from a broken machine** ("the broken fax")
 - **Source:** drum loop · **Routing:** insert
-- **Start:** Murskaaja › **Broken Digital: Dropouts** [Broken Digital, 12 bit, 32000 Hz, Glitch 50]
+- **Start:** Murskaaja › **FX: Dropouts** [Broken Digital, 12 bit, 32000 Hz, Glitch 50]
 - **Tweak:** Glitch → 25 % for occasional breaks, Mix 70 %. Second ÄfÄX after it: Suodatin › **Basic: Band-Pass Telephone** [State BP, 1500 Hz, Reso 40] at Mix 40 % for the tiny-speaker squawk.
 
 **5. Haunted / nostalgic pad**
@@ -531,7 +531,7 @@ Each recipe uses only factory presets. Values in brackets are the preset's own v
 
 **7. Stereo trick: different left and right**
 - **Source:** synth, guitar · **Routing:** insert (stereo track)
-- **Start:** Suodatin › **Stereo: Wide Split Sweep** [Routing Stereo A-left B-right, LFO Stereo Phase 180]. The code runs filter A on the left and B on the right, and the LFO is 180° apart, so the sweep moves across the stereo field.
+- **Start:** Suodatin › **FX: Wide Split Sweep** [Routing Stereo A-left B-right, LFO Stereo Phase 180]. The code runs filter A on the left and B on the right, and the LFO is 180° apart, so the sweep moves across the stereo field.
 - **Tweak:** B Offset +7 st for a fifth apart. (Iikuu can also EQ Left or Right only, via each band's Stereo menu.)
 
 **8. Resampling: bounce it twice**
@@ -606,4 +606,4 @@ Only the selected effect runs, and unused effects free their memory. From the co
 | **Credits** | Made by derpmunster |
 | **Website** | [eetusalin.fi/projects/afax](https://eetusalin.fi/projects/afax/) · Downloads: [github.com/derpmunster/afax/releases](https://github.com/derpmunster/afax/releases) |
 
-> **Try This:** Load ÄfÄX, pick #16 Suodatin, load **Garage: Oil Change**. You've reached the end of the manual. Go make something greasy.
+> **Try This:** Load ÄfÄX, pick #16 Suodatin, load **FX: Oil Change**. You've reached the end of the manual. Go make something greasy.
