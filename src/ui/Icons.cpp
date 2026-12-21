@@ -80,4 +80,77 @@ void drawNakkimuki (juce::Graphics& g, juce::Rectangle<float> area)
     g.drawRoundedRectangle (juce::Rectangle<float> (at (0.13f, 0.52f), at (0.87f, 0.59f)), h * 0.03f, line * 0.8f);
 }
 
+void drawOilFilter (juce::Graphics& g, juce::Rectangle<float> area)
+{
+    // Keep it a bit taller than wide, like the real can.
+    const auto box = area.withSizeKeepingCentre (area.getHeight() * 0.78f, area.getHeight());
+    const float w = box.getWidth(), h = box.getHeight();
+    auto at = [&] (float fx, float fy) { return juce::Point<float> (box.getX() + fx * w, box.getY() + fy * h); };
+    const float line = std::max (1.0f, w * 0.035f);
+    const juce::Colour orange (0xffff7a1a), ink (0xff1b1410);
+
+    // Cylindrical shading: light on the left third, dark at the right edge.
+    auto cylinder = [&] (juce::Rectangle<float> r, juce::Colour c)
+    {
+        juce::ColourGradient grad (c.darker (0.35f), r.getX(), 0.0f, c.darker (0.6f), r.getRight(), 0.0f, false);
+        grad.addColour (0.25, c.brighter (0.45f));
+        grad.addColour (0.45, c);
+        g.setGradientFill (grad);
+    };
+
+    // Steel base plate and gasket at the bottom (the end that screws onto the engine).
+    const auto plate = juce::Rectangle<float> (at (0.06f, 0.86f), at (0.94f, 0.95f));
+    cylinder (plate, juce::Colour (0xffb9bec4));
+    g.fillRoundedRectangle (plate, h * 0.02f);
+    const auto gasket = juce::Rectangle<float> (at (0.10f, 0.80f), at (0.90f, 0.87f));
+    cylinder (gasket, juce::Colour (0xff2b2b2b));
+    g.fillRoundedRectangle (gasket, h * 0.025f);
+    g.setColour (ink);
+    g.drawRoundedRectangle (plate, h * 0.02f, line * 0.8f);
+
+    // The can: a rounded top, straight sides.
+    const auto can = juce::Rectangle<float> (at (0.08f, 0.06f), at (0.92f, 0.82f));
+    juce::Path body;
+    body.addRoundedRectangle (can.getX(), can.getY(), can.getWidth(), can.getHeight(), w * 0.16f, w * 0.16f,
+                              true, true, false, false);
+    cylinder (can, orange);
+    g.fillPath (body);
+
+    {
+        juce::Graphics::ScopedSaveState save (g);
+        g.reduceClipRegion (body);
+
+        // Ridged grip band near the top: vertical flutes a wrench grabs.
+        const auto grip = juce::Rectangle<float> (can.getX(), at (0.0f, 0.10f).y, can.getWidth(), h * 0.15f);
+        g.setColour (juce::Colours::black.withAlpha (0.22f));
+        g.fillRect (grip.withHeight (line * 0.8f));
+        g.fillRect (grip.withTop (grip.getBottom() - line * 0.8f));
+        for (int k = 1; k < 11; ++k)
+        {
+            const float x = can.getX() + can.getWidth() * (float) k / 11.0f;
+            g.setColour (juce::Colours::black.withAlpha (0.28f));
+            g.fillRect (juce::Rectangle<float> (x, grip.getY(), line * 0.7f, grip.getHeight()));
+            g.setColour (juce::Colours::white.withAlpha (0.18f));
+            g.fillRect (juce::Rectangle<float> (x + line * 0.7f, grip.getY(), line * 0.5f, grip.getHeight()));
+        }
+
+        // White label wrapped around the middle, with a heading bar and some print lines.
+        const auto label = juce::Rectangle<float> (can.getX(), at (0.0f, 0.36f).y, can.getWidth(), h * 0.30f);
+        cylinder (label, juce::Colour (0xfff4f1ea));
+        g.fillRect (label);
+        g.setColour (ink);
+        g.fillRect (juce::Rectangle<float> (at (0.22f, 0.41f), at (0.66f, 0.47f)));
+        g.setColour (orange.darker (0.2f));
+        g.fillRect (juce::Rectangle<float> (at (0.22f, 0.51f), at (0.78f, 0.54f)));
+        g.setColour (ink.withAlpha (0.55f));
+        g.fillRect (juce::Rectangle<float> (at (0.22f, 0.57f), at (0.58f, 0.595f)));
+
+        // Long highlight down the left of the can.
+        g.setColour (juce::Colours::white.withAlpha (0.35f));
+        g.fillRect (juce::Rectangle<float> (at (0.20f, 0.06f), at (0.25f, 0.82f)));
+    }
+    g.setColour (ink);
+    g.strokePath (body, juce::PathStrokeType (line));
+}
+
 } // namespace afax::icons

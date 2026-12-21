@@ -1,6 +1,7 @@
 #include "PluginEditor.h"
 #include "ui/HockeyArt.h"
 #include "ui/SaunaArt.h"
+#include "ui/GarageArt.h"
 #include "ui/Icons.h"
 
 namespace afax
@@ -170,6 +171,7 @@ void EditorView::applyEffect (EffectId id)
 {
     shownEffect = id;
     theme.setEffect (id);
+    backdropCache = {}; // the wood or garage backdrop is drawn in this effect's colours
     sendLookAndFeelChange();
     rebuildControls();
 }
@@ -207,13 +209,21 @@ bool EditorView::updateStatus()
 {
     const bool bypassed = isBypassed();
     const bool sauna = shownEffect == EffectId::loyly;
-    juce::String status = bypassed ? juce::String (sauna ? "COOLING OFF OUTSIDE (BYPASSED)" : "IN THE PENALTY BOX (BYPASSED)")
-                                   : processor.getEffectHost().get ((int) shownEffect).getStatusText();
+    const bool garage = shownEffect == EffectId::suodatin;
+    const auto& effect = processor.getEffectHost().get ((int) shownEffect);
+    juce::String status = bypassed ? juce::String (sauna ? "COOLING OFF OUTSIDE (BYPASSED)"
+                                                   : garage ? "ON THE LIFT (BYPASSED)" : "IN THE PENALTY BOX (BYPASSED)")
+                                   : effect.getStatusText();
     if (status.isEmpty())
-        status = sauna ? "THE STOVE IS HOT" : "ON ICE";
-    const bool changed = bypassed != shownBypassed || status != shownStatus;
+        status = sauna ? "THE STOVE IS HOT" : garage ? "ENGINE RUNNING" : "ON ICE";
+    const float gauge = effect.getGaugePosition();
+    const bool warning = ! bypassed && effect.isWarning();
+    const bool changed = bypassed != shownBypassed || status != shownStatus || std::abs (gauge - shownGauge) > 0.002f
+                         || warning != shownWarning;
     shownBypassed = bypassed;
     shownStatus = status;
+    shownGauge = gauge;
+    shownWarning = warning;
     return changed;
 }
 
@@ -397,25 +407,36 @@ void EditorView::paint (juce::Graphics& g)
     const auto primary = Theme::colour (pal.primary);
     const bool active = ! shownBypassed;
     const bool sauna = shownEffect == EffectId::loyly;
+    const bool garage = shownEffect == EffectId::suodatin;
 
-    if (sauna)
+    if (sauna || garage)
     {
-        // Wood is detailed, so it is drawn once into an image and reused on every repaint
-        // (meters repaint 30 times a second). Capped at 2x pixels to keep memory low.
+        // Wood and steel are detailed, so they are drawn once into an image and reused on every
+        // repaint (meters repaint 30 times a second). Capped at 2x pixels to keep memory low.
         const float scale = juce::jlimit (1.0f, 2.0f, g.getInternalContext().getPhysicalPixelScaleFactor());
-        if (! woodCache.isValid() || std::abs (woodCacheScale - scale) > 0.01f)
+        if (! backdropCache.isValid() || std::abs (backdropCacheScale - scale) > 0.01f)
         {
-            woodCache = juce::Image (juce::Image::RGB, juce::roundToInt ((float) getWidth() * scale),
-                                     juce::roundToInt ((float) getHeight() * scale), true);
-            juce::Graphics wg (woodCache);
+            backdropCache = juce::Image (juce::Image::RGB, juce::roundToInt ((float) getWidth() * scale),
+                                         juce::roundToInt ((float) getHeight() * scale), true);
+            juce::Graphics wg (backdropCache);
             wg.addTransform (juce::AffineTransform::scale (scale));
-            sauna::drawWall (wg, getLocalBounds().toFloat(), pal, 1.0f);
-            sauna::drawBeam (wg, headerArea.toFloat(), pal, 1.0f);
-            sauna::drawBenchTop (wg, iceArea.toFloat(), pal, 1.0f);
-            sauna::drawBenchFront (wg, footerArea.toFloat(), pal, 1.0f);
-            woodCacheScale = scale;
+            if (sauna)
+            {
+                sauna::drawWall (wg, getLocalBounds().toFloat(), pal, 1.0f);
+                sauna::drawBeam (wg, headerArea.toFloat(), pal, 1.0f);
+                sauna::drawBenchTop (wg, iceArea.toFloat(), pal, 1.0f);
+                sauna::drawBenchFront (wg, footerArea.toFloat(), pal, 1.0f);
+            }
+            else
+            {
+                garage::drawWall (wg, getLocalBounds().toFloat(), pal, 1.0f);
+                garage::drawHeader (wg, headerArea.toFloat(), pal, 1.0f);
+                garage::drawWorkbench (wg, iceArea.toFloat(), pal, 1.0f);
+                garage::drawDiamondPlate (wg, footerArea.toFloat(), pal, 1.0f);
+            }
+            backdropCacheScale = scale;
         }
-        g.drawImageTransformed (woodCache, juce::AffineTransform::scale (1.0f / woodCacheScale));
+        g.drawImageTransformed (backdropCache, juce::AffineTransform::scale (1.0f / backdropCacheScale));
     }
     else
     {
@@ -437,6 +458,8 @@ void EditorView::paint (juce::Graphics& g)
     if (sauna)
         sauna::drawLadle (g, logo.removeFromLeft (logoArea.getHeight()).reduced (2.0f), Theme::colour (pal.secondary).brighter (0.4f),
                           juce::Colour (0xffc8743a));
+    else if (garage)
+        icons::drawOilFilter (g, logo.removeFromLeft (logoArea.getHeight()).expanded (2.0f, 2.0f));
     else if (shownEffect == EffectId::nakkimuki)
         icons::drawNakkimuki (g, logo.removeFromLeft (logoArea.getHeight()).expanded (3.0f, 3.0f));
     else
@@ -450,6 +473,12 @@ void EditorView::paint (juce::Graphics& g)
     {
         sauna::drawThermometer (g, jumboArea.toFloat(), pal, 1.0f, upper (utf8 (info.displayName)), shownStatus);
         sauna::drawStones (g, lampArea, active, 1.0f);
+    }
+    else if (garage)
+    {
+        garage::drawDashboard (g, jumboArea.toFloat(), pal, 1.0f, upper (utf8 (info.displayName)), shownStatus,
+                               active ? shownGauge : -1.0f);
+        garage::drawCheckEngine (g, lampArea, active, shownWarning, 1.0f);
     }
     else
     {
@@ -564,7 +593,7 @@ void EditorView::resized()
     footerArea = r.removeFromBottom (136);
     bodyArea = r;
     iceArea = bodyArea.reduced (14, 4);
-    woodCache = {};
+    backdropCache = {};
 
     // Header: logo | scoreboard | selector, goal lamp, bypass.
     auto header = headerArea.withTrimmedBottom (12).reduced (14, 7);

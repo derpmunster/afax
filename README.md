@@ -1,6 +1,6 @@
 # ÄfÄX
 
-One plugin, fifteen effects. Pick an effect from the selector and the sound engine and the whole look switch to it. Every effect is deep under the hood but opens in a simple view.
+One plugin, sixteen effects. Pick an effect from the selector and the sound engine and the whole look switch to it. Every effect is deep under the hood but opens in a simple view.
 
 | Effect | What it is | Look inspired by |
 |---|---|---|
@@ -19,6 +19,7 @@ One plugin, fifteen effects. Pick an effect from the selector and the sound engi
 | Shhh! | De-esser | Vaasan Sport |
 | Monistaja | Chorus with vintage poly-synth and pedal models | Jukurit |
 | Löyly | Analog warmth and grain: Tube, Tape, Console, Transformer and Vinyl | A wooden Finnish sauna |
+| Suodatin | Filter: 18 filter types, two filters with five routings, envelope follower, LFO and step sequencer | A car mechanic's garage |
 
 Formats: **VST3** (Windows, macOS), a **native FL Studio plugin** (Windows), plus CLAP, AU (macOS) and Standalone.
 
@@ -26,9 +27,9 @@ Formats: **VST3** (Windows, macOS), a **native FL Studio plugin** (Windows), plu
 
 ## Status
 
-All 15 effects have working DSP (first versions), a Simple and an Advanced view, and over 800 factory presets sorted by genre and instrument, plus user presets, A/B line changes, Level Match and undo/redo. See [PLAN.md](PLAN.md), [PROGRESS.md](PROGRESS.md) and [KNOWN_ISSUES.md](KNOWN_ISSUES.md).
+All 16 effects have working DSP (first versions), a Simple and an Advanced view, and over 850 factory presets sorted by genre and instrument, plus user presets, A/B line changes, Level Match and undo/redo. See [PLAN.md](PLAN.md), [PROGRESS.md](PROGRESS.md) and [KNOWN_ISSUES.md](KNOWN_ISSUES.md).
 
-Screenshots of every effect are in [docs/gallery](docs/gallery). A demo reel (every effect off, on, then with its knobs turned, about 3.5 minutes) is rendered by `tools/DemoReel.cpp`: build the `afax_demo_reel` target and run `xvfb-run -a build/afax_demo_reel <folder>` on Linux (needs ffmpeg). The music is synthesized by the tool, so it needs no samples.
+Screenshots of every effect are in [docs/gallery](docs/gallery). A demo reel (every effect off, on, then with its knobs turned, about 3.6 minutes) is rendered by `tools/DemoReel.cpp`: build the `afax_demo_reel` target and run `xvfb-run -a build/afax_demo_reel <folder>` on Linux (needs ffmpeg). The music is synthesized by the tool, so it needs no samples.
 
 ## Downloads
 
