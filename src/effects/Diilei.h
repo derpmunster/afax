@@ -85,7 +85,9 @@ public:
         hp.setup (true, sr, p (lowCut), 2);
         duckEnv.setup (sr, 5.0f, 250.0f);
         const float duckAmt = p (duck) / 100.0f;
-        const int keyCh = pi (scSource) == 1 && c.sidechain != nullptr ? std::min (2, c.sidechain->getNumChannels()) : 0;
+        // External listens only to the key: with no key connected, nothing ducks.
+        const bool external = pi (scSource) == 1;
+        const int keyCh = external && c.sidechain != nullptr ? std::min (2, c.sidechain->getNumChannels()) : 0;
         const float lvl = p (level) / 100.0f;
         const float drv = 1.0f + 3.0f * p (drive) / 100.0f * (m == 0 ? 0.3f : 1.0f);
         const float modAmt = p (modulation) / 100.0f * (m == 0 ? 0.2f : 1.0f);
@@ -117,7 +119,7 @@ public:
 
             const float inL = b.getReadPointer (0)[i];
             const float inR = nch > 1 ? b.getReadPointer (1)[i] : inL;
-            float duckIn = std::max (std::abs (inL), std::abs (inR));
+            float duckIn = external ? 0.0f : std::max (std::abs (inL), std::abs (inR));
             if (keyCh > 0)
             {
                 duckIn = std::abs (c.sidechain->getReadPointer (0)[i]);

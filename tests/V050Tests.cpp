@@ -283,3 +283,30 @@ TEST_CASE ("Every factory preset is named after a category from the frozen list"
         CHECK (seen[key (fp.effect).toStdString()].insert (name.toStdString()).second); // no duplicate names
     }
 }
+
+TEST_CASE ("External sidechain with no key connected does not react to the input", "[dsp][sidechain][v050]")
+{
+    const auto music = noise (48000.0, 3.0, 0.3f, 5); // loud enough to trigger every detector
+    for (const auto& [id, settings] : std::vector<std::pair<EffectId, std::vector<std::pair<const char*, float>>>> {
+             { EffectId::diilei, { { "duck", 100.0f }, { "killdry", 1.0f } } },
+             { EffectId::riiverbi, { { "duck", 100.0f }, { "killdry", 1.0f } } },
+             { EffectId::moltibandi, { { "lowamount", 100.0f }, { "midamount", 100.0f }, { "highamount", 100.0f }, { "autogain", 0.0f } } },
+             { EffectId::diiassari, { { "mode", 1.0f }, { "detection", 1.0f }, { "threshold", -40.0f }, { "range", 24.0f } } } })
+    {
+        INFO (key (id));
+        auto level = [&] (float source, float amount)
+        {
+            Rig r (id); // no sidechain bus at all
+            for (auto [k, v] : settings)
+                r.set (key (id) + "." + k, v);
+            if (amount < 0.5f) // the same effect with its detector's action turned off
+                for (auto [k, v] : settings)
+                    if (juce::String (k) == "duck" || juce::String (k).endsWith ("amount") || juce::String (k) == "range")
+                        r.set (key (id) + "." + k, 0.0f);
+            r.set (key (id) + ".scsource", source);
+            return rmsDb (r.run (music), 48000);
+        };
+        CHECK (level (1.0f, 1.0f) == Catch::Approx (level (1.0f, 0.0f)).margin (0.3)); // External, no key: untouched
+        CHECK (level (0.0f, 1.0f) < level (0.0f, 0.0f) - 1.0);                         // Internal still reacts
+    }
+}

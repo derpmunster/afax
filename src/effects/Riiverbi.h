@@ -124,7 +124,9 @@ public:
         highCutF.setup (false, sr, p (highCut), 2);
         duckEnv.setup (sr, 10.0f, 300.0f);
         const float duckAmt = p (duck) / 100.0f;
-        const int keyCh = pi (scSource) == 1 && c.sidechain != nullptr ? std::min (2, c.sidechain->getNumChannels()) : 0;
+        // External listens only to the key: with no key connected, nothing ducks.
+        const bool external = pi (scSource) == 1;
+        const int keyCh = external && c.sidechain != nullptr ? std::min (2, c.sidechain->getNumChannels()) : 0;
         const float wid = p (width) / 100.0f;
         const float lvl = p (level) / 100.0f;
         const float dryGain = pb (killDry) ? 0.0f : 1.0f;
@@ -196,7 +198,7 @@ public:
             wetL = highCutF.process (lowCutF.process (wetL, 0), 0);
             wetR = highCutF.process (lowCutF.process (wetR, 1), 1);
             const float mid = 0.5f * (wetL + wetR), side = 0.5f * (wetL - wetR) * wid;
-            float duckIn = std::max (std::abs (inL), std::abs (inR));
+            float duckIn = external ? 0.0f : std::max (std::abs (inL), std::abs (inR));
             if (keyCh > 0)
             {
                 duckIn = std::abs (c.sidechain->getReadPointer (0)[i]);

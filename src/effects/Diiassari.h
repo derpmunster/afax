@@ -76,7 +76,9 @@ public:
         const bool relative = pi (detection) == 0;
         const bool wide = pi (mode) == 1;
         const bool listenOn = pb (listen);
-        const int keyCh = pi (scSource) == 1 && c.sidechain != nullptr ? std::min (2, c.sidechain->getNumChannels()) : 0;
+        // External listens only to the key: with no key connected, nothing is de-essed.
+        const bool external = pi (scSource) == 1;
+        const int keyCh = external && c.sidechain != nullptr ? std::min (2, c.sidechain->getNumChannels()) : 0;
         float blockGr = 0.0f;
 
         for (int i = 0; i < n; ++i)
@@ -89,7 +91,7 @@ public:
                     mono += c.sidechain->getReadPointer (ch)[i];
                 mono /= (float) keyCh;
             }
-            else
+            else if (! external)
             {
                 for (int ch = 0; ch < nch; ++ch)
                     mono += b.getReadPointer (ch)[i];

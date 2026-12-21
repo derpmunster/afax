@@ -81,9 +81,10 @@ public:
 
         // External key: split it with its own crossovers so each band listens to the
         // same band of the key (kick ducks the lows, vocal ducks the mids).
-        const bool external = pi (scSource) == 1 && c.sidechain != nullptr && c.sidechain->getNumChannels() > 0;
-        const int kch = external ? std::min (2, c.sidechain->getNumChannels()) : 0;
-        if (external)
+        // External listens only to the key: with no key connected, nothing is compressed.
+        const bool external = pi (scSource) == 1;
+        const int kch = external && c.sidechain != nullptr ? std::min (2, c.sidechain->getNumChannels()) : 0;
+        if (kch > 0)
         {
             k1.setCutoffFrequency (f1);
             k2.setCutoffFrequency (f2);
