@@ -201,14 +201,14 @@ public:
           k.audio = [this] () -> const Stereo& { return hookLoop; };
           k.fx = { E::suodatin, {}, { { "type", 16.0f }, { "cutoff", 900.0f }, { "resonance", 50.0f }, { "drive", 25.0f }, { "envamount", 20.0f },
                                       { "seqamount", 55.0f }, { "seqsteps", 6.0f }, { "seqnote", 3.0f }, { "seqglide", 30.0f } }, 100.0f };
-          k.dryBars = 0; k.wetBars = 3;
+          k.dryBars = 0; k.wetBars = 4;
           k.notes = { "Type: Vowel", "Cutoff 900 Hz, Resonance 50%", "Step sequencer: 8 steps of 1/16", "Amount +55%, Glide 30%" };
           c.push_back (k); }
 
         auto core = [&] (const char* title, const char* label, Setting s, juce::StringArray notes, int dry)
         {
             Clip k; k.section = "Core idea"; k.title = title; k.label = label; k.source = "beat: drums + keys + vocal chop";
-            k.audio = beatSrc; k.fx = s; k.dryBars = dry; k.wetBars = 2; k.notes = notes;
+            k.audio = beatSrc; k.fx = s; k.dryBars = dry; k.wetBars = 3; k.notes = notes;
             c.push_back (k);
         };
         core ("Always-on character", "1  MIX-READY", { E::loyly, "Mix Bus: Subtle Fax" }, { "Preset: Subtle Fax", "Character Tape, Warmth 30%", "Grain 6%, Tone -10%", "Leave it on the bus" }, 1);
@@ -217,7 +217,7 @@ public:
 
         auto source = [&] (const char* title, const char* label, const char* srcName, std::function<const Stereo& ()> a, Setting s, juce::StringArray notes)
         {
-            Clip k; k.section = "Sources"; k.title = title; k.label = label; k.source = srcName; k.audio = a; k.fx = s; k.notes = notes;
+            Clip k; k.section = "Sources"; k.title = title; k.label = label; k.source = srcName; k.audio = a; k.fx = s; k.wetBars = 3; k.notes = notes;
             c.push_back (k);
         };
         source ("Punch plus grit", "DRUMS", "drum loop", src ("drums"),
@@ -234,28 +234,29 @@ public:
 
         { Clip k; k.section = "Tricks"; k.title = "Riser into the drop"; k.label = "TRICK 1  RISER"; k.source = "full mix";
           k.audio = src ("fullmix"); k.fx = { E::bittikrassari, "FX: Drop Destroyer", {}, 0.0f };
-          k.dryBars = 0; k.wetBars = 2; k.dropBars = 1;
+          k.dryBars = 0; k.wetBars = 4; k.dropBars = 1;
           k.moves = { { "mix", { { 0.0f, 0.0f }, { 0.25f, 100.0f } } },
                       { "bits", { { 0.0f, 16.0f }, { 0.4f, 14.0f }, { 0.7f, 9.0f }, { 0.9f, 5.0f }, { 1.0f, 3.0f } } },
                       { "rate", { { 0.0f, 48000.0f }, { 0.4f, 30000.0f }, { 0.7f, 9000.0f }, { 0.9f, 3500.0f }, { 1.0f, 1500.0f } } },
                       { "glitch", { { 0.0f, 0.0f }, { 0.75f, 0.0f }, { 1.0f, 80.0f } } } };
-          k.notes = { "Drop Destroyer, automated over 2 bars", "Mix 0 > 100%, Bits 16 > 3", "Rate 48 kHz > 1.5 kHz", "Bypass on the drop" };
+          k.notes = { "Drop Destroyer, automated over 4 bars", "Mix 0 > 100%, Bits 16 > 3", "Rate 48 kHz > 1.5 kHz", "Bypass on the drop" };
           c.push_back (k); }
         { Clip k; k.section = "Tricks"; k.title = "Parallel dirt"; k.label = "TRICK 2  PARALLEL"; k.source = "drum loop";
           k.audio = src ("drums"); k.fx = { E::dissari, "Send: Parallel Dirt", {}, 25.0f };
-          k.deltaFrom = 2.5; k.deltaTo = 3.5;
+          k.wetBars = 3; k.deltaFrom = 4.0; k.deltaTo = 6.0;
           k.notes = { "Preset: Parallel Dirt, Mix 25%", "Fuzz under the dry drums", "Delta: hear only the dirt" };
           c.push_back (k); }
         { Clip k; k.section = "Tricks"; k.title = "Stack two instances"; k.label = "TRICK 3  STACK"; k.source = "dry vocal phrase";
           k.audio = src ("vocal"); k.fx = { E::dissari, "Vocal: Phone Booth Vocal" };
           k.second = Setting { E::diilei, "Ambient: Ghost Transmission" };
+          k.wetBars = 3;
           k.notes = { "Instance 1: Phone Booth Vocal", "Instance 2: Ghost Transmission", "A radio in an empty hallway" };
           c.push_back (k); }
 
         auto ab = [&] (const char* title, const char* srcName, std::function<const Stereo& ()> a, Setting s, juce::StringArray notes)
         {
             Clip k; k.section = "Before and after"; k.title = title; k.label = "BEFORE / AFTER"; k.source = srcName; k.audio = a; k.fx = s;
-            k.wetBars = 1; k.notes = notes;
+            k.wetBars = 2; k.notes = notes;
             c.push_back (k);
         };
         ab ("Subtle", "dry vocal phrase", src ("vocal"),
@@ -423,13 +424,13 @@ public:
         }
     }
 
-    /** Four bars: the beat through Subtle Fax while the 16 effect screens flash past,
-        then the download card. */
+    /** Fifteen bars: the beat through Subtle Fax while the 16 effect screens show for
+        1.5 s each (12 bars), then the download card (3 bars). */
     void outro()
     {
         const Stereo& loop = beatLoop;
         auto fx = makeProcessor ({ EffectId::loyly, "Mix Bus: Subtle Fax" });
-        const int n = 4 * barSamples;
+        const int n = 15 * barSamples;
         Stereo in (n);
         for (int i = 0; i < n; ++i)
         {
@@ -463,7 +464,7 @@ public:
         log.start = log.wetStart = framesWritten;
         juce::AudioBuffer<float> buf (2, frameSamples);
         juce::MidiBuffer midi;
-        const int frames = n / frameSamples, montage = 16 * 10;
+        const int frames = n / frameSamples, montage = 16 * montageFrames;
         for (int f = 0; f < frames; ++f)
         {
             for (int i = 0; i < frameSamples; ++i)
@@ -487,7 +488,20 @@ public:
             juce::Image frame (juce::Image::ARGB, videoW, videoH, true);
             juce::Graphics g (frame);
             if (f < montage)
-                drawMontageFrame (g, screens[(size_t) (f / 10)], getAllEffects()[(size_t) (f / 10)], f / 10);
+            {
+                const int idx = f / montageFrames, into = f % montageFrames;
+                drawMontageFrame (g, screens[(size_t) idx], getAllEffects()[(size_t) idx], idx);
+                if (idx > 0 && into < montageFade)
+                {
+                    // Short crossfade from the previous screen so the cuts don't jump.
+                    juce::Image prev (juce::Image::ARGB, videoW, videoH, true);
+                    juce::Graphics pg (prev);
+                    drawMontageFrame (pg, screens[(size_t) idx - 1], getAllEffects()[(size_t) idx - 1], idx - 1);
+                    g.setOpacity (1.0f - (float) (into + 1) / (float) (montageFade + 1));
+                    g.drawImageAt (prev, 0, 0);
+                    g.setOpacity (1.0f);
+                }
+            }
             else
             {
                 if (auto* v = dynamic_cast<EditorView*> (finalEditor->getChildComponent (0)))
@@ -503,6 +517,7 @@ public:
         outroLog = log;
     }
 
+    static constexpr int montageFrames = 45, montageFade = 8; // 1.5 s per effect screen
     std::vector<Clip> clips;
 
     //==========================================================================
