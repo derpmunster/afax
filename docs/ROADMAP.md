@@ -95,8 +95,8 @@ Known, for a later version: MultiKompro and Räyhääjä's Clean Low turn the ph
 
 | Item | Status |
 | --- | --- |
-| Manual, release notes, version 0.6.0 | planned |
-| Demo reel with long, ethereal reverb and delay, for Eetu's approval | planned |
+| Manual, release notes, version 0.6.0 | done |
+| Demo reel v4 with long, ethereal reverb and delay | made, waiting for Eetu's approval |
 
 ## v0.7.0: movement and transformation
 

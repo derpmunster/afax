@@ -1,7 +1,8 @@
-// Renders the ÄfÄX demo reel: an 82-second trailer at 120 BPM, cut on bar lines, that
+// Renders the ÄfÄX demo reel: a three-minute trailer at 120 BPM, cut on bar lines, that
 // plays real source loops through the real plugin code while the editor is filmed at 30 fps.
-// The script (hook, core idea, four sources, three tricks, before/after, outro) follows the
-// reel plan of 2026-12-21. Every clip after the hook plays one bar dry first, and the wet
+// The script (hook, core idea, five sources, ethereal space, three tricks, before/after, outro)
+// follows the reel plan of 2026-12-21. Every reel shows long, ethereal reverb, also with delay,
+// and lets it ring out after the music stops (Eetu, 2026-12-22). Every clip after the hook plays one bar dry first, and the wet
 // part is level-matched to the dry source within 1 LU (ITU-R BS.1770, K-weighted).
 //
 // Usage: afax_demo_reel <output-dir> --loops <folder> [--audio-only]
@@ -145,6 +146,7 @@ struct Clip
     Setting fx;
     std::optional<Setting> second;       // stacked second instance
     int dryBars = 1, wetBars = 2, dropBars = 0; // drop: bars played bypassed after the wet part
+    int tailBars = 0;                    // bars after the wet part where the source is silent and the effect rings out
     std::vector<Move> moves;
     double deltaFrom = -1.0, deltaTo = -1.0;     // seconds into the wet part with Delta on
     juce::StringArray notes;                     // controls shown on screen
@@ -231,6 +233,23 @@ public:
         source ("Glue at 18%", "FULL MIX", "full mix", src ("fullmix"),
                 { E::loyly, {}, { { "character", 2.0f }, { "warmth", 70.0f }, { "grain", 10.0f }, { "tone", 0.0f }, { "wobble", 0.0f }, { "body", 45.0f } }, 18.0f },
                 { "Character Console, Warmth 70%", "Mix 18%: glue, not an effect" });
+        source ("Dirty top, solid low", "BASS", "bass line", src ("bass"), { E::dissari, "Bass: Clean Sub, Dirty Top" },
+                { "Preset: Clean Sub, Dirty Top", "British Stack, Drive 20 dB", "Clean Low 140 Hz: the sub stays clean" });
+
+        auto ethereal = [&] (const char* title, const char* label, const char* srcName, Setting s, std::optional<Setting> second, juce::StringArray notes)
+        {
+            Clip k; k.section = "Ethereal space"; k.title = title; k.label = label; k.source = srcName;
+            k.audio = src (juce::String (srcName).contains ("pad") ? "pad" : juce::String (srcName).contains ("vocal") ? "vocal" : "keys");
+            k.fx = s; k.second = second; k.wetBars = 3; k.tailBars = 3; k.notes = notes;
+            c.push_back (k);
+        };
+        ethereal ("Four times the distance", "PAD  LONG REVERB", "warm pad", { E::riiverbi, "Ambient: Ethereal, Four Times the Distance", { { "level", 55.0f } } }, {},
+                  { "Preset: Four Times the Distance", "Hall, Size 100%, Decay 48 s (Long)", "Bloom 65%, Level 55%", "Then the music stops" });
+        ethereal ("Echoes into heaven", "VOCAL  ECHO INTO REVERB", "dry vocal phrase", { E::riiverbi, "Vocal: Ethereal, Echoes Into Heaven", { { "level", 65.0f }, { "decay", 18.0f } } }, {},
+                  { "Preset: Ethereal, Echoes Into Heaven", "Decay 18 s, Shimmer 15%, Level 65%", "Echo In 70% at 1/8 dotted", "Duck keeps the words clear" });
+        ethereal ("Single notes forever", "KEYS  DELAY + REVERB", "keys", { E::diilei, "Keys: Ethereal, Piano Ripples" },
+                  Setting { E::riiverbi, "Keys: Ethereal, Single Notes Forever", { { "level", 62.0f } } },
+                  { "Instance 1: Piano Ripples", "Rising echoes, Smear 70%", "Instance 2: Single Notes Forever", "Decay 20 s, Bloom 45%, Level 62%" });
 
         { Clip k; k.section = "Tricks"; k.title = "Riser into the drop"; k.label = "TRICK 1  RISER"; k.source = "full mix";
           k.audio = src ("fullmix"); k.fx = { E::bittikrassari, "FX: Drop Destroyer", {}, 0.0f };
@@ -259,10 +278,6 @@ public:
             k.wetBars = 2; k.notes = notes;
             c.push_back (k);
         };
-        ab ("Subtle", "dry vocal phrase", src ("vocal"),
-            { E::riiverbi, {}, { { "mode", 2.0f }, { "size", 35.0f }, { "decay", 1.4f }, { "predelay", 30.0f }, { "damping", 6500.0f },
-                                 { "level", 22.0f }, { "lowcut", 250.0f }, { "duck", 30.0f } }, 100.0f },
-            { "Space Plate, Size 35%", "Decay 1.4 s, Pre-delay 30 ms", "Reverb Level 22%, Duck 30%" });
         ab ("Medium", "drum loop", src ("drums"),
             { E::flainsari, {}, { { "style", 0.0f }, { "sync", 1.0f }, { "note", 14.0f }, { "depth", 70.0f }, { "feedback", 55.0f }, { "manual", 2.5f } }, 50.0f },
             { "Style Jet, synced to 1/1", "Depth 70%, Feedback 55%", "Mix 50%" });
@@ -279,7 +294,7 @@ public:
     double renderClip (const Clip& clip, std::optional<float> outGainDb)
     {
         const Stereo& loop = clip.audio();
-        const int totalBars = clip.dryBars + clip.wetBars + clip.dropBars;
+        const int totalBars = clip.dryBars + clip.wetBars + clip.tailBars + clip.dropBars;
         const int n = totalBars * barSamples;
         const bool film = outGainDb.has_value();
 
@@ -291,11 +306,20 @@ public:
             in.l[(size_t) i] = loop.l[(size_t) src];
             in.r[(size_t) i] = loop.r[(size_t) src];
         }
-        const double srcLufs = loudness (in.l.data() + barSamples, in.r.data() + barSamples, n);
+        const int playedBars = totalBars - clip.tailBars;
+        const double srcLufs = loudness (in.l.data() + barSamples, in.r.data() + barSamples, playedBars * barSamples);
         const float srcGain = (float) juce::Decibels::decibelsToGain (sourceLufs - srcLufs);
         for (auto* ch : { &in.l, &in.r })
             for (auto& v : *ch)
                 v *= srcGain;
+
+        if (clip.tailBars > 0) // the music stops with a short fade, and only the effect is left
+            for (int i = 0, start = (1 + clip.dryBars + clip.wetBars) * barSamples - 1920; start + i < in.size(); ++i)
+            {
+                const float g = std::max (0.0f, 1.0f - (float) i / 1920.0f);
+                in.l[(size_t) (start + i)] *= g;
+                in.r[(size_t) (start + i)] *= g;
+            }
 
         std::vector<std::unique_ptr<AfaxProcessor>> chain;
         chain.push_back (makeProcessor (clip.fx));
@@ -313,7 +337,8 @@ public:
                 editors[e]->setSize (EditorView::baseWidth, EditorView::baseHeight);
             }
 
-        const int wetStart = clip.dryBars * barSamples, wetEnd = wetStart + clip.wetBars * barSamples;
+        const int wetStart = clip.dryBars * barSamples, wetEnd = wetStart + clip.wetBars * barSamples,
+                  onEnd = wetEnd + clip.tailBars * barSamples;
         // Delta plays only what the effect adds, so the level match ignores everything from it on.
         const int matchEnd = clip.deltaFrom >= 0.0 ? wetStart + (int) (clip.deltaFrom * sr) : wetEnd;
         juce::AudioBuffer<float> buf (2, frameSamples);
@@ -324,7 +349,7 @@ public:
         for (int f = 0; f < frames; ++f)
         {
             const int pos = f * frameSamples - barSamples; // position in the clip; < 0 = pre-roll
-            const bool wet = pos >= wetStart && pos < wetEnd;
+            const bool wet = pos >= wetStart && pos < onEnd;
             const double wetT = (double) (pos - wetStart) / sr;
             for (auto& p : chain)
             {
@@ -361,11 +386,12 @@ public:
                 continue;
 
             // Short fades at the clip's edges so cuts never click.
-            const int fadeIn = 96, fadeOut = 480, base = (int) outL.size() - frameSamples;
+            const int fadeIn = 96, fadeOut = clip.tailBars > 0 ? barSamples * 3 / 4 : 480, base = (int) outL.size() - frameSamples;
             for (int i = 0; i < frameSamples; ++i)
             {
                 const int k = base + i;
-                const float g = std::min ({ 1.0f, (float) k / fadeIn, (float) (n - k) / fadeOut });
+                const float out = std::min (1.0f, (float) (n - k) / (float) fadeOut);
+                const float g = std::min (1.0f, (float) k / fadeIn) * out;
                 audioL.push_back (outL[(size_t) k] * g);
                 audioR.push_back (outR[(size_t) k] * g);
             }
@@ -382,7 +408,8 @@ public:
             juce::Image frame (juce::Image::ARGB, videoW, videoH, true);
             juce::Graphics g (frame);
             const int barIndex = pos / barSamples;
-            const juce::String state = barIndex < clip.dryBars ? "DRY" : barIndex < clip.dryBars + clip.wetBars ? (wet && wetT >= clip.deltaFrom && wetT < clip.deltaTo ? "DELTA" : "WET") : "DRY";
+            const juce::String state = barIndex < clip.dryBars ? "DRY" : barIndex >= clip.dryBars + clip.wetBars && barIndex < clip.dryBars + clip.wetBars + clip.tailBars ? "TAIL"
+                                       : barIndex < clip.dryBars + clip.wetBars ? (wet && wetT >= clip.deltaFrom && wetT < clip.deltaTo ? "DELTA" : "WET") : "DRY";
             drawClipFrame (g, clip, shown == 1 ? *clip.second : clip.fx, shot, state, (float) pos / (float) n);
             writeFrame (frame);
             if (pos == wetStart + barSamples / 2)
@@ -616,7 +643,8 @@ public:
         // YouTube wants the first chapter at 0:00 and none shorter than 10 s, so short sections
         // are folded into their neighbours here.
         juce::String txt;
-        txt << "0:00 Hook and the core idea\n" << clock (sectionStart (sections, "Sources"), false) << " Drums, vocal, pad, full mix\n"
+        txt << "0:00 Hook and the core idea\n" << clock (sectionStart (sections, "Sources"), false) << " Drums, vocal, pad, full mix, bass\n"
+            << clock (sectionStart (sections, "Ethereal space"), false) << " Ethereal reverb and delay\n"
             << clock (sectionStart (sections, "Tricks"), false) << " Three tricks\n"
             << clock (sectionStart (sections, "Before and after"), false) << " Before and after, download\n";
 
@@ -650,11 +678,11 @@ public:
             }
             if (c.deltaFrom >= 0)
                 settings << "<br>**Delta on** from " << juce::String (c.deltaFrom / bar, 2) << " to " << juce::String (c.deltaTo / bar, 2) << " bars into the wet part";
-            juce::String bars = juce::String (c.dryBars) + " dry, " + juce::String (c.wetBars) + " wet" + (c.dropBars ? ", " + juce::String (c.dropBars) + " bypassed" : juce::String());
+            juce::String bars = juce::String (c.dryBars) + " dry, " + juce::String (c.wetBars) + " wet" + (c.tailBars ? ", " + juce::String (c.tailBars) + " of tail" : juce::String()) + (c.dropBars ? ", " + juce::String (c.dropBars) + " bypassed" : juce::String());
             md << "| " << clock (l.start, false) << " | " << bars << " | " << c.section << " | " << c.title << " | " << c.source << " | " << eff
                << " | " << settings << " | " << juce::String (l.outGain, 1) << " dB | " << juce::String (l.wetLufs - l.dryLufs, 1) << " LU |\n";
         }
-        md << "| " << clock (outroLog.start, false) << " | 4 | Outro | All 16 effects, download | beat | " << effectFull (EffectId::loyly)
+        md << "| " << clock (outroLog.start, false) << " | 15 | Outro | All 16 effects, download | beat | " << effectFull (EffectId::loyly)
            << " | Preset Mix Bus: Subtle Fax | 0.0 dB | not matched |\n";
         outDir.getChildFile ("cue-sheet.md").replaceWithText (md, false, false, "\n");
     }
@@ -873,7 +901,7 @@ private:
         g.drawText (state, pill, juce::Justification::centred);
         g.setColour (text.withAlpha (0.6f));
         g.setFont (font (24.0f, false));
-        g.drawText (dry ? "bypassed" : state == "DELTA" ? "only what the effect adds" : "effect on",
+        g.drawText (dry ? "bypassed" : state == "DELTA" ? "only what the effect adds" : state == "TAIL" ? "the music has stopped" : "effect on",
                     pill.translated (210.0f, 0.0f).withWidth ((float) rw - 210.0f).toNearestInt(), juce::Justification::centredLeft);
 
         // Hook title over the first bar and a half.

@@ -230,6 +230,51 @@ Buffer part (const Buffer& b, int start, int length)
         out.copyFrom (ch, 0, b, ch, start, length);
     return out;
 }
+/** 6 dB down, so the hits a compressor lets through don't clip the file. */
+void writeWav (const juce::File& f, Buffer b)
+{
+    b.applyGain (0.5f);
+    f.deleteFile();
+    std::unique_ptr<juce::OutputStream> out = f.createOutputStream();
+    if (auto writer = juce::WavAudioFormat().createWriterFor (out, juce::AudioFormatWriterOptions().withSampleRate (sr).withNumChannels (2).withBitsPerSample (24)))
+        writer->writeFromAudioSampleBuffer (b, 0, b.getNumSamples());
+}
+
+/** Before and after, for listening: the presets new in this version on their first source, at
+    the level Set Level gives. Echoes and reverbs get four seconds of sound and eight of tail. */
+void writeAudio (const juce::File& folder, std::map<juce::String, Buffer>& loops, const juce::StringArray& wanted)
+{
+    folder.createDirectory();
+    AfaxProcessor lister;
+    for (int e = 0; e < numEffects; ++e)
+    {
+        const auto id = (EffectId) e;
+        if (! wanted.isEmpty() && ! wanted.contains (keyOf (id)))
+            continue;
+        for (const auto& entry : lister.getPresets().getEntries (id))
+        {
+            if (entry.kind != PresetManager::Entry::Kind::factory || entry.factoryIndex >= (int) getStartHerePresets().size())
+                continue;
+            const bool tail = id == EffectId::riiverbi || id == EffectId::diilei;
+            const auto source = sourcesFor (id, entry.name)[0];
+            const auto& loop = loops[source];
+            const int length = (tail ? 12 : 8) * 48000, lead = 2 * 48000; // the lead-in lets levels settle
+            auto in = slice (loop, loop.getNumSamples() - lead % loop.getNumSamples(), lead + length + 48000, setLevelGain (loop));
+            if (tail)
+            {
+                in.applyGainRamp (lead + 4 * 48000 - 960, 960, 1.0f, 0.0f);
+                in.clear (lead + 4 * 48000, length + 48000 - 4 * 48000);
+                in.clear (0, lead);
+            }
+            Player player (id, entry, false);
+            const auto name = keyOf (id) + "-" + juce::String (entry.factoryIndex) + ".wav";
+            const auto dryName = "dry-" + source + (tail ? "-tail" : "") + ".wav";
+            writeWav (folder.getChildFile (name), part (player.play (in, in), lead + player.p.getLatencySamples(), length));
+            writeWav (folder.getChildFile (dryName), part (in, lead, length));
+            std::cout << keyOf (id) << "\t" << entry.name << "\t" << purposeName (entry.purpose) << "\t" << source << "\t" << name << "\t" << dryName << "\n";
+        }
+    }
+}
 } // namespace
 
 int main (int argc, char** argv)
@@ -237,18 +282,21 @@ int main (int argc, char** argv)
     juce::ScopedJuceInitialiser_GUI init;
     if (argc < 2)
     {
-        std::cout << "usage: afax_preset_check <loop folder> [--all] [--jobs i/n] [effect key ...]\n";
+        std::cout << "usage: afax_preset_check <loop folder> [--all] [--jobs i/n] [--wav <out folder>] [effect key ...]\n";
         return 1;
     }
     const auto folder = juce::File::getCurrentWorkingDirectory().getChildFile (argv[1]);
     bool all = false;
     int job = 0, jobs = 1;
     juce::StringArray wanted;
+    juce::String wavFolder;
     for (int k = 2; k < argc; ++k)
     {
         const juce::String a (argv[k]);
         if (a == "--all")
             all = true;
+        else if (a == "--wav" && k + 1 < argc)
+            wavFolder = argv[++k];
         else if (a == "--jobs" && k + 1 < argc)
         {
             const juce::String v (argv[++k]);
@@ -273,6 +321,11 @@ int main (int argc, char** argv)
         Buffer b (2, (int) reader->lengthInSamples);
         reader->read (&b, 0, b.getNumSamples(), 0, true, true);
         loops[name] = std::move (b);
+    }
+    if (wavFolder.isNotEmpty())
+    {
+        writeAudio (juce::File::getCurrentWorkingDirectory().getChildFile (wavFolder), loops, wanted);
+        return 0;
     }
     const Buffer key = slice (loops["kick"], 0, 8 * 48000, 1.0f);
     const Buffer& mix = loops["fullmix"];
