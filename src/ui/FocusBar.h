@@ -17,7 +17,7 @@ public:
     void paint (juce::Graphics&) override;
     void resized() override;
 
-    static constexpr int height = 46;
+    static constexpr int height = 42;
 
 private:
     using State = juce::AudioProcessorValueTreeState;
@@ -34,7 +34,7 @@ private:
         juce::Rectangle<int> caption;
     };
 
-    Nameplate title;
+    juce::Rectangle<int> titleArea;
     Knob low, high;
     Menu part, when;
     ParamButton listen { "Listen" };

@@ -29,24 +29,15 @@ bool GainHistoryView::nearThreshold (juce::Point<float> p) const { return std::a
 
 void GainHistoryView::paint (juce::Graphics& g)
 {
-    const auto bounds = getLocalBounds().toFloat();
-    const auto text = findColour (juce::Label::textColourId);
-    const float w = bounds.getWidth(), h = bounds.getHeight();
+    const auto ink = findColour (Theme::inkId), line = findColour (Theme::lineId),
+               signal = findColour (Theme::signalId), field = findColour (Theme::fieldId);
+    const float w = (float) getWidth(), h = (float) getHeight();
+    g.fillAll (field);
 
-    juce::Path outline;
-    outline.addRoundedRectangle (bounds, 8.0f);
-    g.setColour (juce::Colours::black.withAlpha (0.35f));
-    g.fillPath (outline);
-    const juce::Graphics::ScopedSaveState clipped (g);
-    g.reduceClipRegion (outline);
-
-    g.setFont (juce::FontOptions (10.0f));
     for (float db : { -12.0f, -24.0f, -36.0f, -48.0f })
     {
-        g.setColour (text.withAlpha (0.08f));
-        g.drawHorizontalLine (juce::roundToInt (levelToY (db)), 0.0f, w);
-        g.setColour (text.withAlpha (0.4f));
-        g.drawText (juce::String ((int) db), juce::Rectangle<float> (4.0f, levelToY (db) - 12.0f, 30.0f, 12.0f), juce::Justification::left);
+        g.setColour (line);
+        g.fillRect (0.0f, levelToY (db), w, 1.0f);
     }
 
     // One point per pixel column: the loudest level and the deepest reduction in it.
@@ -71,22 +62,31 @@ void GainHistoryView::paint (juce::Graphics& g)
     level.closeSubPath();
     reduction.lineTo (w, 0.0f);
     reduction.closeSubPath();
-    g.setColour (text.withAlpha (0.22f));
+    g.setColour (field.interpolatedWith (ink, 0.32f));
     g.fillPath (level);
-    const juce::Colour red (0xffd6202a);
-    g.setColour (red.withAlpha (0.45f));
+    g.setColour (signal);
     g.fillPath (reduction);
-    g.setColour (red.brighter (0.5f));
-    g.strokePath (reduction, juce::PathStrokeType (1.4f));
 
-    // Threshold.
+    // The scale, over the level. (-12 dB is mostly behind the reduction, so it has a line only.)
+    g.setColour (ink);
+    g.setFont (type::regular (type::small));
+    for (float db : { -24.0f, -36.0f, -48.0f })
+        if (levelToY (db) > 16.0f && h > 120.0f)
+            g.drawText (juce::String ((int) db) + " dB", juce::Rectangle<float> (12.0f, levelToY (db) - 14.0f, 50.0f, 13.0f), juce::Justification::centredLeft);
+
+    // Threshold: a line to drag, with a grip at its end.
     const float t = thresholdDb(), y = juce::jlimit (1.0f, h - 1.0f, levelToY (t));
-    const auto gold = juce::Colour (0xffe0b84a);
-    g.setColour (gold.withAlpha (dragging || hovering ? 1.0f : 0.75f));
-    g.fillRect (0.0f, y - (dragging || hovering ? 1.25f : 0.75f), w, dragging || hovering ? 2.5f : 1.5f);
-    g.setFont (juce::FontOptions (11.0f, juce::Font::bold));
-    const auto label = juce::Rectangle<float> (w - 150.0f, y > 18.0f ? y - 16.0f : y + 3.0f, 144.0f, 13.0f);
-    g.drawText ("Threshold " + threshold.getCurrentValueAsText(), label, juce::Justification::right);
+    const bool active = dragging || hovering;
+    g.setColour (ink);
+    g.fillRect (0.0f, y - (active ? 1.25f : 0.75f), w, active ? 2.5f : 1.5f);
+    g.fillRect (w - 8.0f, y - 7.0f, 8.0f, 14.0f);
+    g.setFont (type::medium (type::label));
+    const auto text = "Threshold " + threshold.getCurrentValueAsText();
+    const auto tag = juce::Rectangle<float> (w - 18.0f - type::width (type::medium (type::label), text) - 12.0f, juce::jlimit (0.0f, h - 18.0f, y + 6.0f), type::width (type::medium (type::label), text) + 12.0f, 18.0f);
+    g.setColour (field); // the moving level and reduction pass behind it
+    g.fillRect (tag);
+    g.setColour (ink);
+    g.drawText (text, tag, juce::Justification::centred);
 }
 
 void GainHistoryView::mouseMove (const juce::MouseEvent& e)

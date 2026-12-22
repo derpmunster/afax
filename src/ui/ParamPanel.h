@@ -1,20 +1,28 @@
 #pragma once
 
+#include "Theme.h"
 #include "effects/Effect.h"
 #include <juce_audio_processors/juce_audio_processors.h>
 
 namespace afax
 {
 
-/** Jersey-nameplate label: team-coloured bar with bold uppercase text. */
-class Nameplate final : public juce::Component
+/** "Chorus Level" as "Chorus level"; short forms such as LFO and Q keep their capitals. */
+juce::String sentenceCase (const juce::String&);
+
+/** The name above a control. */
+class ControlLabel final : public juce::Component
 {
 public:
+    ControlLabel() { setInterceptsMouseClicks (false, false); }
     void setText (const juce::String& t) { text = t; repaint(); }
+    const juce::String& getText() const noexcept { return text; }
+    void setJustification (juce::Justification j) { justification = j; repaint(); }
     void paint (juce::Graphics&) override;
 
 private:
     juce::String text;
+    juce::Justification justification { juce::Justification::centred };
 };
 
 /** Names the parameter a control belongs to, so the editor can open the host's menu for it. */
@@ -30,12 +38,15 @@ struct ParamButton final : public juce::TextButton
 };
 
 /** Builds the controls for one effect from its ParamSpec list and lays them out.
-    Simple mode: one or two rows of big puck knobs. Advanced mode: each parameter group
-    as its own labelled row (or a grid when ungrouped), scrollable when needed. */
+    In every row the names share one line, the middles of the controls another and the values a
+    third, whatever kind of control it is. Simple: one row (two when there are more than eight),
+    with the effect's main control larger. Advanced: each parameter group as its own named row
+    (or a grid when ungrouped), scrollable when needed. */
 class ParamPanel final : public juce::Component
 {
 public:
-    ParamPanel (juce::AudioProcessorValueTreeState& state, const std::vector<ParamSpec>& specs, bool advanced);
+    ParamPanel (juce::AudioProcessorValueTreeState& state, const std::vector<ParamSpec>& specs, bool advanced,
+                const juce::String& mainControl = {});
     ~ParamPanel() override;
 
     void resized() override;
@@ -43,6 +54,7 @@ public:
 
     /** Height the content needs at the given width (for scrolling). */
     int getContentHeight (int width) const;
+    static constexpr int minGroupRow = 92;
 
 private:
     struct Control
@@ -51,7 +63,10 @@ private:
         std::unique_ptr<juce::Slider> slider;
         std::unique_ptr<juce::ComboBox> combo;
         std::unique_ptr<juce::TextButton> toggle;
-        std::unique_ptr<Nameplate> label;
+        std::unique_ptr<ControlLabel> label;
+        bool isMain = false;
+        int span = 1; // columns in Advanced
+        float menuWidth = 0.0f; // what a menu needs for its longest entry
         std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> sAtt;
         std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> cAtt;
         std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> bAtt;
@@ -61,12 +76,14 @@ private:
         }
     };
 
-    void layoutRow (std::vector<Control*>& row, juce::Rectangle<int> area, int cellW, bool big);
+    static void layoutRow (const std::vector<Control*>& row, juce::Rectangle<int> area, const std::vector<float>& widths, float knob, float mainKnob);
+    static std::vector<float> spanWidths (const std::vector<Control*>& row, float column);
     std::vector<std::vector<size_t>> packGroups (int width) const;
-    int groupSize (size_t groupIndex) const;
+    int groupSize (size_t groupIndex) const; // in columns
+    std::vector<std::vector<Control*>> gridRows (int columns) const;
 
-    static constexpr int cellWidth = 100, groupLabelWidth = 96, groupGap = 12;
-    static constexpr int minGroupRow = 88, maxGroupRow = 124, minGridRow = 96, maxGridRow = 150;
+    static constexpr int cellWidth = 98, groupLabelWidth = 92, groupGap = 12, labelHeight = 18, rowPadding = 5;
+    static constexpr int menuMargin = 3, maxGroupRow = 124, minGridRow = 100, maxGridRow = 150;
 
     bool advanced;
     std::vector<std::unique_ptr<Control>> controls;

@@ -57,10 +57,26 @@ target_sources(AFAX PRIVATE
     src/PluginProcessor.cpp
     src/PluginEditor.cpp
     src/ui/Theme.cpp
-    src/ui/HockeyArt.cpp
-    src/ui/SaunaArt.cpp
-    src/ui/GarageArt.cpp
-    src/ui/Icons.cpp
+    src/ui/Type.cpp
+    src/ui/Pictograms.cpp
+    src/ui/Instrument.cpp
+    src/ui/Look.cpp
+    src/ui/faceplates/Book.cpp
+    src/ui/faceplates/Cup.cpp
+    src/ui/faceplates/Denim.cpp
+    src/ui/faceplates/Exam.cpp
+    src/ui/faceplates/Garage.cpp
+    src/ui/faceplates/Ledger.cpp
+    src/ui/faceplates/Office.cpp
+    src/ui/faceplates/Quiet.cpp
+    src/ui/faceplates/RayGun.cpp
+    src/ui/faceplates/Recycling.cpp
+    src/ui/faceplates/Sauna.cpp
+    src/ui/faceplates/Site.cpp
+    src/ui/faceplates/Sonar.cpp
+    src/ui/faceplates/Tank.cpp
+    src/ui/faceplates/Toy.cpp
+    src/ui/faceplates/Well.cpp
     src/ui/ParamPanel.cpp
     src/ui/FocusBar.cpp
     src/ui/PresetBrowser.cpp
@@ -69,6 +85,13 @@ target_sources(AFAX PRIVATE
     src/ui/CabinetStrip.cpp
     src/ui/MaisteriStrip.cpp)
 target_include_directories(AFAX PUBLIC src)
+
+# The editor's typeface (IBM Plex Sans Condensed, SIL Open Font License), built into the plugin.
+juce_add_binary_data(AfaxFonts HEADER_NAME "FontData.h" NAMESPACE fontdata SOURCES
+    assets/fonts/IBMPlexSansCondensed-Regular.ttf
+    assets/fonts/IBMPlexSansCondensed-Medium.ttf
+    assets/fonts/IBMPlexSansCondensed-SemiBold.ttf)
+set_target_properties(AfaxFonts PROPERTIES POSITION_INDEPENDENT_CODE ON)
 target_compile_definitions(AFAX PUBLIC
     JUCE_WEB_BROWSER=0
     JUCE_USE_CURL=0
@@ -78,6 +101,7 @@ target_compile_definitions(AFAX PUBLIC
     AFAX_VERSION_STRING="${PROJECT_VERSION}")
 target_link_libraries(AFAX
     PRIVATE
+        AfaxFonts
         juce::juce_audio_utils
         juce::juce_dsp
     PUBLIC

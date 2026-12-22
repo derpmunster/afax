@@ -143,6 +143,14 @@ public:
         outLevel.apply (b, n, nch, p (level));
     }
 
+    /** How hard the sound is crushed, by Bits or by Rate: swings the ball in the readout. */
+    float getGaugePosition() const override
+    {
+        const float byBits = (16.0f - p (bits)) / 15.0f;
+        const float byRate = std::log2 (48000.0f / std::max (200.0f, p (rate))) / std::log2 (240.0f);
+        return juce::jlimit (0.0f, 1.0f, std::max (byBits, byRate));
+    }
+
 private:
     dsp::OutLevel outLevel;
     float quantize (float x, float levels, int mode, float noise) noexcept

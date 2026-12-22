@@ -5,9 +5,9 @@ namespace afax
 
 PresetBrowser::PresetBrowser (AfaxProcessor& p, EffectId id, PresetFilter& f) : processor (p), effect (id), filter (f)
 {
-    search.setTextToShowWhenEmpty ("Search presets", findColour (juce::Label::textColourId).withAlpha (0.5f));
+    search.setTextToShowWhenEmpty ("Search presets", juce::Colours::grey);
     search.setTitle ("Search presets");
-    search.setFont (juce::FontOptions (15.0f));
+    search.setFont (type::regular (type::value));
     search.setIndents (8, 5);
     search.setText (filter.search, false);
     search.onTextChange = [this] { filter.search = search.getText(); filterChanged(); };
@@ -25,7 +25,7 @@ PresetBrowser::PresetBrowser (AfaxProcessor& p, EffectId id, PresetFilter& f) : 
         b.setTooltip (tips[i]);
         b.setClickingTogglesState (true);
         b.setRadioGroupId (1002);
-        b.getProperties().set ("noDot", true);
+        b.getProperties().set (Theme::kind, "segment");
         b.setToggleState (filter.purpose == order[i], juce::dontSendNotification);
         b.onClick = [this, i]
         {
@@ -60,7 +60,7 @@ PresetBrowser::PresetBrowser (AfaxProcessor& p, EffectId id, PresetFilter& f) : 
 
     list.setModel (this);
     list.setTitle ("Presets");
-    list.setRowHeight (25);
+    list.setRowHeight (24);
     list.setColour (juce::ListBox::backgroundColourId, juce::Colours::transparentBlack);
     list.addKeyListener (this);
     addAndMakeVisible (list);
@@ -190,60 +190,56 @@ void PresetBrowser::paintListBoxItem (int row, juce::Graphics& g, int width, int
     if (row < 0 || row >= (int) shown.size())
         return;
     const auto& e = entries[(size_t) shown[(size_t) row]];
-    const auto text = findColour (juce::Label::textColourId);
-    const auto accent = findColour (juce::Slider::rotarySliderFillColourId);
+    const auto text = findColour (Theme::inkId), quiet = findColour (Theme::quietId), signal = findColour (Theme::signalId);
     auto r = juce::Rectangle<int> (width, height);
 
     if (selected)
     {
-        g.setColour (accent);
-        g.fillRoundedRectangle (r.toFloat().reduced (0.0f, 1.0f), 4.0f);
-    }
-    else if (row % 2 == 1)
-    {
-        g.setColour (text.withAlpha (0.04f));
+        g.setColour (signal);
         g.fillRect (r);
     }
-    const auto ink = selected ? findColour (juce::TextButton::textColourOnId) : text;
+    else
+    {
+        g.setColour (findColour (Theme::lineId).withMultipliedAlpha (0.55f));
+        g.fillRect (r.removeFromBottom (1));
+    }
+    const auto ink = selected ? findColour (Theme::onSignalId) : text;
 
     const auto star = r.removeFromLeft (starWidth).toFloat().getCentre();
     juce::Path p;
     p.addStar (star, 5, 3.2f, 7.5f);
-    g.setColour (e.favourite ? (selected ? ink : juce::Colour (0xffffb020)) : ink.withAlpha (0.4f));
+    g.setColour (e.favourite ? (selected ? ink : signal) : selected ? ink : quiet);
     if (e.favourite)
         g.fillPath (p);
     else
         g.strokePath (p, juce::PathStrokeType (1.0f));
 
     const bool user = e.kind == PresetManager::Entry::Kind::user;
-    g.setFont (juce::FontOptions (13.0f));
-    g.setColour (ink.withAlpha (0.75f));
+    g.setFont (type::regular (type::label));
+    g.setColour (selected ? ink : quiet);
     r.removeFromRight (8);
     g.drawText (purposeName (e.purpose), r.removeFromRight (purposeWidth), juce::Justification::centredLeft);
     g.drawText (user ? (e.source.isEmpty() ? juce::String ("Yours") : "Yours, " + e.source) : e.source,
                 r.removeFromRight (sourceWidth), juce::Justification::centredLeft);
 
     g.setColour (ink);
-    g.setFont (juce::FontOptions (15.0f, juce::Font::bold));
+    g.setFont (type::medium (type::value));
     g.drawText (user || e.source.isEmpty() ? e.name : e.name.fromFirstOccurrenceOf (": ", false, false), r, juce::Justification::centredLeft);
 }
 
 void PresetBrowser::paint (juce::Graphics& g)
 {
-    g.fillAll (findColour (juce::ResizableWindow::backgroundColourId));
-    const auto text = findColour (juce::Label::textColourId);
-    g.setColour (juce::Colours::black.withAlpha (0.3f));
-    g.fillRoundedRectangle (list.getBounds().toFloat().expanded (4.0f), 6.0f);
-    g.setColour (findColour (juce::ComboBox::outlineColourId).withAlpha (0.6f));
-    g.drawRoundedRectangle (getLocalBounds().toFloat().reduced (1.0f), 6.0f, 1.5f);
-
-    g.setColour (text.withAlpha (0.7f));
-    g.setFont (juce::FontOptions (12.0f));
-    g.drawText (juce::String (shown.size()) + (shown.size() == 1 ? " preset" : " presets") + ". Level Match is on while this list is open.",
-                hintArea, juce::Justification::centredLeft);
+    g.fillAll (findColour (Theme::plateId));
+    g.setColour (findColour (Theme::fieldId));
+    g.fillRect (list.getBounds());
+    g.setColour (findColour (Theme::quietId));
+    g.setFont (type::regular (type::label));
+    g.drawFittedText (juce::String (shown.size()) + (shown.size() == 1 ? " preset" : " presets") + ". Level Match is on while this list is open.",
+                      hintArea, juce::Justification::centredRight, 1, 0.9f);
     if (shown.empty())
     {
-        g.setFont (juce::FontOptions (15.0f));
+        g.setColour (findColour (Theme::inkId));
+        g.setFont (type::medium (type::value));
         g.drawText (filter.favouritesOnly ? "No favourites here yet. Click a star in the list to add one."
                                           : "Nothing matches. Clear the search or pick All.",
                     list.getBounds(), juce::Justification::centred);
@@ -252,27 +248,27 @@ void PresetBrowser::paint (juce::Graphics& g)
 
 void PresetBrowser::resized()
 {
-    auto r = getLocalBounds().reduced (12, 9);
-    auto top = r.removeFromTop (28);
-    done.setBounds (top.removeFromRight (76));
-    top.removeFromRight (10);
-    favourites.setBounds (top.removeFromRight (122));
-    top.removeFromRight (10);
-    source.setBounds (top.removeFromRight (160));
-    top.removeFromRight (10);
+    auto r = getLocalBounds().reduced (24, 8);
+    auto top = r.removeFromTop (30);
+    done.setBounds (top.removeFromRight (72));
+    top.removeFromRight (16);
+    favourites.setBounds (top.removeFromRight (96));
+    top.removeFromRight (16);
+    source.setBounds (top.removeFromRight (180));
+    top.removeFromRight (8);
     search.setBounds (top);
 
-    r.removeFromTop (7);
-    auto chips = r.removeFromTop (25);
+    r.removeFromTop (8);
+    auto row = r.removeFromTop (28);
     for (size_t i = 0; i < purposes.size(); ++i)
     {
-        purposes[i].setBounds (chips.removeFromLeft (i == 0 ? 56 : 96));
-        chips.removeFromLeft (5);
+        purposes[i].setBounds (row.removeFromLeft (i == 0 ? 52 : 88));
+        row.removeFromLeft (2);
     }
-    chips.removeFromLeft (8);
-    hintArea = chips;
-    r.removeFromTop (9);
-    list.setBounds (r.reduced (4, 0));
+    row.removeFromLeft (16);
+    hintArea = row;
+    r.removeFromTop (8);
+    list.setBounds (r.withHeight (r.getHeight() / list.getRowHeight() * list.getRowHeight())); // whole rows only
 }
 
 } // namespace afax

@@ -23,7 +23,7 @@ public:
         addChoice (g, "style", "Style", { "Jet", "Tape", "Studio 70s", "Through-Zero" }, 0, true);
         addBool (g, "sync", "Sync", false, false);
         addChoice (g, "note", "Note", noteDivisionNames(), 14, false); // 1 bar
-        addFloat (g, "stereo", "Stereo Phase", 0.0f, 180.0f, 90.0f, Unit::none, false);
+        addFloat (g, "stereo", "Stereo Phase", 0.0f, 180.0f, 90.0f, Unit::degrees, false);
         addChoice (g, "shape", "LFO Shape", { "Sine", "Triangle", "Random" }, 1, false);
         addFloat (g, "age", "Age", 0.0f, 100.0f, 20.0f, Unit::percent, false);
         // v0.6.0 (appended). Projects saved before 0.6.0 load with Auto Gain off (see legacyDefaults).
@@ -98,7 +98,11 @@ public:
         }
         level.after (b, n, nch, pb (autoGain));
         latency.store (tz ? juce::roundToInt (centre) : 0);
+        liveSweep.store (lfo[0].getPhase(), std::memory_order_relaxed);
     }
+
+    /** Where the sweep is right now, for the propeller in the readout. */
+    float getGaugePosition() const override { return liveSweep.load (std::memory_order_relaxed); }
 
     int getLatencySamples() const override { return latency.load(); }
     double getTailSeconds() const override { return 0.2; }
@@ -112,6 +116,7 @@ private:
     dsp::Noise noise;
     std::array<float, 2> fb {};
     std::atomic<int> latency { 0 };
+    std::atomic<float> liveSweep { 0.0f };
 };
 
 /** Feisseri — phaser with 2–24 virtual-analog allpass stages, OTA-style feedback
@@ -133,7 +138,7 @@ public:
         addChoice (g, "style", "Style", { "Vintage", "Modern", "Endless" }, 0, true);
         addBool (g, "sync", "Sync", false, false);
         addChoice (g, "note", "Note", noteDivisionNames(), 14, false);
-        addFloat (g, "stereo", "Stereo Phase", 0.0f, 180.0f, 90.0f, Unit::none, false);
+        addFloat (g, "stereo", "Stereo Phase", 0.0f, 180.0f, 90.0f, Unit::degrees, false);
         // v0.6.0 (appended). Projects saved before 0.6.0 load with Auto Gain off (see legacyDefaults).
         setVersionHint (2);
         addBool (g, "autogain", "Auto Gain", true, false);
@@ -208,7 +213,11 @@ public:
             }
         }
         level.after (b, n, nch, pb (autoGain));
+        liveSweep.store (st == 2 ? sweep : lfo[0].getPhase(), std::memory_order_relaxed);
     }
+
+    /** Where the sweep is right now, for the rings in the readout. */
+    float getGaugePosition() const override { return liveSweep.load (std::memory_order_relaxed); }
 
 private:
     struct Voice
@@ -242,6 +251,7 @@ private:
     std::array<Voice, 4> voices;
     std::array<dsp::Lfo, 2> lfo;
     float sweep = 0.0f;
+    std::atomic<float> liveSweep { 0.0f };
 };
 
 } // namespace afax

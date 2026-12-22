@@ -1,40 +1,40 @@
-# Themes
+# Look and feel
 
-Each effect borrows **colours, city and mood only** from a Finnish hockey club. No logos, crests, wordmarks, mascots or official names appear in the UI artwork. All graphics are original. Tappara and Ilves are never used.
+ÄfÄX is **one instrument with sixteen faceplates**. The controls sit in the same places on every effect; the plate, its colours and one working instrument change. The full brief is [docs/prompts/DESIGN.md](prompts/DESIGN.md).
 
-Starting palettes live in `src/effects/EffectRegistry.cpp`. **Verify each against the club's official colours before release** and record the source here.
+Screenshots of every effect are in [docs/gallery](gallery). To make them again on Linux: `xvfb-run -a build/afax_screenshots docs/gallery`.
 
-Screenshots of every theme: `docs/gallery/` (regenerate with `xvfb-run build/afax_screenshots docs/gallery` on Linux, or run `afax_screenshots` directly on Windows/macOS).
+## Rules
+- **One typeface**, IBM Plex Sans Condensed, in four sizes and three weights (`src/ui/Type.h`).
+- **Eight colours per faceplate** in `src/effects/EffectRegistry.cpp`; every tint is mixed from them in `src/ui/Theme.cpp`. The signal colour marks only what is on or sounding.
+- **Flat.** No glows, gradients, drop shadows, pills, faded pictures behind the controls, or decoration that means nothing. A texture may carry the theme only where text stays readable.
+- **One main control** per effect is larger than the rest (`mainControlOf` in `src/ui/Look.cpp`).
+- **Instruments tell the truth.** An object from the theme shows one real value, beside a graph of the real sound or setting. Nothing moves by itself.
+- **Humour lives in the words and the object**, never in the controls: "Pencils down (bypassed)", "Out for coffee (bypassed)".
+- Everything lines up on a 24 px margin at 900 × 600, and scales as one drawing from 75 % to 200 %.
 
-## Shared hockey elements
-- Controls come first. They sit on a dark ice surface with only faint markings (centre red line, blue lines, centre circle, faceoff circles) and the effect's jersey number painted in the corner.
-- The header scoreboard shows the jersey number and name, plus a live readout: gain reduction, LUFS, delay time, assistant advice, "ON ICE", or "IN THE PENALTY BOX (BYPASSED)".
-- The effect selector is an LED scoreboard panel (amber text, dot grid, team-colour frame).
-- Red goal lamp in the header lights when the effect is active.
-- Header is a jersey band with shoulder stripes; crossed-sticks mark beside the wordmark.
-- Every control has a jersey nameplate label in the team colour. Knobs are pucks with knurled edges.
-- Toggle buttons are pills with a faceoff dot that lights red when on.
-- Gain reduction shows on a scoreboard readout over a bar.
-- Global controls (Input, Delta, Mix, Output, meters) sit on the dasher boards (glass edge, team stripes, yellow kick plate).
-- Every effect has a jersey number (#01 to #14) and is shown as "Name (Type)".
+`tests/LookTests.cpp` checks contrast (7:1 for text, 4.5:1 for quiet text, 3:1 for signals), that no label or menu entry is cut off, and that no two controls overlap, for every effect in both views.
 
-| Effect | Club | Direction | Signature element (planned) | Verified |
-|---|---|---|---|---|
-| Iikuu | HIFK | Red, navy, white; big-city arena glow | Spotlight sweep over the EQ curve | ☐ |
-| MultiKompro | Kärpät | Black, yellow; northern cold, precise | Frost-edged band dividers | ☐ |
-| Maisteri | Leijonat | Blue, white, gold | Gold lion-crest frame, flag-cross layout | ☐ |
-| PaineKompura | Ässät | Red, black, white | Playing-card frame around the GR meter | ☐ |
-| Kaikuu | TPS | Black, white; old port city | Tape reels / archival film look | ☐ |
-| Kaivo | Lukko | Blue, white, red accent; seaside old town | Wood-panel texture, wave-shaped decay view | ☐ |
-| Väpättäjä | Jokerit (90s) | Retro 90s arena | CRT scanlines, jester-inspired pattern | ☐ |
-| Piu-Pau | Pelicans | Blues and white; lakeside | Swirling water ripple LFO display | ☐ |
-| Räyhääjä | JYP | Red, black; industrial heat | Glowing filament drive meter | ☐ |
-| Murskaaja | KooKoo | Orange, black; playful | Pixel/8-bit scoreboard display | ☐ |
-| Nakkimuki | KalPa | Yellow, black; warm, greasy | Grill-smoke animation on the Fat knob | ☐ |
-| Kuri-Kalle | SaiPa | Yellow, black; brick wall | Goaltender "wall" ceiling line | ☐ |
-| Shhh! | Vaasan Sport | Red, white; coastal, surgical | Clean spectral sibilance highlight | ☐ |
-| Monistaja | Jukurit | Blue, yellow; lakeside summer night | Rows of singers, one per voice | ☐ |
-| Löyly | Finnish sauna (not a club) | Smoke-darkened wood, amber lantern light, glowing stove | Wall boards, bench top under the controls, thermometer readout, stove stones as the on/off light | ☑ |
-| Suodatin | Car mechanic's garage (not a club) | Gunmetal steel, oil-filter orange, hazard yellow | Pegboard wall, hazard stripes, workbench and diamond plate, dashboard readout with a cutoff needle, check-engine lamp, oil-filter icon | ☑ |
+## The sixteen
+| Effect | Theme | Object | What it shows | Graph | Header edge |
+|---|---|---|---|---|---|
+| Monistaja | Office | An office copier | One sheet in the tray for every voice; the scanning light follows the chorus | Pitch of each voice | The printer's colour bar |
+| Kaikuu | Submarine | A sonar screen in a brass port | The sweep follows the delay time; each echo is a contact | The echoes, their level and timing | A riveted brass strip |
+| Kaivo | A well | A cut through a stone well | The bucket hangs deeper the longer the decay | How the sound fades | A rope |
+| Väpättäjä | Propeller cap | The cap, with its propeller | The propeller turns once per sweep | The notches of the comb right now | A red band |
+| Piu-Pau | Retro laser gun | A tin ray gun | The rings leave the muzzle with the sweep | The phaser's notches right now | Three chrome lines |
+| Räyhääjä | Suomirock | A valve amplifier whose scale goes to 11 | The needle follows Drive | The waveform after the amplifier | Orange stitching on leather |
+| Murskaaja | Construction site | A ball breaker and a brick wall | The harder the crushing, the fewer bricks are left | The waveform after crushing | Barrier tape |
+| Nakkimuki | The nakkimuki itself | A striped cup of little hot dogs | It fills with Fat | The waveform after fattening | A line of mustard |
+| Kuri-Kalle | Accountant | An adding machine with its paper tape | It prints how much was cut | The level, with the cut part in red | Green-bar ledger paper with punched edges |
+| Shhh! | Isolation room | A "Quiet please" studio sign | It turns red while something is hushed | The level, with the hushed part on top | Acoustic foam |
+| PaineKompura | Tyre compressor | A pressure dial, 0 to 20 dB | The needle is the gain reduction | Level and reduction over five seconds, with the threshold to drag | A chrome line |
+| MultiKompro | Recycling centre | A press with three sorted bales | Each bale gets flatter with its band's reduction | What is taken off each band | The three sorting colours |
+| Maisteri | University | A book in green cloth | The curve is the instrument | Tonal balance and EQ | Two gold foil lines and a red ribbon |
+| Iikuu | IQ test | Squared exam paper | The curve is the answer | Spectrum before and after, and EQ | The red margin |
+| Löyly | Smoke sauna | A stove with stones and a thermometer | Warmth heats it from 60 to 110 °C; Grain makes the steam rise | The waveform, warmed | The edge of the bench |
+| Suodatin | Car garage | Steel and tread plate | The curve is the instrument | Filter response and spectrum | Hazard tape |
 
-All text/background pairs must meet WCAG AAA contrast (enforced by `RegistryTests`).
+Each one is a file in `src/ui/faceplates/`. Icons are in `src/ui/Pictograms.cpp`, all drawn on the same 48-unit grid.
+
+No theme uses a hockey club, a band's name, a logo or anyone else's artwork.

@@ -1,76 +1,68 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><title>ÄfÄX Quick Start</title>
 <style>
-@page { size: A4 landscape; margin: 8mm; }
+/*FONTS*/
+@page { size: A4 landscape; margin: 8mm 10mm; }
 * { box-sizing: border-box; }
-body { font-family: 'DejaVu Sans', Arial, sans-serif; font-size: 7.4pt; line-height: 1.3; color: #1b1d22; margin: 0; }
-h1 { font-size: 17pt; margin: 0; color: #0b1430; }
-h1 small { font-size: 8pt; color: #555; font-weight: normal; margin-left: 8px; }
-h2 { font-size: 9.5pt; margin: 5px 0 3px; color: #fff; background: #0b1430; padding: 2px 6px; border-radius: 3px; }
-.top { display: flex; justify-content: space-between; align-items: baseline; border-bottom: 3px solid #ffb000; padding-bottom: 3px; margin-bottom: 4px; }
-.cols { display: grid; grid-template-columns: 1.05fr 1.25fr 0.9fr; gap: 8px; }
+body { font-family: 'IBM Plex Sans Condensed', 'DejaVu Sans', Arial, sans-serif; font-size: 8.4pt; line-height: 1.23; color: #1c1c1a; margin: 0; font-variant-numeric: tabular-nums; }
+h1 { font-size: 21pt; font-weight: 600; line-height: 1; margin: 0; }
+h1 small { font-size: 9pt; font-weight: 400; color: #5c584f; margin-left: 8px; }
+h2 { font-size: 12pt; font-weight: 600; margin: 9px 0 2px; }
+.cols > div > h2:first-child { margin-top: 0; }
+b { font-weight: 600; }
+.top { display: flex; justify-content: space-between; align-items: baseline; border-bottom: 2px solid #1c1c1a; padding-bottom: 5px; margin-bottom: 8px; }
+.cols { display: grid; grid-template-columns: 1.05fr 1.2fr 0.9fr; gap: 18px; }
 table { border-collapse: collapse; width: 100%; }
-th { background: #1d3f8f; color: #fff; text-align: left; padding: 2px 4px; font-size: 7pt; }
-td { border-bottom: 1px solid #dde1ea; padding: 1.6px 4px; vertical-align: top; }
-tr:nth-child(even) td { background: #f5f7fb; }
-.ui { border: 2px solid #0b1430; border-radius: 5px; font-size: 6.8pt; }
-.ui div { padding: 3px 5px; }
-.hdr { background: #0b1430; color: #fff; display: flex; gap: 4px; justify-content: space-between; }
-.hdr span, .brd span { background: rgba(255,255,255,.15); border-radius: 3px; padding: 1px 4px; }
-.ttl { background: #e7ecf7; display: flex; justify-content: space-between; }
-.ice { background: #fff; border-top: 1px dashed #99a; border-bottom: 1px dashed #99a; min-height: 40px; color: #333; }
-.brd { background: #16224a; color: #fff; display: flex; flex-wrap: wrap; gap: 3px; justify-content: space-between; }
-.n { display: inline-block; background: #ffb000; color: #000; border-radius: 50%; width: 12px; height: 12px; text-align: center; font-weight: bold; font-size: 6.5pt; line-height: 12px; margin-right: 2px; }
-.legend td:first-child { width: 16px; }
-.ok { color: #0a7a2f; font-weight: bold; }
-.no { color: #b3121f; }
-.rec { background: #fff6dc; border-left: 4px solid #ffb000; padding: 3px 6px; margin-bottom: 4px; border-radius: 3px; }
-.rec b.t { color: #0b1430; }
-.foot { margin-top: 4px; font-size: 6.6pt; color: #555; }
-code { font-family: 'DejaVu Sans Mono', monospace; font-size: 6.6pt; }
+th { text-align: left; font-weight: 600; padding: 1px 6px 1px 0; border-bottom: 1.5px solid #1c1c1a; }
+td { border-bottom: 1px solid #d6d3cb; padding: 1.4px 6px 1.4px 0; vertical-align: top; }
+.map { position: relative; width: 90%; margin: 2px 0 4px; }
+.map img { display: block; width: 100%; }
+.map .n { position: absolute; transform: translate(-50%, -50%); }
+.n { display: inline-block; background: #ffcf33; color: #1c1c1a; width: 13px; height: 12px; text-align: center; font-weight: 600; font-size: 7.4pt; line-height: 12px; }
+.legend td:first-child { width: 19px; }
+.ok { font-weight: 600; }
+.no { color: #5c584f; }
+.rec { padding: 0 0 5px; margin-bottom: 5px; border-bottom: 1px solid #d6d3cb; }
+.foot { margin-top: 5px; font-size: 7.6pt; color: #5c584f; }
+code { font-family: inherit; color: #5c584f; }
 </style></head><body>
 <div class="top"><h1>ÄfÄX Quick Start <small>v{{VERSION}} · 16 effects, one per instance · {{PRESETS}} factory presets</small></h1><div>eetusalin.fi/projects/afax</div></div>
 <div class="cols">
 
 <div>
-<h2>UI map</h2>
-<div class="ui">
-  <div class="hdr"><span>ÄfÄX</span><span><b class="n">1</b>Scoreboard</span><span><b class="n">2</b>Effect menu</span><span><b class="n">3</b>Lamp</span><span><b class="n">4</b>Bypass</span></div>
-  <div class="ttl"><span>Name (Type)</span><span><b class="n">5</b>‹ Preset › Save</span><span><b class="n">6</b>Simple | Advanced</span></div>
-  <div class="ice"><b class="n">7</b>Effect controls · EQ/filter curve (Iikuu, Suodatin) · <b class="n">8</b>GR meter (compressors, limiters, de-esser)</div>
-  <div class="brd"><span>IN</span><span><b class="n">9</b>Input</span><span><b class="n">10</b>Line 1-4</span><span><b class="n">11</b>Delta</span><span><b class="n">12</b>Mix</span><span><b class="n">13</b>Level Match · Undo/Redo</span><span><b class="n">14</b>Output</span><span>OUT</span></div>
+<h2>The window</h2>
+<div class="map"><img src="{{GALLERY}}/06_riiverbi.png" alt="Kaivo in the Simple view">
+<b class="n" style="left:1.2%;top:5.3%">1</b><b class="n" style="left:44.4%;top:5.3%">2</b><b class="n" style="left:94.2%;top:1.5%">3</b><b class="n" style="left:1.2%;top:13.3%">4</b><b class="n" style="left:20.1%;top:13.3%">5</b><b class="n" style="left:98.7%;top:18.7%">6</b><b class="n" style="left:6.1%;top:83.5%">7</b><b class="n" style="left:16.8%;top:83.5%">8</b><b class="n" style="left:26.2%;top:83.5%">9</b><b class="n" style="left:40.4%;top:83.5%">10</b><b class="n" style="left:59.7%;top:83.5%">11</b><b class="n" style="left:78.7%;top:83.5%">12</b>
 </div>
-<table class="legend" style="margin-top:4px">
-<tr><td><b class="n">1</b></td><td>Live status: GR, LUFS, delay ms, "LEARNING..."</td></tr>
-<tr><td><b class="n">2</b></td><td>Pick 1 of 16 effects (<code>effect</code>). 30 ms crossfade</td></tr>
-<tr><td><b class="n">3</b></td><td>Lit = active. Suodatin: check-engine = Drive/Reso near the edge</td></tr>
-<tr><td><b class="n">5</b></td><td>Load resets the effect + sets Mix 100 % (or the preset's Mix). Input/Output kept</td></tr>
-<tr><td><b class="n">7</b></td><td>Iikuu curve: drag dot = freq/gain · wheel = Q · double-click = on/off</td></tr>
-<tr><td><b class="n">9</b></td><td>Input −24…+24 dB, feeds the effect only (<code>in_gain</code>)</td></tr>
-<tr><td><b class="n">10</b></td><td>4 snapshots for A/B. Right-click = copy current line here</td></tr>
-<tr><td><b class="n">11</b></td><td>Delta: hear only what the effect adds/removes (<code>delta</code>)</td></tr>
-<tr><td><b class="n">12</b></td><td>Mix 0–100 %, default 100 % (<code>mix</code>)</td></tr>
-<tr><td><b class="n">13</b></td><td>Level Match ±24 dB, fair A/B (<code>gain_match</code>) · Ctrl/Cmd+Z, Ctrl+Shift+Z/Ctrl+Y</td></tr>
-<tr><td><b class="n">14</b></td><td>Output −24…+24 dB, after the blend (<code>out_gain</code>)</td></tr>
-<tr><td>⌖</td><td>Right-click any control = host automation menu · window resizes 75–200 %</td></tr>
+<table class="legend">
+<tr><td><b class="n">1</b></td><td>Pick 1 of 16 effects (<code>effect</code>). 30 ms crossfade</td></tr>
+<tr><td><b class="n">2</b></td><td>Load resets the effect + sets Mix 100 % (or the preset's Mix). Input/Output kept</td></tr>
+<tr><td><b class="n">3</b></td><td>Bypass, with matched latency (<code>bypass</code>)</td></tr>
+<tr><td><b class="n">4</b></td><td>Simple: the main controls. Advanced: all of them</td></tr>
+<tr><td><b class="n">5</b></td><td>Live status: GR, LUFS, delay ms. A small square in front = needs attention, e.g. no sidechain key</td></tr>
+<tr><td><b class="n">6</b></td><td>The effect's instrument, or its curve. In Iikuu and Maisteri: drag a dot = freq/gain · wheel = Q · double-click = on/off</td></tr>
+<tr><td><b class="n">7</b></td><td>Input −24…+24 dB, feeds the effect only (<code>in_gain</code>)</td></tr>
+<tr><td><b class="n">8</b></td><td>Mix 0–100 %, default 100 % (<code>mix</code>)</td></tr>
+<tr><td><b class="n">9</b></td><td>Output −24…+24 dB, after the blend (<code>out_gain</code>)</td></tr>
+<tr><td><b class="n">10</b></td><td>4 sets of settings to compare. Right-click = copy current settings here · Ctrl/Cmd+Z, Ctrl+Shift+Z/Ctrl+Y</td></tr>
+<tr><td><b class="n">11</b></td><td>Set Level: play, click, wait 4 s · Level Match ±24 dB, fair A/B (<code>gain_match</code>)</td></tr>
+<tr><td><b class="n">12</b></td><td>Delta: only what the effect adds/removes (<code>delta</code>) · Focus: only part of the sound gets the effect</td></tr>
+<tr><td></td><td>Right-click any control = host automation menu · window resizes 75–200 %</td></tr>
 </table>
-<h2>The 16 players</h2>
+<h2>Install</h2>
 <table>
-<tr><td>#01 Iikuu</td><td>Parametric EQ</td><td>#09 Räyhääjä</td><td>Distortion</td></tr>
-<tr><td>#02 MultiKompro</td><td>Multiband comp</td><td>#10 Murskaaja</td><td>Bitcrusher</td></tr>
-<tr><td>#03 Maisteri</td><td>Mastering suite</td><td>#11 Nakkimuki</td><td>Fattener</td></tr>
-<tr><td>#04 PaineKompura</td><td>Compressor</td><td>#12 Kuri-Kalle</td><td>Hard limiter</td></tr>
-<tr><td>#05 Kaikuu</td><td>Delay</td><td>#13 Shhh!</td><td>De-esser</td></tr>
-<tr><td>#06 Kaivo</td><td>Reverb</td><td>#14 Monistaja</td><td>Chorus</td></tr>
-<tr><td>#07 Väpättäjä</td><td>Retro flanger</td><td>#15 Löyly</td><td>Analog warmth</td></tr>
-<tr><td>#08 Piu-Pau</td><td>Phaser</td><td>#16 Suodatin</td><td>Filter</td></tr>
+<tr><td>Win VST3</td><td><code>C:\Program Files\Common Files\VST3</code></td></tr>
+<tr><td>Win FL native</td><td><code>…\FL Studio 2026\Plugins\Fruity\Effects\AfAX</code></td></tr>
+<tr><td>Mac VST3</td><td><code>~/Library/Audio/Plug-Ins/VST3</code></td></tr>
+<tr><td>Mac AU</td><td><code>~/Library/Audio/Plug-Ins/Components</code></td></tr>
+<tr><td>Presets</td><td><code>Documents/AfAX/Presets/&lt;effect&gt;/</code></td></tr>
 </table>
 </div>
 
 <div>
 <h2>Which preset for which job (Effect › Preset)</h2>
 <table>
-<tr><th>Job</th><th>✅ Use</th><th>❌ Not</th></tr>
+<tr><th>Job</th><th>Use</th><th>Not</th></tr>
 <tr><td>Drum loop, thicker</td><td class="ok">Nakkimuki › Drums: Thick Kit</td><td class="no">Mix Bus: Little Extra</td></tr>
 <tr><td>Drum loop, lo-fi</td><td class="ok">Murskaaja › Drums: Lo-Fi Break</td><td class="no">Console: Arcade Drums</td></tr>
 <tr><td>Drums, parallel smash</td><td class="ok">PaineKompura › Drums: Parallel Smash</td><td class="no">Drums: Bus Glue</td></tr>
@@ -103,6 +95,17 @@ code { font-family: 'DejaVu Sans Mono', monospace; font-size: 6.6pt; }
 <div class="rec"><b class="t">1 · Fat drum loop in 30 s</b><br>Insert › Nakkimuki › <b>Drums: Thick Kit</b> [Drums, Fat 50, Grease 30]. <i>Then</i> Mix 50 %. Level Match on, Bypass to compare.</div>
 <div class="rec"><b class="t">2 · Broken-machine drums</b><br>Insert › Murskaaja › <b>Broken Digital: Dropouts</b> [12 bit, 32000 Hz, Glitch 50]. Glitch → 25 %, Mix 70 %. Second ÄfÄX: Suodatin › <b>Basic: Band-Pass Telephone</b> at Mix 40 %.</div>
 <div class="rec"><b class="t">3 · Riser into the drop</b><br>Insert › Suodatin › <b>Pop: Intro Low-Pass Build</b> [Ladder 24 LP, 900 Hz, LFO 60 %, synced 4/1]. Automate Cutoff 300 Hz → 20 kHz over 8 bars, then Mix 100 → 0 % on the downbeat.</div>
+<h2>The 16 effects</h2>
+<table>
+<tr><td>Iikuu</td><td>Parametric EQ</td><td>Räyhääjä</td><td>Distortion</td></tr>
+<tr><td>MultiKompro</td><td>Multiband comp</td><td>Murskaaja</td><td>Bitcrusher</td></tr>
+<tr><td>Maisteri</td><td>Mastering suite</td><td>Nakkimuki</td><td>Fattener</td></tr>
+<tr><td>PaineKompura</td><td>Compressor</td><td>Kuri-Kalle</td><td>Hard limiter</td></tr>
+<tr><td>Kaikuu</td><td>Delay</td><td>Shhh!</td><td>De-esser</td></tr>
+<tr><td>Kaivo</td><td>Reverb</td><td>Monistaja</td><td>Chorus</td></tr>
+<tr><td>Väpättäjä</td><td>Retro flanger</td><td>Löyly</td><td>Analog warmth</td></tr>
+<tr><td>Piu-Pau</td><td>Phaser</td><td>Suodatin</td><td>Filter</td></tr>
+</table>
 <h2>Golden rules</h2>
 <table>
 <tr><td>1</td><td>Switch the <b>effect</b> first, then the preset.</td></tr>
@@ -112,14 +115,6 @@ code { font-family: 'DejaVu Sans Mono', monospace; font-size: 6.6pt; }
 <tr><td>5</td><td>Want two effects? Two ÄfÄX instances.</td></tr>
 <tr><td>6</td><td><b>Latency</b> only on Kuri-Kalle, Maisteri, Löyly (1.5 ms), PaineKompura Lookahead, Väpättäjä Through-Zero, Räyhääjä oversampling. Reported to the DAW.</td></tr>
 <tr><td>7</td><td><b>Sidechain:</b> presets need a key routed to the sidechain input.</td></tr>
-</table>
-<h2>Install</h2>
-<table>
-<tr><td>Win VST3</td><td><code>C:\Program Files\Common Files\VST3</code></td></tr>
-<tr><td>Win FL native</td><td><code>…\FL Studio 2026\Plugins\Fruity\Effects\AfAX</code></td></tr>
-<tr><td>Mac VST3</td><td><code>~/Library/Audio/Plug-Ins/VST3</code></td></tr>
-<tr><td>Mac AU</td><td><code>~/Library/Audio/Plug-Ins/Components</code></td></tr>
-<tr><td>Presets</td><td><code>Documents/AfAX/Presets/&lt;effect&gt;/</code></td></tr>
 </table>
 </div>
 </div>

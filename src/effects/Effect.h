@@ -102,7 +102,7 @@ public:
     virtual bool hasGainHistory() const { return false; }
     virtual unsigned readGainHistory (GainMoment* /*dest*/, int /*num*/) const { return 0; }
 
-    /** Short live readout for the jumbotron (e.g. "-9.8 LUFS"). Message thread. */
+    /** Short live readout for the status line (e.g. "-9.8 LUFS"). Message thread. */
     virtual juce::String getStatusText() const { return {}; }
 
     /** Optional live gauge position 0..1 for a needle in the readout (below 0: no gauge),

@@ -43,6 +43,16 @@ struct MeterLevels
     std::atomic<float> outPeak[2] { 0.0f, 0.0f };
 };
 
+/** The newest output samples (mono) for the editor's waveform. The audio thread writes only while
+    an editor has asked for it. */
+struct ScopeTap
+{
+    static constexpr unsigned size = 4096;
+    std::array<std::atomic<float>, size> samples {};
+    std::atomic<unsigned> written { 0 };
+    std::atomic<bool> wanted { false };
+};
+
 class AfaxProcessor final : public juce::AudioProcessor, private juce::Timer
 {
 public:
@@ -82,6 +92,7 @@ public:
     EffectId getActiveEffect() const noexcept { return static_cast<EffectId> (host.getActiveIndex()); }
     EffectHost& getEffectHost() noexcept { return host; }
     MeterLevels& getMeters() noexcept { return meters; }
+    ScopeTap& getScope() noexcept { return scope; }
     UndoHistory& getUndo() noexcept { return undo; }
     Lines& getLines() noexcept { return lines; }
     PresetManager& getPresets() noexcept { return presets; }
@@ -141,6 +152,7 @@ private:
     juce::AudioBuffer<float> dryBuffer, fadeBuffer;
     dsp::DelayLine dryDelay; // keeps the dry path aligned with effects that have latency
     MeterLevels meters;
+    ScopeTap scope;
 
     // Focus: the effect gets one part of the sound; the rest waits here for its latency.
     dsp::FocusSplit focusSplit;

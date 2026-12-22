@@ -31,10 +31,10 @@ public:
 
     const std::vector<ParamSpec>& getUiParams() const final { return ui; }
 
-    /** Loudness for the scoreboard: "--" until there is signal to measure. */
+    /** Loudness for the status line: "--" until there is signal to measure. */
     static juce::String lufsText (float lufs) { return lufs > -69.0f ? juce::String (lufs, 1) : juce::String ("--"); }
 
-    enum class Unit { none, dB, Hz, HzOrOff, ms, percent, ratio, seconds, semitones, bits, x };
+    enum class Unit { none, dB, Hz, HzOrOff, ms, percent, ratio, seconds, semitones, bits, x, degrees };
 
     /** `v` with a fixed number of decimals. juce::String (v, 0) would print every digit
         ("12.7857"), so whole numbers are rounded here instead. */
@@ -62,6 +62,7 @@ public:
             case Unit::semitones: return juce::String (v, 1) + " st";
             case Unit::bits:      return juce::String (v, 1) + " bit";
             case Unit::x:         return juce::String (v, 2) + "x";
+            case Unit::degrees:   return juce::String (juce::roundToInt (v)) + juce::String::fromUTF8 (" \xc2\xb0");
             case Unit::none:      break;
         }
         return juce::String (v, 2);

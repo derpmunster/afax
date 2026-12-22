@@ -135,26 +135,22 @@ juce::Path ResponseCurve::spectrumLine (const std::array<float, numPoints>& db) 
 void ResponseCurve::paint (juce::Graphics& g)
 {
     const auto bounds = getLocalBounds().toFloat();
-    const auto text = findColour (juce::Label::textColourId);
-    const auto primary = findColour (juce::Slider::rotarySliderFillColourId);
-
-    g.setColour (juce::Colours::black.withAlpha (0.35f));
-    g.fillRoundedRectangle (bounds, 8.0f);
+    const auto ink = findColour (Theme::inkId), quiet = findColour (Theme::quietId), line = findColour (Theme::lineId),
+               signal = findColour (Theme::signalId), field = findColour (Theme::fieldId);
+    g.setColour (field);
+    g.fillRect (bounds);
 
     // Grid: decades and ±6/12 dB.
-    g.setColour (text.withAlpha (0.08f));
+    g.setColour (line.withMultipliedAlpha (0.7f));
     for (float f : { 50.0f, 100.0f, 200.0f, 500.0f, 1000.0f, 2000.0f, 5000.0f, 10000.0f })
-        g.drawVerticalLine (juce::roundToInt (freqToX (f)), 0.0f, bounds.getHeight());
+        g.fillRect (freqToX (f), 22.0f, 1.0f, bounds.getHeight() - 22.0f); // the captions stand above
     for (float db : { -12.0f, -6.0f, 6.0f, 12.0f })
         g.drawHorizontalLine (juce::roundToInt (dbToY (db)), 0.0f, bounds.getWidth());
-    // 0 dB drawn like the centre red line.
-    g.setColour (juce::Colour (0xffd6202a).withAlpha (0.35f));
-    g.fillRect (0.0f, dbToY (0.0f) - 1.0f, bounds.getWidth(), 2.0f);
-
-    g.setColour (text.withAlpha (0.45f));
-    g.setFont (juce::FontOptions (10.0f));
+    g.setColour (quiet);
+    g.fillRect (0.0f, dbToY (0.0f) - 0.5f, bounds.getWidth(), 1.0f);
+    g.setFont (type::regular (type::small));
     for (auto [f, s] : { std::pair { 100.0f, "100" }, { 1000.0f, "1k" }, { 10000.0f, "10k" } })
-        g.drawText (s, juce::Rectangle<float> (freqToX (f) + 3.0f, bounds.getBottom() - 14.0f, 30.0f, 12.0f), juce::Justification::left);
+        g.drawText (s, juce::Rectangle<float> (freqToX (f) + 4.0f, bounds.getBottom() - 16.0f, 30.0f, 13.0f), juce::Justification::centredLeft);
 
     // Tonal balance (Maisteri): the genre's target range, the reference and the master.
     TonalBalance tb;
@@ -176,7 +172,7 @@ void ResponseCurve::paint (juce::Graphics& g)
             for (int k = TonalBalance::numBands - 1; k >= 0; --k)
                 band.lineTo (freqToX (TonalBalance::bandFrequency (k)), dbToY (tb.targetLow[(size_t) k]));
             band.closeSubPath();
-            g.setColour (juce::Colour (0xffe0b84a).withAlpha (0.22f));
+            g.setColour (ink.withAlpha (0.16f));
             g.fillPath (band);
         }
         if (tb.haveReference)
@@ -184,45 +180,45 @@ void ResponseCurve::paint (juce::Graphics& g)
             juce::Path dashed;
             const float dashes[] { 5.0f, 4.0f };
             juce::PathStrokeType (1.3f).createDashedStroke (dashed, bandPath (tb.reference), dashes, 2);
-            g.setColour (text.withAlpha (0.55f));
+            g.setColour (quiet);
             g.fillPath (dashed);
         }
         if (tb.haveMaster)
         {
-            g.setColour (juce::Colour (0xffe0b84a).withAlpha (0.9f));
-            g.strokePath (bandPath (tb.master), juce::PathStrokeType (1.6f));
+            g.setColour (ink);
+            g.strokePath (bandPath (tb.master), juce::PathStrokeType (1.8f));
         }
-        g.setColour (text.withAlpha (0.55f));
-        g.setFont (juce::FontOptions (11.0f));
-        juce::String legend = "Tonal balance: gold line = your master, band = typical " + tb.targetName;
+        g.setColour (quiet);
+        g.setFont (type::regular (type::small));
+        juce::String legend = "Tonal balance: pale line = your master, band = typical " + tb.targetName;
         if (tb.haveReference)
             legend << ", dashed = reference";
         g.drawText (legend, bounds.reduced (8.0f, 4.0f).removeFromTop (14.0f), juce::Justification::left);
     }
 
-    // Live spectrum, drawn in neutral white so it never reads as the EQ curve.
+    // Live spectrum, drawn in the text colour so it never reads as the EQ curve.
     if (haveSpectrum)
     {
         const float h = bounds.getHeight();
-        const auto line = spectrumLine (spectrumDb);
-        juce::Path area (line);
-        area.lineTo (line.getCurrentPosition().x, h);
+        const auto after = spectrumLine (spectrumDb);
+        juce::Path area (after);
+        area.lineTo (after.getCurrentPosition().x, h);
         area.lineTo (freqToX (20.0f), h);
         area.closeSubPath();
-        g.setColour (text.withAlpha (0.10f));
+        g.setColour (ink.withAlpha (0.11f));
         g.fillPath (area);
-        g.setColour (text.withAlpha (0.25f));
-        g.strokePath (line, juce::PathStrokeType (1.0f));
+        g.setColour (ink.withAlpha (0.28f));
+        g.strokePath (after, juce::PathStrokeType (1.0f));
         if (haveBefore) // the sound before the EQ, as a dashed line
         {
             juce::Path dashed;
             const float dashes[] { 3.0f, 3.0f };
             juce::PathStrokeType (1.0f).createDashedStroke (dashed, spectrumLine (beforeDb), dashes, 2);
-            g.setColour (text.withAlpha (0.4f));
+            g.setColour (ink.withAlpha (0.45f));
             g.fillPath (dashed);
-            g.setColour (text.withAlpha (0.35f));
-            g.setFont (juce::FontOptions (11.0f));
-            g.drawText ("Dashed: before  |  Filled: after", bounds.reduced (8.0f, 4.0f).removeFromTop (14.0f), juce::Justification::left);
+            g.setColour (quiet);
+            g.setFont (type::regular (type::small));
+            g.drawText ("Dashed: before. Filled: after.", bounds.reduced (8.0f, 4.0f).removeFromTop (14.0f), juce::Justification::left);
         }
     }
 
@@ -241,31 +237,32 @@ void ResponseCurve::paint (juce::Graphics& g)
     fill.lineTo (bounds.getWidth(), dbToY (0.0f));
     fill.lineTo (0.0f, dbToY (0.0f));
     fill.closeSubPath();
-    g.setColour (primary.withAlpha (0.18f));
+    g.setColour (signal.withAlpha (0.16f));
     g.fillPath (fill);
-    g.setColour (primary.brighter (0.3f));
-    g.strokePath (curve, juce::PathStrokeType (2.2f));
+    g.setColour (signal);
+    g.strokePath (curve, juce::PathStrokeType (2.5f));
 
-    // Band nodes as faceoff dots.
+    // Band handles: solid when the band is on, a ring when it is off.
     for (int b = 0; b < numBands; ++b)
     {
         auto* on = bandParam (b, "on");
         const bool enabled = on == nullptr || on->getValue() > 0.5f;
         const auto pos = nodePosition (b);
         auto dot = juce::Rectangle<float> (18.0f, 18.0f).withCentre (pos);
-        g.setColour (enabled ? juce::Colour (0xffd6202a) : juce::Colours::grey.withAlpha (0.5f));
+        g.setColour (enabled ? signal : field);
         g.fillEllipse (dot);
-        g.setColour (juce::Colours::white.withAlpha (dragging == b ? 1.0f : 0.8f));
-        g.drawEllipse (dot, 1.5f);
-        g.setFont (juce::FontOptions (11.0f, juce::Font::bold));
+        g.setColour (dragging == b ? ink : enabled ? signal : quiet);
+        g.drawEllipse (dot, dragging == b ? 2.5f : 1.5f);
+        g.setColour (enabled ? findColour (Theme::onSignalId) : quiet);
+        g.setFont (type::semibold (type::small));
         g.drawText (juce::String (b + 1), dot, juce::Justification::centred);
     }
 
     if (numBands > 0) // effects without band dots just show their curve
     {
-        g.setColour (text.withAlpha (0.35f));
-        g.setFont (juce::FontOptions (11.0f));
-        g.drawText ("Drag a dot: frequency/gain  |  Wheel: Q  |  Double-click: on/off",
+        g.setColour (quiet);
+        g.setFont (type::regular (type::small));
+        g.drawText ("Drag a dot for frequency and gain. Wheel: Q. Double-click: on or off.",
                     bounds.reduced (8.0f, 4.0f).removeFromTop (14.0f), juce::Justification::right);
     }
 }

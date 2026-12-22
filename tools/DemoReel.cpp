@@ -16,6 +16,8 @@
 #include "PluginEditor.h"
 #include "PluginProcessor.h"
 #include "dsp/DspCore.h"
+#include "ui/Pictograms.h"
+#include "ui/Type.h"
 #include <juce_gui_basics/juce_gui_basics.h>
 #include <cstdio>
 #include <functional>
@@ -375,6 +377,13 @@ public:
             }
             for (auto& p : chain)
                 p->processBlock (buf, midi);
+            for (auto& e : editors) // the instruments follow the film's clock, also before the first frame
+                if (e != nullptr)
+                    if (auto* view = dynamic_cast<EditorView*> (e->getChildComponent (0)))
+                    {
+                        view->setClock ((double) f / fps);
+                        view->pollNow();
+                    }
             if (pos < 0)
                 continue;
             for (int i = 0; i < frameSamples; ++i)
@@ -401,9 +410,6 @@ public:
                 continue;
             }
             const int shown = clip.second && pos >= wetStart + barSamples ? 1 : 0;
-            auto* view = dynamic_cast<EditorView*> (editors[shown]->getChildComponent (0));
-            if (view != nullptr)
-                view->pollNow();
             const auto shot = editors[shown]->createComponentSnapshot (editors[shown]->getLocalBounds(), true, editorScale);
             juce::Image frame (juce::Image::ARGB, videoW, videoH, true);
             juce::Graphics g (frame);
@@ -466,26 +472,36 @@ public:
         }
         const float g0 = (float) juce::Decibels::decibelsToGain (sourceLufs - loudness (in.l.data(), in.r.data(), n));
 
+        // The screens play the outro's own music, so that every meter and instrument is alive.
         std::vector<juce::Image> screens;
         if (! audioOnly)
         {
             AfaxProcessor vis;
             vis.setPlayConfigDetails (2, 2, sr, frameSamples);
             vis.prepareToPlay (sr, frameSamples);
+            juce::AudioBuffer<float> buf (2, frameSamples);
+            juce::MidiBuffer midi;
+            constexpr int preRoll = 180; // frames; fills the level history
             for (const auto& info : getAllEffects())
             {
                 selectEffect (vis, info.id);
                 std::unique_ptr<juce::AudioProcessorEditor> ed (vis.createEditor());
                 ed->setSize (EditorView::baseWidth, EditorView::baseHeight);
-                if (auto* v = dynamic_cast<EditorView*> (ed->getChildComponent (0)))
+                auto* v = dynamic_cast<EditorView*> (ed->getChildComponent (0));
+                for (int f = 0; f < preRoll + montageFrames; ++f)
+                {
+                    const int from = ((f + (int) info.id * montageFrames) * frameSamples) % (n - frameSamples);
+                    for (int ch = 0; ch < 2; ++ch)
+                        for (int i = 0; i < frameSamples; ++i)
+                            buf.setSample (ch, i, (ch == 0 ? in.l : in.r)[(size_t) (from + i)] * g0);
+                    vis.processBlock (buf, midi);
+                    v->setClock ((double) f / fps);
                     v->pollNow();
-                screens.push_back (ed->createComponentSnapshot (ed->getLocalBounds(), true, editorScale));
+                    if (f >= preRoll)
+                        screens.push_back (ed->createComponentSnapshot (ed->getLocalBounds(), true, editorScale));
+                }
             }
-            selectEffect (vis, EffectId::loyly);
         }
-        std::unique_ptr<juce::AudioProcessorEditor> finalEditor (audioOnly ? nullptr : fx->createEditor());
-        if (finalEditor != nullptr)
-            finalEditor->setSize (EditorView::baseWidth, EditorView::baseHeight);
 
         ClipLog log;
         log.start = log.wetStart = framesWritten;
@@ -517,13 +533,13 @@ public:
             if (f < montage)
             {
                 const int idx = f / montageFrames, into = f % montageFrames;
-                drawMontageFrame (g, screens[(size_t) idx], getAllEffects()[(size_t) idx], idx);
+                drawMontageFrame (g, screens[(size_t) f], getAllEffects()[(size_t) idx], idx);
                 if (idx > 0 && into < montageFade)
                 {
                     // Short crossfade from the previous screen so the cuts don't jump.
                     juce::Image prev (juce::Image::ARGB, videoW, videoH, true);
                     juce::Graphics pg (prev);
-                    drawMontageFrame (pg, screens[(size_t) idx - 1], getAllEffects()[(size_t) idx - 1], idx - 1);
+                    drawMontageFrame (pg, screens[(size_t) (idx * montageFrames - 1)], getAllEffects()[(size_t) idx - 1], idx - 1);
                     g.setOpacity (1.0f - (float) (into + 1) / (float) (montageFade + 1));
                     g.drawImageAt (prev, 0, 0);
                     g.setOpacity (1.0f);
@@ -531,10 +547,7 @@ public:
             }
             else
             {
-                if (auto* v = dynamic_cast<EditorView*> (finalEditor->getChildComponent (0)))
-                    v->pollNow();
-                drawEndCard (g, finalEditor->createComponentSnapshot (finalEditor->getLocalBounds(), true, editorScale),
-                             (float) (f - montage) / (float) (frames - montage));
+                drawEndCard (g);
             }
             writeFrame (frame);
             if (f == frames - 10)
@@ -822,151 +835,154 @@ private:
         juce::PNGImageFormat().writeImageToStream (img, os);
     }
 
-    static juce::Colour col (std::uint32_t c) { return juce::Colour (c); }
-    static juce::Font font (float size, bool bold) { return juce::FontOptions ("Inter", size, bold ? juce::Font::bold : juce::Font::plain); }
-    static juce::Colour accentOf (const Palette& pal)
+    /** Around the editor: the colour of its header band, flat, with the words in the same typeface as the plugin. */
+    struct Page
     {
-        return col (pal.primary).getPerceivedBrightness() < 0.25f ? col (pal.accent) : col (pal.primary);
+        juce::Colour ground, ink, quiet, line, block, onBlock;
+        explicit Page (EffectId id)
+        {
+            const Inks inks (getEffectInfo (id).palette, false);
+            ground = inks.header;
+            ink = inks.headerInk;
+            quiet = ground.interpolatedWith (ink, 0.74f);
+            line = ground.interpolatedWith (ink, 0.26f);
+            block = ink;
+            onBlock = ground;
+        }
+    };
+
+    static constexpr int pageMargin = 64;
+
+    static void drawMark (juce::Graphics& g, const Page& page, const juce::String& beside)
+    {
+        g.fillAll (page.ground);
+        g.setColour (page.ink);
+        g.setFont (type::semibold (42.0f));
+        g.drawText (afaxName, pageMargin, 34, 150, 50, juce::Justification::bottomLeft);
+        g.setColour (page.quiet);
+        g.setFont (type::regular (28.0f));
+        g.drawText (beside, pageMargin + 126, 34, 700, 47, juce::Justification::bottomLeft);
     }
 
-    void drawBackdrop (juce::Graphics& g, const Palette& pal)
+    /** "TRICK 1  RISER" in the clip list reads "Trick 1, riser" on screen. */
+    static juce::String spoken (const juce::String& label)
     {
-        g.setGradientFill (juce::ColourGradient (col (pal.background).brighter (0.12f), 0.0f, 0.0f,
-                                                 col (pal.background).darker (0.75f), 0.0f, (float) videoH, false));
-        g.fillAll();
-        g.setColour (col (pal.primary).withAlpha (0.07f));
-        g.fillEllipse (-300.0f, 520.0f, 900.0f, 900.0f);
-        g.fillEllipse ((float) videoW - 520.0f, -420.0f, 900.0f, 900.0f);
+        const bool numbered = juce::CharacterFunctions::isDigit (label[0]); // "2  SIGNATURE"
+        const auto t = (numbered ? label.fromFirstOccurrenceOf ("  ", false, false) : label).toLowerCase().replace ("  ", ", ");
+        return t.substring (0, 1).toUpperCase() + t.substring (1);
     }
 
     void drawClipFrame (juce::Graphics& g, const Clip& clip, const Setting& shown, const juce::Image& shot, const juce::String& state, float progress)
     {
         const auto& info = getEffectInfo (shown.effect);
-        const auto& pal = info.palette;
-        drawBackdrop (g, pal);
-        const auto text = col (0xfff4f6fa);
-        const auto accent = accentOf (pal);
-
-        // Header: name, section.
-        g.setColour (text);
-        g.setFont (font (38.0f, true));
-        g.drawText (afaxName, 64, 36, 160, 50, juce::Justification::centredLeft);
-        g.setColour (text.withAlpha (0.55f));
-        g.setFont (font (24.0f, false));
-        g.drawText (clip.section.toUpperCase(), 190, 40, 600, 44, juce::Justification::centredLeft);
+        const Page page (shown.effect);
+        drawMark (g, page, clip.section);
 
         // Editor on the left.
-        const int ex = 64, ey = 120;
-        juce::DropShadow (juce::Colours::black.withAlpha (0.6f), 40, { 0, 14 }).drawForRectangle (g, { ex, ey, shot.getWidth(), shot.getHeight() });
-        g.setOpacity (1.0f); // the shadow leaves its own transparency behind
+        const int ex = pageMargin, ey = 120;
         g.drawImageAt (shot, ex, ey);
 
-        // Right column: what this clip is.
-        const int rx = ex + shot.getWidth() + 56, rw = videoW - rx - 64;
-        int y = ey + 4;
-        g.setColour (accent);
-        g.setFont (font (26.0f, true));
-        g.drawText (clip.label, rx, y, rw, 36, juce::Justification::centredLeft);
-        y += 46;
-        g.setColour (text);
-        g.setFont (font (50.0f, true));
-        g.drawFittedText (clip.title, rx, y, rw, 64, juce::Justification::centredLeft, 1);
-        y += 76;
+        // Right column, from the top: what this clip is. From the bottom: is the effect on?
+        const int rx = ex + shot.getWidth() + 56, rw = videoW - rx - pageMargin, bottom = ey + shot.getHeight();
+        int y = ey;
+        drawPictogram (g, juce::Rectangle<int> (rx, y, 88, 88).toFloat(), info.id, page.ink, Theme::colourOnHeader (Inks (info.palette, false)), page.ground);
         const juce::String name = juce::String::fromUTF8 (info.displayName.data(), (int) info.displayName.size());
-        const juce::String type = juce::String::fromUTF8 (info.category.data(), (int) info.category.size());
-        g.setFont (font (34.0f, true));
-        g.drawText (name, rx, y, rw, 44, juce::Justification::centredLeft);
-        y += 44;
-        g.setColour (text.withAlpha (0.6f));
-        g.setFont (font (26.0f, false));
-        g.drawText (type, rx, y, rw, 36, juce::Justification::centredLeft);
-        y += 62;
-        g.setColour (text.withAlpha (0.12f));
+        const juce::String kind = juce::String::fromUTF8 (info.category.data(), (int) info.category.size());
+        g.setColour (page.ink);
+        g.setFont (type::semibold (38.0f));
+        g.drawText (name, rx + 108, y, rw - 108, 48, juce::Justification::bottomLeft);
+        g.setColour (page.quiet);
+        g.setFont (type::regular (26.0f));
+        g.drawText (kind, rx + 108, y + 50, rw - 108, 34, juce::Justification::topLeft);
+        y += 88 + 44;
+        g.setColour (page.line);
         g.fillRect (rx, y, rw, 2);
-        y += 24;
-        g.setFont (font (27.0f, false));
+        y += 30;
+        if (const auto label = spoken (clip.label); ! label.equalsIgnoreCase (clip.section) && ! label.equalsIgnoreCase (clip.title))
+        {
+            g.setColour (page.quiet);
+            g.setFont (type::regular (26.0f));
+            g.drawText (label, rx, y, rw, 34, juce::Justification::centredLeft);
+            y += 38;
+        }
+        g.setColour (page.ink);
+        g.setFont (type::semibold (52.0f));
+        g.drawFittedText (clip.title, rx, y, rw, 66, juce::Justification::centredLeft, 1, 0.8f);
+        y += 88;
+        g.setFont (type::regular (28.0f));
         for (auto& line : clip.notes)
         {
-            g.setColour (text.withAlpha (0.88f));
-            g.drawFittedText (line, rx, y, rw, 40, juce::Justification::centredLeft, 1);
+            g.drawFittedText (line, rx, y, rw, 40, juce::Justification::centredLeft, 1, 0.85f);
             y += 44;
         }
 
-        // DRY / WET state, big.
-        const juce::Rectangle<float> pill ((float) rx, (float) (ey + shot.getHeight() - 76), 190.0f, 76.0f);
+        // Dry or wet: an outline while the effect is off, a solid block while it is on.
+        const juce::Rectangle<int> block (rx, bottom - 72, 170, 72);
         const bool dry = state == "DRY";
-        g.setColour (dry ? juce::Colour (0xff5b6270) : accent);
-        g.fillRoundedRectangle (pill, 38.0f);
-        g.setColour (dry || accent.getPerceivedBrightness() < 0.6f ? text : juce::Colours::black);
-        g.setFont (font (34.0f, true));
-        g.drawText (state, pill, juce::Justification::centred);
-        g.setColour (text.withAlpha (0.6f));
-        g.setFont (font (24.0f, false));
-        g.drawText (dry ? "bypassed" : state == "DELTA" ? "only what the effect adds" : state == "TAIL" ? "the music has stopped" : "effect on",
-                    pill.translated (210.0f, 0.0f).withWidth ((float) rw - 210.0f).toNearestInt(), juce::Justification::centredLeft);
+        g.setColour (dry ? page.line : page.block);
+        if (dry) g.drawRect (block, 3); else g.fillRect (block);
+        g.setColour (dry ? page.ink : page.onBlock);
+        g.setFont (type::semibold (36.0f));
+        g.drawText (spoken (state), block, juce::Justification::centred);
+        g.setColour (page.quiet);
+        g.setFont (type::regular (26.0f));
+        g.drawText (dry ? "Bypassed" : state == "DELTA" ? "Only what the effect adds" : state == "TAIL" ? "The music has stopped" : "Effect on",
+                    block.translated (194, 0).withWidth (rw - 194), juce::Justification::centredLeft);
 
-        // Hook title over the first bar and a half.
+        // Title over the first bar and a half.
         if (clip.section == "Hook")
         {
             const float a = juce::jlimit (0.0f, 1.0f, 1.0f - (progress * 3.0f - 0.4f) * 2.0f);
             if (a > 0.0f)
-            {
-                g.setColour (juce::Colours::black.withAlpha (0.55f * a));
-                g.fillRect (0, 0, videoW, videoH);
-                g.setColour (text.withAlpha (a));
-                g.setFont (font (200.0f, true));
-                g.drawText (afaxName, 0, 300, videoW, 260, juce::Justification::centred);
-                g.setFont (font (44.0f, false));
-                g.drawText ("16 effects. One free plugin.", 0, 580, videoW, 70, juce::Justification::centred);
-            }
+                drawTitle (g, page, a, "16 effects. One free plugin.");
         }
 
         // Progress through the clip.
-        g.setColour (text.withAlpha (0.08f));
+        g.setColour (page.line);
         g.fillRect (0, videoH - 8, videoW, 8);
-        g.setColour (accent);
+        g.setColour (page.ink);
         g.fillRect (0.0f, (float) videoH - 8.0f, (float) videoW * juce::jlimit (0.0f, 1.0f, progress), 8.0f);
+    }
+
+    /** The name, large, at the left margin; the last icons in a row under it show how much is in the box. */
+    static void drawTitle (juce::Graphics& g, const Page& page, float opacity, const juce::String& line)
+    {
+        g.setColour (page.ground.withAlpha (opacity));
+        g.fillRect (0, 0, videoW, videoH);
+        g.setColour (page.ink.withAlpha (opacity));
+        g.setFont (type::semibold (260.0f));
+        g.drawText (afaxName, pageMargin - 10, 170, videoW, 300, juce::Justification::centredLeft);
+        g.setFont (type::regular (60.0f));
+        g.drawText (line, pageMargin, 480, videoW - 2 * pageMargin, 80, juce::Justification::centredLeft);
+        if (opacity >= 1.0f)
+        {
+            const float size = 84.0f, step = ((float) (videoW - 2 * pageMargin) - size) / 15.0f;
+            for (const auto& info : getAllEffects())
+                drawPictogram (g, { (float) pageMargin + step * (float) info.id, 800.0f, size, size }, info.id, page.ink, page.ink, page.ground);
+        }
     }
 
     void drawMontageFrame (juce::Graphics& g, const juce::Image& shot, const EffectInfo& info, int index)
     {
-        drawBackdrop (g, info.palette);
-        const auto text = col (0xfff4f6fa);
+        const Page page (info.id);
+        drawMark (g, page, "All 16 effects");
         const int ex = (videoW - shot.getWidth()) / 2, ey = 100;
-        juce::DropShadow (juce::Colours::black.withAlpha (0.6f), 40, { 0, 14 }).drawForRectangle (g, { ex, ey, shot.getWidth(), shot.getHeight() });
-        g.setOpacity (1.0f); // the shadow leaves its own transparency behind
         g.drawImageAt (shot, ex, ey);
-        g.setColour (text);
-        g.setFont (font (38.0f, true));
-        g.drawText (afaxName, 64, 30, 160, 50, juce::Justification::centredLeft);
-        g.setFont (font (34.0f, true));
-        g.drawText (effectFull (info.id), 0, ey + shot.getHeight() + 30, videoW, 50, juce::Justification::centred);
-        g.setColour (text.withAlpha (0.6f));
-        g.setFont (font (26.0f, false));
-        g.drawText (juce::String (index + 1) + " / 16", videoW - 264, 30, 200, 50, juce::Justification::centredRight);
+        g.setColour (page.ink);
+        g.setFont (type::semibold (38.0f));
+        g.drawText (effectFull (info.id), ex, ey + shot.getHeight() + 26, shot.getWidth() - 160, 50, juce::Justification::centredLeft);
+        g.setColour (page.quiet);
+        g.setFont (type::regular (28.0f));
+        g.drawText (juce::String (index + 1) + " of 16", ex + shot.getWidth() - 160, ey + shot.getHeight() + 26, 160, 50, juce::Justification::centredRight);
     }
 
-    void drawEndCard (juce::Graphics& g, const juce::Image& shot, float progress)
+    void drawEndCard (juce::Graphics& g)
     {
-        const auto& info = getEffectInfo (EffectId::loyly);
-        drawBackdrop (g, info.palette);
-        const int ex = (videoW - shot.getWidth()) / 2, ey = 100;
-        g.drawImageAt (shot, ex, ey);
-        g.setColour (juce::Colours::black.withAlpha (0.55f));
-        g.fillRect (0, 0, videoW, videoH);
-        const float a = juce::jlimit (0.0f, 1.0f, progress * 4.0f);
-        const auto text = col (0xfff4f6fa).withAlpha (a);
-        g.setColour (text);
-        g.setFont (font (180.0f, true));
-        g.drawText (afaxName, 0, 230, videoW, 230, juce::Justification::centred);
-        g.setFont (font (46.0f, false));
-        g.drawText ("Free. 16 effects. VST3, CLAP, AU, FL Studio.", 0, 480, videoW, 70, juce::Justification::centred);
-        g.setColour (accentOf (info.palette).withAlpha (a));
-        g.setFont (font (52.0f, true));
-        g.drawText ("Download at " + siteUrl, 0, 600, videoW, 80, juce::Justification::centred);
-        g.setColour (text.withMultipliedAlpha (0.55f));
-        g.setFont (font (28.0f, false));
-        g.drawText ("Preset shown: Subtle Fax (L" + juce::String::fromUTF8 ("\xc3\xb6") + "yly)", 0, 760, videoW, 50, juce::Justification::centred);
+        const Page page (EffectId::loyly);
+        drawTitle (g, page, 1.0f, "Free. 16 effects. VST3, CLAP, AU, FL Studio.");
+        g.setColour (page.ink);
+        g.setFont (type::semibold (60.0f));
+        g.drawText ("Download at " + siteUrl, pageMargin, 590, videoW - 2 * pageMargin, 80, juce::Justification::centredLeft);
     }
 
     juce::File outDir;

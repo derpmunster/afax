@@ -370,6 +370,16 @@ void AfaxProcessor::processChunk (juce::AudioBuffer<float>& buffer, const juce::
 
     for (int ch = 0; ch < juce::jmin (2, numChannels); ++ch)
         storeMax (meters.outPeak[ch], blockPeak (buffer, ch, numSamples));
+
+    if (scope.wanted.load (std::memory_order_relaxed) && numChannels > 0)
+    {
+        const auto* l = buffer.getReadPointer (0);
+        const auto* r = buffer.getReadPointer (numChannels > 1 ? 1 : 0);
+        unsigned at = scope.written.load (std::memory_order_relaxed);
+        for (int i = 0; i < numSamples; ++i, ++at)
+            scope.samples[at % ScopeTap::size].store (0.5f * (l[i] + r[i]), std::memory_order_relaxed);
+        scope.written.store (at, std::memory_order_release);
+    }
 }
 
 void AfaxProcessor::splitFocus (juce::AudioBuffer<float>& buffer, int numSamples, int numChannels) noexcept

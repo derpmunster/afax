@@ -81,7 +81,7 @@ public:
         addChoice (g, "lfoshape", "Shape", { "Sine", "Triangle", "Saw Up", "Saw Down", "Square", "Random Steps", "Random Smooth" }, sine, false);
         addBool (g, "lfosync", "Sync", false, false);
         addChoice (g, "lfonote", "Note", noteDivisionNames(), 9, false); // 1/4
-        addFloat (g, "lfostereo", "Stereo Phase", 0.0f, 180.0f, 0.0f, Unit::none, false);
+        addFloat (g, "lfostereo", "Stereo Phase", 0.0f, 180.0f, 0.0f, Unit::degrees, false);
 
         setGroup ("Sequencer");
         addFloat (g, "seqamount", "Amount", -100.0f, 100.0f, 0.0f, Unit::percent, false);
@@ -290,7 +290,7 @@ public:
     {
         const float hz = displayCutoff();
         const juce::String f = hz >= 1000.0f ? fixed (hz / 1000.0f, hz >= 10000.0f ? 1 : 2) + " kHz" : fixed (hz, hz < 100.0f ? 1 : 0) + " Hz";
-        return typeNames()[juce::jlimit (0, numTypes - 1, pi (type))].toUpperCase() + ", " + f + ", RESO "
+        return typeNames()[juce::jlimit (0, numTypes - 1, pi (type))] + ", " + f + ", resonance "
                + juce::String (juce::roundToInt (p (resonance))) + " %";
     }
 
@@ -300,7 +300,7 @@ public:
         return juce::jlimit (0.0f, 1.0f, std::log2 (juce::jmax (20.0f, displayCutoff()) / 20.0f) / std::log2 (1000.0f));
     }
 
-    /** Drive or resonance close to the edge: the editor lights its "check engine" lamp. */
+    /** Drive or resonance close to the edge: the editor can point it out. */
     bool isWarning() const override { return p (resonance) > 85.0f || p (drive) > 70.0f; }
 
     bool usesSidechain() const override { return true; }

@@ -336,6 +336,31 @@ public:
     double getTailSeconds() const override { return 10.0; }
     juce::String getStatusText() const override { return juce::String (juce::roundToInt (delayMs.load())) + " ms"; }
 
+    struct Tap { float at, gain, pan; }; // fraction of the echo time, level, -1 left to +1 right
+    struct Pattern { int count; float mainGain; std::array<Tap, 5> taps; };
+    static constexpr std::array<Pattern, 7> patterns { {
+        { 0, 1.0f, {} },
+        { 2, 0.9f, { { { 0.5f, 0.75f, -0.5f }, { 0.75f, 0.65f, 0.5f } } } },                                    // Gallop
+        { 2, 0.9f, { { { 1.0f / 3, 0.7f, -0.7f }, { 2.0f / 3, 0.8f, 0.7f } } } },                               // Triplets
+        { 1, 0.9f, { { { 0.75f, 0.9f, 0.0f } } } },                                                             // Dotted Pair
+        { 3, 1.0f, { { { 0.25f, 0.25f, -0.8f }, { 0.5f, 0.45f, 0.8f }, { 0.75f, 0.7f, -0.4f } } } },            // Rising
+        { 4, 0.35f, { { { 0.4f, 1.0f, 0.0f }, { 0.68f, 0.75f, -0.4f }, { 0.84f, 0.55f, 0.4f }, { 0.94f, 0.42f, -0.2f } } } }, // Bouncing Ball
+        { 5, 0.6f, { { { 0.13f, 0.5f, 0.9f }, { 0.29f, 0.6f, -0.9f }, { 0.47f, 0.5f, 0.5f }, { 0.62f, 0.65f, -0.6f }, { 0.83f, 0.5f, 1.0f } } } }, // Scatter
+    } };
+
+    /** Scales a pattern so that all its repeats together are as loud as the plain echo. */
+    static float patternGain (const Pattern& pat) noexcept
+    {
+        float power = pat.mainGain * pat.mainGain;
+        for (int t = 0; t < pat.count; ++t)
+        {
+            const auto& tap = pat.taps[(size_t) t];
+            const float quiet = 1.0f - std::abs (tap.pan); // the channel it leans away from
+            power += tap.gain * tap.gain * 0.5f * (1.0f + quiet * quiet);
+        }
+        return 1.0f / std::sqrt (power);
+    }
+
 private:
     double sr = 44100.0;
     dsp::DelayLine line;
@@ -350,18 +375,6 @@ private:
     std::atomic<float> delayMs { 0.0f };
 
     // v0.6.0
-    struct Tap { float at, gain, pan; }; // fraction of the echo time, level, -1 left to +1 right
-    struct Pattern { int count; float mainGain; std::array<Tap, 5> taps; };
-    static constexpr std::array<Pattern, 7> patterns { {
-        { 0, 1.0f, {} },
-        { 2, 0.9f, { { { 0.5f, 0.75f, -0.5f }, { 0.75f, 0.65f, 0.5f } } } },                                    // Gallop
-        { 2, 0.9f, { { { 1.0f / 3, 0.7f, -0.7f }, { 2.0f / 3, 0.8f, 0.7f } } } },                               // Triplets
-        { 1, 0.9f, { { { 0.75f, 0.9f, 0.0f } } } },                                                             // Dotted Pair
-        { 3, 1.0f, { { { 0.25f, 0.25f, -0.8f }, { 0.5f, 0.45f, 0.8f }, { 0.75f, 0.7f, -0.4f } } } },            // Rising
-        { 4, 0.35f, { { { 0.4f, 1.0f, 0.0f }, { 0.68f, 0.75f, -0.4f }, { 0.84f, 0.55f, 0.4f }, { 0.94f, 0.42f, -0.2f } } } }, // Bouncing Ball
-        { 5, 0.6f, { { { 0.13f, 0.5f, 0.9f }, { 0.29f, 0.6f, -0.9f }, { 0.47f, 0.5f, 0.5f }, { 0.62f, 0.65f, -0.6f }, { 0.83f, 0.5f, 1.0f } } } }, // Scatter
-    } };
-
     /** Extra repeats between the main ones. Together they are as loud as the plain echo. */
     void addPattern (float (&wet)[2], bool fading, float fadeIn, float rightScale) const noexcept
     {
@@ -369,14 +382,7 @@ private:
         auto play = [&] (int which, float delay, float (&out)[2])
         {
             const auto& pat = patterns[(size_t) which];
-            float power = pat.mainGain * pat.mainGain;
-            for (int t = 0; t < pat.count; ++t)
-            {
-                const auto& tap = pat.taps[(size_t) t];
-                const float quiet = 1.0f - std::abs (tap.pan); // the channel it leans away from
-                power += tap.gain * tap.gain * 0.5f * (1.0f + quiet * quiet);
-            }
-            const float norm = 1.0f / std::sqrt (power);
+            const float norm = patternGain (pat);
             for (int ch = 0; ch < 2; ++ch)
                 out[ch] = norm * pat.mainGain * plain[ch];
             for (int t = 0; t < pat.count; ++t)

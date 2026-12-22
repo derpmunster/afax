@@ -4,19 +4,29 @@
 namespace afax
 {
 
-void Nameplate::paint (juce::Graphics& g)
+juce::String sentenceCase (const juce::String& name)
 {
-    // Jersey nameplate: a team-coloured bar with bold uppercase lettering.
-    auto r = getLocalBounds().toFloat().reduced (2.0f, 1.0f);
-    const auto fill = findColour (juce::Slider::rotarySliderFillColourId);
-    g.setColour (fill.withAlpha (0.85f));
-    g.fillRoundedRectangle (r, 3.0f);
-    g.setColour (fill.contrasting (0.9f));
-    g.setFont (juce::FontOptions (juce::jmin (13.0f, r.getHeight() * 0.72f), juce::Font::bold));
-    g.drawFittedText (text.toUpperCase(), r.toNearestInt().reduced (3, 0), juce::Justification::centred, 1, 0.7f);
+    auto words = juce::StringArray::fromTokens (name, " ", {});
+    for (int k = 1; k < words.size(); ++k)
+        if (words[k] != words[k].toUpperCase() && ! words[k].containsAnyOf ("0123456789"))
+            words.set (k, words[k].substring (0, 1).toLowerCase() + words[k].substring (1));
+    auto text = words.joinIntoString (" ");
+    // "High-Pass" and "Low/Mid" too, but not "A/B" or "Soft-1".
+    for (int k = 2; k < text.length() - 1; ++k)
+        if ((text[k - 1] == '-' || text[k - 1] == '/') && juce::CharacterFunctions::isLowerCase (text[k - 2]) && juce::CharacterFunctions::isLowerCase (text[k + 1]))
+            text = text.replaceSection (k, 1, text.substring (k, k + 1).toLowerCase());
+    return text;
 }
 
-ParamPanel::ParamPanel (juce::AudioProcessorValueTreeState& state, const std::vector<ParamSpec>& specs, bool adv)
+void ControlLabel::paint (juce::Graphics& g)
+{
+    g.setColour (findColour (Theme::quietId));
+    g.setFont (type::medium (type::label));
+    g.drawFittedText (text, getLocalBounds(), justification, 1, 0.9f);
+}
+
+ParamPanel::ParamPanel (juce::AudioProcessorValueTreeState& state, const std::vector<ParamSpec>& specs, bool adv,
+                        const juce::String& mainControl)
     : advanced (adv)
 {
     for (const auto& spec : specs)
@@ -45,6 +55,7 @@ ParamPanel::ParamPanel (juce::AudioProcessorValueTreeState& state, const std::ve
         {
             c->toggle = std::make_unique<ParamButton> (label);
             c->toggle->setClickingTogglesState (true);
+            c->toggle->getProperties().set (Theme::kind, "rocker");
             c->toggle->setTitle (spec.label);
             c->bAtt = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment> (state, spec.id, *c->toggle);
         }
@@ -52,19 +63,18 @@ ParamPanel::ParamPanel (juce::AudioProcessorValueTreeState& state, const std::ve
         {
             c->slider = std::make_unique<KnobSlider>();
             c->slider->setTitle (spec.label);
-            c->slider->setTextBoxStyle (juce::Slider::TextBoxBelow, false, 80, 16);
+            c->slider->setTextBoxStyle (juce::Slider::TextBoxBelow, false, 88, Theme::valueHeight);
             c->sAtt = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment> (state, spec.id, *c->slider);
         }
 
-        c->label = std::make_unique<Nameplate>();
-        c->label->setText (label);
+        c->isMain = spec.id == mainControl;
+        c->label = std::make_unique<ControlLabel>();
+        c->label->setText (sentenceCase (label));
         addAndMakeVisible (*c->label);
         c->main()->getProperties().set (paramIdProperty, spec.id);
         if (auto* tip = dynamic_cast<juce::SettableTooltipClient*> (c->main()))
             tip->setTooltip (spec.help);
         addAndMakeVisible (c->main());
-        if (c->toggle)
-            c->label->setVisible (false); // the button carries its own text
 
         if (advanced && spec.group.isNotEmpty() && std::find (groupOrder.begin(), groupOrder.end(), spec.group) == groupOrder.end())
             groupOrder.push_back (spec.group);
@@ -85,6 +95,21 @@ ParamPanel::ParamPanel (juce::AudioProcessorValueTreeState& state, const std::ve
         if (anyUngrouped && std::find (groupOrder.begin(), groupOrder.end(), juce::String ("Main")) == groupOrder.end())
             groupOrder.insert (groupOrder.begin(), "Main");
     }
+
+    // No menu entry may be cut off: in Advanced, a menu with long entries gets two columns.
+    for (auto& c : controls)
+    {
+        if (c->combo == nullptr)
+            continue;
+        const auto group = c->spec.group;
+        const auto inGroup = std::count_if (controls.begin(), controls.end(), [&] (auto& other) { return other->spec.group == group; });
+        const float cell = group.isEmpty() ? (float) cellWidth : juce::jmin ((float) cellWidth, 740.0f / (float) inGroup);
+        float widest = 0.0f;
+        for (int k = 0; k < c->combo->getNumItems(); ++k)
+            widest = juce::jmax (widest, type::width (type::medium (type::value), c->combo->getItemText (k)));
+        c->menuWidth = widest * 0.88f + (float) (2 * menuMargin + Theme::menuPadding);
+        c->span = advanced && c->menuWidth > cell ? 2 : 1;
+    }
 }
 
 ParamPanel::~ParamPanel()
@@ -99,38 +124,40 @@ ParamPanel::~ParamPanel()
 
 void ParamPanel::paint (juce::Graphics& g)
 {
-    const auto text = findColour (juce::Label::textColourId);
-    const auto line = findColour (juce::Slider::rotarySliderFillColourId);
+    const auto ink = findColour (Theme::inkId), line = findColour (Theme::lineId);
+    int lastTop = 0;
     for (size_t i = 0; i < groupLabelAreas.size(); ++i)
     {
-        auto r = groupLabelAreas[i];
-        // Row header styled like a blue-line marking.
-        g.setColour (line.withAlpha (0.25f));
-        g.fillRect (r.withWidth (4).translated (r.getWidth() - 8, 6).withHeight (r.getHeight() - 12));
-        g.setColour (text.withAlpha (0.9f));
-        g.setFont (juce::FontOptions (13.0f, juce::Font::bold));
-        g.drawFittedText (groupLabels[i].toUpperCase(), r.withTrimmedRight (12), juce::Justification::centredLeft, 2);
+        const auto r = groupLabelAreas[i];
+        if (r.getY() > lastTop + 8) // a line between the rows, not above the first
+        {
+            g.setColour (line);
+            g.fillRect (0, r.getY(), getWidth(), 1);
+            lastTop = r.getY();
+        }
+        g.setColour (ink);
+        g.setFont (type::semibold (type::label));
+        g.drawFittedText (sentenceCase (groupLabels[i]), r.withTrimmedTop (rowPadding).withTrimmedRight (6), juce::Justification::topLeft, 3, 1.0f);
     }
 }
 
-void ParamPanel::layoutRow (std::vector<Control*>& row, juce::Rectangle<int> area, int cellW, bool big)
+void ParamPanel::layoutRow (const std::vector<Control*>& row, juce::Rectangle<int> area, const std::vector<float>& widths, float knob, float mainKnob)
 {
-    const int total = cellW * (int) row.size();
-    auto r = area.withSizeKeepingCentre (juce::jmin (area.getWidth(), total), area.getHeight());
-    const int labelH = big ? 20 : 17;
-    for (auto* c : row)
+    float x = (float) area.getX();
+    for (size_t k = 0; k < row.size(); ++k)
     {
-        auto cell = r.removeFromLeft (cellW).reduced (big ? 6 : 3, 2);
-        if (c->toggle)
-        {
-            c->toggle->setBounds (cell.withSizeKeepingCentre (cell.getWidth(), big ? 34 : 26));
-            continue;
-        }
-        c->label->setBounds (cell.removeFromTop (labelH));
+        auto* c = row[k];
+        const float left = x;
+        x += widths[k];
+        auto cell = area.withLeft (juce::roundToInt (left)).withRight (juce::roundToInt (x));
+        c->label->setBounds (cell.removeFromTop (labelHeight));
+        const int middle = cell.getY() + (cell.getHeight() - Theme::valueHeight) / 2;
         if (c->combo)
-            c->combo->setBounds (cell.withSizeKeepingCentre (cell.getWidth(), big ? 30 : 24).withY (cell.getY() + (big ? 14 : 8)));
+            c->combo->setBounds (cell.reduced (menuMargin, 0).withHeight (30).withY (middle - 15));
         else
-            c->slider->setBounds (cell);
+            c->main()->setBounds (cell);
+        if (c->slider)
+            c->slider->getProperties().set (Theme::knobSize, c->isMain ? mainKnob : knob);
     }
 }
 
@@ -158,7 +185,7 @@ int ParamPanel::groupSize (size_t gi) const
     int n = 0;
     for (auto& c : controls)
         if (c->spec.group == groupOrder[gi])
-            ++n;
+            n += c->span;
     return n;
 }
 
@@ -166,33 +193,69 @@ int ParamPanel::getContentHeight (int width) const
 {
     if (! advanced)
         return 0;
-    const int w = width - 16;
+    const int w = width;
     if (! groupOrder.empty())
-        return (int) packGroups (w).size() * minGroupRow + 8;
-    const int cols = juce::jmax (1, w / cellWidth);
-    return ((int) controls.size() + cols - 1) / cols * minGridRow + 8;
+        return (int) packGroups (w).size() * minGroupRow;
+    return (int) gridRows (juce::jmax (1, w / cellWidth)).size() * minGridRow;
 }
 
 void ParamPanel::resized()
 {
     groupLabelAreas.clear();
     groupLabels.clear();
-    auto area = getLocalBounds().reduced (8, 4);
+    auto area = getLocalBounds();
 
     if (! advanced)
     {
         std::vector<Control*> all;
         for (auto& c : controls)
             all.push_back (c.get());
-        const int rows = all.size() > 7 ? 2 : 1;
-        const int perRow = ((int) all.size() + rows - 1) / rows;
-        const int rowH = juce::jmin (150, area.getHeight() / rows);
-        const int cellW = juce::jmin (130, area.getWidth() / juce::jmax (1, perRow));
-        auto rowsArea = area.withSizeKeepingCentre (area.getWidth(), rowH * rows);
+        const int n = (int) all.size();
+        if (n == 0)
+            return;
+        const int rows = n > 8 ? 2 : 1, perRow = (n + rows - 1) / rows;
+        const int rowH = juce::jmin (rows == 1 ? 154 : 104, area.getHeight() / rows);
+        const float knob = juce::jmin (rows == 1 ? 88.0f : 60.0f, (float) (rowH - labelHeight - Theme::valueHeight - 4));
+        const float mainKnob = rows == 1 ? juce::jmin (110.0f, (float) (rowH - labelHeight - Theme::valueHeight - 4)) : knob;
+        // All columns are equally wide, except that a menu's column is as wide as its longest entry needs,
+        // and the main control's is wider by as much as its knob is.
+        std::vector<float> widths ((size_t) perRow, 0.0f);
+        float room = (float) area.getWidth(), column = rows == 1 ? 136.0f : 142.0f;
+        for (int i = 0; i < n; ++i)
+        {
+            widths[(size_t) (i % perRow)] = juce::jmax (widths[(size_t) (i % perRow)], all[(size_t) i]->menuWidth);
+            room -= all[(size_t) i]->isMain ? mainKnob - knob : 0.0f;
+        }
+        for (int pass = 0; pass < perRow; ++pass)
+        {
+            float wide = 0.0f;
+            int others = 0;
+            for (float w : widths)
+                if (w > column) wide += w; else ++others;
+            column = juce::jmin (column, (room - wide) / (float) juce::jmax (1, others));
+        }
+        for (int c = 0; c < perRow; ++c)
+            widths[(size_t) c] = juce::jmax (widths[(size_t) c], column);
+        for (int i = 0; i < n; ++i)
+            if (all[(size_t) i]->isMain)
+                widths[(size_t) (i % perRow)] += mainKnob - knob;
+        std::vector<std::vector<Control*>> lines;
+        std::vector<int> heights;
+        int total = 0;
         for (int r = 0; r < rows; ++r)
         {
-            std::vector<Control*> row (all.begin() + r * perRow, all.begin() + juce::jmin ((int) all.size(), (r + 1) * perRow));
-            layoutRow (row, rowsArea.removeFromTop (rowH), cellW, true);
+            // A line of menus and switches needs less height than a line of knobs.
+            lines.emplace_back (all.begin() + r * perRow, all.begin() + juce::jmin (n, (r + 1) * perRow));
+            const bool knobs = std::any_of (lines.back().begin(), lines.back().end(), [] (auto* c) { return c->slider != nullptr; });
+            heights.push_back (knobs ? rowH : juce::jmin (rowH, labelHeight + 36 + Theme::valueHeight));
+            total += heights.back();
+        }
+        const int gap = rows == 1 ? 0 : juce::jlimit (0, 14, (area.getHeight() - total) / (rows - 1));
+        area = area.withSizeKeepingCentre (area.getWidth(), total + gap * (rows - 1));
+        for (int r = 0; r < rows; ++r)
+        {
+            layoutRow (lines[(size_t) r], area.removeFromTop (heights[(size_t) r]), widths, knob, mainKnob);
+            area.removeFromTop (gap);
         }
         return;
     }
@@ -201,6 +264,7 @@ void ParamPanel::resized()
     {
         const auto lines = packGroups (area.getWidth());
         const int rowH = juce::jlimit (minGroupRow, maxGroupRow, area.getHeight() / juce::jmax (1, (int) lines.size()));
+        const float knob = juce::jlimit (50.0f, 66.0f, (float) (rowH - rowPadding - labelHeight - Theme::valueHeight - 10));
         for (const auto& line : lines)
         {
             auto lineArea = area.removeFromTop (rowH);
@@ -212,30 +276,53 @@ void ParamPanel::resized()
                     if (c->spec.group == grp)
                         row.push_back (c.get());
 
-                const int want = groupLabelWidth + (int) row.size() * cellWidth;
+                const int want = groupLabelWidth + groupSize (gi) * cellWidth;
                 auto groupArea = lineArea.removeFromLeft (line.size() == 1 ? lineArea.getWidth() : juce::jmin (want, lineArea.getWidth()));
                 lineArea.removeFromLeft (groupGap);
                 groupLabelAreas.push_back (groupArea.removeFromLeft (groupLabelWidth));
                 groupLabels.push_back (grp);
-                const int cellW = juce::jmin (cellWidth, groupArea.getWidth() / juce::jmax (1, (int) row.size()));
-                layoutRow (row, groupArea.withWidth (cellW * (int) row.size()), cellW, false);
+                const float cellW = juce::jmin ((float) cellWidth, (float) groupArea.getWidth() / (float) juce::jmax (1, groupSize (gi)));
+                layoutRow (row, groupArea.withTrimmedTop (rowPadding).withTrimmedBottom (2), spanWidths (row, cellW), knob, knob);
             }
         }
         return;
     }
 
     const int cols = juce::jmax (1, area.getWidth() / cellWidth);
-    const int cellW = area.getWidth() / cols;
-    const int rows = ((int) controls.size() + cols - 1) / cols;
-    const int rowH = juce::jlimit (minGridRow, maxGridRow, area.getHeight() / juce::jmax (1, rows));
-    for (size_t i = 0; i < controls.size(); i += (size_t) cols)
+    const auto rows = gridRows (cols);
+    const int rowH = juce::jlimit (minGridRow, maxGridRow, area.getHeight() / juce::jmax (1, (int) rows.size()));
+    const float size = juce::jmin (rowH > 120 ? 68.0f : 50.0f, (float) (rowH - rowPadding - labelHeight - Theme::valueHeight - 4));
+    for (const auto& row : rows)
     {
-        std::vector<Control*> row;
-        for (size_t k = i; k < std::min (controls.size(), i + (size_t) cols); ++k)
-            row.push_back (controls[k].get());
-        auto rowArea = area.removeFromTop (rowH);
-        layoutRow (row, rowArea.withWidth (cellW * (int) row.size()), cellW, rowH > 120);
+        auto rowArea = area.removeFromTop (rowH).withTrimmedTop (rowPadding);
+        rowArea = rowArea.withHeight (juce::jmin (rowArea.getHeight(), labelHeight + juce::roundToInt (size) + 10 + Theme::valueHeight));
+        layoutRow (row, rowArea, spanWidths (row, (float) area.getWidth() / (float) cols), size, size);
     }
+}
+
+std::vector<float> ParamPanel::spanWidths (const std::vector<Control*>& row, float column)
+{
+    std::vector<float> widths;
+    for (auto* c : row)
+        widths.push_back (column * (float) c->span);
+    return widths;
+}
+
+std::vector<std::vector<ParamPanel::Control*>> ParamPanel::gridRows (int cols) const
+{
+    std::vector<std::vector<Control*>> rows;
+    int used = cols;
+    for (auto& c : controls)
+    {
+        if (used + c->span > cols)
+        {
+            rows.push_back ({});
+            used = 0;
+        }
+        rows.back().push_back (c.get());
+        used += c->span;
+    }
+    return rows;
 }
 
 } // namespace afax

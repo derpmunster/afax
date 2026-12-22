@@ -1,9 +1,11 @@
 // Renders the editor for every effect to PNG files (docs gallery, visual review).
-// Plays a short test signal first so meters, scoreboard readouts and the EQ analyser show live values.
-// Usage: afax_screenshots <output-dir> [scale] [focus|browser]   (the last one shows Focus on, or the preset list)
+// Plays a short test signal first so meters, instruments and the EQ analyser show live values.
+// Usage: afax_screenshots <output-dir> [scale] [focus|browser|windows]   (Focus on, the preset list, or the menus and the save window)
 #include "PluginEditor.h"
 #include "PluginProcessor.h"
 #include <juce_gui_basics/juce_gui_basics.h>
+#include <functional>
+#include <set>
 
 namespace
 {
@@ -40,6 +42,41 @@ namespace
     }
 } // namespace
 
+namespace
+{
+    void save (const juce::Image& image, const juce::File& file)
+    {
+        file.deleteFile();
+        juce::FileOutputStream os (file);
+        juce::PNGImageFormat().writeImageToStream (image, os);
+        std::printf ("%s\n", file.getFullPathName().toRawUTF8());
+    }
+
+    template <typename Type>
+    void visit (juce::Component& c, const std::function<void (Type&)>& f)
+    {
+        for (auto* child : c.getChildren())
+        {
+            if (auto* t = dynamic_cast<Type*> (child))
+                f (*t);
+            visit<Type> (*child, f);
+        }
+    }
+
+    /** Runs `open` and saves the window it opens: a menu or a dialog. */
+    void saveWindow (const juce::File& file, const std::function<void()>& open)
+    {
+        auto& desktop = juce::Desktop::getInstance();
+        std::set<juce::Component*> before;
+        for (int i = 0; i < desktop.getNumComponents(); ++i)
+            before.insert (desktop.getComponent (i));
+        open();
+        for (int i = 0; i < desktop.getNumComponents(); ++i)
+            if (auto* c = desktop.getComponent (i); before.count (c) == 0)
+                save (c->createComponentSnapshot (c->getLocalBounds()), file);
+    }
+} // namespace
+
 int main (int argc, char** argv)
 {
     juce::ScopedJuceInitialiser_GUI init;
@@ -54,6 +91,18 @@ int main (int argc, char** argv)
     processor.setPlayConfigDetails (2, 2, 48000.0, 512);
     processor.prepareToPlay (48000.0, 512);
 
+    // Any further arguments are settings, e.g. "riiverbi.tail=1": only those effects are drawn, with them.
+    juce::StringArray wanted;
+    for (int i = 4; i < argc; ++i)
+    {
+        const juce::String setting (argv[i]), id = setting.upToFirstOccurrenceOf ("=", false, false);
+        if (auto* p = processor.getState().getParameter (id))
+            p->setValueNotifyingHost (p->convertTo0to1 (setting.fromFirstOccurrenceOf ("=", false, false).getFloatValue()));
+        else
+            std::cerr << "No such setting: " << id << "\n";
+        wanted.addIfNotAlreadyThere (id.upToFirstOccurrenceOf (".", false, false));
+    }
+
     if (extra == "focus")
         processor.getState().getParameter (afax::ParamIDs::focus)->setValueNotifyingHost (1.0f);
 
@@ -62,6 +111,8 @@ int main (int argc, char** argv)
         processor.setUiAdvanced (advanced);
         for (const auto& info : afax::getAllEffects())
         {
+            if (! wanted.isEmpty() && ! wanted.contains (juce::String (info.key.data(), info.key.size())))
+                continue;
             auto* p = processor.getState().getParameter (afax::ParamIDs::effect);
             p->setValueNotifyingHost (p->convertTo0to1 ((float) info.id));
             processor.serviceEffects();
@@ -72,16 +123,44 @@ int main (int argc, char** argv)
             auto* view = dynamic_cast<afax::EditorView*> (editor->getChildComponent (0));
             if (extra == "browser")
                 view->showPresetBrowser (true);
-            renderTestSignal (processor, view, 1.5);
+            renderTestSignal (processor, view, 6.0); // long enough to fill the level history
+
+            if (extra == "windows")
+            {
+                if (advanced)
+                    continue;
+                const juce::String key (info.key.data(), info.key.size());
+                editor->addToDesktop (0);
+                editor->setVisible (true);
+                visit<juce::ComboBox> (*view, [&] (juce::ComboBox& box)
+                {
+                    if (box.getProperties()["kind"] == "title")
+                    {
+                        saveWindow (outDir.getChildFile (key + "_menu.png"), [&] { box.showPopup(); });
+                        juce::PopupMenu::dismissAllActiveMenus();
+                    }
+                });
+                visit<juce::TextButton> (*view, [&] (juce::TextButton& button)
+                {
+                    if (button.getButtonText() == "Save" && button.onClick)
+                        saveWindow (outDir.getChildFile (key + "_save.png"), [&] { button.onClick(); });
+                });
+                auto& theme = view->getLookAndFeel();
+                const juce::String tip ("The last five seconds. From the bottom: the level the compressor hears. From the top: how far it turns the sound down.");
+                const auto size = theme.getTooltipBounds (tip, { 0, 0 }, { 0, 0, 2000, 2000 });
+                juce::Image image (juce::Image::ARGB, size.getWidth(), size.getHeight(), true);
+                juce::Graphics g (image);
+                theme.drawTooltip (g, tip, size.getWidth(), size.getHeight());
+                save (image, outDir.getChildFile (key + "_tip.png"));
+                juce::ModalComponentManager::getInstance()->cancelAllModalComponents();
+                continue;
+            }
 
             auto image = editor->createComponentSnapshot (editor->getLocalBounds(), true, 1.0f);
             auto file = outDir.getChildFile (juce::String ((int) info.id + 1).paddedLeft ('0', 2) + "_"
                                              + juce::String (info.key.data(), info.key.size())
                                              + (advanced ? "_advanced" : "") + (extra.isEmpty() ? juce::String() : "_" + extra) + ".png");
-            file.deleteFile();
-            juce::FileOutputStream os (file);
-            juce::PNGImageFormat().writeImageToStream (image, os);
-            std::printf ("%s\n", file.getFullPathName().toRawUTF8());
+            save (image, file);
         }
     }
     return 0;

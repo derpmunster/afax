@@ -228,11 +228,11 @@ public:
 
     juce::String getStatusText() const override
     {
-        static const char* names[] = { "DRUMS", "BASS", "VOCAL", "SYNTH", "MIX BUS", "KICK", "SNARE", "HAT", "CYMBALS" };
-        auto text = juce::String (names[juce::jlimit (0, 8, pi (source))]) + ", FAT " + juce::String (juce::roundToInt (p (fat)))
-                    + " %, GREASE " + juce::String (juce::roundToInt (p (grease))) + " %";
+        static const char* names[] = { "Drums", "Bass", "Vocal", "Synth", "Mix bus", "Kick", "Snare", "Hat", "Cymbals" };
+        auto text = juce::String (names[juce::jlimit (0, 8, pi (source))]) + ", fat " + juce::String (juce::roundToInt (p (fat)))
+                    + " %, grease " + juce::String (juce::roundToInt (p (grease))) + " %";
         if (p (lard) > 0.5f)
-            text << ", LARD " << juce::roundToInt (p (lard)) << " %";
+            text << ", lard " << juce::roundToInt (p (lard)) << " %";
         return text;
     }
 
