@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Stand-in source loops for the ÄfÄX demo reel, until real recordings replace them.
 
-Writes drums.wav, vocal.wav, vocalchop.wav, pad.wav, keys.wav, bass.wav and fullmix.wav,
-plus kick.wav, snare.wav, hats.wav and guitar.wav for the preset test (48 kHz, 32-bit float, stereo) at 120 BPM in A minor (Am7, Fmaj7, Cmaj7, G6) into the
-folder given on the command line. Every pitched note is a chord tone of its bar.
+Writes drums.wav, vocal.wav, vocalchop.wav, sibilant.wav, pad.wav, keys.wav, bass.wav, synth.wav,
+riff.wav and fullmix.wav, plus kick.wav, snare.wav, hats.wav and guitar.wav for the preset test
+(48 kHz, 32-bit float, stereo) at 120 BPM in A minor (Am7, Fmaj7, Cmaj7, G6) into the folder given
+on the command line. Every pitched note is a chord tone of its bar.
 
 Needs numpy and scipy. The vocal uses Festival's text2wave with the cmu_us_slt_arctic_hts
 voice (apt: festival festvox-us-slt-hts); without it the vocal loops are skipped.
@@ -12,6 +13,7 @@ import os, subprocess, sys, tempfile
 import numpy as np
 from scipy import signal
 from scipy.io import wavfile
+from scipy.ndimage import maximum_filter1d
 
 SR = 48000
 BPM = 120.0
@@ -189,13 +191,84 @@ def guitar(bars=4):
     body = signal.sosfilt(signal.butter(1, [90, 5000], 'bandpass', fs=SR, output='sos'), buf, axis=0)
     return normalise(body[:n(bars * BAR)])
 
+def synth(bars=4):
+    """A bright, wide saw chord that breathes in eighths: enough overtones for a filter, a flanger
+    or a phaser to show what it does. Made at four times the rate, so that the saws don't alias."""
+    phases = np.random.default_rng(21)
+    buf = stereo(bars * BAR + 1)
+    for b in range(bars):
+        root, chord = CHORDS[b % 4]
+        t = np.arange(n(BAR + 0.12) * 4) / (4 * SR)
+        shape = np.minimum(1, t / 0.006) * np.minimum(1, (t[-1] - t) / 0.12)
+        breath = 0.4 + 0.6 * np.minimum(1, (t % (BEAT / 2)) / (BEAT / 2) * 1.6)
+        left, right = np.zeros_like(t), np.zeros_like(t)
+        for j, m in enumerate([root + 12] + chord + [chord[0] + 12]):
+            for cents, pan in ((-9, -0.8), (-4, 0.5), (0, 0.0), (4, -0.5), (9, 0.8)):
+                saw = 2 * ((hz(m + cents / 100) * t + phases.uniform()) % 1.0) - 1
+                a = (pan + 1) * np.pi / 4
+                left += saw * np.cos(a) * 0.1
+                right += saw * np.sin(a) * 0.1
+        x = np.stack([left, right], 1) * (shape * breath)[:, None]
+        x = signal.resample_poly(x, 1, 4, axis=0)
+        s = n(b * BAR)
+        buf[s:s + len(x)] += x[:len(buf) - s]
+    buf = signal.sosfilt(signal.butter(1, 7000, 'lowpass', fs=SR, output='sos'), buf, axis=0)
+    return normalise(buf[:n(bars * BAR)])
+
+def riff(bars=4):
+    """An electric guitar straight from its cable: palm-muted eighths and open power chords (root and
+    fifth, which every chord of the progression has)."""
+    noise = np.random.default_rng(5)
+
+    def pluck(midi, length, muted):
+        loss, here = (0.93, 0.6) if muted else (0.998, 0.5)                  # what each round trip keeps, and how much it dulls
+        size = int(round(SR / hz(midi) + 1 - here))
+        line = signal.lfilter([0.55, 0.45], [1.0], noise.uniform(-1, 1, size))
+        line -= line.mean()
+        out = np.empty((int(np.ceil(n(length) / size)), size))
+        for r in range(len(out)):
+            out[r] = line
+            line = loss * (here * line + (1 - here) * np.roll(line, -1))
+        x = out.ravel()[: n(length)]
+        # The pickup hears the string at one point, an eighth of its length from the bridge.
+        d = max(1, size // 8)
+        x = x - 0.9 * np.concatenate([np.zeros(d), x[:-d]])
+        return x * np.minimum(1, (len(x) - np.arange(len(x))) / n(0.02))
+
+    buf = stereo(bars * BAR + 1)
+    for b in range(bars):
+        root = CHORDS[b % 4][0]
+        for pos, length, muted, gain in ((0, 0.95, False, 1.0), (1.0, 0.45, True, 0.9), (1.5, 0.45, True, 0.75), (2.0, 0.45, True, 0.9),
+                                         (2.5, 0.95, False, 0.95), (3.5, 0.45, True, 0.8)):
+            for j, m in enumerate((root, root + 7, root + 12)):
+                add(buf, b * BAR + pos * BEAT + j * 0.004, pluck(m, length * BEAT, muted), 0.0, gain * (1.0, 0.8, 0.6)[j])
+    body = signal.sosfilt(signal.butter(1, [70, 5500], 'bandpass', fs=SR, output='sos'), buf, axis=0)
+    return normalise(body[:n(bars * BAR)])
+
+def hold_peaks(buf, by_db):
+    """What a compressor on the way in does: the loudest moments come out `by_db` lower, the rest stays."""
+    level = np.abs(buf).max(axis=1)
+    around = maximum_filter1d(level, n(0.012))
+    gain = np.minimum(1.0, level.max() * 10 ** (-by_db / 20) / np.maximum(around, 1e-9))
+    hann = np.hanning(n(0.012))
+    return buf * np.convolve(gain, hann / hann.sum(), mode="same")[:, None]
+
+def sibilant(bars=2):
+    """A line full of S sounds, sung too close to a bright microphone, for the de-esser."""
+    buf = stereo(bars * BAR)
+    line = tts("Soft stars, sweet skies. Sing this song with us.")
+    add(buf, 0.05, line[: n(bars * BAR - 0.1)])
+    buf += 1.8 * signal.sosfilt(signal.butter(2, 4500, 'highpass', fs=SR, output='sos'), buf, axis=0)
+    return normalise(hold_peaks(buf, 4.0))
+
 def main():
     out = sys.argv[1] if len(sys.argv) > 1 else "reel-loops"
     os.makedirs(out, exist_ok=True)
-    loops = {"drums": drums(), "bass": bass(), "keys": keys(), "pad": pad()}
+    loops = {"drums": drums(), "bass": bass(), "keys": keys(), "pad": pad(), "synth": synth(), "riff": riff()}
     try:
         loops["vocal"], line = vocal()
         loops["vocalchop"] = vocal_chop(line)
+        loops["sibilant"] = sibilant()
     except (OSError, subprocess.CalledProcessError) as e:
         print("vocal skipped:", e)
     chop4 = np.concatenate([loops.get("vocalchop", np.zeros((n(2 * BAR), 2)))] * 2)
