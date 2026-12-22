@@ -2,73 +2,85 @@ WEBVTT
 
 1
 00:00:00.000 --> 00:00:08.000
-Hook: Talking filter – Suodatin (Filter)
+Hook: Cut up on the beat – Murskaaja (Bitcrusher)
 
 2
 00:00:08.000 --> 00:00:16.000
-Core idea: Always-on character – Löyly (Analog Warmth & Grain)
+Transform: From closed to talking – Suodatin (Filter)
 
 3
-00:00:16.000 --> 00:00:22.000
-Core idea: The 12-bit crunch – Murskaaja (Bitcrusher)
+00:00:16.000 --> 00:00:24.000
+Transform: The jet takes off – Väpättäjä (Retro Flanger)
 
 4
-00:00:22.000 --> 00:00:28.000
-Core idea: Full destruction – Murskaaja (Bitcrusher)
+00:00:24.000 --> 00:00:32.000
+Transform: Liquid, then a ray gun – Piu-Pau (Phaser)
 
 5
-00:00:28.000 --> 00:00:36.000
-Sources: Punch plus grit – Nakkimuki (Fattener)
+00:00:32.000 --> 00:00:40.000
+Transform: From cable to wall of sound – Räyhääjä (Distortion)
 
 6
-00:00:36.000 --> 00:00:44.000
-Sources: Telephone vocal, still clear – Räyhääjä (Distortion)
+00:00:40.000 --> 00:00:48.000
+Transform: Forty years in the attic – Löyly (Analog Warmth & Grain)
 
 7
-00:00:44.000 --> 00:00:52.000
-Sources: Haunted echoes – Kaikuu (Delay)
+00:00:48.000 --> 00:00:56.000
+Transform: One singer becomes a choir – Monistaja (Chorus)
 
 8
-00:00:52.000 --> 00:01:00.000
-Sources: Glue at 18% – Löyly (Analog Warmth & Grain)
+00:00:56.000 --> 00:01:04.000
+Transform: Heavier with every turn – Nakkimuki (Fattener)
 
 9
-00:01:00.000 --> 00:01:08.000
-Sources: Dirty top, solid low – Räyhääjä (Distortion)
+00:01:04.000 --> 00:01:12.000
+Transform: Crush only what you choose – Murskaaja (Bitcrusher)
 
 10
-00:01:08.000 --> 00:01:22.000
-Ethereal space: Four times the distance – Kaivo (Reverb)
+00:01:12.000 --> 00:01:24.000
+Ethereal space: Echoes that run away – Kaikuu (Delay)
 
 11
-00:01:22.000 --> 00:01:36.000
-Ethereal space: Echoes into heaven – Kaivo (Reverb)
+00:01:24.000 --> 00:01:38.000
+Ethereal space: Four times the distance – Kaivo (Reverb)
 
 12
-00:01:36.000 --> 00:01:50.000
-Ethereal space: Single notes forever – Kaikuu (Delay)
+00:01:38.000 --> 00:01:52.000
+Ethereal space: Echoes into heaven – Kaivo (Reverb)
 
 13
-00:01:50.000 --> 00:02:00.000
-Tricks: Riser into the drop – Murskaaja (Bitcrusher)
+00:01:52.000 --> 00:02:06.000
+Ethereal space: A tide of light – Kaikuu (Delay) into Kaivo (Reverb)
 
 14
-00:02:00.000 --> 00:02:08.000
-Tricks: Parallel dirt – Räyhääjä (Distortion)
+00:02:06.000 --> 00:02:18.000
+Fit: Shape it until it fits – Iikuu (Parametric EQ)
 
 15
-00:02:08.000 --> 00:02:16.000
-Tricks: Stack two instances – Räyhääjä (Distortion)
+00:02:18.000 --> 00:02:30.000
+Fit: Everything under pressure – PaineKompura (Compressor)
 
 16
-00:02:16.000 --> 00:02:22.000
-Before and after: Medium – Väpättäjä (Retro Flanger)
+00:02:30.000 --> 00:02:42.000
+Fit: Only the S gets quieter – Shhh! (De-Esser)
 
 17
-00:02:22.000 --> 00:02:28.000
-Before and after: Extreme – Suodatin (Filter)
+00:02:42.000 --> 00:02:50.000
+Fit: One knob turns them all – MultiKompro (Multiband Compressor)
 
 18
-00:02:28.000 --> 00:02:58.000
-Outro: all 16 effects, download
+00:02:50.000 --> 00:03:02.000
+Finish: From rough mix to record – Maisteri (Mastering Suite)
+
+19
+00:03:02.000 --> 00:03:10.000
+Finish: Louder, and never over – Kuri-Kalle (Hard Limiter)
+
+20
+00:03:10.000 --> 00:03:38.000
+One song, all 16: The raw mix, then two more plugins in every bar
+
+21
+00:03:38.000 --> 00:03:46.000
+Outro: All 16 effects, download
 
