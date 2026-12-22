@@ -139,7 +139,7 @@ target_link_libraries(afax_screenshots PRIVATE AFAX)
 target_include_directories(afax_screenshots PRIVATE $<TARGET_PROPERTY:AFAX,INCLUDE_DIRECTORIES>)
 target_compile_definitions(afax_screenshots PRIVATE $<TARGET_PROPERTY:AFAX,COMPILE_DEFINITIONS>)
 
-# Renders the 82 s trailer reel from loops (--loops <dir>; tools/reel/make_standin_loops.py makes stand-ins). Needs ffmpeg; not part of "all".
+# Renders the demo reel, film and sound, from loops (--loops <dir>; tools/reel/make_standin_loops.py makes stand-ins). Needs ffmpeg; not part of "all".
 add_executable(afax_demo_reel EXCLUDE_FROM_ALL tools/DemoReel.cpp)
 target_link_libraries(afax_demo_reel PRIVATE AFAX)
 target_include_directories(afax_demo_reel PRIVATE $<TARGET_PROPERTY:AFAX,INCLUDE_DIRECTORIES>)

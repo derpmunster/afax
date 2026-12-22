@@ -1,0 +1,83 @@
+# ÄfÄX demo reel prompt: show the whole family
+
+2026-12-22. Asked for by Eetu; the living copy is [this Claude Doc](https://claude.ai/artifact/75ZzPGjhDCB47PCCNyMcks). It made reel v8, which ships with v0.7.0. `tools/DemoReel.cpp` carries it out.
+
+## The brief
+
+You are a producer with records to your name, and ÄfÄX is your plugin family. You have under four minutes to show other producers what all 16 effects can do. They watch on a phone or a laptop, and they decide in the first ten seconds whether to stay.
+
+The reel has to do four things:
+
+- **Show the whole family.** Every one of the 16 effects gets its own scene with sound. None of them is only a name in a list.
+- **Keep the knobs moving.** In every scene at least two controls slide, far enough to hear and to see.
+- **Be dramatic.** Take each effect to the place where it changes the sound completely.
+- **Make small differences visible.** Where a change is subtle, switch it off and on several times and draw on the screen what it changed.
+
+It ends with one song that uses all 16 at once, so that people hear the family work together and see where to get it.
+
+## Rules for the sound
+
+- One bar dry, then at least three bars with the effect. The effect starts on the same bar that was just heard dry, so the ear compares like with like.
+- Dry and wet are equally loud, within 1 LU. The limiter is the one exception: there the level rises on purpose, and the screen says by how much.
+- Cut on bar lines only. A scene lasts eight seconds or more.
+- Long, bright reverb every time: on its own, with echoes inside it, and after a delay. The music stops and the tail rings out.
+- The music uses chord tones only. No clicks, and nothing that could pass for a pitch fault.
+
+## Rules for the picture
+
+- The plugin window is the star. A frame marks each control while it moves, and the same control is shown large beside the window with its name and value.
+- Under the window runs a picture of the real sound, before and after on top of each other, drawn from that scene's own audio:
+  - the **waveform** for the compressor, the limiter and cut-up beats
+  - the **spectrum over time** for the filter, flanger, phaser, distortion, tape, crushing, de-esser and reverb
+  - the **stereo field** for chorus and ping-pong echoes
+  - **what was added and taken away**, from low to high, for the EQ, fattener, multiband and mastering
+- A subtle effect goes off and on at least twice. The picture marks the change, and one measured number says how big it is.
+- Few words: a title and one or two short lines. Every number on the screen is measured, none is invented.
+- The look follows the plugin: flat colours and its own typeface, no glows and no gradients.
+
+## Shot list
+
+Nineteen scenes and one song, 113 bars at 120 BPM, 3 minutes 46 seconds. Each scene opens dry, except the hook.
+
+| Start | Effect | Plays | What moves | What it shows |
+| --- | --- | --- | --- | --- |
+| 0:00 | Murskaaja | Drums and vocal chops | Beat glitch from Stutter to Reverse, Gate and Tape Stop; Bits and Rate fall | The hook: cut up in time with the song |
+| 0:08 | Suodatin | Drums, bass, synth | Cutoff 18 kHz to 130 Hz, Resonance, Drive; Motion takes over; then the Vowel type | One filter, three ways to move |
+| 0:16 | Väpättäjä | Synth chords | Manual, Feedback, Rate; Sweep to Endless Up, then One-Shot Down | A jet that rises without end, then dives |
+| 0:24 | Piu-Pau | Guitar | Feedback, Rate up to 6 Hz, Centre, Sharp | Liquid first, then a ray gun |
+| 0:32 | Räyhääjä | Electric guitar from the cable | Drive 2 to 44 dB, Tone, Clean Low; three characters | A dry cable becomes a wall of amplifiers |
+| 0:40 | Löyly | Drums, keys, chops | Warmth, Worn, Wobble, Grain; Tape, then Vinyl | Warm tape, a worn cassette, a dusty record |
+| 0:48 | Monistaja | One dry voice | Level, Voices 1 to 8, Width, Depth | One singer becomes a choir, with the width measured |
+| 0:56 | Nakkimuki | Drums | Fat, then Grease, then Lard | More body at the same loudness, measured |
+| 1:04 | Murskaaja with Focus | Drums, keys, chops | Bits and Rate; then both edges of Focus | Crush only the highs, everything, only the lows |
+| 1:12 | Kaikuu | Vocal chops, then silence | Echo Level, Feedback to 108 %, Filter Freq, Smear | Tape echoes that go on after the music |
+| 1:24 | Kaivo | Warm pad, then silence | Reverb Level, Size, Bloom, Shimmer | A bright 48 second reverb, left to ring |
+| 1:38 | Kaivo | One voice, then silence | Echo In, Decay, Shimmer | Echoes inside the reverb |
+| 1:52 | Kaikuu into Kaivo | Keys, then silence | Smear, both levels, Bloom; Motion on Shimmer | A delay into a long reverb |
+| 2:06 | Iikuu | A raw mix | Low Cut and High Cut to a telephone and back, then Low Mid and High | Less mud, more air, off and on twice |
+| 2:18 | PaineKompura | Drums | Threshold, Ratio, Gain, Release | Lower peaks at the same loudness, off and on twice |
+| 2:30 | Shhh! | A voice full of S sounds | Threshold, Max Reduction | Only the S gets quieter; Delta plays what was taken |
+| 2:42 | MultiKompro | Keys, pad, chops | Amount from 0 to 150 % | One knob turns a whole setting |
+| 2:50 | Maisteri | A raw mix | Tone, Low Mid, Air, Width, Glue, Loudness | A rough mix becomes a record, off and on twice |
+| 3:02 | Kuri-Kalle | A raw mix | Gain, then Output | The only scene that gets louder, and says by how much |
+| 3:10 | All sixteen | One song | Two effects come on in every bar for eight bars, a beat of silence, then four bars of everything | The whole family at work at once |
+| 3:38 | End card | The last reverb rings out |  | Every effect by name and type, the number of presets, the address |
+
+## Checks and deliverables
+
+Measure these on the finished sound, scene by scene, before the film is encoded:
+
+- **Loudness.** With the effect on, the music is as loud as with it off, within 1 LU (BS.1770-4). The limiter is the exception, and the screen says by how much.
+- **Peaks.** Nothing above -1 dBFS. The whole reel gets one gain, and no limiter other than Kuri-Kalle.
+- **Clicks.** No short burst above 9 kHz that the untouched sound doesn't have, except where crushing or stuttering is the effect.
+- **Tails.** After the music stops, the reverbs and echoes stay audible for at least three seconds.
+- **Numbers.** Every number on screen comes from the reel's own sound, and shows once the controls have arrived.
+- **Pictures.** Look at one frame per second of every scene: no cut-off words, no covered controls, a frame around everything that moves.
+
+Deliver:
+
+- The film: 1920 by 1080, 30 frames a second, MP4.
+- The sound alone, as MP3.
+- The timings: `timings.json`, `chapters.vtt` and `timings.txt`.
+- A cue sheet with every setting, and the presets as files that load in the plugin.
+- The film and the timings in `release-assets/`, so that the next release carries them.

@@ -29,7 +29,7 @@ The controls sit in the same places on every effect; the faceplate and its worki
 
 All 16 effects have working DSP (first versions), a Simple and an Advanced view, and 1,357 factory presets sorted by purpose and source, plus Amount (one knob for the whole setting), Motion (one control that moves by itself), user presets, four versions to compare, Level Match and undo/redo. See [PLAN.md](PLAN.md), [PROGRESS.md](PROGRESS.md) and [KNOWN_ISSUES.md](KNOWN_ISSUES.md).
 
-Screenshots of every effect are in [docs/gallery](docs/gallery). The demo reel (about 3 minutes, attached to every numbered release) is rendered by `tools/DemoReel.cpp`: build the `afax_demo_reel` target and run `xvfb-run -a build/afax_demo_reel <folder> --loops <folder of dry loops>` on Linux (needs ffmpeg). It also writes the chapter timings for a website: `timings.json` (start of each effect and of its off, on and tweak parts), `chapters.vtt` (WebVTT chapters for an HTML5 video) and `timings.txt` (a plain list that also works as YouTube chapters); the MP4 carries the same chapters.
+Screenshots of every effect are in [docs/gallery](docs/gallery). The demo reel (just under four minutes, attached to every numbered release; its brief is [docs/prompts/DEMO_REEL.md](docs/prompts/DEMO_REEL.md)) is rendered by `tools/DemoReel.cpp`: build the `afax_demo_reel` target and run `xvfb-run -a build/afax_demo_reel <folder> --loops <folder of dry loops>` on Linux (needs ffmpeg). It also writes the chapter timings for a website: `timings.json` (when each scene starts, when its effect comes on and when it ends), `chapters.vtt` (WebVTT chapters for an HTML5 video) and `timings.txt` (a plain list that also works as YouTube chapters); the MP4 carries the same chapters.
 
 ## Downloads
 

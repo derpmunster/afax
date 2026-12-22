@@ -18,7 +18,7 @@
 //   timings.json, chapters.vtt, timings.txt, cue-sheet.md, a presets/ folder with one .afaxpreset
 //   file per plugin in a scene, and a few stills. Needs ffmpeg on the PATH.
 //   --audio-only skips the pictures (seconds instead of minutes). --stills draws only one frame per
-//   bar, into stills/, to look the pictures over before the film is made. --only renders just those
+//   second, into stills/, to look the pictures over before the film is made. --only renders just those
 //   scenes (1 = the first; the finale comes after the last).
 #include "Movement.h"
 #include "PluginEditor.h"

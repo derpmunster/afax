@@ -121,6 +121,7 @@ The prompt asked for two to four controls named per preset. Amount uses one list
 | Murskaaja | Beat Glitch (Stutter, Tape Stop, Reverse, Gate), Wobble Sync | done |
 | Suodatin | Ring Mod, Shift Up, Shift Down, Formant, ten patterns, Level, level after a type change | done |
 | Löyly | Worn, Character Depth | done |
+| Shhh! | Split-band cuts as much as the meter says; it used to do next to nothing (D45). Found by measuring the reel. | done |
 
 Measured at 48 kHz (nobody has listened to any of it yet):
 
@@ -147,8 +148,15 @@ Measured at 48 kHz (nobody has listened to any of it yet):
 | Item | Status |
 | --- | --- |
 | Manual, Preset Reference, Quick Start, release notes, version 0.7.0 | done |
-| Demo reel v7 with long, ethereal reverb and delay | next; Eetu approves it before the release |
+| Demo reel v8: every effect with moving controls, a picture of its sound, and one song with all 16 (brief in `docs/prompts/DEMO_REEL.md`) | done; Eetu asked for it on 2026-12-22 and for the release right after it |
 
 ## v0.8.0: finish and polish
 
 Nakkimuki, Kuri-Kalle, Shhh!; the 17th effect (name and look go to Eetu first); a new audit of everything.
+
+Found while making the v0.7.0 reel, for the audit:
+
+- Kaikuu: with an Echo Filter on, Resonance turns the rest of the echo down, so even 107 % Feedback dies away.
+- Kaivo: the tail drops several dB at once where Bloom ends.
+- Amount above 100 % has nothing left to turn up in MultiKompro presets that are already at their maximum.
+- Output works after Bypass, so with a large Output the untouched sound jumps for a moment when Bypass is pressed.
