@@ -1,7 +1,7 @@
 // Renders the ÄfÄX demo reel: a three-minute trailer at 120 BPM, cut on bar lines, that
 // plays real source loops through the real plugin code while the editor is filmed at 30 fps.
 // The script (hook, core idea, five sources, ethereal space, three tricks, before/after, outro)
-// follows the reel plan of 2026-12-21. Every reel shows long, ethereal reverb, also with delay,
+// follows the reel plan of 2026-12-21; since v0.7.0 it shows Amount, Motion and the new sounds. Every reel shows long, ethereal reverb, also with delay,
 // and lets it ring out after the music stops (Eetu, 2026-12-22). Every clip after the hook plays one bar dry first, and the wet
 // part is level-matched to the dry source within 1 LU (ITU-R BS.1770, K-weighted).
 //
@@ -13,6 +13,7 @@
 //   timings.json, chapters.vtt, timings.txt, cue-sheet.md, a presets/ folder with one
 //   .afaxpreset file per clip, and a few stills. Needs ffmpeg on the PATH.
 //   --audio-only skips the pictures (about 15 seconds instead of several minutes).
+#include "Movement.h"
 #include "PluginEditor.h"
 #include "PluginProcessor.h"
 #include "dsp/DspCore.h"
@@ -109,9 +110,25 @@ double loudness (const float* l, const float* r, int n)
 }
 
 //==============================================================================
+/** The reel's song position, so that whatever follows the song lands on its bars. Every clip
+    starts on bar 9, which begins a new group for every pattern (they last up to four bars). */
+struct Song : juce::AudioPlayHead
+{
+    int clipSample = 0; // < 0 = pre-roll
+    juce::Optional<PositionInfo> getPosition() const override
+    {
+        PositionInfo info;
+        info.setBpm (bpm);
+        info.setTimeSignature (TimeSignature { 4, 4 });
+        info.setPpqPosition (32.0 + (double) clipSample / (beat * sr));
+        info.setIsPlaying (true);
+        return info;
+    }
+};
+
 struct Move
 {
-    juce::String param;                         // name inside the effect, e.g. "bits"
+    juce::String param;                         // name inside the effect, e.g. "bits", or one of the shared ones, e.g. "amount"
     std::vector<std::pair<float, float>> keys;  // (position 0..1 through the wet bars, plain value)
 };
 
@@ -136,7 +153,7 @@ struct Setting
 {
     EffectId effect;
     juce::String preset;                                    // factory preset name, may be empty
-    std::vector<std::pair<juce::String, float>> values;     // applied after the preset
+    std::vector<std::pair<juce::String, float>> values {};  // applied after the preset; Amount and Motion by their own names
     float mix = -1.0f;                                      // global Mix, -1 = what the preset says
 };
 
@@ -148,6 +165,7 @@ struct Clip
     Setting fx;
     std::optional<Setting> second;       // stacked second instance
     int dryBars = 1, wetBars = 2, dropBars = 0; // drop: bars played bypassed after the wet part
+    int secondFrom = 1;                  // wet bars before the picture changes to the second instance
     int tailBars = 0;                    // bars after the wet part where the source is silent and the effect rings out
     std::vector<Move> moves;
     double deltaFrom = -1.0, deltaTo = -1.0;     // seconds into the wet part with Delta on
@@ -201,42 +219,57 @@ public:
         auto beatSrc = [this] () -> const Stereo& { return beatLoop; };
         std::vector<Clip> c;
 
-        { Clip k; k.section = "Hook"; k.title = "Talking filter"; k.label = "HOOK"; k.source = "drums + vocal chop";
+        auto target = [] (const char* control) { return (float) Movement::targetFor (control); };
+        // A control that jumps from one value to the next instead of gliding there.
+        auto jumps = [] (std::vector<std::pair<float, float>> at)
+        {
+            std::vector<std::pair<float, float>> keys;
+            for (auto& [when, value] : at)
+            {
+                if (! keys.empty())
+                    keys.push_back ({ when - 0.0001f, keys.back().second });
+                keys.push_back ({ when, value });
+            }
+            return keys;
+        };
+
+        { Clip k; k.section = "Hook"; k.title = "Cut up on the beat"; k.label = "HOOK"; k.source = "drums + vocal chop";
           k.audio = [this] () -> const Stereo& { return hookLoop; };
-          k.fx = { E::suodatin, {}, { { "type", 16.0f }, { "cutoff", 900.0f }, { "resonance", 50.0f }, { "drive", 25.0f }, { "envamount", 20.0f },
-                                      { "seqamount", 55.0f }, { "seqsteps", 6.0f }, { "seqnote", 3.0f }, { "seqglide", 30.0f } }, 100.0f };
+          k.fx = { E::bittikrassari, {}, { { "bits", 16.0f }, { "rate", 48000.0f }, { "beatwhen", 3.0f }, { "beatslice", 3.0f } }, 100.0f };
           k.dryBars = 0; k.wetBars = 4;
-          k.notes = { "Type: Vowel", "Cutoff 900 Hz, Resonance 50%", "Step sequencer: 8 steps of 1/16", "Amount +55%, Glide 30%" };
+          k.moves = { { "beat", jumps ({ { 0.0f, 1.0f }, { 0.25f, 3.0f }, { 0.5f, 4.0f }, { 0.75f, 2.0f } }) },
+                      { "beatwhen", jumps ({ { 0.0f, 3.0f }, { 0.5f, 0.0f }, { 0.75f, 3.0f } }) },
+                      { "gatepattern", { { 0.0f, 3.0f } } } };
+          k.notes = { "Beat Glitch: Stutter, Reverse, Gate,", "then Tape Stop into the next part", "In time with the song, every time" };
           c.push_back (k); }
 
-        auto core = [&] (const char* title, const char* label, Setting s, juce::StringArray notes, int dry)
+        auto amount = [&] (const char* title, const char* label, float from, float to, juce::StringArray notes, int dry)
         {
             Clip k; k.section = "Core idea"; k.title = title; k.label = label; k.source = "beat: drums + keys + vocal chop";
-            k.audio = beatSrc; k.fx = s; k.dryBars = dry; k.wetBars = 3; k.notes = notes;
+            k.audio = beatSrc; k.fx = { E::loyly, "Start Here: Mix, Barely Working", { { "amount", from } } };
+            k.dryBars = dry; k.wetBars = 3; k.notes = notes;
+            k.moves = { { "amount", { { 0.0f, from }, { 0.1f, to } } } }; // the knob turns to its new place in half a second
             c.push_back (k);
         };
-        core ("Always-on character", "1  MIX-READY", { E::loyly, "Mix Bus: Subtle Fax" }, { "Preset: Subtle Fax", "Character Tape, Warmth 30%", "Grain 6%, Tone -10%", "Leave it on the bus" }, 1);
-        core ("The 12-bit crunch", "2  SIGNATURE", { E::bittikrassari, "Drums: Lo-Fi Drums" }, { "Preset: Lo-Fi Drums", "Model Sampler, Bits 12", "Rate 26040 Hz, Mix 70%" }, 0);
-        core ("Full destruction", "3  SOUND DESIGN", { E::bittikrassari, "FX: Drop Destroyer" }, { "Preset: Drop Destroyer", "Model Broken Digital", "Bits 5, Rate 3000 Hz, Glitch 65%" }, 0);
+        amount ("One knob: Amount", "1  SUBTLE", 25.0f, 25.0f, { "Amount 25%", "Preset: Mix, Barely Working", "One knob turns the whole preset", "Your settings stay as they are" }, 1);
+        amount ("As designed", "2  AMOUNT 100%", 25.0f, 100.0f, { "Amount 100%: the preset itself", "Worn 85%, Wobble 40%", "Tape, Warmth 60%" }, 0);
+        amount ("Extreme", "3  AMOUNT 150%", 100.0f, 150.0f, { "Amount 150%", "The same preset, past its limits", "Works on all 1,357 presets" }, 0);
 
         auto source = [&] (const char* title, const char* label, const char* srcName, std::function<const Stereo& ()> a, Setting s, juce::StringArray notes)
         {
             Clip k; k.section = "Sources"; k.title = title; k.label = label; k.source = srcName; k.audio = a; k.fx = s; k.wetBars = 3; k.notes = notes;
             c.push_back (k);
         };
-        source ("Punch plus grit", "DRUMS", "drum loop", src ("drums"),
-                { E::nakkimuki, {}, { { "source", 0.0f }, { "fat", 40.0f }, { "grease", 30.0f }, { "lard", 45.0f }, { "mid", 110.0f },
-                                      { "high", 120.0f }, { "sub", 90.0f } }, 100.0f },
-                { "Source: Drums", "Fat 40%, Grease 30%, Lard 45%", "Punch stays, grit arrives" });
-        source ("Telephone vocal, still clear", "VOCAL", "dry vocal phrase", src ("vocal"), { E::dissari, "Vocal: Phone Booth Vocal" },
-                { "Preset: Phone Booth Vocal", "Crunch, Drive 14 dB", "Cabinet: Radio Speaker", "Pre HP 350 Hz, Post LP 4200 Hz" });
-        source ("Haunted echoes", "PAD", "warm pad", src ("pad"), { E::diilei, "Ambient: Ghost Transmission" },
-                { "Preset: Ghost Transmission", "Mode BBD, 1/4D, Feedback 68%", "Ping-Pong, Duck 35%", "Tone 2400 Hz" });
-        source ("Glue at 18%", "FULL MIX", "full mix", src ("fullmix"),
-                { E::loyly, {}, { { "character", 2.0f }, { "warmth", 70.0f }, { "grain", 10.0f }, { "tone", 0.0f }, { "wobble", 0.0f }, { "body", 45.0f } }, 18.0f },
-                { "Character Console, Warmth 70%", "Mix 18%: glue, not an effect" });
-        source ("Dirty top, solid low", "BASS", "bass line", src ("bass"), { E::dissari, "Bass: Clean Sub, Dirty Top" },
-                { "Preset: Clean Sub, Dirty Top", "British Stack, Drive 20 dB", "Clean Low 140 Hz: the sub stays clean" });
+        source ("Fatter on every hit", "DRUMS", "drum loop", src ("drums"), { E::nakkimuki, "Drums: Fatter on Every Hit" },
+                { "Preset: Fatter on Every Hit", "Motion moves Fat with the drums", "The bead on the knob shows it" });
+        source ("Sung twice", "VOCAL", "dry vocal phrase", src ("vocal"), { E::chorus, "Start Here: Vocal, Sung Twice" },
+                { "Preset: Vocal, Sung Twice", "Style Double: a second take", "The original stays in the middle" });
+        source ("Rising without end", "PAD", "warm pad", src ("pad"), { E::flainsari, "Start Here: Synth, Rising Without End" },
+                { "Preset: Rising Without End", "Sweep: Endless Up", "It never reaches the top" });
+        source ("Bites when you dig in", "BASS", "bass line", src ("bass"), { E::dissari, "Bass: Bites When You Dig In" },
+                { "Preset: Bites When You Dig In", "Motion: Drive follows the playing", "Clean Low 130 Hz: the sub stays clean" });
+        source ("Answers your touch", "KEYS", "keys", src ("keys"), { E::feisseri, "Keys: Touch and Answer" },
+                { "Preset: Touch and Answer", "Follow 40%: play harder,", "and the sweep opens further" });
 
         auto ethereal = [&] (const char* title, const char* label, const char* srcName, Setting s, std::optional<Setting> second, juce::StringArray notes)
         {
@@ -249,29 +282,33 @@ public:
                   { "Preset: Four Times the Distance", "Hall, Size 100%, Decay 48 s (Long)", "Tone 15 kHz, Bloom 65%, Level 55%", "Then the music stops" });
         ethereal ("Echoes into heaven", "VOCAL  ECHO INTO REVERB", "dry vocal phrase", { E::riiverbi, "Vocal: Ethereal, Echoes Into Heaven", { { "level", 65.0f }, { "decay", 18.0f } } }, {},
                   { "Preset: Ethereal, Echoes Into Heaven", "Decay 18 s, Tone 18 kHz, Level 65%", "Shimmer 15%, Echo In 70% at 1/8 dotted", "Duck keeps the words clear" });
-        ethereal ("Single notes forever", "KEYS  DELAY + REVERB", "keys", { E::diilei, "Keys: Ethereal, Piano Ripples" },
-                  Setting { E::riiverbi, "Keys: Ethereal, Single Notes Forever", { { "level", 62.0f } } },
-                  { "Instance 1: Piano Ripples", "Rising echoes, Smear 70%", "Instance 2: Single Notes Forever", "Decay 20 s, Bloom 45%, Level 62%" });
+        ethereal ("A tide of light", "KEYS  DELAY + REVERB", "keys", { E::diilei, "Keys: Ethereal, Piano Ripples" },
+                  Setting { E::riiverbi, "Keys: Ethereal, Single Notes Forever",
+                            { { "level", 62.0f }, { "damping", 14000.0f }, { "shimmer", 35.0f }, { "motion", 1.0f }, { "motion_target", target ("riiverbi.shimmer") },
+                              { "motion_depth", 70.0f }, { "motion_note", 15.0f }, { "motion_shape", 0.0f } } },
+                  { "Instance 1: Piano Ripples", "Echoes in dotted pairs, Smear 70%", "Instance 2: Decay 20 s, Tone 14 kHz", "Motion moves Shimmer, up and down" });
 
         { Clip k; k.section = "Tricks"; k.title = "Riser into the drop"; k.label = "TRICK 1  RISER"; k.source = "full mix";
-          k.audio = src ("fullmix"); k.fx = { E::bittikrassari, "FX: Drop Destroyer", {}, 0.0f };
+          k.audio = src ("fullmix"); k.fx = { E::flainsari, "FX: Riser, Four Bars to the Drop" };
           k.dryBars = 0; k.wetBars = 4; k.dropBars = 1;
-          k.moves = { { "mix", { { 0.0f, 0.0f }, { 0.25f, 100.0f } } },
-                      { "bits", { { 0.0f, 16.0f }, { 0.4f, 14.0f }, { 0.7f, 9.0f }, { 0.9f, 5.0f }, { 1.0f, 3.0f } } },
-                      { "rate", { { 0.0f, 48000.0f }, { 0.4f, 30000.0f }, { 0.7f, 9000.0f }, { 0.9f, 3500.0f }, { 1.0f, 1500.0f } } },
-                      { "glitch", { { 0.0f, 0.0f }, { 0.75f, 0.0f }, { 1.0f, 80.0f } } } };
-          k.notes = { "Drop Destroyer, automated over 4 bars", "Mix 0 > 100%, Bits 16 > 3", "Rate 48 kHz > 1.5 kHz", "Bypass on the drop" };
+          k.moves = { { "start", { { 0.0f, 1.0f } } } };
+          k.notes = { "Preset: Riser, Four Bars to the Drop", "Automate one switch: Start", "It ends on the drop, in any tempo" };
           c.push_back (k); }
-        { Clip k; k.section = "Tricks"; k.title = "Parallel dirt"; k.label = "TRICK 2  PARALLEL"; k.source = "drum loop";
-          k.audio = src ("drums"); k.fx = { E::dissari, "Send: Parallel Dirt", {}, 25.0f };
-          k.wetBars = 3; k.deltaFrom = 4.0; k.deltaTo = 6.0;
-          k.notes = { "Preset: Parallel Dirt, Mix 25%", "Fuzz under the dry drums", "Delta: hear only the dirt" };
-          c.push_back (k); }
-        { Clip k; k.section = "Tricks"; k.title = "Stack two instances"; k.label = "TRICK 3  STACK"; k.source = "dry vocal phrase";
-          k.audio = src ("vocal"); k.fx = { E::dissari, "Vocal: Phone Booth Vocal" };
-          k.second = Setting { E::diilei, "Ambient: Ghost Transmission" };
+        { Clip k; k.section = "Tricks"; k.title = "Move any knob"; k.label = "TRICK 2  MOTION"; k.source = "beat: drums + keys + vocal chop";
+          k.audio = beatSrc;
+          k.fx = { E::suodatin, {}, { { "type", 0.0f }, { "cutoff", 1400.0f }, { "resonance", 45.0f }, { "drive", 20.0f }, { "motion", 1.0f },
+                                      { "motion_target", target ("suodatin.cutoff") }, { "motion_depth", 60.0f }, { "motion_note", 12.0f }, { "motion_shape", 0.0f } }, 100.0f };
           k.wetBars = 3;
-          k.notes = { "Instance 1: Phone Booth Vocal", "Instance 2: Ghost Transmission", "A radio in an empty hallway" };
+          k.moves = { { "motion_shape", jumps ({ { 0.0f, 0.0f }, { 1.0f / 3.0f, 5.0f }, { 2.0f / 3.0f, 3.0f } }) },
+                      { "motion_note", jumps ({ { 0.0f, 12.0f }, { 1.0f / 3.0f, 6.0f }, { 2.0f / 3.0f, 9.0f } }) } };
+          k.notes = { "Motion moves Cutoff", "Sine, then Steps, then Falling", "Synced to the song", "Your automation stays yours" };
+          c.push_back (k); }
+        { Clip k; k.section = "Tricks"; k.title = "Stop the tape, keep the tail"; k.label = "TRICK 3  STACK"; k.source = "beat: drums + keys + vocal chop";
+          k.audio = beatSrc; k.fx = { E::bittikrassari, "FX: Tape Stop Before the Drop", { { "beat", 0.0f } } };
+          k.second = Setting { E::riiverbi, "FX: Ethereal, Transition Into Nothing", { { "damping", 14000.0f }, { "level", 45.0f } }, 100.0f };
+          k.wetBars = 3; k.tailBars = 2; k.secondFrom = 3;
+          k.moves = { { "beat", jumps ({ { 0.0f, 0.0f }, { 2.0f / 3.0f, 2.0f } }) } };
+          k.notes = { "Instance 1: Tape Stop", "Instance 2: Transition Into Nothing", "Decay 20 s, Tone 14 kHz, Shimmer 30%", "The beat dies, the space stays" };
           c.push_back (k); }
 
         auto ab = [&] (const char* title, const char* srcName, std::function<const Stereo& ()> a, Setting s, juce::StringArray notes)
@@ -280,13 +317,10 @@ public:
             k.wetBars = 2; k.notes = notes;
             c.push_back (k);
         };
-        ab ("Medium", "drum loop", src ("drums"),
-            { E::flainsari, {}, { { "style", 0.0f }, { "sync", 1.0f }, { "note", 14.0f }, { "depth", 70.0f }, { "feedback", 55.0f }, { "manual", 2.5f } }, 50.0f },
-            { "Style Jet, synced to 1/1", "Depth 70%, Feedback 55%", "Mix 50%" });
-        ab ("Extreme", "full mix", src ("fullmix"),
-            { E::suodatin, {}, { { "type", 14.0f }, { "cutoff", 300.0f }, { "resonance", 80.0f }, { "drive", 60.0f }, { "lfodepth", 60.0f },
-                                 { "lfosync", 1.0f }, { "lfonote", 6.0f }, { "lfoshape", 5.0f } }, 100.0f },
-            { "Type Comb +, Cutoff 300 Hz", "Resonance 80%, Drive 60%", "LFO: Random Steps at 1/8" });
+        ab ("Medium", "keys", src ("keys"), { E::diilei, "Rhythmic: Echoes That Breathe" },
+            { "Preset: Echoes That Breathe", "Ping-pong at 1/8, Feedback 55%", "Motion moves Echo Level over two bars" });
+        ab ("Extreme", "dry vocal phrase", src ("vocal"), { E::suodatin, "FX: Robot on the Radio" },
+            { "Preset: Robot on the Radio", "Type Ring Mod at 440 Hz", "Mix 85%" });
         return c;
     }
 
@@ -323,10 +357,13 @@ public:
                 in.r[(size_t) (start + i)] *= g;
             }
 
+        Song song;
         std::vector<std::unique_ptr<AfaxProcessor>> chain;
         chain.push_back (makeProcessor (clip.fx));
         if (clip.second)
             chain.push_back (makeProcessor (*clip.second));
+        for (auto& p : chain)
+            p->setPlayHead (&song);
         auto& last = *chain.back();
         if (film)
             setPlain (last, ParamIDs::outGain, *outGainDb);
@@ -351,6 +388,7 @@ public:
         for (int f = 0; f < frames; ++f)
         {
             const int pos = f * frameSamples - barSamples; // position in the clip; < 0 = pre-roll
+            song.clipSample = pos;
             const bool wet = pos >= wetStart && pos < onEnd;
             const double wetT = (double) (pos - wetStart) / sr;
             for (auto& p : chain)
@@ -361,14 +399,9 @@ public:
             if (! clip.moves.empty() && pos >= 0)
             {
                 const float u = juce::jlimit (0.0f, 1.0f, (float) (pos - wetStart) / (float) (wetEnd - wetStart));
-                const auto key = effectKey (clip.fx.effect);
                 for (auto& m : clip.moves)
-                {
-                    auto* p = m.param == "mix" ? chain[0]->getState().getParameter (ParamIDs::mix)
-                                               : chain[0]->getState().getParameter (key + "." + m.param);
-                    if (p != nullptr)
+                    if (auto* p = findParam (*chain[0], clip.fx.effect, m.param))
                         p->setValueNotifyingHost (moveValue (m, *p, u));
-                }
             }
             for (int i = 0; i < frameSamples; ++i)
             {
@@ -409,7 +442,7 @@ public:
                 ++framesWritten;
                 continue;
             }
-            const int shown = clip.second && pos >= wetStart + barSamples ? 1 : 0;
+            const int shown = clip.second && pos >= wetStart + clip.secondFrom * barSamples ? 1 : 0;
             const auto shot = editors[shown]->createComponentSnapshot (editors[shown]->getLocalBounds(), true, editorScale);
             juce::Image frame (juce::Image::ARGB, videoW, videoH, true);
             juce::Graphics g (frame);
@@ -435,6 +468,17 @@ public:
             log.settings[0] = describe (*chain[0], clip.fx.effect);
             if (clip.second)
                 log.settings[1] = describe (*chain[1], clip.second->effect);
+            for (auto& m : clip.moves)
+                if (auto* p = findParam (*chain[0], clip.fx.effect, m.param))
+                {
+                    log.moves << "<br>**Automate " << m.param << ":** ";
+                    for (size_t k = 0; k < m.keys.size(); ++k)
+                    {
+                        if (k + 1 < m.keys.size() && m.keys[k + 1].first - m.keys[k].first < 0.001f)
+                            continue; // the end of a held value, just before a jump
+                        log.moves << (k ? ", " : "") << p->getText (p->convertTo0to1 (m.keys[k].second), 64) << " at " << juce::String (m.keys[k].first * clip.wetBars, 2) << " bars";
+                    }
+                }
             savePresetFiles (chain, clip);
             logs.push_back (log);
             ++clipIndex;
@@ -656,7 +700,7 @@ public:
         // YouTube wants the first chapter at 0:00 and none shorter than 10 s, so short sections
         // are folded into their neighbours here.
         juce::String txt;
-        txt << "0:00 Hook and the core idea\n" << clock (sectionStart (sections, "Sources"), false) << " Drums, vocal, pad, full mix, bass\n"
+        txt << "0:00 Hook and the core idea\n" << clock (sectionStart (sections, "Sources"), false) << " Drums, vocal, pad, bass, keys\n"
             << clock (sectionStart (sections, "Ethereal space"), false) << " Ethereal reverb and delay\n"
             << clock (sectionStart (sections, "Tricks"), false) << " Three tricks\n"
             << clock (sectionStart (sections, "Before and after"), false) << " Before and after, download\n";
@@ -683,12 +727,7 @@ public:
                 settings << "<br>**Then instance 2:** " << l.settings[1];
                 eff << " into " << effectFull (c.second->effect);
             }
-            for (auto& m : c.moves)
-            {
-                settings << "<br>**Automate " << m.param << ":** ";
-                for (size_t k = 0; k < m.keys.size(); ++k)
-                    settings << (k ? ", " : "") << juce::String (m.keys[k].second, 0) << " at " << juce::String (m.keys[k].first * c.wetBars, 2) << " bars";
-            }
+            settings << l.moves;
             if (c.deltaFrom >= 0)
                 settings << "<br>**Delta on** from " << juce::String (c.deltaFrom / bar, 2) << " to " << juce::String (c.deltaTo / bar, 2) << " bars into the wet part";
             juce::String bars = juce::String (c.dryBars) + " dry, " + juce::String (c.wetBars) + " wet" + (c.tailBars ? ", " + juce::String (c.tailBars) + " of tail" : juce::String()) + (c.dropBars ? ", " + juce::String (c.dropBars) + " bypassed" : juce::String());
@@ -707,7 +746,7 @@ private:
         int start = 0, wetStart = 0, end = 0;
         float outGain = 0.0f;
         double dryLufs = 0.0, wetLufs = 0.0;
-        juce::String settings[2];
+        juce::String settings[2], moves;
     };
 
     template <typename S>
@@ -731,6 +770,16 @@ private:
     {
         if (auto* param = p.getState().getParameter (id))
             param->setValueNotifyingHost (param->convertTo0to1 (plain));
+    }
+
+    /** A control by its name in the script: the effect's own, or one that every effect has. */
+    static juce::RangedAudioParameter* findParam (AfaxProcessor& p, EffectId id, const juce::String& name)
+    {
+        const bool shared = name == ParamIDs::mix || name == ParamIDs::amount || name.startsWith (ParamIDs::motion);
+        auto* param = p.getState().getParameter (shared ? name : effectKey (id) + "." + name);
+        if (param == nullptr)
+            std::fprintf (stderr, "unknown parameter %s of %s\n", name.toRawUTF8(), effectKey (id).toRawUTF8());
+        return param;
     }
 
     static void selectEffect (AfaxProcessor& p, EffectId id)
@@ -767,13 +816,9 @@ private:
             if (! found)
                 std::fprintf (stderr, "unknown preset %s\n", s.preset.toRawUTF8());
         }
-        const auto key = effectKey (s.effect);
         for (auto& [name, v] : s.values)
-        {
-            if (p->getState().getParameter (key + "." + name) == nullptr)
-                std::fprintf (stderr, "unknown parameter %s.%s\n", key.toRawUTF8(), name.toRawUTF8());
-            setPlain (*p, key + "." + name, v);
-        }
+            if (auto* param = findParam (*p, s.effect, name))
+                param->setValueNotifyingHost (param->convertTo0to1 (v));
         if (s.mix >= 0.0f)
             setPlain (*p, ParamIDs::mix, s.mix);
         p->serviceEffects();
@@ -796,8 +841,12 @@ private:
                         name = name.substring (namePrefix.length());
                     parts.add (name + " " + r->getCurrentValueAsText());
                 }
-        if (auto* m = p.getState().getParameter (ParamIDs::mix))
-            parts.add ("Mix " + m->getCurrentValueAsText());
+        auto add = [&] (const char* shared) { auto* r = p.getState().getParameter (shared); parts.add (r->getName (64) + " " + r->getCurrentValueAsText()); };
+        add (ParamIDs::mix);
+        add (ParamIDs::amount);
+        if (auto* motion = p.getState().getParameter (ParamIDs::motion); motion->getValue() > 0.5f)
+            for (const auto* shared : { ParamIDs::motionTarget, ParamIDs::motionSource, ParamIDs::motionDepth, ParamIDs::motionNote, ParamIDs::motionShape, ParamIDs::motionSpeed })
+                add (shared);
         juce::String s = parts.joinIntoString (", ");
         return s.isEmpty() ? "defaults" : s;
     }
