@@ -219,7 +219,7 @@ Brief: `docs/prompts/INSTALLER_1_0.md` (approved by Eetu, 2026-12-22). From here
 
 | Item | Status |
 | --- | --- |
-| Windows installer with its tests | in progress |
+| Windows installer with its tests | done, every check passes on GitHub |
 | Mac installer with its tests | in progress |
 | Manual first, signing when the secrets exist, all files on every release | in progress |
 | Icon, pictures, manual, release notes, `docs/RELEASING.md` | in progress |
