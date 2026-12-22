@@ -1,0 +1,3 @@
+#!/bin/bash
+source "$(dirname "$0")/put-away-old-copies.sh"
+put_away VST3 AfAX.vst3

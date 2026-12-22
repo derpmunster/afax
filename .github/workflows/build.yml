@@ -8,9 +8,14 @@ on:
   workflow_dispatch:
     inputs:
       release:
-        description: "Numbered release to publish from this commit, e.g. v0.3.0 (it must match the version in CMakeLists.txt). Leave empty to refresh the dev pre-release."
+        description: "Numbered release to publish from this commit, e.g. v1.0.0 (it must match the version in CMakeLists.txt). Leave empty to refresh the dev pre-release."
         required: false
         default: ""
+      platforms:
+        description: "What to build. Anything but 'all' is a test run and publishes nothing."
+        type: choice
+        options: [all, windows, macos]
+        default: all
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -20,42 +25,100 @@ env:
   BUILD_TYPE: Release
 
 jobs:
+  # First the manual, Quick Start and Preset Reference, built from docs/manual and the plugin's own
+  # parameters and presets, so the PDFs in every release match the code. The installers hold them,
+  # so without them there is nothing to build.
+  manual:
+    name: Manual
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.plan.outputs.version }}
+      matrix: ${{ steps.plan.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Plan the run
+        id: plan
+        env:
+          PLATFORMS: ${{ inputs.platforms || 'all' }}
+          RELEASE: ${{ inputs.release || (startsWith(github.ref, 'refs/tags/v') && github.ref_name) || '' }}
+          MATRIX: |
+            [
+              { "platform": "windows", "name": "Windows x64", "os": "windows-latest",
+                "cmake_args": "-A x64",
+                "pluginval_zip": "pluginval_Windows.zip", "pluginval_bin": "./pluginval.exe",
+                "artifact": "AfAX-Windows-x64" },
+              { "platform": "macos", "name": "macOS Universal", "os": "macos-latest",
+                "cmake_args": "-G Ninja -DCMAKE_OSX_ARCHITECTURES='arm64;x86_64'",
+                "pluginval_zip": "pluginval_macOS.zip", "pluginval_bin": "./pluginval.app/Contents/MacOS/pluginval",
+                "artifact": "AfAX-macOS-Universal" },
+              { "platform": "linux", "name": "Linux (tests only)", "os": "ubuntu-24.04",
+                "cmake_args": "-G Ninja",
+                "pluginval_zip": "pluginval_Linux.zip", "pluginval_bin": "xvfb-run -a ./pluginval",
+                "artifact": "" }
+            ]
+        run: |
+          version=$(sed -n 's/^project(AFAX VERSION \([0-9.]*\).*/\1/p' CMakeLists.txt)
+          if [[ -n "$RELEASE" ]]; then
+            if [[ ! "$RELEASE" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+              echo "::error::Release must look like v1.2.3, got '$RELEASE'"; exit 1
+            fi
+            if [[ "$RELEASE" != "v$version" ]]; then
+              echo "::error::Release $RELEASE does not match the version in CMakeLists.txt ($version)"; exit 1
+            fi
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "matrix=$(jq -c --arg p "$PLATFORMS" 'map(select($p == "all" or .platform == $p))' <<< "$MATRIX")" >> "$GITHUB_OUTPUT"
+
+      - name: Install Linux dependencies
+        run: tools/ci/install-linux.sh
+
+      - name: Cache dependencies
+        uses: actions/cache@v4
+        with:
+          path: build/_deps
+          key: deps-${{ runner.os }}-${{ hashFiles('CMakeLists.txt', 'tests/CMakeLists.txt') }}
+
+      - name: Build the PDFs
+        env:
+          VERSION: ${{ steps.plan.outputs.version }}
+        run: |
+          cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=$BUILD_TYPE -DAFAX_LTO=OFF
+          cmake --build build --target afax_manual_dump --parallel 4
+          ./build/afax_manual_dump > manual-data.json
+          python3 tools/manual/build_manual.py manual-data.json "$VERSION" docs/manual manual-out
+          pw="$RUNNER_TEMP/playwright"
+          mkdir -p "$pw"
+          (cd "$pw" && npm init -y > /dev/null && npm install --silent playwright@1 && npx playwright install --with-deps chromium)
+          NODE_PATH="$pw/node_modules" node tools/manual/pdf.js manual-out "$VERSION"
+          ls -l manual-out/AFAX_{Manual,QuickStart,Preset_Reference}.pdf
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AfAX-Manual
+          path: manual-out/*.pdf
+          if-no-files-found: error
+
   build:
     name: ${{ matrix.name }}
+    needs: manual
     runs-on: ${{ matrix.os }}
+    # The signing secrets live in this environment. Only builds of main get them, never pull requests.
+    environment: ${{ matrix.platform != 'linux' && github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')) && 'release' || '' }}
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - name: Windows x64
-            os: windows-latest
-            cmake_args: -A x64
-            pluginval_zip: pluginval_Windows.zip
-            pluginval_bin: ./pluginval.exe
-            artifact: AfAX-Windows-x64
-          - name: macOS Universal
-            os: macos-latest
-            cmake_args: -G Ninja -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64"
-            pluginval_zip: pluginval_macOS.zip
-            pluginval_bin: ./pluginval.app/Contents/MacOS/pluginval
-            artifact: AfAX-macOS-Universal
-          - name: Linux (tests only)
-            os: ubuntu-24.04
-            cmake_args: -G Ninja
-            pluginval_zip: pluginval_Linux.zip
-            pluginval_bin: xvfb-run -a ./pluginval
-            artifact: AfAX-Linux-x64
+        include: ${{ fromJSON(needs.manual.outputs.matrix) }}
+    env:
+      VERSION: ${{ needs.manual.outputs.version }}
+      OUT: build/AFAX_artefacts/Release
 
     steps:
       - uses: actions/checkout@v4
 
       - name: Install Linux dependencies
         if: runner.os == 'Linux'
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y ninja-build xvfb libasound2-dev libx11-dev libxrandr-dev \
-            libxinerama-dev libxcursor-dev libxcomposite-dev libxext-dev libfreetype-dev \
-            libfontconfig1-dev libgl1-mesa-dev gdb python3-markdown fonts-dejavu-core
+        run: tools/ci/install-linux.sh
 
       - name: Install Ninja (macOS)
         if: runner.os == 'macOS'
@@ -78,33 +141,6 @@ jobs:
       - name: Unit tests
         shell: bash
         run: ctest --test-dir build -C ${{ env.BUILD_TYPE }} --output-on-failure
-
-      # The manual, Quick Start and Preset Reference, built from docs/manual and the plugin's own
-      # parameters and presets, so the PDFs in every release match the code. The release job adds
-      # them to the Windows and Mac zips. A failure here only leaves the manual out of the zips.
-      - name: Manual (PDFs)
-        id: manual
-        if: runner.os == 'Linux'
-        continue-on-error: true
-        shell: bash
-        run: |
-          version=$(sed -n 's/^project(AFAX VERSION \([0-9.]*\).*/\1/p' CMakeLists.txt)
-          cmake --build build --target afax_manual_dump --parallel 4
-          ./build/afax_manual_dump > manual-data.json
-          python3 tools/manual/build_manual.py manual-data.json "$version" docs/manual manual-out
-          pw="$RUNNER_TEMP/playwright"
-          mkdir -p "$pw"
-          (cd "$pw" && npm init -y > /dev/null && npm install --silent playwright@1 && npx playwright install --with-deps chromium)
-          NODE_PATH="$pw/node_modules" node tools/manual/pdf.js manual-out "$version"
-          mkdir -p manual-pdf
-          cp manual-out/*.pdf manual-pdf/
-
-      - name: Upload manual
-        if: runner.os == 'Linux' && steps.manual.outcome == 'success'
-        uses: actions/upload-artifact@v4
-        with:
-          name: AfAX-Manual
-          path: manual-pdf
 
       - name: Download pluginval
         shell: bash
@@ -150,67 +186,108 @@ jobs:
           ${{ matrix.pluginval_bin }} --strictness-level 10 --validate-in-process --timeout-ms 300000 \
             ~/Library/Audio/Plug-Ins/Components/AfAX.component
 
-      - name: Package (unsigned)
+      - uses: actions/download-artifact@v4
+        if: runner.os != 'Linux'
+        with:
+          name: AfAX-Manual
+          path: manual
+
+      - name: Collect the files
         if: runner.os != 'Linux'
         shell: bash
         run: |
-          mkdir -p dist
-          cp -R "build/AFAX_artefacts/${{ env.BUILD_TYPE }}/VST3/AfAX.vst3" dist/
-          cp -R "build/AFAX_artefacts/${{ env.BUILD_TYPE }}/CLAP/AfAX.clap" dist/ || true
+          mkdir -p dist/Manual
+          cp -R "$OUT/VST3/AfAX.vst3" "$OUT/CLAP/AfAX.clap" LICENSE.txt THIRD_PARTY_NOTICES.md dist/
+          cp manual/*.pdf dist/Manual/
           if [ "$RUNNER_OS" = "macOS" ]; then
-            cp -R "build/AFAX_artefacts/${{ env.BUILD_TYPE }}/AU/AfAX.component" dist/
-            cp -R "build/AFAX_artefacts/${{ env.BUILD_TYPE }}/Standalone/AfAX.app" dist/
+            cp -R "$OUT/AU/AfAX.component" "$OUT/Standalone/AfAX.app" installer/mac/README.txt dist/
           else
-            cp "build/AFAX_artefacts/${{ env.BUILD_TYPE }}/Standalone/AfAX.exe" dist/
             mkdir -p "dist/FL Studio"
-            cp -R "build/AFAX_artefacts/${{ env.BUILD_TYPE }}/FL/AfAX" "dist/FL Studio/"
-          fi
-          cp LICENSE.txt THIRD_PARTY_NOTICES.md dist/
-          if [ "$RUNNER_OS" = "macOS" ]; then
-            cat > dist/README-UNSIGNED.txt <<'EOF'
-          ÄfÄX unsigned development build for macOS (Apple Silicon and Intel).
-          ÄfÄX is freeware: free to use for personal and commercial work (see LICENSE.txt).
-
-          Install:
-          - VST3: copy AfAX.vst3 to ~/Library/Audio/Plug-Ins/VST3
-          - AU (Logic, GarageBand): copy AfAX.component to ~/Library/Audio/Plug-Ins/Components
-          - CLAP: copy AfAX.clap to ~/Library/Audio/Plug-Ins/CLAP
-          - AfAX.app runs on its own.
-          - Manual/ has the user manual, a 1-page Quick Start and the Preset Reference (PDF).
-
-          These files are not signed or notarized yet, so macOS blocks them at first.
-          After copying, run this once in Terminal:
-            xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/VST3/AfAX.vst3 ~/Library/Audio/Plug-Ins/Components/AfAX.component ~/Library/Audio/Plug-Ins/CLAP/AfAX.clap
-          For the app: right-click AfAX.app, choose Open, then choose Open again.
-          EOF
-          else
-            cat > dist/README-UNSIGNED.txt <<'EOF'
-          ÄfÄX unsigned development build for Windows (64-bit).
-          ÄfÄX is freeware: free to use for personal and commercial work (see LICENSE.txt).
-
-          Install:
-          - FL Studio (native format): copy the folder "FL Studio\AfAX" into
-            C:\Program Files\Image-Line\FL Studio 2026\Plugins\Fruity\Effects
-            so that you end up with ...\Effects\AfAX\AfAX_x64.dll
-          - VST3: copy AfAX.vst3 to C:\Program Files\Common Files\VST3
-          - CLAP: copy AfAX.clap to C:\Program Files\Common Files\CLAP
-          - AfAX.exe runs on its own.
-          - Manual\ has the user manual, a 1-page Quick Start and the Preset Reference (PDF).
-
-          Windows may warn about an unknown publisher, because these files are not signed yet.
-          EOF
+            cp "$OUT/Standalone/AfAX.exe" installer/windows/README.txt dist/
+            cp -R "$OUT/FL/AfAX" "dist/FL Studio/"
           fi
 
-      - name: Upload artifact
+      # The last release that people copied into place by hand.
+      - name: Get an old version to install over
         if: runner.os != 'Linux'
-        uses: actions/upload-artifact@v4
-        with:
-          name: ${{ matrix.artifact }}-unsigned
-          path: dist
+        shell: bash
+        run: |
+          curl -sSfL -o old.zip "https://github.com/$GITHUB_REPOSITORY/releases/download/v0.7.0/${{ matrix.artifact }}.zip"
+          mkdir old
+          if [ "$RUNNER_OS" = "macOS" ]; then ditto -x -k old.zip old; else 7z x -y -oold old.zip > /dev/null; fi
 
-      # One zip per platform for the release page: zipped here so the Mac bundles keep
-      # their file permissions (upload-artifact alone drops them).
-      - name: Zip for release
+      # Windows. The files are signed when the release environment has WINDOWS_SIGN_COMMAND: a command
+      # line in which $f stands for the file, as in Inno Setup's SignTool.
+      - name: No C++ runtime needed
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $dumpbin = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -find '**\Hostx64\x64\dumpbin.exe' | Select-Object -First 1
+          $bad = $false
+          foreach ($f in 'dist\AfAX.vst3\Contents\x86_64-win\AfAX.vst3', 'dist\AfAX.clap', 'dist\AfAX.exe', 'dist\FL Studio\AfAX\AfAX_x64.dll') {
+            $needs = & $dumpbin /nologo /dependents $f | Select-String '^\s+(\S+\.dll)$' | ForEach-Object { $_.Matches[0].Groups[1].Value }
+            Write-Host "$f needs: $needs"
+            if (-not $needs -or $needs -match '^(msvcp|vcruntime|concrt|vcomp|ucrtbase|api-ms-win-crt)') { Write-Host "::error::$f needs a C++ runtime"; $bad = $true }
+          }
+          if ($bad) { exit 1 }
+
+      - name: Build the Windows installer
+        if: runner.os == 'Windows'
+        shell: pwsh
+        env:
+          SIGN: ${{ secrets.WINDOWS_SIGN_COMMAND }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $sign = @()
+          if ($env:SIGN) {
+            foreach ($f in 'dist\AfAX.vst3\Contents\x86_64-win\AfAX.vst3', 'dist\AfAX.clap', 'dist\AfAX.exe', 'dist\FL Studio\AfAX\AfAX_x64.dll') {
+              cmd /c $env:SIGN.Replace('$f', "`"$((Resolve-Path $f).Path)`"")
+              if ($LASTEXITCODE) { exit 1 }
+            }
+            $sign = @('/DSign', "/Safax=$env:SIGN")
+          }
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          $common = @("/DFiles=$PWD\dist", "/DManual=$PWD\manual", "/O$PWD") + $sign
+          & $iscc /Qp "/DAppVersion=$env:VERSION" @common installer\windows\AfAX.iss
+          if ($LASTEXITCODE) { exit 1 }
+          # The same with a lower number, for testing an update.
+          & $iscc /Qp /DAppVersion=0.0.1 /DOutputName=older @common installer\windows\AfAX.iss
+          if ($LASTEXITCODE) { exit 1 }
+
+      - name: Test the Windows installer
+        if: runner.os == 'Windows'
+        shell: pwsh
+        timeout-minutes: 20
+        run: >
+          installer\windows\test-installer.ps1 -Setup "$PWD\AfAX-Windows-x64-Setup.exe" -OldSetup "$PWD\older.exe"
+          -OldZip "$PWD\old" -Version $env:VERSION -Pluginval "$PWD\pluginval.exe"
+          -FlHost (Get-ChildItem build -Recurse -Filter afax_fl_host.exe | Select-Object -First 1).FullName
+
+      # Mac. Signed and notarized when the release environment has the Apple secrets.
+      - name: Import the Apple certificates
+        if: runner.os == 'macOS'
+        env:
+          CERTIFICATES: ${{ secrets.APPLE_CERTIFICATES_P12 }}
+          CERTIFICATES_PASSWORD: ${{ secrets.APPLE_CERTIFICATES_PASSWORD }}
+          NOTARY_KEY_TEXT: ${{ secrets.APPLE_NOTARY_KEY }}
+        run: installer/mac/import-certificates.sh
+
+      - name: Build the Mac installer
+        if: runner.os == 'macOS'
+        env:
+          NOTARY_KEY_ID: ${{ secrets.APPLE_NOTARY_KEY_ID }}
+          NOTARY_ISSUER: ${{ secrets.APPLE_NOTARY_ISSUER }}
+        run: |
+          installer/mac/sign.sh dist
+          installer/mac/build-pkg.sh dist manual "$VERSION" AfAX-macOS-Universal.pkg
+
+      - name: Test the Mac installer
+        if: runner.os == 'macOS'
+        timeout-minutes: 20
+        run: installer/mac/test-installer.sh AfAX-macOS-Universal.pkg old "$VERSION" "${{ matrix.pluginval_bin }}"
+
+      # Zipped here so the Mac bundles keep their file permissions (upload-artifact alone drops them).
+      - name: Zip for those who copy by hand
         if: runner.os != 'Linux'
         shell: bash
         run: |
@@ -219,27 +296,29 @@ jobs:
           else
             (cd dist && 7z a -tzip -r "../${{ matrix.artifact }}.zip" . > /dev/null)
           fi
-          ls -l "${{ matrix.artifact }}.zip"
 
-      - name: Upload release zip
+      - name: Upload the installer and the zip
         if: runner.os != 'Linux'
         uses: actions/upload-artifact@v4
         with:
-          name: ${{ matrix.artifact }}-zip
-          path: ${{ matrix.artifact }}.zip
+          name: ${{ matrix.artifact }}-release
+          path: |
+            ${{ matrix.artifact }}.zip
+            ${{ matrix.artifact }}-Setup.exe
+            ${{ matrix.artifact }}.pkg
           compression-level: 0
 
-  # Puts the Windows and Mac zips on a GitHub release: a "dev" pre-release that is replaced
-  # on every manual run or push to main, and a release of its own for each v* tag.
+  # Puts the installers and zips on a GitHub release: a "dev" pre-release that is replaced on every
+  # manual run or push to main, or a numbered release. Every release has all of them.
   release:
-    name: Release zips
-    needs: build
-    if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'push' && github.ref == 'refs/heads/main')
+    name: Release
+    needs: [manual, build]
+    if: (github.event_name == 'workflow_dispatch' && inputs.platforms == 'all') || startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'push' && github.ref == 'refs/heads/main')
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4 # only for the release notes, the reel and the version in CMakeLists.txt
+      - uses: actions/checkout@v4 # only for the release notes and the reel
         with:
           sparse-checkout: |
             docs/releases
@@ -247,74 +326,39 @@ jobs:
 
       - uses: actions/download-artifact@v4
         with:
-          pattern: AfAX-*-zip
+          pattern: AfAX-*-release
           merge-multiple: true
-          path: zips
+          path: files
 
-      - uses: actions/download-artifact@v4
-        id: manual
-        continue-on-error: true
-        with:
-          name: AfAX-Manual
-          path: manual
-
-      - name: Add the manual to the zips
-        shell: bash
+      - name: Everything there?
         run: |
-          if ls manual/*.pdf > /dev/null 2>&1; then
-            mkdir -p staging/Manual
-            cp manual/*.pdf staging/Manual/
-            for z in zips/*.zip; do (cd staging && zip -q -r "../$z" Manual); done
-            unzip -l "zips/$(ls zips | head -1)" | grep Manual/
-          else
-            echo "::warning::The manual PDFs were not built, so the zips go out without them."
-          fi
+          cd files
+          for f in AfAX-Windows-x64-Setup.exe AfAX-macOS-Universal.pkg AfAX-Windows-x64.zip AfAX-macOS-Universal.zip; do
+            if [[ ! -s "$f" ]]; then echo "::error::$f is missing"; exit 1; fi
+          done
+          sha256sum AfAX-* | tee SHA256SUMS.txt
 
       - name: Publish
-        shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-          RELEASE_INPUT: ${{ github.event.inputs.release }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ inputs.release || (startsWith(github.ref, 'refs/tags/v') && github.ref_name) || '' }}
+          VERSION: ${{ needs.manual.outputs.version }}
         run: |
-          ls -l zips
-          notes="ÄfÄX is freeware: free to use for personal and commercial work (see LICENSE.txt in each zip). Unsigned development build of ${GITHUB_REF_NAME} at ${GITHUB_SHA::7}. Windows and Mac come as separate zips; each has a README-UNSIGNED.txt with install steps."
+          if [[ -z "$TAG" ]]; then
+            notes="Test build of version $VERSION (${GITHUB_REF_NAME} at ${GITHUB_SHA::7}), for trying things before a release. ÄfÄX is freeware: free to use for personal and commercial work.
 
-          # A numbered release comes from a v* tag, or from "Run workflow" with a version typed in.
-          tag=""
-          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
-            tag="$GITHUB_REF_NAME"
-          elif [[ -n "$RELEASE_INPUT" ]]; then
-            tag="$RELEASE_INPUT"
+          Windows: AfAX-Windows-x64-Setup.exe. Mac: AfAX-macOS-Universal.pkg. The zips are for copying the files by hand."
+            gh release delete dev --yes --cleanup-tag || true
+            gh release create dev files/* --target "$GITHUB_SHA" --title "ÄfÄX dev build" --notes "$notes" --prerelease
+            exit 0
           fi
 
-          # Files in release-assets/ (the approved demo reel and its timings) go on every numbered release.
-          extra=()
-          if compgen -G "release-assets/*" > /dev/null; then extra=(release-assets/*); fi
-
-          if [[ -n "$tag" ]]; then
-            if [[ ! "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-              echo "::error::Release must look like v1.2.3, got '$tag'"; exit 1
-            fi
-            # Already published: only add the release-assets files, never replace its zips.
-            if gh release view "$tag" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
-              if (( ${#extra[@]} )); then
-                gh release upload "$tag" "${extra[@]}" --repo "$GITHUB_REPOSITORY" --clobber
-              fi
-              exit 0
-            fi
-            version=$(sed -n 's/^project(AFAX VERSION \([0-9.]*\).*/\1/p' CMakeLists.txt)
-            if [[ "v$version" != "$tag" ]]; then
-              echo "::error::Release $tag does not match the version in CMakeLists.txt ($version)"; exit 1
-            fi
-            # A numbered release is a full release marked Latest, with notes from docs/releases/<tag>.md when there is one.
-            notes_args=(--notes "$notes")
-            if [[ -f "docs/releases/$tag.md" ]]; then
-              notes_args=(--notes-file "docs/releases/$tag.md")
-            fi
-            gh release create "$tag" zips/*.zip "${extra[@]}" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
-              --title "ÄfÄX $tag" "${notes_args[@]}" --latest
-          else
-            gh release delete dev --repo "$GITHUB_REPOSITORY" --yes --cleanup-tag || true
-            gh release create dev zips/*.zip --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
-              --title "ÄfÄX dev build" --notes "$notes" --prerelease
+          # Already published: only add the release-assets files, never replace what people downloaded.
+          # Those are the approved demo reel and its timings, which go on every numbered release.
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            gh release upload "$TAG" release-assets/* --clobber
+            exit 0
           fi
+          gh release create "$TAG" files/* release-assets/* --target "$GITHUB_SHA" --title "ÄfÄX $TAG" \
+            --notes-file "docs/releases/$TAG.md" --latest

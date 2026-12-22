@@ -8,6 +8,10 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_OSX_DEPLOYMENT_TARGET "11.0" CACHE STRING "Minimum macOS version")
 set_property(GLOBAL PROPERTY USE_FOLDERS ON)
 
+# Windows: the C++ runtime goes inside every file, so nothing else has to be installed first.
+set(CMAKE_POLICY_DEFAULT_CMP0091 NEW) # for the libraries that ask for an old CMake
+set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+
 option(AFAX_BUILD_TESTS "Build unit tests" ON)
 option(AFAX_BUILD_CLAP "Build the CLAP format" ON)
 option(AFAX_LTO "Link-time optimisation (turn off for quick test builds)" ON)
@@ -26,6 +30,12 @@ if(APPLE)
     list(APPEND AFAX_FORMATS AU)
 endif()
 
+# The Mac's icons have air around them, the ones for Windows fill the square.
+set(AFAX_ICON "${CMAKE_CURRENT_SOURCE_DIR}/installer/art/icon-win.png")
+if(APPLE)
+    set(AFAX_ICON "${CMAKE_CURRENT_SOURCE_DIR}/installer/art/icon-mac.png")
+endif()
+
 juce_add_plugin(AFAX
     PRODUCT_NAME "AfAX"
     COMPANY_NAME "AfAX Audio"
@@ -39,6 +49,9 @@ juce_add_plugin(AFAX
     IS_MIDI_EFFECT FALSE
     EDITOR_WANTS_KEYBOARD_FOCUS FALSE
     COPY_PLUGIN_AFTER_BUILD FALSE
+    ICON_BIG "${AFAX_ICON}"
+    MICROPHONE_PERMISSION_ENABLED TRUE
+    MICROPHONE_PERMISSION_TEXT "ÄfÄX plays your microphone or instrument through its effects."
     VST3_CATEGORIES Fx
     AU_MAIN_TYPE kAudioUnitType_Effect)
 

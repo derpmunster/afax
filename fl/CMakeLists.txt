@@ -8,7 +8,8 @@ FetchContent_Declare(flsdk
 FetchContent_MakeAvailable(flsdk)
 set(FLSDK ${flsdk_SOURCE_DIR}/src/cxx)
 
-add_library(AFAX_FL SHARED AfaxFl.cpp ${FLSDK}/fp_plugclass.cpp)
+configure_file(version.rc.in version.rc @ONLY)
+add_library(AFAX_FL SHARED AfaxFl.cpp ${CMAKE_CURRENT_BINARY_DIR}/version.rc ${FLSDK}/fp_plugclass.cpp)
 # The SDK source expects the Windows types to be there already.
 set_source_files_properties(${FLSDK}/fp_plugclass.cpp PROPERTIES
     COMPILE_OPTIONS "/FIwindows.h;/FImmsystem.h;/FImmreg.h;/W0")
