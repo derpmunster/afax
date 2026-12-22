@@ -858,6 +858,7 @@ private:
         // Editor on the left.
         const int ex = 64, ey = 120;
         juce::DropShadow (juce::Colours::black.withAlpha (0.6f), 40, { 0, 14 }).drawForRectangle (g, { ex, ey, shot.getWidth(), shot.getHeight() });
+        g.setOpacity (1.0f); // the shadow leaves its own transparency behind
         g.drawImageAt (shot, ex, ey);
 
         // Right column: what this clip is.
@@ -933,6 +934,7 @@ private:
         const auto text = col (0xfff4f6fa);
         const int ex = (videoW - shot.getWidth()) / 2, ey = 100;
         juce::DropShadow (juce::Colours::black.withAlpha (0.6f), 40, { 0, 14 }).drawForRectangle (g, { ex, ey, shot.getWidth(), shot.getHeight() });
+        g.setOpacity (1.0f); // the shadow leaves its own transparency behind
         g.drawImageAt (shot, ex, ey);
         g.setColour (text);
         g.setFont (font (38.0f, true));
