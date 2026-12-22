@@ -390,3 +390,170 @@ TEST_CASE ("Iikuu: switching a band fades instead of clicking, and settles on th
     on->setValueNotifyingHost (1.0f);
     CHECK (rmsDb (r.run (in), 24000) - rmsDb (in, 24000) == Approx (9.0).margin (0.1));
 }
+
+//==============================================================================
+namespace
+{
+    /** Magnitude (dB) of an impulse response at `hz`. */
+    double responseAt (const juce::AudioBuffer<float>& ir, int ch, double hz, float impulse)
+    {
+        double re = 0.0, im = 0.0;
+        for (int i = 0; i < ir.getNumSamples(); ++i)
+        {
+            const double a = juce::MathConstants<double>::twoPi * hz * i / 48000.0;
+            re += ir.getSample (ch, i) * std::cos (a);
+            im -= ir.getSample (ch, i) * std::sin (a);
+        }
+        return 20.0 * std::log10 (std::sqrt (re * re + im * im) / impulse + 1.0e-9);
+    }
+
+    juce::AudioBuffer<float> impulse (int samples, float l, float r)
+    {
+        auto b = silence (samples);
+        b.setSample (0, 0, l);
+        b.setSample (1, 0, r);
+        return b;
+    }
+} // namespace
+
+TEST_CASE ("Focus: an effect that does nothing leaves the sound whole", "[v060][focus]")
+{
+    // Shhh! has no latency, Loyly has 1.5 ms: a misaligned rest would comb-filter the result.
+    for (auto id : { EffectId::diiassari, EffectId::loyly })
+    {
+        Rig r (id);
+        if (id == EffectId::loyly)
+            for (auto* n : { "warmth", "grain", "autogain", "body", "age" })
+                r.set (juce::String ("loyly.") + n, 0.0f);
+        auto ir = [&r] { r.run (silence (9600)); return r.run (impulse (1 << 14, 0.1f, 0.05f)); };
+        r.set (ParamIDs::focus, 1.0f);
+        r.set (ParamIDs::focusLow, 300.0f);
+        r.set (ParamIDs::focusHigh, 3000.0f);
+        for (int part = 0; part < 3; ++part)
+        {
+            r.set (ParamIDs::focusPart, (float) part);
+            const auto out = ir();
+            for (double hz : { 50.0, 200.0, 300.0, 420.0, 1000.0, 2500.0, 3000.0, 4000.0, 12000.0 })
+            {
+                INFO ("part " << part << ", " << hz << " Hz");
+                CHECK (responseAt (out, 0, hz, 0.1f) == Approx (0.0).margin (0.6));
+            }
+        }
+    }
+}
+
+TEST_CASE ("Focus: only the chosen part changes", "[v060][focus]")
+{
+    // Input drives only the effect's part, so -24 dB there shows exactly what Focus picked.
+    Rig r (EffectId::diiassari);
+    r.set (ParamIDs::inGain, -24.0f);
+    r.set (ParamIDs::focus, 1.0f);
+
+    SECTION ("a frequency range")
+    {
+        r.set (ParamIDs::focusLow, 250.0f);
+        r.set (ParamIDs::focusHigh, 4000.0f);
+        r.run (silence (9600));
+        const auto out = r.run (impulse (1 << 14, 0.1f, 0.1f));
+        CHECK (responseAt (out, 0, 60.0, 0.1f) == Approx (0.0).margin (0.3));
+        CHECK (responseAt (out, 0, 1000.0, 0.1f) < -18.0);
+        CHECK (responseAt (out, 0, 16000.0, 0.1f) == Approx (0.0).margin (0.3));
+    }
+    SECTION ("the middle or the sides")
+    {
+        for (int part : { 1, 2 })
+        {
+            r.set (ParamIDs::focusPart, (float) part);
+            r.run (silence (9600));
+            const auto m = r.run (impulse (1 << 14, 0.1f, 0.1f));
+            const auto s = r.run (impulse (1 << 14, 0.1f, -0.1f));
+            CHECK (responseAt (m, 0, 1000.0, 0.1f) == Approx (part == 1 ? -24.0 : 0.0).margin (0.3));
+            CHECK (responseAt (s, 1, 1000.0, 0.1f) == Approx (part == 2 ? -24.0 : 0.0).margin (0.3));
+        }
+    }
+    SECTION ("the hits or the sustain")
+    {
+        // A click every half second over a steady tone: the click is the hit.
+        auto in = sine (48000.0, 2.0, 220.0, 0.05f);
+        for (int hit = 0; hit < 4; ++hit)
+            for (int i = 0; i < 480; ++i)
+                for (int ch = 0; ch < 2; ++ch)
+                    in.addSample (ch, 12000 + hit * 24000 + i, 0.7f * std::exp (-(float) i / 120.0f) * std::sin ((float) i * 0.1f));
+        auto measure = [&in] (const juce::AudioBuffer<float>& o)
+        {
+            const float peak = o.getMagnitude (0, 36000 - 10, 500), tone = o.getMagnitude (0, 36000 - 2400, 2000);
+            juce::ignoreUnused (in);
+            return std::pair { juce::Decibels::gainToDecibels (peak), juce::Decibels::gainToDecibels (tone) };
+        };
+        const auto before = measure (in);
+        r.set (ParamIDs::focusWhen, 1.0f);
+        const auto onHits = measure (r.run (in));
+        CHECK (onHits.first < before.first - 6.0f);
+        CHECK (onHits.second == Approx (before.second).margin (0.5));
+        r.set (ParamIDs::focusWhen, 2.0f);
+        const auto onSustain = measure (r.run (in));
+        CHECK (onSustain.first > before.first - 4.0f);
+        CHECK (onSustain.second < before.second - 18.0f);
+    }
+    SECTION ("Listen plays exactly the effect's part")
+    {
+        r.set (ParamIDs::focusLow, 250.0f);
+        r.set (ParamIDs::focusHigh, 4000.0f);
+        r.set (ParamIDs::focusListen, 1.0f);
+        r.run (silence (9600));
+        const auto out = r.run (impulse (1 << 14, 0.1f, 0.1f));
+        CHECK (responseAt (out, 0, 1000.0, 0.1f) == Approx (0.0).margin (0.6));
+        CHECK (responseAt (out, 0, 60.0, 0.1f) < -40.0);
+        CHECK (responseAt (out, 0, 15000.0, 0.1f) < -40.0);
+    }
+}
+
+TEST_CASE ("Focus and Set Level leave Maisteri and Kuri-Kalle alone", "[v060][focus]")
+{
+    const auto in = noise (48000.0, 0.5, 0.2f, 8);
+    for (auto id : { EffectId::masteri, EffectId::limitteri })
+    {
+        Rig a (id), b (id);
+        b.set (ParamIDs::focus, 1.0f);
+        b.set (ParamIDs::focusLow, 1000.0f);
+        b.set (ParamIDs::trim, 12.0f);
+        const auto x = a.run (in), y = b.run (in);
+        float worst = 0.0f;
+        for (int i = 0; i < in.getNumSamples(); ++i)
+            worst = std::max (worst, std::abs (x.getSample (0, i) - y.getSample (0, i)));
+        CHECK (worst < 1.0e-6f);
+    }
+}
+
+TEST_CASE ("Set Level makes a compressor react the same to quiet and loud tracks", "[v060][setlevel]")
+{
+    float firstGr = 0.0f;
+    for (float level : { -12.0f, -18.0f, -24.0f, -36.0f })
+    {
+        INFO (level << " dBFS RMS");
+        Rig r (EffectId::presoori);
+        r.set ("presoori.automakeup", 0.0f);
+        r.set ("presoori.threshold", -24.0f);
+        const auto in = noise (48000.0, 6.0, juce::Decibels::decibelsToGain (level) * std::sqrt (3.0f), 21);
+        r.p.getSetLevel().start();
+        r.run (in);
+        r.p.serviceEffects();
+        CHECK_FALSE (r.p.getSetLevel().isRunning());
+        CHECK (r.get (ParamIDs::trim) == Approx (juce::jlimit (-24.0f, 24.0f, -18.0f - level)).margin (0.3));
+
+        const auto out = r.run (in);
+        const float gr = (float) (rmsDb (in, 48000) - rmsDb (out, 48000)); // the trim is taken back out
+        if (firstGr <= 0.0f)
+            firstGr = gr;
+        CHECK (gr > 1.0f);
+        CHECK (gr == Approx (firstGr).margin (1.0));
+        CHECK (r.p.getUndo().canUndo() == (level < -20.0f || level > -16.0f));
+    }
+
+    // Silence never finishes, and never changes anything.
+    Rig r (EffectId::presoori);
+    r.p.getSetLevel().start();
+    r.run (silence (48000 * 6));
+    CHECK (r.p.getSetLevel().isRunning());
+    CHECK (r.get (ParamIDs::trim) == Approx (0.0f).margin (0.01));
+}

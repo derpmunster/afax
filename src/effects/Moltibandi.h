@@ -46,6 +46,7 @@ public:
         setGroup ("Sidechain");
         addChoice (g, "scsource", "Sidechain", { "Internal", "External" }, 0, false);
         // v0.6.0 (appended).
+        setVersionHint (2);
         const char* bandGroups[numBands] { "Low band", "Mid band", "High band" };
         const char* bandIds[numBands] { "low", "mid", "high" };
         const char* labels[numBands] { "Low", "Mid", "High" };

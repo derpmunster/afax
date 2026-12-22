@@ -11,7 +11,7 @@ namespace afax
 
     Edits always go to the active line. Picking another line stores the active one and
     recalls the new one; an empty line starts as a copy of the current settings.
-    A line holds the effect choice, that effect's parameters, Input, Mix and Output.
+    A line holds the effect choice, that effect's parameters, Input, Mix, Output and Focus.
     Bypass, Delta and Level Match are monitoring switches and are left alone.
     Message thread only; saved with the session. */
 class Lines
