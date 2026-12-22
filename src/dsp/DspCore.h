@@ -371,79 +371,104 @@ private:
 };
 
 //==============================================================================
-/** First-order antiderivative anti-aliasing (ADAA) for a static waveshaper.
-    f is the shaper, F its antiderivative. Removes most aliasing at a fraction of
-    the cost of heavy oversampling. */
-template <typename Shaper>
-class Adaa
-{
-public:
-    float process (float x, int ch) noexcept
-    {
-        auto& s = st[(size_t) ch];
-        const float dx = x - s.x1;
-        const float Fx = Shaper::F (x);
-        const float y = std::abs (dx) > 1.0e-4f ? (Fx - s.F1) / dx : Shaper::f (0.5f * (x + s.x1));
-        s.x1 = x;
-        s.F1 = Fx;
-        return y;
-    }
-    void reset() noexcept
-    {
-        for (auto& s : st)
-            s = { 0.0f, Shaper::F (0.0f) };
-    }
-
-private:
-    struct State { float x1 = 0.0f, F1 = 0.0f; };
-    std::array<State, 2> st {};
-};
-
+/** Static curves for Adaa: the output y at x, and the area under the curve from 0 to x. */
 namespace shapers
 {
+    struct Point { float y = 0.0f, area = 0.0f; };
+
     struct Tanh
     {
-        static float f (float x) noexcept { return std::tanh (x); }
-        static float F (float x) noexcept
+        static Point at (float x) noexcept
         {
-            const float a = std::abs (x);
-            return a > 15.0f ? a - 0.6931472f : std::log (std::cosh (x)); // log(cosh) without overflow
+            // Both come from one exponential. log (cosh (x)) is only exact to a ten-millionth,
+            // which is a loud grain once Adaa divides it by the small steps of a quiet sound.
+            const float a = std::abs (x), e = std::expm1 (-2.0f * a);
+            return { std::copysign (-e / (2.0f + e), x), a + std::log1p (0.5f * e) };
         }
     };
     struct HardClip
     {
-        static float f (float x) noexcept { return juce::jlimit (-1.0f, 1.0f, x); }
-        static float F (float x) noexcept { return std::abs (x) <= 1.0f ? 0.5f * x * x : std::abs (x) - 0.5f; }
+        static Point at (float x) noexcept
+        {
+            const float a = std::abs (x);
+            return { juce::jlimit (-1.0f, 1.0f, x), a <= 1.0f ? 0.5f * x * x : a - 0.5f };
+        }
     };
     struct Atan // tape-like
     {
-        static float f (float x) noexcept { return 0.6366198f * std::atan (1.5707963f * x); }
-        static float F (float x) noexcept
+        static Point at (float x) noexcept
         {
-            const float a = 1.5707963f * x;
-            return 0.6366198f * (x * std::atan (a) - std::log1p (a * a) / (2.0f * 1.5707963f));
+            const float a = 1.5707963f * x, y = 0.6366198f * std::atan (a);
+            return { y, x * y - 0.2026424f * std::log1p (a * a) };
         }
     };
     struct SineFold
     {
-        static float f (float x) noexcept { return std::sin (x); }
-        static float F (float x) noexcept { return -std::cos (x); }
+        static Point at (float x) noexcept
+        {
+            const float s = std::sin (0.5f * x), c = std::cos (0.5f * x);
+            return { 2.0f * s * c, 2.0f * s * s };
+        }
     };
     struct Cubic // soft, gentle (x - x^3/3 inside |x|<1)
     {
-        static float f (float x) noexcept
+        static Point at (float x) noexcept
         {
-            x = juce::jlimit (-1.0f, 1.0f, x);
-            return 1.5f * (x - x * x * x / 3.0f);
-        }
-        static float F (float x) noexcept
-        {
-            if (std::abs (x) > 1.0f)
-                return 1.5f * (2.0f / 3.0f) * std::abs (x) - 1.5f * (2.0f / 3.0f) + 1.5f * (0.5f - 0.25f / 3.0f);
-            return 1.5f * (0.5f * x * x - x * x * x * x / 12.0f);
+            const float a = std::abs (x), x2 = x * x;
+            return a > 1.0f ? Point { std::copysign (1.0f, x), a - 0.375f }
+                            : Point { 1.5f * x * (1.0f - x2 / 3.0f), x2 * (0.75f - 0.125f * x2) };
         }
     };
 } // namespace shapers
+
+/** A static waveshaper that stays clean without oversampling.
+
+    Worked out sample by sample, a curve folds the overtones it makes above half the sample
+    rate back down as false tones. The cure is the mean of the curve between two samples
+    (first-order antiderivative anti-aliasing), but that also takes treble away: 2 dB at
+    10 kHz and 6 dB at 16 kHz at a 48 kHz sample rate. Most music never bends the curve fast
+    enough to need it. So the plain curve plays, treble intact, and the mean fades in only
+    while the curve bends a lot between two samples: loud, fast sounds. */
+template <typename Shaper>
+class Adaa
+{
+public:
+    /** Above the plugin's own sample rate, or in a layer beside the dry sound, the mean costs
+        next to no treble. There it can step in much sooner, so steady high notes stay clean too. */
+    void stepInEarly (bool early) noexcept
+    {
+        const float a = early ? 0.01f : 0.05f, b = early ? 0.03f : 0.1f;
+        from = a * a;
+        full = b * b;
+    }
+
+    float process (float x, int ch) noexcept
+    {
+        auto& s = st[(size_t) ch];
+        const auto now = Shaper::at (x);
+        const float step = x - s.x, ends = 0.5f * (now.y + s.at.y);
+        const float mean = std::abs (step) > 1.0e-4f ? (now.area - s.at.area) / step : ends;
+        const float bend = ends - mean;
+        s.bend += pace * (bend * bend - s.bend);
+        s.power += pace * (mean * mean - s.power);
+        s.x = x;
+        s.at = now;
+        const float need = (s.bend - from * s.power) / ((full - from) * s.power + 1.0e-12f);
+        return now.y + juce::jlimit (0.0f, 1.0f, need) * (mean - now.y);
+    }
+    void reset() noexcept { st = {}; }
+
+private:
+    static constexpr float pace = 1.0f / 1440.0f;   // 30 ms at 48 kHz
+    float from = 0.05f * 0.05f, full = 0.1f * 0.1f; // bend against level, as powers
+
+    struct State
+    {
+        float x = 0.0f, bend = 0.0f, power = 0.0f;
+        shapers::Point at;
+    };
+    std::array<State, 2> st {};
+};
 
 //==============================================================================
 /** Slowly matches output loudness to input loudness (by up to 18 dB), so "more" never

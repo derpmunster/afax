@@ -36,6 +36,7 @@ const Look& getLook (EffectId id)
         case EffectId::chorus:        return officeLook;
         case EffectId::loyly:         return saunaLook;
         case EffectId::suodatin:      return garageLook;
+        case EffectId::peikko:        return forestLook;
         case EffectId::count:         break;
     }
     return examLook;
@@ -58,6 +59,7 @@ juce::String mainControlOf (EffectId id)
         case EffectId::chorus:        return "chorus.depth";
         case EffectId::loyly:         return "loyly.warmth";
         case EffectId::suodatin:      return "suodatin.cutoff";
+        case EffectId::peikko:        return "peikko.pitch";
         case EffectId::iikuu:
         case EffectId::moltibandi:
         case EffectId::masteri:

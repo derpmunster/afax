@@ -370,6 +370,26 @@ void drawPictogram (juce::Graphics& g, juce::Rectangle<float> area, EffectId id,
             p.fill (drop);
             break;
         }
+        case EffectId::peikko: // a troll's head
+        {
+            p.poly ({ { 11.0f, 21.5f }, { 0.0f, 14.8f }, { 10.0f, 29.0f } });
+            p.poly ({ { 37.0f, 21.5f }, { 48.0f, 14.8f }, { 38.0f, 29.0f } });
+            juce::Path head;
+            head.startNewSubPath (8.3f, 23.8f);
+            for (auto [x, y] : { std::pair { 6.6f, 11.5f }, { 12.8f, 13.7f }, { 13.9f, 4.2f }, { 20.1f, 10.4f }, { 24.6f, 1.4f }, { 28.5f, 10.4f },
+                                 { 34.6f, 4.8f }, { 35.2f, 13.7f }, { 41.4f, 11.5f }, { 39.7f, 31.6f } })
+                head.lineTo (x, y);
+            head.quadraticTo (32.4f, 43.0f, 24.0f, 43.0f);
+            head.quadraticTo (15.6f, 43.0f, 8.3f, 31.6f);
+            head.closeSubPath();
+            p.fill (head);
+            p.colour (accent);
+            p.disc (17.4f, 24.0f, 3.2f);
+            p.disc (30.6f, 24.0f, 3.2f);
+            p.colour (ground);
+            p.rect (20.0f, 26.0f, 8.0f, 10.0f, 4.0f);
+            break;
+        }
         case EffectId::count:
             break;
     }

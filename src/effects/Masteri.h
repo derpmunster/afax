@@ -1,8 +1,8 @@
 #pragma once
 
 #include "EffectBase.h"
-#include "Limitteri.h"
 #include "MaisteriAnalysis.h"
+#include "MasterMetered.h"
 #include "dsp/Dynamics.h"
 #include <juce_audio_formats/juce_audio_formats.h>
 #include <mutex>
@@ -20,7 +20,7 @@ namespace afax
     Around it: loudness-matched Compare, a reference track, full loudness metering, a
     tonal-balance view against genre targets, and an Assistant that listens and proposes
     changes with plain-words reasons (it never applies them by itself). */
-class Masteri final : public EffectBase
+class Masteri final : public EffectBase, public MasterMetered
 {
 public:
     Masteri() : EffectBase (EffectId::masteri) {}
@@ -46,7 +46,7 @@ public:
         addFloat (g, "tone", "Tone", -100.0f, 100.0f, 0.0f, Unit::percent, true);
         addFloat (g, "glue", "Glue", 0.0f, 100.0f, 30.0f, Unit::percent, true);
         addFloat (g, "width", "Width", 0.0f, 200.0f, 100.0f, Unit::percent, true);
-        addChoice (g, "target", "Target", Limitteri::targetNames(), 1, true);
+        addChoice (g, "target", "Target", targetNames(), 1, true);
         setGroup ("Listen");
         addBool (g, "assistant", "Assistant", false, true);
         setGroup ("Tone");
@@ -130,7 +130,7 @@ public:
         for (auto& c : bandComp)
             c.prepare (sr);
         limiter.prepare (sr, 5.0f, nch);
-        loud.prepare (sr);
+        meter.prepare (sr);
         inLoud.prepare (sr);
         msBuffer.setSize (2, maxBlock);
         juce::dsp::ProcessSpec mono { sr, spec.maximumBlockSize, 1 };
@@ -197,14 +197,10 @@ public:
         split1.reset(); split2.reset(); splitAp.reset();
         warm.reset(); warmLp.reset(); warmHp.reset();
         monoAp.reset(); monoHp.reset(); sideLo.reset(); sideHi.reset();
-        limiter.reset(); loud.reset(); inLoud.reset();
-        for (auto& t : tpOut) t.reset();
+        limiter.reset(); meter.reset(); inLoud.reset();
         if (oversampler != nullptr) oversampler->reset();
         if (convolution != nullptr) convolution->reset();
         acc = {};
-        lraHist.fill (0);
-        lraCount = 0;
-        tpMax.store (-100.0f);
         lastLoudness = -1.0f;
         compareGainDb = 0.0f;
         monitorSource = 0;
@@ -220,8 +216,6 @@ public:
         if (n == 0)
             return;
 
-        if (meterReset.exchange (false))
-            resetMeters();
         if (analysisReset.exchange (false))
         {
             acc = {};
@@ -240,7 +234,6 @@ public:
         inputPeak.store (std::max (inputPeak.load(), inPeak));
         inLoud.process (b, n);
         accumulateInput (b, n, nch);
-        updateSilence (inPeak, n);
 
         const int latency = currentLatency();
         for (int ch = 0; ch < 2; ++ch)
@@ -276,7 +269,9 @@ public:
                 juce::FloatVectorOperations::clip (b.getWritePointer (ch), b.getReadPointer (ch), -1.0f, 1.0f, n);
         }
 
-        meterOutput (b, n, nch);
+        meter.process (b, n, inPeak);
+        for (int i = 0; i < n; ++i)
+            outRing.push (0.5f * (b.getReadPointer (0)[i] + b.getReadPointer (nch - 1)[i]));
         monitor (b, n, nch, latency);
         inDelayPos = (inDelayPos + n) % inDelay.getNumSamples();
     }
@@ -310,9 +305,10 @@ public:
             return "Assistant: " + juce::String ((int) suggestions.size()) + " suggestions";
         if (assistantNote.isNotEmpty())
             return assistantNote;
-        juce::String s = lufsText (shortTerm.load()) + " LUFS";
-        if (tpMax.load() > -99.0f)
-            s << ", true peak " << juce::String (tpMax.load(), 1) << " dB";
+        const auto m = getMeters();
+        juce::String s = lufsText (m.shortTerm) + " LUFS";
+        if (m.truePeak > -99.0f)
+            s << ", true peak " << juce::String (m.truePeak, 1) << " dB";
         return s;
     }
 
@@ -342,61 +338,6 @@ public:
         std::lock_guard<std::mutex> lock (tonalMutex);
         t = tonal;
         return true;
-    }
-
-    //==========================================================================
-    // Meters and monitoring for the Maisteri strip in the editor (message thread).
-    struct Meters
-    {
-        float momentary = -70, shortTerm = -70, integrated = -70, lra = 0, truePeak = -100, plr = 0, correlation = 0;
-        bool haveLra = false;
-    };
-    Meters getMeters() const
-    {
-        Meters m;
-        m.momentary = momentaryLufs.load();
-        m.shortTerm = shortTerm.load();
-        m.integrated = integrated.load();
-        m.lra = lra.load();
-        m.haveLra = lraValid.load();
-        m.truePeak = tpMax.load();
-        m.plr = m.integrated > -69.0f && m.truePeak > -99.0f ? m.truePeak - m.integrated : 0.0f;
-        m.correlation = correlation.load();
-        return m;
-    }
-    void requestMeterReset() { meterReset = true; }
-
-    /** "Spotify will turn this down 3.2 dB", or empty when there is nothing to say. */
-    juce::String playbackNote() const
-    {
-        const float lufs = integrated.load();
-        if (lufs < -60.0f)
-            return {};
-        const auto& t = Limitteri::targetInfo (pi (target));
-        if (t.lufs < -20.0f) // broadcast: say how far from the spec we are
-        {
-            const float diff = lufs - t.lufs;
-            return juce::String (std::abs (diff), 1) + " LU " + (diff >= 0 ? "above " : "below ") + t.name;
-        }
-        const auto& ref = juce::String (t.playback).isEmpty() ? Limitteri::targetInfo (1) : t;
-        const float down = lufs - ref.lufs;
-        if (down > 0.2f)
-            return juce::String (ref.playback) + " will turn this down " + juce::String (down, 1) + " dB";
-        if (down < -0.2f)
-            return juce::String (ref.playback) + " plays this " + juce::String (-down, 1) + " dB quieter than " + juce::String (ref.lufs, 0) + " LUFS";
-        return juce::String (ref.playback) + " plays this as it is";
-    }
-
-    /** Plain-words warning when a loud master's peaks will distort on lossy codecs. */
-    juce::String codecWarning() const
-    {
-        const float tp = tpMax.load(), lufs = integrated.load();
-        const auto& t = Limitteri::targetInfo (pi (target));
-        if (lufs > -11.0f && tp > -1.0f && juce::String (t.playback).isNotEmpty())
-            return "Loud master with peaks above -1 dBTP: streaming codecs may distort it. Try Ceiling -1 dB or lower.";
-        if (tp > t.maxTruePeak + 0.05f && lufs > -60.0f)
-            return "Peaks reach " + juce::String (tp, 1) + " dBTP; " + juce::String (t.name) + " asks for " + juce::String (t.maxTruePeak, 1) + " or lower.";
-        return {};
     }
 
     // Reference track -------------------------------------------------------
@@ -433,12 +374,12 @@ public:
         until the output sits on the target (up to two passes of about 8 s). */
     void startLoudnessTrim()
     {
-        if (Limitteri::targetLufs (pi (target)) >= 0.0f)
+        if (targetLufs (pi (target)) >= 0.0f)
             return;
         trimPasses = 0;
         trimTicks = 0;
         trimming = true;
-        meterReset = true;
+        meter.restart();
         assistantNote = "Checking loudness";
     }
     bool isTrimming() const { return trimming; }
@@ -702,6 +643,7 @@ private:
             return;
         const int band = pi (warmBand);
         const float drive = 1.0f + 2.0f * warmAmt;
+        warm.stepInEarly (high);
 
         auto run = [&] (float* const* data, int channels, int num, double rate)
         {
@@ -815,103 +757,6 @@ private:
     //==========================================================================
     // Metering and monitoring (audio thread).
 
-    void meterOutput (const juce::AudioBuffer<float>& b, int n, int nch) noexcept
-    {
-        loud.process (b, n);
-        momentaryLufs.store (loud.momentary);
-        shortTerm.store (loud.shortTerm);
-        integrated.store (loud.integrated);
-
-        float tp = 0.0f;
-        const float corrC = dsp::msToCoeff (300.0f, sr);
-        for (int i = 0; i < n; ++i)
-        {
-            const float l = b.getReadPointer (0)[i];
-            const float r = nch > 1 ? b.getReadPointer (1)[i] : l;
-            tp = std::max ({ tp, tpOut[0].process (l, 0), tpOut[1].process (r, 1) });
-            corrLR = l * r + corrC * (corrLR - l * r);
-            corrLL = l * l + corrC * (corrLL - l * l);
-            corrRR = r * r + corrC * (corrRR - r * r);
-            outRing.push (0.5f * (l + r));
-        }
-        if (tp > 1.0e-6f)
-            tpMax.store (std::max (tpMax.load(), dsp::gainToDb (tp)));
-        const float denom = std::sqrt (corrLL * corrRR);
-        correlation.store (denom > 1.0e-9f ? juce::jlimit (-1.0f, 1.0f, corrLR / denom) : 0.0f);
-
-        // Loudness range: short-term values every 100 ms, EBU Tech 3342 gating.
-        lraSamples += n;
-        const int step = (int) (sr * 0.1);
-        while (lraSamples >= step)
-        {
-            lraSamples -= step;
-            if (++lraSteps < 30 || loud.shortTerm <= -70.0f)
-                continue;
-            ++lraHist[(size_t) juce::jlimit (0, 799, (int) ((loud.shortTerm + 70.0f) * 10.0f))];
-            if (++lraCount % 10 == 0)
-                updateLra();
-        }
-    }
-
-    void updateLra() noexcept
-    {
-        const auto& power = dsp::LoudnessMeter::binPowers();
-        double sum = 0.0;
-        long count = 0;
-        for (int i = 0; i < 800; ++i)
-            if (lraHist[(size_t) i] > 0)
-            {
-                sum += lraHist[(size_t) i] * power[(size_t) i];
-                count += lraHist[(size_t) i];
-            }
-        if (count < 10)
-            return;
-        const double gate = -0.691 + 10.0 * std::log10 (sum / count) - 20.0;
-        const int start = juce::jlimit (0, 799, (int) ((gate + 70.0) * 10.0));
-        long gated = 0;
-        for (int i = start; i < 800; ++i)
-            gated += lraHist[(size_t) i];
-        if (gated < 10)
-            return;
-        auto percentile = [&] (double q)
-        {
-            long seen = 0;
-            const long want = (long) std::ceil (q * (double) gated);
-            for (int i = start; i < 800; ++i)
-            {
-                seen += lraHist[(size_t) i];
-                if (seen >= want)
-                    return (i + 0.5f) / 10.0f - 70.0f;
-            }
-            return 10.0f;
-        };
-        lra.store (std::max (0.0f, percentile (0.95) - percentile (0.10)));
-        lraValid.store (true);
-    }
-
-    void resetMeters() noexcept
-    {
-        loud.reset();
-        lraHist.fill (0);
-        lraCount = lraSteps = lraSamples = 0;
-        lra.store (0.0f);
-        lraValid.store (false);
-        tpMax.store (-100.0f);
-    }
-
-    /** New playback after two seconds of silence starts fresh meters. */
-    void updateSilence (float peak, int n) noexcept
-    {
-        if (peak < 1.0e-5f)
-            silentSamples += n;
-        else
-        {
-            if (silentSamples > (long) (sr * 2.0))
-                resetMeters();
-            silentSamples = 0;
-        }
-    }
-
     void accumulateInput (const juce::AudioBuffer<float>& b, int n, int nch) noexcept
     {
         lowSplit.setCutoff (sr, 150.0f);
@@ -935,6 +780,8 @@ private:
         snapSeconds.store ((float) acc.samples / (float) sr);
     }
 
+    int getTarget() const override { return pi (target); }
+
     int currentLatency() const noexcept
     {
         int l = limiter.getLatency();
@@ -953,12 +800,13 @@ private:
         const int want = (pb (reference) && ref != nullptr) ? 2 : (pb (compare) ? 1 : 0);
 
         // Compare gain follows the loudness difference slowly so it never pumps.
-        if (loud.shortTerm > -60.0f && inLoud.shortTerm > -60.0f)
+        const auto m = meter.get();
+        if (m.shortTerm > -60.0f && inLoud.shortTerm > -60.0f)
         {
-            const float wantDb = juce::jlimit (-24.0f, 24.0f, loud.shortTerm - inLoud.shortTerm);
+            const float wantDb = juce::jlimit (-24.0f, 24.0f, m.shortTerm - inLoud.shortTerm);
             compareGainDb += (wantDb - compareGainDb) * std::min (1.0f, (float) n / (float) (sr * 0.5));
         }
-        const float masterLufs = loud.integrated > -60.0f ? loud.integrated : loud.shortTerm;
+        const float masterLufs = m.integrated > -60.0f ? m.integrated : m.shortTerm;
         const float refGain = ref != nullptr && masterLufs > -60.0f ? dsp::dbToGain (juce::jlimit (-30.0f, 30.0f, masterLufs - ref->lufs)) : 1.0f;
         const float cmpGain = dsp::dbToGain (compareGainDb);
 
@@ -1119,7 +967,7 @@ private:
             ++suggestionRevision;
             assistantNote = {};
             analysisReset = true;
-            meterReset = true;
+            meter.restart();
         }
         if (! on && wasOn && listening)
         {
@@ -1162,16 +1010,17 @@ private:
     {
         if (inputPeak.exchange (0.0f) > 1.0e-3f)
             ++trimTicks;
-        if (trimTicks < 160 || integrated.load() < -60.0f)
+        const float integrated = getMeters().integrated;
+        if (trimTicks < 160 || integrated < -60.0f)
             return;
-        const float want = Limitteri::targetLufs (pi (target));
-        const float diff = want - integrated.load();
+        const float want = targetLufs (pi (target));
+        const float diff = want - integrated;
         if (std::abs (diff) > 0.2f && trimPasses < 2)
         {
             setParam (state, "loudness", juce::jlimit (0.0f, 24.0f, p (loudness) + diff));
             ++trimPasses;
             trimTicks = 0;
-            meterReset = true;
+            meter.restart();
             return;
         }
         trimming = false;
@@ -1333,7 +1182,7 @@ private:
         const float inL = snapLufs.load();
         if (t > 0 && inL > -60.0f)
         {
-            const auto& ti = Limitteri::targetInfo (t);
+            const auto& ti = targetInfo (t);
             const float loudSet = juce::jlimit (0.0f, 18.0f, ti.lufs - inL + 1.0f); // +1: glue/limiter losses
             add ("loudness", loudSet, "Loudness +" + juce::String (loudSet, 1) + " dB: the mix plays at " + juce::String (inL, 1)
                                       + " LUFS; " + ti.name + " wants " + juce::String (ti.lufs, 0) + ".");
@@ -1401,10 +1250,10 @@ private:
         else
             data->audio = std::move (raw);
 
-        dsp::LoudnessMeter meter;
-        meter.prepare (rate);
-        meter.process (data->audio, data->audio.getNumSamples());
-        data->lufs = meter.integrated;
+        dsp::LoudnessMeter whole;
+        whole.prepare (rate);
+        whole.process (data->audio, data->audio.getNumSamples());
+        data->lufs = whole.integrated;
 
         maisteri::BandAnalyser an;
         an.prepare (rate);
@@ -1530,15 +1379,8 @@ private:
     std::array<float, 2> ditherErr {};
 
     // Meters.
-    dsp::LoudnessMeter loud, inLoud;
-    std::array<dsp::TruePeakDetector, 2> tpOut;
-    float corrLR = 0, corrLL = 0, corrRR = 0;
-    std::array<int, 800> lraHist {};
-    int lraCount = 0, lraSteps = 0, lraSamples = 0;
-    long silentSamples = 0;
-    std::atomic<float> grNow { 0.0f }, momentaryLufs { -70.0f }, shortTerm { -70.0f }, integrated { -70.0f },
-        lra { 0.0f }, tpMax { -100.0f }, correlation { 0.0f };
-    std::atomic<bool> lraValid { false }, meterReset { false };
+    dsp::LoudnessMeter inLoud;
+    std::atomic<float> grNow { 0.0f };
 
     // Monitoring.
     juce::AudioBuffer<float> inDelay;

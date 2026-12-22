@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.25)
 
 # Single source of truth for the version.
-project(AFAX VERSION 0.7.0 LANGUAGES C CXX)
+project(AFAX VERSION 0.8.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -54,6 +54,8 @@ target_sources(AFAX PRIVATE
     src/Movement.cpp
     src/Presets.cpp
     src/StartHerePresets.cpp
+    src/FinishPresets.cpp
+    src/PeikkoPresets.cpp
     src/MovementPresets.cpp
     src/PresetTags.cpp
     src/PluginProcessor.cpp
@@ -67,6 +69,7 @@ target_sources(AFAX PRIVATE
     src/ui/faceplates/Cup.cpp
     src/ui/faceplates/Denim.cpp
     src/ui/faceplates/Exam.cpp
+    src/ui/faceplates/Forest.cpp
     src/ui/faceplates/Garage.cpp
     src/ui/faceplates/Ledger.cpp
     src/ui/faceplates/Office.cpp
@@ -86,7 +89,8 @@ target_sources(AFAX PRIVATE
     src/ui/ResponseCurve.cpp
     src/ui/GainHistoryView.cpp
     src/ui/CabinetStrip.cpp
-    src/ui/MaisteriStrip.cpp)
+    src/ui/MaisteriStrip.cpp
+    src/ui/LoudnessView.cpp)
 target_include_directories(AFAX PUBLIC src)
 
 # The editor's typeface (IBM Plex Sans Condensed, SIL Open Font License), built into the plugin.

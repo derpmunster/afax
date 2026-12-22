@@ -10,6 +10,7 @@
 #include "Masteri.h"
 #include "Moltibandi.h"
 #include "Nakkimuki.h"
+#include "Peikko.h"
 #include "Presoori.h"
 #include "Riiverbi.h"
 #include "Suodatin.h"
@@ -39,6 +40,7 @@ std::vector<std::unique_ptr<Effect>> createAllEffects()
     result.push_back (std::make_unique<Chorus>());
     result.push_back (std::make_unique<Loyly>());
     result.push_back (std::make_unique<Suodatin>());
+    result.push_back (std::make_unique<Peikko>());
 
     for (size_t i = 0; i < result.size(); ++i)
         jassert ((size_t) result[i]->getId() == i);

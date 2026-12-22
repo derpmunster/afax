@@ -108,7 +108,7 @@ Hats and claps have peaks 20 dB or more over their average. Bringing the average
 `afax_preset_check <folder of dry loops>` plays every preset on the sources its name is made for, at the level Set Level gives: loudness within 1.5 dB (LUFS), peaks at or below 0 dBFS for input peaking at -6 dBFS, no more than 3 dB lost in mono, a measurable change, and no near-copies. Exceptions need a reason in `tools/PresetExceptions.inc`. It is a tool, not a CI step, because the vocal loop needs a speech synthesiser to make. De-essers were not weakened to pass: they may be quieter.
 
 ## D36: One instrument, sixteen faceplates (Eetu, 2026-12-22)
-Eetu gave twelve effects new themes and asked for a professional look that avoids the habits of AI-made design. The brief is `docs/prompts/DESIGN.md`, the result is described in `docs/themes.md`. It replaces D8: no hockey is left in the plugin. Löyly and Suodatin keep their themes and were redrawn in the same system. The earlier look gave each effect glows, gradients, pills and a faded picture behind its controls; now the plate is flat, the controls never move between effects, and the theme sits in one object that shows a real value. "Line change" was a hockey word, so the four snapshots are called versions 1 to 4. They work as before, and saved projects keep them.
+Eetu gave twelve effects new themes and asked for a professional look that avoids the habits of AI-made design. The brief is `docs/prompts/DESIGN.md`, the result is described in `docs/themes.md`. It replaces D8: no hockey is left in the plugin. The licence's line about hockey clubs went in v0.8.0, with Eetu's OK. Löyly and Suodatin keep their themes and were redrawn in the same system. The earlier look gave each effect glows, gradients, pills and a faded picture behind its controls; now the plate is flat, the controls never move between effects, and the theme sits in one object that shows a real value. "Line change" was a hockey word, so the four snapshots are called versions 1 to 4. They work as before, and saved projects keep them.
 Automatic checks (`tests/LookTests.cpp`) cover contrast, cut-off text and overlapping controls, because those are the faults a person stops seeing after the tenth screen.
 
 ## D37: Amount works from one list per effect, not from a list in every preset (2026-12-22)
@@ -137,3 +137,39 @@ Some types are 10 to 20 dB quieter than others, and Auto Gain needed seconds to 
 
 ## D45: Shhh! cuts what its meter says, in old projects too (2026-12-22)
 Split-band mode took a high-pass filter's output out of the sound and added a quieter copy back. The two halves had different phases, so most of the cut was undone: at 10 dB of reduction an S around the set frequency came out as loud as before, or even 0.6 dB louder. It showed while the demo reel was being measured. Two high shelves in a row now do the cutting: at rest they pass the sound through untouched, from the set frequency up they reach at least 80 % of the reduction, and an octave below they do almost nothing. As with Nakkimuki's level in v0.5.0, a fault is fixed for every project, not only new ones. The presets keep their settings, which were chosen as real decibels: on a voice full of S sounds they now cut them by 3 to 12 dB, *Lisp Effect* by 23.
+
+## D46: Lost treble comes back, in old projects too (2026-12-22)
+The shared anti-aliased shaper averaged its curve between two samples all the time, which at 48 kHz took 2 dB at 10 kHz and 6 dB at 16 kHz from every effect that uses it, and left a grain 23 to 47 dB under quiet notes. It is a fault like the ones in D45 and v0.5.0, so it is fixed for every project. The plain curve plays now, and the averaging fades in only while a sound is loud and fast enough to need it. Kaikuu's Tape and BBD modes and Monistaja's vintage styles keep the darker sound, because there it is part of the character: they have it as a filter of their own.
+
+## D47: Nakkimuki's Sources are tuned on real recordings, for every project (2026-12-22)
+They were tuned on generated drums. On recordings of real basses, kicks and snares the lows came up and the treble didn't, so everything got 1 to 3 dB darker. A setting for the old tuning would have been a control that nobody understands, so old projects get the better one. Level offsets in the snare, hat and cymbal presets were 2 to 4 dB too large after D46 and are measured again.
+
+## D48: Kuri-Kalle's Clip is always in the path (2026-12-22)
+It needs 16 samples to tell a short peak from a long note. Adding them only when Clip is up would move the plugin's latency under a playing song, so they are there at 0 too, where the clipper lets the sound through bit for bit. Notes and lows that stay over the ceiling are left to the limiter, because clipping those is what makes a master sound broken.
+
+## D49: Loudness figures start afresh after a pause (2026-12-22)
+Kuri-Kalle shows the same figures as Maisteri. After two seconds of silence the next sound starts a new measurement, so playing the song from the top gives the song's own loudness without a click. A click on the figures still does it at once.
+
+## D50: Peikko takes a sound apart in three ways (Eetu chose the name and the troll, 2026-12-22)
+No single way to cut suits every sound. One grain for each wave of the note keeps a singer clear and lets size and pitch go separate ways, but needs one note at a time. Pieces that start on each hit keep drums whole and in time. Long pieces that overlap where they fit each other best carry chords. So Mode asks what the sound is, and names it: Voice, Drums, Texture. All three take 40 ms, the shortest that still holds two waves of a low bass note, and the latency is the same in each so that switching doesn't move the song.
+
+## D51: Peikko does nothing until you turn something (2026-12-22)
+Its default is a clean pass, like an EQ's. A default that already shifts the pitch would put the first project it is loaded into out of tune (D18). *Start Here* is there for the first impression.
+
+## D52: Peikko is as loud as what goes in, at every Mix (2026-12-22)
+Shifted sounds come out up to 9 dB louder or quieter, and louder always seems better, so the level match has no switch. Mix used to lose 3 dB half way, because two different notes don't add up like two copies of the same one. Peikko now measures how alike the two are and makes up the difference. The other effects blend as before.
+
+## D53: Peikko's Spread disappears in mono (2026-12-22)
+The second voice goes to one side as it is and to the other upside down. A plain double would comb on a phone speaker; this one leaves the original and nothing else. Lows stay in the middle.
+
+## D54: Peikko's Pitch moves in whole semitones, and its presets stay in key (2026-12-22)
+A knob that stops between two notes makes a song sound broken, and Fine is there for those who want it. Presets that join a song move by octaves, fifths and fourths only, because every note moves by the same distance and a third would be wrong on half of them. Notes are named with C4 as middle C, like most hosts; the tooltip says that FL Studio calls it C5. Amount leaves the pitch and the note alone.
+
+## D55: Freeze waits for something worth holding (2026-12-22)
+Switched on in silence, it holds the first sound that comes. If that sound is still opening up, like a pad, it waits until it stops getting louder, at most a second and a half. Otherwise a preset with Freeze on held the first quiet moment of a pad for ever. In Drums the last hit rolls on in time, because a frozen moment of a drum is only a buzz.
+
+## D56: What Freeze holds stays as loud as it was (2026-12-22)
+Formant and Pitch change how loud a held moment is, by up to 14 dB, so a frozen voice faded away while you turned it into a giant. Peikko now matches the loudness of the held sound to the moment it was frozen, slowly enough that nothing pumps. In Drums it keeps the gain it had, because there the last hits are supposed to rise and fall.
+
+## D57: Factory presets are checked on real recordings too (2026-12-22)
+Until now every preset was set and checked on generated loops. On real voices, basses, drums, guitars and whole songs, 82 older ones were too loud or too quiet, so they are set again under the same names (Eetu allowed that when he approved the long-run prompt). Projects keep the sound they were saved with, because a preset only acts when it is loaded. The recordings come from free sample libraries and stay out of the repository.

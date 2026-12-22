@@ -152,7 +152,7 @@ private:
     juce::AudioParameterBool* focusListenParam = nullptr;
 
     juce::SmoothedValue<float, juce::ValueSmoothingTypes::Multiplicative> inGain, outGain;
-    juce::SmoothedValue<float> mix, wetAmount, deltaAmount;
+    juce::SmoothedValue<float> mix, wetAmount, deltaAmount, blendGain;
 
     juce::AudioBuffer<float> dryBuffer, fadeBuffer;
     dsp::DelayLine dryDelay; // keeps the dry path aligned with effects that have latency

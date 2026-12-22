@@ -250,6 +250,24 @@ struct Plug
     }
     int get (int i) const { return p->ProcessParam (i, 0, REC_GetValue); }
     void set (int i, double v) const { p->ProcessParam (i, (int) std::lround (v * 65536.0), REC_UpdateValue); }
+    /** Everything a menu can say, in order, and where on the parameter's way (0 to 1) it sits. */
+    std::vector<std::pair<std::string, double>> choices (int i) const
+    {
+        std::vector<std::pair<std::string, double>> found;
+        double from = 0.0;
+        for (int k = 0; k <= 4096; ++k)
+        {
+            const double at = k / 4096.0;
+            const auto text = name (FPN_ParamValue, i, (int) std::lround (at * 65536.0));
+            if (found.empty() || found.back().first != text)
+            {
+                found.emplace_back (text, at);
+                from = at;
+            }
+            found.back().second = 0.5 * (from + at);
+        }
+        return found;
+    }
     std::vector<int> all() const
     {
         std::vector<int> v;
@@ -452,9 +470,10 @@ int main (int argc, char** argv)
     }
 
     bool sound = true;
-    for (int e = 0; e < 14; ++e)
+    const auto effects = a.choices (effect);
+    for (const auto& e : effects)
     {
-        a.set (effect, e / 13.0);
+        a.set (effect, e.second);
         // The plugin prepares the new effect on the message thread, so keep it running.
         for (int i = 0; i < 10; ++i)
         {
@@ -463,11 +482,15 @@ int main (int argc, char** argv)
             sound &= finite (x) && (i < 9 || rms (x, 0) > 0.001);
         }
     }
-    check (sound, "all 16 effects play while FL switches between them");
+    std::printf ("      %d effects, the last one is '%s'\n", (int) effects.size(), effects.back().first.c_str());
+    check (sound && effects.size() == 17, "all 17 effects play while FL switches between them");
 
     {
         // PaineKompura with lookahead reports latency; external sidechain ducks.
-        a.set (effect, 3 / 13.0);
+        const auto compressor = std::find_if (effects.begin(), effects.end(), [] (const auto& e) { return e.first.rfind ("PaineKompura", 0) == 0; });
+        check (compressor != effects.end(), "PaineKompura is in FL's list of effects");
+        if (compressor != effects.end())
+            a.set (effect, compressor->second);
         a.set (a.find ("PaineKompura Lookahead"), 1.0);
         check (pumpUntil ([&] { render (a, 4); return host.latency == 480; }), "10 ms of lookahead is reported to FL as 480 samples");
         a.set (a.find ("PaineKompura Lookahead"), 0.0);

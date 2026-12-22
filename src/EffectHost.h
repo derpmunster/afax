@@ -6,7 +6,7 @@
 namespace afax
 {
 
-/** Owns the 16 effects and makes sure only the selected one holds memory.
+/** Owns every effect and makes sure only the selected one holds memory.
 
     Threads:
     - prepareToPlay()/releaseAll(): audio stopped. Usually the message thread, but an

@@ -12,15 +12,6 @@
 using namespace afax;
 using namespace afax::test;
 
-namespace
-{
-    juce::String key (EffectId id)
-    {
-        const auto k = getEffectInfo (id).key;
-        return juce::String (k.data(), k.size());
-    }
-} // namespace
-
 TEST_CASE ("Nakkimuki and MultiKompro keep the level with Auto Gain, on every preset", "[dsp][v050]")
 {
     const auto sig = test::makeMasterTestSignal (48000.0, 5.0);

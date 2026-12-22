@@ -1,6 +1,8 @@
 // Measures every effect and every factory preset. Not part of a normal build:
 //   cmake --build build --target afax_audit
-//   afax_audit [--loop mix.wav] fx                              CPU, level, latency, aliasing, zipper noise, mono, tail
+//   afax_audit [--loop mix.wav] fx [key or name=value ...]      CPU, level, latency, aliasing, zipper noise, mono, tail; of some
+//                                                               effects only, or with other settings than the defaults
+//   afax_audit [--loop mix.wav] rates                           how much an effect's sound differs at 44.1 and 96 kHz from 48 kHz
 //   afax_audit [--loop mix.wav] presets                         level and peak of every preset, exact duplicates
 //   afax_audit [--loop mix.wav] render <out.f32>                one second of every default and preset as raw floats, to
 //                                                               compare two versions of the plugin sample by sample
@@ -13,6 +15,7 @@
 #include <cmath>
 #include <iostream>
 #include <map>
+#include <optional>
 #include <set>
 using namespace afax;
 
@@ -109,14 +112,33 @@ int main (int argc, char** argv)
 
     if (mode == "all" || mode == "fx")
     {
+        juce::StringArray wanted;
+        std::vector<std::pair<juce::String, float>> settings;
+        for (int k = 2; k < argc; ++k)
+        {
+            const juce::String a (argv[k]);
+            wanted.add (a.upToFirstOccurrenceOf (a.containsChar ('.') ? "." : "=", false, false));
+            if (a.containsChar ('='))
+                settings.emplace_back (a.upToFirstOccurrenceOf ("=", false, false), a.fromFirstOccurrenceOf ("=", false, false).getFloatValue());
+        }
+        auto choose = [&settings] (Rig& r, EffectId id)
+        {
+            r.select (id);
+            setP (r.p, ParamIDs::gainMatch, 0);
+            for (const auto& [name, value] : settings)
+                setP (r.p, name, value);
+            if (! settings.empty())
+                r.p.prepareToPlay (r.sr, r.block);
+        };
         std::cout << "effect\tcpu%@64\tcpuMax%blk\tdefaultGainDb\trepLat\tmeasLat\talias7k@44\talias7k@96\tzipperDb\tmonoSideDb\ttailRep\ttail-90\tsilentCpu%\n";
         for (int e = 0; e < numEffects; ++e)
         {
             const auto id = (EffectId) e;
+            if (! wanted.isEmpty() && ! wanted.contains (key (id)))
+                continue;
             // CPU at 48k/64
             Rig r (48000, 64);
-            r.select (id);
-            setP (r.p, ParamIDs::gainMatch, 0);
+            choose (r, id);
             juce::Random rng (1);
             juce::AudioBuffer<float> nz (2, 48000 * 4);
             // pink-ish: filtered white
@@ -149,7 +171,7 @@ int main (int argc, char** argv)
             r.run (nullptr, 48000 * 5);
             const double silentCpu = 100.0 * std::chrono::duration<double> (std::chrono::steady_clock::now() - t1).count() / 5.0;
             // tail: feed noise burst then silence; time until < -90 dBFS
-            Rig rt (48000, 256); rt.select (id); setP (rt.p, ParamIDs::gainMatch, 0);
+            Rig rt (48000, 256); choose (rt, id);
             rt.run (&src, 48000);
             juce::AudioBuffer<float> tail (2, 48000 * 30);
             rt.run (nullptr, tail.getNumSamples(), &tail);
@@ -158,7 +180,7 @@ int main (int argc, char** argv)
             const double tailSec = last / 48000.0;
             const double tailRep = rt.p.getTailLengthSeconds();
             // latency: correlation of out vs in (white noise, short), lags 0..4096
-            Rig rl (48000, 256); rl.select (id); setP (rl.p, ParamIDs::gainMatch, 0);
+            Rig rl (48000, 256); choose (rl, id);
             juce::AudioBuffer<float> wn (2, 48000), wo (2, 48000);
             juce::Random r2 (7);
             for (int i = 0; i < 48000; ++i) { const float v = 0.1f * (r2.nextFloat() * 2 - 1); wn.setSample (0, i, v); wn.setSample (1, i, v); }
@@ -175,7 +197,7 @@ int main (int argc, char** argv)
             const double rates[2] { 44100, 96000 };
             for (int k = 0; k < 2; ++k)
             {
-                Rig ra (rates[k], 256); ra.select (id); setP (ra.p, ParamIDs::gainMatch, 0);
+                Rig ra (rates[k], 256); choose (ra, id);
                 const int len = (int) rates[k] * 2;
                 juce::AudioBuffer<float> si (2, len), so (2, len);
                 for (int i = 0; i < len; ++i) { const float v = 0.5f * std::sin (2 * juce::MathConstants<double>::pi * 7000.0 * i / rates[k]); si.setSample (0, i, v); si.setSample (1, i, v); }
@@ -189,7 +211,7 @@ int main (int argc, char** argv)
                 for (auto& s : r.p.getEffectHost().get (e).getUiParams())
                     if (s.simple) { if (auto* fp = dynamic_cast<juce::AudioParameterFloat*> (r.p.getState().getParameter (s.id))) { pid = s.id; juce::ignoreUnused (fp); break; } }
                 auto hfEnergy = [&] (bool sweep) {
-                    Rig rz (48000, 64); rz.select (id); setP (rz.p, ParamIDs::gainMatch, 0);
+                    Rig rz (48000, 64); choose (rz, id);
                     const int len = 48000;
                     juce::AudioBuffer<float> si (2, len), so (2, len);
                     for (int i = 0; i < len; ++i) { const float v = 0.3f * std::sin (2 * juce::MathConstants<double>::pi * 1000.0 * i / 48000.0); si.setSample (0, i, v); si.setSample (1, i, v); }
@@ -206,7 +228,7 @@ int main (int argc, char** argv)
             // mono in -> side out
             double side = -200;
             {
-                Rig rm (48000, 256); rm.select (id); setP (rm.p, ParamIDs::gainMatch, 0);
+                Rig rm (48000, 256); choose (rm, id);
                 juce::AudioBuffer<float> mi (2, 48000 * 3), mo (2, 48000 * 3);
                 for (int i = 0; i < mi.getNumSamples(); ++i) { const float v = src.getSample (0, i % src.getNumSamples()) * 0.5f + src.getSample (1, i % src.getNumSamples()) * 0.5f; mi.setSample (0, i, v); mi.setSample (1, i, v); }
                 rm.run (&mi, mi.getNumSamples(), &mo);
@@ -218,6 +240,84 @@ int main (int argc, char** argv)
         }
     }
 
+
+    // The loop at each sample rate, the same way each time, through every effect as it loads and with its first
+    // Start Here preset: how far any third of an octave from 40 Hz to 16 kHz ends up from where it is at 48 kHz.
+    // What is 40 dB below the loudest one doesn't count.
+    if (mode == "rates")
+    {
+        auto bandsAt = [&] (EffectId id, bool preset, double sr)
+        {
+            Rig r (sr, 256);
+            r.select (id);
+            if (preset)
+                r.p.getPresets().load (r.p.getPresets().getEntries (id)[1]);
+            setP (r.p, ParamIDs::gainMatch, 0);
+            r.p.prepareToPlay (sr, r.block);
+            // There and back again through the same resampler, so that every rate is measured over the same moments.
+            const int seconds = 6, size = 1 << 15;
+            auto resample = [] (const juce::AudioBuffer<float>& from, double fromRate, double toRate, int length)
+            {
+                juce::AudioBuffer<float> longer (2, from.getNumSamples() + 8192), to (2, length);
+                longer.clear();
+                for (int ch = 0; ch < 2; ++ch)
+                {
+                    longer.copyFrom (ch, 0, from, ch, 0, from.getNumSamples());
+                    juce::WindowedSincInterpolator().process (fromRate / toRate, longer.getReadPointer (ch), to.getWritePointer (ch), length);
+                }
+                return to;
+            };
+            juce::AudioBuffer<float> loops (2, 48000 * seconds);
+            for (int ch = 0; ch < 2; ++ch)
+                for (int i = 0; i < loops.getNumSamples(); ++i)
+                    loops.setSample (ch, i, mixLoop.getSample (ch, i % mixLoop.getNumSamples()));
+            const auto in = resample (loops, 48000.0, sr, (int) (seconds * sr));
+            juce::AudioBuffer<float> made (2, in.getNumSamples());
+            r.run (&in, in.getNumSamples(), &made);
+            const auto out = resample (made, sr, 48000.0, loops.getNumSamples());
+            std::vector<double> bands (27, 0.0); // 40 Hz to 16 kHz
+            juce::dsp::FFT fft (15);
+            std::vector<float> d ((size_t) size * 2);
+            for (int start = 48000; start + size <= out.getNumSamples(); start += size / 2)
+                for (int ch = 0; ch < 2; ++ch)
+                {
+                    std::fill (d.begin(), d.end(), 0.0f);
+                    for (int i = 0; i < size; ++i)
+                        d[(size_t) i] = out.getSample (ch, start + i) * (0.5f - 0.5f * std::cos (juce::MathConstants<float>::twoPi * (float) i / (float) size));
+                    fft.performFrequencyOnlyForwardTransform (d.data());
+                    for (int k = 1; k < size / 2; ++k)
+                        if (const int band = juce::roundToInt (3.0 * std::log2 (k * 48000.0 / size / 40.0)); band >= 0 && band < (int) bands.size())
+                            bands[(size_t) band] += (double) d[(size_t) k] * d[(size_t) k];
+                }
+            for (auto& v : bands)
+                v = 10.0 * std::log10 (v + 1.0e-20);
+            return bands;
+        };
+        std::cout << "effect\tdefault 44.1\tover 10k\tdefault 96\tover 10k\tfirst preset 44.1\tover 10k\tfirst preset 96\tover 10k\t(most dB off in a third of an octave, and where)\n";
+        for (int e = 0; e < numEffects; ++e)
+        {
+            const auto id = (EffectId) e;
+            std::cout << key (id);
+            for (bool preset : { false, true })
+            {
+                const auto same = bandsAt (id, preset, 48000.0);
+                for (double sr : { 44100.0, 96000.0 })
+                {
+                    const auto here = bandsAt (id, preset, sr);
+                    const double loudest = *std::max_element (same.begin(), same.end());
+                    for (auto [from, to] : { std::pair<size_t, size_t> { 0, 25 }, { 25, 27 } }) // up to 10 kHz, and above
+                    {
+                        std::optional<size_t> worst;
+                        for (size_t k = from; k < to; ++k)
+                            if (same[k] > loudest - 40.0 && (! worst || std::abs (here[k] - same[k]) > std::abs (here[*worst] - same[*worst])))
+                                worst = k;
+                        std::cout << "\t" << (worst ? juce::String (here[*worst] - same[*worst], 1) + " @ " + juce::String (juce::roundToInt (40.0 * std::exp2 ((double) *worst / 3.0))) : juce::String ("-"));
+                    }
+                }
+            }
+            std::cout << std::endl;
+        }
+    }
 
     if (mode == "probe")
     {

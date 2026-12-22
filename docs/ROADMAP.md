@@ -152,11 +152,60 @@ Measured at 48 kHz (nobody has listened to any of it yet):
 
 ## v0.8.0: finish and polish
 
-Nakkimuki, Kuri-Kalle, Shhh!; the 17th effect (name and look go to Eetu first); a new audit of everything.
+### 1. Effects
 
-Found while making the v0.7.0 reel, for the audit:
+| Effect | Items | Status |
+| --- | --- | --- |
+| Shared saturation | Treble that went missing and a grain under quiet notes, in every effect that saturates (D46). Found while Nakkimuki was being tuned. | done |
+| Nakkimuki | Sub Note with Sub Octave, all nine Sources tuned on real recordings (D47), meters for lows, mids and highs | done |
+| Kuri-Kalle | Clip and Stereo Link (C1), Maisteri's loudness figures (B7) | done |
+| Shhh! | Part and Lookahead (C2), Harsh Mids, Full Mix | done |
+| **Peikko**, the 17th | Pitch and Formant apart, in Voice, Drums and Texture; Grain, Scatter, Spread, Freeze, Melody (D50 to D55). Eetu chose the name and the troll on 2026-12-22. | done |
+
+Measured at 48 kHz, on real recordings where nothing else is said (nobody has listened to any of it yet):
+
+| What | Result |
+| --- | --- |
+| Treble at 10 and 16 kHz after saturation | flat; v0.7.0 lost 2 and 6 dB |
+| Grain under a quiet tone | gone; v0.7.0 had it 23 to 47 dB below the tone |
+| Nakkimuki, Sub Note at 100 %: share of the sound below 80 Hz | thin bass −21 to −3 dB, thin kick −14 to −2 dB, at the same loudness within 0.5 LU |
+| Kuri-Kalle, a full mix at −9 LUFS: gain reduction with Clip at 0, 3 and 6 dB | 7.3, 2.4 and 2.0 dB |
+| Kuri-Kalle, a loud hit on the left: how far the right side ducks with Stereo Link at 100, 50 and 0 % | over 6 dB, half of that, under 0.05 dB |
+| Shhh! in Full Mix, eight mixes: S sounds and hats | S −5.4 to −6.0 dB, hats −0.6 to −1.0 dB (before: S −3.7 to −6.1, hats −0.5 to −2.2) |
+| Shhh!, Lookahead 2 ms: first peak of a sudden S | 8.0 dB down (5.6 without) |
+| Shhh!, Harsh Mids at 100 % on voices | −3.5 to −5.0 dB while it stands out |
+| Peikko with nothing turned up | the sound itself, 40 ms later, within −145 dBFS |
+| Peikko, notes within 50 cents of where they should be | singing 96 % at +5 and +12 semitones, 92 % at −5, 87 % at −12; basses 96 to 100 %; speech 86 to 94 % |
+| Peikko, Formant at ±6 | moves the resonances by 5.5 to 6 semitones; the note stays |
+| Peikko, drum hits | within 1 to 6 ms of where they were, peaks within 0.4 dB from −12 to +12 semitones |
+| Peikko, loudness against the input | within 0.6 LU, also at every Mix |
+
+### 2. Presets
+
+| Item | Status |
+| --- | --- |
+| Peikko: 71, twelve of them *Start Here* | done |
+| Nakkimuki, Kuri-Kalle, Shhh!: 24 for the new controls | done |
+| All 1,452 on real recordings, not only on generated ones | done: 82 older presets are set again, nearly all because of their level (D57) |
+| Two pairs that were nearly the same preset (*Bass: Upright, Smooth*, *Pedal: Rodent into 4x12*) | done, one of each is set differently |
+| Preset test at Amount 50, 100 and 150 % (`afax_preset_check --amount`), on both sets of loops | done: none breaks a rule that is not listed with a reason in `tools/PresetExceptions.inc` |
+
+### 3. Audit of all 17 effects
+
+The [report](https://claude.ai/artifact/K37fh8EUX3Gmx75u6Q6dgR) uses the same tool and loops as the one for v0.4.0. Everything in the v0.4.0 backlog is done except the first-run hint (part of C6): the tooltips and the Quick Start do that job.
+
+### 4. Release
+
+| Item | Status |
+| --- | --- |
+| Manual, Preset Reference, Quick Start, release notes, version 0.8.0 | done |
+| Demo reel with Peikko and 17 signs (Eetu, 2026-12-22: "reel approved", no separate round) | done: reel v10, 4:08 (brief in `docs/prompts/DEMO_REEL.md`) |
+
+## Later
+
+From the v0.8.0 audit. The first four would change how old projects sound, so they wait for Eetu.
 
 - Kaikuu: with an Echo Filter on, Resonance turns the rest of the echo down, so even 107 % Feedback dies away.
-- Kaivo: the tail drops several dB at once where Bloom ends.
 - Amount above 100 % has nothing left to turn up in MultiKompro presets that are already at their maximum.
 - Output works after Bypass, so with a large Output the untouched sound jumps for a moment when Bypass is pressed.
+- MultiKompro and Räyhääjä with Clean Low: with Mix below 100 % the crossover's phase thins the sound.

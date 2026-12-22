@@ -290,7 +290,7 @@ namespace
             // Nakkimuki
             { "nakkimuki.fat", "Main amount: thicker lows and fuller mids." },
             { "nakkimuki.grease", "Saturation and shine on top of Fat." },
-            { "nakkimuki.lard", "Heavy, slow weight that fills the space between hits." },
+            { "nakkimuki.lard", "Punch: lifts every hit, over a thick, squashed layer of the same sound." },
             { "nakkimuki.source", "What you are fattening. Moves every stage to where that sound lives." },
             { "nakkimuki.autogain", "Keeps the output as loud as the input, so fatter doesn't just mean louder." },
             { "nakkimuki.low", "Scales the drive in the lows. 100 % follows Fat." },
@@ -302,6 +302,8 @@ namespace
             { "nakkimuki.monobass", "Makes the lows mono, for solid bass on every system." },
             { "nakkimuki.quality", "High runs at twice the rate for cleaner highs, and uses more CPU." },
             { "nakkimuki.level", "Volume before Ceiling Clip, so more level never clips harshly." },
+            { "nakkimuki.subnote", "A deep, clean tone that follows the note and fills in what a thin kick or bass is missing." },
+            { "nakkimuki.suboct", "Where that tone sits. Auto plays it an octave down when the note is too high to be a sub." },
 
             // Kuri-Kalle
             { "limitteri.gain", "Pushes the sound into the limiter. More is louder and flatter." },
@@ -313,6 +315,8 @@ namespace
             { "limitteri.lookahead", "How early it sees peaks coming. Longer is cleaner and adds latency." },
             { "limitteri.truepeak", "Also catches peaks that only appear between samples when the file is played back." },
             { "limitteri.dither", "Turn on only for the final export, set to the file's bit depth." },
+            { "limitteri.clip", "Shaves this much off short peaks before the limiter, so drums stay punchy and the mix pumps less. Long notes are left alone." },
+            { "limitteri.link", "At 100 % both sides are turned down together. Lower keeps a hit on one side from ducking the other." },
 
             // Shhh!
             { "diiassari.threshold", "How strong an S must be before it is turned down." },
@@ -321,10 +325,14 @@ namespace
             { "diiassari.mode", "Split-band turns down only the highs; Wideband turns down the whole voice." },
             { "diiassari.listen", "Hear only what is being removed, to find the right frequency." },
             { "diiassari.tracking", "Follows the S sounds up and down instead of staying at Frequency." },
-            { "diiassari.detection", "Relative works the same on quiet and loud singing; Absolute reacts to level." },
+            { "diiassari.detection", "Relative suits quiet and loud singing; Absolute goes by level; Full Mix finds the singer's S in a finished song, not the hats." },
             { "diiassari.attack", "How quickly it clamps down on an S." },
             { "diiassari.release", "How quickly it lets go after an S." },
             { "diiassari.scsource", "External: S sounds in the sidechain input trigger the reduction." },
+            { "diiassari.harsh", "Softens the hard edge of loud vowels around 3 kHz, only while it stands out." },
+            { "diiassari.harshfreq", "Where that edge is. Lower for a nasal sound, higher for a piercing one." },
+            { "diiassari.part", "Mid works on the middle only, where the singer is, and leaves the sides alone. Side is the other way round." },
+            { "diiassari.lookahead", "Turns down a moment before the S begins, so its first bite is caught too. Adds latency." },
 
             // Monistaja
             { "chorus.rate", "Speed of the movement." },
@@ -392,6 +400,19 @@ namespace
             { "suodatin.formant", "Works with the Vowel types: a bigger or smaller voice saying the same vowel." },
             { "suodatin.pattern", "Ready-made step patterns. Own Steps uses the Step knobs." },
             { "suodatin.level", "Volume after the filter." },
+
+            // Peikko
+            { "peikko.mode", "Voice: a singer, or one note at a time. Drums: hits stay in time. Texture: chords, pads and whole songs." },
+            { "peikko.formant", "The size of the singer or drum. Up is a goblin, down is a giant. The note stays the same." },
+            { "peikko.pitch", "Moves the note up or down in whole semitones. The voice keeps its size." },
+            { "peikko.fine", "Fine tuning in cents, a hundredth of a semitone each." },
+            { "peikko.grain", "Length of the pieces the sound is cut into. In Voice, how long each one is held: longer is more robotic." },
+            { "peikko.scatter", "Takes the pieces from further and further back, until the words fall apart." },
+            { "peikko.spread", "Widens the sound with a slightly late, slightly sharp double at the sides. It is gone in mono." },
+            { "peikko.freeze", "Turns the sound to stone: holds this moment until you let go. In Drums the last hit rolls on in time." },
+            { "peikko.melody", "Voice only. Own keeps the melody, Nearest Note tunes it, and One Note sings it all on one note." },
+            { "peikko.note", "The note that One Note sings. C4 is middle C, which FL Studio calls C5." },
+            { "peikko.glide", "How slowly the voice slides to its new note. Short is a robot, long is a lazy singer." },
         };
         return t;
     }

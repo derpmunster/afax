@@ -70,6 +70,7 @@ TEST_CASE ("Flanger and phaser Auto Gain keeps the level through a deep sweep", 
 
 TEST_CASE ("Flanger and phaser Auto Gain starts without a loud first moment", "[v060][presets]")
 {
+    const juce::ScopedJuceInitialiser_GUI init; // keeps JUCE up while the rigs come and go: lister's timer posts to its message queue
     AfaxProcessor lister;
     const auto in = noise (sr, 2.0, 0.5f, 33);
     for (auto id : { EffectId::flainsari, EffectId::feisseri })

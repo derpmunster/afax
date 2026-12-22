@@ -107,7 +107,7 @@ private:
     float shownGauge = -1.0f;
 
     juce::ComboBox effectSelector;
-    std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> effectAttachment;
+    std::unique_ptr<ChoiceAttachment> effectAttachment;
     ParamButton bypassButton { "Bypass" };
     std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> bypassAttachment;
     ParamButton deltaButton { "Delta" };
@@ -150,6 +150,7 @@ private:
 
     std::unique_ptr<ResponseCurve> curve;
     std::unique_ptr<MaisteriStrip> maisteriStrip;
+    std::unique_ptr<LoudnessView> loudness; // Kuri-Kalle's figures (Maisteri's are in its strip)
     std::unique_ptr<GainHistoryView> gainHistory;
     std::unique_ptr<CabinetStrip> cabinetStrip;
     std::unique_ptr<ParamPanel> panel;

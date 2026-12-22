@@ -76,6 +76,8 @@ public:
         lowDelay.setMaxSamples (256, 2);
         lowBand.setSize (2, (int) spec.maximumBlockSize);
         cleanNow.prepare (sr, 15.0f);
+        tanhS.stepInEarly (true); atanS.stepInEarly (true); cubicS.stepInEarly (true); // they always run oversampled
+        hardS.stepInEarly (true); foldS.stepInEarly (true);
         ownCabinet.prepare (spec);
     }
 

@@ -220,7 +220,9 @@ private:
     Gain path: required gain -> sliding minimum (lookahead + 1) -> release smoothing
     -> moving average (lookahead). Every averaged value is ≤ the requirement of the
     sample being played, so the ceiling is never exceeded; a final safety clip catches
-    rounding. Latency = lookahead samples. */
+    rounding. Latency = lookahead samples.
+
+    Both sides share one gain path while they are fully linked. */
 class Limiter
 {
 public:
@@ -232,9 +234,8 @@ public:
         const int size = maxLookahead + 2;
         for (auto& d : delay)
             d.assign ((size_t) size, 0.0f);
-        holdVal.assign ((size_t) size, 1.0f);
-        holdIdx.assign ((size_t) size, 0);
-        box.assign ((size_t) size, 1.0f);
+        for (auto& p : paths)
+            p.prepare (size);
         lookahead = -1;
         setLookahead (2.0f);
         reset();
@@ -244,13 +245,10 @@ public:
     {
         for (auto& d : delay)
             std::fill (d.begin(), d.end(), 0.0f);
-        std::fill (box.begin(), box.end(), 1.0f);
+        for (auto& p : paths)
+            p.reset (lookahead);
         dPos = 0;
-        boxPos = 0;
-        boxSum = (double) lookahead;
-        head = tail = 0;
-        sampleIndex = 0;
-        released = 1.0f;
+        apart = false;
         tp[0].reset();
         tp[1].reset();
         grDb = 0.0f;
@@ -273,59 +271,64 @@ public:
         truePeak = truePeakOn;
     }
 
+    /** How much a peak on one side turns the other side down as well: 1 = just as much, 0 = not at all. */
+    void setLink (float amount) noexcept { link = amount; }
+
     /** The audio is delayed by the lookahead plus, with true peak on, the detector's own
         delay, so the gain is fully down when the peak it found is played. */
     int getLatency() const noexcept { return lookahead + (truePeak ? TruePeakDetector::latency : 0); }
 
     void process (juce::AudioBuffer<float>& buffer, int numSamples) noexcept
     {
-        const int size = (int) box.size();
+        const int size = (int) delay[0].size();
         const int window = lookahead + 1 + (truePeak ? TruePeakDetector::latency : 0);
         const int audioDelay = getLatency();
         float* const* data = buffer.getArrayOfWritePointers();
         const int nch = std::min (numChannels, buffer.getNumChannels());
+        const bool linked = link >= 1.0f || nch < 2;
+        if (! linked && ! apart)
+        {
+            paths[1] = paths[0]; // same size, so nothing is allocated
+            apart = true;
+        }
 
         for (int i = 0; i < numSamples; ++i)
         {
-            // 1. Required gain for the incoming sample.
-            float peak = 0.0f;
+            // 1. Required gain for the incoming sample, for each side and for both.
+            std::array<float, 2> req { 1.0f, 1.0f };
             for (int ch = 0; ch < nch; ++ch)
             {
                 const float x = data[ch][i];
-                peak = std::max (peak, truePeak ? tp[(size_t) ch].process (x, ch) : std::abs (x));
+                const float peak = truePeak ? tp[(size_t) ch].process (x, ch) : std::abs (x);
+                if (peak > ceiling)
+                    req[(size_t) ch] = ceiling / peak;
             }
-            const float req = peak > ceiling ? ceiling / peak : 1.0f;
+            const float both = std::min (req[0], req[1]);
+            for (auto& r : req)
+                r = linked || r <= both ? both : r * std::pow (both / r, link);
 
-            // 2. Sliding minimum over the window (monotonic deque in a ring).
-            while (head != tail && holdVal[(size_t) ((tail - 1 + size) % size)] >= req)
-                tail = (tail - 1 + size) % size;
-            holdVal[(size_t) tail] = req;
-            holdIdx[(size_t) tail] = sampleIndex;
-            tail = (tail + 1) % size;
-            while (holdIdx[(size_t) head] <= sampleIndex - window)
-                head = (head + 1) % size;
-            const float held = holdVal[(size_t) head];
-            ++sampleIndex;
+            // 2. The gain that gets there in time.
+            std::array<float, 2> g;
+            g[0] = paths[0].next (req[0], window, lookahead, relC);
+            g[1] = apart ? paths[1].next (req[1], window, lookahead, relC) : g[0];
 
-            // 3. Instant attack, smooth release.
-            released = held < released ? held : held + relC * (released - held);
-
-            // 4. Moving average over the lookahead.
-            boxSum += released - box[(size_t) boxPos];
-            box[(size_t) boxPos] = released;
-            boxPos = (boxPos + 1) % lookahead;
-            const float g = (float) (boxSum / lookahead);
-
-            // 5. Delay the audio and apply.
+            // 3. Delay the audio and apply.
             for (int ch = 0; ch < nch; ++ch)
             {
                 auto& d = delay[(size_t) ch];
                 d[(size_t) dPos] = data[ch][i];
-                const float y = d[(size_t) ((dPos - audioDelay + size) % size)] * g;
+                const float y = d[(size_t) ((dPos - audioDelay + size) % size)] * g[(size_t) ch];
                 data[ch][i] = juce::jlimit (-ceiling, ceiling, y);
             }
             dPos = (dPos + 1) % size;
-            grDb = std::max (grDb, -gainToDb (g));
+            grDb = std::max (grDb, -gainToDb (std::min (g[0], g[1])));
+
+            // Linked again: one path is enough once both have said the same for as long as they remember.
+            if (apart)
+            {
+                together = linked && paths[0].agreesWith (paths[1]) ? together + 1 : 0;
+                apart = together <= size;
+            }
         }
         for (int ch = nch; ch < buffer.getNumChannels(); ++ch)
             buffer.clear (ch, 0, numSamples);
@@ -339,22 +342,73 @@ public:
     }
 
 private:
+    class GainPath
+    {
+    public:
+        void prepare (int maxWindow)
+        {
+            holdVal.assign ((size_t) maxWindow, 1.0f);
+            holdIdx.assign ((size_t) maxWindow, 0);
+            box.assign ((size_t) maxWindow, 1.0f);
+        }
+
+        void reset (int lookahead) noexcept
+        {
+            std::fill (box.begin(), box.end(), 1.0f);
+            boxPos = 0;
+            boxSum = (double) lookahead;
+            head = tail = 0;
+            sampleIndex = 0;
+            released = 1.0f;
+        }
+
+        float next (float required, int window, int lookahead, float release) noexcept
+        {
+            // Sliding minimum over the window (monotonic deque in a ring).
+            const int size = (int) box.size();
+            while (head != tail && holdVal[(size_t) ((tail - 1 + size) % size)] >= required)
+                tail = (tail - 1 + size) % size;
+            holdVal[(size_t) tail] = required;
+            holdIdx[(size_t) tail] = sampleIndex;
+            tail = (tail + 1) % size;
+            while (holdIdx[(size_t) head] <= sampleIndex - window)
+                head = (head + 1) % size;
+            const float held = holdVal[(size_t) head];
+            ++sampleIndex;
+
+            // Instant attack, smooth release.
+            released = held < released ? held : held + release * (released - held);
+
+            // Moving average over the lookahead.
+            boxSum += released - box[(size_t) boxPos];
+            box[(size_t) boxPos] = released;
+            boxPos = (boxPos + 1) % lookahead;
+            return (float) (boxSum / lookahead);
+        }
+
+        /** Within -120 dB. */
+        bool agreesWith (const GainPath& other) const noexcept { return std::abs (released - other.released) < 1.0e-6f; }
+
+    private:
+        std::vector<float> holdVal, box;
+        std::vector<long long> holdIdx;
+        int head = 0, tail = 0, boxPos = 0;
+        long long sampleIndex = 0;
+        float released = 1.0f;
+        double boxSum = 1.0;
+    };
+
     double sr = 44100.0;
     int numChannels = 2;
     int maxLookahead = 8, lookahead = 1;
-    float ceiling = 1.0f, relC = 0.99f;
+    float ceiling = 1.0f, relC = 0.99f, link = 1.0f;
     bool truePeak = true;
 
     std::array<std::vector<float>, 2> delay;
     int dPos = 0;
-    std::vector<float> holdVal;
-    std::vector<long long> holdIdx;
-    int head = 0, tail = 0;
-    long long sampleIndex = 0;
-    float released = 1.0f;
-    std::vector<float> box;
-    int boxPos = 0;
-    double boxSum = 1.0;
+    std::array<GainPath, 2> paths;
+    bool apart = false; // each side has its own gain path
+    int together = 0;
     std::array<TruePeakDetector, 2> tp;
     float grDb = 0.0f;
 };

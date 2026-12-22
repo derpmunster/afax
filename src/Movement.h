@@ -74,7 +74,7 @@ private:
     /** One rule of an effect's Amount list, with values between 0 and 1 of the control's travel. */
     struct Rule
     {
-        struct Condition { int control = -1; juce::uint32 mask = 0; };
+        struct Condition { int control = -1; juce::uint32 mask = 0; bool others = false; };
         float neutral = 0.0f, below = 1.0f, above = 1.0f, lowest = 0.0f, highest = 1.0f;
         Condition when[2];
     };

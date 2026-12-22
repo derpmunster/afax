@@ -30,7 +30,7 @@ EditorView::EditorView (AfaxProcessor& p, Theme& t) : processor (p), theme (t)
     deltaButton.getProperties().set (paramIdProperty, ParamIDs::delta);
     matchButton.getProperties().set (paramIdProperty, ParamIDs::gainMatch);
     addAndMakeVisible (effectSelector);
-    effectAttachment = std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment> (state, ParamIDs::effect, effectSelector);
+    effectAttachment = std::make_unique<ChoiceAttachment> (*state.getParameter (ParamIDs::effect), effectSelector, state.undoManager);
 
     bypassButton.setClickingTogglesState (true);
     bypassButton.setTooltip (controlHelp (ParamIDs::bypass));
@@ -178,6 +178,7 @@ EditorView::~EditorView()
     panel.reset();
     curve.reset();
     maisteriStrip.reset();
+    loudness.reset();
     gainHistory.reset();
     cabinetStrip.reset();
     setLookAndFeel (nullptr);
@@ -261,6 +262,7 @@ void EditorView::rebuildControls()
     panel.reset();
     curve.reset();
     maisteriStrip.reset();
+    loudness.reset();
     gainHistory.reset();
     cabinetStrip.reset();
     focusBar.reset();
@@ -278,6 +280,11 @@ void EditorView::rebuildControls()
     {
         maisteriStrip = std::make_unique<MaisteriStrip> (processor, *m);
         addAndMakeVisible (*maisteriStrip);
+    }
+    else if (auto* measured = dynamic_cast<MasterMetered*> (&effect))
+    {
+        loudness = std::make_unique<LoudnessView> (*measured);
+        addAndMakeVisible (*loudness);
     }
     if (effect.hasGainHistory())
         if (auto* threshold = processor.getState().getParameter (juce::String (effect.getInfo().key.data(), effect.getInfo().key.size()) + ".threshold"))
@@ -381,6 +388,8 @@ void EditorView::pollNow()
         curve->pollNow();
     if (maisteriStrip != nullptr)
         maisteriStrip->pollNow();
+    if (loudness != nullptr)
+        loudness->pollNow();
     if (gainHistory != nullptr)
         gainHistory->pollNow();
 }
@@ -464,7 +473,8 @@ void EditorView::timerCallback()
 
     if (hasInstrument())
     {
-        history.push ({ juce::jmax (inLevelDb[0], inLevelDb[1]), juce::jmax (outLevelDb[0], outLevelDb[1]), grShownDb });
+        const auto [noteIn, noteOut] = effect.getNotes();
+        history.push ({ juce::jmax (inLevelDb[0], inLevelDb[1]), juce::jmax (outLevelDb[0], outLevelDb[1]), grShownDb, noteIn, noteOut });
         readScope();
         repaint (areas.object.getUnion (areas.graph).getSmallestIntegerContainer().expanded (4));
     }
@@ -867,6 +877,11 @@ void EditorView::layoutBody()
         r.removeFromTop (8);
         areas.object = strip.removeFromLeft (strip.getHeight()).toFloat();
         strip.removeFromLeft (16);
+        if (loudness != nullptr)
+        {
+            loudness->setBounds (strip.removeFromRight (LoudnessView::columnWidth));
+            strip.removeFromRight (8);
+        }
         areas.graph = strip.toFloat();
         if (gainHistory != nullptr)
             gainHistory->setBounds (strip);
@@ -874,6 +889,11 @@ void EditorView::layoutBody()
     else if (gainHistory != nullptr)
     {
         gainHistory->setBounds (r.removeFromTop (snapped (r, 92, 6)));
+        r.removeFromTop (6);
+    }
+    if (advanced && loudness != nullptr)
+    {
+        loudness->setBounds (r.removeFromTop (LoudnessView::rowHeight));
         r.removeFromTop (6);
     }
     if (curve != nullptr)

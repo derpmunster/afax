@@ -62,6 +62,23 @@ inline Stereo mix (std::initializer_list<std::pair<const Stereo*, float>> parts)
     return out;
 }
 
+/** A loop as a small speaker or a cheap microphone hears it: nothing below `hz`. It goes round once
+    before it counts, so it still repeats without a seam. */
+inline Stereo withoutLows (const Stereo& in, float hz)
+{
+    Stereo out (in.size());
+    for (auto [from, to] : { std::pair { &in.l, &out.l }, { &in.r, &out.r } })
+    {
+        juce::dsp::IIR::Filter<float> steep[2];
+        for (auto& f : steep)
+            f.coefficients = juce::dsp::IIR::Coefficients<float>::makeHighPass (sr, hz);
+        for (int round = 0; round < 2; ++round)
+            for (size_t i = 0; i < from->size(); ++i)
+                (*to)[i] = steep[1].processSample (steep[0].processSample ((*from)[i]));
+    }
+    return out;
+}
+
 /** BS.1770's two filters for one channel at 48 kHz: feed samples, get K-weighted ones. */
 struct KWeighting
 {

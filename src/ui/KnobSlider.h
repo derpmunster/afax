@@ -62,7 +62,13 @@ public:
             return;
         const double steps = wheel.isSmooth ? delta * 8.0 : (delta > 0.0 ? 1.0 : -1.0);
         const ScopedDragNotification wheelGesture (*this);
-        position = valueToProportionOfLength (getValue());
+        if (getInterval() > 0.0 && ! wheel.isSmooth)
+        {
+            setValue (getValue() + steps * getInterval(), juce::sendNotificationSync);
+            return;
+        }
+        if (! juce::approximatelyEqual (getNormalisableRange().snapToLegalValue (proportionOfLengthToValue (position)), getValue()))
+            position = valueToProportionOfLength (getValue());
         turn (steps * wheelStep * (e.mods.isShiftDown() ? fineFactor : 1.0));
     }
 

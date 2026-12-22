@@ -2,6 +2,7 @@
 
 #include "PluginProcessor.h"
 #include "effects/Masteri.h"
+#include "ui/LoudnessView.h"
 #include "ui/Theme.h"
 
 namespace afax
@@ -17,10 +18,13 @@ public:
 
     void paint (juce::Graphics&) override;
     void resized() override;
-    void mouseDown (const juce::MouseEvent&) override;
 
     /** One refresh now (tools and tests). */
-    void pollNow() { timerCallback(); }
+    void pollNow()
+    {
+        timerCallback();
+        loudness.pollNow();
+    }
 
     /** Opens the Assistant's list (also used by the screenshot tool). */
     void showSuggestions();
@@ -32,10 +36,9 @@ private:
     Masteri& maisteri;
     juce::TextButton loadButton { "Load reference" }, clearButton { "Clear" }, suggestButton { "Assistant" };
     std::unique_ptr<juce::FileChooser> chooser;
-    juce::Rectangle<int> meterArea, refArea;
-    juce::String refText, noteLine;
-    juce::StringArray figures;
-    bool warning = false;
+    LoudnessView loudness;
+    juce::Rectangle<int> refArea;
+    juce::String refText;
     int shownRevision = -1;
 };
 

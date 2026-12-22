@@ -24,6 +24,8 @@ struct FactoryPreset
 const std::vector<FactoryPreset>& getFactoryPresets();
 const std::vector<FactoryPreset>& getStartHerePresets(); // part of the list above
 const std::vector<FactoryPreset>& getMovementPresets();  // so is this
+const std::vector<FactoryPreset>& getFinishPresets();    // and this
+const std::vector<FactoryPreset>& getPeikkoPresets();    // and this
 
 /** Every factory preset is named "<Category>: <name>", with the category from this
     list. Frozen in v0.5.0: add categories only when nothing here fits. */

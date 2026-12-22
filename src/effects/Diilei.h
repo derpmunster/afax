@@ -98,7 +98,7 @@ public:
     void reset() override
     {
         line.clear();
-        lp.reset(); hp.reset(); sat.reset(); duckEnv.reset();
+        lp.reset(); hp.reset(); sat.reset(); wear.reset(); duckEnv.reset();
         wow.reset (0.0f); flutter.reset (0.3f);
         fb = {};
         curDelay = -1.0f;
@@ -132,6 +132,7 @@ public:
         const float toneHz = m == 2 ? std::min (p (tone), 4500.0f) : p (tone);
         lp.setup (false, sr, toneHz, 2);
         hp.setup (true, sr, p (lowCut), 2);
+        wear.setCutoff (sr, 12000.0f); // tape and bucket brigades lose a little treble on every pass
         duckEnv.setup (sr, 5.0f, 250.0f);
         const float duckAmt = p (duck) / 100.0f;
         // External listens only to the key: with no key connected, nothing ducks.
@@ -299,6 +300,8 @@ public:
                 {
                     s = hp.process (lp.process (s, ch), ch);
                     s = sat.process (s * drv, ch) / drv; // keeps runaway feedback musical
+                    if (m != 0)
+                        s = wear.lowPass (s, ch);
                     if (m == 2)
                         s += 0.0004f * noiseGen.next();
                 }
@@ -366,6 +369,7 @@ private:
     dsp::DelayLine line;
     dsp::CutFilter lp, hp;
     dsp::Adaa<dsp::shapers::Tanh> sat;
+    dsp::OnePole wear;
     dsp::EnvelopeFollower duckEnv;
     dsp::Lfo wow, flutter;
     dsp::Noise noiseGen;

@@ -5,8 +5,6 @@ namespace afax
 
 namespace
 {
-    juce::String lufs (float v) { return v > -69.0f ? juce::String (v, 1) : juce::String ("--"); }
-
     /** The Assistant's suggestions as tick boxes, with Apply and Dismiss. */
     class SuggestionList final : public juce::Component
     {
@@ -98,7 +96,7 @@ namespace
     };
 } // namespace
 
-MaisteriStrip::MaisteriStrip (AfaxProcessor& p, Masteri& m) : processor (p), maisteri (m)
+MaisteriStrip::MaisteriStrip (AfaxProcessor& p, Masteri& m) : processor (p), maisteri (m), loudness (m)
 {
     loadButton.setTooltip ("Load a finished track to compare against (WAV, AIFF, FLAC, MP3, Ogg). Turn on Reference to hear it at your master's loudness.");
     clearButton.setTooltip ("Remove the reference track");
@@ -118,6 +116,7 @@ MaisteriStrip::MaisteriStrip (AfaxProcessor& p, Masteri& m) : processor (p), mai
     suggestButton.onClick = [this] { showSuggestions(); };
     for (auto* b : { &loadButton, &clearButton, &suggestButton })
         addAndMakeVisible (*b);
+    addAndMakeVisible (loudness);
     startTimerHz (10);
     timerCallback();
 }
@@ -134,13 +133,6 @@ void MaisteriStrip::showSuggestions()
 
 void MaisteriStrip::timerCallback()
 {
-    const auto m = maisteri.getMeters();
-    figures = { lufs (m.integrated), lufs (m.shortTerm), lufs (m.momentary), m.haveLra ? juce::String (m.lra, 1) : juce::String ("--"),
-                m.truePeak > -99.0f ? juce::String (m.truePeak, 1) : juce::String ("--"),
-                m.plr > 0.0f ? juce::String (m.plr, 1) : juce::String ("--"), juce::String (m.correlation, 2) };
-    const auto warn = maisteri.codecWarning();
-    warning = warn.isNotEmpty();
-    noteLine = warning ? warn : maisteri.playbackNote();
     const auto rs = maisteri.getReferenceStatus();
     refText = rs.isNotEmpty() ? rs : juce::String ("No reference loaded");
     clearButton.setEnabled (rs.isNotEmpty());
@@ -154,7 +146,7 @@ void MaisteriStrip::timerCallback()
         suggestButton.setButtonText (n > 0 ? "Review " + juce::String (n) + " suggestions" : "Assistant");
         suggestButton.setEnabled (n > 0);
     }
-    repaint (meterArea.getUnion (refArea));
+    repaint (refArea);
 }
 
 void MaisteriStrip::resized()
@@ -169,39 +161,14 @@ void MaisteriStrip::resized()
     suggestButton.setBounds (top);
     refArea = left;
     r.removeFromLeft (20);
-    meterArea = r;
+    loudness.setBounds (r);
 }
 
 void MaisteriStrip::paint (juce::Graphics& g)
 {
-    const auto ink = findColour (Theme::inkId), quiet = findColour (Theme::quietId);
-    g.setColour (quiet);
+    g.setColour (findColour (Theme::quietId));
     g.setFont (type::regular (type::label));
     g.drawFittedText ("Reference: " + refText, refArea, juce::Justification::centredLeft, 1, 0.9f);
-
-    // Seven figures in seven columns, each under its name.
-    static const std::array<const char*, 7> names { "Integrated", "Short term", "Momentary", "Range", "True peak", "Peak/loud.", "Correlation" };
-    auto r = meterArea;
-    auto nameRow = r.removeFromTop (13), figureRow = r.removeFromTop (18);
-    const int w = meterArea.getWidth() / (int) names.size();
-    for (size_t k = 0; k < names.size(); ++k)
-    {
-        g.setColour (quiet);
-        g.setFont (type::regular (type::small));
-        g.drawText (names[k], nameRow.removeFromLeft (w), juce::Justification::centredLeft);
-        g.setColour (ink);
-        g.setFont (type::medium (type::value));
-        g.drawText (figures[(int) k], figureRow.removeFromLeft (w), juce::Justification::centredLeft);
-    }
-    g.setColour (warning ? ink : quiet);
-    g.setFont (warning ? type::semibold (type::label) : type::regular (type::label));
-    g.drawFittedText (noteLine, r, juce::Justification::centredLeft, 1, 0.9f);
-}
-
-void MaisteriStrip::mouseDown (const juce::MouseEvent& e)
-{
-    if (meterArea.contains (e.getPosition()))
-        maisteri.requestMeterReset(); // click the meter to start measuring afresh
 }
 
 } // namespace afax

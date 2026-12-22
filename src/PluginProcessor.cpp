@@ -19,8 +19,17 @@ namespace
         return names;
     }
 
-    juce::String dbString (float v, int) { return juce::String (v, 1) + " dB"; }
+    juce::String dbString (float v, int) { return juce::String (std::abs (v) < 0.05f ? 0.0f : v, 1) + " dB"; } // no "-0.0 dB"
     juce::String percentString (float v, int) { return juce::String (juce::roundToInt (v)) + " %"; }
+
+    /** A setting in dB as a gain. Input, Output and Set Level move in steps, and Apple's processors
+        round their 0 dB to -0.0000005 dB. So anything within half a step of 0 counts as 0, and the
+        sound passes untouched. */
+    float gainOf (const juce::AudioParameterFloat& setting)
+    {
+        const float db = setting.get();
+        return std::abs (db) < 0.5f * setting.range.interval ? 1.0f : juce::Decibels::decibelsToGain (db);
+    }
 
     float blockPeak (const juce::AudioBuffer<float>& b, int ch, int n)
     {
@@ -42,8 +51,8 @@ juce::AudioProcessorValueTreeState::ParameterLayout AfaxProcessor::createLayout 
     AudioProcessorValueTreeState::ParameterLayout layout;
 
     auto global = std::make_unique<AudioProcessorParameterGroup> ("global", "Global", "|");
-    global->addChild (std::make_unique<AudioParameterChoice> (ParameterID { ParamIDs::effect, 1 }, "Effect",
-                                                              effectChoiceNames(), 0));
+    global->addChild (std::make_unique<GrownChoice> (ParameterID { ParamIDs::effect, 1 }, "Effect", effectChoiceNames(), 0,
+                                                     16)); // how many there were up to v0.7.0
 
     const NormalisableRange<float> gainRange { -24.0f, 24.0f, 0.01f };
     global->addChild (std::make_unique<AudioParameterFloat> (
@@ -178,16 +187,17 @@ void AfaxProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     listenAmount.setCurrentAndTargetValue (toolsOn && focusParam->get() && focusListenParam->get() && ! bypassParam->get() ? 1.0f : 0.0f);
     focusRunning = false;
     trimGain.reset (sampleRate, 0.05);
-    trimGain.setCurrentAndTargetValue (toolsOn ? juce::Decibels::decibelsToGain (trimParam->get()) : 1.0f);
-    for (auto* s : { &mix, &wetAmount, &deltaAmount })
+    trimGain.setCurrentAndTargetValue (toolsOn ? gainOf (*trimParam) : 1.0f);
+    for (auto* s : { &mix, &wetAmount, &deltaAmount, &blendGain })
         s->reset (sampleRate, smoothing);
     inGain.reset (sampleRate, smoothing);
     outGain.reset (sampleRate, smoothing);
-    inGain.setCurrentAndTargetValue (juce::Decibels::decibelsToGain (inGainParam->get()));
-    outGain.setCurrentAndTargetValue (juce::Decibels::decibelsToGain (outGainParam->get()));
+    inGain.setCurrentAndTargetValue (gainOf (*inGainParam));
+    outGain.setCurrentAndTargetValue (gainOf (*outGainParam));
     mix.setCurrentAndTargetValue (mixParam->get() / 100.0f);
     wetAmount.setCurrentAndTargetValue (bypassParam->get() ? 0.0f : 1.0f);
     deltaAmount.setCurrentAndTargetValue (deltaParam->get() ? 1.0f : 0.0f);
+    blendGain.setCurrentAndTargetValue (1.0f);
     matchGain.reset (sampleRate, 0.2);
     matchGain.setCurrentAndTargetValue (1.0f);
     matchDryPow = matchFxPow = 0.0;
@@ -277,8 +287,8 @@ void AfaxProcessor::processChunk (juce::AudioBuffer<float>& buffer, const juce::
     for (int ch = 0; ch < juce::jmin (2, numChannels); ++ch)
         storeMax (meters.inPeak[ch], blockPeak (buffer, ch, numSamples));
 
-    inGain.setTargetValue (juce::Decibels::decibelsToGain (inGainParam->get()));
-    outGain.setTargetValue (juce::Decibels::decibelsToGain (outGainParam->get()));
+    inGain.setTargetValue (gainOf (*inGainParam));
+    outGain.setTargetValue (gainOf (*outGainParam));
     wetAmount.setTargetValue (bypassParam->get() ? 0.0f : 1.0f);
     deltaAmount.setTargetValue (deltaParam->get() && ! bypassParam->get() ? 1.0f : 0.0f);
 
@@ -297,7 +307,7 @@ void AfaxProcessor::processChunk (juce::AudioBuffer<float>& buffer, const juce::
     setLevel.add (buffer.getArrayOfReadPointers(), numChannels, numSamples);
 
     // Set Level: trim into the effect, the opposite after it, so only the effect notices.
-    trimGain.setTargetValue (toolsOn ? juce::Decibels::decibelsToGain (trimParam->get()) : 1.0f);
+    trimGain.setTargetValue (toolsOn ? gainOf (*trimParam) : 1.0f);
     const float trimStart = trimGain.getCurrentValue();
     const float trimEnd = trimGain.isSmoothing() ? trimGain.skip (numSamples) : trimGain.getTargetValue();
     const bool trimming = ! juce::exactlyEqual (trimStart, 1.0f) || ! juce::exactlyEqual (trimEnd, 1.0f);
@@ -322,6 +332,7 @@ void AfaxProcessor::processChunk (juce::AudioBuffer<float>& buffer, const juce::
 
     processEffect ({ buffer, sidechain, bpm, isNonRealtime(), beats });
     mix.setTargetValue (mixParam->get() / 100.0f * movement.getMixScale());
+    blendGain.setTargetValue (host.get (host.getActiveIndex()).getBlendGain (mix.getTargetValue() * wetAmount.getTargetValue()));
 
     // Delay the dry copy by the active effect's latency so Mix, Delta and Bypass stay phase-aligned.
     const int latency = juce::jlimit (0, dryDelay.capacity() - 4, host.get (host.getActiveIndex()).getLatencySamples());
@@ -363,7 +374,7 @@ void AfaxProcessor::processChunk (juce::AudioBuffer<float>& buffer, const juce::
     {
         const float wet = mix.getNextValue() * wetAmount.getNextValue();
         const float d = deltaAmount.getNextValue();
-        const float og = outGain.getNextValue();
+        const float og = outGain.getNextValue() * blendGain.getNextValue();
         const float mg = matchGain.getNextValue();
         const float listen = listenAmount.getNextValue();
         for (int ch = 0; ch < numChannels; ++ch)

@@ -2,6 +2,7 @@
 
 // A processor with one effect loaded, plus signals and measurements shared by the tests.
 #include "PluginProcessor.h"
+#include "dsp/DspCore.h"
 #include <catch2/catch_test_macros.hpp>
 #include <cmath>
 
@@ -14,6 +15,13 @@ inline juce::AudioBuffer<float> silence (int samples)
     juce::AudioBuffer<float> b (2, samples);
     b.clear(); // juce::AudioBuffer does not zero new memory
     return b;
+}
+
+/** The part of a parameter ID before the dot. */
+inline juce::String key (EffectId id)
+{
+    const auto k = getEffectInfo (id).key;
+    return juce::String (k.data(), k.size());
 }
 
 struct Rig
@@ -92,6 +100,15 @@ inline double rmsDb (const juce::AudioBuffer<float>& b, int start)
         for (int i = start; i < b.getNumSamples(); ++i)
             s += (double) b.getSample (ch, i) * b.getSample (ch, i);
     return 10.0 * std::log10 (s / (b.getNumChannels() * (double) len) + 1.0e-30);
+}
+
+/** As loud as people hear it, in LUFS. */
+inline float loudness (const juce::AudioBuffer<float>& b, double sr)
+{
+    dsp::LoudnessMeter m;
+    m.prepare (sr);
+    m.process (b, b.getNumSamples());
+    return m.integrated;
 }
 
 inline juce::AudioBuffer<float> noise (double sr, double seconds, float amp, int seed)

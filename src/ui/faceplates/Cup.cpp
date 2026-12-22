@@ -1,7 +1,36 @@
 #include "Shapes.h"
+#include "effects/Nakkimuki.h"
 
 namespace afax
 {
+
+/** How loud the lows, mids and highs are before (dark) and after (in colour), and the difference. */
+static void drawRegions (juce::Graphics& g, juce::Rectangle<float> area, const Inks& inks, const Reading& r)
+{
+    const auto levels = r.as<Nakkimuki>().getBandLevels();
+    const auto plot = instrument::plotArea (area);
+    auto height = [&] (float db) { return (plot.getHeight() - 20.0f) * juce::jlimit (0.0f, 1.0f, 1.0f + db / 48.0f); };
+    static constexpr const char* names[] { "Low", "Mid", "High" };
+    g.setFont (type::regular (type::small));
+    for (int k = 0; k < 3; ++k)
+    {
+        const float in = r.on ? levels.in[(size_t) k] : -100.0f, out = r.on ? levels.out[(size_t) k] : -100.0f;
+        const auto column = plot.withWidth (plot.getWidth() / 3.0f).translated ((float) k * plot.getWidth() / 3.0f, 0.0f);
+        const float x = column.getCentreX();
+        g.setColour (inks.quiet);
+        g.fillRect (x - 13.0f, plot.getBottom() - height (in), 12.0f, height (in));
+        g.fillRect (x - 13.0f, plot.getBottom(), 26.0f, 1.0f);
+        g.drawText (names[k], column.withTop (plot.getBottom() + 3.0f).withHeight (14.0f), juce::Justification::centred);
+        if (in > -60.0f)
+        {
+            const float change = out - in;
+            g.drawText ((change > 0.05f ? "+" : "") + EffectBase::fixed (std::abs (change) < 0.05f ? 0.0f : change, 1),
+                        column.withHeight (14.0f), juce::Justification::centred);
+        }
+        g.setColour (inks.signal);
+        g.fillRect (x + 1.0f, plot.getBottom() - height (out), 12.0f, height (out));
+    }
+}
 
 /** Nakkimuki: the hot dog cup itself. It fills as Fat rises. */
 const Look cupLook {
@@ -60,8 +89,14 @@ const Look cupLook {
         }
         g.fillRect (cx - top - 3.0f * s, rim - 3.0f * s, 2.0f * top + 6.0f * s, 6.0f * s);
 
-        instrument::caption (g, a.graph, inks, "Waveform after fattening", "Fat " + r.text ("fat"));
-        instrument::waveform (g, a.graph, inks, r, 30.0f);
+        auto wave = a.graph;
+        const auto regions = wave.removeFromRight (190.0f);
+        g.setColour (inks.line);
+        g.fillRect (regions.reduced (0.0f, 12.0f).withWidth (1.0f));
+        instrument::caption (g, wave, inks, "Waveform after fattening");
+        instrument::waveform (g, wave, inks, r, 30.0f);
+        instrument::caption (g, regions, inks, "Before and after, dB");
+        drawRegions (g, regions, inks, r);
     }
 };
 
