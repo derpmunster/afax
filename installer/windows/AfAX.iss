@@ -204,12 +204,9 @@ begin
     WizardSelectComponents('!fl'); // nowhere to put it, unless somebody ticks it and picks a folder
 end;
 
-function UseFl(Slot: String): Boolean;
-var
-  I: Integer;
+function UseFl(Slot: Integer): Boolean;
 begin
-  I := StrToInt(Slot);
-  Result := (I < FlFolders.Count) and ((FlPage = nil) or FlPage.Values[I]);
+  Result := (Slot < FlFolders.Count) and FlPage.Values[Slot];
 end;
 
 function FlTarget(Slot: String): String;
@@ -271,7 +268,7 @@ begin
   Result := Result or (WizardIsComponentSelected('app') and InUse(ExpandConstant('{app}\AfAX.exe')));
   if WizardIsComponentSelected('fl') then
     for I := 0 to FlFolders.Count - 1 do
-      Result := Result or (UseFl(IntToStr(I)) and InUse(FlTarget(IntToStr(I)) + '\AfAX_x64.dll'));
+      Result := Result or (UseFl(I) and InUse(FlTarget(IntToStr(I)) + '\AfAX_x64.dll'));
 end;
 
 { Before anything is changed: all files must be free, or nothing is installed at all. Setup has

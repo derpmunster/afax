@@ -99,6 +99,35 @@ jobs:
           path: manual-out/*.pdf
           if-no-files-found: error
 
+  # A quick look before the long builds: the Windows installer with stand-in files, and a picture of
+  # each of its pages. A mistake in its script shows up here in a minute or two.
+  pages:
+    name: Installer pages
+    if: inputs.platforms != 'macos'
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build the installer with stand-in files
+        shell: pwsh
+        run: |
+          foreach ($f in 'dist\AfAX.vst3\Contents\x86_64-win\AfAX.vst3', 'dist\AfAX.clap', 'dist\AfAX.exe', 'dist\FL Studio\AfAX\AfAX_x64.dll',
+                         'manual\AFAX_Manual.pdf', 'manual\AFAX_QuickStart.pdf', 'manual\AFAX_Preset_Reference.pdf') {
+            New-Item -Force $f -Value 'stand-in' | Out-Null
+          }
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" /Qp /DAppVersion=1.0.0 "/DFiles=$PWD\dist" "/DManual=$PWD\manual" "/O$PWD" installer\windows\AfAX.iss
+          exit $LASTEXITCODE
+
+      - name: Photograph its pages
+        shell: pwsh
+        run: installer\windows\photograph.ps1 -Setup "$PWD\AfAX-Windows-x64-Setup.exe" -Out "$PWD\pages"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: installer-pages
+          path: pages
+
   build:
     name: ${{ matrix.name }}
     needs: manual
@@ -263,19 +292,6 @@ jobs:
           -OldZip "$PWD\old" -Version $env:VERSION -Pluginval "$PWD\pluginval.exe"
           -FlHost (Get-ChildItem build -Recurse -Filter afax_fl_host.exe | Select-Object -First 1).FullName
 
-      # Only to look at, on test runs of Windows alone.
-      - name: Photograph the installer's pages
-        if: runner.os == 'Windows' && inputs.platforms == 'windows'
-        continue-on-error: true
-        shell: pwsh
-        run: installer\windows\photograph.ps1 -Setup "$PWD\AfAX-Windows-x64-Setup.exe" -Out "$PWD\pages"
-
-      - uses: actions/upload-artifact@v4
-        if: runner.os == 'Windows' && inputs.platforms == 'windows'
-        with:
-          name: AfAX-Windows-pages
-          path: pages
-
       # Mac. Signed and notarized when the release environment has the Apple secrets.
       - name: Import the Apple certificates
         if: runner.os == 'macOS'
@@ -325,7 +341,7 @@ jobs:
   # manual run or push to main, or a numbered release. Every release has all of them.
   release:
     name: Release
-    needs: [manual, build]
+    needs: [manual, pages, build]
     if: (github.event_name == 'workflow_dispatch' && inputs.platforms == 'all') || startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'push' && github.ref == 'refs/heads/main')
     runs-on: ubuntu-latest
     permissions:
