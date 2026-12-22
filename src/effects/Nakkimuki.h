@@ -105,15 +105,15 @@ public:
         // finds the hits (punch = transient lift, slowMs = how long a hit's attack lasts).
         struct Voicing { float f1, f2, low, mid, high, sub, squash, punch, slowMs; };
         static constexpr Voicing voicings[] {
-            { 150.0f, 2500.0f, 1.0f, 0.8f, 0.8f, 1.0f, 1.0f, 1.0f, 14.0f },  // Drums (whole kit)
-            { 110.0f, 1500.0f, 1.2f, 0.9f, 0.4f, 1.3f, 0.6f, 0.6f, 20.0f },  // Bass
+            { 150.0f, 2500.0f, 1.0f, 0.8f, 1.1f, 1.0f, 1.0f, 1.0f, 14.0f },  // Drums (whole kit)
+            { 110.0f, 1500.0f, 1.2f, 0.9f, 0.9f, 1.3f, 0.6f, 0.6f, 20.0f },  // Bass
             { 220.0f, 3500.0f, 0.5f, 1.0f, 0.9f, 0.2f, 0.8f, 0.4f, 20.0f },  // Vocal
             { 160.0f, 3000.0f, 0.9f, 1.0f, 1.0f, 0.8f, 0.7f, 0.7f, 16.0f },  // Synth
-            { 120.0f, 4000.0f, 0.6f, 0.5f, 0.5f, 0.6f, 0.5f, 0.5f, 25.0f },  // Mix bus (gentle)
-            {  90.0f, 2200.0f, 1.4f, 0.7f, 0.6f, 1.5f, 0.9f, 1.2f, 12.0f },  // Kick: thump, weight and beater click
-            { 180.0f, 3200.0f, 0.8f, 1.3f, 0.9f, 0.3f, 1.2f, 1.1f, 10.0f },  // Snare: body, crack and ring
-            { 450.0f, 6500.0f, 0.2f, 0.6f, 1.3f, 0.0f, 0.5f, 0.9f,  4.0f },  // Hat: tight tick and sizzle
-            { 300.0f, 5000.0f, 0.2f, 0.5f, 1.1f, 0.0f, 0.8f, 0.5f,  8.0f },  // Cymbals: wash and shimmer
+            { 120.0f, 4000.0f, 0.6f, 0.5f, 0.8f, 0.6f, 0.5f, 0.5f, 25.0f },  // Mix bus (gentle)
+            {  90.0f, 2200.0f, 1.4f, 0.7f, 1.2f, 1.5f, 0.9f, 1.2f, 12.0f },  // Kick: thump, weight and beater click
+            { 180.0f, 3200.0f, 0.8f, 1.3f, 1.5f, 0.3f, 1.2f, 1.1f, 10.0f },  // Snare: body, crack and ring
+            { 450.0f, 5000.0f, 0.2f, 2.5f, 1.6f, 0.0f, 1.5f, 0.9f,  4.0f },  // Hat: tight tick and sizzle, short and quiet, so driven harder
+            { 300.0f, 5000.0f, 0.2f, 1.5f, 1.3f, 0.0f, 1.4f, 0.5f,  8.0f },  // Cymbals: wash and shimmer
         };
         // Where Sub Note looks for the note in each of them.
         static constexpr dsp::SubNote::Voice subVoices[] {
