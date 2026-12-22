@@ -1,6 +1,6 @@
 # ÄfÄX demo reel prompt: show the whole family
 
-2026-12-22. Asked for by Eetu; the living copy is [this Claude Doc](https://claude.ai/artifact/75ZzPGjhDCB47PCCNyMcks). It made reel v8 for v0.7.0 and, with Peikko added, reel v9 for v0.8.0. `tools/DemoReel.cpp` carries it out.
+2026-12-22. Asked for by Eetu; the living copy is [this Claude Doc](https://claude.ai/artifact/75ZzPGjhDCB47PCCNyMcks). It made reel v8 for v0.7.0 and, with Peikko added, reel v10 for v0.8.0 (v9 with smoother reverb tails). `tools/DemoReel.cpp` carries it out.
 
 ## The brief
 

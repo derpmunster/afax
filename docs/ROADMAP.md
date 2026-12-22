@@ -199,7 +199,7 @@ The [report](https://claude.ai/artifact/K37fh8EUX3Gmx75u6Q6dgR) uses the same to
 | Item | Status |
 | --- | --- |
 | Manual, Preset Reference, Quick Start, release notes, version 0.8.0 | done |
-| Demo reel with Peikko and 17 signs (Eetu, 2026-12-22: "reel approved", no separate round) | done: reel v9, 4:08 (brief in `docs/prompts/DEMO_REEL.md`) |
+| Demo reel with Peikko and 17 signs (Eetu, 2026-12-22: "reel approved", no separate round) | done: reel v10, 4:08 (brief in `docs/prompts/DEMO_REEL.md`) |
 
 ## Later
 
