@@ -128,12 +128,12 @@ Click the preset name to open the list over the controls. The track keeps playin
 
 | Name (UI) | Param ID | Plain English | Technical | Range / default | Try This |
 |---|---|---|---|---|---|
+| **Amount** | `amount` | One knob for the whole setting: 0 % is subtle, 100 % is as designed, 150 % is extreme. | Scales the controls that make the effect stronger, and leaves the others alone. Your knobs and automation are never changed. See Amount below. | 0–150 % / 100 % | Load any preset, then turn only this. |
 | **In** | — | Input peak level. | Peak per block, both channels. | — | If it's pinned, lower the track before ÄfÄX. |
 | **Input** | `in_gain` | How hard you hit the effect. | Smoothed gain on the wet path only; dry is untouched. | −24 to +24 dB / 0 dB | On Räyhääjä, +6 dB Input = more drive without touching Drive. |
 | **Mix** | `mix` | Dry/wet blend. | Linear blend after latency alignment. | 0–100 % / 100 % | 30 % of a heavy preset often beats 100 % of a light one. |
 | **Output** | `out_gain` | Final volume. | Applied after the blend. | −24 to +24 dB / 0 dB | Use it to level-match by ear when Level Match is off. |
 | **Out** | — | Output peak level. | — | — | — |
-| **Amount** | `amount` | One knob for the whole setting: 0 % is subtle, 100 % is as designed, 150 % is extreme. | Scales the controls that make the effect stronger, and leaves the others alone. Your knobs and automation are never changed. See Amount below. | 0–150 % / 100 % | Load any preset, then turn only this. |
 | **Compare versions 1–4** | — (saved in project) | Four sets of settings to switch between. | Each stores the effect choice, its parameters, Input, Mix, Output, Focus, Amount and Motion. Bypass, Delta, Level Match and Set Level stay as they are. | 4 versions | Dial a sound on 1, click 2, change it, flip between them. |
 | **Undo / Redo** | — | Undo/redo edits, preset loads and switching versions. | One step per knob gesture. | — | Ctrl+Z (Cmd+Z), Ctrl+Shift+Z or Ctrl+Y. |
 | **Set Level** | `trim` | Brings the track to the level the presets are made for, so compressors and drives react as intended. Play the track and click it. After four seconds of sound it sets itself, and never lifts peaks above −3 dBFS. Right-click to go back to 0 dB. Not on Maisteri and Kuri-Kalle. | Measures RMS while something plays (silence is skipped), trims to −18 dBFS RMS going into the effect, and takes the same amount back out after it. | −24 to +24 dB / 0 dB | Click it once on every new track, before you try presets. |
@@ -740,7 +740,7 @@ The DSP is identical in every host. Two real differences: FL shows effect names 
 Both work: mono in = mono out, stereo in = stereo out. On mono, Width, Stereo Phase and Stereo Drift have nothing to widen, and Suodatin's Stereo and Mid/Side routings fall back to Single. Widening controls: Maisteri Width and Low/Mid/High Width (keeps bass mono below Mono Bass), Kaikuu Width/Ping-Pong/L/R Offset, Kaivo Width, Monistaja Width, Löyly Stereo Drift, Iikuu per-band Mid/Side/Left/Right. Nakkimuki's Mono Bass (on by default) keeps its low end centred.
 
 **How heavy is it on CPU?**
-Only the selected effect runs, and unused effects free their memory. At 48 kHz with 64-sample buffers, every effect's default settings measured under 2 % of one core on our test machine. The heavier ones are Kaivo (8-line reverb network), Piu-Pau, Maisteri (a full mastering chain, more with Linear EQ Phase), Räyhääjä at **Best (4×)** quality, Suodatin in Serial/Parallel routings with non-linear types (runs at 2× internally), and Monistaja with 8 voices. To reduce: Räyhääjä Quality → Good (2×), Nakkimuki and Löyly Quality → Eco, fewer Monistaja Voices, Suodatin Routing → Single, and put reverb on one send instead of on every track.
+Only the selected effect runs, and unused effects free their memory. At 48 kHz with 64-sample buffers, every effect's default settings measured under 2 % of one core on our test machine. The heavier ones are Kaivo (8-line reverb network), Maisteri (a full mastering chain, more with Linear EQ Phase), Räyhääjä at **Best (4×)** quality, Suodatin in Serial/Parallel routings with non-linear types (runs at 2× internally), and Monistaja with 8 voices. To reduce: Räyhääjä Quality → Good (2×), Nakkimuki and Löyly Quality → Eco, fewer Monistaja Voices, Suodatin Routing → Single, and put reverb on one send instead of on every track.
 
 **My one-shot sweep does nothing.**
 It waits for **Start**. Switch it on (or automate it) while the song plays. A project that was saved with Start on doesn't play the sweep when it opens: switch it off and on.
@@ -749,7 +749,7 @@ It waits for **Start**. Switch it on (or automate it) while the song plays. A pr
 Amount is away from 100 %, or Motion is on. The mark on the knob shows the value in use. Set Amount to 100 % and Motion off to hear exactly what the knobs say.
 
 **My sidechain preset does nothing special.**
-"Sidechain:" presets need a key signal routed into ÄfÄX's sidechain input. The ones marked *(needs key input)* on Kaikuu, Kaivo and Shhh! do nothing until a key arrives. Effects with a key input: Iikuu (Make Room), PaineKompura, Suodatin, MultiKompro, Shhh!, Kaikuu and Kaivo (Duck Source).
+"Sidechain:" presets need a key signal routed into ÄfÄX's sidechain input. The ones marked *(needs key input)* on Kaikuu, Kaivo and Shhh! do nothing until a key arrives. Effects with a key input: Iikuu (Make Room), PaineKompura, Suodatin, MultiKompro, Shhh!, Kaikuu and Kaivo (Duck Source), and every effect while Motion's With is set to Sidechain.
 
 **Where are my presets?**
 `Documents/AfAX/Presets/<effect key>/*.afaxpreset`, e.g. `Documents/AfAX/Presets/diilei/` for Kaikuu. Your stars are in `Documents/AfAX/Presets/Favourites.txt`.

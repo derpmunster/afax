@@ -4,7 +4,7 @@
 /*FONTS*/
 @page { size: A4 landscape; margin: 8mm 10mm; }
 * { box-sizing: border-box; }
-body { font-family: 'IBM Plex Sans Condensed', 'DejaVu Sans', Arial, sans-serif; font-size: 8.4pt; line-height: 1.23; color: #1c1c1a; margin: 0; font-variant-numeric: tabular-nums; }
+body { font-family: 'IBM Plex Sans Condensed', 'DejaVu Sans', Arial, sans-serif; font-size: 8.4pt; line-height: 1.2; color: #1c1c1a; margin: 0; font-variant-numeric: tabular-nums; }
 h1 { font-size: 21pt; font-weight: 600; line-height: 1; margin: 0; }
 h1 small { font-size: 9pt; font-weight: 400; color: #5c584f; margin-left: 8px; }
 h2 { font-size: 12pt; font-weight: 600; margin: 9px 0 2px; }
@@ -14,8 +14,8 @@ b { font-weight: 600; }
 .cols { display: grid; grid-template-columns: 1.05fr 1.2fr 0.9fr; gap: 18px; }
 table { border-collapse: collapse; width: 100%; }
 th { text-align: left; font-weight: 600; padding: 1px 6px 1px 0; border-bottom: 1.5px solid #1c1c1a; }
-td { border-bottom: 1px solid #d6d3cb; padding: 1.4px 6px 1.4px 0; vertical-align: top; }
-.map { position: relative; width: 90%; margin: 2px 0 4px; }
+td { border-bottom: 1px solid #d6d3cb; padding: 1px 6px 1px 0; vertical-align: top; }
+.map { position: relative; width: 84%; margin: 2px 0 4px; }
 .map img { display: block; width: 100%; }
 .map .n { position: absolute; transform: translate(-50%, -50%); }
 .n { display: inline-block; background: #ffcf33; color: #1c1c1a; width: 13px; height: 12px; text-align: center; font-weight: 600; font-size: 7.4pt; line-height: 12px; }
@@ -32,21 +32,22 @@ code { font-family: inherit; color: #5c584f; }
 <div>
 <h2>The window</h2>
 <div class="map"><img src="{{GALLERY}}/06_riiverbi.png" alt="Kaivo in the Simple view">
-<b class="n" style="left:1.2%;top:5.3%">1</b><b class="n" style="left:44.4%;top:5.3%">2</b><b class="n" style="left:94.2%;top:1.5%">3</b><b class="n" style="left:1.2%;top:13.3%">4</b><b class="n" style="left:20.1%;top:13.3%">5</b><b class="n" style="left:98.7%;top:18.7%">6</b><b class="n" style="left:6.1%;top:83.5%">7</b><b class="n" style="left:16.8%;top:83.5%">8</b><b class="n" style="left:26.2%;top:83.5%">9</b><b class="n" style="left:40.4%;top:83.5%">10</b><b class="n" style="left:59.7%;top:83.5%">11</b><b class="n" style="left:78.7%;top:83.5%">12</b>
+<b class="n" style="left:1.2%;top:5.3%">1</b><b class="n" style="left:44.4%;top:5.3%">2</b><b class="n" style="left:94.2%;top:1.5%">3</b><b class="n" style="left:1.2%;top:13.3%">4</b><b class="n" style="left:20.1%;top:13.3%">5</b><b class="n" style="left:98.7%;top:18.7%">6</b><b class="n" style="left:2.3%;top:83.5%">7</b><b class="n" style="left:16.2%;top:83.5%">8</b><b class="n" style="left:25.8%;top:83.5%">9</b><b class="n" style="left:33.6%;top:83.5%">10</b><b class="n" style="left:45.4%;top:83.5%">11</b><b class="n" style="left:62.4%;top:83.5%">12</b><b class="n" style="left:79.4%;top:83.5%">13</b>
 </div>
 <table class="legend">
 <tr><td><b class="n">1</b></td><td>Pick 1 of 16 effects (<code>effect</code>). 30 ms crossfade</td></tr>
-<tr><td><b class="n">2</b></td><td>Load resets the effect + sets Mix 100 % (or the preset's Mix). Input/Output kept</td></tr>
+<tr><td><b class="n">2</b></td><td>Load resets the effect, Amount, Motion and Mix. Input/Output kept</td></tr>
 <tr><td><b class="n">3</b></td><td>Bypass, with matched latency (<code>bypass</code>)</td></tr>
 <tr><td><b class="n">4</b></td><td>Simple: the main controls. Advanced: all of them</td></tr>
 <tr><td><b class="n">5</b></td><td>Live status: GR, LUFS, delay ms. A small square in front = needs attention, e.g. no sidechain key</td></tr>
 <tr><td><b class="n">6</b></td><td>The effect's instrument, or its curve. In Iikuu and Maisteri: drag a dot = freq/gain · wheel = Q · double-click = on/off</td></tr>
-<tr><td><b class="n">7</b></td><td>Input −24…+24 dB, feeds the effect only (<code>in_gain</code>)</td></tr>
-<tr><td><b class="n">8</b></td><td>Mix 0–100 %, default 100 % (<code>mix</code>)</td></tr>
-<tr><td><b class="n">9</b></td><td>Output −24…+24 dB, after the blend (<code>out_gain</code>)</td></tr>
-<tr><td><b class="n">10</b></td><td>4 sets of settings to compare. Right-click = copy current settings here · Ctrl/Cmd+Z, Ctrl+Shift+Z/Ctrl+Y</td></tr>
-<tr><td><b class="n">11</b></td><td>Set Level: play, click, wait 4 s · Level Match ±24 dB, fair A/B (<code>gain_match</code>)</td></tr>
-<tr><td><b class="n">12</b></td><td>Delta: only what the effect adds/removes (<code>delta</code>) · Focus: only part of the sound gets the effect</td></tr>
+<tr><td><b class="n">7</b></td><td><b>Amount:</b> the whole preset, 0 % subtle · 100 % as designed · 150 % extreme (<code>amount</code>)</td></tr>
+<tr><td><b class="n">8</b></td><td>Input −24…+24 dB, feeds the effect only (<code>in_gain</code>)</td></tr>
+<tr><td><b class="n">9</b></td><td>Mix 0–100 %, default 100 % (<code>mix</code>)</td></tr>
+<tr><td><b class="n">10</b></td><td>Output −24…+24 dB, after the blend (<code>out_gain</code>)</td></tr>
+<tr><td><b class="n">11</b></td><td>4 sets of settings to compare. Right-click = copy current settings here · Ctrl/Cmd+Z, Ctrl+Shift+Z/Ctrl+Y</td></tr>
+<tr><td><b class="n">12</b></td><td>Set Level: play, click, wait 4 s · Level Match ±24 dB, fair A/B (<code>gain_match</code>)</td></tr>
+<tr><td><b class="n">13</b></td><td>Delta: only what the effect adds/removes (<code>delta</code>) · Focus: only part of the sound gets the effect · <b>Motion:</b> moves one knob by tempo, playing or sidechain</td></tr>
 <tr><td></td><td>Right-click any control = host automation menu · window resizes 75–200 %</td></tr>
 </table>
 <h2>Install</h2>
@@ -70,9 +71,9 @@ code { font-family: inherit; color: #5c584f; }
 <tr><td>Snare ring</td><td class="ok">Iikuu › Drums: Snare, Remove Ring</td><td class="no">Snare, Body and Crack</td></tr>
 <tr><td>Vocal EQ</td><td class="ok">Iikuu › Vocal: Clean and Present</td><td class="no">FX: Telephone</td></tr>
 <tr><td>Vocal levelling</td><td class="ok">PaineKompura › Vocal: Leveler</td><td class="no">Vocal: Catch the Peaks</td></tr>
-<tr><td>Vocal "s"</td><td class="ok">Shhh! › Vocal: Bright Voice / Deep Voice</td><td class="no">Cymbal Tamer</td></tr>
+<tr><td>Vocal "s"</td><td class="ok">Shhh! › Vocal: Bright Voice / Deep Voice</td><td class="no">Cymbals: Tamer</td></tr>
 <tr><td>Vocal lo-fi, clear</td><td class="ok">Löyly › Vocal: Lo-Fi Bedroom</td><td class="no">Murskaaja › Vocal: Radio Robot</td></tr>
-<tr><td>Vocal telephone</td><td class="ok">Iikuu › FX: Telephone · Suodatin › Basic: Band-Pass Telephone</td><td class="no">Broken Digital: Dropouts</td></tr>
+<tr><td>Vocal telephone</td><td class="ok">Iikuu › FX: Telephone · Suodatin › Basic: Band-Pass Telephone</td><td class="no">FX: Dropouts</td></tr>
 <tr><td>Vocal delay (send)</td><td class="ok">Kaikuu › Send: Vocal Delay, Echo Only</td><td class="no">Vocal: Slapback</td></tr>
 <tr><td>Vocal reverb (send)</td><td class="ok">Kaivo › Send: Vocal Plate, Reverb Only</td><td class="no">Space: Cathedral</td></tr>
 <tr><td>Bass thicker</td><td class="ok">Nakkimuki › Bass: Sausage Fat</td><td class="no">Drums: Thick Kit</td></tr>
@@ -81,10 +82,12 @@ code { font-family: inherit; color: #5c584f; }
 <tr><td>Pad nostalgic</td><td class="ok">Löyly › Synth: Pad Cassette</td><td class="no">FX: Broken Tape Machine</td></tr>
 <tr><td>Pad space</td><td class="ok">Kaivo › Synth: Pad, Endless</td><td class="no">Drums: Tight Room</td></tr>
 <tr><td>Filter build</td><td class="ok">Suodatin › Pop: Intro Low-Pass Build</td><td class="no">Techno: Acid Squelch</td></tr>
+<tr><td>Vocal, sung twice</td><td class="ok">Monistaja › Start Here: Vocal, Sung Twice</td><td class="no">Vocal: Backing, Stacked Eight High</td></tr>
+<tr><td>Stutter into the next bar</td><td class="ok">Murskaaja › Rhythmic: Stutter Into the Next Bar</td><td class="no">FX: Dropouts</td></tr>
 <tr><td>Synth wider</td><td class="ok">Monistaja › Synth: Supersaw Spread</td><td class="no">FX: Seasick Tape</td></tr>
-<tr><td>Mix bus extra</td><td class="ok">Löyly › Mix Bus: Tape Machine</td><td class="no">any Extreme: / FX:</td></tr>
-<tr><td>Master, streaming</td><td class="ok">Maisteri › Streaming: Balanced · Kuri-Kalle › Streaming: Safe -1 dBTP</td><td class="no">Club: Hard and Loud</td></tr>
-<tr><td>Master, 16-bit file</td><td class="ok">Kuri-Kalle › CD Master (16-bit Dither)</td><td class="no">Mastering: 24-bit Final</td></tr>
+<tr><td>Mix bus extra</td><td class="ok">Löyly › Mix Bus: Tape Machine</td><td class="no">any FX:</td></tr>
+<tr><td>Master, streaming</td><td class="ok">Maisteri › Master: Streaming, Balanced</td><td class="no">Master: Club, Hard and Loud</td></tr>
+<tr><td>Master, 16-bit file</td><td class="ok">Kuri-Kalle › Master: CD (16-bit Dither)</td><td class="no">Master: 24-bit Final</td></tr>
 <tr><td>Duck under kick</td><td class="ok">PaineKompura › Sidechain: Ducking (needs key input) + routed key</td><td class="no">same, no key</td></tr>
 </table>
 <div class="foot">Names are <b>Source: Job</b>. Read the part before the colon first. <b>Send:</b> presets go on a return track. All {{PRESETS}} with exact values are in the Factory Preset Reference.</div>
@@ -93,8 +96,8 @@ code { font-family: inherit; color: #5c584f; }
 <div>
 <h2>3 recipes</h2>
 <div class="rec"><b class="t">1 · Fat drum loop in 30 s</b><br>Insert › Nakkimuki › <b>Drums: Thick Kit</b> [Drums, Fat 50, Grease 30]. <i>Then</i> Mix 50 %. Level Match on, Bypass to compare.</div>
-<div class="rec"><b class="t">2 · Broken-machine drums</b><br>Insert › Murskaaja › <b>Broken Digital: Dropouts</b> [12 bit, 32000 Hz, Glitch 50]. Glitch → 25 %, Mix 70 %. Second ÄfÄX: Suodatin › <b>Basic: Band-Pass Telephone</b> at Mix 40 %.</div>
-<div class="rec"><b class="t">3 · Riser into the drop</b><br>Insert › Suodatin › <b>Pop: Intro Low-Pass Build</b> [Ladder 24 LP, 900 Hz, LFO 60 %, synced 4/1]. Automate Cutoff 300 Hz → 20 kHz over 8 bars, then Mix 100 → 0 % on the downbeat.</div>
+<div class="rec"><b class="t">2 · Broken-machine drums</b><br>Insert › Murskaaja › <b>FX: Dropouts</b> [12 bit, 32000 Hz, Glitch 50]. Glitch → 25 %, Mix 70 %. Second ÄfÄX: Suodatin › <b>Basic: Band-Pass Telephone</b> at Mix 40 %.</div>
+<div class="rec"><b class="t">3 · Riser into the drop</b><br>Insert › Väpättäjä › <b>FX: Riser, Four Bars to the Drop</b> [Jet, One-Shot Up, Length 4 bars]. Automate Start to On four bars before the drop. It ends on the downbeat, in any tempo.</div>
 <h2>The 16 effects</h2>
 <table>
 <tr><td>Iikuu</td><td>Parametric EQ</td><td>Räyhääjä</td><td>Distortion</td></tr>

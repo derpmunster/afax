@@ -73,9 +73,21 @@ def unit_of(p):
             return ' ms' if u == ' s' and 'ms' in p['minText'] + p['maxText'] else u
     return ''
 
+def motion(name, v):
+    p = P[name]
+    if name == 'motion':
+        return 'Motion = ' + ('On' if v > 0.5 else 'Off')
+    if name == 'motion_target':
+        return 'Motion moves ' + U[d['targets'][int(round(v))]]['label']
+    if p['choices']:
+        return f"{p['name']} = {p['choices'].split('|')[int(round(v))]} ({num(v)})"
+    return f"{p['name']} = {num(v)}{unit_of(p)}"
+
 def fmt(key, name, v):
     if name == 'mix':
         return f"Mix {num(v)} %"
+    if name.startswith('motion'):
+        return motion(name, v)
     p = P[f"{key}.{name}"]
     label = U[p['id']]['label']
     if p['choices']:
@@ -87,7 +99,7 @@ def fmt(key, name, v):
 # Preset Reference, straight from the factory preset table.
 ref = ["# ÄfÄX Factory Preset Reference", "",
        f"Every factory preset in ÄfÄX v{version}, with its values copied straight from the plugin (`src/Presets.cpp`). Nothing here is rounded or invented.", "",
-       "**How to read it.** Each preset lists only the controls it changes. When you load a preset, ÄfÄX first resets every control of that effect to its default, then applies these values, so anything not listed sits at its default (see the manual's parameter tables). Mix goes to 100 % unless the preset lists a Mix value. Input and Output are left as they are. Choice controls show the item name with its index in brackets, the way the code stores it. Switches show On (1) or Off (0). Units are the ones on the knob: dB, Hz, ms, %, st (semitones), s.", "",
+       "**How to read it.** Each preset lists only the controls it changes. When you load a preset, ÄfÄX first resets every control of that effect to its default, then applies these values, so anything not listed sits at its default (see the manual's parameter tables). Mix goes to 100 % unless the preset lists a Mix value, Amount always goes to 100 %, and Motion is off unless the preset lists it. Input and Output are left as they are. Choice controls show the item name with its index in brackets, the way the code stores it. Switches show On (1) or Off (0). Units are the ones on the knob: dB, Hz, ms, %, st (semitones), s.", "",
        "Preset names follow the pattern **Source: Job**, so the part before the colon tells you what to put it on.", "",
        "## Contents", ""]
 ref += [f"{i + 1}. {fxnames[i]} ({counts[i]} presets)" for i in range(len(KEYS))]
