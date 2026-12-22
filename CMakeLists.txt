@@ -86,7 +86,8 @@ target_sources(AFAX PRIVATE
     src/ui/ResponseCurve.cpp
     src/ui/GainHistoryView.cpp
     src/ui/CabinetStrip.cpp
-    src/ui/MaisteriStrip.cpp)
+    src/ui/MaisteriStrip.cpp
+    src/ui/LoudnessView.cpp)
 target_include_directories(AFAX PUBLIC src)
 
 # The editor's typeface (IBM Plex Sans Condensed, SIL Open Font License), built into the plugin.

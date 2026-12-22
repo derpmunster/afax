@@ -65,7 +65,7 @@ namespace
             t[(size_t) EffectId::bittikrassari] = R { { "bits", 16.0f, 1.0f, 0.6f }, { "rate", 48000.0f, 1.0f, 0.5f }, { "noise", 0.0f }, { "wobble", 0.0f }, { "glitch", 0.0f }, { "jitter", 0.0f },
                                                       { "mix", 0.0f, 0.8f, 0.0f, 100.0f, { "beat", choice ({ 1, 2, 3, 4 }) } } }; // a stutter can only be mixed in
             t[(size_t) EffectId::nakkimuki] = R { { "fat", 0.0f }, { "grease", 0.0f }, { "lard", 0.0f }, { "subnote", 0.0f } };
-            t[(size_t) EffectId::limitteri] = R { { "gain", 0.0f, 1.0f, 0.6f } };
+            t[(size_t) EffectId::limitteri] = R { { "gain", 0.0f, 1.0f, 0.6f }, { "clip", 0.0f } };
             t[(size_t) EffectId::diiassari] = R { { "threshold", 0.0f, 0.6f, 0.4f }, { "range", 0.0f } };
             t[(size_t) EffectId::chorus] = R { { "depth", 0.0f, 0.7f }, { "level", 0.0f, 1.0f, 0.6f, 100.0f, { "killdry", choice ({ 0 }) } }, { "feedback", 0.0f, 1.0f, 1.0f, 70.0f }, { "timing", 0.0f, 0.5f, 0.5f } };
             t[(size_t) EffectId::loyly] = R { { "warmth", 0.0f }, { "worn", 0.0f }, { "grain", 0.0f }, { "wobble", 0.0f }, { "crackle", 0.0f } };

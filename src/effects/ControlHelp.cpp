@@ -315,6 +315,8 @@ namespace
             { "limitteri.lookahead", "How early it sees peaks coming. Longer is cleaner and adds latency." },
             { "limitteri.truepeak", "Also catches peaks that only appear between samples when the file is played back." },
             { "limitteri.dither", "Turn on only for the final export, set to the file's bit depth." },
+            { "limitteri.clip", "Shaves this much off short peaks before the limiter, so drums stay punchy and the mix pumps less. Long notes are left alone." },
+            { "limitteri.link", "At 100 % both sides are turned down together. Lower keeps a hit on one side from ducking the other." },
 
             // Shhh!
             { "diiassari.threshold", "How strong an S must be before it is turned down." },

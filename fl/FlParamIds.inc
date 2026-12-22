@@ -416,3 +416,5 @@
 "suodatin.level",
 "nakkimuki.subnote",
 "nakkimuki.suboct",
+"limitteri.clip",
+"limitteri.link",

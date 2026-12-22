@@ -1,4 +1,5 @@
 #include "Shapes.h"
+#include "effects/Limitteri.h"
 
 namespace afax
 {
@@ -39,10 +40,18 @@ const Look ledgerLook {
             box (paper, 26, 0, 102, 74);
             g.setFont (type::regular (type::small));
             g.setColour (inks.quiet);
-            g.drawText ("Over the limit", juce::Rectangle<float> (34, 8, 86, 14), juce::Justification::centredLeft);
-            g.setFont (type::semibold (24.0f));
-            g.setColour (r.on && r.reductionDb >= 0.05f ? inks.signal : inks.ink);
-            g.drawText ((r.reductionDb >= 0.05f ? "-" : "") + juce::String (r.reductionDb, 1) + " dB", juce::Rectangle<float> (34, 28, 86, 30), juce::Justification::centredRight);
+            g.drawText ("Over the limit", juce::Rectangle<float> (34, 5, 86, 14), juce::Justification::centredLeft);
+            auto entry = [&] (float db, juce::Font font, juce::Rectangle<float> line, const char* name = "")
+            {
+                g.setFont (font);
+                g.setColour (r.on && db >= 0.05f ? inks.signal : inks.ink);
+                g.drawText ((db >= 0.05f ? "-" : "") + juce::String (db, 1) + " dB", line, juce::Justification::centredRight);
+                g.setColour (inks.quiet);
+                g.drawText (name, line, juce::Justification::centredLeft);
+            };
+            entry (r.reductionDb, type::semibold (24.0f), { 34, 20, 86, 28 });
+            if (r.value ("clip") > 0.0f)
+                entry (r.on ? r.as<Limitteri>().getClippedDb() : 0.0f, type::regular (type::small), { 34, 49, 86, 14 }, "Clipped");
             box (dark, 0, 68, 154, 96);
             box (dark.darker (0.5f), 16, 68, 122, 7);
             for (int y = 0; y < 3; ++y)

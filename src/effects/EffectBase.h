@@ -176,6 +176,15 @@ protected:
         std::stable_sort (ui.begin(), ui.end(), [&rank] (const ParamSpec& a, const ParamSpec& b) { return rank (a) < rank (b); });
     }
 
+    /** Shows a control in the editor right behind another one, wherever it was registered. */
+    void showBehind (const juce::String& name, const juce::String& other)
+    {
+        auto find = [this] (const juce::String& n) { return std::find_if (ui.begin(), ui.end(), [id = pid (n)] (const ParamSpec& s) { return s.id == id; }); };
+        const auto moved = *find (name);
+        ui.erase (find (name));
+        ui.insert (find (other) + 1, moved);
+    }
+
     /** Set one of this effect's parameters from the message thread. */
     void setParam (juce::AudioProcessorValueTreeState& state, const juce::String& name, float plainValue)
     {

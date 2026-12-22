@@ -1,86 +1,66 @@
 #pragma once
 
 #include "EffectBase.h"
+#include "MasterMetered.h"
 #include "dsp/Dynamics.h"
+#include "dsp/PeakClip.h"
 
 namespace afax
 {
 
-/** Kuri-Kalle (internal key "limitteri") — lookahead true-peak limiter for mastering, with loudness targets. */
-class Limitteri final : public EffectBase
+/** Kuri-Kalle (internal key "limitteri") — lookahead true-peak limiter for mastering, with loudness targets.
+
+    Gain, then (in the Loud style) a soft clipper, then Clip, which shaves short peaks so that the
+    limiter behind it has less to turn down. */
+class Limitteri final : public EffectBase, public MasterMetered
 {
 public:
     Limitteri() : EffectBase (EffectId::limitteri) {}
 
-    enum P { gain, ceiling, releaseTime, style, target, learn, lookaheadMs, truePeak, dither, numParams };
-
-    /** Loudness targets shared with Maisteri. Items are only ever appended. */
-    struct TargetInfo
-    {
-        const char* name;
-        float lufs;        // integrated loudness to aim for (0 = no target)
-        float maxTruePeak; // recommended ceiling in dBTP
-        const char* playback; // who normalises playback to this level ("" = nobody)
-    };
-    static const std::vector<TargetInfo>& targets()
-    {
-        static const std::vector<TargetInfo> t {
-            { "Off", 0.0f, -1.0f, "" },
-            { "Streaming -14", -14.0f, -1.0f, "Spotify" },
-            { "Apple Music -16", -16.0f, -1.0f, "Apple Music" },
-            { "Podcast -16", -16.0f, -1.0f, "Podcast apps" },
-            { "CD -9", -9.0f, -0.3f, "" },
-            { "Club -8", -8.0f, -0.3f, "" },
-            { "YouTube -14", -14.0f, -1.0f, "YouTube" },
-            { "Amazon Music -14", -14.0f, -2.0f, "Amazon Music" },
-            { "Deezer -15", -15.0f, -1.0f, "Deezer" },
-            { "Broadcast EBU R128 -23", -23.0f, -1.0f, "" },
-            { "Broadcast ATSC A/85 -24", -24.0f, -2.0f, "" },
-        };
-        return t;
-    }
-    static const TargetInfo& targetInfo (int index)
-    {
-        return targets()[(size_t) juce::jlimit (0, (int) targets().size() - 1, index)];
-    }
-    static const juce::StringArray& targetNames()
-    {
-        static const juce::StringArray t = []
-        {
-            juce::StringArray names;
-            for (const auto& x : targets())
-                names.add (x.name);
-            return names;
-        }();
-        return t;
-    }
-    static float targetLufs (int index) { return targetInfo (index).lufs; }
+    enum P { gain, ceiling, releaseTime, style, target, learn, lookaheadMs, truePeak, dither,
+             clip, stereoLink, // v0.8.0
+             numParams };
 
     void addParameters (juce::AudioProcessorParameterGroup& g) override
     {
+        const juce::String main ("Main"), loudness ("Loudness"), detection ("Detection"), output ("Output");
+        setGroup (main);
         addFloat (g, "gain", "Gain", 0.0f, 24.0f, 0.0f, Unit::dB, true);
         addFloat (g, "ceiling", "Ceiling", -12.0f, 0.0f, -1.0f, Unit::dB, true);
         addFloat (g, "release", "Release", 1.0f, 1000.0f, 80.0f, Unit::ms, true, 80.0f);
         addChoice (g, "style", "Style", { "Transparent", "Punchy", "Loud", "Safe" }, 0, true);
+        setGroup (loudness);
         addChoice (g, "target", "Target", targetNames(), 1, true);
         addBool (g, "learn", "Learn Gain", false, true);
+        setGroup (detection);
         addFloat (g, "lookahead", "Lookahead", 0.5f, 10.0f, 2.0f, Unit::ms, false);
         addBool (g, "truepeak", "True Peak", true, false);
+        setGroup (output);
         addChoice (g, "dither", "Dither", { "Off", "16-bit", "24-bit" }, 0, false);
+        // v0.8.0 (appended).
+        setVersionHint (4);
+        setGroup (main);
+        addFloat (g, "clip", "Clip", 0.0f, 6.0f, 0.0f, Unit::dB, true);
+        setGroup (detection);
+        addFloat (g, "link", "Stereo Link", 0.0f, 100.0f, 100.0f, Unit::percent, false);
+        orderUiGroups ({ main, loudness, detection, output });
+        showBehind ("clip", "gain");
     }
 
     void prepare (const juce::dsp::ProcessSpec& spec) override
     {
         sr = spec.sampleRate;
+        clipper.prepare (sr);
         limiter.prepare (sr, 10.0f, (int) spec.numChannels);
-        loudness.prepare (sr);
+        meter.prepare (sr);
     }
 
     void reset() override
     {
+        clipper.reset();
         limiter.reset();
-        loudness.reset();
-        clip.reset();
+        meter.reset();
+        loudClip.reset();
         lastGain = -1.0f;
     }
 
@@ -89,9 +69,9 @@ public:
         auto& b = c.main;
         const int n = b.getNumSamples();
         const int nch = std::min (2, b.getNumChannels());
-
-        if (resetMeterRequest.exchange (false))
-            loudness.reset();
+        if (n == 0)
+            return;
+        const float inPeak = b.getMagnitude (0, n);
 
         const int st = pi (style);
         float rel = p (releaseTime);
@@ -103,7 +83,8 @@ public:
 
         limiter.setLookahead (la);
         limiter.setParams (ceil, rel, pb (truePeak));
-        latency.store (limiter.getLatency());
+        limiter.setLink (p (stereoLink) / 100.0f);
+        latency.store (dsp::PeakClip::latency + limiter.getLatency()); // Clip is always in the path, so moving it doesn't move the latency
 
         const float g = dsp::dbToGain (p (gain)), gFrom = lastGain < 0.0f ? g : lastGain; // ramped, so automation has no steps
         lastGain = g;
@@ -115,10 +96,11 @@ public:
                 auto* x = b.getWritePointer (ch);
                 const float k = dsp::dbToGain (ceil + 2.0f);
                 for (int i = 0; i < n; ++i)
-                    x[i] = k * clip.process (x[i] / k, ch);
+                    x[i] = k * loudClip.process (x[i] / k, ch);
             }
         }
 
+        clipper.process (b, n, dsp::dbToGain (ceil), dsp::dbToGain (p (clip)));
         limiter.process (b, n);
 
         const int dith = pi (dither);
@@ -133,10 +115,9 @@ public:
             }
         }
 
-        loudness.process (b, n);
-        integrated.store (loudness.integrated);
-        shortTerm.store (loudness.shortTerm);
+        meter.process (b, n, inPeak);
         grNow.store (limiter.takeGainReduction());
+        clippedNow.store (std::max (clipper.takeReduction(), clippedNow.load() - 12.0f * (float) (n / sr))); // falls 12 dB a second, to be read
     }
 
     void messageThreadTick (juce::AudioProcessorValueTreeState& state) override
@@ -144,7 +125,7 @@ public:
         const bool learning = pb (learn);
         if (learning && ! wasLearning)
         {
-            resetMeterRequest = true;
+            meter.restart();
             learnTicks = 0;
         }
         wasLearning = learning;
@@ -158,48 +139,49 @@ public:
             return;
         }
         // Listen for ~6 s of music, then set Gain so integrated loudness hits the target.
-        if (++learnTicks >= 120 && integrated.load() > -60.0f)
+        const float integrated = getMeters().integrated;
+        if (++learnTicks >= 120 && integrated > -60.0f)
         {
-            const float newGain = juce::jlimit (0.0f, 24.0f, p (gain) + (targetLufs (t) - integrated.load()));
+            const float newGain = juce::jlimit (0.0f, 24.0f, p (gain) + (targetLufs (t) - integrated));
             setParam (state, "gain", newGain);
             setParam (state, "learn", 0.0f);
-            resetMeterRequest = true;
+            meter.restart();
         }
     }
 
     int getLatencySamples() const override { return latency.load(); }
-    /** A loud master limited above -1 dBTP: lossy streaming codecs may distort it. */
-    bool codecRisk() const { return integrated.load() > -11.0f && p (ceiling) > -1.0f && juce::String (targetInfo (pi (target)).playback).isNotEmpty(); }
-    bool isWarning() const override { return codecRisk(); }
+    bool isWarning() const override { return codecWarning().isNotEmpty(); }
     bool hasGainReductionMeter() const override { return true; }
     float getGainReductionDb() const override { return grNow.load(); }
+    /** The most Clip has just taken off a peak, in dB. */
+    float getClippedDb() const { return clippedNow.load(); }
 
     juce::String getStatusText() const override
     {
-        juce::String s = lufsText (integrated.load()) + " LUFS integrated, " + lufsText (shortTerm.load()) + " short term";
+        const auto m = getMeters();
+        juce::String s = lufsText (m.integrated) + " LUFS integrated, " + lufsText (m.shortTerm) + " short term";
         const int t = pi (target);
         if (pb (learn))
             return "Learning: " + s;
-        if (t > 0 && integrated.load() > -60.0f)
+        if (t > 0 && m.integrated > -60.0f)
         {
-            const float diff = integrated.load() - targetLufs (t);
+            const float diff = m.integrated - targetLufs (t);
             s << ", " << (diff >= 0 ? "+" : "") << juce::String (diff, 1) << " from the target";
         }
-        if (codecRisk())
-            s << ". Set Ceiling to -1 dB for streaming";
         return s;
     }
 
 private:
+    int getTarget() const override { return pi (target); }
+
     double sr = 44100.0;
     float lastGain = -1.0f; // below 0 after a reset
+    dsp::PeakClip clipper;
     dsp::Limiter limiter;
-    dsp::LoudnessMeter loudness;
-    dsp::Adaa<dsp::shapers::Tanh> clip;
+    dsp::Adaa<dsp::shapers::Tanh> loudClip;
     dsp::Noise noise;
     std::atomic<int> latency { 0 };
-    std::atomic<float> grNow { 0.0f }, integrated { -70.0f }, shortTerm { -70.0f };
-    std::atomic<bool> resetMeterRequest { false };
+    std::atomic<float> grNow { 0.0f }, clippedNow { 0.0f };
     bool wasLearning = false;
     int learnTicks = 0;
 };

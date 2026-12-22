@@ -1,6 +1,8 @@
-// v0.8.0: treble and quiet sounds through the saturation stages.
+// v0.8.0: treble and quiet sounds through the saturation stages, Nakkimuki's Sub Note, and Kuri-Kalle's
+// Clip, Stereo Link and loudness figures.
 #include "TestRig.h"
 #include "dsp/DspCore.h"
+#include "effects/MasterMetered.h"
 #include <catch2/catch_approx.hpp>
 
 using namespace afax;
@@ -239,4 +241,206 @@ TEST_CASE ("Sub Note comes and goes without a click", "[dsp][v080]")
     }
     INFO ("loudest thing above 1 kHz " << loudest << " dBFS");
     CHECK (loudest < -60.0);
+}
+
+namespace
+{
+    /** Four short hits a second. */
+    juce::AudioBuffer<float> hits (double sr, double seconds, float amp)
+    {
+        auto b = silence ((int) (sr * seconds));
+        for (int i = 0; i < b.getNumSamples(); ++i)
+        {
+            const double t = std::fmod (i / sr, 0.25);
+            for (int ch = 0; ch < 2; ++ch)
+                b.setSample (ch, i, amp * (float) (std::cos (twoPi * 700.0 * t) * std::exp (-t / 0.0015)));
+        }
+        return b;
+    }
+
+    /** How far a steady 5 kHz tone is turned down right after the hits, against just before the next one. */
+    double duckedDb (const juce::AudioBuffer<float>& b, double sr, int channel, int latency)
+    {
+        auto level = [&] (double from)
+        {
+            juce::AudioBuffer<float> part (1, (int) (0.01 * sr));
+            part.copyFrom (0, 0, b, channel, latency + (int) (from * sr), part.getNumSamples());
+            return toneDb (part, sr, 5000.0, 0);
+        };
+        double sum = 0.0;
+        for (int k = 4; k < 8; ++k)
+            sum += level (0.25 * k + 0.235) - level (0.25 * k + 0.012);
+        return sum / 4.0;
+    }
+
+    struct LimiterRig : Rig
+    {
+        explicit LimiterRig (std::initializer_list<std::pair<const char*, float>> settings, double rate = 48000.0) : Rig (EffectId::limitteri, rate)
+        {
+            for (auto [k, v] : settings)
+                set (juce::String ("limitteri.") + k, v);
+            run (silence (4 * block)); // the latency is told to the host between blocks
+        }
+    };
+}
+
+TEST_CASE ("Clip leaves the limiter less to turn down on hits, and keeps off everything else", "[dsp][limitteri][v080]")
+{
+    constexpr double sr = 48000.0;
+    auto drums = hits (sr, 2.5, 0.9f);
+    const auto tone = sine (sr, 2.5, 5000.0, 0.02f);
+    for (int ch = 0; ch < 2; ++ch)
+        drums.addFrom (ch, 0, tone, ch, 0, drums.getNumSamples());
+    auto run = [] (const juce::AudioBuffer<float>& in, float gain, float clip)
+    {
+        LimiterRig r ({ { "gain", gain }, { "clip", clip } });
+        return r.run (in);
+    };
+    LimiterRig any ({});
+    const int latency = any.p.getLatencySamples();
+    const double without = duckedDb (run (drums, 9.0f, 0.0f), sr, 0, latency), with = duckedDb (run (drums, 9.0f, 6.0f), sr, 0, latency);
+    INFO ("the tone ducks by " << without << " dB without Clip, " << with << " dB with 6 dB of it");
+    CHECK (without > 6.0);
+    CHECK (with < 0.5 * without);
+
+    // Below the ceiling nothing is touched, however loud the hits are against the rest.
+    auto quiet = drums;
+    quiet.applyGain (0.8f);
+    const auto passed = run (quiet, 0.0f, 6.0f);
+    float difference = 0.0f;
+    for (int i = 0; i + latency < quiet.getNumSamples(); ++i)
+        difference = std::max (difference, std::abs (passed.getSample (0, i + latency) - quiet.getSample (0, i)));
+    CHECK (difference == 0.0f);
+
+    // A note that stays over the ceiling is the limiter's job: clipping it would be heard.
+    for (double hz : { 45.0, 220.0, 3000.0 })
+    {
+        INFO (hz << " Hz");
+        const auto note = sine (sr, 1.5, hz, 0.8f);
+        const auto limited = run (note, 6.0f, 0.0f);
+        auto both = run (note, 6.0f, 6.0f);
+        for (int ch = 0; ch < 2; ++ch)
+            both.addFrom (ch, 0, limited, ch, 0, both.getNumSamples(), -1.0f);
+        CHECK (rmsDb (both, (int) (0.7 * sr)) < -70.0);
+    }
+}
+
+TEST_CASE ("With Clip on, Kuri-Kalle still keeps to its ceiling and reports its latency", "[dsp][limitteri][v080]")
+{
+    for (double sr : { 44100.0, 96000.0 })
+        for (float style : { 0.0f, 1.0f, 2.0f, 3.0f })
+        {
+            INFO (sr << " Hz, style " << style);
+            LimiterRig r ({ { "gain", 12.0f }, { "ceiling", -1.0f }, { "clip", 4.0f }, { "style", style } }, sr);
+            auto in = noise (sr, 1.0, 0.2f, 5);
+            const auto drums = hits (sr, 1.0, 0.9f);
+            for (int ch = 0; ch < 2; ++ch)
+                in.addFrom (ch, 0, drums, ch, 0, in.getNumSamples());
+            const auto out = r.run (in);
+            float peak = 0.0f;
+            dsp::TruePeakDetector detector;
+            for (int i = 0; i < out.getNumSamples(); ++i)
+                peak = std::max (peak, detector.process (out.getSample (0, i), 0));
+            CHECK (out.getMagnitude (0, out.getNumSamples()) <= dsp::dbToGain (-1.0f) * 1.0001f);
+            CHECK (dsp::gainToDb (peak) < -0.8f);
+        }
+
+    for (auto [clip, lookahead, truePeak] : { std::tuple { 0.0f, 2.0f, 1.0f }, { 6.0f, 2.0f, 1.0f }, { 6.0f, 7.0f, 0.0f } })
+    {
+        INFO ("Clip " << clip << ", Lookahead " << lookahead << ", True Peak " << truePeak);
+        LimiterRig r ({ { "clip", clip }, { "lookahead", lookahead }, { "truepeak", truePeak } });
+        auto in = silence (4096);
+        in.setSample (0, 100, 0.5f);
+        in.setSample (1, 100, 0.5f);
+        const auto out = r.run (in);
+        CHECK (out.getSample (0, 100 + r.p.getLatencySamples()) == 0.5f);
+    }
+}
+
+TEST_CASE ("Stereo Link decides whether hits on one side turn down the other", "[dsp][limitteri][v080]")
+{
+    constexpr double sr = 48000.0;
+    auto in = hits (sr, 2.5, 0.9f);
+    in.copyFrom (1, 0, sine (sr, 2.5, 5000.0, 0.05f), 1, 0, in.getNumSamples()); // hits left, a tone right
+    std::array<double, 3> ducked {};
+    for (int k = 0; k < 3; ++k)
+    {
+        LimiterRig r ({ { "gain", 9.0f }, { "link", 100.0f - 50.0f * (float) k } });
+        const auto out = r.run (in);
+        ducked[(size_t) k] = duckedDb (out, sr, 1, r.p.getLatencySamples());
+        CHECK (out.getMagnitude (0, out.getNumSamples()) <= dsp::dbToGain (-1.0f) * 1.0001f);
+    }
+    INFO ("the right side ducks by " << ducked[0] << ", " << ducked[1] << " and " << ducked[2] << " dB at 100, 50 and 0 % link");
+    CHECK (ducked[0] > 6.0);
+    CHECK (ducked[1] == Approx (0.5 * ducked[0]).margin (1.0));
+    CHECK (std::abs (ducked[2]) < 0.05);
+
+    // Turned back up it is the linked limiter again.
+    LimiterRig turned ({ { "gain", 9.0f }, { "link", 0.0f } }), linked ({ { "gain", 9.0f } });
+    turned.run (in);
+    linked.run (in);
+    turned.set ("limitteri.link", 100.0f);
+    turned.run (in);
+    linked.run (in);
+    auto a = turned.run (in);
+    const auto b = linked.run (in);
+    for (int ch = 0; ch < 2; ++ch)
+        a.addFrom (ch, 0, b, ch, 0, a.getNumSamples(), -1.0f);
+    CHECK (rmsDb (a, 0) < -110.0);
+}
+
+TEST_CASE ("The master meter reads loudness, range and true peak right, and starts afresh after silence", "[dsp][limitteri][masteri][v080]")
+{
+    constexpr double sr = 48000.0;
+    dsp::MasterMeter meter;
+    meter.prepare (sr);
+    auto play = [&] (const juce::AudioBuffer<float>& b)
+    {
+        for (int pos = 0; pos < b.getNumSamples(); pos += block)
+        {
+            juce::AudioBuffer<float> chunk (2, std::min (block, b.getNumSamples() - pos));
+            for (int ch = 0; ch < 2; ++ch)
+                chunk.copyFrom (ch, 0, b, ch, pos, chunk.getNumSamples());
+            meter.process (chunk, chunk.getNumSamples(), chunk.getMagnitude (0, chunk.getNumSamples()));
+        }
+        return meter.get();
+    };
+    // A 1 kHz tone on both sides at -20 dBFS is -20 LUFS (ITU-R BS.1770).
+    auto m = play (sine (sr, 10.0, 997.0, 0.1f));
+    CHECK (m.integrated == Approx (-20.0f).margin (0.1));
+    CHECK (m.shortTerm == Approx (-20.0f).margin (0.1));
+    CHECK (m.correlation == Approx (1.0f).margin (0.01));
+    CHECK (m.peakToLoudness() == Approx (0.0f).margin (0.2));
+    // Then ten seconds 10 dB louder: half of the time each, so the range is those 10 dB.
+    m = play (sine (sr, 10.0, 997.0, 0.316f));
+    REQUIRE (m.haveRange);
+    CHECK (m.range == Approx (10.0f).margin (0.5));
+
+    // After two seconds of silence the next song starts from nothing.
+    play (silence ((int) (2.5 * sr)));
+    auto between = silence ((int) sr); // peaks that fall between the samples: 3 dB over the highest sample
+    for (int i = 0; i < between.getNumSamples(); ++i)
+        for (int ch = 0; ch < 2; ++ch)
+            between.setSample (ch, i, 0.05f * (float) std::sin (0.25 * twoPi * (i + 0.5)) * (ch == 0 ? 1.0f : -1.0f));
+    m = play (between);
+    CHECK (m.truePeak == Approx (dsp::gainToDb (0.05f)).margin (0.2));
+    CHECK (m.correlation == Approx (-1.0f).margin (0.01));
+    CHECK_FALSE (m.haveRange);
+    meter.restart();
+    CHECK (play (silence (block)).integrated < -69.0f);
+}
+
+TEST_CASE ("Kuri-Kalle says what streaming services will do with the song", "[limitteri][v080]")
+{
+    constexpr double sr = 48000.0;
+    LimiterRig r ({ { "ceiling", 0.0f }, { "target", 1.0f } });
+    r.run (sine (sr, 4.0, 997.0, 0.98f));
+    auto& kalle = dynamic_cast<MasterMetered&> (r.p.getEffectHost().get ((int) EffectId::limitteri));
+    CHECK (kalle.getMeters().integrated == Approx (-0.2f).margin (0.15));
+    CHECK (kalle.playbackNote().startsWith ("Spotify will turn this down 13"));
+    CHECK (kalle.codecWarning().isNotEmpty());
+    r.set ("limitteri.ceiling", -1.0f);
+    r.run (silence ((int) (2.5 * sr)));
+    r.run (sine (sr, 4.0, 997.0, 0.98f));
+    CHECK (kalle.codecWarning().isEmpty());
 }

@@ -422,8 +422,8 @@ TEST_CASE ("Maisteri Assistant lands on the loudness target within 0.5 LU", "[ds
             r.run (test::makeMasterTestSignal (sr, 10.0));
         CHECK (! r.m().isTrimming());
         const auto out = r.run (test::makeMasterTestSignal (sr, 8.0));
-        INFO ("target " << Limitteri::targetInfo (target).name);
-        CHECK (integratedLufs (out, (int) (2 * sr)) == Catch::Approx (Limitteri::targetLufs (target)).margin (0.5));
+        INFO ("target " << Masteri::targetInfo (target).name);
+        CHECK (integratedLufs (out, (int) (2 * sr)) == Catch::Approx (Masteri::targetLufs (target)).margin (0.5));
     }
 }
 

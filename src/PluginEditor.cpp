@@ -178,6 +178,7 @@ EditorView::~EditorView()
     panel.reset();
     curve.reset();
     maisteriStrip.reset();
+    loudness.reset();
     gainHistory.reset();
     cabinetStrip.reset();
     setLookAndFeel (nullptr);
@@ -261,6 +262,7 @@ void EditorView::rebuildControls()
     panel.reset();
     curve.reset();
     maisteriStrip.reset();
+    loudness.reset();
     gainHistory.reset();
     cabinetStrip.reset();
     focusBar.reset();
@@ -278,6 +280,11 @@ void EditorView::rebuildControls()
     {
         maisteriStrip = std::make_unique<MaisteriStrip> (processor, *m);
         addAndMakeVisible (*maisteriStrip);
+    }
+    else if (auto* measured = dynamic_cast<MasterMetered*> (&effect))
+    {
+        loudness = std::make_unique<LoudnessView> (*measured);
+        addAndMakeVisible (*loudness);
     }
     if (effect.hasGainHistory())
         if (auto* threshold = processor.getState().getParameter (juce::String (effect.getInfo().key.data(), effect.getInfo().key.size()) + ".threshold"))
@@ -381,6 +388,8 @@ void EditorView::pollNow()
         curve->pollNow();
     if (maisteriStrip != nullptr)
         maisteriStrip->pollNow();
+    if (loudness != nullptr)
+        loudness->pollNow();
     if (gainHistory != nullptr)
         gainHistory->pollNow();
 }
@@ -867,6 +876,11 @@ void EditorView::layoutBody()
         r.removeFromTop (8);
         areas.object = strip.removeFromLeft (strip.getHeight()).toFloat();
         strip.removeFromLeft (16);
+        if (loudness != nullptr)
+        {
+            loudness->setBounds (strip.removeFromRight (LoudnessView::columnWidth));
+            strip.removeFromRight (8);
+        }
         areas.graph = strip.toFloat();
         if (gainHistory != nullptr)
             gainHistory->setBounds (strip);
@@ -874,6 +888,11 @@ void EditorView::layoutBody()
     else if (gainHistory != nullptr)
     {
         gainHistory->setBounds (r.removeFromTop (snapped (r, 92, 6)));
+        r.removeFromTop (6);
+    }
+    if (advanced && loudness != nullptr)
+    {
+        loudness->setBounds (r.removeFromTop (LoudnessView::rowHeight));
         r.removeFromTop (6);
     }
     if (curve != nullptr)

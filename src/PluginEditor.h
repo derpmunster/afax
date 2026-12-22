@@ -150,6 +150,7 @@ private:
 
     std::unique_ptr<ResponseCurve> curve;
     std::unique_ptr<MaisteriStrip> maisteriStrip;
+    std::unique_ptr<LoudnessView> loudness; // Kuri-Kalle's figures (Maisteri's are in its strip)
     std::unique_ptr<GainHistoryView> gainHistory;
     std::unique_ptr<CabinetStrip> cabinetStrip;
     std::unique_ptr<ParamPanel> panel;
