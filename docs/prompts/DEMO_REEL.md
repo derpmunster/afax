@@ -1,6 +1,6 @@
 # ÄfÄX demo reel prompt: show the whole family
 
-2026-12-22. Asked for by Eetu; the living copy is [this Claude Doc](https://claude.ai/artifact/75ZzPGjhDCB47PCCNyMcks). It made reel v8 for v0.7.0 and, with Peikko added, reel v9 for v0.8.0. `tools/DemoReel.cpp` carries it out.
+2026-12-22. Asked for by Eetu; the living copy is [this Claude Doc](https://claude.ai/artifact/75ZzPGjhDCB47PCCNyMcks). It made reel v8 for v0.7.0 and, with Peikko added, reel v10 for v0.8.0 (v9 with smoother reverb tails). `tools/DemoReel.cpp` carries it out.
 
 ## The brief
 
@@ -72,7 +72,7 @@ Measure these on the finished sound, scene by scene, before the film is encoded:
 - **Loudness.** With the effect on, the music is as loud as with it off, within 1 LU (BS.1770-4). The limiter is the exception, and the screen says by how much.
 - **Peaks.** Nothing above -1 dBFS. The whole reel gets one gain, and no limiter other than Kuri-Kalle.
 - **Clicks.** No short burst above 9 kHz that the untouched sound doesn't have, except where crushing or stuttering is the effect.
-- **Tails.** After the music stops, the reverbs and echoes stay audible for at least three seconds.
+- **Tails.** After the music stops, the reverbs and echoes stay audible for at least three seconds. A reverb fades evenly, by no more than 2 dB from one quarter of a second to the next, until the last bar. The level match stands still once the music has ended.
 - **Numbers.** Every number on screen comes from the reel's own sound, and shows once the controls have arrived.
 - **Pictures.** Look at one frame per second of every scene: no cut-off words, no covered controls, a frame around everything that moves.
 

@@ -659,7 +659,8 @@ private:
 
     /** Output, in dB for every video frame, that keeps the result as loud as the source all the way:
         the difference in loudness around that moment, a beat or two at a time. Pauses in the source
-        don't count (as in BS.1770), so an echo that fills one isn't turned down for it. */
+        don't count (as in BS.1770), so an echo that fills one isn't turned down for it. When the
+        source has ended, Output stays where it was, and the tail rings out by itself. */
     static std::vector<float> rideLevel (const Take& t, const std::function<bool (int)>& counts, float bars)
     {
         const auto before = framePowers (t.before), after = framePowers (t.after);
@@ -695,6 +696,10 @@ private:
         }
         for (int f = 0; f < first; ++f)
             db[(size_t) f] = db[(size_t) first];
+        int end = frames - 1;
+        while (end > 0 && ! counts (end))
+            --end;
+        std::fill (db.begin() + end, db.end(), db[(size_t) end]);
         return db;
     }
 
