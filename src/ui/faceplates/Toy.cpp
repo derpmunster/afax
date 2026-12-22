@@ -75,7 +75,7 @@ const Look toyLook {
         const auto where = sweep == Flainsari::endlessUp ? juce::String ("Always rising")
                          : sweep == Flainsari::endlessDown ? juce::String ("Always falling")
                          : sweep == Flainsari::backAndForth || flanger.isSweeping() ? "Delay " + juce::String (flanger.delayNow(), 2) + " ms"
-                         : juce::String ("Waiting for Start");
+                         : r.value ("start") > 0.5f ? juce::String ("Sweep done") : juce::String ("Waiting for Start");
         instrument::caption (g, a.graph, inks, "Notches right now", where);
         instrument::frequencyAxis (g, a.graph, inks);
         instrument::response (g, a.graph, inks, inks.signal, [&] (float hz) { return flanger.responseNow (hz); });
