@@ -679,6 +679,7 @@ TEST_CASE ("Lists that got longer leave old automation, versions and projects wh
 
 TEST_CASE ("Projects and presets from before v0.7.0 keep the old Loyly", "[v070][state]")
 {
+    const juce::ScopedJuceInitialiser_GUI init; // p and q outlive the rig below
     AfaxProcessor p;
     auto tree = p.getState().copyState();
     for (const char* id : { "loyly.chardepth", "loyly.worn", "amount", "motion" })
