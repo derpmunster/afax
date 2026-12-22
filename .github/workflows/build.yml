@@ -263,6 +263,19 @@ jobs:
           -OldZip "$PWD\old" -Version $env:VERSION -Pluginval "$PWD\pluginval.exe"
           -FlHost (Get-ChildItem build -Recurse -Filter afax_fl_host.exe | Select-Object -First 1).FullName
 
+      # Only to look at, on test runs of Windows alone.
+      - name: Photograph the installer's pages
+        if: runner.os == 'Windows' && inputs.platforms == 'windows'
+        continue-on-error: true
+        shell: pwsh
+        run: installer\windows\photograph.ps1 -Setup "$PWD\AfAX-Windows-x64-Setup.exe" -Out "$PWD\pages"
+
+      - uses: actions/upload-artifact@v4
+        if: runner.os == 'Windows' && inputs.platforms == 'windows'
+        with:
+          name: AfAX-Windows-pages
+          path: pages
+
       # Mac. Signed and notarized when the release environment has the Apple secrets.
       - name: Import the Apple certificates
         if: runner.os == 'macOS'
