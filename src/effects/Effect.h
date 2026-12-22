@@ -55,7 +55,7 @@ struct GainMoment
 /** Interface every ÄfÄX effect implements.
 
     Lifecycle (see DECISIONS.md D4):
-    - Construction must be cheap: no buffers, FFTs or tables. All 16 effects are
+    - Construction must be cheap: no buffers, FFTs or tables. All effects are
       constructed with the plugin, but only the selected one is ever prepared.
     - prepare() allocates everything the effect needs. Called on the message thread
       (or inline during offline rendering), never concurrently with process().
@@ -105,6 +105,9 @@ public:
     static constexpr int gainMomentsPerSecond = 100;
     virtual bool hasGainHistory() const { return false; }
     virtual unsigned readGainHistory (GainMoment* /*dest*/, int /*num*/) const { return 0; }
+
+    /** The note that comes in and the note that goes out right now, in Hz; 0 for none. Any thread. */
+    virtual std::pair<float, float> getNotes() const { return {}; }
 
     /** Short live readout for the status line (e.g. "-9.8 LUFS"). Message thread. */
     virtual juce::String getStatusText() const { return {}; }

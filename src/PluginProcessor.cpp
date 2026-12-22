@@ -42,8 +42,8 @@ juce::AudioProcessorValueTreeState::ParameterLayout AfaxProcessor::createLayout 
     AudioProcessorValueTreeState::ParameterLayout layout;
 
     auto global = std::make_unique<AudioProcessorParameterGroup> ("global", "Global", "|");
-    global->addChild (std::make_unique<AudioParameterChoice> (ParameterID { ParamIDs::effect, 1 }, "Effect",
-                                                              effectChoiceNames(), 0));
+    global->addChild (std::make_unique<GrownChoice> (ParameterID { ParamIDs::effect, 1 }, "Effect", effectChoiceNames(), 0,
+                                                     16)); // how many there were up to v0.7.0
 
     const NormalisableRange<float> gainRange { -24.0f, 24.0f, 0.01f };
     global->addChild (std::make_unique<AudioParameterFloat> (

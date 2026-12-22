@@ -400,6 +400,19 @@ namespace
             { "suodatin.formant", "Works with the Vowel types: a bigger or smaller voice saying the same vowel." },
             { "suodatin.pattern", "Ready-made step patterns. Own Steps uses the Step knobs." },
             { "suodatin.level", "Volume after the filter." },
+
+            // Peikko
+            { "peikko.mode", "Voice: a singer, or one note at a time. Drums: hits stay in time. Texture: chords, pads and whole songs." },
+            { "peikko.formant", "The size of the singer or drum. Up is a goblin, down is a giant. The note stays the same." },
+            { "peikko.pitch", "Moves the note up or down in whole semitones. The voice keeps its size." },
+            { "peikko.fine", "Fine tuning in cents, a hundredth of a semitone each." },
+            { "peikko.grain", "Length of the pieces the sound is cut into. In Voice, how long each one is held: longer is more robotic." },
+            { "peikko.scatter", "Takes the pieces from further and further back, until the words fall apart." },
+            { "peikko.spread", "Widens the sound with a slightly late, slightly sharp double at the sides. It is gone in mono." },
+            { "peikko.freeze", "Turns the sound to stone: holds this moment until you let go. In Drums the last hit rolls on in time." },
+            { "peikko.melody", "Voice only. Own keeps the melody, Nearest Note tunes it, and One Note sings it all on one note." },
+            { "peikko.note", "The note that One Note sings. C4 is middle C, which FL Studio calls C5." },
+            { "peikko.glide", "How slowly the voice slides to its new note. Short is a robot, long is a lazy singer." },
         };
         return t;
     }

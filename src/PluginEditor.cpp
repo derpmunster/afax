@@ -30,7 +30,7 @@ EditorView::EditorView (AfaxProcessor& p, Theme& t) : processor (p), theme (t)
     deltaButton.getProperties().set (paramIdProperty, ParamIDs::delta);
     matchButton.getProperties().set (paramIdProperty, ParamIDs::gainMatch);
     addAndMakeVisible (effectSelector);
-    effectAttachment = std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment> (state, ParamIDs::effect, effectSelector);
+    effectAttachment = std::make_unique<ChoiceAttachment> (*state.getParameter (ParamIDs::effect), effectSelector, state.undoManager);
 
     bypassButton.setClickingTogglesState (true);
     bypassButton.setTooltip (controlHelp (ParamIDs::bypass));
@@ -473,7 +473,8 @@ void EditorView::timerCallback()
 
     if (hasInstrument())
     {
-        history.push ({ juce::jmax (inLevelDb[0], inLevelDb[1]), juce::jmax (outLevelDb[0], outLevelDb[1]), grShownDb });
+        const auto [noteIn, noteOut] = effect.getNotes();
+        history.push ({ juce::jmax (inLevelDb[0], inLevelDb[1]), juce::jmax (outLevelDb[0], outLevelDb[1]), grShownDb, noteIn, noteOut });
         readScope();
         repaint (areas.object.getUnion (areas.graph).getSmallestIntegerContainer().expanded (4));
     }

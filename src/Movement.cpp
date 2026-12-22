@@ -17,7 +17,7 @@ namespace
         float neutral;
         float below = 1.0f, above = 1.0f;
         float limit = std::numeric_limits<float>::max();
-        struct When { const char* control = nullptr; juce::uint32 choices = 0; } when = {}, andWhen = {}; // only with one of these choices set
+        struct When { const char* control = nullptr; juce::uint32 choices = 0; bool others = false; } when = {}, andWhen = {}; // only with one of these choices set, or only with any other
     };
 
     constexpr juce::uint32 choice (std::initializer_list<int> items)
@@ -74,6 +74,13 @@ namespace
                                                  { "resonance", 0.0f, 0.6f, 0.6f, 92.0f }, { "drive", 0.0f }, { "envamount", 0.0f }, { "lfodepth", 0.0f }, { "seqamount", 0.0f }, { "formant", 0.0f, 0.5f, 0.3f },
                                                  { "mix", 0.0f, 1.0f, 0.0f, 100.0f, { "type", ~(lowPass.choices | highPass.choices) } },
                                                  { "mix", 0.0f, 1.0f, 0.0f, 100.0f, { "type", lowPass.choices | highPass.choices }, { "routing", ~single.choices } } };
+            // A fifth has to stay a fifth, so what changes the note is blended with the sound itself.
+            const AmountRule::When ownNote { "pitch", choice ({ 0 }) }, otherNote { "pitch", choice ({ 0 }), true };
+            constexpr float any = std::numeric_limits<float>::max();
+            t[(size_t) EffectId::peikko] = R { { "formant", 0.0f, 1.0f, 0.6f, any, ownNote }, { "formant", 0.0f, 0.0f, 0.6f, any, otherNote }, { "scatter", 0.0f }, { "spread", 0.0f },
+                                               { "grain", 10.0f, 0.6f, 0.4f, any, { "mode", choice ({ 0 }) } },
+                                               { "mix", 0.0f, 1.0f, 0.0f, 100.0f, otherNote }, { "mix", 0.0f, 1.0f, 0.0f, 100.0f, { "freeze", choice ({ 1 }) } },
+                                               { "mix", 0.0f, 1.0f, 0.0f, 100.0f, { "melody", choice ({ 1, 2 }) }, { "mode", choice ({ 0 }) } } };
             return t;
         }();
         return all[(size_t) id];
@@ -100,6 +107,7 @@ namespace
             case EffectId::chorus:        return "depth";
             case EffectId::loyly:         return "warmth";
             case EffectId::suodatin:      return "cutoff";
+            case EffectId::peikko:        return "formant";
             case EffectId::count:         break;
         }
         return "";
@@ -217,7 +225,7 @@ Movement::Movement (juce::AudioProcessorValueTreeState& state, std::vector<std::
             for (const auto& w : { r.when, r.andWhen })
             {
                 if (w.control != nullptr)
-                    rule.when[k] = { find (w.control), w.choices };
+                    rule.when[k] = { find (w.control), w.choices, w.others };
                 ++k;
             }
             (isMix ? fx.mixRules : fx.controls[(size_t) at].rules).push_back (rule);
@@ -262,7 +270,8 @@ bool Movement::applies (const Controls& fx, const Rule& r) const noexcept
         if (w.control >= 0)
         {
             const int now = juce::roundToInt (fx.controls[(size_t) w.control].host->load (std::memory_order_relaxed));
-            if (now < 0 || now > 31 || (w.mask >> now & 1u) == 0)
+            const bool listed = now >= 0 && now <= 31 && (w.mask >> now & 1u) != 0;
+            if (listed == w.others)
                 return false;
         }
     return true;

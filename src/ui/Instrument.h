@@ -7,11 +7,11 @@
 namespace afax
 {
 
-/** The last few seconds of level, about 30 readings a second, oldest first. */
+/** The last few seconds of level and note, about 30 readings a second, oldest first. */
 struct LevelHistory
 {
     static constexpr int size = 180;
-    struct Moment { float in = -100.0f, out = -100.0f, reduction = 0.0f; };
+    struct Moment { float in = -100.0f, out = -100.0f, reduction = 0.0f, noteIn = 0.0f, noteOut = 0.0f; }; // notes in Hz, 0 for none
 
     void push (Moment m) { moments[(size_t) next] = m; next = (next + 1) % size; }
     const Moment& operator[] (int k) const { return moments[(size_t) ((next + k) % size)]; }

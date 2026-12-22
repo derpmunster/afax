@@ -37,7 +37,7 @@ public:
         float grainMs = 0.0f; // 0: as long as suits the sound
         float scatter = 0.0f; // 0..1, how far back a grain may come from
         float spread = 0.0f;  // 0..1, how much of the second voice is on the sides
-        bool freeze = false;  // holds the sound; drums repeat the last hit in time
+        bool freeze = false;  // holds the sound, or the first one that comes if it is quiet; drums repeat the last hit in time
         Melody melody = Melody::own; // Voice only, like the next two
         float note = 60.0f;          // the note Melody::one sings
         float glideMs = 0.0f;        // how slowly it gets to a note that isn't its own
@@ -89,6 +89,10 @@ public:
         std::fill (levels.begin(), levels.end(), 0.0f);
         std::fill (peaks.begin(), peaks.end(), 0.0f);
         level = peak = 0.0f;
+        sounding = 0;
+        noteIn = noteOut = 0.0f;
+        numLogged.store (0);
+        clock.store (0.0);
         for (auto& s : streams)
             s = {};
         streams[1].rng.state = 0x51ed270bu;
@@ -127,12 +131,37 @@ public:
             even (left + done, right + done, k, start);
             done += k;
         }
+        clock.store ((double) live.now() / sr, std::memory_order_relaxed);
     }
 
     /** The note that comes in and the note that goes out right now, in Hz. 0: there is none. */
     float getNoteIn() const noexcept { return noteIn; }
     float getNoteOut() const noexcept { return noteOut; }
     bool isFrozen() const noexcept { return frozen; }
+
+    /** One piece in Drums and Texture, for a picture of them: when it began, on the clock below, and how
+        much further back it was taken from than usual. Both in seconds. */
+    struct Piece
+    {
+        double start = 0.0;
+        float back = 0.0f;
+        bool onHit = false;
+    };
+
+    /** Copies the newest pieces, oldest first, and returns how many there were. Any thread. */
+    int readPieces (Piece* dest, int wanted) const noexcept
+    {
+        const auto end = numLogged.load (std::memory_order_acquire);
+        const auto n = std::min ({ end, (unsigned) wanted, (unsigned) log.size() - 8u }); // the oldest may be written over right now
+        for (unsigned k = 0; k < n; ++k)
+        {
+            const auto& e = log[(end - n + k) % log.size()];
+            dest[k] = { e.start.load (std::memory_order_relaxed), e.back.load (std::memory_order_relaxed), e.onHit.load (std::memory_order_relaxed) };
+        }
+        return (int) n;
+    }
+    /** How much sound has been played, in seconds. Any thread. */
+    double getClock() const noexcept { return clock.load (std::memory_order_relaxed); }
 
     // for the tests
     const WaveMarks& getMarks() const noexcept { return marks; }
@@ -236,6 +265,7 @@ private:
         const float loud = *std::max_element (peaks.begin(), peaks.end());
         level = loud > level ? loud : level + (loud - level) * levelFall;
         levels[(size_t) (number & (levelSize - 1))] = level;
+        sounding = juce::jlimit (0, juce::roundToInt (0.4 * sr / chunk), sounding + (level > 0.001f ? 1 : -1));
     }
 
     //==============================================================================
@@ -253,6 +283,8 @@ private:
             now.size = s.size;
 
         hits.setJump (now.mode == Mode::drums ? 6.0f : 9.0f);
+        if (now.mode != Mode::voice)
+            noteIn = noteOut = 0.0f;
 
         const double from = (double) live.now(), end = from + chunk;
         if (first)
@@ -261,7 +293,7 @@ private:
                 stream.next = now.mode == Mode::voice ? (double) late : from;
             first = false;
         }
-        if (now.freeze != frozen)
+        if (now.freeze != frozen && (frozen || somethingToHold (from - late)))
             setFrozen (now.freeze, from);
         if (now.mode != before.mode)
         {
@@ -357,6 +389,18 @@ private:
         s.grains[k] = g;
         s.grains[k].on = true;
         s.latest = (int) k;
+    }
+
+    void note (const Stream& s, const Grain& g, bool onHit) noexcept
+    {
+        if (isDouble (s))
+            return;
+        const auto n = numLogged.load (std::memory_order_relaxed);
+        auto& e = log[n % log.size()];
+        e.start.store (g.start / sr, std::memory_order_relaxed);
+        e.back.store ((float) (std::max (0.0, (g.fromKept ? keptPlace : g.start - late) - g.place) / sr), std::memory_order_relaxed);
+        e.onHit.store (onHit, std::memory_order_relaxed);
+        numLogged.store (n + 1, std::memory_order_release);
     }
 
     Grain* latestOf (Stream& s) noexcept { return s.latest >= 0 && s.grains[(size_t) s.latest].on ? &s.grains[(size_t) s.latest] : nullptr; }
@@ -559,6 +603,7 @@ private:
         g.end = openEnd;
         leave (s, g.origin, fade);
         start (s, g);
+        note (s, g, false);
         s.next = g.origin;
     }
 
@@ -657,6 +702,7 @@ private:
             g.fadeIn = (float) over;
             leave (s, g.start, over, g.likeIn);
             start (s, g);
+            note (s, g, false);
             s.next = g.start + hop;
         }
     }
@@ -700,6 +746,7 @@ private:
         g.fadeIn = (float) lead;
         leave (s, g.start, lead);
         start (s, g);
+        note (s, g, true);
         // It plays on until it runs out of sound.
         const double lasts = speed > 1.0 ? (late - margin) / (speed - 1.0) : 1.0e15;
         const bool soft = now.mode != Mode::drums;
@@ -729,6 +776,7 @@ private:
             g.fadeOut = (float) std::min (lead, 0.5 * lasts);
             leave (s, g.start, lead);
             start (s, g);
+            note (s, g, true);
             s.next = time + length;
         }
     }
@@ -811,6 +859,28 @@ private:
     }
 
     //==============================================================================
+    /** There is a hit to roll, or a sound that has been there for a moment. In Voice a word may start
+        with an S: then it is worth waiting for the vowel. */
+    bool somethingToHold (double heard) const noexcept
+    {
+        if (now.mode == Mode::drums && lastHit (heard) >= 0)
+            return true;
+        bool note = now.mode != Mode::voice;
+        for (auto k = marks.nearest (heard); ! note && k > marks.oldest() && marks.get (k).place > heard - 0.4 * sr; --k)
+            note = marks.get (k).note && marks.get (k).level > 0.001f;
+        return sounding * chunk > (note ? 0.16 : 0.36) * sr;
+    }
+
+    /** The newest hit that has been heard, or -1 if there was none within a second. */
+    std::int64_t lastHit (double heard) const noexcept
+    {
+        const auto oldest = std::max<std::int64_t> (0, hits.numHits() - HitFinder::kept);
+        for (auto k = hits.numHits() - 1; k >= oldest && hits.get (k).place > heard - 1.0 * sr; --k)
+            if (hits.get (k).place <= heard + lead)
+                return k;
+        return -1;
+    }
+
     void setFrozen (bool on, double from) noexcept
     {
         frozen = on;
@@ -848,15 +918,12 @@ private:
     {
         rollLength = 0.125 * sr;
         rollPlace = heard - rollLength;
-        const auto oldest = std::max<std::int64_t> (0, hits.numHits() - HitFinder::kept);
-        for (auto k = hits.numHits() - 1; k >= oldest && hits.get (k).place > heard - 1.0 * sr; --k)
-            if (hits.get (k).place <= heard + lead)
-            {
-                rollPlace = hits.get (k).place - lead;
-                if (k > oldest)
-                    rollLength = juce::jlimit (0.060 * sr, 0.500 * sr, hits.get (k).place - hits.get (k - 1).place);
-                return;
-            }
+        if (const auto k = lastHit (heard); k >= 0)
+        {
+            rollPlace = hits.get (k).place - lead;
+            if (k > std::max<std::int64_t> (0, hits.numHits() - HitFinder::kept))
+                rollLength = juce::jlimit (0.060 * sr, 0.500 * sr, hits.get (k).place - hits.get (k - 1).place);
+        }
     }
 
     /** The waves that Freeze sings on: the newest few of a note that is still loud. */
@@ -995,6 +1062,7 @@ private:
     CutFilter soften, edges;
     std::vector<float> coarse, levels, peaks;
     float level = 0.0f, peak = 0.0f, levelFall = 0.1f;
+    int sounding = 0; // how many of the last chunks had a sound in them
     std::array<Stream, 2> streams {};
     bool doubled = false;            // the second voice is on
     float sides = 0.0f, sidesTo = 0.0f; // how loud it is, over this chunk
@@ -1005,6 +1073,17 @@ private:
     std::array<WaveMarks::Mark, 10> keptMarks {};
     int numKept = 0;
     float noteIn = 0.0f, noteOut = 0.0f;
+
+    // For the picture of the pieces.
+    struct Entry
+    {
+        std::atomic<double> start { 0.0 };
+        std::atomic<float> back { 0.0f };
+        std::atomic<bool> onHit { false };
+    };
+    std::array<Entry, 512> log {};
+    std::atomic<unsigned> numLogged { 0 };
+    std::atomic<double> clock { 0.0 };
 };
 
 } // namespace afax::dsp

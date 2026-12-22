@@ -6,7 +6,7 @@ namespace afax
 {
 
 /** One effect's faceplate: its material, and an instrument taken from its theme. Layout, type and
-    controls are the same for all sixteen (see Theme and EditorView). */
+    controls are the same for all of them (see Theme and EditorView). */
 struct Look
 {
     struct Areas
@@ -38,7 +38,7 @@ juce::String mainControlOf (EffectId);
 void drawPlainPlate (juce::Graphics&, const Look::Areas&, const Inks&);
 
 // One file each in ui/faceplates.
-extern const Look bookLook, cupLook, denimLook, examLook, garageLook, ledgerLook, officeLook, quietLook, rayGunLook,
+extern const Look bookLook, cupLook, denimLook, examLook, forestLook, garageLook, ledgerLook, officeLook, quietLook, rayGunLook,
                   recyclingLook, saunaLook, siteLook, sonarLook, tankLook, toyLook, wellLook;
 
 } // namespace afax

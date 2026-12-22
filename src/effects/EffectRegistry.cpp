@@ -22,6 +22,7 @@ static const std::array<EffectInfo, numEffects> effects {{
     { EffectId::chorus,        "chorus",        "Monistaja",                                    "Chorus",                 "Office",               { 0xffdedbd2, 0xff4c5156, 0xffffffff, 0xff202326, 0xff0a6f9e, 0xffc43a7e, 0xffd9a400, 0xff2a2d30 } },
     { EffectId::loyly,         "loyly",         "L\xc3\xb6yly",                                 "Analog Warmth & Grain",  "Finnish sauna",        { 0xff4a2f1e, 0xff2b1a10, 0xfffff0dc, 0xfffff0dc, 0xfff2a74c, 0xff8a5a34, 0xffe9602f, 0xffd9b98a } },
     { EffectId::suodatin,      "suodatin",      "Suodatin",                                     "Filter",                 "Car garage",           { 0xff3a4047, 0xff1c1f22, 0xfff1f2ee, 0xfff1f2ee, 0xffff9336, 0xffffcf24, 0xffc8cdd2, 0xff15181b } },
+    { EffectId::peikko,        "peikko",        "Peikko",                                       "Pitch & Formant",        "Troll in the forest",  { 0xff392a52, 0xff20162f, 0xfff2ebdd, 0xfff5f0e6, 0xffffb84d, 0xff7fa650, 0xffb79a6d, 0xffd9cde8 } },
 }};
 // clang-format on
 

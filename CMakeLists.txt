@@ -68,6 +68,7 @@ target_sources(AFAX PRIVATE
     src/ui/faceplates/Cup.cpp
     src/ui/faceplates/Denim.cpp
     src/ui/faceplates/Exam.cpp
+    src/ui/faceplates/Forest.cpp
     src/ui/faceplates/Garage.cpp
     src/ui/faceplates/Ledger.cpp
     src/ui/faceplates/Office.cpp

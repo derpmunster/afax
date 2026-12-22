@@ -644,14 +644,15 @@ TEST_CASE ("Lists that got longer leave old automation, versions and projects wh
 {
     Rig r (EffectId::chorus);
     auto& state = r.p.getState();
-    for (const auto& [id, before] : { std::pair { "chorus.style", 9 }, std::pair { "suodatin.type", 18 }, std::pair { "suodatin.typeb", 18 } })
+    for (const auto& [id, before] : { std::pair { "chorus.style", 9 }, std::pair { "suodatin.type", 18 }, std::pair { "suodatin.typeb", 18 }, std::pair { "effect", 16 } })
     {
         INFO (id);
         juce::RangedAudioParameter* p = state.getParameter (id);
         REQUIRE (p != nullptr);
         const auto& choice = dynamic_cast<const juce::AudioParameterChoice&> (*p);
         CHECK (choice.choices.size() > before);
-        CHECK (choice.getIndex() == juce::roundToInt (p->convertFrom0to1 (p->getDefaultValue())));
+        if (p->paramID != ParamIDs::effect) // which this test has chosen
+            CHECK (choice.getIndex() == juce::roundToInt (p->convertFrom0to1 (p->getDefaultValue())));
         for (int i = 0; i < choice.choices.size(); ++i)
         {
             if (i < before)

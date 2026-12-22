@@ -54,7 +54,7 @@ public:
     /** Loudness for the status line: "--" until there is signal to measure. */
     static juce::String lufsText (float lufs) { return lufs > -69.0f ? juce::String (lufs, 1) : juce::String ("--"); }
 
-    enum class Unit { none, dB, Hz, HzOrOff, ms, percent, ratio, seconds, semitones, bits, x, degrees };
+    enum class Unit { none, dB, Hz, HzOrOff, ms, msOrAuto, percent, ratio, seconds, semitones, interval, cents, note, bits, x, degrees };
 
     /** `v` with a fixed number of decimals. juce::String (v, 0) would print every digit
         ("12.7857"), so whole numbers are rounded here instead. */
@@ -75,11 +75,15 @@ public:
             case Unit::HzOrOff:   return v <= 20.05f ? juce::String ("Off") : format (v, Unit::Hz);
             case Unit::ms:        return v >= 1000.0f ? juce::String (v / 1000.0f, 2) + " s"
                                                       : fixed (v, v < 10.0f ? 2 : (v < 100.0f ? 1 : 0)) + " ms";
+            case Unit::msOrAuto:  return v <= autoMs ? juce::String ("Auto") : format (v, Unit::ms);
             case Unit::percent:   return juce::String (juce::roundToInt (v)) + " %";
             case Unit::ratio:     return v >= 20.0f ? juce::String (juce::CharPointer_UTF8 ("\xe2\x88\x9e")) + ":1"
                                                     : fixed (v, v < 10.0f ? 1 : 0) + ":1";
             case Unit::seconds:   return juce::String (v, v < 10.0f ? 2 : 1) + " s";
             case Unit::semitones: return juce::String (v, 1) + " st";
+            case Unit::interval:  return (v > 0.05f ? "+" : "") + fixed (v, std::abs (v - std::round (v)) < 0.05f ? 0 : 1) + " st";
+            case Unit::cents:     return (v >= 0.5f ? "+" : "") + fixed (v, 0) + " ct";
+            case Unit::note:      return noteName (juce::roundToInt (v));
             case Unit::bits:      return juce::String (v, 1) + " bit";
             case Unit::x:         return juce::String (v, 2) + "x";
             case Unit::degrees:   return juce::String (juce::roundToInt (v)) + juce::String::fromUTF8 (" \xc2\xb0");
@@ -88,15 +92,31 @@ public:
         return juce::String (v, 2);
     }
 
+    static constexpr float autoMs = 10.05f; // controls that start at 10 ms with "Auto"
+
+    /** The name of a MIDI note, with C4 for middle C. */
+    static juce::String noteName (int midi)
+    {
+        static const juce::StringArray names { "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B" };
+        return names[midi % 12] + juce::String (midi / 12 - 1);
+    }
+
     /** Reads a typed value the way people write it: "2k", "2.5 kHz", "-3 dB", "0,5", "1.2 s",
-        "4:1", "50%". Text with no number in it gives `fallback`. */
+        "4:1", "50%", "F#3". Text with no number in it gives `fallback`. */
     static float parse (const juce::String& text, Unit u, float fallback)
     {
         const auto t = text.trim().toLowerCase().replaceCharacter (',', '.');
         if (u == Unit::ratio && (t.startsWith ("inf") || t.startsWith (juce::String (juce::CharPointer_UTF8 ("\xe2\x88\x9e")))))
             return 1.0e6f; // the range limits it
-        if (u == Unit::HzOrOff && t.startsWith ("off"))
+        if ((u == Unit::HzOrOff && t.startsWith ("off")) || (u == Unit::msOrAuto && t.startsWith ("auto")))
             return 0.0f; // the range limits it
+        if (u == Unit::note && t.isNotEmpty())
+            if (const int letter = juce::String ("c d ef g a b").indexOfChar (t[0]); letter >= 0) // C is 0, C# 1, D 2 ...
+            {
+                const bool sharp = t[1] == '#', flat = t[1] == 'b';
+                const auto octave = t.substring (sharp || flat ? 2 : 1).trim();
+                return (float) (12 * (octave.isEmpty() ? 5 : octave.getIntValue() + 1) + letter + (sharp ? 1 : 0) - (flat ? 1 : 0));
+            }
         const auto digits = t.initialSectionContainingOnly ("0123456789.+- ");
         if (! digits.containsAnyOf ("0123456789"))
             return fallback;
@@ -104,7 +124,7 @@ public:
         const auto suffix = t.substring (digits.length()).trim();
         if ((u == Unit::Hz || u == Unit::HzOrOff) && suffix.startsWithChar ('k'))
             return v * 1000.0f;
-        if (u == Unit::ms && (suffix == "s" || suffix.startsWith ("sec")))
+        if ((u == Unit::ms || u == Unit::msOrAuto) && (suffix == "s" || suffix.startsWith ("sec")))
             return v * 1000.0f;
         if (u == Unit::seconds && suffix.startsWith ("ms"))
             return v * 0.001f;
@@ -128,10 +148,11 @@ protected:
     int pi (int index) const noexcept { return juce::roundToInt (p (index)); }
     bool pb (int index) const noexcept { return p (index) > 0.5f; }
 
+    /** `step`: a knob turned by hand moves in steps this large. Automation and Motion may go in between. */
     void addFloat (juce::AudioProcessorParameterGroup& g, const juce::String& name, const juce::String& label,
-                   float min, float max, float def, Unit unit, bool simple, float skewCentre = 0.0f)
+                   float min, float max, float def, Unit unit, bool simple, float skewCentre = 0.0f, float step = 0.0f)
     {
-        juce::NormalisableRange<float> range (min, max);
+        juce::NormalisableRange<float> range (min, max, step);
         if (skewCentre > min && skewCentre < max)
             range.setSkewForCentre (skewCentre);
         g.addChild (std::make_unique<juce::AudioParameterFloat> (

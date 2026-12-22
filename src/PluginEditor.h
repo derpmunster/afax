@@ -107,7 +107,7 @@ private:
     float shownGauge = -1.0f;
 
     juce::ComboBox effectSelector;
-    std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> effectAttachment;
+    std::unique_ptr<ChoiceAttachment> effectAttachment;
     ParamButton bypassButton { "Bypass" };
     std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> bypassAttachment;
     ParamButton deltaButton { "Delta" };

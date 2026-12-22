@@ -152,14 +152,6 @@ namespace
         return b;
     }
 
-    float loudness (const juce::AudioBuffer<float>& b, double sr)
-    {
-        dsp::LoudnessMeter m;
-        m.prepare (sr);
-        m.process (b, b.getNumSamples());
-        return m.integrated;
-    }
-
     struct FattenerRig : Rig
     {
         explicit FattenerRig (int source, double rate = 48000.0) : Rig (EffectId::nakkimuki, rate)

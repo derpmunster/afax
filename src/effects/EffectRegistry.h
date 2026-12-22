@@ -29,6 +29,7 @@ enum class EffectId : int
     chorus,          // Chorus, shown as Monistaja
     loyly,           // Analog warmth and grain, shown as Löyly
     suodatin,        // Filter, shown as Suodatin
+    peikko,          // Pitch and formant, shown as Peikko
     count
 };
 
