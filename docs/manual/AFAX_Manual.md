@@ -71,7 +71,7 @@ Input ───┤                                                  ▼
 | 5. Blend | `out = dry + mix × (wet − dry)`. Delta outputs only the difference. Bypass ramps the wet path to zero. | `processChunk()` |
 | 6. Output Gain | Sets the final level of the whole blend. | `processChunk()` |
 
-Stereo handling: ÄfÄX runs in mono or stereo (input layout = output layout). Most effects process left and right with linked settings, and many have their own stereo controls (Width, Stereo Phase, Stereo Link, per-band Mid/Side/Left/Right routing). An optional stereo **Sidechain** input feeds PaineKompura, Suodatin, MultiKompro and Shhh!, and the Duck of Kaikuu and Kaivo. With Sidechain (or Duck Source) set to External and no key routed, those effects don't react at all, so nothing moves by surprise.
+Stereo handling: ÄfÄX runs in mono or stereo (input layout = output layout). Most effects process left and right with linked settings, and many have their own stereo controls (Width, Stereo Phase, Stereo Link, per-band Mid/Side/Left/Right routing). An optional stereo **Sidechain** input feeds PaineKompura, Suodatin, MultiKompro and Shhh!, and the Duck of Kaikuu and Kaivo. With Sidechain (or Duck Source) set to External and no key routed, those effects don't react at all, so nothing moves by surprise. PaineKompura and MultiKompro also show **NO KEY** on the scoreboard, so you know why.
 
 ### Why would a producer want this?
 
@@ -108,9 +108,9 @@ The window is laid out like a rink, top to bottom: **header**, **title strip**, 
 
 ### Ice surface (the effect's own controls)
 
-- **Knobs and menus** for the selected effect (see Section 4).
+- **Knobs and menus** for the selected effect (see Section 4). Hold the pointer over any of them for a one-sentence explanation.
 - **Response curve** (Iikuu and Suodatin): shows the filter shape. On Iikuu it also shows a live spectrum analyser. On **Iikuu**, drag a dot to move a band's frequency and gain, use the **mouse wheel** on a dot to change Q, and **double-click** a dot to switch the band on or off.
-- **Gain reduction meter** (MultiKompro, Maisteri, PaineKompura, Kuri-Kalle, Shhh!): a scoreboard readout "GR dB" over an amber bar marked 3/6/12/18/24 dB. Watch it: if it lives below 6 dB on a mix bus, you're squashing.
+- **Gain reduction meter** (MultiKompro, Maisteri, PaineKompura, Kuri-Kalle, Shhh!): a scoreboard readout "GR dB" over an amber bar marked 3/6/12/18/24 dB. Watch it: if it lives below 6 dB on a mix bus, you're squashing. MultiKompro shows one bar per band (L, M, H).
 
 ### Boards (bottom row, left to right)
 
@@ -125,6 +125,13 @@ The window is laid out like a rink, top to bottom: **header**, **title strip**, 
 | **Undo / Redo** | — | Undo/redo edits, preset loads and line changes. | One step per knob gesture. | — | Ctrl+Z (Cmd+Z), Ctrl+Shift+Z or Ctrl+Y. |
 | **Output** | `out_gain` | Final volume. | Applied after the blend. | −24 to +24 dB / 0 dB | Use it to level-match by ear when Level Match is off. |
 | **OUT meter** | — | Output peak level. | — | — | — |
+
+### Working with knobs
+
+- **Drag** up or right to turn up, down or left to turn down. **Hold Shift** for ten times finer moves, at any point in the drag.
+- **Mouse wheel:** 1 % per step, 0.1 % with Shift.
+- **Click the number** to type a value: `2k`, `2.5 kHz`, `-3 dB`, `1.2 s`, `4:1` and `0,5` all work. Many DAWs accept the same text in their own parameter boxes.
+- **Double-click** (or Alt-click) a knob to reset it.
 
 ### Hidden tricks
 
@@ -185,7 +192,7 @@ Three bands on phase-coherent Linkwitz-Riley crossovers, compressing down **and*
 | Upward | `moltibandi.upward` | 0–100 % (0) | 0: normal → 50: quiet details come up → 100: everything dense, breaths and room loud |
 | Auto Gain | `moltibandi.autogain` | Off/On (On) | On: more compression ≠ quieter. Projects saved before v0.5.0 load with it Off, so they sound the same |
 
-Advanced: **Low/Mid** crossover (40–1000 Hz, 200), **Mid/High** (1–12 kHz, 3 kHz), and per band **Threshold** (−60 to 0 dB, −24) and **Gain** (−12 to +12 dB, 0). Amount maps to ratio 1:1–8:1. **Sidechain** (Internal/External): External lets a key signal (e.g. the kick) drive all three bands.
+Advanced: **Low/Mid** crossover (40–1000 Hz, 200), **Mid/High** (1–12 kHz, 3 kHz), and per band **Threshold** (−60 to 0 dB, −24), **Gain** (−12 to +12 dB, 0), **Solo** (hear only that band; several can be on at once) and **Bypass** (that band passes through untouched). To set a band: Solo it, find the Threshold where its bar moves 3 to 6 dB, then turn Solo off. Amount maps to ratio 1:1–8:1. **Sidechain** (Internal/External): External lets a key signal (e.g. the kick) drive all three bands.
 **Don't:** raise Upward on a noisy recording. It lifts the noise too.
 
 ---
@@ -240,7 +247,7 @@ A single-band compressor with five characters and an external sidechain. **Best 
 | Character | `presoori.character` | Clean / Opto / FET / VCA / Vari-Mu (Clean) | Clean: transparent · Opto: smooth vocal levelling · FET: bite with built-in saturation · VCA: punchy bus · Vari-Mu: soft, warm glue |
 
 Advanced: **Knee** (0–24 dB, 6), **Auto Gain** (On), **Auto Release** (Off), **Peak/RMS** (0–100 %, 0), **Stereo Link** (0–100 %, 100), **Lookahead** (0–10 ms, 0; adds latency), **Sidechain** (Internal/External), **SC High-Pass** (20–1000 Hz, 20), **Saturation** (0–100 %, 0).
-**Don't:** use a "Sidechain: … (needs key input)" preset without routing a sidechain into ÄfÄX. Without a key, it compresses on its own input.
+**Don't:** use a "Sidechain: … (needs key input)" preset without routing a sidechain into ÄfÄX. Without a key it does nothing and the scoreboard says **NO KEY**. (Before v0.6.0 it compressed on its own input instead.)
 
 ---
 
@@ -486,7 +493,7 @@ Advanced: *Routing* **Routing** (Single / Serial / Parallel / Stereo A-left B-ri
 | Master, streaming | Maisteri › **Master: Streaming, Balanced** or Kuri-Kalle › **Master: Streaming Safe -1 dBTP** | Kuri-Kalle › Master: Club, Hard and Loud (aims for −8 LUFS) |
 | Master, final 16-bit file | Kuri-Kalle › **Master: CD (16-bit Dither)** | Kuri-Kalle › Master: 24-bit Final (24-bit dither) |
 | Podcast voice | PaineKompura › **Vocal: Podcast and Voice-Over**, then Kuri-Kalle › **Voice: Podcast Broadcast Safe** | Maisteri › Master: Club, Loud and Wide |
-| Ducking under a kick | PaineKompura › **Sidechain: Ducking (needs key input)** + a routed sidechain | the same preset with no key routed (compresses itself) |
+| Ducking under a kick | PaineKompura › **Sidechain: Ducking (needs key input)** + a routed sidechain | the same preset with no key routed (does nothing, shows NO KEY) |
 | Guitar, classic jet | Väpättäjä › **Classic: Jet** | Väpättäjä › FX: Goal Siren (an FX, not a guitar sound) |
 | Keys, slow swirl | Piu-Pau › **Keys: Slow Swirl** | Piu-Pau › FX: Endless Rise (barber-pole riser) |
 | Synth, wider | Monistaja › **Synth: Supersaw Spread** | Monistaja › FX: Seasick Tape (Kill Dry on, full pitch wobble) |
@@ -576,7 +583,7 @@ The DSP is identical in every host. Two real differences: FL shows effect names 
 Both work: mono in = mono out, stereo in = stereo out. On mono, Width, Stereo Phase and Stereo Drift have nothing to widen, and Suodatin's Stereo and Mid/Side routings fall back to Single. Widening controls: Maisteri Width and Low/Mid/High Width (keeps bass mono below Mono Bass), Kaikuu Width/Ping-Pong/L/R Offset, Kaivo Width, Monistaja Width, Löyly Stereo Drift, Iikuu per-band Mid/Side/Left/Right. Nakkimuki's Mono Bass (on by default) keeps its low end centred.
 
 **How heavy is it on CPU?**
-Only the selected effect runs, and unused effects free their memory. From the code, the heavier ones are Maisteri (a full mastering chain, more with Linear EQ Phase), Kaivo (8-line reverb network), Räyhääjä at **Best (4×)** quality, Suodatin in Serial/Parallel routings with non-linear types (runs at 2× internally), and Monistaja with 8 voices. To reduce: Räyhääjä Quality → Good (2×), Nakkimuki and Löyly Quality → Eco, fewer Monistaja Voices, Suodatin Routing → Single, and put reverb on one send instead of on every track. These are estimates from the code's structure, not benchmarks.
+Only the selected effect runs, and unused effects free their memory. At 48 kHz with 64-sample buffers, every effect's default settings measured under 2 % of one core on our test machine. The heavier ones are Kaivo (8-line reverb network), Piu-Pau, Maisteri (a full mastering chain, more with Linear EQ Phase), Räyhääjä at **Best (4×)** quality, Suodatin in Serial/Parallel routings with non-linear types (runs at 2× internally), and Monistaja with 8 voices. To reduce: Räyhääjä Quality → Good (2×), Nakkimuki and Löyly Quality → Eco, fewer Monistaja Voices, Suodatin Routing → Single, and put reverb on one send instead of on every track.
 
 **My sidechain preset does nothing special.**
 "Sidechain:" presets need a key signal routed into ÄfÄX's sidechain input. The ones marked *(needs key input)* on Kaikuu, Kaivo and Shhh! do nothing until a key arrives. Effects with a key input: PaineKompura, Suodatin, MultiKompro, Shhh!, Kaikuu and Kaivo (Duck Source).
@@ -608,5 +615,7 @@ Only the selected effect runs, and unused effects free their memory. From the co
 | **Code signing** | Not signed yet (see Installation) |
 | **Credits** | Made by derpmunster |
 | **Website** | [eetusalin.fi/projects/afax](https://eetusalin.fi/projects/afax/) · Downloads: [github.com/derpmunster/afax/releases](https://github.com/derpmunster/afax/releases) |
+
+{{CONTROLS}}
 
 > **Try This:** Load ÄfÄX, pick #16 Suodatin, load **FX: Oil Change**. You've reached the end of the manual. Go make something greasy.

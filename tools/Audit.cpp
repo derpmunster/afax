@@ -1,0 +1,307 @@
+// Measures every effect and every factory preset. Not part of a normal build:
+//   cmake --build build --target afax_audit
+//   afax_audit [--loop mix.wav] fx                              CPU, level, latency, aliasing, zipper noise, mono, tail
+//   afax_audit [--loop mix.wav] presets                         level and peak of every preset, exact duplicates
+//   afax_audit [--loop mix.wav] render <out.f32>                one second of every default and preset as raw floats, to
+//                                                               compare two versions of the plugin sample by sample
+//   afax_audit [--loop mix.wav] probe <effect key> <param> <value> ...   one setting
+#include "PluginProcessor.h"
+#include <juce_audio_formats/juce_audio_formats.h>
+#include "Presets.h"
+#include "effects/EffectRegistry.h"
+#include <chrono>
+#include <cmath>
+#include <iostream>
+#include <map>
+#include <set>
+using namespace afax;
+
+static void setP (AfaxProcessor& p, const juce::String& id, float v)
+{
+    if (auto* prm = p.getState().getParameter (id)) prm->setValueNotifyingHost (prm->convertTo0to1 (v));
+    p.serviceEffects();
+}
+static juce::String key (EffectId id) { auto k = getEffectInfo (id).key; return juce::String (k.data(), k.size()); }
+
+struct Rig
+{
+    AfaxProcessor p;
+    double sr; int block;
+    Rig (double s, int b) : sr (s), block (b) { p.setPlayConfigDetails (2, 2, sr, block); p.prepareToPlay (sr, block); }
+    void select (EffectId id)
+    {
+        setP (p, ParamIDs::effect, (float) id);
+        run (nullptr, (int) (0.1 * sr));
+        p.serviceEffects();
+    }
+    // process in/out (in may be null = silence); out may be null
+    void run (const juce::AudioBuffer<float>* in, int len, juce::AudioBuffer<float>* out = nullptr, int inOffset = 0, std::function<void(int)> perBlock = {})
+    {
+        juce::AudioBuffer<float> b (2, block); juce::MidiBuffer m;
+        for (int pos = 0; pos < len; pos += block)
+        {
+            const int n = std::min (block, len - pos);
+            juce::AudioBuffer<float> bb (b.getArrayOfWritePointers(), 2, n);
+            bb.clear();
+            if (in) for (int ch = 0; ch < 2; ++ch) for (int i = 0; i < n; ++i) bb.setSample (ch, i, in->getSample (ch % in->getNumChannels(), (inOffset + pos + i) % in->getNumSamples()));
+            if (perBlock) perBlock (pos);
+            p.processBlock (bb, m);
+            if (out) for (int ch = 0; ch < 2; ++ch) out->copyFrom (ch, pos, bb, ch, 0, n);
+        }
+    }
+};
+
+static double rmsDb (const juce::AudioBuffer<float>& b, int start = 0, int len = -1)
+{
+    if (len < 0) len = b.getNumSamples() - start;
+    double s = 0; for (int ch = 0; ch < 2; ++ch) for (int i = 0; i < len; ++i) { double v = b.getSample (ch, start + i); s += v * v; }
+    return 10 * std::log10 (s / (2.0 * len) + 1e-30);
+}
+static double peakDb (const juce::AudioBuffer<float>& b, int start = 0)
+{
+    float pk = 0; for (int ch = 0; ch < 2; ++ch) for (int i = start; i < b.getNumSamples(); ++i) pk = std::max (pk, std::abs (b.getSample (ch, i)));
+    return juce::Decibels::gainToDecibels (pk, -200.0f);
+}
+
+// Aliasing: sine at f, measure energy below 20 kHz that is not at a harmonic (within ±6 bins),
+// relative to the energy that is. Above 20 kHz nobody hears it.
+static double aliasDb (const juce::AudioBuffer<float>& out, int start, double sr, double f)
+{
+    const int order = 15, N = 1 << order;
+    juce::dsp::FFT fft (order);
+    std::vector<float> d ((size_t) 2 * N, 0.0f);
+    for (int i = 0; i < N; ++i)
+    {
+        // 4-term Blackman-Harris window
+        const double a0 = 0.35875, a1 = 0.48829, a2 = 0.14128, a3 = 0.01168; const double x = 2 * juce::MathConstants<double>::pi * i / (N - 1);
+        const double bh = a0 - a1 * std::cos (x) + a2 * std::cos (2 * x) - a3 * std::cos (3 * x);
+        d[(size_t) i] = (float) (out.getSample (0, start + i) * bh);
+    }
+    fft.performFrequencyOnlyForwardTransform (d.data());
+    const double binHz = sr / N;
+    double harm = 0, other = 0;
+    for (int k = 2; k < N / 2; ++k)
+    {
+        const double hz = k * binHz; const double pw = (double) d[(size_t) k] * d[(size_t) k];
+        if (hz < 20.0 || hz > 20000.0) continue;
+        bool isH = false;
+        for (int h = 1; h * f < sr / 2; ++h) if (std::abs (hz - h * f) < 6 * binHz) { isH = true; break; }
+        (isH ? harm : other) += pw;
+    }
+    return 10 * std::log10 (other / (harm + 1e-30) + 1e-30);
+}
+
+int main (int argc, char** argv)
+{
+    juce::ScopedJuceInitialiser_GUI init;
+    juce::String loop = "fullmix.wav";
+    if (argc > 2 && juce::String (argv[1]) == "--loop")
+    {
+        loop = argv[2];
+        argc -= 2;
+        argv += 2;
+    }
+    const juce::String mode = argc > 1 ? argv[1] : "all";
+    juce::AudioFormatManager fm; fm.registerBasicFormats();
+    juce::AudioBuffer<float> mixLoop;
+    if (auto r = std::unique_ptr<juce::AudioFormatReader> (fm.createReaderFor (juce::File::getCurrentWorkingDirectory().getChildFile (loop))))
+    { mixLoop.setSize (2, (int) r->lengthInSamples); r->read (&mixLoop, 0, (int) r->lengthInSamples, 0, true, true); }
+
+    if (mode == "all" || mode == "fx")
+    {
+        std::cout << "effect\tcpu%@64\tcpuMax%blk\tdefaultGainDb\trepLat\tmeasLat\talias7k@44\talias7k@96\tzipperDb\tmonoSideDb\ttailRep\ttail-90\tsilentCpu%\n";
+        for (int e = 0; e < numEffects; ++e)
+        {
+            const auto id = (EffectId) e;
+            // CPU at 48k/64
+            Rig r (48000, 64);
+            r.select (id);
+            setP (r.p, ParamIDs::gainMatch, 0);
+            juce::Random rng (1);
+            juce::AudioBuffer<float> nz (2, 48000 * 4);
+            // pink-ish: filtered white
+            float s0 = 0, s1 = 0;
+            for (int i = 0; i < nz.getNumSamples(); ++i) { const float w = rng.nextFloat() * 2 - 1; s0 = 0.97f * s0 + 0.03f * w; s1 = 0.5f * w + 2.0f * s0; nz.setSample (0, i, 0.12f * s1); nz.setSample (1, i, 0.12f * (0.8f * s1 + 0.2f * (rng.nextFloat() * 2 - 1))); }
+            const juce::AudioBuffer<float>& src = mixLoop.getNumSamples() > 0 ? mixLoop : nz;
+            r.run (&src, 48000);
+            juce::AudioBuffer<float> out (2, 48000 * 10);
+            double worst = 0; int spikes = 0;
+            const auto t0 = std::chrono::steady_clock::now();
+            {
+                juce::AudioBuffer<float> b (2, 64); juce::MidiBuffer m;
+                for (int pos = 0; pos < 48000 * 10; pos += 64)
+                {
+                    for (int ch = 0; ch < 2; ++ch) b.copyFrom (ch, 0, src, ch, (pos + 48000) % (src.getNumSamples() - 64), 64);
+                    const auto a = std::chrono::steady_clock::now();
+                    r.p.processBlock (b, m);
+                    { const double dt = std::chrono::duration<double> (std::chrono::steady_clock::now() - a).count(); worst = std::max (worst, dt); if (dt > 0.2 * 64.0 / 48000.0) ++spikes; }
+                    for (int ch = 0; ch < 2; ++ch) out.copyFrom (ch, pos, b, ch, 0, 64);
+                }
+            }
+            const double secs = std::chrono::duration<double> (std::chrono::steady_clock::now() - t0).count();
+            const double cpu = 100.0 * secs / 10.0, cpuMax = 100.0 * worst / (64.0 / 48000.0);
+            // default gain: out vs in rms
+            juce::AudioBuffer<float> inRef (2, 48000 * 10);
+            for (int ch = 0; ch < 2; ++ch) for (int i = 0; i < 48000 * 10; ++i) inRef.setSample (ch, i, src.getSample (ch, (i + 48000) % (src.getNumSamples() - 64)));
+            const double gain = rmsDb (out, 48000) - rmsDb (inRef, 48000);
+            // silence CPU (denormals / idle)
+            const auto t1 = std::chrono::steady_clock::now();
+            r.run (nullptr, 48000 * 5);
+            const double silentCpu = 100.0 * std::chrono::duration<double> (std::chrono::steady_clock::now() - t1).count() / 5.0;
+            // tail: feed noise burst then silence; time until < -90 dBFS
+            Rig rt (48000, 256); rt.select (id); setP (rt.p, ParamIDs::gainMatch, 0);
+            rt.run (&src, 48000);
+            juce::AudioBuffer<float> tail (2, 48000 * 30);
+            rt.run (nullptr, tail.getNumSamples(), &tail);
+            int last = 0;
+            for (int i = 0; i < tail.getNumSamples(); ++i) if (std::abs (tail.getSample (0, i)) > 3.2e-5f || std::abs (tail.getSample (1, i)) > 3.2e-5f) last = i;
+            const double tailSec = last / 48000.0;
+            const double tailRep = rt.p.getTailLengthSeconds();
+            // latency: correlation of out vs in (white noise, short), lags 0..4096
+            Rig rl (48000, 256); rl.select (id); setP (rl.p, ParamIDs::gainMatch, 0);
+            juce::AudioBuffer<float> wn (2, 48000), wo (2, 48000);
+            juce::Random r2 (7);
+            for (int i = 0; i < 48000; ++i) { const float v = 0.1f * (r2.nextFloat() * 2 - 1); wn.setSample (0, i, v); wn.setSample (1, i, v); }
+            rl.run (&wn, 48000, &wo);
+            int bestLag = 0; double best = -1;
+            for (int lag = 0; lag < 4096; ++lag)
+            {
+                double c = 0; for (int i = 8192; i < 40000; ++i) c += (double) wn.getSample (0, i - lag) * wo.getSample (0, i);
+                if (std::abs (c) > best) { best = std::abs (c); bestLag = lag; }
+            }
+            const int repLat = rl.p.getLatencySamples();
+            // aliasing at 44.1 and 96, 7 kHz sine at -6 dBFS
+            double al[2];
+            const double rates[2] { 44100, 96000 };
+            for (int k = 0; k < 2; ++k)
+            {
+                Rig ra (rates[k], 256); ra.select (id); setP (ra.p, ParamIDs::gainMatch, 0);
+                const int len = (int) rates[k] * 2;
+                juce::AudioBuffer<float> si (2, len), so (2, len);
+                for (int i = 0; i < len; ++i) { const float v = 0.5f * std::sin (2 * juce::MathConstants<double>::pi * 7000.0 * i / rates[k]); si.setSample (0, i, v); si.setSample (1, i, v); }
+                ra.run (&si, len, &so);
+                al[k] = aliasDb (so, len - 32768 - 100, rates[k], 7000.0);
+            }
+            // zipper: 1 kHz sine, sweep first simple float param fast vs static; energy > 6 kHz
+            double zip = 0;
+            {
+                juce::String pid;
+                for (auto& s : r.p.getEffectHost().get (e).getUiParams())
+                    if (s.simple) { if (auto* fp = dynamic_cast<juce::AudioParameterFloat*> (r.p.getState().getParameter (s.id))) { pid = s.id; juce::ignoreUnused (fp); break; } }
+                auto hfEnergy = [&] (bool sweep) {
+                    Rig rz (48000, 64); rz.select (id); setP (rz.p, ParamIDs::gainMatch, 0);
+                    const int len = 48000;
+                    juce::AudioBuffer<float> si (2, len), so (2, len);
+                    for (int i = 0; i < len; ++i) { const float v = 0.3f * std::sin (2 * juce::MathConstants<double>::pi * 1000.0 * i / 48000.0); si.setSample (0, i, v); si.setSample (1, i, v); }
+                    auto* prm = rz.p.getState().getParameter (pid);
+                    const float d = prm ? prm->getValue() : 0.0f;
+                    rz.run (&si, len, &so, 0, [&] (int pos) { if (prm && sweep && pos > 4800) prm->setValueNotifyingHost (0.5f + 0.5f * std::sin (pos / 48000.0 * 2 * juce::MathConstants<double>::pi * 4.0)); else if (prm) prm->setValueNotifyingHost (d); });
+                    // highpass > 6 kHz via simple 4th order
+                    juce::dsp::IIR::Filter<float> h1, h2; auto c = juce::dsp::IIR::Coefficients<float>::makeHighPass (48000, 6000); h1.coefficients = c; h2.coefficients = c;
+                    double s = 0; for (int i = 0; i < len; ++i) { float v = h2.processSample (h1.processSample (so.getSample (0, i))); if (i > 9600) s += v * v; }
+                    return 10 * std::log10 (s + 1e-20);
+                };
+                if (pid.isNotEmpty()) zip = hfEnergy (true) - hfEnergy (false);
+            }
+            // mono in -> side out
+            double side = -200;
+            {
+                Rig rm (48000, 256); rm.select (id); setP (rm.p, ParamIDs::gainMatch, 0);
+                juce::AudioBuffer<float> mi (2, 48000 * 3), mo (2, 48000 * 3);
+                for (int i = 0; i < mi.getNumSamples(); ++i) { const float v = src.getSample (0, i % src.getNumSamples()) * 0.5f + src.getSample (1, i % src.getNumSamples()) * 0.5f; mi.setSample (0, i, v); mi.setSample (1, i, v); }
+                rm.run (&mi, mi.getNumSamples(), &mo);
+                double ss = 0, mm = 0; for (int i = 48000; i < mo.getNumSamples(); ++i) { const double l = mo.getSample (0, i), rr = mo.getSample (1, i); ss += (l - rr) * (l - rr); mm += (l + rr) * (l + rr); }
+                side = 10 * std::log10 (ss / (mm + 1e-30) + 1e-30);
+            }
+            std::cout << key (id) << "\t" << juce::String (cpu, 2) << "\t" << juce::String (cpuMax, 1) << "/" << spikes << "\t" << juce::String (gain, 1) << "\t" << repLat << "\t" << bestLag << "\t"
+                      << juce::String (al[0], 1) << "\t" << juce::String (al[1], 1) << "\t" << juce::String (zip, 1) << "\t" << juce::String (side, 1) << "\t" << juce::String (tailRep, 1) << "\t" << juce::String (tailSec, 2) << "\t" << juce::String (silentCpu, 2) << std::endl;
+        }
+    }
+
+
+    if (mode == "probe")
+    {
+        auto runCase = [&] (EffectId id, std::vector<std::pair<juce::String,float>> vals) {
+            Rig r (48000, 512); r.select (id); setP (r.p, ParamIDs::gainMatch, 0);
+            for (auto& [k, v] : vals) setP (r.p, k, v);
+            juce::AudioBuffer<float> o (2, 48000 * 4);
+            Rig rc (48000, 64); rc.select (id); for (auto& [k, v] : vals) setP (rc.p, k, v);
+            const auto t0 = std::chrono::steady_clock::now(); rc.run (&mixLoop, 48000 * 10);
+            std::cout << "cpu% " << juce::String (100.0 * std::chrono::duration<double> (std::chrono::steady_clock::now() - t0).count() / 10.0, 2) << " ";
+            r.run (&mixLoop, 48000 * 4, &o);
+            std::cout << juce::String (rmsDb (o, 48000) - rmsDb (mixLoop, 48000, 48000 * 3), 2);
+            juce::AudioBuffer<float> t (2, 48000 * 20); r.run (nullptr, t.getNumSamples(), &t);
+            double dc = 0; for (int i = 48000 * 19; i < 48000 * 20; ++i) dc += t.getSample (0, i);
+            std::cout << " tailpeak(19-20s) " << juce::String (peakDb (t, 48000 * 19), 1) << " dc " << dc / 48000 << "\n";
+        };
+        const juce::String a = argc > 2 ? argv[2] : "nakkimuki";
+        EffectId id = EffectId::iikuu;
+        for (int e = 0; e < numEffects; ++e) if (key ((EffectId) e) == a) id = (EffectId) e;
+        std::vector<std::pair<juce::String,float>> vals;
+        for (int k = 3; k + 1 < argc; k += 2) vals.push_back (std::make_pair (a + "." + juce::String (argv[k]), (float) std::atof (argv[k + 1])));
+        runCase (id, vals);
+    }
+    if (mode == "render")
+    {
+        juce::FileOutputStream file (juce::File::getCurrentWorkingDirectory().getChildFile (argc > 2 ? argv[2] : "render.f32"));
+        file.setPosition (0);
+        file.truncate();
+        const int len = 48000;
+        for (int e = 0; e < numEffects; ++e)
+        {
+            const auto id = (EffectId) e;
+            auto renderOne = [&] (const PresetManager::Entry* preset)
+            {
+                Rig r (48000, 256);
+                setP (r.p, ParamIDs::effect, (float) id);
+                if (preset != nullptr)
+                    r.p.getPresets().load (*preset);
+                r.p.prepareToPlay (48000, 256);
+                juce::AudioBuffer<float> o (2, len);
+                r.run (&mixLoop, len, &o, 24000);
+                file.write (o.getReadPointer (0), sizeof (float) * (size_t) len);
+                file.write (o.getReadPointer (1), sizeof (float) * (size_t) len);
+                std::cout << key (id) << "\t" << (preset != nullptr ? preset->name : juce::String ("(default)")) << "\n";
+            };
+            renderOne (nullptr);
+            Rig names (48000, 256);
+            for (auto& en : names.p.getPresets().getEntries (id))
+                if (en.kind == PresetManager::Entry::Kind::factory)
+                    renderOne (&en);
+        }
+    }
+    if (mode == "all" || mode == "presets")
+    {
+        // every preset on the full-mix loop: loudness change, peak, duplicates
+        std::cout << "\nPRESETS effect\tname\tgainDb\tpeakDb\tsideDb\n";
+        std::map<juce::String, std::set<juce::String>> seen;
+        Rig r (48000, 512);
+        setP (r.p, ParamIDs::gainMatch, 0);
+        const double inDb = rmsDb (mixLoop, 0, 48000 * 4);
+        for (int e = 0; e < numEffects; ++e)
+        {
+            const auto id = (EffectId) e;
+            r.select (id);
+            for (auto& en : r.p.getPresets().getEntries (id))
+            {
+                if (en.kind != PresetManager::Entry::Kind::factory) continue;
+                r.p.getPresets().load (en);
+                r.p.serviceEffects();
+                r.p.reset();
+                juce::AudioBuffer<float> o (2, 48000 * 4);
+                r.run (&mixLoop, 48000 * 4, &o);
+                double ss = 0, mm = 0; for (int i = 48000; i < o.getNumSamples(); ++i) { const double l = o.getSample (0, i), rr = o.getSample (1, i); ss += (l - rr) * (l - rr); mm += (l + rr) * (l + rr); }
+                // signature for duplicate check
+                juce::String sig;
+                for (auto* prm : r.p.getParameters())
+                    if (auto* rp = dynamic_cast<juce::RangedAudioParameter*> (prm))
+                        if (rp->paramID.startsWith (key (id) + ".") || rp->paramID == "mix")
+                            sig << rp->paramID << "=" << juce::String (rp->getValue(), 4) << ";";
+                const bool dup = ! seen[key (id)].insert (sig).second;
+                std::cout << key (id) << "\t" << en.name << "\t" << juce::String (rmsDb (o, 48000) - inDb, 1) << "\t" << juce::String (peakDb (o, 48000), 1)
+                          << "\t" << juce::String (10 * std::log10 (ss / (mm + 1e-30) + 1e-30), 1) << (dup ? "\tDUPLICATE" : "") << "\n";
+            }
+        }
+    }
+    return 0;
+}

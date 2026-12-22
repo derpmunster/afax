@@ -79,7 +79,8 @@ public:
         for (auto& o : lfos) o.reset();
         for (int k = 0; k < numLines; ++k) lfos[(size_t) k].reset ((float) k / numLines);
         lowCutF.reset(); highCutF.reset(); duckEnv.reset();
-        state = {};
+        scaleNow = scaleNext = 0.0f;
+        sizeFade = 1.0f;
     }
 
     void process (const ProcessContext& c) override
@@ -97,19 +98,35 @@ public:
                                           { 0.65f, 0.9f, 0.7f, 0.9f },   // Chamber
                                           { 1.8f, 1.2f, 0.6f, 0.9f } };  // Arena: big, with a slap off the boards
         const auto& sp = spaces[juce::jlimit (0, 4, pi (mode))];
-        const float sizeScale = sp.scale * (0.5f + p (size) / 100.0f);
+        const float wantedScale = sp.scale * (0.5f + p (size) / 100.0f);
+        if (scaleNext <= 0.0f)
+            scaleNext = wantedScale; // first block after a reset
+        if (sizeFade >= 1.0f)
+            scaleNow = scaleNext;
+        if (sizeFade >= 1.0f && std::abs (wantedScale - scaleNow) > 1.0e-4f)
+        {
+            // A new size crossfades from the old delay lengths to the new ones. Sliding the
+            // lengths instead would bend the pitch of the whole tail, and jumping would click.
+            scaleNext = wantedScale;
+            sizeFade = 0.0f;
+        }
+        const float fadeStep = 1.0f / (sizeFadeSeconds * (float) sr);
 
         static constexpr int baseLen[numLines] { 1031, 1327, 1523, 1801, 2053, 2311, 2633, 2953 };
         static constexpr int diffLen[numDiff] { 142, 107, 379, 277 };
-        float len[numLines];
+        float len[2][numLines]; // [0] the size being heard, [1] the one being faded to
+        const float scales[2] { scaleNow, scaleNext };
         const float rt60 = pb (freeze) ? 1.0e9f : p (decay);
         const float bassRt = rt60 * p (bassMult);
         const float dampHz = std::min (20000.0f, p (damping) * sp.bright);
         for (int k = 0; k < numLines; ++k)
         {
-            len[k] = std::min ((float) lines[(size_t) k].capacity() - 40.0f, baseLen[k] * fsScale * sizeScale);
-            gHigh[(size_t) k] = std::pow (10.0f, -3.0f * len[k] / (rt60 * (float) sr));
-            gLow[(size_t) k] = std::pow (10.0f, -3.0f * len[k] / (bassRt * (float) sr));
+            for (size_t s = 0; s < 2; ++s)
+            {
+                len[s][k] = std::min ((float) lines[(size_t) k].capacity() - 40.0f, baseLen[k] * fsScale * scales[s]);
+                gHigh[s][(size_t) k] = std::pow (10.0f, -3.0f * len[s][k] / (rt60 * (float) sr));
+                gLow[s][(size_t) k] = std::pow (10.0f, -3.0f * len[s][k] / (bassRt * (float) sr));
+            }
             damp[(size_t) k].setCutoff (sr, pb (freeze) ? 20000.0f : dampHz);
             bassSplit[(size_t) k].setCutoff (sr, 250.0f);
         }
@@ -137,6 +154,12 @@ public:
             const float inL = b.getReadPointer (0)[i];
             const float inR = nch > 1 ? b.getReadPointer (1)[i] : inL;
 
+            // While Size is moving, every read blends the old size with the new one.
+            const float fade = sizeFade;
+            const bool fading = fade < 1.0f;
+            auto blend = [fade] (float a, float z) { return a + fade * (z - a); };
+            sizeFade = std::min (1.0f, sizeFade + fadeStep);
+
             // Pre-delay.
             pre.push (0, frz ? 0.0f : inL);
             pre.push (1, frz ? 0.0f : inR);
@@ -149,9 +172,12 @@ public:
             float erOut[2] {};
             for (int t = 0; t < numTaps; ++t)
             {
-                const float d = erTime[(size_t) t] * sizeScale * (float) sr;
+                const float d = erTime[(size_t) t];
                 const int ch = t & 1;
-                erOut[ch] += erGain[(size_t) t] * er.read (ch, d);
+                float v = er.read (ch, d * scales[1] * (float) sr);
+                if (fading)
+                    v = blend (er.read (ch, d * scales[0] * (float) sr), v);
+                erOut[ch] += erGain[(size_t) t] * v;
             }
             er.advance();
 
@@ -159,8 +185,10 @@ public:
             for (int k = 0; k < numDiff; ++k)
                 for (int ch = 0; ch < 2; ++ch)
                 {
-                    const float d = diffLen[k] * fsScale * std::max (0.3f, sizeScale) * (ch == 1 ? 1.07f : 1.0f);
-                    const float delayed = diffusers[(size_t) k].read (ch, d);
+                    const float d = diffLen[k] * fsScale, side = ch == 1 ? 1.07f : 1.0f;
+                    float delayed = diffusers[(size_t) k].read (ch, d * std::max (0.3f, scales[1]) * side);
+                    if (fading)
+                        delayed = blend (diffusers[(size_t) k].read (ch, d * std::max (0.3f, scales[0]) * side), delayed);
                     const float v = x[ch] + diffG * delayed;
                     diffusers[(size_t) k].push (ch, v);
                     x[ch] = delayed - diffG * v;
@@ -174,9 +202,16 @@ public:
             for (int k = 0; k < numLines; ++k)
             {
                 const float mod = modSamples * lfos[(size_t) k].process (sr, 0.15f + 0.035f * (float) k, dsp::Lfo::Shape::sine);
-                float v = lines[(size_t) k].read (0, len[k] + mod);
+                float v = lines[(size_t) k].read (0, len[1][k] + mod);
+                float low = gLow[1][(size_t) k], high = gHigh[1][(size_t) k];
+                if (fading)
+                {
+                    v = blend (lines[(size_t) k].read (0, len[0][k] + mod), v);
+                    low = blend (gLow[0][(size_t) k], low);
+                    high = blend (gHigh[0][(size_t) k], high);
+                }
                 const float lowPart = bassSplit[(size_t) k].lowPass (v, 0);
-                v = lowPart * gLow[(size_t) k] + (v - lowPart) * gHigh[(size_t) k];
+                v = lowPart * low + (v - lowPart) * high;
                 v = damp[(size_t) k].lowPass (v, 0);
                 out[k] = v;
                 sum += v;
@@ -231,11 +266,12 @@ private:
     std::array<dsp::DelayLine, numLines> lines;
     std::array<dsp::OnePole, numLines> damp, bassSplit;
     std::array<dsp::Lfo, numLines> lfos;
-    std::array<float, numLines> gHigh {}, gLow {};
+    std::array<std::array<float, numLines>, 2> gHigh {}, gLow {};
+    static constexpr float sizeFadeSeconds = 0.08f;
+    float scaleNow = 0.0f, scaleNext = 0.0f, sizeFade = 1.0f;
     std::array<float, numTaps> erTime {}, erGain {};
     dsp::CutFilter lowCutF, highCutF;
     dsp::EnvelopeFollower duckEnv;
-    std::array<float, numLines> state {};
     std::atomic<float> rtShown { 2.0f };
 };
 

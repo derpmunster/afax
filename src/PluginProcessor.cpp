@@ -243,7 +243,7 @@ void AfaxProcessor::processChunk (juce::AudioBuffer<float>& buffer, const juce::
         buffer.applyGain (inGain.getTargetValue());
     }
 
-    host.process ({ buffer, sidechain, bpm }, (int) getSelectedEffect(), isNonRealtime(), fadeBuffer);
+    host.process ({ buffer, sidechain, bpm, isNonRealtime() }, (int) getSelectedEffect(), isNonRealtime(), fadeBuffer);
 
     // Delay the dry copy by the active effect's latency so Mix, Delta and Bypass stay phase-aligned.
     const int latency = juce::jlimit (0, dryDelay.capacity() - 4, host.get (host.getActiveIndex()).getLatencySamples());

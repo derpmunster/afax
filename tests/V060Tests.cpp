@@ -1,0 +1,392 @@
+// v0.6.0: reliability fixes from the audit (A3, A4, A6, A7, A8, B5, B6, C6).
+#include "TestRig.h"
+#include "effects/ControlHelp.h"
+#include "effects/Masteri.h"
+#include "ui/KnobSlider.h"
+#include <catch2/catch_approx.hpp>
+#include <chrono>
+
+using namespace afax;
+using namespace afax::test;
+using Catch::Approx;
+
+namespace
+{
+    juce::AudioBuffer<float> sine (double sr, double seconds, double hz, float amp)
+    {
+        juce::AudioBuffer<float> b (2, (int) (sr * seconds));
+        for (int i = 0; i < b.getNumSamples(); ++i)
+            for (int ch = 0; ch < 2; ++ch)
+                b.setSample (ch, i, amp * (float) std::sin (juce::MathConstants<double>::twoPi * hz * i / sr));
+        return b;
+    }
+
+    /** Level above 6 kHz: clicks and zipper noise on a low, clean tone. */
+    double highDb (const juce::AudioBuffer<float>& b, double sr, int start)
+    {
+        const auto c = juce::dsp::IIR::Coefficients<float>::makeHighPass (sr, 6000.0f);
+        juce::dsp::IIR::Filter<float> f[3];
+        for (auto& x : f)
+            x.coefficients = c;
+        double s = 0.0;
+        for (int i = 0; i < b.getNumSamples(); ++i)
+        {
+            float v = b.getSample (0, i);
+            for (auto& x : f)
+                v = x.processSample (v);
+            if (i >= start)
+                s += (double) v * v;
+        }
+        return 10.0 * std::log10 (s / (b.getNumSamples() - start) + 1.0e-20);
+    }
+
+    /** Runs a steady tone while `move` changes parameters before every block. */
+    template <typename Fn>
+    juce::AudioBuffer<float> sweep (Rig& r, const juce::AudioBuffer<float>& in, Fn&& move)
+    {
+        juce::AudioBuffer<float> out (2, in.getNumSamples()), buf (2, block);
+        for (int pos = 0; pos + block <= in.getNumSamples(); pos += block)
+        {
+            move (pos);
+            for (int ch = 0; ch < 2; ++ch)
+                buf.copyFrom (ch, 0, in, ch, pos, block);
+            r.p.processBlock (buf, r.midi);
+            for (int ch = 0; ch < 2; ++ch)
+                out.copyFrom (ch, pos, buf, ch, 0, block);
+        }
+        out.setSize (2, in.getNumSamples() / block * block, true);
+        return out;
+    }
+} // namespace
+
+//==============================================================================
+TEST_CASE ("MultiKompro: Solo plays one band, Bypass leaves one alone, and each band has its meter", "[v060][moltibandi]")
+{
+    Rig r (EffectId::moltibandi);
+    r.set ("moltibandi.autogain", 0.0f);
+    for (auto* n : { "lowamount", "midamount", "highamount" })
+        r.set (juce::String ("moltibandi.") + n, 0.0f);
+
+    auto levelAt = [&] (double hz)
+    {
+        const auto in = sine (48000.0, 1.0, hz, 0.25f);
+        return rmsDb (r.run (in), 24000) - rmsDb (in, 24000);
+    };
+    r.set ("moltibandi.lowsolo", 1.0f);
+    CHECK (levelAt (50.0) == Approx (0.0).margin (0.5));
+    CHECK (levelAt (1000.0) < -40.0);
+    CHECK (levelAt (10000.0) < -40.0);
+    r.set ("moltibandi.highsolo", 1.0f); // solos add up
+    CHECK (levelAt (10000.0) == Approx (0.0).margin (0.5));
+    CHECK (levelAt (1000.0) < -30.0);
+    r.set ("moltibandi.lowsolo", 0.0f);
+    r.set ("moltibandi.highsolo", 0.0f);
+    CHECK (levelAt (50.0) == Approx (0.0).margin (0.1));
+    CHECK (levelAt (1000.0) == Approx (0.0).margin (0.1));
+
+    // Peak -6 dB, threshold -24 dB, ratio 8:1: 18 dB over, so 15.75 dB of reduction.
+    r.set ("moltibandi.midamount", 100.0f);
+    const auto tone = sine (48000.0, 1.0, 1000.0, 0.501f);
+    const auto squashed = r.run (tone);
+    auto& fx = r.p.getEffectHost().get ((int) EffectId::moltibandi);
+    REQUIRE (fx.getNumGainReductionBands() == 3);
+    CHECK (fx.getBandGainReductionDb (1) == Approx (15.75f).margin (1.0f));
+    CHECK (fx.getBandGainReductionDb (0) < 0.5f);
+    CHECK (rmsDb (squashed, 24000) - rmsDb (tone, 24000) == Approx (-15.75).margin (1.5));
+
+    r.set ("moltibandi.midbypass", 1.0f);
+    CHECK (rmsDb (r.run (tone), 24000) - rmsDb (tone, 24000) == Approx (0.0).margin (0.1));
+    CHECK (fx.getBandGainReductionDb (1) < 0.01f);
+}
+
+TEST_CASE ("MultiKompro: soloing a band doesn't upset Auto Gain", "[v060][moltibandi]")
+{
+    Rig r (EffectId::moltibandi);
+    const auto in = noise (48000.0, 2.0, 0.3f, 5);
+    r.run (in);
+    r.set ("moltibandi.lowsolo", 1.0f);
+    const double soloed = rmsDb (r.run (in), 48000);
+    r.set ("moltibandi.autogain", 0.0f);
+    // Without the fix the lone low band is pushed up to the level of the whole signal.
+    CHECK (soloed < rmsDb (r.run (in), 48000) + 9.0);
+    CHECK (soloed < rmsDb (in, 0) - 8.0);
+}
+
+TEST_CASE ("PaineKompura: External with no key says NO KEY and leaves the sound alone", "[v060][presoori]")
+{
+    const auto in = noise (48000.0, 1.0, 0.5f, 3);
+    {
+        Rig r (EffectId::presoori);
+        r.set ("presoori.scsource", 1.0f);
+        r.set ("presoori.threshold", -40.0f);
+        r.set ("presoori.ratio", 10.0f);
+        const auto out = r.run (in);
+        auto& fx = r.p.getEffectHost().get ((int) EffectId::presoori);
+        CHECK (fx.getGainReductionDb() < 0.1f);
+        CHECK (fx.getStatusText().startsWith ("NO KEY"));
+        CHECK (rmsDb (out, 0) == Approx (rmsDb (in, 0)).margin (0.1));
+        r.set ("presoori.scsource", 0.0f);
+        r.run (in);
+        CHECK (fx.getGainReductionDb() > 10.0f);
+        CHECK (fx.getStatusText().startsWith ("GR"));
+    }
+    Rig r (EffectId::presoori, 48000.0, true);
+    r.set ("presoori.scsource", 1.0f);
+    r.set ("presoori.threshold", -40.0f);
+    r.set ("presoori.ratio", 10.0f);
+    r.run (in, &in);
+    auto& fx = r.p.getEffectHost().get ((int) EffectId::presoori);
+    CHECK (fx.getGainReductionDb() > 10.0f);
+    CHECK (fx.getStatusText().startsWith ("GR"));
+    const auto quiet = silence (48000 * 5);
+    r.run (quiet, &quiet); // the input exists but nothing is routed to it
+    CHECK (fx.getStatusText().startsWith ("NO KEY"));
+}
+
+//==============================================================================
+TEST_CASE ("The fast true-peak detector matches the plain 8x sinc it replaces", "[v060][dynamics]")
+{
+    // Reference: 384-tap Kaiser sinc (beta 8), each phase normalised, computed one phase at a time.
+    constexpr int phases = 8, length = 48, taps = phases * length;
+    auto bessel = [] (double x)
+    {
+        double sum = 1.0, term = 1.0;
+        for (int k = 1; k < 30; ++k)
+            sum += term *= (x / (2.0 * k)) * (x / (2.0 * k));
+        return sum;
+    };
+    std::vector<std::vector<double>> c (phases, std::vector<double> (length));
+    for (int n = 0; n < taps; ++n)
+    {
+        const double t = juce::MathConstants<double>::pi * (n - (taps - 1) / 2.0) / phases, x = 2.0 * n / (taps - 1) - 1.0;
+        c[(size_t) (n % phases)][(size_t) (n / phases)] = std::sin (t) / t * bessel (8.0 * std::sqrt (std::max (0.0, 1.0 - x * x)));
+    }
+    for (auto& phase : c)
+    {
+        double sum = 0.0;
+        for (double v : phase) sum += v;
+        for (double& v : phase) v /= sum;
+    }
+
+    const auto in = noise (48000.0, 0.1, 0.9f, 11);
+    dsp::TruePeakDetector fast;
+    double worst = 0.0;
+    for (int i = 0; i < in.getNumSamples(); ++i)
+    {
+        double peak = std::abs (in.getSample (0, i));
+        for (auto& phase : c)
+        {
+            double acc = 0.0;
+            for (int k = 0; k < std::min (length, i + 1); ++k)
+                acc += phase[(size_t) k] * in.getSample (0, i - k);
+            peak = std::max (peak, std::abs (acc));
+        }
+        worst = std::max (worst, std::abs (peak - (double) fast.process (in.getSample (0, i), 0)));
+    }
+    CHECK (worst < 2.0e-5);
+}
+
+TEST_CASE ("Maisteri costs no more than a few reverbs' worth of CPU", "[v060][masteri]")
+{
+    // Relative to Kaivo on the same machine, best of several runs, so a busy build server
+    // doesn't fail it. v0.5.0 was at about 2.5 times Kaivo; v0.6.0 is at about 1.
+    const auto in = noise (48000.0, 1.0, 0.3f, 2);
+    auto best = [&in] (EffectId id)
+    {
+        Rig r (id);
+        double t = 1.0e9;
+        for (int k = 0; k < 6; ++k)
+        {
+            const auto t0 = std::chrono::steady_clock::now();
+            r.run (in);
+            t = std::min (t, std::chrono::duration<double> (std::chrono::steady_clock::now() - t0).count());
+        }
+        return t;
+    };
+    CHECK (best (EffectId::masteri) < 2.0 * best (EffectId::riiverbi));
+}
+
+TEST_CASE ("Maisteri: an offline bounce has the Linear EQ right from its first sample", "[v060][masteri]")
+{
+    Rig r (EffectId::masteri);
+    for (auto* n : { "loudness", "glue", "warmth" })
+        r.set (juce::String ("masteri.") + n, 0.0f);
+    r.set ("masteri.monobass", 20.0f);
+    r.p.setNonRealtime (true);
+
+    // The host restores the project after preparing, then renders with no message loop at all.
+    for (auto [id, v] : { std::pair { "masteri.b3gain", 6.0f }, { "masteri.b1gain", -4.0f }, { "masteri.eqmode", 1.0f } })
+    {
+        auto* prm = r.p.getState().getParameter (id);
+        prm->setValueNotifyingHost (prm->convertTo0to1 (v));
+    }
+    constexpr int order = 15, size = 1 << order;
+    juce::AudioBuffer<float> out (2, size), buf (2, block);
+    for (int pos = 0; pos < size; pos += block)
+    {
+        buf.clear();
+        if (pos == 0)
+            for (int ch = 0; ch < 2; ++ch)
+                buf.setSample (ch, 0, 0.1f);
+        r.p.processBlock (buf, r.midi);
+        for (int ch = 0; ch < 2; ++ch)
+            out.copyFrom (ch, pos, buf, ch, 0, block);
+    }
+
+    auto& fx = r.p.getEffectHost().get ((int) EffectId::masteri);
+    int peakAt = 0;
+    for (int i = 0; i < size; ++i)
+        if (std::abs (out.getSample (0, i)) > std::abs (out.getSample (0, peakAt)))
+            peakAt = i;
+    CHECK (std::abs (peakAt - fx.getLatencySamples()) <= 1);
+
+    std::vector<float> d ((size_t) size * 2, 0.0f);
+    std::copy (out.getReadPointer (0), out.getReadPointer (0) + size, d.begin());
+    juce::dsp::FFT (order).performFrequencyOnlyForwardTransform (d.data());
+    for (double hz : { 60.0, 100.0, 300.0, 1000.0, 2500.0, 5000.0, 10000.0 })
+    {
+        INFO (hz << " Hz");
+        const double db = juce::Decibels::gainToDecibels ((double) d[(size_t) std::lround (hz * size / 48000.0)] / 0.1);
+        CHECK (db == Approx ((double) fx.getResponseDb ((float) hz)).margin (0.5));
+    }
+}
+
+//==============================================================================
+TEST_CASE ("Every control has a plain one-sentence tooltip", "[v060][ui]")
+{
+    juce::ScopedJuceInitialiser_GUI init;
+    AfaxProcessor p;
+    for (auto* prm : p.getParameters())
+        if (auto* rp = dynamic_cast<juce::RangedAudioParameter*> (prm))
+        {
+            INFO (rp->paramID);
+            const auto help = controlHelp (rp->paramID);
+            CHECK (help.isNotEmpty());
+            CHECK (help.endsWithChar ('.'));
+            CHECK (help.length() <= 130);
+        }
+    for (int e = 0; e < numEffects; ++e)
+        for (auto& s : p.getEffectHost().get (e).getUiParams())
+            CHECK (s.help == controlHelp (s.id));
+}
+
+TEST_CASE ("Typed values are read the way people write them", "[v060][ui]")
+{
+    juce::ScopedJuceInitialiser_GUI init;
+    AfaxProcessor p;
+    auto typed = [&p] (const char* id, const char* text)
+    {
+        auto* prm = p.getState().getParameter (id);
+        REQUIRE (prm != nullptr);
+        return prm->convertFrom0to1 (prm->getValueForText (juce::String::fromUTF8 (text)));
+    };
+    CHECK (typed ("iikuu.b3freq", "2k") == Approx (2000.0f).epsilon (0.001));
+    CHECK (typed ("iikuu.b3freq", "2.5 kHz") == Approx (2500.0f).epsilon (0.001));
+    CHECK (typed ("iikuu.b3freq", "440") == Approx (440.0f).epsilon (0.001));
+    CHECK (typed ("iikuu.b3gain", "-3 dB") == Approx (-3.0f).margin (0.01));
+    CHECK (typed ("iikuu.b3gain", "-3,5") == Approx (-3.5f).margin (0.01)); // decimal comma
+    CHECK (typed ("iikuu.b3gain", "+4") == Approx (4.0f).margin (0.01));
+    CHECK (typed ("iikuu.b3gain", "99") == Approx (24.0f)); // out of range: the limit
+    CHECK (typed ("riiverbi.decay", "1500 ms") == Approx (1.5f).epsilon (0.001));
+    CHECK (typed ("riiverbi.decay", "8 s") == Approx (8.0f).epsilon (0.001));
+    CHECK (typed ("diilei.time", "1.2 s") == Approx (1200.0f).epsilon (0.001));
+    CHECK (typed ("presoori.ratio", "4:1") == Approx (4.0f).epsilon (0.001));
+    CHECK (typed ("presoori.ratio", "\xe2\x88\x9e:1") == Approx (20.0f));
+    CHECK (typed ("riiverbi.size", "75%") == Approx (75.0f).margin (0.1));
+
+    // Whatever a control displays, it can read back.
+    for (auto* prm : p.getParameters())
+        if (dynamic_cast<juce::AudioParameterFloat*> (prm) != nullptr)
+            for (float v : { 0.0f, 0.25f, 0.5f, 0.75f, 1.0f })
+            {
+                const auto text = prm->getText (v, 64);
+                INFO (prm->getName (64) << " \"" << text << "\"");
+                CHECK (prm->getText (prm->getValueForText (text), 64) == text);
+            }
+}
+
+TEST_CASE ("Knobs: Shift makes drags and the wheel ten times finer", "[v060][ui]")
+{
+    juce::ScopedJuceInitialiser_GUI init;
+    KnobSlider k;
+    k.setRange (0.0, 100.0);
+    k.setDoubleClickReturnValue (true, 25.0);
+    k.setSize (80, 80);
+    auto event = [&k] (float y, int mods)
+    {
+        const auto now = juce::Time::getCurrentTime();
+        return juce::MouseEvent (juce::Desktop::getInstance().getMainMouseSource(), { 40.0f, y }, juce::ModifierKeys (mods),
+                                 juce::MouseInputSource::defaultPressure, juce::MouseInputSource::defaultOrientation,
+                                 juce::MouseInputSource::defaultRotation, juce::MouseInputSource::defaultTiltX, juce::MouseInputSource::defaultTiltY,
+                                 &k, &k, now, { 40.0f, 40.0f }, now, 1, true);
+    };
+    const int left = juce::ModifierKeys::leftButtonModifier, shift = left | juce::ModifierKeys::shiftModifier;
+
+    k.setValue (50.0);
+    k.mouseDown (event (40.0f, left));
+    k.mouseDrag (event (15.0f, left)); // 25 px up = a tenth of a turn
+    CHECK (k.getValue() == Approx (60.0));
+    k.mouseDrag (event (15.0f, shift)); // pressing Shift doesn't jump
+    CHECK (k.getValue() == Approx (60.0));
+    k.mouseDrag (event (-10.0f, shift));
+    CHECK (k.getValue() == Approx (61.0));
+    k.mouseUp (event (-10.0f, left));
+
+    juce::MouseWheelDetails wheel { 0.0f, 0.5f, false, false, false };
+    k.mouseWheelMove (event (40.0f, 0), wheel);
+    CHECK (k.getValue() == Approx (62.0));
+    k.mouseWheelMove (event (40.0f, juce::ModifierKeys::shiftModifier), wheel);
+    CHECK (k.getValue() == Approx (62.1));
+
+    k.mouseDown (event (40.0f, left | juce::ModifierKeys::altModifier));
+    CHECK (k.getValue() == Approx (25.0));
+    k.mouseUp (event (40.0f, left));
+}
+
+//==============================================================================
+TEST_CASE ("Moving Gain, Freq, Loudness or Size makes no zipper noise", "[v060][smoothing]")
+{
+    // A clean 200 Hz tone: anything above 6 kHz comes from the control's steps.
+    const auto in = sine (48000.0, 1.0, 200.0, 0.3f);
+    auto wobble = [] (int pos) { return 0.5f + 0.5f * (float) std::sin (pos / 48000.0 * juce::MathConstants<double>::twoPi * 3.0); };
+    auto measure = [&] (Rig& r, const juce::String& id, float from, float to)
+    {
+        auto* prm = r.p.getState().getParameter (id);
+        const auto out = sweep (r, in, [&] (int pos) { prm->setValueNotifyingHost (prm->convertTo0to1 (from + (to - from) * wobble (pos))); });
+        return highDb (out, 48000.0, 9600);
+    };
+    {
+        Rig r (EffectId::iikuu);
+        r.set ("iikuu.b3freq", 200.0f);
+        CHECK (measure (r, "iikuu.b3gain", -12.0f, 12.0f) < -75.0);
+        r.set ("iikuu.b3gain", 12.0f);
+        CHECK (measure (r, "iikuu.b3freq", 100.0f, 800.0f) < -85.0);
+    }
+    {
+        Rig r (EffectId::riiverbi);
+        r.set ("riiverbi.level", 100.0f);
+        CHECK (measure (r, "riiverbi.size", 20.0f, 80.0f) < -75.0);
+    }
+    {
+        Rig r (EffectId::limitteri);
+        CHECK (measure (r, "limitteri.gain", 0.0f, 6.0f) < -85.0);
+    }
+    {
+        Rig r (EffectId::masteri);
+        CHECK (measure (r, "masteri.loudness", 0.0f, 6.0f) < -75.0);
+    }
+}
+
+TEST_CASE ("Iikuu: switching a band fades instead of clicking, and settles on the exact curve", "[v060][smoothing]")
+{
+    Rig r (EffectId::iikuu);
+    const auto in = sine (48000.0, 1.0, 200.0, 0.3f);
+    r.set ("iikuu.b3freq", 200.0f);
+    r.set ("iikuu.b3gain", 9.0f);
+    auto* on = r.p.getState().getParameter ("iikuu.b3on");
+    const auto out = sweep (r, in, [&] (int pos) { on->setValueNotifyingHost ((pos / 4800) % 2 == 0 ? 1.0f : 0.0f); });
+    CHECK (highDb (out, 48000.0, 4800) < -70.0);
+
+    on->setValueNotifyingHost (1.0f);
+    CHECK (rmsDb (r.run (in), 24000) - rmsDb (in, 24000) == Approx (9.0).margin (0.1));
+}

@@ -83,6 +83,8 @@ public:
             bd.cut.reset();
             bd.detector.reset();
             bd.env = 0.0f;
+            bd.settled = false;
+            bd.amount = -1.0f;
         }
     }
 
@@ -93,16 +95,9 @@ public:
         const int nch = std::min (2, b.getNumChannels());
         const float relC = dsp::msToCoeff (80.0f, sr), attC = dsp::msToCoeff (5.0f, sr);
 
+        const float fadeStep = 1.0f / (0.015f * (float) sr); // a band switched on or off fades over 15 ms
         for (int k = 0; k < numBands; ++k)
-        {
-            auto& bd = bands[(size_t) k];
-            bd.active = isActive (k);
-            bd.dynamic = std::abs (bp (k, dynRange)) > 0.05f && bd.active && ! isCut (k);
-            if (bd.active)
-                configure (bd, k, 0.0f);
-            if (bd.dynamic)
-                bd.detector.setup (dsp::Svf::Type::bandPass, sr, bp (k, freq), std::max (0.5f, bp (k, q)));
-        }
+            startBlock (bands[(size_t) k], k);
 
         const bool feed = analyserWanted.load (std::memory_order_relaxed) && ! analyser.empty();
         int wp = analyserPos.load (std::memory_order_relaxed);
@@ -112,11 +107,19 @@ public:
             float l = b.getReadPointer (0)[i];
             float r = nch > 1 ? b.getReadPointer (1)[i] : l;
 
+            if (--untilUpdate <= 0)
+            {
+                untilUpdate = updateEvery;
+                for (int k = 0; k < numBands; ++k)
+                    glide (bands[(size_t) k], k);
+            }
+
             for (int k = 0; k < numBands; ++k)
             {
                 auto& bd = bands[(size_t) k];
                 if (! bd.active)
                     continue;
+                bd.amount = juce::jlimit (0.0f, 1.0f, bd.amount + (bd.wanted ? fadeStep : -fadeStep));
 
                 if (bd.dynamic)
                 {
@@ -125,11 +128,15 @@ public:
                     if ((i & 15) == 0)
                     {
                         const float amt = juce::jlimit (0.0f, 1.0f, (dsp::gainToDb (bd.env) - bp (k, dynThr)) / 12.0f);
-                        configure (bd, k, amt * bp (k, dynRange));
+                        configure (bd, bd.now, amt * bp (k, dynRange));
                     }
                 }
 
-                auto run = [&] (float x, int ch) { return bd.isCut ? bd.cut.process (x, ch) : bd.svf.process (x, ch); };
+                auto run = [&] (float x, int ch)
+                {
+                    const float y = bd.isCut ? bd.cut.process (x, ch) : bd.svf.process (x, ch);
+                    return bd.amount >= 1.0f ? y : x + bd.amount * (y - x); // fading in or out after a switch
+                };
                 switch (bd.route)
                 {
                     case stereo: l = run (l, 0); r = run (r, 1); break;
@@ -171,13 +178,20 @@ public:
             if (! isActive (k))
                 continue;
             Band tmp;
-            const_cast<Iikuu*> (this)->configure (tmp, k, 0.0f, curveRate);
+            configure (tmp, target (k), 0.0f, curveRate);
             mag *= tmp.isCut ? tmp.cut.magnitude (curveRate, f) : tmp.svf.magnitude (curveRate, f);
         }
         return dsp::gainToDb (mag);
     }
 
 private:
+    /** What a band is set to. The audio thread glides `now` towards the knobs. */
+    struct Settings
+    {
+        int type = bell, slope = 1, route = stereo;
+        float freq = 1000.0f, gain = 0.0f, q = 0.71f;
+    };
+
     struct Band
     {
         dsp::Svf svf, detector;
@@ -185,7 +199,13 @@ private:
         bool active = false, dynamic = false, isCut = false;
         int route = stereo;
         float env = 0.0f;
+        Settings now;
+        bool settled = false;  // `now` has arrived at the knobs
+        bool wanted = false;   // the band should be heard
+        float amount = -1.0f;  // 0..1 while a band fades in or out; below 0 after a reset
     };
+
+    static constexpr int updateEvery = 8;  // samples between coefficient updates while a knob moves
 
     float bp (int band, int param) const noexcept { return p (band * perBand + param); }
     int bpi (int band, int param) const noexcept { return juce::roundToInt (bp (band, param)); }
@@ -205,12 +225,75 @@ private:
         return true;
     }
 
-    void configure (Band& bd, int k, float extraGainDb, double rate = 0.0) const noexcept
+    Settings target (int k) const noexcept
+    {
+        return { bpi (k, type), bpi (k, slope), bpi (k, routing), bp (k, freq), bp (k, gain), bp (k, q) };
+    }
+
+    void startBlock (Band& bd, int k) noexcept
+    {
+        bd.wanted = isActive (k);
+        const auto to = target (k);
+        if (bd.amount <= 0.0f) // silent so far: start where the knobs are
+        {
+            bd.now = to;
+            if (bd.amount < 0.0f)
+                bd.amount = bd.wanted ? 1.0f : 0.0f; // first block after a reset: no fade
+            else if (bd.wanted)
+            {
+                bd.svf.reset();
+                bd.cut.reset();
+            }
+        }
+        bd.now.type = to.type; // lists switch at once
+        bd.now.slope = to.slope;
+        bd.now.route = to.route;
+        bd.active = bd.wanted || bd.amount > 0.0f;
+        bd.dynamic = std::abs (bp (k, dynRange)) > 0.05f && bd.active && ! isCut (k);
+        bd.settled = juce::exactlyEqual (bd.now.freq, to.freq) && juce::exactlyEqual (bd.now.gain, to.gain) && juce::exactlyEqual (bd.now.q, to.q);
+        if (bd.active)
+            apply (bd);
+    }
+
+    void apply (Band& bd) noexcept
+    {
+        if (! bd.dynamic) // dynamic bands set their own filter every 16 samples
+            configure (bd, bd.now, 0.0f);
+        else
+        {
+            bd.detector.setup (dsp::Svf::Type::bandPass, sr, bd.now.freq, std::max (0.5f, bd.now.q));
+            bd.route = bd.now.route;
+            bd.isCut = false;
+        }
+    }
+
+    /** Every 8 samples: move the filter a little closer to the knobs, so automation and
+        quick drags sweep smoothly instead of stepping once per block. */
+    void glide (Band& bd, int k) noexcept
+    {
+        if (! bd.active || bd.settled)
+            return;
+        const auto to = target (k);
+        const float c = 1.0f - std::exp (-(float) updateEvery / (0.008f * (float) sr)); // 8 ms
+        bd.now.freq *= std::pow (to.freq / bd.now.freq, c);
+        bd.now.gain += c * (to.gain - bd.now.gain);
+        bd.now.q *= std::pow (to.q / bd.now.q, c);
+        if (std::abs (to.freq / bd.now.freq - 1.0f) < 0.0005f && std::abs (to.gain - bd.now.gain) < 0.005f && std::abs (to.q / bd.now.q - 1.0f) < 0.002f)
+        {
+            bd.now.freq = to.freq;
+            bd.now.gain = to.gain;
+            bd.now.q = to.q;
+            bd.settled = true;
+        }
+        apply (bd);
+    }
+
+    void configure (Band& bd, const Settings& s, float extraGainDb, double rate = 0.0) const noexcept
     {
         const double fs = rate > 0.0 ? rate : sr;
-        const int t = bpi (k, type);
-        const float f = bp (k, freq), g = bp (k, gain) + extraGainDb, qq = bp (k, q);
-        bd.route = bpi (k, routing);
+        const int t = s.type;
+        const float f = s.freq, g = s.gain + extraGainDb, qq = s.q;
+        bd.route = s.route;
         bd.isCut = t == lowCut || t == highCut;
         switch (t)
         {
@@ -219,8 +302,8 @@ private:
             case highShelf: bd.svf.setup (dsp::Svf::Type::highShelf, fs, f, qq, g); break;
             case notch:     bd.svf.setup (dsp::Svf::Type::notch, fs, f, qq); break;
             case bandPass:  bd.svf.setup (dsp::Svf::Type::bandPass, fs, f, qq); break;
-            case lowCut:    bd.cut.setup (true, fs, f, (bpi (k, slope) + 1) * 2); break;
-            case highCut:   bd.cut.setup (false, fs, f, (bpi (k, slope) + 1) * 2); break;
+            case lowCut:    bd.cut.setup (true, fs, f, (s.slope + 1) * 2); break;
+            case highCut:   bd.cut.setup (false, fs, f, (s.slope + 1) * 2); break;
             default: break;
         }
     }
@@ -235,6 +318,7 @@ private:
     std::atomic<bool> analyserWanted { false };
     juce::SpinLock analyserLock;
     std::array<Band, numBands> bands;
+    int untilUpdate = 0;
 };
 
 } // namespace afax

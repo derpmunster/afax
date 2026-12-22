@@ -81,6 +81,7 @@ public:
         limiter.reset();
         loudness.reset();
         clip.reset();
+        lastGain = -1.0f;
     }
 
     void process (const ProcessContext& c) override
@@ -104,10 +105,11 @@ public:
         limiter.setParams (ceil, rel, pb (truePeak));
         latency.store (limiter.getLatency());
 
-        const float g = dsp::dbToGain (p (gain));
+        const float g = dsp::dbToGain (p (gain)), gFrom = lastGain < 0.0f ? g : lastGain; // ramped, so automation has no steps
+        lastGain = g;
         for (int ch = 0; ch < nch; ++ch)
         {
-            b.applyGain (ch, 0, n, g);
+            b.applyGainRamp (ch, 0, n, gFrom, g);
             if (st == 2) // Loud: soft-clip the top 2 dB before the limiter to keep peaks short
             {
                 auto* x = b.getWritePointer (ch);
@@ -190,6 +192,7 @@ public:
 
 private:
     double sr = 44100.0;
+    float lastGain = -1.0f; // below 0 after a reset
     dsp::Limiter limiter;
     dsp::LoudnessMeter loudness;
     dsp::Adaa<dsp::shapers::Tanh> clip;

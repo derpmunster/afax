@@ -5,6 +5,7 @@
 
 #include <juce_dsp/juce_dsp.h>
 #include <array>
+#include <atomic>
 #include <cmath>
 #include <complex>
 #include <vector>
@@ -419,7 +420,35 @@ inline float blockRms (const juce::AudioBuffer<float>& b, int numSamples) noexce
 }
 
 //==============================================================================
-/** 4x polyphase interpolator used to estimate inter-sample (true) peaks. */
+/** Tells whether an effect set to an external key actually hears one: the host may not
+    offer the input at all, or offer it with nothing routed to it (silence). */
+class KeyWatch
+{
+public:
+    /** Audio thread, once per block. */
+    void update (bool external, const juce::AudioBuffer<float>* key, int numSamples, double sampleRate) noexcept
+    {
+        float peak = 0.0f;
+        if (external && key != nullptr)
+            for (int ch = 0; ch < key->getNumChannels(); ++ch)
+                peak = std::max (peak, key->getMagnitude (ch, 0, numSamples));
+        if (! external || peak > 1.0e-4f) // -80 dBFS
+            quietSamples = 0;
+        else if (quietSamples < (long) (sampleRate * 60.0))
+            quietSamples += numSamples;
+        // A key that is only quiet for a moment (between kicks) is still a key.
+        missing.store (external && (key == nullptr || key->getNumChannels() == 0 || (double) quietSamples > sampleRate * 4.0),
+                       std::memory_order_relaxed);
+    }
+    bool isMissing() const noexcept { return missing.load (std::memory_order_relaxed); }
+
+private:
+    long quietSamples = 0;
+    std::atomic<bool> missing { false };
+};
+
+//==============================================================================
+/** 8x polyphase interpolator used to estimate inter-sample (true) peaks. */
 class TruePeakDetector
 {
 public:
@@ -431,6 +460,7 @@ public:
         // can miss by 0.6 dB). Each phase is normalised to unity DC gain.
         constexpr int taps = phaseLength * phases;
         const double beta = 8.0, i0Beta = besselI0 (beta), cutoff = 1.0; // at Nyquist
+        std::array<std::array<float, (size_t) phaseLength>, (size_t) phases> coeffs {};
         for (int n = 0; n < taps; ++n)
         {
             const double t = (n - (taps - 1) / 2.0) / (double) phases; // never exactly 0 for an even tap count
@@ -447,6 +477,22 @@ public:
             for (auto& c : phase)
                 c /= sum;
         }
+
+        // The window is symmetric, so phase 7-p is phase p read backwards. Splitting each
+        // pair into an even and an odd part gives both from one set of sums: even + odd is
+        // phase p, even - odd is phase 7-p. Half the work, and four pairs fit one register.
+        for (size_t k = 0; k < (size_t) phaseLength / 2; ++k)
+        {
+            alignas (16) float e[4], o[4];
+            for (size_t ph = 0; ph < 4; ++ph)
+            {
+                const float c0 = coeffs[ph][k], c1 = coeffs[ph][(size_t) phaseLength - 1 - k];
+                e[ph] = 0.5f * (c0 + c1);
+                o[ph] = 0.5f * (c0 - c1);
+            }
+            even[k] = Vec::fromRawArray (e);
+            odd[k] = Vec::fromRawArray (o);
+        }
     }
 
     /** Push one sample, return the max |value| of the interpolated points. */
@@ -458,16 +504,29 @@ public:
         h[(size_t) p] = x;
         h[(size_t) (p + phaseLength)] = x; // mirrored so each phase reads one straight run
         const float* recent = h.data() + p + 1; // oldest .. newest
-        float peak = 0.0f;
-        for (int ph = 0; ph < phases; ++ph)
+        constexpr int half = phaseLength / 2;
+        float sum[half], diff[half];
+        for (int k = 0; k < half; ++k)
         {
-            const auto& c = coeffs[(size_t) ph];
-            float acc = 0.0f;
-            for (int k = 0; k < phaseLength; ++k)
-                acc += c[(size_t) k] * recent[phaseLength - 1 - k];
-            peak = std::max (peak, std::abs (acc));
+            sum[k] = recent[phaseLength - 1 - k] + recent[k];
+            diff[k] = recent[phaseLength - 1 - k] - recent[k];
         }
-        return std::max (peak, std::abs (x));
+        // Two running sums each, so the CPU can overlap the additions.
+        auto e0 = Vec::expand (0.0f), e1 = e0, o0 = e0, o1 = e0;
+        for (size_t k = 0; k < (size_t) half; k += 2)
+        {
+            e0 += even[k] * Vec::expand (sum[k]);
+            o0 += odd[k] * Vec::expand (diff[k]);
+            e1 += even[k + 1] * Vec::expand (sum[k + 1]);
+            o1 += odd[k + 1] * Vec::expand (diff[k + 1]);
+        }
+        alignas (16) float e[4], o[4];
+        (e0 + e1).copyToRawArray (e);
+        (o0 + o1).copyToRawArray (o);
+        float peak = std::abs (x);
+        for (int ph = 0; ph < 4; ++ph)
+            peak = std::max (peak, std::abs (e[ph]) + std::abs (o[ph])); // = max (|even + odd|, |even - odd|)
+        return peak;
     }
 
     static constexpr int phaseLength = 48, phases = 8;
@@ -491,7 +550,9 @@ private:
         return sum;
     }
 
-    std::array<std::array<float, phaseLength>, phases> coeffs {};
+    using Vec = juce::dsp::SIMDRegister<float>;
+    static_assert (Vec::size() == 4 && phases == 8, "the phase pairs are packed four to a register");
+    std::array<Vec, (size_t) phaseLength / 2> even {}, odd {};
     std::array<std::array<float, phaseLength * 2>, 2> hist {};
     std::array<int, 2> pos {};
 };
@@ -518,7 +579,23 @@ public:
 
         stepSamples = (int) std::round (sr * 0.1);
         histogram.assign (histBins, 0);
+        binPowers(); // build the table here, not on the audio thread
         reset();
+    }
+
+    static constexpr int histBins = 800; // -70 .. +10 LUFS in 0.1 LU steps
+
+    /** Mean square of each histogram bin's centre loudness (shared, built once). */
+    static const std::array<double, (size_t) histBins>& binPowers()
+    {
+        static const auto table = []
+        {
+            std::array<double, (size_t) histBins> t {};
+            for (int bin = 0; bin < histBins; ++bin)
+                t[(size_t) bin] = std::pow (10.0, ((bin + 0.5) / 10.0 - 70.0 + 0.691) / 10.0);
+            return t;
+        }();
+        return table;
     }
 
     void reset() noexcept
@@ -608,13 +685,13 @@ private:
 
     void updateIntegrated() noexcept
     {
-        auto binPower = [] (int bin) { return std::pow (10.0, ((bin + 0.5) / 10.0 - 70.0 + 0.691) / 10.0); };
+        const auto& power = binPowers();
         double sum = 0.0;
         long count = 0;
         for (int i = 0; i < histBins; ++i)
             if (histogram[(size_t) i] > 0)
             {
-                sum += histogram[(size_t) i] * binPower (i);
+                sum += histogram[(size_t) i] * power[(size_t) i];
                 count += histogram[(size_t) i];
             }
         if (count == 0)
@@ -626,14 +703,13 @@ private:
         for (int i = startBin; i < histBins; ++i)
             if (histogram[(size_t) i] > 0)
             {
-                sum += histogram[(size_t) i] * binPower (i);
+                sum += histogram[(size_t) i] * power[(size_t) i];
                 count += histogram[(size_t) i];
             }
         if (count > 0)
             integrated = toLufs (sum / (double) count);
     }
 
-    static constexpr int histBins = 800; // -70 .. +10 LUFS in 0.1 LU steps
     double sr = 48000.0;
     Coeffs pre {}, rlb {};
     std::array<std::array<double, 4>, 2> z {};

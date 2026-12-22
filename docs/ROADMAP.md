@@ -1,0 +1,68 @@
+# Roadmap
+
+Tracks `docs/prompts/LONG_RUN.md` (approved by Eetu, 2026-12-22). Status: **done** (built, measured, tested), **next**, or **planned**.
+"Heard" says whether a person has listened to it. Numbers alone only show that something is safe, not that it is good.
+
+## v0.6.0: fit and space
+
+### 1. Reliability fixes
+
+Measured with `afax_audit` at 48 kHz and 64-sample buffers on the build container; other machines will differ, the ratio should not.
+
+| ID | Item | Status | v0.5.0 | Now | Heard |
+| --- | --- | --- | --- | --- | --- |
+| A3 | MultiKompro: meter, Solo and Bypass per band | done | one meter | three meters, 6 new switches | no |
+| A4 | Maisteri CPU at default | done | 3.0 to 4.0 % | 1.4 to 1.9 % | sound unchanged |
+| A4 | Kuri-Kalle CPU (same true-peak detector) | done | 1.2 % | 0.4 % | sound unchanged |
+| A6 | PaineKompura: NO KEY, no squashing without a key | done | 15 to 25 dB of reduction | none | no |
+| A7 | Tooltip on every control; Shift-drag | done | shared controls only | all, from one table | n/a |
+| A8 | Maisteri: Linear EQ correct from the first offline sample | done | Natural curve, wrong timing until the kernel was ready | within 0.5 dB, at the reported latency | no |
+| B5 | Iikuu: smooth automation and band switching | done | +3.0 dB of zipper noise | +0.2 dB | no |
+| B6 | Kaivo: clean Size changes | done | +27 dB of zipper noise | none measurable | no |
+| B10 | Räyhääjä: aliasing at 96 kHz | no fault found | -53 dB | -88 dB below 20 kHz | n/a |
+| C6 | Typed values ("2k", "-3 dB", "0,5"), wheel, reset | done | numbers only | done | n/a |
+| new | Gain in Kuri-Kalle and Loudness in Maisteri ramp | done | stepped once per block | ramped | no |
+
+B10: the v0.4.0 audit counted everything up to 48 kHz. What it found sits above 20 kHz, out of hearing. Below 20 kHz the result is as clean as at 44.1 kHz, so nothing was changed.
+
+### 2. Shared tools
+
+| Item | Status |
+| --- | --- |
+| Focus | next |
+| Set Level | next |
+| Preset browser | next |
+
+### 3. Effects
+
+| Effect | Items | Status |
+| --- | --- | --- |
+| Kaivo | Bloom, Shimmer, Echo In, Gate, Reverse, Long | planned |
+| Kaikuu | Smear, Reverse, resonant filter, octave/fifth, Patterns, feedback below 0 dBFS | planned |
+| Iikuu | Make Room, Tame, Listen, Auto Gain, 8 bands, before/after analyser | planned |
+| MultiKompro | Attack and Release per band, Density, level at heavy settings | planned |
+| PaineKompura | Punch, Sidechain Listen, gain-reduction history | planned |
+| Räyhääjä | Clean Low, own cabinet file, presets below 0 dBFS | planned |
+
+### 4. Presets
+
+| Item | Status |
+| --- | --- |
+| Preset test on eight dry sources | planned |
+| Start Here presets for 14 effects | planned |
+| Ethereal set: 12 or more each for Kaivo and Kaikuu | planned |
+
+### 5. Release
+
+| Item | Status |
+| --- | --- |
+| Manual, release notes, version 0.6.0 | planned |
+| Demo reel with long, ethereal reverb and delay, for Eetu's approval | planned |
+
+## v0.7.0: movement and transformation
+
+Effective-value layer, Amount, Motion; Suodatin, Murskaaja, Väpättäjä, Piu-Pau, Monistaja, Löyly; presets.
+
+## v0.8.0: finish and polish
+
+Nakkimuki, Kuri-Kalle, Shhh!; the 17th effect (name and look go to Eetu first); a new audit of everything.

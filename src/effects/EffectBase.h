@@ -1,5 +1,6 @@
 #pragma once
 
+#include "ControlHelp.h"
 #include "Effect.h"
 #include <algorithm>
 #include <atomic>
@@ -79,6 +80,27 @@ protected:
         return juce::String (v, 2);
     }
 
+    /** Reads a typed value the way people write it: "2k", "2.5 kHz", "-3 dB", "0,5", "1.2 s",
+        "4:1", "50%". Text with no number in it gives `fallback`. */
+    static float parse (const juce::String& text, Unit u, float fallback)
+    {
+        const auto t = text.trim().toLowerCase().replaceCharacter (',', '.');
+        if (u == Unit::ratio && (t.startsWith ("inf") || t.startsWith (juce::String (juce::CharPointer_UTF8 ("\xe2\x88\x9e")))))
+            return 1.0e6f; // the range limits it
+        const auto digits = t.initialSectionContainingOnly ("0123456789.+- ");
+        if (! digits.containsAnyOf ("0123456789"))
+            return fallback;
+        const float v = digits.removeCharacters (" ").getFloatValue();
+        const auto suffix = t.substring (digits.length()).trim();
+        if (u == Unit::Hz && suffix.startsWithChar ('k'))
+            return v * 1000.0f;
+        if (u == Unit::ms && (suffix == "s" || suffix.startsWith ("sec")))
+            return v * 1000.0f;
+        if (u == Unit::seconds && suffix.startsWith ("ms"))
+            return v * 0.001f;
+        return v;
+    }
+
     void addFloat (juce::AudioProcessorParameterGroup& g, const juce::String& name, const juce::String& label,
                    float min, float max, float def, Unit unit, bool simple, float skewCentre = 0.0f)
     {
@@ -88,7 +110,8 @@ protected:
         g.addChild (std::make_unique<juce::AudioParameterFloat> (
             juce::ParameterID { pid (name), 1 }, hostName (label), range, def,
             juce::AudioParameterFloatAttributes().withStringFromValueFunction (
-                [unit] (float v, int) { return format (v, unit); })));
+                [unit] (float v, int) { return format (v, unit); }).withValueFromStringFunction (
+                [unit, def] (const juce::String& text) { return parse (text, unit, def); })));
         registerSpec (name, label, simple);
     }
 
@@ -130,7 +153,7 @@ private:
     void registerSpec (const juce::String& name, const juce::String& label, bool simple)
     {
         ids.push_back (pid (name));
-        ui.push_back ({ pid (name), label, simple, currentGroup });
+        ui.push_back ({ pid (name), label, simple, currentGroup, controlHelp (pid (name)) });
     }
 
     juce::String currentGroup;
