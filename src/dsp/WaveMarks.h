@@ -157,7 +157,8 @@ private:
         finds[(size_t) (found++ % (std::int64_t) finds.size())] = f;
     }
 
-    const Find& findNear (double place) const noexcept
+    /** The note around a place. One search in between that hears another note than the two beside it is wrong. */
+    Find findNear (double place) const noexcept
     {
         const std::int64_t last = found - 1, first = std::max<std::int64_t> (0, found - (std::int64_t) finds.size());
         std::int64_t best = std::max<std::int64_t> (0, last);
@@ -173,7 +174,15 @@ private:
             else if (d > away + 0.05 * sr)
                 break;
         }
-        return finds[(size_t) (best % (std::int64_t) finds.size())];
+        auto find = [this] (std::int64_t k) -> const Find& { return finds[(size_t) (k % (std::int64_t) finds.size())]; };
+        Find f = find (best);
+        if (best > first && best < last)
+        {
+            const float a = find (best - 1).period, b = find (best + 1).period;
+            if (std::min ({ a, b, f.period }) > 0.0f)
+                f.period = std::max (std::min (a, b), std::min (std::max (a, b), f.period));
+        }
+        return f;
     }
 
     /** One more mark. False while the sound for it has not come in yet. */
@@ -182,7 +191,7 @@ private:
         auto& from = marks[(size_t) ((count - 1) % (std::int64_t) marks.size())];
         const float plain = 0.005f * sr;
         const auto ready = (double) (sound.now() - 2);
-        const auto& guess = findNear (from.place + 0.5 * (inNote ? from.period : plain));
+        const auto guess = findNear (from.place + 0.5 * (inNote ? from.period : plain));
         const bool note = guess.period > 0.0f && guess.clarity > (inNote ? 0.45f : 0.55f) + (guess.hiss > 0.4f ? 0.25f : 0.0f);
         double period = plain * (1.0f + 0.2f * randomAt (count)); // uneven, so breath doesn't get a pitch
         if (note)

@@ -18,8 +18,8 @@ public:
 
     void prepare (double sampleRate, double seconds)
     {
-        int size = 1;
-        while (size < (int) (sampleRate * seconds) + taps)
+        std::int64_t size = 1;
+        while (size < (std::int64_t) (sampleRate * seconds) + taps)
             size <<= 1;
         mask = size - 1;
         for (auto& side : sides)
@@ -50,12 +50,26 @@ public:
         ++written;
     }
 
-    /** Goes on from where another memory is. What came in between is missing here. */
-    void follow (const SoundMemory& other) noexcept { written = other.written; }
+    /** Takes over what another memory of the same size or larger knows from `first` on, and goes on from there. */
+    void copy (const SoundMemory& other, std::int64_t first) noexcept
+    {
+        for (size_t side = 0; side < sides.size(); ++side)
+        {
+            auto& to = sides[side];
+            for (std::int64_t place = std::max (first, other.written - mask - 1); place < other.written;)
+            {
+                const auto a = place & other.mask, b = place & mask;
+                const auto n = std::min ({ (std::int64_t) (other.mask + 1) - a, (std::int64_t) (mask + 1) - b, other.written - place });
+                std::copy_n (other.sides[side].begin() + (std::ptrdiff_t) a, n, to.begin() + (std::ptrdiff_t) b);
+                place += n;
+            }
+            std::copy_n (to.begin(), taps, to.begin() + (std::ptrdiff_t) mask + 1);
+        }
+        written = other.written;
+    }
 
     /** The place the next sample will have. */
     std::int64_t now() const noexcept { return written; }
-    int capacity() const noexcept { return mask + 1 - taps; }
 
     float at (int side, std::int64_t place) const noexcept { return sides[(size_t) side][(size_t) (place & mask)]; }
     float mono (std::int64_t place) const noexcept { return 0.5f * (at (0, place) + at (1, place)); }
@@ -141,7 +155,7 @@ private:
 
     std::array<std::vector<float>, 2> sides;
     std::int64_t written = 0;
-    int mask = 0;
+    std::int64_t mask = 0;
 };
 
 } // namespace afax::dsp

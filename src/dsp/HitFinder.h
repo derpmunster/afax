@@ -34,6 +34,10 @@ public:
         count = 0;
     }
 
+    /** How far the level has to jump. Drums: 6 dB, so soft notes count too. In chords the tones beat
+        against each other and jump by that much on their own: 9 dB. */
+    void setJump (float decibels) noexcept { jump = decibels; }
+
     void listen (float x, std::int64_t place) noexcept
     {
         const float l = lows.process (x, 0), h = highs.process (x, 0);
@@ -59,7 +63,7 @@ public:
         steps = steps + 1 == memory * 1000000 ? 0 : steps + 1;
         loudest = std::max (level, loudest - 12.0f * (float) every / sr);
         const double here = (double) (place + 1 - 2 * every);
-        if (rise > 9.0f && here - newest().place > 0.035 * sr)
+        if (rise > jump && here - newest().place > 0.035 * sr)
         {
             hits[(size_t) (count % (std::int64_t) hits.size())] = { here, level };
             ++count;
@@ -77,7 +81,7 @@ public:
 
 private:
     static constexpr int memory = 54; // 18 ms
-    float sr = 48000.0f, loudest = -90.0f;
+    float sr = 48000.0f, loudest = -90.0f, jump = 6.0f;
     int every = 16, steps = 0;
     CutFilter lows, highs;
     std::array<float, 2> sums {};
