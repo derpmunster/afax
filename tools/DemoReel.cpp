@@ -244,9 +244,9 @@ public:
             c.push_back (k);
         };
         ethereal ("Four times the distance", "PAD  LONG REVERB", "warm pad", { E::riiverbi, "Ambient: Ethereal, Four Times the Distance", { { "level", 55.0f } } }, {},
-                  { "Preset: Four Times the Distance", "Hall, Size 100%, Decay 48 s (Long)", "Bloom 65%, Level 55%", "Then the music stops" });
+                  { "Preset: Four Times the Distance", "Hall, Size 100%, Decay 48 s (Long)", "Tone 15 kHz, Bloom 65%, Level 55%", "Then the music stops" });
         ethereal ("Echoes into heaven", "VOCAL  ECHO INTO REVERB", "dry vocal phrase", { E::riiverbi, "Vocal: Ethereal, Echoes Into Heaven", { { "level", 65.0f }, { "decay", 18.0f } } }, {},
-                  { "Preset: Ethereal, Echoes Into Heaven", "Decay 18 s, Shimmer 15%, Level 65%", "Echo In 70% at 1/8 dotted", "Duck keeps the words clear" });
+                  { "Preset: Ethereal, Echoes Into Heaven", "Decay 18 s, Tone 18 kHz, Level 65%", "Shimmer 15%, Echo In 70% at 1/8 dotted", "Duck keeps the words clear" });
         ethereal ("Single notes forever", "KEYS  DELAY + REVERB", "keys", { E::diilei, "Keys: Ethereal, Piano Ripples" },
                   Setting { E::riiverbi, "Keys: Ethereal, Single Notes Forever", { { "level", 62.0f } } },
                   { "Instance 1: Piano Ripples", "Rising echoes, Smear 70%", "Instance 2: Single Notes Forever", "Decay 20 s, Bloom 45%, Level 62%" });
