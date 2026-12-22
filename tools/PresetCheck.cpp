@@ -1,0 +1,410 @@
+// The preset test: plays every factory preset over the dry sources it is meant for and checks
+// that it is dependable. Not part of a normal build:
+//   python3 tools/reel/make_standin_loops.py loops      (or a folder with your own recordings)
+//   cmake --build build --target afax_preset_check
+//   afax_preset_check loops [--all] [--jobs i/n] [effect key ...]
+//
+// Rules (docs/prompts/LONG_RUN.md): loudness within 1.5 dB of the input, peaks never above
+// 0 dBFS when the input peaks at -6 dBFS, no more than 3 dB lost in mono, an audible change,
+// and no near-copies. Prints one line per preset and source that breaks a rule (--all: every
+// line) and returns how many did.
+#include "PluginProcessor.h"
+#include "PresetTags.h"
+#include "Presets.h"
+#include "SetLevel.h"
+#include "effects/EffectRegistry.h"
+#include <juce_audio_formats/juce_audio_formats.h>
+#include <iostream>
+#include <map>
+
+using namespace afax;
+using Buffer = juce::AudioBuffer<float>;
+
+namespace
+{
+constexpr double sr = 48000.0;
+constexpr int block = 256;
+constexpr int warm = 375 * block, measured = 750 * block; // 2 and 4 seconds
+
+constexpr double levelLimit = 1.5, monoLimit = 3.0, changeLimit = -36.0, copyLimit = -35.0;
+
+/** Presets that break a rule on purpose, and why. */
+struct Exception { const char* effect; const char* text; const char* rule; const char* why; };
+#include "PresetExceptions.inc"
+
+juce::String keyOf (EffectId id) { const auto k = getEffectInfo (id).key; return juce::String (k.data(), k.size()); }
+
+const char* exceptionFor (EffectId id, const juce::String& name, const char* rule)
+{
+    for (const auto& e : exceptions)
+        if ((juce::String (e.effect) == "*" || keyOf (id) == e.effect) && juce::String (e.rule).contains (rule)
+            && name.contains (juce::String::fromUTF8 (e.text)))
+            return e.why;
+    return nullptr;
+}
+
+/** The dry sources a preset is meant for, from its category and name. */
+juce::StringArray sourcesFor (EffectId id, const juce::String& name)
+{
+    const auto category = name.upToFirstOccurrenceOf (": ", false, false);
+    auto has = [&name] (std::initializer_list<const char*> words)
+    {
+        for (auto* w : words)
+            if (name.containsIgnoreCase (w))
+                return true;
+        return false;
+    };
+    if (category == "Start Here" && id != EffectId::masteri && id != EffectId::limitteri)
+    {
+        static const std::pair<const char*, const char*> named[] {
+            { "Mix", "fullmix" }, { "Vocal", "vocal" }, { "Kick", "kick" }, { "Snare", "snare" }, { "Hats", "hats" },
+            { "Drums", "drums" }, { "Room Mic", "drums" }, { "Bass", "bass" }, { "Guitar", "guitar" }, { "Keys", "keys" }, { "Synth", "keys" }, { "Pad", "pad" } };
+        for (const auto& [word, source] : named)
+            if (name.fromFirstOccurrenceOf (": ", false, false).startsWith (word))
+                return { source };
+        return { "fullmix" };
+    }
+    if (category == "Kick" || (category == "Drums" && has ({ "Kick" }) && ! has ({ "Room for Kick", "Make Room" })))
+        return { "kick" };
+    if (category == "Snare" || (category == "Drums" && has ({ "Snare", "Clap" })))
+        return { "snare" };
+    if (category == "Hats" || category == "Cymbals" || (category == "Drums" && has ({ "Hat", "Cymbal", "Overhead" })))
+        return { "hats" };
+    if (category == "Percussion" || (category == "Drums" && has ({ "Percussion", "Tom", "Conga" })))
+        return { "drums" };
+    if (category == "Drums" || category == "Sampler" || category == "Console")
+        return { "drums" };
+    if (category == "Bass")
+        return { "bass" };
+    if (category == "Drum and Bass")
+        return { has ({ "Reese", "Bass Wub" }) ? "bass" : "drums" };
+    if (category == "Trance" && has ({ "Lead" }))
+        return { "keys" };
+    if (category == "Synth" || category == "Strings" || category == "Brass & Winds")
+        return { has ({ "Pad", "Strings", "Drone", "String" }) || category != "Synth" ? "pad" : "keys" };
+    if (category == "Vocal" || category == "Voice" || has ({ "Vocal", "Voice" }))
+        return { "vocal" };
+    if (has ({ "Bass", "808", "Reese", "Rumble Carver" }) && ! has ({ "Future Bass", "Bass Music", "Drum and Bass" }))
+        return { "bass" };
+    if (category == "Guitar" || category == "Pedal" || category == "Amp" || has ({ "Guitar" }))
+        return { "guitar" };
+    if (category == "Keys" || has ({ "Piano", "Organ" }))
+        return { "keys" };
+    const bool wholeMix = id == EffectId::iikuu || id == EffectId::moltibandi || id == EffectId::masteri || id == EffectId::presoori
+                          || id == EffectId::limitteri || id == EffectId::loyly || category == "Mix Bus" || category == "Master";
+    if (id == EffectId::diiassari)
+        return { "vocal" };
+    if (category == "Start Here" || category == "Basic" || category == "Classic")
+        return id == EffectId::masteri || id == EffectId::limitteri ? juce::StringArray { "fullmix" }
+                                                                    : juce::StringArray { "drums", "vocal", "guitar", "keys" };
+    if (wholeMix)
+        return { "fullmix" };
+    return { "keys", "guitar" }; // genres, rhythms, spaces: something harmonic
+}
+
+double power (const Buffer& b, bool mono)
+{
+    double s = 0.0;
+    for (int i = 0; i < b.getNumSamples(); ++i)
+    {
+        const double l = b.getSample (0, i), r = b.getSample (1, i);
+        s += mono ? 0.25 * (l + r) * (l + r) : 0.5 * (l * l + r * r);
+    }
+    return s / b.getNumSamples() + 1.0e-20;
+}
+double toDb (double p) { return 10.0 * std::log10 (p + 1.0e-20); }
+
+double loudness (const Buffer& b)
+{
+    dsp::LoudnessMeter m;
+    m.prepare (sr);
+    for (int pos = 0; pos + 4800 <= b.getNumSamples(); pos += 4800)
+    {
+        Buffer part (2, 4800);
+        for (int ch = 0; ch < 2; ++ch)
+            part.copyFrom (ch, 0, b, ch, pos, 4800);
+        m.process (part, 4800);
+    }
+    return m.integrated;
+}
+
+/** What is left of `a` after taking out as much of `b` as possible, against `a` (dB). */
+double residue (const Buffer& a, const Buffer& b)
+{
+    double ab = 0.0, bb = 1.0e-20, aa = 1.0e-20;
+    for (int ch = 0; ch < 2; ++ch)
+        for (int i = 0; i < a.getNumSamples(); ++i)
+        {
+            const double x = a.getSample (ch, i), y = b.getSample (ch, i);
+            ab += x * y;
+            bb += y * y;
+            aa += x * x;
+        }
+    return toDb (std::max (0.0, 1.0 - ab * ab / (aa * bb)));
+}
+
+/** Only what the effect did: `out` without the part that is still the dry sound. */
+Buffer added (Buffer out, const Buffer& dry)
+{
+    double ab = 0.0, bb = 1.0e-20;
+    for (int ch = 0; ch < 2; ++ch)
+        for (int i = 0; i < out.getNumSamples(); ++i)
+        {
+            ab += (double) out.getSample (ch, i) * dry.getSample (ch, i);
+            bb += (double) dry.getSample (ch, i) * dry.getSample (ch, i);
+        }
+    for (int ch = 0; ch < 2; ++ch)
+        out.addFrom (ch, 0, dry, ch, 0, out.getNumSamples(), (float) (-ab / bb));
+    return out;
+}
+
+Buffer slice (const Buffer& loop, int start, int length, float gain)
+{
+    Buffer out (2, length);
+    for (int ch = 0; ch < 2; ++ch)
+        for (int i = 0; i < length; ++i)
+            out.setSample (ch, i, gain * loop.getSample (ch, (start + i) % loop.getNumSamples()));
+    return out;
+}
+
+/** The gain a click on Set Level gives this sound. */
+float setLevelGain (const Buffer& loop)
+{
+    SetLevel listener;
+    listener.prepare (sr);
+    listener.start();
+    listener.add (loop.getArrayOfReadPointers(), 2, loop.getNumSamples());
+    float db = 0.0f;
+    for (int k = 0; k < 40 && ! listener.finished (db); ++k) {}
+    return juce::Decibels::decibelsToGain (db);
+}
+
+struct Player
+{
+    AfaxProcessor p;
+    bool keyed;
+
+    Player (EffectId id, const PresetManager::Entry& preset, bool withKey) : keyed (withKey)
+    {
+        if (keyed)
+        {
+            auto layout = p.getBusesLayout();
+            layout.inputBuses.getReference (1) = juce::AudioChannelSet::stereo();
+            p.setBusesLayout (layout);
+        }
+        else
+            p.setPlayConfigDetails (2, 2, sr, block);
+        auto* fx = p.getState().getParameter (ParamIDs::effect);
+        fx->setValueNotifyingHost (fx->convertTo0to1 ((float) id));
+        p.getPresets().load (preset);
+        p.prepareToPlay (sr, block);
+        for (int k = 0; k < 4; ++k)
+            p.serviceEffects();
+        p.prepareToPlay (sr, block); // now with everything the preset asked for in place
+    }
+
+    Buffer play (const Buffer& in, const Buffer& key)
+    {
+        p.reset();
+        Buffer out (2, in.getNumSamples()), buf (keyed ? 4 : 2, block);
+        juce::MidiBuffer midi;
+        out.clear();
+        for (int pos = 0; pos + block <= in.getNumSamples(); pos += block)
+        {
+            for (int ch = 0; ch < buf.getNumChannels(); ++ch)
+                buf.copyFrom (ch, 0, ch < 2 ? in : key, ch % 2, pos % (ch < 2 ? in : key).getNumSamples(), block);
+            p.processBlock (buf, midi);
+            for (int ch = 0; ch < 2; ++ch)
+                out.copyFrom (ch, pos, buf, ch, 0, block);
+            if ((pos / block) % 16 == 0)
+                p.serviceEffects();
+        }
+        return out;
+    }
+};
+
+Buffer part (const Buffer& b, int start, int length)
+{
+    Buffer out (2, length);
+    for (int ch = 0; ch < 2; ++ch)
+        out.copyFrom (ch, 0, b, ch, start, length);
+    return out;
+}
+/** 6 dB down, so the hits a compressor lets through don't clip the file. */
+void writeWav (const juce::File& f, Buffer b)
+{
+    b.applyGain (0.5f);
+    f.deleteFile();
+    std::unique_ptr<juce::OutputStream> out = f.createOutputStream();
+    if (auto writer = juce::WavAudioFormat().createWriterFor (out, juce::AudioFormatWriterOptions().withSampleRate (sr).withNumChannels (2).withBitsPerSample (24)))
+        writer->writeFromAudioSampleBuffer (b, 0, b.getNumSamples());
+}
+
+/** Before and after, for listening: the presets new in this version on their first source, at
+    the level Set Level gives. Echoes and reverbs get four seconds of sound and eight of tail. */
+void writeAudio (const juce::File& folder, std::map<juce::String, Buffer>& loops, const juce::StringArray& wanted)
+{
+    folder.createDirectory();
+    AfaxProcessor lister;
+    for (int e = 0; e < numEffects; ++e)
+    {
+        const auto id = (EffectId) e;
+        if (! wanted.isEmpty() && ! wanted.contains (keyOf (id)))
+            continue;
+        for (const auto& entry : lister.getPresets().getEntries (id))
+        {
+            if (entry.kind != PresetManager::Entry::Kind::factory || entry.factoryIndex >= (int) getStartHerePresets().size())
+                continue;
+            const bool tail = id == EffectId::riiverbi || id == EffectId::diilei;
+            const auto source = sourcesFor (id, entry.name)[0];
+            const auto& loop = loops[source];
+            const int length = (tail ? 12 : 8) * 48000, lead = 2 * 48000; // the lead-in lets levels settle
+            auto in = slice (loop, loop.getNumSamples() - lead % loop.getNumSamples(), lead + length + 48000, setLevelGain (loop));
+            if (tail)
+            {
+                in.applyGainRamp (lead + 4 * 48000 - 960, 960, 1.0f, 0.0f);
+                in.clear (lead + 4 * 48000, length + 48000 - 4 * 48000);
+                in.clear (0, lead);
+            }
+            Player player (id, entry, false);
+            const auto name = keyOf (id) + "-" + juce::String (entry.factoryIndex) + ".wav";
+            const auto dryName = "dry-" + source + (tail ? "-tail" : "") + ".wav";
+            writeWav (folder.getChildFile (name), part (player.play (in, in), lead + player.p.getLatencySamples(), length));
+            writeWav (folder.getChildFile (dryName), part (in, lead, length));
+            std::cout << keyOf (id) << "\t" << entry.name << "\t" << purposeName (entry.purpose) << "\t" << source << "\t" << name << "\t" << dryName << "\n";
+        }
+    }
+}
+} // namespace
+
+int main (int argc, char** argv)
+{
+    juce::ScopedJuceInitialiser_GUI init;
+    if (argc < 2)
+    {
+        std::cout << "usage: afax_preset_check <loop folder> [--all] [--jobs i/n] [--wav <out folder>] [effect key ...]\n";
+        return 1;
+    }
+    const auto folder = juce::File::getCurrentWorkingDirectory().getChildFile (argv[1]);
+    bool all = false;
+    int job = 0, jobs = 1;
+    juce::StringArray wanted;
+    juce::String wavFolder;
+    for (int k = 2; k < argc; ++k)
+    {
+        const juce::String a (argv[k]);
+        if (a == "--all")
+            all = true;
+        else if (a == "--wav" && k + 1 < argc)
+            wavFolder = argv[++k];
+        else if (a == "--jobs" && k + 1 < argc)
+        {
+            const juce::String v (argv[++k]);
+            job = v.upToFirstOccurrenceOf ("/", false, false).getIntValue();
+            jobs = juce::jmax (1, v.fromFirstOccurrenceOf ("/", false, false).getIntValue());
+        }
+        else
+            wanted.add (a);
+    }
+
+    juce::AudioFormatManager formats;
+    formats.registerBasicFormats();
+    std::map<juce::String, Buffer> loops;
+    for (auto* name : { "drums", "kick", "snare", "hats", "bass", "vocal", "guitar", "keys", "pad", "fullmix" })
+    {
+        std::unique_ptr<juce::AudioFormatReader> reader (formats.createReaderFor (folder.getChildFile (juce::String (name) + ".wav")));
+        if (reader == nullptr)
+        {
+            std::cout << "missing " << name << ".wav\n";
+            return 1;
+        }
+        Buffer b (2, (int) reader->lengthInSamples);
+        reader->read (&b, 0, b.getNumSamples(), 0, true, true);
+        loops[name] = std::move (b);
+    }
+    if (wavFolder.isNotEmpty())
+    {
+        writeAudio (juce::File::getCurrentWorkingDirectory().getChildFile (wavFolder), loops, wanted);
+        return 0;
+    }
+    const Buffer key = slice (loops["kick"], 0, 8 * 48000, 1.0f);
+    const Buffer& mix = loops["fullmix"];
+
+    std::cout << "effect\tpreset\tsource\tlevel\tpeak\tmono\tchange\tverdict\n" << std::fixed;
+    std::cout.precision (1);
+    int broken = 0, checked = 0, index = 0;
+    for (int e = 0; e < numEffects; ++e)
+    {
+        const auto id = (EffectId) e;
+        if (! wanted.isEmpty() && ! wanted.contains (keyOf (id)))
+            continue;
+        std::vector<std::pair<juce::String, Buffer>> prints;
+        AfaxProcessor lister;
+        for (const auto& entry : lister.getPresets().getEntries (id))
+        {
+            if (entry.kind != PresetManager::Entry::Kind::factory)
+                continue;
+            if (index++ % jobs != job)
+                continue;
+            const auto name = entry.name;
+            const bool keyed = name.contains ("key input");
+            Player player (id, entry, keyed);
+            for (const auto& source : sourcesFor (id, name))
+            {
+                const auto& loop = loops[source];
+                const float atLevel = setLevelGain (loop);
+                const auto in = slice (loop, 0, warm + measured, atLevel);
+                const auto out = part (player.play (in, key), warm, measured);
+                const auto dry = part (in, warm, measured);
+                const double level = loudness (out) - loudness (dry);
+                const double mono = (toDb (power (dry, true)) - toDb (power (dry, false))) - (toDb (power (out, true)) - toDb (power (out, false)));
+                const int late = player.p.getLatencySamples();
+                const double change = residue (out, part (in, warm - late, measured));
+
+                const float peakIn = loop.getMagnitude (0, loop.getNumSamples());
+                const auto hot = player.play (slice (loop, 0, warm + measured, 0.5012f / peakIn), key);
+                const double peak = juce::Decibels::gainToDecibels (hot.getMagnitude (0, hot.getNumSamples()), -100.0f);
+
+                juce::StringArray faults;
+                auto check = [&] (bool bad, const char* rule)
+                {
+                    if (! bad)
+                        return;
+                    if (auto* why = exceptionFor (id, name, rule))
+                        faults.add (juce::String ("(") + rule + ": " + why + ")");
+                    else
+                        faults.add (juce::String (rule).toUpperCase());
+                };
+                check (! (std::abs (level) <= levelLimit), "level");
+                check (! (peak <= 0.0), "peak");
+                check (! (mono <= monoLimit), "mono");
+                check (! (change >= changeLimit || std::abs (level) > 1.0), "change");
+                ++checked;
+                const bool bad = faults.joinIntoString (" ").removeCharacters ("(").containsAnyOf ("ABCDEFGHIJKLMNOPQRSTUVWXYZ")
+                                 && std::any_of (faults.begin(), faults.end(), [] (const juce::String& f) { return ! f.startsWithChar ('('); });
+                broken += bad ? 1 : 0;
+                if (all || bad)
+                    std::cout << keyOf (id) << "\t" << name << "\t" << source << "\t" << level << "\t" << peak << "\t" << mono << "\t" << change
+                              << "\t" << (faults.isEmpty() ? juce::String ("ok") : faults.joinIntoString (" ")) << "\n";
+            }
+            // The same two seconds of music through every preset, to find near-copies.
+            const auto music = slice (mix, 0, 563 * block, 1.0f);
+            prints.emplace_back (name, added (part (player.play (music, key), 48000, 96000),
+                                              part (music, 48000 - player.p.getLatencySamples(), 96000)));
+        }
+        if (jobs == 1)
+            for (size_t a = 0; a < prints.size(); ++a)
+                for (size_t b = 0; b < a; ++b)
+                {
+                    const double levelGap = std::abs (toDb (power (prints[a].second, false)) - toDb (power (prints[b].second, false)));
+                    const double r = residue (prints[a].second, prints[b].second);
+                    if (r < copyLimit && levelGap < 0.5 && exceptionFor (id, prints[a].first, "copy") == nullptr)
+                    {
+                        ++broken;
+                        std::cout << keyOf (id) << "\t" << prints[a].first << "\tfullmix\t-\t-\t-\t" << r << "\tCOPY of " << prints[b].first << "\n";
+                    }
+                }
+    }
+    std::cout << checked << " checks, " << broken << " broken\n";
+    return broken > 0 ? 1 : 0;
+}

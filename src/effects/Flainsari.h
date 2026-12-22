@@ -12,7 +12,7 @@ class Flainsari final : public EffectBase
 public:
     Flainsari() : EffectBase (EffectId::flainsari) {}
 
-    enum P { rate, depth, feedback, manual, style, sync, note, stereo, shape, age, numParams };
+    enum P { rate, depth, feedback, manual, style, sync, note, stereo, shape, age, autoGain, numParams };
 
     void addParameters (juce::AudioProcessorParameterGroup& g) override
     {
@@ -26,11 +26,15 @@ public:
         addFloat (g, "stereo", "Stereo Phase", 0.0f, 180.0f, 90.0f, Unit::none, false);
         addChoice (g, "shape", "LFO Shape", { "Sine", "Triangle", "Random" }, 1, false);
         addFloat (g, "age", "Age", 0.0f, 100.0f, 20.0f, Unit::percent, false);
+        // v0.6.0 (appended). Projects saved before 0.6.0 load with Auto Gain off (see legacyDefaults).
+        setVersionHint (2);
+        addBool (g, "autogain", "Auto Gain", true, false);
     }
 
     void prepare (const juce::dsp::ProcessSpec& spec) override
     {
         sr = spec.sampleRate;
+        level.prepare (sr, (int) spec.maximumBlockSize, 1.5f);
         line.setMaxSamples ((int) std::ceil (0.025 * sr), 2);
         dryLine.setMaxSamples ((int) std::ceil (0.012 * sr), 2);
     }
@@ -42,6 +46,7 @@ public:
         line.clear(); dryLine.clear();
         lfo[0].reset (0.0f); lfo[1].reset (0.0f);
         bbd.reset(); fb = {};
+        level.reset();
     }
 
     void process (const ProcessContext& c) override
@@ -49,6 +54,7 @@ public:
         auto& b = c.main;
         const int n = b.getNumSamples();
         const int nch = std::min (2, b.getNumChannels());
+        level.before (b, n);
 
         const int st = pi (style);
         const float hz = pb (sync) ? (float) (c.bpm / 60.0 / noteDivisionBeats (pi (note))) : p (rate);
@@ -90,6 +96,7 @@ public:
             if (tz)
                 dryLine.advance();
         }
+        level.after (b, n, nch, pb (autoGain));
         latency.store (tz ? juce::roundToInt (centre) : 0);
     }
 
@@ -98,6 +105,7 @@ public:
 
 private:
     double sr = 44100.0;
+    dsp::LevelKeeper level;
     dsp::DelayLine line, dryLine;
     std::array<dsp::Lfo, 2> lfo;
     dsp::OnePole bbd;
@@ -113,7 +121,7 @@ class Feisseri final : public EffectBase
 public:
     Feisseri() : EffectBase (EffectId::feisseri) {}
 
-    enum P { rate, depth, feedback, stages, centre, style, sync, note, stereo, numParams };
+    enum P { rate, depth, feedback, stages, centre, style, sync, note, stereo, autoGain, numParams };
 
     void addParameters (juce::AudioProcessorParameterGroup& g) override
     {
@@ -126,9 +134,16 @@ public:
         addBool (g, "sync", "Sync", false, false);
         addChoice (g, "note", "Note", noteDivisionNames(), 14, false);
         addFloat (g, "stereo", "Stereo Phase", 0.0f, 180.0f, 90.0f, Unit::none, false);
+        // v0.6.0 (appended). Projects saved before 0.6.0 load with Auto Gain off (see legacyDefaults).
+        setVersionHint (2);
+        addBool (g, "autogain", "Auto Gain", true, false);
     }
 
-    void prepare (const juce::dsp::ProcessSpec& spec) override { sr = spec.sampleRate; }
+    void prepare (const juce::dsp::ProcessSpec& spec) override
+    {
+        sr = spec.sampleRate;
+        level.prepare (sr, (int) spec.maximumBlockSize, 1.5f);
+    }
 
     void reset() override
     {
@@ -139,6 +154,7 @@ public:
         }
         lfo[0].reset (0.0f); lfo[1].reset (0.0f);
         sweep = 0.0f;
+        level.reset();
     }
 
     void process (const ProcessContext& c) override
@@ -146,6 +162,7 @@ public:
         auto& b = c.main;
         const int n = b.getNumSamples();
         const int nch = std::min (2, b.getNumChannels());
+        level.before (b, n);
 
         static constexpr int stageCounts[] { 2, 4, 6, 8, 12, 16, 24 };
         const int ns = stageCounts[juce::jlimit (0, 6, pi (stages))];
@@ -190,6 +207,7 @@ public:
                 x[i] = 0.5f * (in + out);
             }
         }
+        level.after (b, n, nch, pb (autoGain));
     }
 
 private:
@@ -220,6 +238,7 @@ private:
     }
 
     double sr = 44100.0;
+    dsp::LevelKeeper level;
     std::array<Voice, 4> voices;
     std::array<dsp::Lfo, 2> lfo;
     float sweep = 0.0f;

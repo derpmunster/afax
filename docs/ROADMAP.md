@@ -45,7 +45,9 @@ Off, all three leave every preset and default as in PR 12.
 | MultiKompro | Attack and Release per band, Density, level at heavy settings | done |
 | PaineKompura | Punch, Sidechain Listen, gain-reduction history | done |
 | Räyhääjä | Clean Low, own cabinet file | done |
-| Räyhääjä | Presets below 0 dBFS | with the preset test |
+| Räyhääjä | Presets below 0 dBFS, Level knob | done |
+| Murskaaja, Nakkimuki | Level knob | done |
+| Väpättäjä, Piu-Pau | Auto Gain (old projects load with it off) | done |
 
 Kaivo and Kaikuu, measured (nobody has listened to them yet):
 
@@ -74,16 +76,27 @@ Iikuu, MultiKompro, PaineKompura and Räyhääjä, measured (nobody has listened
 
 | Item | Status |
 | --- | --- |
-| Preset test on eight dry sources | planned |
-| Start Here presets for 14 effects | planned |
-| Ethereal set: 12 or more each for Kaivo and Kaikuu | planned |
+| Preset test on ten dry sources (`tools/PresetCheck.cpp`) | done |
+| Start Here presets for 14 effects | done, 10 to 12 each |
+| Ethereal set for Kaivo and Kaikuu | done, 14 each |
+| Räyhääjä presets with Clean Low | done, 8 |
+
+Measured (the sources are synthetic stand-ins, and nobody has listened to any of the presets yet):
+
+| What | Result |
+| --- | --- |
+| All 1,270 presets, 1,685 checks | None break a rule that is not listed with a reason in `tools/PresetExceptions.inc` |
+| Before | About 370 faults: Väpättäjä and Piu-Pau 2 to 7 dB too quiet (243 of them), 14 MultiKompro presets with peaks above 0 dBFS |
+| Old presets re-tuned under the same names | 135, nearly all only in level |
+
+Known, for a later version: MultiKompro and Räyhääjä's Clean Low turn the phase at their crossovers, so Mix below 100 % thins the sound there. Lining the dry signal up would change old projects.
 
 ### 5. Release
 
 | Item | Status |
 | --- | --- |
-| Manual, release notes, version 0.6.0 | planned |
-| Demo reel with long, ethereal reverb and delay, for Eetu's approval | planned |
+| Manual, release notes, version 0.6.0 | done |
+| Demo reel v5 with long, ethereal reverb and delay | done; v4 reworked with less damping on the first two long reverbs, as Eetu asked 2026-12-22 |
 
 ## v0.7.0: movement and transformation
 

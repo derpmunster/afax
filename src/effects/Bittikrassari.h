@@ -23,7 +23,9 @@ class Bittikrassari final : public EffectBase
 public:
     Bittikrassari() : EffectBase (EffectId::bittikrassari) {}
 
-    enum P { bits, rate, noiseAmt, wobble, wobbleRate, quantizer, antiAlias, smooth, jitter, model, glitch, numParams };
+    enum P { bits, rate, noiseAmt, wobble, wobbleRate, quantizer, antiAlias, smooth, jitter, model, glitch,
+             level, // v0.6.0
+             numParams };
     enum Model { free, sampler, console, broken };
 
     void addParameters (juce::AudioProcessorParameterGroup& g) override
@@ -39,6 +41,9 @@ public:
         addFloat (g, "jitter", "Jitter", 0.0f, 100.0f, 0.0f, Unit::percent, false);
         addChoice (g, "model", "Model", { "Free", "Sampler", "Console", "Broken Digital" }, 0, true);
         addFloat (g, "glitch", "Glitch", 0.0f, 100.0f, 30.0f, Unit::percent, false);
+        // v0.6.0 (appended).
+        setVersionHint (2);
+        addFloat (g, "level", "Level", -24.0f, 12.0f, 0.0f, Unit::dB, true);
     }
 
     void prepare (const juce::dsp::ProcessSpec& spec) override { sr = spec.sampleRate; }
@@ -55,6 +60,7 @@ public:
         glitchLeft = 0;
         glitchMute = false;
         gate = 1.0f;
+        outLevel.reset();
     }
 
     void process (const ProcessContext& c) override
@@ -134,9 +140,11 @@ public:
                 x[i] = y;
             }
         }
+        outLevel.apply (b, n, nch, p (level));
     }
 
 private:
+    dsp::OutLevel outLevel;
     float quantize (float x, float levels, int mode, float noise) noexcept
     {
         const float dith = noise * (rng.next() + rng.next()) * 0.5f / levels * 2.0f;

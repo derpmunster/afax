@@ -94,3 +94,15 @@ MultiKompro can turn the sound down by 40 dB, more than Auto Gain could make up.
 
 ## D31: Own Cabinet is a separate switch (2026-12-22)
 Another choice in the Cabinet list would have moved automation and stored line changes to a different speaker, because hosts save choices as a position between 0 and 1. New choices should only be added where that is acceptable.
+
+## D32: Väpättäjä and Piu-Pau keep their level by default (2026-12-22)
+A deep sweep made nearly every preset 2 to 7 dB quieter than the track. Auto Gain follows over 1.5 seconds, slowly enough to leave the sweep's own movement alone. It is on for new instances and presets, and projects saved before v0.6.0 load with it off, so they sound the same.
+
+## D33: Presets carry their own Level where the effect has nothing else to set it with (2026-12-22)
+Räyhääjä, Murskaaja and Nakkimuki match the average power, but a distorted guitar or a sharpened hat is heard louder or quieter than its power says. Each got a Level knob (0 dB by default, so old projects don't change), and the presets use it. Nakkimuki's sits before Ceiling Clip, so raising it can't push the output over full scale.
+
+## D34: Set Level never lifts peaks above -3 dBFS (2026-12-22)
+Hats and claps have peaks 20 dB or more over their average. Bringing the average to -18 dBFS put those peaks over full scale and into every clipper behind them. For such sounds the peak decides.
+
+## D35: What the preset test asks (2026-12-22)
+`afax_preset_check <folder of dry loops>` plays every preset on the sources its name is made for, at the level Set Level gives: loudness within 1.5 dB (LUFS), peaks at or below 0 dBFS for input peaking at -6 dBFS, no more than 3 dB lost in mono, a measurable change, and no near-copies. Exceptions need a reason in `tools/PresetExceptions.inc`. It is a tool, not a CI step, because the vocal loop needs a speech synthesiser to make. De-essers were not weakened to pass: they may be quieter.

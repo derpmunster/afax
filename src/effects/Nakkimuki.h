@@ -16,7 +16,9 @@ public:
     Nakkimuki() : EffectBase (EffectId::nakkimuki) {}
 
     enum P { fat, grease, lard, source, autoGain, low, mid, high, sub, squash, ceiling, monoBass,
-             quality, numParams }; // v0.5.0: quality appended
+             quality, // v0.5.0
+             level,   // v0.6.0
+             numParams };
 
     void addParameters (juce::AudioProcessorParameterGroup& g) override
     {
@@ -35,6 +37,9 @@ public:
         addBool (g, "monobass", "Mono Bass", true, false);
         // v0.5.0 (appended): High runs the saturation at twice the sample rate.
         addChoice (g, "quality", "Quality", { "Eco", "High (2x)" }, 0, false);
+        // v0.6.0 (appended).
+        setVersionHint (2);
+        addFloat (g, "level", "Level", -24.0f, 12.0f, 0.0f, Unit::dB, true);
     }
 
     void prepare (const juce::dsp::ProcessSpec& spec) override
@@ -201,7 +206,7 @@ public:
         // Loudness match first, then the ceiling, so the clip guards the real output
         // and Lard's lifted hits are not shaved off before Auto Gain brings them down.
         const float gStart = lastGain;
-        const float gEnd = pb (autoGain) ? ag.update (inRms, dsp::blockRms (b, n)) : 1.0f;
+        const float gEnd = (pb (autoGain) ? ag.update (inRms, dsp::blockRms (b, n)) : 1.0f) * dsp::dbToGain (p (level));
         lastGain = gEnd;
         for (int ch = 0; ch < nch; ++ch)
         {

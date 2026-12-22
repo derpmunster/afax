@@ -410,6 +410,59 @@ private:
     float coeff = 0.99f, limit = 8.0f, inPow = 1.0e-6f, outPow = 1.0e-6f, gain = 1.0f;
 };
 
+float blockRms (const juce::AudioBuffer<float>& b, int numSamples) noexcept;
+
+/** A Level knob in dB that glides from block to block. */
+class OutLevel
+{
+public:
+    void reset() noexcept { last = -1.0f; }
+    void apply (juce::AudioBuffer<float>& b, int n, int numChannels, float db) noexcept
+    {
+        const float to = std::abs (db) < 0.01f ? 1.0f : dbToGain (db);
+        const float from = last < 0.0f ? to : last;
+        if (std::abs (to - 1.0f) + std::abs (from - 1.0f) > 1.0e-6f)
+            for (int ch = 0; ch < numChannels; ++ch)
+                b.applyGainRamp (ch, 0, n, from, to);
+        last = to;
+    }
+
+private:
+    float last = -1.0f;
+};
+
+/** An Auto Gain switch for effects whose level moves on purpose: measures a block before and
+    after the effect, follows over `seconds`, and never steps. It turns up by 20 dB a second at
+    most: the effect's own delay makes the very first moment look too quiet. */
+class LevelKeeper
+{
+public:
+    void prepare (double sampleRate, int blockSize, float seconds) noexcept
+    {
+        follow.prepare (sampleRate, blockSize, seconds);
+        rise = dbToGain (20.0f * (float) blockSize / (float) sampleRate);
+        reset();
+    }
+    void reset() noexcept { last = 1.0f; }
+
+    /** Before the effect. */
+    void before (const juce::AudioBuffer<float>& b, int n) noexcept { inRms = blockRms (b, n); }
+    /** After it. */
+    void after (juce::AudioBuffer<float>& b, int n, int numChannels, bool on) noexcept
+    {
+        const float wanted = follow.update (inRms, blockRms (b, n));
+        const float to = on ? std::min (wanted, std::max (1.0f, last) * rise) : 1.0f;
+        if (std::abs (last - 1.0f) > 1.0e-6f || std::abs (to - 1.0f) > 1.0e-6f)
+            for (int ch = 0; ch < numChannels; ++ch)
+                b.applyGainRamp (ch, 0, n, last, to);
+        last = to;
+    }
+
+private:
+    AutoGain follow;
+    float inRms = 0.0f, last = 1.0f, rise = 1.0f;
+};
+
 inline float blockRms (const juce::AudioBuffer<float>& b, int numSamples) noexcept
 {
     double sum = 0.0;

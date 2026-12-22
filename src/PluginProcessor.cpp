@@ -451,10 +451,12 @@ void AfaxProcessor::setStateInformation (const void* data, int sizeInBytes)
         if (tree.hasType (state.state.getType()))
         {
             // Parameters added after a project was saved take their default, except
-            // these, which keep the old sound: projects from before v0.5.0 had no Auto
-            // Gain on MultiKompro or Suodatin, so it stays off for them.
+            // these, which keep the old sound: projects from before v0.5.0 had no Auto Gain on
+            // MultiKompro or Suodatin, and those from before v0.6.0 none on Väpättäjä or
+            // Piu-Pau, so it stays off for them.
             struct LegacyDefault { const char* id; float value; };
-            static constexpr LegacyDefault legacyDefaults[] { { "moltibandi.autogain", 0.0f }, { "suodatin.autogain", 0.0f } };
+            static constexpr LegacyDefault legacyDefaults[] { { "moltibandi.autogain", 0.0f }, { "suodatin.autogain", 0.0f },
+                                                       { "flainsari.autogain", 0.0f }, { "feisseri.autogain", 0.0f } };
             for (const auto& ld : legacyDefaults)
                 if (! tree.getChildWithProperty ("id", ld.id).isValid())
                 {

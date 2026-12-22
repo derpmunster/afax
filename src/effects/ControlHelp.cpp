@@ -224,6 +224,7 @@ namespace
             { "flainsari.stereo", "Offsets the right side's sweep from the left, for a wider sound." },
             { "flainsari.shape", "Path of the sweep: smooth, even, or wandering." },
             { "flainsari.age", "Adds the wear of an old unit: duller, noisier and less steady." },
+            { "flainsari.autogain", "Keeps the output as loud as the input. The sweep on its own makes the sound quieter." },
 
             // Piu-Pau
             { "feisseri.rate", "Speed of the sweep." },
@@ -235,6 +236,7 @@ namespace
             { "feisseri.sync", "Locks the sweep to the song's tempo." },
             { "feisseri.note", "Length of one sweep, when Sync is on." },
             { "feisseri.stereo", "Offsets the right side's sweep from the left, for a wider sound." },
+            { "feisseri.autogain", "Keeps the output as loud as the input. The sweep on its own makes the sound quieter." },
 
             // Räyhääjä
             { "dissari.drive", "How hard the sound is pushed into the distortion." },
@@ -249,6 +251,7 @@ namespace
             { "dissari.cabinet", "Plays the result through a speaker cabinet. Use it to tame pedals and amps." },
             { "dissari.cleanlow", "Keeps everything below this frequency clean, so the bass stays solid under heavy Drive." },
             { "dissari.owncab", "Uses the cabinet recording you loaded, instead of the built-in cabinets." },
+            { "dissari.level", "Volume after the distortion and cabinet." },
 
             // Murskaaja
             { "bittikrassari.bits", "Bit depth. Lower adds more grit and noise." },
@@ -262,6 +265,7 @@ namespace
             { "bittikrassari.jitter", "Makes the sample clock unsteady, for a rough, broken edge." },
             { "bittikrassari.model", "Free uses your own Bits and Rate; the others copy a type of old hardware." },
             { "bittikrassari.glitch", "How often the sound drops out or freezes. Works with the Broken Digital model." },
+            { "bittikrassari.level", "Volume after crushing." },
 
             // Nakkimuki
             { "nakkimuki.fat", "Main amount: thicker lows and fuller mids." },
@@ -277,6 +281,7 @@ namespace
             { "nakkimuki.ceiling", "Catches peaks with a soft clip so the result never overloads." },
             { "nakkimuki.monobass", "Makes the lows mono, for solid bass on every system." },
             { "nakkimuki.quality", "High runs at twice the rate for cleaner highs, and uses more CPU." },
+            { "nakkimuki.level", "Volume before Ceiling Clip, so more level never clips harshly." },
 
             // Kuri-Kalle
             { "limitteri.gain", "Pushes the sound into the limiter. More is louder and flatter." },

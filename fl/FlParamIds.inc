@@ -383,3 +383,8 @@
 "presoori.sclisten",
 "dissari.cleanlow",
 "dissari.owncab",
+"flainsari.autogain",
+"feisseri.autogain",
+"dissari.level",
+"bittikrassari.level",
+"nakkimuki.level",

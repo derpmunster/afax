@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Stand-in source loops for the ÄfÄX demo reel, until real recordings replace them.
 
-Writes drums.wav, vocal.wav, vocalchop.wav, pad.wav, keys.wav, bass.wav and fullmix.wav
-(48 kHz, 32-bit float, stereo) at 120 BPM in A minor (Am7, Fmaj7, Cmaj7, G6) into the
+Writes drums.wav, vocal.wav, vocalchop.wav, pad.wav, keys.wav, bass.wav and fullmix.wav,
+plus kick.wav, snare.wav, hats.wav and guitar.wav for the preset test (48 kHz, 32-bit float, stereo) at 120 BPM in A minor (Am7, Fmaj7, Cmaj7, G6) into the
 folder given on the command line. Every pitched note is a chord tone of its bar.
 
 Needs numpy and scipy. The vocal uses Festival's text2wave with the cmu_us_slt_arctic_hts
@@ -157,6 +157,38 @@ def vocal_chop(line, bars=2):
             add(buf, b * BAR + step * BEAT / 4, piece, 0.0)
     return normalise(buf)
 
+# ---------------------------------------------------------------- single instruments for the preset test
+def hits(sound, positions, bars=4):
+    buf = stereo(bars * BAR + 1)
+    for b in range(bars):
+        for pos, gain in positions:
+            add(buf, b * BAR + pos * BEAT, sound, 0.0, gain)
+    return normalise(buf[:n(bars * BAR)])
+
+def string(midi, length, noise):
+    """A plucked string: noise in a tuned loop that loses highs on every pass."""
+    period = SR / hz(midi)
+    size = int(period)
+    line = signal.lfilter([0.5, 0.5], [1.0], noise.standard_normal(size))
+    out = np.zeros(n(length))
+    for i in range(len(out)):
+        k = i % size
+        out[i] = line[k]
+        line[k] = 0.996 * (0.5 * line[k] + 0.5 * line[(k + 1) % size])
+    return out * np.minimum(1, (len(out) - np.arange(len(out))) / n(0.03))
+
+def guitar(bars=4):
+    noise = np.random.default_rng(11)
+    buf = stereo(bars * BAR + 1)
+    for b in range(bars):
+        root, chord = CHORDS[b % 4]
+        notes = [string(m, 0.9, noise) for m in [root] + chord]
+        for pos, gain in ((0, 1.0), (1.0, 0.7), (1.5, 0.5), (2.5, 0.8), (3.0, 0.6), (3.5, 0.5)):
+            for j, x in enumerate(notes):
+                add(buf, b * BAR + pos * BEAT + j * 0.009, x, -0.1, gain)
+    body = signal.sosfilt(signal.butter(1, [90, 5000], 'bandpass', fs=SR, output='sos'), buf, axis=0)
+    return normalise(body[:n(bars * BAR)])
+
 def main():
     out = sys.argv[1] if len(sys.argv) > 1 else "reel-loops"
     os.makedirs(out, exist_ok=True)
@@ -169,6 +201,10 @@ def main():
     chop4 = np.concatenate([loops.get("vocalchop", np.zeros((n(2 * BAR), 2)))] * 2)
     mix = (loops["drums"] * 1.0 + loops["bass"] * 0.8 + loops["keys"] * 0.55 + loops["pad"] * 0.3 + chop4 * 0.45)
     loops["fullmix"] = normalise(np.tanh(mix * 1.2) / 1.2)
+    loops["kick"] = hits(kick(), ((0, 1.0), (1, 0.95), (2, 1.0), (3, 0.95)))
+    loops["snare"] = hits(snare(), ((1, 1.0), (2.75, 0.3), (3, 0.95)))
+    loops["hats"] = hits(hat(), [(i * 0.5, 1.0 if i % 2 == 0 else 0.6) for i in range(8)])
+    loops["guitar"] = guitar()
     for name, x in loops.items():
         wavfile.write(os.path.join(out, name + ".wav"), SR, x.astype(np.float32))
         print(name, f"{len(x) / SR:.2f} s")
