@@ -262,6 +262,31 @@ TEST_CASE ("Drums stay in time and whole, however far they are moved", "[dsp][pe
     }
 }
 
+TEST_CASE ("The attack of a drum hit is as tall as it was, also in a new order", "[dsp][peikko][v080]")
+{
+    // Mostly attack: a loud click and a quiet shell.
+    Buffer in (2, (int) (4.0 * rate));
+    in.clear();
+    juce::Random rng (5);
+    for (int k = 0; k < 15; ++k)
+        for (int i = 0; i < (int) (0.2 * rate); ++i)
+        {
+            const double t = i / rate, loud = k % 3 == 1 ? 0.3 : 1.0;
+            const float v = (float) (loud * (0.5 * std::exp (-t * 500.0) * (rng.nextDouble() * 2.0 - 1.0) + 0.12 * std::exp (-t * 25.0) * std::sin (twoPi * 190.0 * t)));
+            for (int ch = 0; ch < 2; ++ch)
+                in.addSample (ch, (int) ((0.2 + 0.25 * k) * rate) + i, v);
+        }
+    const float before = in.getMagnitude (0, in.getNumSamples());
+    for (float pitch : { -9.0f, -2.0f, 3.0f, 9.0f })
+        for (float scatter : { 0.0f, 0.6f })
+        {
+            INFO ("pitch " << pitch << ", scatter " << scatter);
+            auto s = with (Shifter::Mode::drums, pitch, 0.0f);
+            s.scatter = scatter;
+            CHECK (juce::Decibels::gainToDecibels (shift (in, s).getMagnitude (0, in.getNumSamples()) / before) < 3.0f);
+        }
+}
+
 TEST_CASE ("Texture moves a whole chord, and every note in it stays a note", "[dsp][peikko][v080]")
 {
     const auto in = chord (2.0);
@@ -323,6 +348,16 @@ TEST_CASE ("Freeze that is switched on in silence waits for a sound", "[dsp][pei
         CHECK (level (out, 0.2, 0.7) < -100.0);
         CHECK (level (out, 3.0, 1.9) > level (song, 1.2, 0.7) - 6.0); // a drum roll has gaps
     }
+}
+
+TEST_CASE ("Freeze that is on before a pad begins lets it open up first", "[dsp][peikko][v080]")
+{
+    auto song = chord (4.0);
+    song.clear (0, (int) (0.5 * rate));
+    song.applyGainRamp ((int) (0.5 * rate), (int) (0.9 * rate), 0.0f, 1.0f);
+    auto s = with (Shifter::Mode::texture, 0.0f, 0.0f);
+    s.freeze = true;
+    CHECK (level (shift (song, s), 3.0, 0.9) > level (song, 2.0, 0.9) - 3.0);
 }
 
 TEST_CASE ("Freeze rolls the last drum hit in time", "[dsp][peikko][v080]")
@@ -420,6 +455,22 @@ TEST_CASE ("Peikko's controls jump without a click", "[dsp][peikko][smoothing][v
                     change (s);
             });
             CHECK (clickDb (out, 0.9, 1.9) < -52.0);
+        }
+}
+
+TEST_CASE ("Mix keeps one loudness when Peikko sings along", "[peikko][v080]")
+{
+    const auto in = voice (4.0, 196.0);
+    const float alone = loudness (part (in, 1.5, 2.4), rate);
+    struct Song { const char* control; float value; };
+    for (auto [control, value] : { Song { "peikko.pitch", 7.0f }, Song { "peikko.pitch", -5.0f }, Song { "peikko.formant", 5.0f }, Song { "peikko.spread", 80.0f } })
+        for (float mix : { 0.0f, 25.0f, 50.0f, 75.0f, 100.0f })
+        {
+            INFO (control << " at " << value << ", Mix " << mix);
+            Rig r (EffectId::peikko);
+            r.set (control, value);
+            r.set (ParamIDs::mix, mix);
+            CHECK (loudness (part (r.run (in), 1.5, 2.4), rate) == Approx (alone).margin (0.8));
         }
 }
 

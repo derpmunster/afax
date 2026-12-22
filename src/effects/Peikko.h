@@ -83,6 +83,11 @@ public:
     int getLatencySamples() const override { return latency.load(); }
     double getTailSeconds() const override { return pb (freeze) ? 120.0 : 0.2; }
 
+    float getBlendGain (float mix) const noexcept override
+    {
+        return 1.0f / std::sqrt (juce::square (1.0f - mix) + juce::square (mix) + 2.0f * mix * (1.0f - mix) * shifter.getLikeness());
+    }
+
     std::pair<float, float> getNotes() const override { return { noteIn.load(), noteOut.load() }; }
 
     /** The pieces that Drums and Texture were put together from, and the clock they are timed by. */

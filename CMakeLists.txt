@@ -55,6 +55,7 @@ target_sources(AFAX PRIVATE
     src/Presets.cpp
     src/StartHerePresets.cpp
     src/FinishPresets.cpp
+    src/PeikkoPresets.cpp
     src/MovementPresets.cpp
     src/PresetTags.cpp
     src/PluginProcessor.cpp

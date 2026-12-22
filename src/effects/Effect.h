@@ -109,6 +109,10 @@ public:
     /** The note that comes in and the note that goes out right now, in Hz; 0 for none. Any thread. */
     virtual std::pair<float, float> getNotes() const { return {}; }
 
+    /** What Mix has to add at `mix` (0..1) for the blend to be as loud as the sound itself. Two halves of one
+        sound make a whole one; half a sound and half of another one are 3 dB short of it. Audio thread. */
+    virtual float getBlendGain (float /*mix*/) const noexcept { return 1.0f; }
+
     /** Short live readout for the status line (e.g. "-9.8 LUFS"). Message thread. */
     virtual juce::String getStatusText() const { return {}; }
 

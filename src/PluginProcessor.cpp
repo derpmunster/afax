@@ -179,7 +179,7 @@ void AfaxProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     focusRunning = false;
     trimGain.reset (sampleRate, 0.05);
     trimGain.setCurrentAndTargetValue (toolsOn ? juce::Decibels::decibelsToGain (trimParam->get()) : 1.0f);
-    for (auto* s : { &mix, &wetAmount, &deltaAmount })
+    for (auto* s : { &mix, &wetAmount, &deltaAmount, &blendGain })
         s->reset (sampleRate, smoothing);
     inGain.reset (sampleRate, smoothing);
     outGain.reset (sampleRate, smoothing);
@@ -188,6 +188,7 @@ void AfaxProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     mix.setCurrentAndTargetValue (mixParam->get() / 100.0f);
     wetAmount.setCurrentAndTargetValue (bypassParam->get() ? 0.0f : 1.0f);
     deltaAmount.setCurrentAndTargetValue (deltaParam->get() ? 1.0f : 0.0f);
+    blendGain.setCurrentAndTargetValue (1.0f);
     matchGain.reset (sampleRate, 0.2);
     matchGain.setCurrentAndTargetValue (1.0f);
     matchDryPow = matchFxPow = 0.0;
@@ -322,6 +323,7 @@ void AfaxProcessor::processChunk (juce::AudioBuffer<float>& buffer, const juce::
 
     processEffect ({ buffer, sidechain, bpm, isNonRealtime(), beats });
     mix.setTargetValue (mixParam->get() / 100.0f * movement.getMixScale());
+    blendGain.setTargetValue (host.get (host.getActiveIndex()).getBlendGain (mix.getTargetValue() * wetAmount.getTargetValue()));
 
     // Delay the dry copy by the active effect's latency so Mix, Delta and Bypass stay phase-aligned.
     const int latency = juce::jlimit (0, dryDelay.capacity() - 4, host.get (host.getActiveIndex()).getLatencySamples());
@@ -363,7 +365,7 @@ void AfaxProcessor::processChunk (juce::AudioBuffer<float>& buffer, const juce::
     {
         const float wet = mix.getNextValue() * wetAmount.getNextValue();
         const float d = deltaAmount.getNextValue();
-        const float og = outGain.getNextValue();
+        const float og = outGain.getNextValue() * blendGain.getNextValue();
         const float mg = matchGain.getNextValue();
         const float listen = listenAmount.getNextValue();
         for (int ch = 0; ch < numChannels; ++ch)

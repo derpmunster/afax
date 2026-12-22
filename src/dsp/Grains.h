@@ -48,6 +48,7 @@ public:
         sr = sampleRate;
         late = juce::roundToInt (0.040 * sampleRate);
         lead = 0.002 * sampleRate;
+        rise = (float) std::pow (10.0, 0.05 * 800.0 * chunk / sampleRate); // 800 dB in a second
         live.prepare (sampleRate, 2.5);
         kept.prepare (sampleRate, 2.0);
         marks.prepare (sampleRate);
@@ -89,7 +90,7 @@ public:
         std::fill (levels.begin(), levels.end(), 0.0f);
         std::fill (peaks.begin(), peaks.end(), 0.0f);
         level = peak = 0.0f;
-        sounding = 0;
+        sounding = waited = 0;
         noteIn = noteOut = 0.0f;
         numLogged.store (0);
         clock.store (0.0);
@@ -138,6 +139,12 @@ public:
     float getNoteIn() const noexcept { return noteIn; }
     float getNoteOut() const noexcept { return noteOut; }
     bool isFrozen() const noexcept { return frozen; }
+
+    /** How much of the sound that came in still is in the one that goes out: 1 at rest, 0 for another note. */
+    float getLikeness() const noexcept
+    {
+        return resting() ? 1.0f : match.getLikeness (juce::exactlyEqual (now.pitch, 0.0f) && now.melody == Melody::own && ! frozen ? 0.7f : 0.0f);
+    }
 
     /** One piece in Drums and Texture, for a picture of them: when it began, on the clock below, and how
         much further back it was taken from than usual. Both in seconds. */
@@ -214,8 +221,7 @@ private:
         for (int i = 0; i < n; ++i)
         {
             const std::int64_t place = start + i - late;
-            match.listen (0, live.at (0, place), live.at (1, place));
-            match.listen (1, left[i], right[i]);
+            match.listen (live.at (0, place), live.at (1, place), left[i], right[i]);
             const float g = gain + (gainTo - gain) * ((float) (start % chunk) + (float) i + 1.0f) / (float) chunk;
             left[i] *= g;
             right[i] *= g;
@@ -293,8 +299,12 @@ private:
                 stream.next = now.mode == Mode::voice ? (double) late : from;
             first = false;
         }
-        if (now.freeze != frozen && (frozen || somethingToHold (from - late)))
+        if (now.freeze == frozen)
+            waited = 0;
+        else if (frozen || (somethingToHold (from - late) && ! stillOpening (from - late)))
             setFrozen (now.freeze, from);
+        else
+            waited = sounding > 0 ? waited + 1 : 1;
         if (now.mode != before.mode)
         {
             takeOver (from);
@@ -871,6 +881,21 @@ private:
         return sounding * chunk > (note ? 0.16 : 0.36) * sr;
     }
 
+    /** Freeze was on before the sound began: a pad may open up first, for a second and a half at most. */
+    bool stillOpening (double heard) const noexcept
+    {
+        if (waited == 0 || now.mode == Mode::drums || waited * chunk > 1.5 * sr)
+            return false;
+        const auto loudness = [this] (double from, double to)
+        {
+            float sum = 0.0f;
+            for (double place = from; place < to; place += chunk)
+                sum += levelAt (place);
+            return sum;
+        };
+        return loudness (heard - 0.10 * sr, heard) > 1.12f * loudness (heard - 0.25 * sr, heard - 0.15 * sr); // 1 dB
+    }
+
     /** The newest hit that has been heard, or -1 if there was none within a second. */
     std::int64_t lastHit (double heard) const noexcept
     {
@@ -978,17 +1003,22 @@ private:
             }
             g.gain = g.gainTo;
             if (! g.fromKept)
-                g.gainTo = gainFor (s, g, from + chunk);
+                g.gainTo = std::min (gainFor (s, g, from + chunk), std::max (s.swap, g.gain * rise));
         }
     }
 
-    /** Drums ring as long as the hit did, whatever their pitch. */
+    /** Drums ring as long as the hit did, whatever their pitch: high pieces fade out too early and are turned up,
+        low ones are turned down. But never at an attack, which a low piece gets to a little late. */
     float gainFor (const Stream& s, const Grain& g, double time) const noexcept
     {
         if (now.mode != Mode::drums || frozen)
             return 1.0f;
         const double place = g.placeAt (time), was = time - s.behind - s.shift;
-        return s.swap * (std::abs (place - was) < 1.0 ? 1.0f : juce::jlimit (0.25f, 3.0f, (levelAt (was) + 1.0e-4f) / (levelAt (place) + 1.0e-4f)));
+        if (std::abs (place - was) < 1.0)
+            return s.swap;
+        const float wanted = levelAt (was) + 1.0e-4f, is = levelAt (place) + 1.0e-4f;
+        const float soon = levelAt (std::min (place + lead, (double) (live.now() - chunk))) + 1.0e-4f;
+        return s.swap * (wanted > is ? juce::jlimit (1.0f, 3.0f, wanted / std::max (is, soon)) : std::max (0.25f, wanted / is));
     }
 
     float levelAt (double place) const noexcept
@@ -1052,6 +1082,7 @@ private:
     static constexpr std::int64_t coarseSize = 32768, levelSize = 4096; // powers of two
 
     double sr = 48000.0, lead = 96.0; // the fade before a hit
+    float rise = 1.06f;               // how much more a piece may be turned up in the next chunk
     int late = 1920, coarseStep = 6;
     SoundMemory live, kept; // `kept` stands still while the sound is frozen
     WaveMarks marks;
@@ -1063,6 +1094,7 @@ private:
     std::vector<float> coarse, levels, peaks;
     float level = 0.0f, peak = 0.0f, levelFall = 0.1f;
     int sounding = 0; // how many of the last chunks had a sound in them
+    int waited = 0;   // how many chunks Freeze has been on without a sound to hold
     std::array<Stream, 2> streams {};
     bool doubled = false;            // the second voice is on
     float sides = 0.0f, sidesTo = 0.0f; // how loud it is, over this chunk

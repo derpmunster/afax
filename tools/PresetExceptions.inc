@@ -25,5 +25,7 @@ static const Exception exceptions[] {
     { "suodatin", "Muffled Next Room", "level", "a plain filter takes part of the sound out" },
     { "suodatin", "Intro Low-Pass Build", "level", "opens and closes over four bars" },
     { "suodatin", "Supersaw Opener", "level", "opens and closes over four bars" },
+    { "peikko", "Roll", "level", "a roll of one hit, each as loud as it was" },
+    { "peikko", "Stone", "level", "holds one moment, as loud as it was" },
     { "suodatin", "Amen Band-Pass", "level", "a plain filter takes part of the sound out" },
 };
