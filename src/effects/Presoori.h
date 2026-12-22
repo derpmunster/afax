@@ -2,6 +2,7 @@
 
 #include "EffectBase.h"
 #include "dsp/Dynamics.h"
+#include "dsp/Space.h"
 
 namespace afax
 {
@@ -13,32 +14,53 @@ public:
     Presoori() : EffectBase (EffectId::presoori) {}
 
     enum P { threshold, ratio, attack, releaseTime, makeup, character,
-             knee, autoMakeup, autoRelease, rmsBlend, link, lookahead, scSource, scHighPass, saturation, numParams };
+             knee, autoMakeup, autoRelease, rmsBlend, link, lookahead, scSource, scHighPass, saturation,
+             punch, scListen, // v0.6.0
+             numParams };
 
     void addParameters (juce::AudioProcessorParameterGroup& g) override
     {
+        setGroup ("Compress");
         addFloat (g, "threshold", "Threshold", -60.0f, 0.0f, -18.0f, Unit::dB, true);
         addFloat (g, "ratio", "Ratio", 1.0f, 20.0f, 4.0f, Unit::ratio, true, 4.0f);
         addFloat (g, "attack", "Attack", 0.05f, 200.0f, 10.0f, Unit::ms, true, 10.0f);
         addFloat (g, "release", "Release", 5.0f, 2000.0f, 120.0f, Unit::ms, true, 150.0f);
+        setGroup ("Output");
         addFloat (g, "makeup", "Gain", -12.0f, 24.0f, 0.0f, Unit::dB, true);
+        setGroup ("Compress");
         addChoice (g, "character", "Character", { "Clean", "Opto", "FET", "VCA", "Vari-Mu" }, 0, true);
         addFloat (g, "knee", "Knee", 0.0f, 24.0f, 6.0f, Unit::dB, false);
+        setGroup ("Output");
         addBool (g, "automakeup", "Auto Gain", true, false);
+        setGroup ("Timing");
         addBool (g, "autorelease", "Auto Release", false, false);
+        setGroup ("Listens to");
         addFloat (g, "rms", "Peak/RMS", 0.0f, 100.0f, 0.0f, Unit::percent, false);
         addFloat (g, "link", "Stereo Link", 0.0f, 100.0f, 100.0f, Unit::percent, false);
+        setGroup ("Timing");
         addFloat (g, "lookahead", "Lookahead", 0.0f, 10.0f, 0.0f, Unit::ms, false);
+        setGroup ("Listens to");
         addChoice (g, "scsource", "Sidechain", { "Internal", "External" }, 0, false);
         addFloat (g, "schp", "SC High-Pass", 20.0f, 1000.0f, 20.0f, Unit::Hz, false, 120.0f);
+        setGroup ("Shape");
         addFloat (g, "saturation", "Saturation", 0.0f, 100.0f, 0.0f, Unit::percent, false);
+        // v0.6.0 (appended).
+        setVersionHint (2);
+        addFloat (g, "punch", "Punch", -100.0f, 100.0f, 0.0f, Unit::percent, true);
+        setGroup ("Listens to");
+        addBool (g, "sclisten", "Sidechain Listen", false, false);
+        orderUiGroups ({ "Compress", "Shape", "Timing", "Output", "Listens to" });
     }
 
     void prepare (const juce::dsp::ProcessSpec& spec) override
     {
         sr = spec.sampleRate;
         comp.prepare (sr);
-        lookaheadLine.setMaxSamples ((int) std::ceil (0.011 * sr), 2);
+        lookaheadLine.setMaxSamples ((int) std::ceil (0.011 * sr), 4); // the sound, and what the detector hears
+        hits.prepare (sr);
+        history.prepare (sr);
+        punchNow.prepare (sr, 20.0f);
+        listenNow.prepare (sr, 10.0f);
     }
 
     void release() override { lookaheadLine.release(); }
@@ -49,6 +71,9 @@ public:
         lookaheadLine.clear();
         scFilter.reset();
         sat.reset();
+        hits.reset();
+        history.reset();
+        fresh = true;
     }
 
     void process (const ProcessContext& c) override
@@ -87,6 +112,18 @@ public:
         const float drive = 1.0f + satAmt * 4.0f;
         const bool fet = s.character == dsp::Compressor::Character::fet;
 
+        const float punchTo = p (punch) / 100.0f, listenTo = pb (scListen) ? 1.0f : 0.0f;
+        if (fresh)
+        {
+            punchNow.snap (punchTo);
+            listenNow.snap (listenTo);
+        }
+        fresh = false;
+        const bool punching = std::abs (punchNow.now) + std::abs (punchTo) > 0.0f, listening = listenNow.active (listenTo);
+        if (punching && ! wasPunching)
+            hits.reset();
+        wasPunching = punching;
+
         for (int i = 0; i < n; ++i)
         {
             float det[2] {};
@@ -101,23 +138,37 @@ public:
             }
             float g[2];
             comp.process (det[0], det[1], g[0], g[1], nch);
+            history.push (std::max (std::abs (det[0]), std::abs (det[1])), std::min (g[0], g[1]));
+
+            float in[2] {};
+            for (int ch = 0; ch < nch; ++ch)
+            {
+                in[ch] = b.getReadPointer (ch)[i];
+                if (la > 0)
+                {
+                    lookaheadLine.push (ch, in[ch]);
+                    lookaheadLine.push (ch + 2, det[ch]);
+                    in[ch] = lookaheadLine.readInt (ch, la);
+                    det[ch] = lookaheadLine.readInt (ch + 2, la);
+                }
+            }
+            // Punch measures the sound before compression, so it adds the same hit however
+            // hard the compressor works.
+            const float hit = punching ? hits.process (std::max (std::abs (in[0]), std::abs (in[1])), punchNow.next (punchTo)) : 1.0f;
+            const float hear = listening ? listenNow.next (listenTo) : 0.0f;
 
             for (int ch = 0; ch < nch; ++ch)
             {
-                auto* x = b.getWritePointer (ch);
-                float v = x[i];
-                if (la > 0)
-                {
-                    lookaheadLine.push (ch, v);
-                    v = lookaheadLine.readInt (ch, la);
-                }
-                v *= g[ch];
+                float v = in[ch] * g[ch] * hit;
                 if (satAmt > 0.0f || fet)
                 {
                     const float d = fet ? drive * 1.3f : drive;
                     v = sat.process (v * d, ch) / d;
                 }
-                x[i] = v * makeupGain;
+                v *= makeupGain;
+                if (listening)
+                    v += hear * (det[ch] - v);
+                b.getWritePointer (ch)[i] = v;
             }
             if (la > 0)
                 lookaheadLine.advance();
@@ -131,9 +182,16 @@ public:
     float getGainReductionDb() const override { return grNow.load(); }
     juce::String getStatusText() const override
     {
-        return keyWatch.isMissing() ? juce::String ("NO KEY: ROUTE A SIDECHAIN IN") : "GR -" + juce::String (grNow.load(), 1) + " dB";
+        if (keyWatch.isMissing())
+            return "NO KEY: ROUTE A SIDECHAIN IN";
+        return pb (scListen) ? juce::String ("LISTENING TO THE SIDECHAIN") : "GR -" + juce::String (grNow.load(), 1) + " dB";
     }
     bool isWarning() const override { return keyWatch.isMissing(); }
+    bool hasGainHistory() const override { return true; }
+    unsigned readGainHistory (GainMoment* dest, int num) const override
+    {
+        return history.read (num, [dest] (int k, float levelDb, float reductionDb) { dest[k] = { levelDb, reductionDb }; });
+    }
 
 private:
     double sr = 44100.0;
@@ -142,6 +200,10 @@ private:
     dsp::Adaa<dsp::shapers::Tanh> sat;
     dsp::DelayLine lookaheadLine;
     dsp::KeyWatch keyWatch;
+    dsp::Punch hits;
+    dsp::GainHistory history;
+    dsp::Glide punchNow, listenNow;
+    bool fresh = true, wasPunching = false;
     std::atomic<int> latency { 0 };
     std::atomic<float> grNow { 0.0f };
 };

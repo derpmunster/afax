@@ -380,15 +380,18 @@ namespace shapers
 } // namespace shapers
 
 //==============================================================================
-/** Slowly matches output loudness to input loudness (±18 dB), so "more" never
+/** Slowly matches output loudness to input loudness (by up to 18 dB), so "more" never
     just means "louder". Feed it the input and output RMS of each block. */
 class AutoGain
 {
 public:
     /** `seconds` is how slowly the gain follows: 0.4 s for saturation, longer for
-        effects whose level moves on purpose (a rhythmic filter must keep its pulse). */
-    void prepare (double sampleRate, int blockSize, float seconds = 0.4f) noexcept
+        effects whose level moves on purpose (a rhythmic filter must keep its pulse).
+        `maxBoost` is a linear gain; more than the usual 18 dB is only for effects that can
+        turn the sound down further than that. */
+    void prepare (double sampleRate, int blockSize, float seconds = 0.4f, float maxBoost = 8.0f) noexcept
     {
+        limit = maxBoost;
         coeff = std::exp (-(float) blockSize / (seconds * (float) sampleRate));
         inPow = outPow = 1.0e-6f;
         gain = 1.0f;
@@ -398,13 +401,13 @@ public:
         inPow = inRms * inRms + coeff * (inPow - inRms * inRms);
         outPow = outRms * outRms + coeff * (outPow - outRms * outRms);
         if (inPow > 1.0e-7f && outPow > 1.0e-7f)
-            gain = juce::jlimit (0.125f, 8.0f, std::sqrt (inPow / outPow));
+            gain = juce::jlimit (0.125f, limit, std::sqrt (inPow / outPow));
         return gain;
     }
     float current() const noexcept { return gain; }
 
 private:
-    float coeff = 0.99f, inPow = 1.0e-6f, outPow = 1.0e-6f, gain = 1.0f;
+    float coeff = 0.99f, limit = 8.0f, inPow = 1.0e-6f, outPow = 1.0e-6f, gain = 1.0f;
 };
 
 inline float blockRms (const juce::AudioBuffer<float>& b, int numSamples) noexcept

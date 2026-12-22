@@ -41,10 +41,11 @@ Off, all three leave every preset and default as in PR 12.
 | --- | --- | --- |
 | Kaivo | Bloom, Shimmer, Echo In, Gate, Reverse, Long | done |
 | Kaikuu | Smear, Reverse, resonant filter, octave/fifth, Patterns, feedback below 0 dBFS | done |
-| Iikuu | Make Room, Tame, Listen, Auto Gain, 8 bands, before/after analyser | planned |
-| MultiKompro | Attack and Release per band, Density, level at heavy settings | planned |
-| PaineKompura | Punch, Sidechain Listen, gain-reduction history | planned |
-| Räyhääjä | Clean Low, own cabinet file, presets below 0 dBFS | planned |
+| Iikuu | Make Room, Tame, Listen, Auto Gain, 8 bands, before/after analyser | done |
+| MultiKompro | Attack and Release per band, Density, level at heavy settings | done |
+| PaineKompura | Punch, Sidechain Listen, gain-reduction history | done |
+| Räyhääjä | Clean Low, own cabinet file | done |
+| Räyhääjä | Presets below 0 dBFS | with the preset test |
 
 Kaivo and Kaikuu, measured (nobody has listened to them yet):
 
@@ -57,6 +58,17 @@ Kaivo and Kaikuu, measured (nobody has listened to them yet):
 | Gated and Reverse | Same shape for hits 28 dB apart, down 30 dB right after the end |
 | Kaikuu at 110 % Feedback, hits at -6 dBFS | Peaks below 0 dBFS in all three modes, still sounding six seconds after the last hit |
 | Kaikuu filter at full Resonance, 95 % Feedback | The echo still dies away |
+
+Iikuu, MultiKompro, PaineKompura and Räyhääjä, measured (nobody has listened to them yet):
+
+| What | Result |
+| --- | --- |
+| Everything off | Presets match v0.5.0 to -124 dBFS or better, apart from the four PaineKompura sidechain presets (D20) |
+| CPU, everything on (default) | Iikuu 0.8 % (0.1 %), MultiKompro 0.7 % (0.5 %), PaineKompura 0.7 % (0.5 %), Räyhääjä 1.1 % at Best (0.5 %) |
+| MultiKompro at full Amount, thresholds at -60 dB | Was 21.3 dB too quiet, now 0.4 dB |
+| Density 100 % | A 14 dB difference between quiet and loud parts becomes 8 dB, the same at input levels 20 dB apart; low and high keep their balance within 1 dB |
+| Punch at +100 / -100 % | Hits stand out at least 3 dB more or less, the same for quiet and loud drums; a steady tone doesn't change |
+| Clean Low at 150 Hz, 36 dB Drive | The bass comes out within 1.5 dB of how it went in |
 
 ### 4. Presets
 

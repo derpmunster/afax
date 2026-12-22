@@ -34,7 +34,7 @@ public:
     /** Loudness for the scoreboard: "--" until there is signal to measure. */
     static juce::String lufsText (float lufs) { return lufs > -69.0f ? juce::String (lufs, 1) : juce::String ("--"); }
 
-    enum class Unit { none, dB, Hz, ms, percent, ratio, seconds, semitones, bits, x };
+    enum class Unit { none, dB, Hz, HzOrOff, ms, percent, ratio, seconds, semitones, bits, x };
 
     /** `v` with a fixed number of decimals. juce::String (v, 0) would print every digit
         ("12.7857"), so whole numbers are rounded here instead. */
@@ -52,6 +52,7 @@ public:
             case Unit::dB:        return fixed (v, std::abs (v) < 10.0f ? 1 : 0) + " dB";
             case Unit::Hz:        return v >= 999.5f ? fixed (v / 1000.0f, v >= 10000.0f ? 1 : 2) + " kHz"
                                                       : fixed (v, v < 100.0f ? 1 : 0) + " Hz";
+            case Unit::HzOrOff:   return v <= 20.05f ? juce::String ("Off") : format (v, Unit::Hz);
             case Unit::ms:        return v >= 1000.0f ? juce::String (v / 1000.0f, 2) + " s"
                                                       : fixed (v, v < 10.0f ? 2 : (v < 100.0f ? 1 : 0)) + " ms";
             case Unit::percent:   return juce::String (juce::roundToInt (v)) + " %";
@@ -73,12 +74,14 @@ public:
         const auto t = text.trim().toLowerCase().replaceCharacter (',', '.');
         if (u == Unit::ratio && (t.startsWith ("inf") || t.startsWith (juce::String (juce::CharPointer_UTF8 ("\xe2\x88\x9e")))))
             return 1.0e6f; // the range limits it
+        if (u == Unit::HzOrOff && t.startsWith ("off"))
+            return 0.0f; // the range limits it
         const auto digits = t.initialSectionContainingOnly ("0123456789.+- ");
         if (! digits.containsAnyOf ("0123456789"))
             return fallback;
         const float v = digits.removeCharacters (" ").getFloatValue();
         const auto suffix = t.substring (digits.length()).trim();
-        if (u == Unit::Hz && suffix.startsWithChar ('k'))
+        if ((u == Unit::Hz || u == Unit::HzOrOff) && suffix.startsWithChar ('k'))
             return v * 1000.0f;
         if (u == Unit::ms && (suffix == "s" || suffix.startsWith ("sec")))
             return v * 1000.0f;

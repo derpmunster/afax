@@ -11,6 +11,7 @@ ResponseCurve::ResponseCurve (Effect& effectIn, juce::AudioProcessorValueTreeSta
     while (state.getParameter (prefix + juce::String (numBands + 1) + "freq") != nullptr)
         ++numBands;
     spectrumDb.fill (-120.0f);
+    beforeDb.fill (-120.0f);
     if (effect.hasAnalyser())
         effect.setAnalyserActive (true);
     startTimerHz (30);
@@ -32,9 +33,15 @@ void ResponseCurve::timerCallback()
 
 void ResponseCurve::updateSpectrum()
 {
+    haveSpectrum = measure (false, spectrumDb) || haveSpectrum;
+    haveBefore = measure (true, beforeDb) || haveBefore;
+}
+
+bool ResponseCurve::measure (bool before, std::array<float, numPoints>& points)
+{
     double rate = 48000.0;
-    if (effect.readAnalyser (fftData.data(), fftSize, rate) != fftSize)
-        return;
+    if ((before ? effect.readAnalyserBefore (fftData.data(), fftSize, rate) : effect.readAnalyser (fftData.data(), fftSize, rate)) != fftSize)
+        return false;
 
     std::fill (fftData.begin() + fftSize, fftData.end(), 0.0f);
     window.multiplyWithWindowingTable (fftData.data(), (size_t) fftSize);
@@ -55,9 +62,9 @@ void ResponseCurve::updateSpectrum()
             mag = std::max (mag, fftData[(size_t) b]);
         const float fc = std::sqrt (f0 * f1);
         const float db = juce::Decibels::gainToDecibels (mag * norm, -120.0f) + 4.5f * std::log2 (fc / 1000.0f);
-        spectrumDb[(size_t) p] = std::max (db, spectrumDb[(size_t) p] - 1.2f);
+        points[(size_t) p] = std::max (db, points[(size_t) p] - 1.2f);
     }
-    haveSpectrum = true;
+    return true;
 }
 
 float ResponseCurve::freqToX (float f) const
@@ -107,6 +114,22 @@ int ResponseCurve::hitNode (juce::Point<float> p) const
         if (nodePosition (b).getDistanceFrom (p) < 12.0f)
             return b;
     return -1;
+}
+
+juce::Path ResponseCurve::spectrumLine (const std::array<float, numPoints>& db) const
+{
+    juce::Path line;
+    const float h = (float) getHeight();
+    for (int p = 0; p < numPoints; ++p)
+    {
+        const float fc = 20.0f * std::pow (1000.0f, ((float) p + 0.5f) / numPoints);
+        const juce::Point<float> pt { freqToX (fc), juce::jlimit (0.0f, h, h * (1.0f - (db[(size_t) p] + 90.0f) / 90.0f)) };
+        if (p == 0)
+            line.startNewSubPath (pt);
+        else
+            line.lineTo (pt);
+    }
+    return line;
 }
 
 void ResponseCurve::paint (juce::Graphics& g)
@@ -180,18 +203,8 @@ void ResponseCurve::paint (juce::Graphics& g)
     // Live spectrum, drawn in neutral white so it never reads as the EQ curve.
     if (haveSpectrum)
     {
-        juce::Path line;
         const float h = bounds.getHeight();
-        auto toY = [h] (float db) { return juce::jlimit (0.0f, h, h * (1.0f - (db + 90.0f) / 90.0f)); };
-        for (int p = 0; p < numPoints; ++p)
-        {
-            const float fc = 20.0f * std::pow (1000.0f, ((float) p + 0.5f) / numPoints);
-            const juce::Point<float> pt { freqToX (fc), toY (spectrumDb[(size_t) p]) };
-            if (p == 0)
-                line.startNewSubPath (pt);
-            else
-                line.lineTo (pt);
-        }
+        const auto line = spectrumLine (spectrumDb);
         juce::Path area (line);
         area.lineTo (line.getCurrentPosition().x, h);
         area.lineTo (freqToX (20.0f), h);
@@ -200,6 +213,17 @@ void ResponseCurve::paint (juce::Graphics& g)
         g.fillPath (area);
         g.setColour (text.withAlpha (0.25f));
         g.strokePath (line, juce::PathStrokeType (1.0f));
+        if (haveBefore) // the sound before the EQ, as a dashed line
+        {
+            juce::Path dashed;
+            const float dashes[] { 3.0f, 3.0f };
+            juce::PathStrokeType (1.0f).createDashedStroke (dashed, spectrumLine (beforeDb), dashes, 2);
+            g.setColour (text.withAlpha (0.4f));
+            g.fillPath (dashed);
+            g.setColour (text.withAlpha (0.35f));
+            g.setFont (juce::FontOptions (11.0f));
+            g.drawText ("Dashed: before  |  Filled: after", bounds.reduced (8.0f, 4.0f).removeFromTop (14.0f), juce::Justification::left);
+        }
     }
 
     juce::Path curve;

@@ -41,6 +41,13 @@ struct TonalBalance
     juce::String targetName;
 };
 
+/** One moment of a compressor's history: the level it listened to, and how far it turned
+    the sound down (dB, positive). */
+struct GainMoment
+{
+    float levelDb = -100.0f, reductionDb = 0.0f;
+};
+
 /** Interface every ÄfÄX effect implements.
 
     Lifecycle (see DECISIONS.md D4):
@@ -89,6 +96,12 @@ public:
     virtual float getBandGainReductionDb (int /*band*/) const { return 0.0f; }
     virtual juce::String getGainReductionBandName (int /*band*/) const { return {}; }
 
+    /** Optional scrolling history of the gain reduction. Copies the newest `num` moments,
+        oldest first, and returns how many have been recorded in total. Message thread. */
+    static constexpr int gainMomentsPerSecond = 100;
+    virtual bool hasGainHistory() const { return false; }
+    virtual unsigned readGainHistory (GainMoment* /*dest*/, int /*num*/) const { return 0; }
+
     /** Short live readout for the jumbotron (e.g. "-9.8 LUFS"). Message thread. */
     virtual juce::String getStatusText() const { return {}; }
 
@@ -113,6 +126,8 @@ public:
     virtual bool hasAnalyser() const { return false; }
     virtual void setAnalyserActive (bool) {}
     virtual int readAnalyser (float* /*dest*/, int /*num*/, double& /*sampleRate*/) { return 0; }
+    /** The same moment before the effect, for a before/after display (0: not offered). */
+    virtual int readAnalyserBefore (float* /*dest*/, int /*num*/, double& /*sampleRate*/) { return 0; }
 
     virtual bool usesSidechain() const { return false; }
     virtual int getLatencySamples() const { return 0; }

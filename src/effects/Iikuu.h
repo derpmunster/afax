@@ -2,20 +2,27 @@
 
 #include "EffectBase.h"
 #include "dsp/DspCore.h"
+#include "dsp/DynamicEq.h"
+#include "dsp/Space.h"
 
 namespace afax
 {
 
-/** Iikuu — 6-band parametric EQ with per-band stereo/mid/side routing and dynamic bands. */
+/** Iikuu — 8-band parametric EQ with per-band stereo/mid/side routing and dynamic bands.
+
+    v0.6.0 adds, all off by default: bands 7 and 8, Make Room (dips only where the sidechain
+    track has its energy), Tame (turns down whatever frequency sticks out), Listen for one
+    band at a time, and Auto Gain. */
 class Iikuu final : public EffectBase
 {
 public:
     Iikuu() : EffectBase (EffectId::iikuu) {}
 
-    static constexpr int numBands = 6;
+    static constexpr int numBands = 8, firstBands = 6; // bands 7 and 8 came in v0.6.0
     enum BandType { bell, lowShelf, highShelf, lowCut, highCut, notch, bandPass };
     enum Routing { stereo, mid, side, left, right };
     enum BandParam { on, type, freq, gain, q, slope, routing, dynThr, dynRange, perBand };
+    enum P { makeRoom = numBands * perBand, tame, listen, autoGain, numParams };
 
     void addParameters (juce::AudioProcessorParameterGroup& g) override
     {
@@ -23,26 +30,41 @@ public:
         struct Def { BandType t; float f; const char* simpleLabel; bool simpleIsFreq; };
         const Def defs[numBands] { { lowCut, 20.0f, "Low Cut", true },   { lowShelf, 100.0f, "Low", false },
                                    { bell, 400.0f, "Low Mid", false },    { bell, 2500.0f, "High Mid", false },
-                                   { highShelf, 8000.0f, "High", false }, { highCut, 22000.0f, "High Cut", true } };
+                                   { highShelf, 8000.0f, "High", false }, { highCut, 22000.0f, "High Cut", true },
+                                   { bell, 200.0f, nullptr, false },      { bell, 5000.0f, nullptr, false } };
         const juce::StringArray types { "Bell", "Low Shelf", "High Shelf", "Low Cut", "High Cut", "Notch", "Band Pass" };
         const juce::StringArray routes { "Stereo", "Mid", "Side", "Left", "Right" };
 
         for (int bnd = 0; bnd < numBands; ++bnd)
         {
+            const bool extra = bnd >= firstBands; // appended, off until used, Advanced only
+            if (extra)
+                setVersionHint (2);
             const juce::String n = "b" + juce::String (bnd + 1);
             const juce::String L = "B" + juce::String (bnd + 1) + " ";
             const auto& d = defs[bnd];
             setGroup ("Band " + juce::String (bnd + 1));
-            addBool (g, n + "on", L + "On", true, false);
+            addBool (g, n + "on", L + "On", ! extra, false);
             addChoice (g, n + "type", L + "Type", types, (int) d.t, false);
             addFloat (g, n + "freq", d.simpleIsFreq ? juce::String (d.simpleLabel) : L + "Freq", 20.0f, 22000.0f, d.f, Unit::Hz, d.simpleIsFreq, 1000.0f);
-            addFloat (g, n + "gain", d.simpleIsFreq ? L + "Gain" : juce::String (d.simpleLabel), -24.0f, 24.0f, 0.0f, Unit::dB, ! d.simpleIsFreq);
+            addFloat (g, n + "gain", d.simpleIsFreq || extra ? L + "Gain" : juce::String (d.simpleLabel), -24.0f, 24.0f, 0.0f, Unit::dB, ! d.simpleIsFreq && ! extra);
             addFloat (g, n + "q", L + "Q", 0.1f, 18.0f, 0.71f, Unit::none, false, 1.0f);
             addChoice (g, n + "slope", L + "Slope", { "12 dB", "24 dB", "36 dB", "48 dB" }, 1, false);
             addChoice (g, n + "route", L + "Stereo", routes, 0, false);
             addFloat (g, n + "dynthr", L + "Dyn Thresh", -60.0f, 0.0f, -24.0f, Unit::dB, false);
             addFloat (g, n + "dynrange", L + "Dyn Range", -24.0f, 24.0f, 0.0f, Unit::dB, false);
         }
+
+        const juce::String mixRow ("Fit and listen");
+        setGroup (mixRow);
+        addFloat (g, "makeroom", "Make Room", 0.0f, 100.0f, 0.0f, Unit::percent, true);
+        addFloat (g, "tame", "Tame", 0.0f, 100.0f, 0.0f, Unit::percent, true);
+        juce::StringArray listenTo { "Off" };
+        for (int k = 1; k <= numBands; ++k)
+            listenTo.add ("Band " + juce::String (k));
+        addChoice (g, "listen", "Listen", listenTo, 0, false);
+        addBool (g, "autogain", "Auto Gain", false, false);
+        orderUiGroups ({ mixRow });
     }
 
     void prepare (const juce::dsp::ProcessSpec& spec) override
@@ -50,28 +72,40 @@ public:
         sr = spec.sampleRate;
         const juce::SpinLock::ScopedLockType sl (analyserLock);
         if ((int) analyser.size() != analyserSize)
+        {
             analyser.assign ((size_t) analyserSize, 0.0f);
+            analyserIn.assign ((size_t) analyserSize, 0.0f);
+        }
+        room.prepare (sr, 90.0f, 9000.0f, 1.7f, 1.4f, 12.0f, 160.0f);
+        harsh.prepare (sr, 1000.0f, 11000.0f, 5.0f, 4.5f, 6.0f, 90.0f);
+        roomAmt.prepare (sr, 20.0f);
+        tameAmt.prepare (sr, 20.0f);
+        listenAmt.prepare (sr, 10.0f);
+        makeup.prepare (sr, 60.0f);
     }
 
     void release() override
     {
         const juce::SpinLock::ScopedLockType sl (analyserLock);
-        analyser.clear();
-        analyser.shrink_to_fit();
+        analyser = {};
+        analyserIn = {};
     }
 
     bool hasAnalyser() const override { return true; }
     void setAnalyserActive (bool wanted) override { analyserWanted.store (wanted); }
 
-    int readAnalyser (float* dest, int num, double& rate) override
+    int readAnalyser (float* dest, int num, double& rate) override { return readTap (analyser, dest, num, rate); }
+    int readAnalyserBefore (float* dest, int num, double& rate) override { return readTap (analyserIn, dest, num, rate); }
+
+    int readTap (const std::vector<float>& tap, float* dest, int num, double& rate)
     {
         const juce::SpinLock::ScopedTryLockType sl (analyserLock);
-        if (! sl.isLocked() || analyser.empty() || num > analyserSize)
+        if (! sl.isLocked() || tap.empty() || num > analyserSize)
             return 0;
         rate = sr;
         const int wp = analyserPos.load (std::memory_order_acquire);
         for (int i = 0; i < num; ++i)
-            dest[i] = analyser[(size_t) ((wp - num + i) & (analyserSize - 1))];
+            dest[i] = tap[(size_t) ((wp - num + i) & (analyserSize - 1))];
         return num;
     }
 
@@ -86,6 +120,11 @@ public:
             bd.settled = false;
             bd.amount = -1.0f;
         }
+        room.reset();
+        harsh.reset();
+        soloFilter.reset();
+        soloCut.reset();
+        fresh = true;
     }
 
     void process (const ProcessContext& c) override
@@ -102,10 +141,37 @@ public:
         const bool feed = analyserWanted.load (std::memory_order_relaxed) && ! analyser.empty();
         int wp = analyserPos.load (std::memory_order_relaxed);
 
+        // v0.6.0 stages. Each one costs nothing while it is off.
+        const float roomTo = p (makeRoom) / 100.0f, tameTo = p (tame) / 100.0f;
+        const int solo = juce::jlimit (0, numBands, pi (listen));
+        keyWatch.update (roomTo > 0.0f, c.sidechain, n, sr);
+        const int keyCh = c.sidechain != nullptr ? std::min (2, c.sidechain->getNumChannels()) : 0;
+        updateMakeup();
+        const float listenTo = solo > 0 ? 1.0f : 0.0f;
+        if (fresh)
+        {
+            roomAmt.snap (roomTo); tameAmt.snap (tameTo); listenAmt.snap (listenTo);
+            makeup.snap (makeupTo);
+            fresh = false;
+        }
+        const bool rooming = roomAmt.active (roomTo), taming = tameAmt.active (tameTo), listening = listenAmt.active (listenTo);
+        if (rooming && ! wasRooming)
+            room.reset();
+        if (taming && ! wasTaming)
+            harsh.reset();
+        wasRooming = rooming;
+        wasTaming = taming;
+        if (solo > 0)
+            setupSolo (solo - 1);
+        const bool levelling = ! juce::exactlyEqual (makeupTo, 1.0f) || ! juce::exactlyEqual (makeup.now, 1.0f);
+
         for (int i = 0; i < n; ++i)
         {
             float l = b.getReadPointer (0)[i];
             float r = nch > 1 ? b.getReadPointer (1)[i] : l;
+
+            if (feed)
+                analyserIn[(size_t) wp] = 0.5f * (l + r);
 
             if (--untilUpdate <= 0)
             {
@@ -155,6 +221,24 @@ public:
                 }
             }
 
+            if (taming)
+                tameStep (l, r, tameAmt.next (tameTo));
+            if (rooming)
+            {
+                float key = 0.0f;
+                for (int ch = 0; ch < keyCh; ++ch)
+                    key += c.sidechain->getReadPointer (ch)[i] / (float) keyCh;
+                roomStep (l, r, key, roomAmt.next (roomTo));
+            }
+            if (levelling)
+            {
+                const float g = makeup.next (makeupTo);
+                l *= g;
+                r *= g;
+            }
+            if (listening)
+                listenStep (l, r, listenAmt.next (listenTo));
+
             b.getWritePointer (0)[i] = l;
             if (nch > 1)
                 b.getWritePointer (1)[i] = r;
@@ -166,11 +250,41 @@ public:
         }
         if (feed)
             analyserPos.store (wp, std::memory_order_release);
+        roomShown.store (rooming);
+        tameShown.store (taming);
+    }
+
+    bool usesSidechain() const override { return true; }
+    bool isWarning() const override { return keyWatch.isMissing(); }
+    juce::String getStatusText() const override
+    {
+        if (keyWatch.isMissing())
+            return "MAKE ROOM: NO KEY, ROUTE A SIDECHAIN IN";
+        const int solo = pi (listen);
+        if (solo > 0)
+            return "LISTENING TO BAND " + juce::String (solo);
+        juce::String t;
+        if (roomShown.load())
+            t << "ROOM -" << juce::String (room.deepestDb(), 1) << " dB";
+        if (tameShown.load())
+            t << (t.isEmpty() ? "" : "  ") << "TAME -" << juce::String (harsh.deepestDb(), 1) << " dB";
+        return t;
     }
 
     bool hasResponseCurve() const override { return true; }
 
+    /** The knobs' curve, plus what Make Room and Tame are doing at this moment. */
     float getResponseDb (float f) const override
+    {
+        float db = staticResponseDb (f);
+        if (roomShown.load())
+            db += room.responseDb (f);
+        if (tameShown.load())
+            db += harsh.responseDb (f);
+        return db;
+    }
+
+    float staticResponseDb (float f) const
     {
         float mag = 1.0f;
         for (int k = 0; k < numBands; ++k)
@@ -185,6 +299,129 @@ public:
     }
 
 private:
+    /** Tame: a band that stands out from its neighbours is pulled back towards them. */
+    void tameStep (float& l, float& r, float amount) noexcept
+    {
+        harsh.listen (0, 0.5f * (l + r));
+        if (harsh.due())
+        {
+            constexpr int size = decltype (harsh)::size;
+            std::array<float, (size_t) size> db;
+            for (int k = 0; k < size; ++k)
+                db[(size_t) k] = harsh.levelDb (0, k);
+            for (int k = 0; k < size; ++k)
+            {
+                float around = 0.0f;
+                int count = 0;
+                for (int d : { -4, -3, 3, 4 }) // the closest bands hear the same peak, so skip them
+                    if (k + d >= 0 && k + d < size && harsh.isUsable (k + d))
+                    {
+                        around += db[(size_t) (k + d)];
+                        ++count;
+                    }
+                const float excess = count > 0 && db[(size_t) k] > -65.0f ? db[(size_t) k] - around / (float) count - 3.0f : 0.0f;
+                harsh.set (k, amount * juce::jlimit (0.0f, 14.0f, 0.9f * excess));
+            }
+        }
+        l = harsh.process (l, 0);
+        r = harsh.process (r, 1);
+    }
+
+    /** Make Room: dips where the key is strong and this track would cover it. */
+    void roomStep (float& l, float& r, float key, float amount) noexcept
+    {
+        room.listen (0, 0.5f * (l + r));
+        room.listen (1, key);
+        if (room.due())
+        {
+            constexpr int size = decltype (room)::size;
+            float loudest = -120.0f;
+            for (int k = 0; k < size; ++k)
+                loudest = std::max (loudest, room.levelDb (1, k));
+            for (int k = 0; k < size; ++k)
+            {
+                const float keyDb = room.levelDb (1, k), mainDb = room.levelDb (0, k);
+                const float matters = juce::jlimit (0.0f, 1.0f, (keyDb - loudest + 14.0f) / 10.0f); // where the key lives
+                const float covered = juce::jlimit (0.0f, 1.0f, (mainDb - keyDb + 18.0f) / 14.0f);  // and is being masked
+                const float present = juce::jlimit (0.0f, 1.0f, (keyDb + 60.0f) / 15.0f);
+                room.set (k, amount * 12.0f * matters * covered * present);
+            }
+        }
+        l = room.process (l, 0);
+        r = room.process (r, 1);
+    }
+
+    /** Auto Gain follows the curve, not the music: the average change over the octaves a mix
+        lives in, so it never pumps. Worked out only when a knob has moved. */
+    void updateMakeup() noexcept
+    {
+        if (! pb (autoGain))
+        {
+            makeupTo = 1.0f;
+            makeupKey = 0.0;
+            return;
+        }
+        double sum = 1.0;
+        for (int k = 0; k < numBands * perBand; ++k)
+            sum = sum * 1.000173 + (double) p (k) * (1.0 + 0.0137 * k);
+        if (juce::exactlyEqual (sum, makeupKey))
+            return;
+        makeupKey = sum;
+        std::array<Band, numBands> curves;
+        for (int k = 0; k < numBands; ++k)
+            if (isActive (k))
+                configure (curves[(size_t) k], target (k), 0.0f);
+        float power = 0.0f, weight = 0.0f;
+        for (float f = 45.0f; f < 16000.0f; f *= 1.4142f)
+        {
+            // How much this octave counts: a typical mix's balance, heard through the ear's own curve.
+            const float f2 = f * f, lows = f2 / (f2 + 55.0f * 55.0f);
+            const float w = lows * lows * (1.0f + 1.5f * f2 / (f2 + 1600.0f * 1600.0f)) / (1.0f + f2 / (3500.0f * 3500.0f));
+            float change = 1.0f;
+            for (int k = 0; k < numBands; ++k)
+            {
+                if (! isActive (k))
+                    continue;
+                const auto& tmp = curves[(size_t) k];
+                const float m = tmp.isCut ? tmp.cut.magnitude (sr, f) : tmp.svf.magnitude (sr, f);
+                const int where = bpi (k, routing);
+                const float share = where == stereo ? 1.0f : where == mid ? 0.8f : where == side ? 0.2f : 0.5f;
+                change *= 1.0f + share * (m * m - 1.0f);
+            }
+            power += w * change;
+            weight += w;
+        }
+        makeupTo = juce::jlimit (0.125f, 8.0f, 1.0f / std::sqrt (std::max (1.0e-4f, power / weight)));
+    }
+
+    void setupSolo (int k) noexcept
+    {
+        const auto s = target (k);
+        soloRoute = s.route;
+        soloIsCut = s.type == lowCut || s.type == highCut;
+        // A cut lets you hear what it removes; a shelf, its end; anything else, its own range.
+        if (soloIsCut)
+            soloCut.setup (s.type == highCut, sr, s.freq, 4);
+        else if (s.type == lowShelf || s.type == highShelf)
+            soloFilter.setup (s.type == lowShelf ? dsp::Svf::Type::lowPass : dsp::Svf::Type::highPass, sr, s.freq, 0.707f);
+        else
+            soloFilter.setup (dsp::Svf::Type::bandPass, sr, s.freq, std::max (0.5f, s.q));
+    }
+
+    void listenStep (float& l, float& r, float amount) noexcept
+    {
+        float x[2] { l, r };
+        const float m = 0.5f * (l + r), s = 0.5f * (l - r);
+        if (soloRoute == mid)        { x[0] = m; x[1] = m; }
+        else if (soloRoute == side)  { x[0] = s; x[1] = -s; }
+        else if (soloRoute == left)  x[1] = 0.0f;
+        else if (soloRoute == right) x[0] = 0.0f;
+        for (int ch = 0; ch < 2; ++ch)
+            x[ch] = soloIsCut ? soloCut.process (x[ch], ch) : soloFilter.process (x[ch], ch);
+        l += amount * (x[0] - l);
+        r += amount * (x[1] - r);
+    }
+
     /** What a band is set to. The audio thread glides `now` towards the knobs. */
     struct Settings
     {
@@ -313,12 +550,25 @@ private:
 
     // Spectrum feed: written by the audio thread only while the editor shows the curve.
     static constexpr int analyserSize = 8192;
-    std::vector<float> analyser;
+    std::vector<float> analyser, analyserIn; // after and before the EQ
     std::atomic<int> analyserPos { 0 };
     std::atomic<bool> analyserWanted { false };
     juce::SpinLock analyserLock;
     std::array<Band, numBands> bands;
     int untilUpdate = 0;
+
+    // v0.6.0
+    dsp::CutBank<7> room;    // 90 Hz to 9 kHz, about an octave apart
+    dsp::CutBank<18> harsh;  // 1 to 11 kHz, five to an octave
+    dsp::Glide roomAmt, tameAmt, listenAmt, makeup;
+    dsp::KeyWatch keyWatch;
+    float makeupTo = 1.0f;
+    double makeupKey = 0.0;
+    dsp::Svf soloFilter;
+    dsp::CutFilter soloCut;
+    int soloRoute = stereo;
+    bool soloIsCut = false, fresh = true, wasRooming = false, wasTaming = false;
+    std::atomic<bool> roomShown { false }, tameShown { false };
 };
 
 } // namespace afax

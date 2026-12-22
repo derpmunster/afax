@@ -71,7 +71,7 @@ Input ───┤                                                  ▼
 | 5. Blend | `out = dry + mix × (wet − dry)`. Delta outputs only the difference. Bypass ramps the wet path to zero. | `processChunk()` |
 | 6. Output Gain | Sets the final level of the whole blend. | `processChunk()` |
 
-Stereo handling: ÄfÄX runs in mono or stereo (input layout = output layout). Most effects process left and right with linked settings, and many have their own stereo controls (Width, Stereo Phase, Stereo Link, per-band Mid/Side/Left/Right routing). An optional stereo **Sidechain** input feeds PaineKompura, Suodatin, MultiKompro and Shhh!, and the Duck of Kaikuu and Kaivo. With Sidechain (or Duck Source) set to External and no key routed, those effects don't react at all, so nothing moves by surprise. PaineKompura and MultiKompro also show **NO KEY** on the scoreboard, so you know why.
+Stereo handling: ÄfÄX runs in mono or stereo (input layout = output layout). Most effects process left and right with linked settings, and many have their own stereo controls (Width, Stereo Phase, Stereo Link, per-band Mid/Side/Left/Right routing). An optional stereo **Sidechain** input feeds PaineKompura, Suodatin, MultiKompro and Shhh!, Iikuu's Make Room, and the Duck of Kaikuu and Kaivo. With Sidechain (or Duck Source) set to External and no key routed, those effects don't react at all, so nothing moves by surprise. PaineKompura, MultiKompro and Iikuu also show **NO KEY** on the scoreboard, so you know why.
 
 ### Why would a producer want this?
 
@@ -192,7 +192,7 @@ Each table lists the **Simple-view** controls with exact ranges and defaults fro
 ---
 
 #### #01 Iikuu (Parametric EQ) · key `iikuu`
-Six bands (Low Cut, Low shelf, Low Mid, High Mid, High shelf, High Cut). Each band can be Bell, Low/High Shelf, Low/High Cut, Notch or Band Pass, run on Stereo, Mid, Side, Left or Right, and be made **dynamic**. Has a spectrum analyser. **Best on:** everything.
+Six bands (Low Cut, Low shelf, Low Mid, High Mid, High shelf, High Cut), plus two spare bands for detail work. Each band can be Bell, Low/High Shelf, Low/High Cut, Notch or Band Pass, run on Stereo, Mid, Side, Left or Right, and be made **dynamic**. The analyser shows the sound after the EQ as a filled shape and before it as a dashed line. **Best on:** everything.
 
 | Control | ID | Range (default) | Low → Mid → High |
 |---|---|---|---|
@@ -204,6 +204,18 @@ Six bands (Low Cut, Low shelf, Low Mid, High Mid, High shelf, High Cut). Each ba
 | High Cut | `iikuu.b6freq` | 20 Hz–22 kHz (22 kHz) | 22 kHz: open → 8 kHz: tape-dark → 2 kHz: muffled, next room |
 
 Advanced per band: **On, Type, Freq, Gain, Q** (0.10–18, default 0.71), **Slope** (12/24/36/48 dB, default 24 dB), **Stereo** (Stereo/Mid/Side/Left/Right), **Dyn Thresh** (−60 to 0 dB, default −24) and **Dyn Range** (−24 to +24 dB, default 0: static). A band turns dynamic once Dyn Range is not 0: it moves by up to Dyn Range as its own frequency area crosses Dyn Thresh (not on Low Cut / High Cut types).
+**Band 7 and Band 8** start switched off (200 Hz and 5 kHz). Double-click their dot on the curve to use them.
+
+New in v0.6.0, all off until you use them:
+
+| Control | ID | Range (default) | What you hear |
+|---|---|---|---|
+| Make Room | `iikuu.makeroom` | 0–100 % (0) | Send the lead (vocal, kick) to the sidechain input. This track dips only in the areas where the lead is playing, only while it plays, and only where the two really overlap. 30–50: you notice the vocal, not the EQ → 100: up to about 9 dB, clearly audible |
+| Tame | `iikuu.tame` | 0–100 % (0) | Finds a frequency that sticks out (whistle, ring, harsh vowel) and turns down just that. Even sounds are left alone. 30: safety net → 100: firm |
+| Listen | `iikuu.listen` | Off / Band 1–8 (Off) | Plays only what one band works on. On a cut you hear what it takes away. Turn it off again when you're done |
+| Auto Gain | `iikuu.autogain` | Off/On (Off) | Keeps the loudness steady while you boost and cut, so you judge the tone, not the volume |
+
+**Fit a synth under a vocal:** put Iikuu on the synth, route the vocal to the sidechain input, and raise Make Room until the words are clear. If the scoreboard says **NO KEY**, the vocal isn't arriving.
 **Automate:** High Cut from 2 kHz to 22 kHz = the classic "filter opens into the drop".
 **Don't:** boost more than +6 dB with a narrow Q on a vocal. Make it dynamic instead (see the "(Dynamic)" presets).
 
@@ -222,6 +234,16 @@ Three bands on phase-coherent Linkwitz-Riley crossovers, compressing down **and*
 | Auto Gain | `moltibandi.autogain` | Off/On (On) | On: more compression ≠ quieter. Projects saved before v0.5.0 load with it Off, so they sound the same |
 
 Advanced: **Low/Mid** crossover (40–1000 Hz, 200), **Mid/High** (1–12 kHz, 3 kHz), and per band **Threshold** (−60 to 0 dB, −24), **Gain** (−12 to +12 dB, 0), **Solo** (hear only that band; several can be on at once) and **Bypass** (that band passes through untouched). To set a band: Solo it, find the Threshold where its bar moves 3 to 6 dB, then turn Solo off. Amount maps to ratio 1:1–8:1. **Sidechain** (Internal/External): External lets a key signal (e.g. the kick) drive all three bands.
+New in v0.6.0, all off until you use them:
+
+| Control | ID | Range (default) | What you hear |
+|---|---|---|---|
+| Density | `moltibandi.density` | 0–100 % (0) | Loud parts come down and quiet detail comes up in all three bands at once, around each band's own average level. There is no threshold to set, it works the same on quiet and loud tracks, and the tone stays. 20–40: fuller → 100: a wall |
+| Low / Mid / High Attack | `moltibandi.lowattack` … | 0.10x–10.00x (1.00x) | How fast that band clamps down compared with Speed. 2x is twice as slow, so more of the hit gets through |
+| Low / Mid / High Release | `moltibandi.lowrelease` … | 0.10x–10.00x (1.00x) | How fast that band lets go compared with Speed. Slower lows stop the bass from pumping |
+
+**Try this:** set the three Amounts to 0 and turn up only Density. It is the quickest way to make a thin loop feel finished.
+Auto Gain now keeps the level at any setting. Before v0.6.0 the heaviest settings came out up to 21 dB too quiet.
 **Don't:** raise Upward on a noisy recording. It lifts the noise too.
 
 ---
@@ -276,6 +298,14 @@ A single-band compressor with five characters and an external sidechain. **Best 
 | Character | `presoori.character` | Clean / Opto / FET / VCA / Vari-Mu (Clean) | Clean: transparent · Opto: smooth vocal levelling · FET: bite with built-in saturation · VCA: punchy bus · Vari-Mu: soft, warm glue |
 
 Advanced: **Knee** (0–24 dB, 6), **Auto Gain** (On), **Auto Release** (Off), **Peak/RMS** (0–100 %, 0), **Stereo Link** (0–100 %, 100), **Lookahead** (0–10 ms, 0; adds latency), **Sidechain** (Internal/External), **SC High-Pass** (20–1000 Hz, 20), **Saturation** (0–100 %, 0).
+New in v0.6.0, all off until you use them:
+
+| Control | ID | Range (default) | What you hear |
+|---|---|---|---|
+| Punch | `presoori.punch` | −100 to +100 % (0) | Shapes the start of each hit, apart from the compression. −50: a drum steps back, a pick gets softer → +50: more snap. It follows the hit, not the level, so quiet and loud hits change alike |
+| Sidechain Listen | `presoori.sclisten` | Off/On (Off) | Plays what the compressor reacts to. Turn SC High-Pass until only the part you want triggers it, then switch it off |
+
+**The history graph** above the controls shows the last five seconds: the level the compressor hears rises from the bottom, and the gain reduction hangs from the top in red (the full height is 24 dB). Drag the gold line to set the Threshold right where the loud parts start.
 **Don't:** use a "Sidechain: … (needs key input)" preset without routing a sidechain into ÄfÄX. Without a key it does nothing and the scoreboard says **NO KEY**. (Before v0.6.0 it compressed on its own input instead.)
 
 ---
@@ -382,6 +412,14 @@ Anti-aliased distortion (ADAA plus 2× or 4× oversampling): six shapers plus se
 | Cabinet | `dissari.cabinet` | Off / 1x12 Open Back / 2x12 Vintage / 4x12 British / 4x10 Bass / Radio Speaker (Off) | Speaker voicing after the tone. Radio Speaker = small and boxy, lo-fi |
 
 Advanced: **Bias** (0–100 %, 0; asymmetry, even harmonics), **Dynamic Drive** (0–100 %, 0; harder hits drive harder), **Pre High-Pass** (20–1000 Hz, 20), **Post Low-Pass** (1–20 kHz, 20 kHz), **Quality** (Good 2× / Best 4×).
+New in v0.6.0, all off until you use them:
+
+| Control | ID | Range (default) | What you hear |
+|---|---|---|---|
+| Clean Low | `dissari.cleanlow` | Off, 20–500 Hz (Off) | Everything below this frequency skips the distortion and comes back untouched. 100–150 Hz: a bass keeps its weight while the top growls → 300 Hz+: only the edge is dirty |
+| Own Cabinet | `dissari.owncab` | Off/On (Off) | Uses the cabinet file you loaded instead of the built-in cabinets |
+
+**Your own cabinet:** press **Load cabinet** at the bottom, or drop a file on the strip. It takes speaker recordings (impulse responses) as WAV, AIFF or FLAC; the first half second is used and the level is evened out for you. The file's path is saved with the project and with your own presets, so keep the file where it is. If it is missing, the strip says so and the built-in Cabinet plays instead.
 **Don't:** put Fuzz or Rectify at full Drive on a lead vocal at 100 % Mix. Intelligibility goes first. Use Mix 30–45 %.
 
 ---
@@ -643,7 +681,7 @@ Both work: mono in = mono out, stereo in = stereo out. On mono, Width, Stereo Ph
 Only the selected effect runs, and unused effects free their memory. At 48 kHz with 64-sample buffers, every effect's default settings measured under 2 % of one core on our test machine. The heavier ones are Kaivo (8-line reverb network), Piu-Pau, Maisteri (a full mastering chain, more with Linear EQ Phase), Räyhääjä at **Best (4×)** quality, Suodatin in Serial/Parallel routings with non-linear types (runs at 2× internally), and Monistaja with 8 voices. To reduce: Räyhääjä Quality → Good (2×), Nakkimuki and Löyly Quality → Eco, fewer Monistaja Voices, Suodatin Routing → Single, and put reverb on one send instead of on every track.
 
 **My sidechain preset does nothing special.**
-"Sidechain:" presets need a key signal routed into ÄfÄX's sidechain input. The ones marked *(needs key input)* on Kaikuu, Kaivo and Shhh! do nothing until a key arrives. Effects with a key input: PaineKompura, Suodatin, MultiKompro, Shhh!, Kaikuu and Kaivo (Duck Source).
+"Sidechain:" presets need a key signal routed into ÄfÄX's sidechain input. The ones marked *(needs key input)* on Kaikuu, Kaivo and Shhh! do nothing until a key arrives. Effects with a key input: Iikuu (Make Room), PaineKompura, Suodatin, MultiKompro, Shhh!, Kaikuu and Kaivo (Duck Source).
 
 **Where are my presets?**
 `Documents/AfAX/Presets/<effect key>/*.afaxpreset`, e.g. `Documents/AfAX/Presets/diilei/` for Kaikuu. Your stars are in `Documents/AfAX/Presets/Favourites.txt`.

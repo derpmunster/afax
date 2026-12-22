@@ -27,8 +27,12 @@ public:
     void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails&) override;
 
 private:
+    static constexpr int fftOrder = 11, fftSize = 1 << fftOrder, numPoints = 160;
+
     void timerCallback() override;
     void updateSpectrum();
+    bool measure (bool before, std::array<float, numPoints>& db);
+    juce::Path spectrumLine (const std::array<float, numPoints>& db) const;
 
     float freqToX (float f) const;
     float xToFreq (float x) const;
@@ -49,12 +53,11 @@ private:
     static constexpr float inset = 12.0f; // keeps edge nodes fully visible
 
     // Live spectrum behind the curve (Pro-Q style), only while this component exists.
-    static constexpr int fftOrder = 11, fftSize = 1 << fftOrder, numPoints = 160;
     juce::dsp::FFT fft { fftOrder };
     juce::dsp::WindowingFunction<float> window { (size_t) fftSize, juce::dsp::WindowingFunction<float>::hann, true };
     std::vector<float> fftData = std::vector<float> ((size_t) fftSize * 2, 0.0f);
-    std::array<float, numPoints> spectrumDb {};
-    bool haveSpectrum = false;
+    std::array<float, numPoints> spectrumDb {}, beforeDb {};
+    bool haveSpectrum = false, haveBefore = false;
 };
 
 } // namespace afax

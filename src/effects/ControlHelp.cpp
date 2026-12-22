@@ -40,6 +40,11 @@ namespace
     const Table& table()
     {
         static const Table t {
+            { "iikuu.makeroom", "Dips this track only where the sidechain track needs the space, and only while it plays." },
+            { "iikuu.tame", "Finds harsh frequencies as they stick out, and turns down just those." },
+            { "iikuu.listen", "Plays one band on its own, so you can hear what it is working on." },
+            { "iikuu.autogain", "Keeps the loudness the same while you boost and cut." },
+
             // Shared controls
             { "effect", "Pick the effect for this instance. Only the selected effect uses CPU and memory." },
             { "in_gain", "Level into the effect (the dry signal is not affected)." },
@@ -78,6 +83,13 @@ namespace
             { "moltibandi.lowbypass", "Passes the low band through untouched." },
             { "moltibandi.midbypass", "Passes the mid band through untouched." },
             { "moltibandi.highbypass", "Passes the high band through untouched." },
+            { "moltibandi.density", "Makes everything fuller: loud parts come down, quiet detail comes up, the tone stays." },
+            { "moltibandi.lowattack", "How fast the low band clamps down, compared with Speed. 2x is twice as slow." },
+            { "moltibandi.lowrelease", "How fast the low band lets go, compared with Speed. 2x is twice as slow." },
+            { "moltibandi.midattack", "How fast the mid band clamps down, compared with Speed. 2x is twice as slow." },
+            { "moltibandi.midrelease", "How fast the mid band lets go, compared with Speed. 2x is twice as slow." },
+            { "moltibandi.highattack", "How fast the high band clamps down, compared with Speed. 2x is twice as slow." },
+            { "moltibandi.highrelease", "How fast the high band lets go, compared with Speed. 2x is twice as slow." },
 
             // Maisteri
             { "masteri.loudness", "Pushes the mix into the limiter. More is louder and flatter." },
@@ -142,6 +154,8 @@ namespace
             { "presoori.scsource", "External: the sidechain input does the triggering, for ducking under a kick or a vocal." },
             { "presoori.schp", "Keeps lows below this frequency from triggering the compressor." },
             { "presoori.saturation", "Adds harmonics after compression for more bite." },
+            { "presoori.punch", "Right: every hit snaps harder. Left: hits get softer. It works apart from the compression." },
+            { "presoori.sclisten", "Plays what the compressor reacts to, so you can set SC High-Pass by ear. Turn it off when done." },
 
             // Kaikuu
             { "diilei.sync", "Locks the echo time to the song's tempo." },
@@ -233,6 +247,8 @@ namespace
             { "dissari.postlp", "Removes fizz after the distortion." },
             { "dissari.quality", "Best runs at four times the rate for cleaner highs, and uses more CPU." },
             { "dissari.cabinet", "Plays the result through a speaker cabinet. Use it to tame pedals and amps." },
+            { "dissari.cleanlow", "Keeps everything below this frequency clean, so the bass stays solid under heavy Drive." },
+            { "dissari.owncab", "Uses the cabinet recording you loaded, instead of the built-in cabinets." },
 
             // Murskaaja
             { "bittikrassari.bits", "Bit depth. Lower adds more grit and noise." },
