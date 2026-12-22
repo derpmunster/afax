@@ -333,7 +333,7 @@ const std::vector<FactoryPreset>& getStartHerePresets()
         { E::diiassari, "Start Here: Vocal, Smooth Like Tape",
           { { "mode", 0.0f }, { "freq", 6000.0f }, { "threshold", -26.0f }, { "range", 8.0f }, { "release", 90.0f }, { "attack", 1.5f } }, P::character },
         { E::diiassari, "Start Here: Guitar, Soft Pick",
-          { { "mode", 0.0f }, { "freq", 3500.0f }, { "threshold", -26.0f }, { "range", 8.0f }, { "tracking", 0.0f }, { "release", 80.0f } }, P::character },
+          { { "mode", 0.0f }, { "freq", 3500.0f }, { "threshold", -24.0f }, { "range", 7.0f }, { "tracking", 0.0f }, { "release", 80.0f } }, P::character },
         { E::diiassari, "Start Here: Drums, Mellow Tops",
           { { "mode", 0.0f }, { "freq", 7000.0f }, { "threshold", -28.0f }, { "range", 7.0f }, { "tracking", 0.0f }, { "detection", 1.0f },
             { "release", 90.0f } }, P::character },
@@ -344,7 +344,7 @@ const std::vector<FactoryPreset>& getStartHerePresets()
         { E::diiassari, "Start Here: Vocal, Deep Voice",
           { { "mode", 0.0f }, { "freq", 5200.0f }, { "threshold", -22.0f }, { "range", 8.0f } }, P::fit },
         { E::diiassari, "Start Here: Vocal, Whole Voice Ducks",
-          { { "mode", 1.0f }, { "freq", 6500.0f }, { "threshold", -18.0f }, { "range", 6.0f } }, P::fit },
+          { { "mode", 1.0f }, { "freq", 6500.0f }, { "threshold", -14.0f }, { "range", 5.0f } }, P::fit },
         { E::diiassari, "Start Here: Mix, Cymbals and S Together",
           { { "mode", 0.0f }, { "freq", 8500.0f }, { "threshold", -26.0f }, { "range", 5.0f }, { "tracking", 0.0f } }, P::fit },
 

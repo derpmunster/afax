@@ -96,7 +96,7 @@ juce::StringArray sourcesFor (EffectId id, const juce::String& name)
     const bool wholeMix = id == EffectId::iikuu || id == EffectId::moltibandi || id == EffectId::masteri || id == EffectId::presoori
                           || id == EffectId::limitteri || id == EffectId::loyly || category == "Mix Bus" || category == "Master";
     if (id == EffectId::diiassari)
-        return { "vocal" };
+        return { category == "Mix Bus" ? "fullmix" : "vocal" };
     if (category == "Start Here" || category == "Basic" || category == "Classic")
         return id == EffectId::masteri || id == EffectId::limitteri ? juce::StringArray { "fullmix" }
                                                                     : juce::StringArray { "drums", "vocal", "guitar", "keys" };
@@ -268,7 +268,7 @@ void writeAudio (const juce::File& folder, std::map<juce::String, Buffer>& loops
             continue;
         for (const auto& entry : lister.getPresets().getEntries (id))
         {
-            if (entry.kind != PresetManager::Entry::Kind::factory || entry.factoryIndex >= (int) (getStartHerePresets().size() + getMovementPresets().size()))
+            if (entry.kind != PresetManager::Entry::Kind::factory || entry.factoryIndex >= (int) (getStartHerePresets().size() + getFinishPresets().size()))
                 continue;
             const bool tail = id == EffectId::riiverbi || id == EffectId::diilei;
             const auto source = sourcesFor (id, entry.name)[0];

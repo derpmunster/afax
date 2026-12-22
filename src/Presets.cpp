@@ -340,7 +340,7 @@ static const std::vector<FactoryPreset>& getEarlierPresets()
         { E::moltibandi, "Acoustic: Gentle Folk Bus", { { "lowamount", 20.0f }, { "midamount", 20.0f }, { "highamount", 15.0f }, { "speed", 30.0f }, { "upward", 20.0f } } },
 
         // Maisteri (Mastering Suite). Targets: 0 Off, 1 Streaming -14, 2 Apple -16, 3 Podcast -16, 4 CD -9, 5 Club -8.
-        { E::masteri, "Master: Streaming, Balanced", { { "loudness", 4.0f }, { "intensity", 55.0f }, { "glue", 30.0f }, { "target", 1.0f } } },
+        { E::masteri, "Master: Streaming, Balanced", { { "loudness", 4.0f }, { "intensity", 55.0f }, { "glue", 40.0f }, { "target", 1.0f } } },
         { E::masteri, "Master: Club, Loud and Wide", { { "loudness", 9.0f }, { "intensity", 75.0f }, { "glue", 45.0f }, { "width", 110.0f },
                                                { "target", 5.0f }, { "ceiling", -0.8f } } },
         { E::masteri, "Acoustic: Gentle", { { "loudness", 2.0f }, { "intensity", 35.0f }, { "glue", 15.0f }, { "tone", 10.0f },
@@ -499,10 +499,10 @@ static const std::vector<FactoryPreset>& getEarlierPresets()
         { E::masteri, "Hip-Hop: Grime", { { "loudness", 8.5f }, { "intensity", 70.0f }, { "tone", 10.0f }, { "glue", 30.0f }, { "bass", 2.0f }, { "monobass", 160.0f }, { "target", 1.0f } } },
         { E::masteri, "Pop: K-Pop", { { "loudness", 8.0f }, { "intensity", 70.0f }, { "tone", 25.0f }, { "glue", 40.0f }, { "width", 125.0f }, { "air", 2.5f }, { "target", 1.0f } } },
         { E::masteri, "Pop: Suomipop", { { "loudness", 6.0f }, { "intensity", 60.0f }, { "tone", 10.0f }, { "glue", 35.0f }, { "warmth", 25.0f }, { "air", 1.0f }, { "target", 1.0f } } },
-        { E::masteri, "Rock: Indie and Alternative", { { "loudness", 5.5f }, { "intensity", 55.0f }, { "tone", 5.0f }, { "glue", 40.0f }, { "warmth", 30.0f }, { "width", 105.0f }, { "target", 1.0f } } },
+        { E::masteri, "Rock: Indie and Alternative", { { "loudness", 5.5f }, { "intensity", 55.0f }, { "tone", 10.0f }, { "glue", 45.0f }, { "warmth", 45.0f }, { "width", 110.0f }, { "target", 1.0f } } },
         { E::masteri, "Metal: Metalcore", { { "loudness", 9.0f }, { "intensity", 80.0f }, { "tone", 15.0f }, { "glue", 45.0f }, { "bass", 1.0f }, { "monobass", 180.0f }, { "release", 45.0f }, { "target", 4.0f } } },
         { E::masteri, "Metal: Black Metal", { { "loudness", 6.5f }, { "intensity", 65.0f }, { "tone", 20.0f }, { "glue", 20.0f }, { "width", 130.0f }, { "warmth", 5.0f }, { "target", 1.0f } } },
-        { E::masteri, "Latin: Latin and Salsa", { { "loudness", 6.0f }, { "intensity", 55.0f }, { "tone", 10.0f }, { "glue", 30.0f }, { "width", 115.0f }, { "air", 1.5f }, { "target", 1.0f } } },
+        { E::masteri, "Latin: Latin and Salsa", { { "loudness", 5.7f }, { "intensity", 45.0f }, { "tone", 15.0f }, { "glue", 20.0f }, { "warmth", 10.0f }, { "bass", 1.0f }, { "width", 120.0f }, { "air", 2.0f }, { "target", 1.0f } } },
         { E::masteri, "Soul: Soul and Gospel", { { "loudness", 5.0f }, { "intensity", 50.0f }, { "tone", -5.0f }, { "glue", 35.0f }, { "warmth", 40.0f }, { "bass", 1.0f }, { "target", 2.0f } } },
         // v0.4 (Eetu, 2026-12-21): genre presets using the new modules, and a Start Here per target.
         { E::masteri, "Hip-Hop: Heavy Low End", { { "genre", 1.0f }, { "target", 1.0f }, { "loudness", 8.0f }, { "intensity", 70.0f }, { "glue", 35.0f }, { "gluehp", 100.0f }, { "monobass", 150.0f }, { "bass", 1.5f }, { "b2freq", 300.0f }, { "b2gain", -1.5f }, { "b2q", 1.0f }, { "widthlow", 80.0f }, { "limstyle", 1.0f } } },
@@ -2007,7 +2007,7 @@ static const std::vector<FactoryPreset>& getEarlierPresets()
         { E::dissari, "Send: Parallel Tape Crunch", { { "drive", 20.0f }, { "character", 1.0f } } },
         // v0.5.0: diiassari
         { E::diiassari, "Basic: Light Split-Band", { { "freq", 6500.0f }, { "threshold", -12.0f }, { "range", 5.0f } } },
-        { E::diiassari, "Basic: Firm Split-Band", { { "freq", 6500.0f }, { "threshold", -20.0f }, { "range", 12.0f } } },
+        { E::diiassari, "Basic: Firm Split-Band", { { "freq", 6500.0f }, { "threshold", -25.0f }, { "range", 12.0f } } },
         { E::diiassari, "Vocal: Female, Bright Mic", { { "freq", 8000.0f }, { "threshold", -20.0f }, { "range", 9.0f } } },
         { E::diiassari, "Vocal: Male, Dark Mic", { { "freq", 5000.0f }, { "threshold", -18.0f }, { "range", 8.0f } } },
         { E::diiassari, "Vocal: Sibilant Rapper", { { "freq", 6500.0f }, { "threshold", -24.0f }, { "range", 12.0f }, { "attack", 0.2f }, { "release", 35.0f } } },
@@ -2046,7 +2046,7 @@ const std::vector<FactoryPreset>& getFactoryPresets()
     static const auto all = []
     {
         auto list = getStartHerePresets();
-        for (const auto* more : { &getMovementPresets(), &getEarlierPresets() })
+        for (const auto* more : { &getFinishPresets(), &getMovementPresets(), &getEarlierPresets() })
             list.insert (list.end(), more->begin(), more->end());
         return list;
     }();
