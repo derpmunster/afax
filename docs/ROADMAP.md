@@ -41,7 +41,7 @@ Off, all three leave every preset and default as in PR 12.
 | --- | --- | --- |
 | Kaivo | Bloom, Shimmer, Echo In, Gate, Reverse, Long | done |
 | Kaikuu | Smear, Reverse, resonant filter, octave/fifth, Patterns, feedback below 0 dBFS | done |
-| Iikuu | Make Room, Tame, Listen, Auto Gain, 8 bands, before/after analyser | planned |
+| Iikuu | Make Room, Tame, Listen, Auto Gain, 8 bands, before/after analyser | done |
 | MultiKompro | Attack and Release per band, Density, level at heavy settings | planned |
 | PaineKompura | Punch, Sidechain Listen, gain-reduction history | planned |
 | Räyhääjä | Clean Low, own cabinet file, presets below 0 dBFS | planned |

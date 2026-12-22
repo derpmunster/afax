@@ -113,6 +113,8 @@ public:
     virtual bool hasAnalyser() const { return false; }
     virtual void setAnalyserActive (bool) {}
     virtual int readAnalyser (float* /*dest*/, int /*num*/, double& /*sampleRate*/) { return 0; }
+    /** The same moment before the effect, for a before/after display (0: not offered). */
+    virtual int readAnalyserBefore (float* /*dest*/, int /*num*/, double& /*sampleRate*/) { return 0; }
 
     virtual bool usesSidechain() const { return false; }
     virtual int getLatencySamples() const { return 0; }

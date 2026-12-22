@@ -82,3 +82,6 @@ They are 96 jittered taps with a fixed envelope instead of a threshold and a tim
 
 ## D27: Nothing inside Kaikuu's loop adds gain (2026-12-22)
 Smear, the resonant filter and the pitch voice are all at or below unity in the loop. The filter's peak is made up only in what you hear. Feedback therefore keeps its meaning whatever else is on. Above 95 % Feedback the echoes are held under full scale, which can make a runaway echo quieter than in v0.5.0 when it would have clipped.
+
+## D28: Make Room compares two tracks instead of ducking one (2026-12-22)
+Iikuu's Make Room dips an area only when the key is playing there and this track is loud enough there to cover it. A track that already sits below the key is left alone, so the control can stay on without thinning the mix. Tame works on what sticks out from its neighbours, not on absolute level, so it needs no threshold.

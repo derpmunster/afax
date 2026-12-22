@@ -40,6 +40,11 @@ namespace
     const Table& table()
     {
         static const Table t {
+            { "iikuu.makeroom", "Dips this track only where the sidechain track needs the space, and only while it plays." },
+            { "iikuu.tame", "Finds harsh frequencies as they stick out, and turns down just those." },
+            { "iikuu.listen", "Plays one band on its own, so you can hear what it is working on." },
+            { "iikuu.autogain", "Keeps the loudness the same while you boost and cut." },
+
             // Shared controls
             { "effect", "Pick the effect for this instance. Only the selected effect uses CPU and memory." },
             { "in_gain", "Level into the effect (the dry signal is not affected)." },

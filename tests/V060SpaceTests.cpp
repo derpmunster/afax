@@ -61,22 +61,6 @@ namespace
         r.set ("riiverbi.predelay", 0.0f);
     }
 
-    /** Time by which half of the energy has arrived, in seconds. */
-    double centreTime (const juce::AudioBuffer<float>& b)
-    {
-        double total = 0.0;
-        for (int i = 0; i < b.getNumSamples(); ++i)
-            total += (double) b.getSample (0, i) * b.getSample (0, i);
-        double sum = 0.0;
-        for (int i = 0; i < b.getNumSamples(); ++i)
-        {
-            sum += (double) b.getSample (0, i) * b.getSample (0, i);
-            if (sum > 0.5 * total)
-                return i / sr;
-        }
-        return 0.0;
-    }
-
     double loudestSlice (const juce::AudioBuffer<float>& b, double slice)
     {
         double best = -300.0, at = 0.0;
