@@ -2,6 +2,7 @@
 
 #include "ControlHelp.h"
 #include "Effect.h"
+#include "GrownChoice.h"
 #include <algorithm>
 #include <atomic>
 
@@ -142,10 +143,13 @@ protected:
     }
 
     void addChoice (juce::AudioProcessorParameterGroup& g, const juce::String& name, const juce::String& label,
-                    const juce::StringArray& choices, int def, bool simple)
+                    const juce::StringArray& choices, int def, bool simple, int releasedChoices = 0)
     {
-        g.addChild (std::make_unique<juce::AudioParameterChoice> (juce::ParameterID { pid (name), versionHint },
-                                                                  hostName (label), choices, def));
+        const juce::ParameterID paramId { pid (name), versionHint };
+        if (releasedChoices > 0) // the list has grown since: keep old automation where it was
+            g.addChild (std::make_unique<GrownChoice> (paramId, hostName (label), choices, def, releasedChoices));
+        else
+            g.addChild (std::make_unique<juce::AudioParameterChoice> (paramId, hostName (label), choices, def));
         registerSpec (name, label, simple);
     }
 

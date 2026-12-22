@@ -62,7 +62,7 @@ public:
 
     void addParameters (juce::AudioProcessorParameterGroup& g) override
     {
-        addChoice (g, "type", "Type", typeNames(), ladder24, true);
+        addChoice (g, "type", "Type", typeNames(), ladder24, true, ringMod);
         addFloat (g, "cutoff", "Cutoff", 20.0f, 20000.0f, 1200.0f, Unit::Hz, true, 1000.0f);
         addFloat (g, "resonance", "Resonance", 0.0f, 100.0f, 25.0f, Unit::percent, true);
         addFloat (g, "drive", "Drive", 0.0f, 100.0f, 10.0f, Unit::percent, true);
@@ -76,7 +76,7 @@ public:
         addFloat (g, "spread", "Stereo Spread", -24.0f, 24.0f, 0.0f, Unit::semitones, false);
 
         setGroup ("Filter B");
-        addChoice (g, "typeb", "B Type", typeNames(), stateBp, false);
+        addChoice (g, "typeb", "B Type", typeNames(), stateBp, false, ringMod);
         addFloat (g, "offsetb", "B Offset", -48.0f, 48.0f, 12.0f, Unit::semitones, false);
         addFloat (g, "resonanceb", "B Resonance", 0.0f, 100.0f, 25.0f, Unit::percent, false);
 

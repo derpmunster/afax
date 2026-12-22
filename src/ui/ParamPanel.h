@@ -1,5 +1,6 @@
 #pragma once
 
+#include "ChoiceAttachment.h"
 #include "Theme.h"
 #include "effects/Effect.h"
 #include <juce_audio_processors/juce_audio_processors.h>
@@ -72,7 +73,7 @@ private:
         float menuWidth = 0.0f; // what a menu needs for its longest entry
         int number = -1;        // in the effect
         std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> sAtt;
-        std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> cAtt;
+        std::unique_ptr<ChoiceAttachment> cAtt;
         std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> bAtt;
         juce::Component* main() const
         {

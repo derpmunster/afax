@@ -9,6 +9,8 @@ static const Exception exceptions[] {
     { "limitteri", "Basic: Peak Catcher", "change", "only catches peaks, so a mix below the ceiling passes untouched" },
     { "chorus", "Poly 60, Mode I+II", "level", "the two-way chorus thins a dry voice" },
     { "moltibandi", "FX: Over the Top", "peak", "lifts everything and lets the hits through, so follow it with Kuri-Kalle" },
+    { "moltibandi", "Start Here: Drums, Exploded", "amount", "is already mixed with the dry sound" },
+    { "moltibandi", "Drums: Parallel Crush", "amount", "is already mixed with the dry sound" },
     { "diiassari", "Tamer", "level", "a de-esser only takes away" },
     { "diiassari", "Hats, Pushed Way Back", "level", "a de-esser only takes away" },
     { "diiassari", "Overheads Sizzle", "level", "a de-esser only takes away" },

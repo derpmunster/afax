@@ -260,7 +260,7 @@ private:
                     dry = dryLine.read (ch, dryDelay);
                 }
                 line.push (ch, x[i] + std::tanh (amount * grow * fb[(size_t) ch]));
-                fb[(size_t) ch] = wet;
+                fb[(size_t) ch] = shot ? wet : wet / 1.2f; // the three combs add up to 1.2 where they agree
                 x[i] = dry + loud * 0.5f * (polarity * wet - dry);
             }
             line.advance();
@@ -519,9 +519,10 @@ private:
     /** Close to tanh to the last digits that matter, at a fraction of the price. */
     static float softClip (float x) noexcept
     {
-        x = std::min (4.9f, std::max (-4.9f, x));
+        x = std::min (6.0f, std::max (-6.0f, x));
         const float x2 = x * x;
-        return x * (135135.0f + x2 * (17325.0f + x2 * (378.0f + x2))) / (135135.0f + x2 * (62370.0f + x2 * (3150.0f + 28.0f * x2)));
+        return x * (34459425.0f + x2 * (4729725.0f + x2 * (135135.0f + x2 * (990.0f + x2))))
+             / (34459425.0f + x2 * (16216200.0f + x2 * (945945.0f + x2 * (13860.0f + 45.0f * x2))));
     }
 
     Lanes runPlain (const Lanes& in, const Lanes& g, float fbAmt, const Settings& s) noexcept

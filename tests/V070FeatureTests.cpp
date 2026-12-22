@@ -604,3 +604,76 @@ TEST_CASE ("Filter: changing the type keeps the level", "[v070][filter]")
         CHECK (rmsDb (part (out, 0.0, 0.3), 0) < rmsDb (after, 0) + 6.0);
     }
 }
+
+TEST_CASE ("Lists that got longer leave old automation, versions and projects where they were", "[v070][state]")
+{
+    Rig r (EffectId::chorus);
+    auto& state = r.p.getState();
+    for (const auto& [id, before] : { std::pair { "chorus.style", 9 }, std::pair { "suodatin.type", 18 }, std::pair { "suodatin.typeb", 18 } })
+    {
+        INFO (id);
+        juce::RangedAudioParameter* p = state.getParameter (id);
+        REQUIRE (p != nullptr);
+        const auto& choice = dynamic_cast<const juce::AudioParameterChoice&> (*p);
+        CHECK (choice.choices.size() > before);
+        CHECK (choice.getIndex() == juce::roundToInt (p->convertFrom0to1 (p->getDefaultValue())));
+        for (int i = 0; i < choice.choices.size(); ++i)
+        {
+            if (i < before)
+            {
+                p->setValueNotifyingHost ((float) i / (float) (before - 1)); // as v0.6.0 wrote it
+                CHECK (choice.getIndex() == i);
+            }
+            p->setValueNotifyingHost (p->convertTo0to1 ((float) i));
+            CHECK (choice.getIndex() == i);
+            CHECK (juce::roundToInt (state.getRawParameterValue (id)->load()) == i);
+            CHECK (p->getCurrentValueAsText() == choice.choices[i]);
+            CHECK (p->getValueForText (choice.choices[i]) == Approx (p->getValue()));
+        }
+        CHECK (p->convertFrom0to1 (0.0f) == 0.0f);
+        CHECK (juce::roundToInt (p->convertFrom0to1 (1.0f)) == before - 1);
+    }
+
+    juce::MemoryBlock saved;
+    r.set ("chorus.style", 9.0f);
+    r.p.getStateInformation (saved);
+    r.set ("chorus.style", 2.0f);
+    r.p.setStateInformation (saved.getData(), (int) saved.getSize());
+    CHECK (r.get ("chorus.style") == 9.0f);
+}
+
+TEST_CASE ("Projects and presets from before v0.7.0 keep the old Loyly", "[v070][state]")
+{
+    AfaxProcessor p;
+    auto tree = p.getState().copyState();
+    for (const char* id : { "loyly.chardepth", "loyly.worn", "amount", "motion" })
+        tree.removeChild (tree.getChildWithProperty ("id", id), nullptr);
+    juce::MemoryBlock old;
+    juce::AudioProcessor::copyXmlToBinary (*tree.createXml(), old);
+    AfaxProcessor q;
+    q.setStateInformation (old.getData(), (int) old.getSize());
+    CHECK (q.getState().getRawParameterValue ("loyly.chardepth")->load() == 0.0f);
+    CHECK (q.getState().getRawParameterValue ("loyly.worn")->load() == 0.0f);
+    CHECK (q.getState().getRawParameterValue (ParamIDs::amount)->load() == 100.0f);
+
+    // A user's own preset, too.
+    Rig r (EffectId::loyly);
+    auto& presets = r.p.getPresets();
+    const auto folder = juce::File::createTempFile ("afaxpresets");
+    presets.setUserRoot (folder);
+    REQUIRE (presets.saveUser (EffectId::loyly, "Mine"));
+    auto entry = presets.getEntries (EffectId::loyly).back();
+    REQUIRE (entry.kind == PresetManager::Entry::Kind::user);
+    presets.load (entry);
+    CHECK (r.get ("loyly.chardepth") == 100.0f);
+    auto text = entry.file.loadFileAsString();
+    juce::StringArray lines;
+    lines.addLines (text);
+    for (int i = lines.size(); --i >= 0;)
+        if (lines[i].contains ("loyly.chardepth"))
+            lines.remove (i);
+    entry.file.replaceWithText (lines.joinIntoString ("\n"));
+    presets.load (entry);
+    CHECK (r.get ("loyly.chardepth") == 0.0f);
+    folder.deleteRecursively();
+}

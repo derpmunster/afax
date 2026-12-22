@@ -46,7 +46,7 @@ public:
         addFloat (g, "width", "Width", 0.0f, 150.0f, 100.0f, Unit::percent, true);
         addFloat (g, "level", "Chorus Level", 0.0f, 100.0f, 60.0f, Unit::percent, true);
         addChoice (g, "style", "Style", { "Modern", "Ensemble", "Dimension", "Tape",
-                                           "Poly 60 I", "Poly 60 II", "Poly 60 I+II", "Poly 8", "Blue Pedal", "Double" }, 0, true);
+                                           "Poly 60 I", "Poly 60 II", "Poly 60 I+II", "Poly 8", "Blue Pedal", "Double" }, 0, true, 9);
         addFloat (g, "delay", "Delay", 2.0f, 30.0f, 10.0f, Unit::ms, false, 10.0f);
         addFloat (g, "feedback", "Feedback", -80.0f, 80.0f, 0.0f, Unit::percent, false);
         addFloat (g, "tone", "Tone", 1000.0f, 20000.0f, 12000.0f, Unit::Hz, false, 5000.0f);

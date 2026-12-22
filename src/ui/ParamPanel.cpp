@@ -44,12 +44,12 @@ ParamPanel::ParamPanel (juce::AudioProcessorValueTreeState& state, const std::ve
         if (advanced && spec.group.isNotEmpty() && label.length() > 3 && label[0] == 'B' && juce::CharacterFunctions::isDigit (label[1]) && label[2] == ' ')
             label = label.substring (3);
 
-        if (dynamic_cast<juce::AudioParameterChoice*> (param) != nullptr)
+        if (auto* choice = dynamic_cast<juce::AudioParameterChoice*> (param))
         {
             c->combo = std::make_unique<juce::ComboBox>();
-            c->combo->addItemList (param->getAllValueStrings(), 1);
+            c->combo->addItemList (choice->choices, 1);
             c->combo->setTitle (spec.label);
-            c->cAtt = std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment> (state, spec.id, *c->combo);
+            c->cAtt = std::make_unique<ChoiceAttachment> (*choice, *c->combo, state.undoManager);
         }
         else if (dynamic_cast<juce::AudioParameterBool*> (param) != nullptr)
         {

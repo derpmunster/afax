@@ -53,6 +53,7 @@ values = {
     'PARAMS': str(len(d['params'])),
     'EFFECT_PARAMS': str(len(d['ui'])),
     'GLOBAL_PARAMS': str(len(d['params']) - len(d['ui'])),
+    'MIX_PRESETS': str(sum(1 for x in d['presets'] if any(n == 'mix' for n, _ in x['v']))),
     'PRESET_FAMILIES': ' · '.join(f"{n} {c}" for n, c in zip(short, counts)),
 }
 

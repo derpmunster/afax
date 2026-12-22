@@ -280,6 +280,16 @@ int main (int argc, char** argv)
                 setP (r.p, ParamIDs::effect, (float) id);
                 if (preset != nullptr)
                     r.p.getPresets().load (*preset);
+                for (int k = 3; k < argc; ++k) // settings such as loyly.chardepth=0, where the preset has no value of its own
+                {
+                    const juce::String setting (argv[k]), name = setting.upToFirstOccurrenceOf ("=", false, false);
+                    bool own = false;
+                    if (preset != nullptr)
+                        for (const auto& [n, v] : getFactoryPresets()[(size_t) preset->factoryIndex].values)
+                            own = own || name == key (id) + "." + n;
+                    if (! own)
+                        setP (r.p, name, setting.fromFirstOccurrenceOf ("=", false, false).getFloatValue());
+                }
                 r.p.prepareToPlay (48000, 256);
                 juce::AudioBuffer<float> o (2, len);
                 r.run (&mixLoop, len, &o, 24000);

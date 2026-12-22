@@ -42,10 +42,10 @@ namespace
                 { "b7gain", "b7dynrange", "b7freq", "b7type" }, { "b8gain", "b8dynrange", "b8freq", "b8type" } };
             for (const auto& b : bands)
             {
-                eq.push_back ({ b[0], 0.0f });
+                eq.push_back ({ b[0], 0.0f, 1.0f, 0.7f });
                 eq.push_back ({ b[1], 0.0f });
-                eq.push_back ({ b[2], 20.0f, 1.0f, 0.2f, 20000.0f, { b[3], choice ({ 3 }) } }); // a low cut opens downwards
-                eq.push_back ({ b[2], 20000.0f, 1.0f, 0.2f, 20.0f, { b[3], choice ({ 4 }) } }); // a high cut upwards
+                eq.push_back ({ b[2], 20.0f, 1.0f, 0.1f, 20000.0f, { b[3], choice ({ 3 }) } }); // a low cut opens downwards
+                eq.push_back ({ b[2], 20000.0f, 1.0f, 0.1f, 20.0f, { b[3], choice ({ 4 }) } }); // a high cut upwards
             }
             eq.push_back ({ "makeroom", 0.0f });
             eq.push_back ({ "tame", 0.0f });
@@ -54,19 +54,20 @@ namespace
                                                    { "lowgain", 0.0f, 1.0f, 0.5f }, { "midgain", 0.0f, 1.0f, 0.5f }, { "highgain", 0.0f, 1.0f, 0.5f } };
             t[(size_t) EffectId::masteri] = R { { "loudness", 0.0f, 0.8f, 0.4f }, { "glue", 0.0f }, { "warmth", 0.0f }, { "tone", 0.0f }, { "bass", 0.0f }, { "air", 0.0f },
                                                 { "width", 100.0f }, { "b1gain", 0.0f }, { "b2gain", 0.0f }, { "b3gain", 0.0f }, { "b4gain", 0.0f } };
-            t[(size_t) EffectId::presoori] = R { { "threshold", 0.0f, 1.0f, 0.8f }, { "punch", 0.0f }, { "saturation", 0.0f } };
+            t[(size_t) EffectId::presoori] = R { { "threshold", 0.0f, 0.0f, 0.3f }, { "punch", 0.0f, 0.0f, 1.0f }, { "saturation", 0.0f, 0.0f, 1.0f },
+                                                 { "mix", 0.0f, 1.0f, 0.0f } }; // less is blended, because a higher threshold would need another Gain
             t[(size_t) EffectId::diilei] = R { { "level", 0.0f, 1.0f, 0.6f }, { "feedback", 0.0f, 0.7f, 0.7f, 92.0f }, { "smear", 0.0f }, { "pitchamt", 0.0f, 0.5f, 0.5f } };
-            t[(size_t) EffectId::riiverbi] = R { { "level", 0.0f, 1.0f, 0.8f }, { "decay", 0.2f, 0.4f, 0.4f }, { "bloom", 0.0f }, { "shimmer", 0.0f } };
+            t[(size_t) EffectId::riiverbi] = R { { "level", 0.0f, 1.0f, 0.3f }, { "decay", 0.2f, 0.4f, 0.3f }, { "bloom", 0.0f }, { "shimmer", 0.0f } };
             t[(size_t) EffectId::flainsari] = R { { "depth", 0.0f, 0.8f, 1.0f }, { "feedback", 0.0f, 1.0f, 1.0f, 90.0f }, { "mix", 0.0f } };
             t[(size_t) EffectId::feisseri] = R { { "depth", 0.0f, 0.8f, 1.0f }, { "feedback", 0.0f, 1.0f, 1.0f, 90.0f }, { "mix", 0.0f }, { "follow", 0.0f }, { "sharp", 0.0f, 0.5f, 0.5f } };
-            t[(size_t) EffectId::dissari] = R { { "drive", 0.0f }, { "bias", 0.0f }, { "tone", 0.0f, 0.5f, 0.3f },
-                                                { "mix", 0.0f, 0.6f, 0.0f, 100.0f, { "cabinet", choice ({ 0 }) } } }; // a dry guitar beside its cabinet would only be harsh
+            t[(size_t) EffectId::dissari] = R { { "drive", 0.0f, 1.0f, 0.85f }, { "bias", 0.0f }, { "tone", 0.0f, 0.5f, 0.3f },
+                                                { "mix", 0.0f, 0.6f, 0.0f, 100.0f, { "cabinet", choice ({ 0 }) }, { "cleanlow", choice ({ 20 }) } } }; // no dry guitar beside a cabinet, or beside lows that a crossover turned (20 Hz is off)
             t[(size_t) EffectId::bittikrassari] = R { { "bits", 16.0f, 1.0f, 0.6f }, { "rate", 48000.0f, 1.0f, 0.5f }, { "noise", 0.0f }, { "wobble", 0.0f }, { "glitch", 0.0f }, { "jitter", 0.0f },
-                                                      { "mix", 0.0f, 1.0f, 0.0f, 100.0f, { "beat", choice ({ 1, 2, 3, 4 }) } } }; // a stutter can only be mixed in
+                                                      { "mix", 0.0f, 0.8f, 0.0f, 100.0f, { "beat", choice ({ 1, 2, 3, 4 }) } } }; // a stutter can only be mixed in
             t[(size_t) EffectId::nakkimuki] = R { { "fat", 0.0f }, { "grease", 0.0f }, { "lard", 0.0f } };
             t[(size_t) EffectId::limitteri] = R { { "gain", 0.0f, 1.0f, 0.6f } };
             t[(size_t) EffectId::diiassari] = R { { "threshold", 0.0f, 0.6f, 0.4f }, { "range", 0.0f } };
-            t[(size_t) EffectId::chorus] = R { { "depth", 0.0f, 0.7f }, { "level", 0.0f, 1.0f, 0.6f }, { "feedback", 0.0f, 1.0f, 1.0f, 70.0f }, { "timing", 0.0f, 0.5f, 0.5f } };
+            t[(size_t) EffectId::chorus] = R { { "depth", 0.0f, 0.7f }, { "level", 0.0f, 1.0f, 0.6f, 100.0f, { "killdry", choice ({ 0 }) } }, { "feedback", 0.0f, 1.0f, 1.0f, 70.0f }, { "timing", 0.0f, 0.5f, 0.5f } };
             t[(size_t) EffectId::loyly] = R { { "warmth", 0.0f }, { "worn", 0.0f }, { "grain", 0.0f }, { "wobble", 0.0f }, { "crackle", 0.0f } };
             const AmountRule::When single { "routing", choice ({ 0 }) }, lowPass { "type", choice ({ 0, 1, 4, 5, 6, 8 }) }, highPass { "type", choice ({ 3, 7, 11 }) };
             t[(size_t) EffectId::suodatin] = R { { "cutoff", 20000.0f, 1.0f, 0.3f, 20.0f, lowPass, single }, { "cutoff", 20.0f, 1.0f, 0.3f, 20000.0f, highPass, single },
@@ -258,8 +259,12 @@ bool Movement::isMoving() const noexcept
 bool Movement::applies (const Controls& fx, const Rule& r) const noexcept
 {
     for (const auto& w : r.when)
-        if (w.control >= 0 && (w.mask >> juce::roundToInt (fx.controls[(size_t) w.control].host->load (std::memory_order_relaxed)) & 1u) == 0)
-            return false;
+        if (w.control >= 0)
+        {
+            const int now = juce::roundToInt (fx.controls[(size_t) w.control].host->load (std::memory_order_relaxed));
+            if (now < 0 || now > 31 || (w.mask >> now & 1u) == 0)
+                return false;
+        }
     return true;
 }
 
