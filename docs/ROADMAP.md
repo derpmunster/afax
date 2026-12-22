@@ -27,11 +27,13 @@ B10: the v0.4.0 audit counted everything up to 48 kHz. What it found sits above 
 
 ### 2. Shared tools
 
-| Item | Status |
-| --- | --- |
-| Focus | next |
-| Set Level | next |
-| Preset browser | next |
+| Item | Status | What was checked | Heard |
+| --- | --- | --- | --- |
+| Focus | done | An effect that does nothing leaves the level within 0.6 dB at every frequency, also with latency. Range, Mid/Side, Hits/Sustain and Listen each pick only their part. | no |
+| Set Level | done | PaineKompura's gain reduction stays within 1 dB from -12 to -36 dBFS RMS. | n/a |
+| Preset browser | done | Every factory preset has a purpose and a source. Level Match runs while it is open and stays out of bounces. | n/a |
+
+Off, all three leave every preset and default as in PR 12.
 
 ### 3. Effects
 

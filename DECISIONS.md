@@ -67,3 +67,12 @@ Sliding the delay lengths would bend the pitch of the whole tail (against D18), 
 
 ## D22: Tooltips have one source (2026-12-22)
 `src/effects/ControlHelp.cpp` holds one sentence per parameter ID. The editor shows it and the manual prints it. A test fails when a control has none, so new controls can't ship unexplained.
+
+## D23: Focus splits the sound with crossovers that add back together (2026-12-22)
+Focus sends one part of the sound to the effect and lets the rest wait for the effect's latency. The crossovers are phase-matched, so the two parts sum to the original level with only a small phase shift; the dry signal for Mix, Delta and Level Match takes the same path, so nothing comb-filters. Maisteri and Kuri-Kalle don't have Focus or Set Level, because they own the whole mix's level. Presets never change Focus; Line changes store it.
+
+## D24: Set Level aims at -18 dBFS RMS and undoes itself after the effect (2026-12-22)
+It is a trim into the effect and the opposite trim out, so only the effect notices. It is a normal parameter (saved, undoable), and it moves only when the user clicks.
+
+## D25: Preset tags sit beside the frozen names (2026-12-22)
+The source is the category in the name. The purpose (Transform, Character, Fit, Fix) comes from rules in `src/PresetTags.cpp`, with exceptions listed by name. The browser uses Level Match without touching its parameter, so opening the list never writes automation, never adds undo steps, and never changes an offline bounce.

@@ -1,7 +1,9 @@
 #pragma once
 
 #include "PluginProcessor.h"
+#include "ui/FocusBar.h"
 #include "ui/KnobSlider.h"
+#include "ui/PresetBrowser.h"
 #include "ui/ParamPanel.h"
 #include "ui/ResponseCurve.h"
 #include "ui/MaisteriStrip.h"
@@ -26,6 +28,10 @@ public:
     /** Runs one UI refresh now (meters, scoreboard, analyser); for tools and tests. */
     void pollNow();
 
+    /** Opens or closes the preset list over the effect's controls. */
+    void showPresetBrowser (bool shouldShow);
+    PresetBrowser* getPresetBrowser() const { return browser.get(); }
+
     static constexpr int baseWidth = 900;
     static constexpr int baseHeight = 600;
 
@@ -44,7 +50,21 @@ private:
     void showSaveDialog();
     void refreshWorkflowButtons();
 
-    /** Line-change button: click recalls the line, right-click offers "copy here". */
+    void refreshTools();
+
+    /** Shows the loaded preset's name; clicking it opens the preset browser. */
+    struct PresetNameBox final : public juce::ComboBox
+    {
+        std::function<void()> onOpen;
+        void showPopup() override
+        {
+            hidePopup();
+            if (onOpen != nullptr)
+                onOpen();
+        }
+    };
+
+    /** A button with a right-click: a line change offers "copy here", Set Level goes back to zero. */
     struct LineButton final : public juce::TextButton
     {
         std::function<void()> onRightClick;
@@ -84,7 +104,9 @@ private:
 
     // Presets: < [name] > Save
     juce::TextButton prevPreset { "<" }, nextPreset { ">" }, savePreset { "Save" };
-    juce::ComboBox presetBox;
+    PresetNameBox presetBox;
+    PresetFilter presetFilter;
+    std::unique_ptr<PresetBrowser> browser;
     std::vector<PresetManager::Entry> presetEntries;
     juce::String shownPresetName;
 
@@ -96,6 +118,13 @@ private:
     juce::TextButton undoButton { "Undo" }, redoButton { "Redo" };
     juce::Rectangle<int> matchInfoArea;
     float shownMatchDb = 0.0f;
+    bool shownMatching = false;
+
+    // Focus and Set Level, for every effect but Maisteri and Kuri-Kalle.
+    ParamButton focusButton { "Focus" };
+    std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> focusAttachment;
+    std::unique_ptr<FocusBar> focusBar;
+    LineButton setLevelButton;
 
     Knob inKnob, mixKnob, outKnob;
 

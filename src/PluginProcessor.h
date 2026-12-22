@@ -3,8 +3,10 @@
 #include "EffectHost.h"
 #include "Lines.h"
 #include "Presets.h"
+#include "SetLevel.h"
 #include "UndoHistory.h"
 #include "dsp/DspCore.h"
+#include "dsp/Focus.h"
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <juce_dsp/juce_dsp.h>
 
@@ -21,6 +23,14 @@ namespace ParamIDs
     inline constexpr const char* bypass  = "bypass";
     inline constexpr const char* delta   = "delta";
     inline constexpr const char* gainMatch = "gain_match";
+    // v0.6.0, appended after the effects.
+    inline constexpr const char* trim        = "trim";
+    inline constexpr const char* focus       = "focus";
+    inline constexpr const char* focusLow    = "focus_low";
+    inline constexpr const char* focusHigh   = "focus_high";
+    inline constexpr const char* focusPart   = "focus_part";
+    inline constexpr const char* focusWhen   = "focus_when";
+    inline constexpr const char* focusListen = "focus_listen";
 } // namespace ParamIDs
 
 /** Version of the saved-state format; bump when a migration is needed. */
@@ -76,6 +86,17 @@ public:
     Lines& getLines() noexcept { return lines; }
     PresetManager& getPresets() noexcept { return presets; }
 
+    /** Set Level: listens to the track, then sets the Trim parameter. Message thread. */
+    SetLevel& getSetLevel() noexcept { return setLevel; }
+
+    /** Focus and Set Level make no sense for the two effects that own the whole mix's level. */
+    static bool canFocus (EffectId id) noexcept { return id != EffectId::masteri && id != EffectId::limitteri; }
+
+    /** While the preset browser is open, Level Match runs whatever its switch says, so louder
+        presets don't win. The parameter itself, and offline bounces, are left alone. */
+    void setAuditioning (bool a) noexcept { auditioning.store (a); }
+    bool isLevelMatching() const noexcept { return gainMatchParam->get() || (auditioning.load() && ! isNonRealtime()); }
+
     /** Editor view mode (Simple / Advanced), saved with the session. */
     bool getUiAdvanced() const noexcept { return uiAdvanced.load(); }
     void setUiAdvanced (bool a) noexcept { uiAdvanced.store (a); }
@@ -93,6 +114,7 @@ public:
 private:
     void timerCallback() override { serviceEffects(); }
     void processChunk (juce::AudioBuffer<float>& main, const juce::AudioBuffer<float>* sidechain, double bpm);
+    void splitFocus (juce::AudioBuffer<float>& main, int numSamples, int numChannels) noexcept;
     void updateLevelMatch (const juce::AudioBuffer<float>& fx, int numSamples, int numChannels);
 
     EffectHost host;
@@ -105,6 +127,13 @@ private:
     juce::AudioParameterBool* bypassParam = nullptr;
     juce::AudioParameterBool* deltaParam = nullptr;
     juce::AudioParameterBool* gainMatchParam = nullptr;
+    juce::AudioParameterFloat* trimParam = nullptr;
+    juce::AudioParameterBool* focusParam = nullptr;
+    juce::AudioParameterFloat* focusLowParam = nullptr;
+    juce::AudioParameterFloat* focusHighParam = nullptr;
+    juce::AudioParameterChoice* focusPartParam = nullptr;
+    juce::AudioParameterChoice* focusWhenParam = nullptr;
+    juce::AudioParameterBool* focusListenParam = nullptr;
 
     juce::SmoothedValue<float, juce::ValueSmoothingTypes::Multiplicative> inGain, outGain;
     juce::SmoothedValue<float> mix, wetAmount, deltaAmount;
@@ -112,6 +141,16 @@ private:
     juce::AudioBuffer<float> dryBuffer, fadeBuffer;
     dsp::DelayLine dryDelay; // keeps the dry path aligned with effects that have latency
     MeterLevels meters;
+
+    // Focus: the effect gets one part of the sound; the rest waits here for its latency.
+    dsp::FocusSplit focusSplit;
+    juce::AudioBuffer<float> restBuffer;
+    dsp::DelayLine restDelay;
+    juce::SmoothedValue<float> focusAmount, listenAmount;
+    bool focusRunning = false;
+    juce::SmoothedValue<float, juce::ValueSmoothingTypes::Multiplicative> trimGain;
+    SetLevel setLevel;
+    std::atomic<bool> auditioning { false };
 
     // Level Match: slow power averages of the dry and processed signals.
     double matchDryPow = 0.0, matchFxPow = 0.0;

@@ -31,7 +31,8 @@ Lines::Snapshot Lines::capture() const
     const auto& info = getEffectInfo (static_cast<EffectId> (effectParam->getIndex()));
     const juce::String prefix = juce::String (info.key.data(), info.key.size()) + ".";
 
-    for (auto* id : { ParamIDs::effect, ParamIDs::inGain, ParamIDs::mix, ParamIDs::outGain })
+    for (auto* id : { ParamIDs::effect, ParamIDs::inGain, ParamIDs::mix, ParamIDs::outGain, ParamIDs::focus, ParamIDs::focusLow,
+                      ParamIDs::focusHigh, ParamIDs::focusPart, ParamIDs::focusWhen })
         snap.push_back ({ id, state.getParameter (id)->getValue() });
     for (auto* p : state.processor.getParameters())
         if (auto* ranged = dynamic_cast<juce::RangedAudioParameter*> (p))

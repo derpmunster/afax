@@ -48,6 +48,13 @@ namespace
             { "bypass", "Bypass: sends the effect to the penalty box." },
             { "delta", "Delta: hear only what the effect adds or removes." },
             { "gain_match", "Level Match: keeps the effect as loud as the input, so you compare the sound, not the volume." },
+            { "trim", "Set Level: brings the track to the level the presets are made for, and takes it back out after the effect." },
+            { "focus", "Focus: the effect works on only a part of the sound and leaves the rest alone." },
+            { "focus_low", "The effect leaves everything below this frequency alone." },
+            { "focus_high", "The effect leaves everything above this frequency alone." },
+            { "focus_part", "Work on both channels, only the middle, or only the sides." },
+            { "focus_when", "Work on everything, only the hits, or only what rings on between them." },
+            { "focus_listen", "Hear only the part the effect will get." },
 
             // MultiKompro
             { "moltibandi.lowamount", "How hard the low band is compressed." },

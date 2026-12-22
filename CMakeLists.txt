@@ -52,6 +52,7 @@ target_sources(AFAX PRIVATE
     src/UndoHistory.cpp
     src/Lines.cpp
     src/Presets.cpp
+    src/PresetTags.cpp
     src/PluginProcessor.cpp
     src/PluginEditor.cpp
     src/ui/Theme.cpp
@@ -60,6 +61,8 @@ target_sources(AFAX PRIVATE
     src/ui/GarageArt.cpp
     src/ui/Icons.cpp
     src/ui/ParamPanel.cpp
+    src/ui/FocusBar.cpp
+    src/ui/PresetBrowser.cpp
     src/ui/ResponseCurve.cpp
     src/ui/MaisteriStrip.cpp)
 target_include_directories(AFAX PUBLIC src)

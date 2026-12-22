@@ -34,20 +34,6 @@ public:
     /** Loudness for the scoreboard: "--" until there is signal to measure. */
     static juce::String lufsText (float lufs) { return lufs > -69.0f ? juce::String (lufs, 1) : juce::String ("--"); }
 
-protected:
-    virtual void onAttach (juce::AudioProcessorValueTreeState&) {}
-
-    juce::String key() const { return juce::String (getInfo().key.data(), getInfo().key.size()); }
-    juce::String pid (const juce::String& name) const { return key() + "." + name; }
-    juce::String hostName (const juce::String& label) const
-    {
-        return juce::String::fromUTF8 (getInfo().displayName.data(), (int) getInfo().displayName.size()) + " " + label;
-    }
-
-    float p (int index) const noexcept { return raw[(size_t) index]->load (std::memory_order_relaxed); }
-    int pi (int index) const noexcept { return juce::roundToInt (p (index)); }
-    bool pb (int index) const noexcept { return p (index) > 0.5f; }
-
     enum class Unit { none, dB, Hz, ms, percent, ratio, seconds, semitones, bits, x };
 
     /** `v` with a fixed number of decimals. juce::String (v, 0) would print every digit
@@ -101,6 +87,20 @@ protected:
         return v;
     }
 
+protected:
+    virtual void onAttach (juce::AudioProcessorValueTreeState&) {}
+
+    juce::String key() const { return juce::String (getInfo().key.data(), getInfo().key.size()); }
+    juce::String pid (const juce::String& name) const { return key() + "." + name; }
+    juce::String hostName (const juce::String& label) const
+    {
+        return juce::String::fromUTF8 (getInfo().displayName.data(), (int) getInfo().displayName.size()) + " " + label;
+    }
+
+    float p (int index) const noexcept { return raw[(size_t) index]->load (std::memory_order_relaxed); }
+    int pi (int index) const noexcept { return juce::roundToInt (p (index)); }
+    bool pb (int index) const noexcept { return p (index) > 0.5f; }
+
     void addFloat (juce::AudioProcessorParameterGroup& g, const juce::String& name, const juce::String& label,
                    float min, float max, float def, Unit unit, bool simple, float skewCentre = 0.0f)
     {
@@ -108,7 +108,7 @@ protected:
         if (skewCentre > min && skewCentre < max)
             range.setSkewForCentre (skewCentre);
         g.addChild (std::make_unique<juce::AudioParameterFloat> (
-            juce::ParameterID { pid (name), 1 }, hostName (label), range, def,
+            juce::ParameterID { pid (name), versionHint }, hostName (label), range, def,
             juce::AudioParameterFloatAttributes().withStringFromValueFunction (
                 [unit] (float v, int) { return format (v, unit); }).withValueFromStringFunction (
                 [unit, def] (const juce::String& text) { return parse (text, unit, def); })));
@@ -118,7 +118,7 @@ protected:
     void addChoice (juce::AudioProcessorParameterGroup& g, const juce::String& name, const juce::String& label,
                     const juce::StringArray& choices, int def, bool simple)
     {
-        g.addChild (std::make_unique<juce::AudioParameterChoice> (juce::ParameterID { pid (name), 1 },
+        g.addChild (std::make_unique<juce::AudioParameterChoice> (juce::ParameterID { pid (name), versionHint },
                                                                   hostName (label), choices, def));
         registerSpec (name, label, simple);
     }
@@ -126,10 +126,14 @@ protected:
     void addBool (juce::AudioProcessorParameterGroup& g, const juce::String& name, const juce::String& label,
                   bool def, bool simple)
     {
-        g.addChild (std::make_unique<juce::AudioParameterBool> (juce::ParameterID { pid (name), 1 },
+        g.addChild (std::make_unique<juce::AudioParameterBool> (juce::ParameterID { pid (name), versionHint },
                                                                 hostName (label), def));
         registerSpec (name, label, simple);
     }
+
+    /** Call before registering parameters added in v0.6.0 or later: Audio Unit hosts number
+        parameters by this hint first, so older ones keep their place. */
+    void setVersionHint (int v) { versionHint = v; }
 
     /** Group for the parameters registered next (Advanced view row label). */
     void setGroup (const juce::String& g) { currentGroup = g; }
@@ -157,6 +161,7 @@ private:
     }
 
     juce::String currentGroup;
+    int versionHint = 1;
 
     std::vector<juce::String> ids;
     std::vector<ParamSpec> ui;

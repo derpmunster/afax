@@ -1,5 +1,6 @@
 #include "PluginProcessor.h"
 #include "PluginEditor.h"
+#include "effects/EffectBase.h"
 
 namespace afax
 {
@@ -70,6 +71,26 @@ juce::AudioProcessorValueTreeState::ParameterLayout AfaxProcessor::createLayout 
             layout.add (std::move (group));
     }
 
+    // v0.6.0: shared tools, appended so every earlier parameter keeps its place.
+    auto tools = std::make_unique<AudioProcessorParameterGroup> ("tools", "Focus and Set Level", "|");
+    tools->addChild (std::make_unique<AudioParameterFloat> (
+        ParameterID { ParamIDs::trim, 2 }, "Set Level Trim", NormalisableRange<float> { -SetLevel::maxTrimDb, SetLevel::maxTrimDb, 0.1f }, 0.0f,
+        AudioParameterFloatAttributes().withLabel ("dB").withStringFromValueFunction (dbString)));
+    tools->addChild (std::make_unique<AudioParameterBool> (ParameterID { ParamIDs::focus, 2 }, "Focus", false));
+    NormalisableRange<float> hz { 20.0f, 20000.0f };
+    hz.setSkewForCentre (700.0f);
+    const auto hzText = AudioParameterFloatAttributes()
+                            .withStringFromValueFunction ([] (float v, int) { return EffectBase::format (v, EffectBase::Unit::Hz); })
+                            .withValueFromStringFunction ([] (const String& t) { return EffectBase::parse (t, EffectBase::Unit::Hz, 1000.0f); });
+    tools->addChild (std::make_unique<AudioParameterFloat> (ParameterID { ParamIDs::focusLow, 2 }, "Focus Low", hz, 20.0f, hzText));
+    tools->addChild (std::make_unique<AudioParameterFloat> (ParameterID { ParamIDs::focusHigh, 2 }, "Focus High", hz, 20000.0f, hzText));
+    tools->addChild (std::make_unique<AudioParameterChoice> (ParameterID { ParamIDs::focusPart, 2 }, "Focus Channels",
+                                                             StringArray { "Stereo", "Mid", "Side" }, 0));
+    tools->addChild (std::make_unique<AudioParameterChoice> (ParameterID { ParamIDs::focusWhen, 2 }, "Focus On",
+                                                             StringArray { "Everything", "Hits", "Sustain" }, 0));
+    tools->addChild (std::make_unique<AudioParameterBool> (ParameterID { ParamIDs::focusListen, 2 }, "Focus Listen", false));
+    layout.add (std::move (tools));
+
     return layout;
 }
 
@@ -88,6 +109,14 @@ AfaxProcessor::AfaxProcessor()
     bypassParam = dynamic_cast<juce::AudioParameterBool*> (state.getParameter (ParamIDs::bypass));
     deltaParam = dynamic_cast<juce::AudioParameterBool*> (state.getParameter (ParamIDs::delta));
     gainMatchParam = dynamic_cast<juce::AudioParameterBool*> (state.getParameter (ParamIDs::gainMatch));
+    trimParam = dynamic_cast<juce::AudioParameterFloat*> (state.getParameter (ParamIDs::trim));
+    focusParam = dynamic_cast<juce::AudioParameterBool*> (state.getParameter (ParamIDs::focus));
+    focusLowParam = dynamic_cast<juce::AudioParameterFloat*> (state.getParameter (ParamIDs::focusLow));
+    focusHighParam = dynamic_cast<juce::AudioParameterFloat*> (state.getParameter (ParamIDs::focusHigh));
+    focusPartParam = dynamic_cast<juce::AudioParameterChoice*> (state.getParameter (ParamIDs::focusPart));
+    focusWhenParam = dynamic_cast<juce::AudioParameterChoice*> (state.getParameter (ParamIDs::focusWhen));
+    focusListenParam = dynamic_cast<juce::AudioParameterBool*> (state.getParameter (ParamIDs::focusListen));
+    jassert (trimParam && focusParam && focusLowParam && focusHighParam && focusPartParam && focusWhenParam && focusListenParam);
     jassert (effectParam && inGainParam && outGainParam && mixParam && bypassParam && deltaParam && gainMatchParam);
 
     for (auto& e : host.all())
@@ -134,7 +163,20 @@ void AfaxProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     dryDelay.setMaxSamples ((int) std::ceil (sampleRate * 0.05) + 64, juce::jmax (1, mainChannels));
     fadeBuffer.setSize (mainChannels, samplesPerBlock, false, false, true);
 
+    restBuffer.setSize (mainChannels, samplesPerBlock, false, false, true);
+    restDelay.setMaxSamples ((int) std::ceil (sampleRate * 0.05) + 64, juce::jmax (1, mainChannels));
+    focusSplit.prepare (sampleRate, samplesPerBlock);
+    setLevel.prepare (sampleRate);
+
     constexpr double smoothing = 0.02;
+    const bool toolsOn = canFocus (getSelectedEffect());
+    focusAmount.reset (sampleRate, smoothing);
+    listenAmount.reset (sampleRate, smoothing);
+    focusAmount.setCurrentAndTargetValue (toolsOn && focusParam->get() && ! bypassParam->get() ? 1.0f : 0.0f);
+    listenAmount.setCurrentAndTargetValue (toolsOn && focusParam->get() && focusListenParam->get() && ! bypassParam->get() ? 1.0f : 0.0f);
+    focusRunning = false;
+    trimGain.reset (sampleRate, 0.05);
+    trimGain.setCurrentAndTargetValue (toolsOn ? juce::Decibels::decibelsToGain (trimParam->get()) : 1.0f);
     for (auto* s : { &mix, &wetAmount, &deltaAmount })
         s->reset (sampleRate, smoothing);
     inGain.reset (sampleRate, smoothing);
@@ -161,6 +203,13 @@ void AfaxProcessor::serviceEffects()
 {
     host.service ((int) getSelectedEffect());
     host.withPreparedActive ([this] (Effect& e) { e.messageThreadTick (state); });
+
+    float trimDb = 0.0f;
+    if (setLevel.finished (trimDb))
+    {
+        const UndoHistory::ScopedGroup group (undo, "Set Level");
+        UndoHistory::setAsGesture (*trimParam, trimParam->convertTo0to1 (trimDb));
+    }
 
     const int latency = host.get (host.getActiveIndex()).getLatencySamples();
     if (latency != getLatencySamples())
@@ -228,6 +277,26 @@ void AfaxProcessor::processChunk (juce::AudioBuffer<float>& buffer, const juce::
     for (int ch = 0; ch < numChannels; ++ch)
         dryBuffer.copyFrom (ch, 0, buffer, ch, 0, numSamples);
 
+    // Focus: keep the part the effect shouldn't touch, and hand it only the rest.
+    const bool toolsOn = canFocus (getSelectedEffect());
+    const bool focusOn = toolsOn && focusParam->get() && ! bypassParam->get();
+    focusAmount.setTargetValue (focusOn ? 1.0f : 0.0f);
+    listenAmount.setTargetValue (focusOn && focusListenParam->get() ? 1.0f : 0.0f);
+    const bool focusing = focusAmount.isSmoothing() || focusAmount.getTargetValue() > 0.0f;
+    if (focusing)
+        splitFocus (buffer, numSamples, numChannels);
+    focusRunning = focusing;
+    setLevel.add (buffer.getArrayOfReadPointers(), numChannels, numSamples);
+
+    // Set Level: trim into the effect, the opposite after it, so only the effect notices.
+    trimGain.setTargetValue (toolsOn ? juce::Decibels::decibelsToGain (trimParam->get()) : 1.0f);
+    const float trimStart = trimGain.getCurrentValue();
+    const float trimEnd = trimGain.isSmoothing() ? trimGain.skip (numSamples) : trimGain.getTargetValue();
+    const bool trimming = ! juce::exactlyEqual (trimStart, 1.0f) || ! juce::exactlyEqual (trimEnd, 1.0f);
+    if (trimming)
+        for (int ch = 0; ch < numChannels; ++ch)
+            buffer.applyGainRamp (ch, 0, numSamples, trimStart, trimEnd);
+
     // Input gain drives the effect only, so Mix 0 % is the untouched dry signal.
     if (inGain.isSmoothing())
     {
@@ -259,6 +328,24 @@ void AfaxProcessor::processChunk (juce::AudioBuffer<float>& buffer, const juce::
         dryDelay.advance();
     }
 
+    if (trimming)
+        for (int ch = 0; ch < numChannels; ++ch)
+            buffer.applyGainRamp (ch, 0, numSamples, 1.0f / trimStart, 1.0f / trimEnd);
+
+    if (focusing) // the untouched part joins the processed part, equally late
+        for (int i = 0; i < numSamples; ++i)
+        {
+            for (int ch = 0; ch < numChannels; ++ch)
+            {
+                auto* r = restBuffer.getWritePointer (ch);
+                restDelay.push (ch, r[i]);
+                if (latency > 0)
+                    r[i] = restDelay.readInt (ch, latency);
+                buffer.getWritePointer (ch)[i] += r[i];
+            }
+            restDelay.advance();
+        }
+
     updateLevelMatch (buffer, numSamples, numChannels);
 
     // blend = dry + wet·(fx·match − dry);  delta = blend − dry;  out = (delta mode ? delta : blend) · outGain.
@@ -269,17 +356,47 @@ void AfaxProcessor::processChunk (juce::AudioBuffer<float>& buffer, const juce::
         const float d = deltaAmount.getNextValue();
         const float og = outGain.getNextValue();
         const float mg = matchGain.getNextValue();
+        const float listen = listenAmount.getNextValue();
         for (int ch = 0; ch < numChannels; ++ch)
         {
             auto* out = buffer.getWritePointer (ch);
             const float dry = dryBuffer.getReadPointer (ch)[i];
             const float diff = wet * (out[i] * mg - dry);
             out[i] = (dry * (1.0f - d) + diff) * og;
+            if (focusing && listen > 0.0f) // Focus Listen: what goes into the effect, alone
+                out[i] += listen * ((dry - restBuffer.getReadPointer (ch)[i]) * og - out[i]);
         }
     }
 
     for (int ch = 0; ch < juce::jmin (2, numChannels); ++ch)
         storeMax (meters.outPeak[ch], blockPeak (buffer, ch, numSamples));
+}
+
+void AfaxProcessor::splitFocus (juce::AudioBuffer<float>& buffer, int numSamples, int numChannels) noexcept
+{
+    if (! focusRunning)
+    {
+        focusSplit.reset();
+        restDelay.clear();
+    }
+    const dsp::FocusSplit::Settings s { focusLowParam->get(), focusHighParam->get(), focusPartParam->getIndex(), focusWhenParam->getIndex() };
+    const bool stereo = numChannels > 1;
+    auto* l = buffer.getWritePointer (0);
+    auto* r = stereo ? buffer.getWritePointer (1) : nullptr;
+    for (int i = 0; i < numSamples; ++i)
+    {
+        const float in[2] { l[i], stereo ? r[i] : l[i] };
+        float target[2], rest[2];
+        focusSplit.process (s, in, target, rest);
+        const float f = focusAmount.getNextValue(); // fades between the whole sound and its split
+        for (int ch = 0; ch < numChannels; ++ch)
+        {
+            const float t = in[ch] + f * (target[ch] - in[ch]), k = f * rest[ch];
+            buffer.getWritePointer (ch)[i] = t;
+            restBuffer.getWritePointer (ch)[i] = k;
+            dryBuffer.getWritePointer (ch)[i] = t + k; // the dry signal takes the same path, so Mix and Delta stay in phase
+        }
+    }
 }
 
 void AfaxProcessor::updateLevelMatch (const juce::AudioBuffer<float>& fx, int numSamples, int numChannels)
@@ -302,7 +419,7 @@ void AfaxProcessor::updateLevelMatch (const juce::AudioBuffer<float>& fx, int nu
     matchDryPow += a * (dryPow / count - matchDryPow);
     matchFxPow += a * (fxPow / count - matchFxPow);
 
-    if (! gainMatchParam->get())
+    if (! isLevelMatching())
         matchGain.setTargetValue (1.0f);
     else if (matchDryPow > 1.0e-8 && matchFxPow > 1.0e-10) // hold the last value through silence
         matchGain.setTargetValue ((float) juce::jlimit (1.0 / 16.0, 16.0, std::sqrt (matchDryPow / matchFxPow)));

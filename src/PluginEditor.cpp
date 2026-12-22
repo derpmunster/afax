@@ -58,6 +58,34 @@ EditorView::EditorView (AfaxProcessor& p, Theme& t) : processor (p), theme (t)
         b->getProperties().set ("noDot", true);
         addAndMakeVisible (*b);
     }
+    focusButton.getProperties().set (paramIdProperty, ParamIDs::focus);
+    focusButton.setClickingTogglesState (true);
+    focusButton.setTooltip (controlHelp (ParamIDs::focus));
+    addAndMakeVisible (focusButton);
+    focusAttachment = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment> (state, ParamIDs::focus, focusButton);
+
+    setLevelButton.getProperties().set ("noDot", true);
+    setLevelButton.setTooltip ("Play the track and click: this listens for four seconds and brings the sound to the level the presets are made for, "
+                               "then takes the change back out after the effect. Right-click to go back to 0 dB.");
+    setLevelButton.onClick = [this]
+    {
+        auto& listener = processor.getSetLevel();
+        if (listener.isRunning())
+            listener.cancel();
+        else
+            listener.start();
+        refreshTools();
+    };
+    setLevelButton.onRightClick = [this]
+    {
+        processor.getSetLevel().cancel();
+        auto* trim = processor.getState().getParameter (ParamIDs::trim);
+        const UndoHistory::ScopedGroup group (processor.getUndo(), "Set Level");
+        UndoHistory::setAsGesture (*trim, trim->getDefaultValue());
+        refreshTools();
+    };
+    addAndMakeVisible (setLevelButton);
+
     simpleButton.setTooltip ("The few controls you need most");
     advancedButton.setTooltip ("Every control, grouped like line changes");
     simpleButton.onClick = [this] { if (simpleButton.getToggleState()) setAdvanced (false); };
@@ -65,16 +93,16 @@ EditorView::EditorView (AfaxProcessor& p, Theme& t) : processor (p), theme (t)
 
     // Presets.
     presetBox.setTitle ("Preset");
-    presetBox.setTooltip ("Starting points for this effect, and the presets you have saved");
-    presetBox.onChange = [this]
+    presetBox.setTooltip ("Opens the preset list: search it, filter it, and click through the sounds while the track plays");
+    presetBox.onOpen = [this]
     {
-        const int idx = presetBox.getSelectedId() - 1;
-        if (idx >= 0 && idx < (int) presetEntries.size())
-            processor.getPresets().load (presetEntries[(size_t) idx]);
+        // Later, because opening the list from inside the click would steal its focus.
+        juce::Component::SafePointer<EditorView> safe (this);
+        juce::MessageManager::callAsync ([safe] { if (safe != nullptr) safe->showPresetBrowser (safe->browser == nullptr); });
     };
     addAndMakeVisible (presetBox);
-    prevPreset.setTooltip ("Previous preset");
-    nextPreset.setTooltip ("Next preset");
+    prevPreset.setTooltip ("Previous preset in the list, with the filters you have set");
+    nextPreset.setTooltip ("Next preset in the list, with the filters you have set");
     savePreset.setTooltip ("Save the current settings as your own preset");
     prevPreset.onClick = [this] { stepPreset (-1); };
     nextPreset.onClick = [this] { stepPreset (1); };
@@ -134,6 +162,7 @@ EditorView::EditorView (AfaxProcessor& p, Theme& t) : processor (p), theme (t)
 EditorView::~EditorView()
 {
     stopTimer();
+    browser.reset();
     viewport.setViewedComponent (nullptr, false);
     panel.reset();
     curve.reset();
@@ -170,11 +199,38 @@ void EditorView::setAdvanced (bool a)
 
 void EditorView::applyEffect (EffectId id)
 {
+    const bool browsing = browser != nullptr;
+    browser.reset();
+    presetFilter = {};
     shownEffect = id;
     theme.setEffect (id);
     backdropCache = {}; // the wood or garage backdrop is drawn in this effect's colours
     sendLookAndFeelChange();
     rebuildControls();
+    showPresetBrowser (browsing);
+}
+
+void EditorView::showPresetBrowser (bool shouldShow)
+{
+    if (shouldShow == (browser != nullptr))
+        return;
+    if (! shouldShow)
+    {
+        browser.reset();
+        grabKeyboardFocus();
+        return;
+    }
+    browser = std::make_unique<PresetBrowser> (processor, shownEffect, presetFilter);
+    browser->setLookAndFeel (&theme);
+    browser->onClose = [this]
+    {
+        // Later, because the click or key that closes it still belongs to the list.
+        juce::Component::SafePointer<EditorView> safe (this);
+        juce::MessageManager::callAsync ([safe] { if (safe != nullptr) safe->showPresetBrowser (false); });
+    };
+    browser->onFavouritesChanged = [this] { refreshPresetList(); };
+    browser->setBounds (bodyArea.reduced (10, 2));
+    addAndMakeVisible (*browser);
 }
 
 void EditorView::rebuildControls()
@@ -183,6 +239,7 @@ void EditorView::rebuildControls()
     panel.reset();
     curve.reset();
     maisteriStrip.reset();
+    focusBar.reset();
 
     auto& effect = processor.getEffectHost().get ((int) shownEffect);
     showGr = effect.hasGainReductionMeter();
@@ -198,6 +255,11 @@ void EditorView::rebuildControls()
         maisteriStrip = std::make_unique<MaisteriStrip> (processor, *m);
         addAndMakeVisible (*maisteriStrip);
     }
+    if (AfaxProcessor::canFocus (shownEffect) && focusButton.getToggleState())
+    {
+        focusBar = std::make_unique<FocusBar> (processor);
+        addAndMakeVisible (*focusBar);
+    }
     panel = std::make_unique<ParamPanel> (processor.getState(), effect.getUiParams(), advanced);
     viewport.setViewedComponent (panel.get(), false);
     viewport.setViewPosition (0, 0);
@@ -210,7 +272,28 @@ void EditorView::rebuildControls()
     sendLookAndFeelChange(); // new sliders rebuild their text boxes with the team colours
     layoutBody();
     updateStatus();
+    refreshTools();
+    if (browser != nullptr)
+        browser->toFront (false);
     repaint();
+}
+
+void EditorView::refreshTools()
+{
+    const bool usable = AfaxProcessor::canFocus (shownEffect);
+    focusButton.setVisible (usable);
+    setLevelButton.setVisible (usable);
+
+    const auto& listener = processor.getSetLevel();
+    const float trim = processor.getState().getRawParameterValue (ParamIDs::trim)->load();
+    juce::String label = "Set Level";
+    if (listener.isRunning())
+        label = listener.getProgress() > 0.0f ? "Listening " + juce::String (juce::roundToInt (listener.getProgress() * 100.0f)) + " %"
+                                              : juce::String ("Play the track...");
+    else if (std::abs (trim) >= 0.05f)
+        label = juce::String ("Set Level ") + (trim > 0.0f ? "+" : "") + juce::String (trim, 1) + " dB";
+    setLevelButton.setButtonText (label);
+    setLevelButton.setToggleState (listener.isRunning(), juce::dontSendNotification);
 }
 
 bool EditorView::updateStatus()
@@ -246,7 +329,6 @@ void EditorView::pollNow()
 
 void EditorView::timerCallback()
 {
-    auto& state = processor.getState();
     const auto selected = processor.getSelectedEffect();
     if (selected != shownEffect)
         applyEffect (selected);
@@ -261,12 +343,21 @@ void EditorView::timerCallback()
     if (updateStatus())
         repaint (jumboArea.getUnion (lampArea.toNearestInt()).expanded (24));
 
+    if ((focusBar != nullptr) != (AfaxProcessor::canFocus (shownEffect) && focusButton.getToggleState()))
+        rebuildControls();
+    refreshTools();
     refreshWorkflowButtons();
     if (processor.getPresets().getCurrentName() != shownPresetName)
-        refreshPresetList(); // a preset was loaded or saved elsewhere (or a session restored)
-    const float matchDb = state.getRawParameterValue (ParamIDs::gainMatch)->load() > 0.5f ? processor.getLevelMatchDb() : 0.0f;
-    if (std::abs (matchDb - shownMatchDb) > 0.05f)
     {
+        refreshPresetList(); // a preset was loaded or saved elsewhere (or a session restored)
+        if (browser != nullptr)
+            browser->showCurrent();
+    }
+    const bool matching = processor.isLevelMatching();
+    const float matchDb = matching ? processor.getLevelMatchDb() : 0.0f;
+    if (matching != shownMatching || std::abs (matchDb - shownMatchDb) > 0.05f)
+    {
+        shownMatching = matching;
         shownMatchDb = matchDb;
         repaint (matchInfoArea);
     }
@@ -333,43 +424,26 @@ void EditorView::refreshPresetList()
     presetEntries = presets.getEntries (shownEffect);
     shownPresetName = presets.getCurrentName();
 
-    presetBox.clear (juce::dontSendNotification);
-    bool factoryHeading = false, userHeading = false;
-    int selected = 0;
-    for (int i = 0; i < (int) presetEntries.size(); ++i)
-    {
-        const auto& e = presetEntries[(size_t) i];
-        if (e.kind == PresetManager::Entry::Kind::factory && ! factoryHeading)
-        {
-            presetBox.addSectionHeading ("Starting points");
-            factoryHeading = true;
-        }
-        if (e.kind == PresetManager::Entry::Kind::user && ! userHeading)
-        {
-            presetBox.addSectionHeading ("Your presets");
-            userHeading = true;
-        }
-        presetBox.addItem (e.name, i + 1);
-        if (selected == 0 && e.name == shownPresetName)
-            selected = i + 1;
-    }
-    if (selected > 0)
-        presetBox.setSelectedId (selected, juce::dontSendNotification);
-    else
-        presetBox.setText (shownPresetName, juce::dontSendNotification);
+    presetBox.setText (shownPresetName, juce::dontSendNotification);
 }
 
 void EditorView::stepPreset (int delta)
 {
-    if (presetEntries.empty())
+    auto list = presetFilter.apply (presetEntries);
+    if (list.empty())
         return;
-    const int n = (int) presetEntries.size();
-    int idx = presetBox.getSelectedId() - 1;
-    if (idx < 0)
-        idx = delta > 0 ? -1 : 0;
-    idx = ((idx + delta) % n + n) % n;
-    processor.getPresets().load (presetEntries[(size_t) idx]);
+    const int n = (int) list.size();
+    int at = -1;
+    for (int i = 0; i < n && at < 0; ++i)
+        if (presetEntries[(size_t) list[(size_t) i]].name == shownPresetName)
+            at = i;
+    if (at < 0)
+        at = delta > 0 ? -1 : 0;
+    at = ((at + delta) % n + n) % n;
+    processor.getPresets().load (presetEntries[(size_t) list[(size_t) at]]);
     refreshPresetList();
+    if (browser != nullptr)
+        browser->showCurrent();
 }
 
 void EditorView::showSaveDialog()
@@ -379,6 +453,24 @@ void EditorView::showSaveDialog()
                                      juce::MessageBoxIconType::NoIcon, this);
     const auto current = processor.getPresets().getCurrentName();
     w->addTextEditor ("name", current == PresetManager::defaultName ? juce::String() : current, "Name");
+    // Start from the loaded preset's tags; they are what the browser filters by.
+    PresetPurpose purpose = PresetPurpose::none;
+    juce::String source;
+    for (const auto& e : presetEntries)
+        if (e.name == current)
+        {
+            purpose = e.purpose;
+            source = e.isStartHere() ? juce::String() : e.source;
+        }
+    juce::StringArray purposes { "Not set" }, sources { "Not set" };
+    for (auto p : { PresetPurpose::transform, PresetPurpose::character, PresetPurpose::fit, PresetPurpose::fix })
+        purposes.add (purposeName (p));
+    sources.addArray (presetCategories());
+    sources.removeString ("Start Here");
+    w->addComboBox ("purpose", purposes, "Purpose");
+    w->addComboBox ("source", sources, "Source");
+    w->getComboBoxComponent ("purpose")->setSelectedItemIndex (juce::jmax (0, purposes.indexOf (purposeName (purpose))));
+    w->getComboBoxComponent ("source")->setSelectedItemIndex (juce::jmax (0, sources.indexOf (source)));
     w->addButton ("Save", 1, juce::KeyPress (juce::KeyPress::returnKey));
     w->addButton ("Cancel", 0, juce::KeyPress (juce::KeyPress::escapeKey));
     juce::Component::SafePointer<EditorView> safe (this);
@@ -390,10 +482,14 @@ void EditorView::showSaveDialog()
         if (name.isEmpty())
             return;
         auto& presets = safe->processor.getPresets();
-        if (! presets.saveUser (safe->shownEffect, name))
+        auto* sourceBox = w->getComboBoxComponent ("source");
+        if (! presets.saveUser (safe->shownEffect, name, purposeFromName (w->getComboBoxComponent ("purpose")->getText()),
+                                sourceBox->getSelectedItemIndex() > 0 ? sourceBox->getText() : juce::String()))
             juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, "Save preset",
                                                     "Could not write the preset file to " + presets.getUserFolder (safe->shownEffect).getFullPathName());
         safe->refreshPresetList();
+        if (safe->browser != nullptr)
+            safe->browser->refresh();
     }), true);
 }
 
@@ -530,7 +626,7 @@ void EditorView::paint (juce::Graphics& g)
     g.setFont (juce::FontOptions (9.0f));
     g.drawText ("v" AFAX_VERSION_STRING, footerArea.withTop (footerArea.getBottom() - 12).withTrimmedRight (44), juce::Justification::centredRight);
 
-    if (matchButton.getToggleState())
+    if (processor.isLevelMatching())
     {
         g.setColour (text.withAlpha (0.75f));
         g.setFont (juce::FontOptions (11.0f, juce::Font::bold));
@@ -677,7 +773,9 @@ void EditorView::resized()
     place (inKnob, knobs.removeFromLeft (110));
     place (outKnob, knobs.removeFromRight (110));
     auto centre = knobs.withSizeKeepingCentre (240, knobs.getHeight());
-    deltaButton.setBounds (centre.removeFromLeft (110).withSizeKeepingCentre (100, 30).translated (0, 8));
+    auto switches = centre.removeFromLeft (110).withSizeKeepingCentre (100, 66).translated (0, 8);
+    deltaButton.setBounds (switches.removeFromTop (30));
+    focusButton.setBounds (switches.removeFromBottom (30));
     place (mixKnob, centre.removeFromRight (110));
 
     // Line changes between Input and Delta.
@@ -692,6 +790,8 @@ void EditorView::resized()
         b.setBounds (lineRow.removeFromLeft (34));
         lineRow.removeFromLeft (4);
     }
+    linesArea.removeFromTop (9);
+    setLevelButton.setBounds (linesArea.removeFromTop (26));
 
     // Level Match and Undo/Redo between Mix and Output.
     auto right = juce::Rectangle<int> (mixKnob.slider.getRight() + 8, knobs.getY(), 0, knobs.getHeight())
@@ -715,6 +815,11 @@ void EditorView::layoutBody()
     {
         grArea = r.removeFromRight (44);
         r.removeFromRight (6);
+    }
+    if (focusBar != nullptr)
+    {
+        focusBar->setBounds (r.removeFromTop (FocusBar::height));
+        r.removeFromTop (5);
     }
     if (curve != nullptr)
     {
