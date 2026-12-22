@@ -181,6 +181,15 @@ namespace
             { "riiverbi.freeze", "Holds the current tail for as long as this is on." },
             { "riiverbi.killdry", "Outputs only the reverb. Use it on a send track." },
             { "riiverbi.scsource", "What Duck listens to: this track, or the sidechain input." },
+            { "riiverbi.bloom", "Turns the start of the reverb into a slow swell. High settings make pads out of almost anything." },
+            { "riiverbi.shimmer", "Adds a pitched, singing voice to the tail." },
+            { "riiverbi.shimmerpitch", "The pitch of the Shimmer voice: an octave or a fifth up, or an octave down." },
+            { "riiverbi.long", "Makes the tail last four times as long as Decay says." },
+            { "riiverbi.tail", "Natural dies away. Gated stops short, like an 80s snare. Reverse swells and stops, for lead-ins." },
+            { "riiverbi.taillength", "How long a gated or reversed tail lasts. Natural tails use Decay." },
+            { "riiverbi.echoin", "Echoes in time with the song, played into the reverb. Delay and reverb in one." },
+            { "riiverbi.echonote", "Echo time as a note length." },
+            { "riiverbi.echorepeats", "How many times the echo repeats before the reverb swallows it." },
 
             // Väpättäjä
             { "flainsari.rate", "Speed of the sweep." },
