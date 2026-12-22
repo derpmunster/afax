@@ -1,6 +1,7 @@
 // What the eye would catch, checked for all 16 effects: contrast, text that is cut off, controls that overlap.
 #include "PluginEditor.h"
 #include "PluginProcessor.h"
+#include "ui/Instrument.h"
 #include "ui/Look.h"
 #include "ui/ParamPanel.h"
 #include "ui/Theme.h"
@@ -172,4 +173,42 @@ TEST_CASE ("Every effect has words for idle and bypassed", "[look]")
         }
         CHECK (juce::String (look.bypassStatus).endsWith ("(bypassed)"));
     }
+}
+
+TEST_CASE ("Instruments show what Amount makes of a knob, not where the knob stands", "[look][movement]")
+{
+    juce::ScopedJuceInitialiser_GUI init;
+    AfaxProcessor processor;
+    processor.setPlayConfigDetails (2, 2, 48000.0, 512);
+    processor.prepareToPlay (48000.0, 512);
+    auto set = [&] (const juce::String& id, float plain)
+    {
+        auto* p = processor.getState().getParameter (id);
+        REQUIRE (p != nullptr);
+        p->setValueNotifyingHost (p->convertTo0to1 (plain));
+        processor.serviceEffects();
+    };
+    set (ParamIDs::effect, (float) EffectId::loyly);
+    set ("loyly.warmth", 40.0f);
+    const auto& effect = processor.getEffectHost().get ((int) EffectId::loyly);
+    const std::vector<float> bands, scope;
+    const LevelHistory history;
+    const Reading reading { effect, processor.getState(), {}, -1.0f, 0.0f, bands, history, scope };
+    juce::AudioBuffer<float> audio (2, 512);
+    juce::MidiBuffer midi;
+    auto play = [&]
+    {
+        for (int k = 0; k < 40; ++k)
+        {
+            audio.clear();
+            processor.processBlock (audio, midi);
+        }
+    };
+    play();
+    CHECK (reading.text ("warmth") == "40 %");
+    set (ParamIDs::amount, 50.0f);
+    play();
+    CHECK (std::abs (reading.value ("warmth") - 24.0f) < 0.1f); // half of Amount takes a good third of the warmth
+    CHECK (reading.text ("warmth") == "24 %");
+    CHECK (processor.getState().getRawParameterValue ("loyly.warmth")->load() == 40.0f); // the knob itself stays
 }

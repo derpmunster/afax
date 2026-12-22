@@ -1,6 +1,7 @@
 // v0.7.0: the new controls in Väpättäjä, Piu-Pau, Monistaja, Löyly, Murskaaja and Suodatin.
 #include "TestRig.h"
 #include "dsp/Broken.h"
+#include "effects/Chorus.h"
 #include "effects/Flainsari.h"
 #include "effects/Suodatin.h"
 #include <catch2/catch_approx.hpp>
@@ -293,8 +294,8 @@ TEST_CASE ("Double: separate takes on each side, in tune, and as solid in mono",
     REQUIRE (promised > 5.0);
     double most = 0.0;
     std::complex<double> before;
-    constexpr int window = 2400;
-    for (int start = 48000; start + window <= out.getNumSamples(); start += window)
+    constexpr int hop = 480, window = 2 * hop;
+    for (int start = 48000; start + window <= out.getNumSamples(); start += hop)
     {
         std::complex<double> now = 0.0;
         for (int i = 0; i < window; ++i)
@@ -302,11 +303,12 @@ TEST_CASE ("Double: separate takes on each side, in tune, and as solid in mono",
                    * std::polar (1.0, -juce::MathConstants<double>::twoPi * 1000.0 * (start + i) / rate);
         if (start > 48000)
         {
-            const double hz = 1000.0 + std::arg (now * std::conj (before)) / juce::MathConstants<double>::twoPi * rate / window;
+            const double hz = 1000.0 + std::arg (now * std::conj (before)) / juce::MathConstants<double>::twoPi * rate / hop;
             most = std::max (most, std::abs (1200.0 * std::log2 (hz / 1000.0)));
         }
         before = now;
     }
+    INFO ("promised " << promised << ", reached " << most);
     CHECK (most < promised + 3.0);
     CHECK (most > 0.25 * promised);
 }
@@ -676,4 +678,145 @@ TEST_CASE ("Projects and presets from before v0.7.0 keep the old Loyly", "[v070]
     presets.load (entry);
     CHECK (r.get ("loyly.chardepth") == 0.0f);
     folder.deleteRecursively();
+}
+
+//==============================================================================
+namespace
+{
+    /** Sends a quiet click through and compares what comes out with the picture, frequency by frequency: the
+        largest difference in dB. The bottoms of notches are left out. The sweep goes on while the click
+        rings, so the picture may be from just before or just after it. */
+    template <typename Fx>
+    double pictureErrorDb (Rig& r, const Fx& fx, double highest)
+    {
+        std::vector<double> frequencies, before;
+        for (double hz = 60.0; hz < highest; hz *= 1.11)
+        {
+            frequencies.push_back (hz);
+            before.push_back (fx.responseNow ((float) hz));
+        }
+        auto click = silence (4800);
+        for (int ch = 0; ch < 2; ++ch)
+            click.setSample (ch, 0, 0.01f);
+        const auto out = r.run (click);
+        double worst = 0.0;
+        for (size_t k = 0; k < frequencies.size(); ++k)
+        {
+            std::complex<double> sum = 0.0;
+            for (int i = 0; i < out.getNumSamples(); ++i)
+                sum += (double) out.getSample (0, i) * std::polar (1.0, -juce::MathConstants<double>::twoPi * frequencies[k] * i / rate);
+            const double heard = 20.0 * std::log10 (std::abs (sum) / 0.01 + 1.0e-9), after = fx.responseNow ((float) frequencies[k]);
+            if (std::max (heard, std::max (before[k], after)) > -15.0)
+                worst = std::max (worst, std::min (std::abs (before[k] - heard), std::abs (after - heard)));
+        }
+        return worst;
+    }
+} // namespace
+
+TEST_CASE ("The flanger's picture is what the flanger does", "[v070][look][flanger]")
+{
+    Rig r (EffectId::flainsari);
+    const juce::String k ("flainsari.");
+    const auto& fx = static_cast<const Flainsari&> (r.p.getEffectHost().get ((int) EffectId::flainsari));
+    r.set (k + "autogain", 0.0f);
+    r.set (k + "rate", 0.02f); // as good as standing still
+    r.set (k + "length", 4.0f);
+    for (float depth : { 0.0f, 80.0f })
+        for (float feedback : { 30.0f, -30.0f })
+            for (int style : { 0, 1, 3 })
+                for (int sweep : { (int) Flainsari::backAndForth, (int) Flainsari::endlessUp, (int) Flainsari::endlessDown, (int) Flainsari::shotUp, (int) Flainsari::shotDown })
+                {
+                    INFO ("style " << style << ", sweep " << sweep << ", feedback " << feedback << ", depth " << depth);
+                    r.set (k + "start", 0.0f);
+                    r.set (k + "style", (float) style);
+                    r.set (k + "sweep", (float) sweep);
+                    r.set (k + "feedback", feedback);
+                    r.set (k + "depth", depth);
+                    r.run (silence (4800));
+                    if (sweep == Flainsari::shotUp || sweep == Flainsari::shotDown)
+                    {
+                        CHECK_FALSE (fx.isSweeping());
+                        CHECK (std::abs (fx.responseNow (700.0f)) < 0.01f);
+                    }
+                    r.set (k + "start", 1.0f);
+                    r.run (silence (4 * 48000));
+                    CHECK (pictureErrorDb (r, fx, depth > 0.0f ? 1200.0 : 8000.0) < 1.5);
+                }
+}
+
+TEST_CASE ("The phaser's picture is what the phaser does", "[v070][look][phaser]")
+{
+    Rig r (EffectId::feisseri);
+    const juce::String k ("feisseri.");
+    const auto& fx = static_cast<const Feisseri&> (r.p.getEffectHost().get ((int) EffectId::feisseri));
+    r.set (k + "autogain", 0.0f);
+    r.set (k + "rate", 0.02f);
+    r.set (k + "depth", 25.0f);
+    for (int style : { (int) Feisseri::vintage, (int) Feisseri::modern, (int) Feisseri::endless })
+        for (int stages : { 1, 3, 6 })
+            for (float sharp : { 0.0f, 50.0f })
+            {
+                INFO ("style " << style << ", stages choice " << stages << ", sharp " << sharp);
+                r.set (k + "style", (float) style);
+                r.set (k + "stages", (float) stages);
+                r.set (k + "sharp", sharp);
+                r.run (silence (3 * 48000));
+                CHECK (pictureErrorDb (r, fx, 8000.0) < 1.5);
+            }
+
+    // With Follow, playing moves the notches in the picture as well.
+    r.set (k + "depth", 0.0f);
+    r.set (k + "follow", 50.0f);
+    r.run (silence (96000));
+    const float resting = fx.centreNow();
+    r.run (tone (0.5, 200.0, 0.3f));
+    CHECK (fx.centreNow() > 2.0f * resting);
+}
+
+TEST_CASE ("The copier's picture is the pitch that the chorus really makes", "[v070][look][chorus]")
+{
+    Rig r (EffectId::chorus);
+    const juce::String k ("chorus.");
+    const auto& fx = static_cast<const Chorus&> (r.p.getEffectHost().get ((int) EffectId::chorus));
+    r.set (k + "killdry", 1.0f);
+    r.set (k + "drift", 0.0f);
+    r.set (k + "warmth", 0.0f);
+    r.set (k + "voices", 0.0f);
+    r.set (k + "depth", 60.0f);
+    r.set (k + "rate", 0.7f);
+    for (int style : { (int) Chorus::modern, (int) Chorus::ensemble, (int) Chorus::dimension, (int) Chorus::poly60I, (int) Chorus::poly60II, (int) Chorus::bluePedal, (int) Chorus::doubler })
+    {
+        INFO ("style " << style);
+        r.set (k + "style", (float) style);
+        if (style == Chorus::dimension)
+            continue; // each side carries both voices there: no single pitch to measure
+        r.run (tone (1.0, 1000.0, 0.2f));
+        const auto out = r.run (tone (4.0, 1000.0, 0.2f));
+        const auto sweep = fx.getSweep();
+        CHECK (sweep.mostCents() > 3.0f);
+
+        // The pitch every 10 ms, against how fast the picture says the delay changed.
+        constexpr int hop = 480, window = 2 * hop;
+        std::complex<double> before;
+        double error = 0.0, size = 0.0;
+        for (int start = 0; start + window <= out.getNumSamples(); start += hop)
+        {
+            std::complex<double> now = 0.0;
+            for (int i = 0; i < window; ++i)
+                now += (0.5 - 0.5 * std::cos (juce::MathConstants<double>::twoPi * i / window)) * out.getSample (0, start + i)
+                       * std::polar (1.0, -juce::MathConstants<double>::twoPi * 1000.0 * (start + i) / rate);
+            if (start > 0)
+            {
+                const double heard = 1200.0 * std::log2 (1.0 + std::arg (now * std::conj (before)) / juce::MathConstants<double>::twoPi * rate / hop / 1000.0);
+                auto from = sweep, to = sweep;
+                from.advance ((start - out.getNumSamples()) / rate); // the middle of the window before
+                to.advance ((start + hop - out.getNumSamples()) / rate);
+                const double shown = 1200.0 * std::log2 (1.0 - 0.001 * (double) (to.at (0, 0) - from.at (0, 0)) / (hop / rate));
+                error += (heard - shown) * (heard - shown);
+                size += heard * heard;
+            }
+            before = now;
+        }
+        CHECK (error < 0.05 * size);
+    }
 }

@@ -140,7 +140,7 @@ public:
     virtual const juce::String& getControlId (int /*control*/) const { static const juce::String none; return none; }
     virtual void moveControl (int /*control*/, float /*plainValue*/) noexcept {}
     virtual void releaseControl (int /*control*/) noexcept {}
-    /** What the effect hears instead of the parameter; false when nothing moves it. Any thread. */
+    /** What the effect hears from a control. False when that is the parameter itself, because nothing moves it. Any thread. */
     virtual bool getMovedValue (int /*control*/, float& /*plainValue*/) const noexcept { return false; }
 
     virtual bool usesSidechain() const { return false; }

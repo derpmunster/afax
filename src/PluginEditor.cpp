@@ -651,7 +651,7 @@ void EditorView::drawInstrument (juce::Graphics& g)
 {
     const auto& effect = processor.getEffectHost().get ((int) shownEffect);
     const juce::Graphics::ScopedSaveState save (g);
-    const Reading reading { processor.getState(), utf8 (effect.getInfo().key), shownBypassed ? effect.getStatusText() : shownStatus, shownGauge, grShownDb,
+    const Reading reading { effect, processor.getState(), shownBypassed ? effect.getStatusText() : shownStatus, shownGauge, grShownDb,
                             bandGrShownDb, history, scope, processor.getSampleRate() > 0.0 ? processor.getSampleRate() : 48000.0,
                             fixedClock >= 0.0 ? fixedClock : (juce::Time::getMillisecondCounterHiRes() - startedAt) * 0.001, ! shownBypassed };
     getLook (shownEffect).drawInstrument (g, areas, theme.getInks(), reading);

@@ -1,5 +1,34 @@
 #include "Instrument.h"
 
+namespace afax
+{
+
+int Reading::control (const char* name) const
+{
+    for (int i = 0; i < effect.getNumControls(); ++i)
+        if (effect.getControlId (i).fromFirstOccurrenceOf (".", false, false) == name)
+            return i;
+    jassertfalse;
+    return -1;
+}
+
+float Reading::value (const char* name) const
+{
+    float v = 0.0f;
+    if (const int i = control (name); i >= 0)
+        effect.getMovedValue (i, v);
+    return v;
+}
+
+juce::String Reading::text (const char* name) const
+{
+    const int i = control (name);
+    const auto* p = i >= 0 ? state.getParameter (effect.getControlId (i)) : nullptr;
+    return p != nullptr ? p->getText (p->convertTo0to1 (value (name)), 1024) : juce::String();
+}
+
+} // namespace afax
+
 namespace afax::instrument
 {
 

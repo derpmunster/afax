@@ -31,7 +31,7 @@ public:
     Chorus() : EffectBase (EffectId::chorus) {}
 
     static constexpr int maxVoices = 8;
-    static constexpr float maxCents = 50.0f;
+    static constexpr float maxCents = 50.0f, maxSweepMs = 12.0f, takeSpreadMs = 28.0f;
     enum Style { modern, ensemble, dimension, tape, poly60I, poly60II, poly60Both, poly8, bluePedal, doubler };
     enum P { rate, depth, voices, width, level, style,
              delay, feedback, tone, lowCut, drift, warmth, sync, note, killDry,
@@ -61,6 +61,122 @@ public:
         addFloat (g, "timing", "Timing", 0.0f, 100.0f, 40.0f, Unit::percent, true);
     }
 
+    /** How the voices' delays move: how far and how fast from the controls, and where they are now.
+        The sound and its picture both come from here. Drift is on top, for the sound only. */
+    struct Sweep
+    {
+        int style = modern;
+        float hz = 0.6f, shimmerHz = 3.6f;
+        float sineMs = 0.0f, triMs = 0.0f, shimmerMs = 0.0f, takeMs = 0.0f, loose = 0.0f;
+        float phase = 0.0f, shimmerPhase = 0.0f;
+        double takeClock = 0.0;
+
+        void setReach (float cents) noexcept
+        {
+            // A sine sweep of A seconds at f Hz shifts the pitch by up to 2·pi·f·A, a triangle by 4·f·A.
+            const float shift = std::exp2 (cents / 1200.0f) - 1.0f;
+            sineMs = std::min (maxSweepMs, 1000.0f * shift / (dsp::twoPi * hz));
+            triMs = std::min (maxSweepMs, 1000.0f * shift / (4.0f * hz));
+            shimmerHz = std::min (7.0f, hz * 6.0f);
+            shimmerMs = std::min (maxSweepMs, 1000.0f * shift / (dsp::twoPi * shimmerHz));
+            // A random walk that covers A ms between steps shifts the pitch by at most 1.5·2A·f.
+            takeMs = std::min (maxSweepMs, 1000.0f * shift / (3.0f * hz));
+        }
+
+        void advance (double seconds) noexcept
+        {
+            phase += (float) (hz * seconds);
+            shimmerPhase += (float) (shimmerHz * seconds);
+            takeClock += hz * seconds;
+        }
+
+        /** How far voice `k` is from its own middle on side `ch`, in ms. Later is flatter. */
+        float at (int k, int ch) const noexcept
+        {
+            const float spread = 0.6180340f * (float) k;
+            const float sideOffset = style == bluePedal ? 0.0f                                      // a mono pedal
+                                   : (style == dimension || isPoly60 (style)) ? 0.5f : 0.25f;       // inverted or quadrature
+            const float ph = phase + spread + (ch == 1 ? sideOffset : 0.0f);
+            switch (style)
+            {
+                case ensemble:
+                    return 0.75f * sineMs * std::sin (dsp::twoPi * ph)
+                           + 0.25f * shimmerMs * std::sin (dsp::twoPi * (shimmerPhase + spread + 0.33f * (float) ch));
+                case poly8:
+                    return 0.85f * sineMs * std::sin (dsp::twoPi * ph)
+                           + 0.15f * shimmerMs * std::sin (dsp::twoPi * (shimmerPhase + spread + 0.25f * (float) ch));
+                case dimension:
+                case bluePedal:  return triMs * triangle (ph);
+                case poly60I:
+                case poly60II:   return poly60Ms * triangle (ph);
+                case poly60Both: return poly60BothMs * std::sin (dsp::twoPi * ph);
+                case doubler:
+                {
+                    // Each take has its own lateness, and two walks: a quick one for pitch, a slow one for timing.
+                    // They turn at different times, or all takes would be in tune at the same moments.
+                    const int take = 2 * k + ch;
+                    const float late = 0.61803399f * (float) take + 0.2f;
+                    const double own = 977.0 * take + late;
+                    return takeMs * dsp::driftAt (own + takeClock) + 2.0f * loose * dsp::driftAt (own + 500.0 + 0.23 * takeClock)
+                           + loose * (2.0f + (takeSpreadMs - 2.0f) * (late - std::floor (late)));
+                }
+                default:         return sineMs * std::sin (dsp::twoPi * ph);
+            }
+        }
+
+        /** The furthest `at` goes to the early side. */
+        float reachMs() const noexcept
+        {
+            switch (style)
+            {
+                case dimension:
+                case bluePedal:  return triMs;
+                case poly60I:
+                case poly60II:   return poly60Ms;
+                case poly60Both: return poly60BothMs;
+                case doubler:    return takeMs + 2.0f * loose;
+                default:         return sineMs;
+            }
+        }
+
+        /** The most a voice gets out of tune, in cents. */
+        float mostCents() const noexcept
+        {
+            const float sine = dsp::twoPi * hz, shimmer = dsp::twoPi * shimmerHz, triangular = 4.0f * hz, walk = 3.0f * hz;
+            float msPerSecond = sine * sineMs;
+            switch (style)
+            {
+                case ensemble:   msPerSecond = 0.75f * sine * sineMs + 0.25f * shimmer * shimmerMs; break;
+                case poly8:      msPerSecond = 0.85f * sine * sineMs + 0.15f * shimmer * shimmerMs; break;
+                case dimension:
+                case bluePedal:  msPerSecond = triangular * triMs; break;
+                case poly60I:
+                case poly60II:   msPerSecond = triangular * poly60Ms; break;
+                case poly60Both: msPerSecond = sine * poly60BothMs; break;
+                case doubler:    msPerSecond = walk * (takeMs + 0.23f * 2.0f * loose); break;
+                default:         break;
+            }
+            return 1200.0f * std::log2 (1.0f + 0.001f * msPerSecond);
+        }
+
+        // The originals sweep between 1.66 and 5.35 ms; with both buttons in, a fast, shallow wobble between 3.3 and 3.7 ms.
+        static constexpr float poly60Ms = 1.845f, poly60BothMs = 0.2f;
+    };
+
+    /** The sweep at this moment, for the picture. */
+    Sweep getSweep() const
+    {
+        Sweep s;
+        s.style = pi (style);
+        s.hz = isPoly60 (s.style) ? poly60Rate (s.style) : shownHz.load (std::memory_order_relaxed);
+        s.setReach (maxCents * p (depth) / 100.0f);
+        s.loose = p (timing) / 100.0f;
+        s.phase = shownPhase.load (std::memory_order_relaxed);
+        s.shimmerPhase = shownShimmer.load (std::memory_order_relaxed);
+        s.takeClock = shownClock.load (std::memory_order_relaxed);
+        return s;
+    }
+
     void prepare (const juce::dsp::ProcessSpec& spec) override
     {
         sr = spec.sampleRate;
@@ -76,11 +192,11 @@ public:
     {
         line.clear();
         hp.reset(); lp.reset(); sat.reset();
-        phase = shimmerPhase = 0.0f;
+        sweep.phase = sweep.shimmerPhase = 0.0f;
         wander = {};
         for (int v = 0; v < maxVoices; ++v)
             wander[(size_t) v].reset ((float) v / maxVoices); // each voice wanders on its own
-        takeClock = 0.0;
+        sweep.takeClock = 0.0;
         fb = {};
         counter = 0;
         snap = true;
@@ -93,8 +209,9 @@ public:
         const int nch = std::min (2, b.getNumChannels());
         const int st = pi (style);
 
-        hz = isPoly60 (st) ? poly60Rate (st)
-           : pb (sync) ? (float) (c.bpm / 60.0 / noteDivisionBeats (pi (note))) : p (rate);
+        sweep.style = st;
+        sweep.hz = isPoly60 (st) ? poly60Rate (st)
+                 : std::max (0.01f, pb (sync) ? (float) (c.bpm / 60.0 / noteDivisionBeats (pi (note))) : p (rate));
         const float styleTone = styleRollOff (st); // bucket-brigade and tape roll-off
         hp.setup (true, sr, p (lowCut), 2);
         lp.setup (false, sr, std::min (p (tone), styleTone), 2);
@@ -141,6 +258,10 @@ public:
             if (nch > 1)
                 b.getWritePointer (1)[i] = in[1] * dryNow + (mid - side) * wetNow;
         }
+        shownHz.store (sweep.hz, std::memory_order_relaxed);
+        shownPhase.store (sweep.phase, std::memory_order_relaxed);
+        shownShimmer.store (sweep.shimmerPhase, std::memory_order_relaxed);
+        shownClock.store (sweep.takeClock, std::memory_order_relaxed);
     }
 
     double getTailSeconds() const override { return 1.0; }
@@ -152,12 +273,11 @@ public:
             return juce::String (st == poly60I ? "Mode I" : (st == poly60II ? "Mode II" : "Mode I+II"))
                  + ", " + juce::String (poly60Rate (st), 2) + " Hz, fixed like the original";
         const int count = activeVoices (st);
+        const auto cents = juce::String (juce::roundToInt (getSweep().mostCents())) + " cents"; // a slow sweep gets less far than Depth asks
         if (st == doubler)
             return juce::String (count) + (count == 1 ? " double" : " doubles") + " on each side, up to "
-                 + juce::String (juce::roundToInt (p (delay) + takeSpreadMs * p (timing) / 100.0f)) + " ms late, within "
-                 + juce::String (juce::roundToInt (maxCents * p (depth) / 100.0f)) + " cents";
-        return juce::String (count) + (count == 1 ? " voice, " : " voices, ")
-             + juce::String (juce::roundToInt (maxCents * p (depth) / 100.0f)) + " cents";
+                 + juce::String (juce::roundToInt (p (delay) + takeSpreadMs * p (timing) / 100.0f)) + " ms late, within " + cents;
+        return juce::String (count) + (count == 1 ? " voice, " : " voices, ") + cents;
     }
 
     /** Voices in use, out of eight: the copies coming out of the machine. */
@@ -165,7 +285,6 @@ public:
 
 private:
     static constexpr int controlStep = 16;
-    static constexpr float maxSweepMs = 12.0f, takeSpreadMs = 28.0f;
 
     struct Voice
     {
@@ -218,22 +337,13 @@ private:
         follow (baseMs, p (delay));
         follow (centsNow, maxCents * p (depth) / 100.0f);
 
-        // A sine sweep of A seconds at f Hz shifts the pitch by up to 2·pi·f·A, a triangle by 4·f·A.
-        const float shift = std::exp2 (centsNow / 1200.0f) - 1.0f;
-        const float f = std::max (0.01f, hz);
-        const float sineMs = std::min (maxSweepMs, 1000.0f * shift / (dsp::twoPi * f));
-        const float triMs = std::min (maxSweepMs, 1000.0f * shift / (4.0f * f));
-        const float shimmerHz = std::min (7.0f, f * 6.0f);
-        const float shimmerMs = std::min (maxSweepMs, 1000.0f * shift / (dsp::twoPi * shimmerHz));
-
-        phase += f * (float) controlStep / (float) sr;
-        phase -= std::floor (phase);
-        shimmerPhase += shimmerHz * (float) controlStep / (float) sr;
-        shimmerPhase -= std::floor (shimmerPhase);
-        takeClock += (double) f * controlStep / sr;
-        follow (looseNow, p (timing) / 100.0f);
-        // A random walk that covers A ms between steps shifts the pitch by at most 1.5·2A·f.
-        const float takeMs = std::min (maxSweepMs, 1000.0f * shift / (3.0f * f));
+        sweep.setReach (centsNow);
+        sweep.phase += sweep.hz * (float) controlStep / (float) sr;
+        sweep.phase -= std::floor (sweep.phase);
+        sweep.shimmerPhase += sweep.shimmerHz * (float) controlStep / (float) sr;
+        sweep.shimmerPhase -= std::floor (sweep.shimmerPhase);
+        sweep.takeClock += (double) sweep.hz * controlStep / sr;
+        follow (sweep.loose, p (timing) / 100.0f);
 
         const float driftMs = p (drift) / 100.0f * (st == tape ? 2.5f : 1.2f);
         const float controlRate = (float) sr / controlStep;
@@ -248,50 +358,13 @@ private:
             sum += targetGain;
             power += targetGain * targetGain;
 
-            const float spread = 0.6180340f * (float) k;
             const float random = wander[(size_t) k].process (controlRate, (st == tape ? 0.9f : 0.3f) + 0.05f * (float) k, dsp::Lfo::Shape::random);
             for (int ch = 0; ch < 2; ++ch)
             {
-                const float sideOffset = st == bluePedal ? 0.0f                                  // a mono pedal
-                                       : (st == dimension || isPoly60 (st)) ? 0.5f : 0.25f;      // inverted or quadrature
-                const float ph = phase + spread + (ch == 1 ? sideOffset : 0.0f);
-                float sweep = 0.0f, reach = sineMs;
-                float centre = 0.0f;
-                switch (st)
-                {
-                    case ensemble:
-                        sweep = 0.75f * sineMs * std::sin (dsp::twoPi * ph)
-                                + 0.25f * shimmerMs * std::sin (dsp::twoPi * (shimmerPhase + spread + 0.33f * (float) ch));
-                        break;
-                    case poly8:
-                        sweep = 0.85f * sineMs * std::sin (dsp::twoPi * ph)
-                                + 0.15f * shimmerMs * std::sin (dsp::twoPi * (shimmerPhase + spread + 0.25f * (float) ch));
-                        break;
-                    case dimension:
-                    case bluePedal: sweep = triMs * triangle (ph); reach = triMs; break;
-                    case poly60I:
-                    case poly60II:   // the original sweeps its delay between 1.66 and 5.35 ms
-                        sweep = 1.845f * triangle (ph); reach = 1.845f; centre = 3.505f; break;
-                    case poly60Both: // both buttons: a fast, shallow wobble between 3.3 and 3.7 ms
-                        sweep = 0.2f * std::sin (dsp::twoPi * ph); reach = 0.2f; centre = 3.5f; break;
-                    case doubler:
-                    {
-                        // Each take has its own lateness, and two walks: a quick one for pitch, a slow one for timing.
-                        const int take = 2 * k + ch;
-                        const double own = 977.0 * take;
-                        const float late = 0.61803399f * (float) take + 0.2f;
-                        sweep = takeMs * dsp::driftAt (own + takeClock) + 2.0f * looseNow * dsp::driftAt (own + 500.0 + 0.23 * takeClock)
-                                + looseNow * (2.0f + (takeSpreadMs - 2.0f) * (late - std::floor (late)));
-                        reach = takeMs + 2.0f * looseNow;
-                        break;
-                    }
-                    default:        sweep = sineMs * std::sin (dsp::twoPi * ph); break;
-                }
-                if (centre <= 0.0f)
-                    centre = std::max (baseMs * (1.0f + 0.07f * (float) k), reach + driftMs + 1.0f);
-                else
-                    centre = std::max (centre, reach + driftMs + 0.25f);
-                const float target = 0.001f * (float) sr * (centre + sweep + driftMs * random);
+                float centre = std::max (baseMs * (1.0f + 0.07f * (float) k), sweep.reachMs() + driftMs + 1.0f);
+                if (isPoly60 (st)) // where the original's delay sits
+                    centre = std::max (st == poly60Both ? 3.5f : 3.505f, sweep.reachMs() + driftMs + 0.25f);
+                const float target = 0.001f * (float) sr * (centre + sweep.at (k, ch) + driftMs * random);
                 auto& s = smoothed[(size_t) k][(size_t) ch];
                 s += (snap ? 1.0f : delayGlide) * (target - s);
                 if (snap)
@@ -317,10 +390,10 @@ private:
     std::array<std::array<float, 2>, maxVoices> smoothed {};
     std::array<dsp::Lfo, maxVoices> wander;
     std::array<float, 2> fb {};
-    float phase = 0.0f, shimmerPhase = 0.0f, hz = 0.6f;
+    Sweep sweep;
+    std::atomic<float> shownHz { 0.6f }, shownPhase { 0.0f }, shownShimmer { 0.0f };
+    std::atomic<double> shownClock { 0.0 };
     float wetNow = 0.0f, dryNow = 1.0f, widthNow = 1.0f, baseMs = 10.0f, centsNow = 0.0f;
-    double takeClock = 0.0;
-    float looseNow = 0.0f;
     float averageGain = 1.0f, powerGain = 1.0f, paramGlide = 1.0f, delayGlide = 1.0f;
     int counter = 0;
     bool snap = true;
