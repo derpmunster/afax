@@ -64,6 +64,8 @@ target_sources(AFAX PRIVATE
     src/ui/FocusBar.cpp
     src/ui/PresetBrowser.cpp
     src/ui/ResponseCurve.cpp
+    src/ui/GainHistoryView.cpp
+    src/ui/CabinetStrip.cpp
     src/ui/MaisteriStrip.cpp)
 target_include_directories(AFAX PUBLIC src)
 target_compile_definitions(AFAX PUBLIC

@@ -2,6 +2,8 @@
 
 #include "EffectBase.h"
 #include "dsp/DspCore.h"
+#include "dsp/Space.h"
+#include "CabinetFile.h"
 
 namespace afax
 {
@@ -12,32 +14,51 @@ namespace afax
     clipper decides which frequencies get driven hardest, the clipper's curve (soft,
     hard, asymmetric, two stages) sets the harmonics, and an EQ after it shapes the result.
     They are appended to the list so the first six keep their saved index. Cabinet adds a
-    speaker-cabinet voicing (resonance, mid shape, steep top roll-off) after the tone. */
+    speaker-cabinet voicing (resonance, mid shape, steep top roll-off) after the tone,
+    or runs the sound through a cabinet recording of the user's own.
+
+    Clean Low splits the lows off before the distortion and adds them back untouched. */
 class Dissari final : public EffectBase
 {
 public:
     Dissari() : EffectBase (EffectId::dissari) {}
 
-    enum P { drive, character, tone, autoGain, bias, dynamics, preHp, postLp, quality, cabinet, numParams };
+    enum P { drive, character, tone, autoGain, bias, dynamics, preHp, postLp, quality, cabinet,
+             cleanLow, ownCab, // v0.6.0
+             numParams };
     enum Character { warmTube, tape, crunch, fuzz, rectify, fold,
                      greenOverdrive, rodent, germanium, triangleFuzz, plexi, britishStack, usClean };
     enum Cabinet { cabOff, cab1x12, cab2x12, cab4x12, cab4x10Bass, cabRadio };
 
     void addParameters (juce::AudioProcessorParameterGroup& g) override
     {
+        setGroup ("Distortion");
         addFloat (g, "drive", "Drive", 0.0f, 48.0f, 12.0f, Unit::dB, true);
         addChoice (g, "character", "Character", { "Warm Tube", "Tape", "Crunch", "Fuzz", "Rectify", "Fold",
                                                     "Green Overdrive", "Rodent Distortion", "Germanium Fuzz", "Triangle Fuzz",
                                                     "Plexi Crunch", "British Stack", "US Clean Amp" }, 0, true);
+        setGroup ("Tone");
         addFloat (g, "tone", "Tone", -100.0f, 100.0f, 0.0f, Unit::percent, true);
+        setGroup ("Distortion");
         addBool (g, "autogain", "Auto Gain", true, true);
         addFloat (g, "bias", "Bias", 0.0f, 100.0f, 0.0f, Unit::percent, false);
         addFloat (g, "dynamics", "Dynamic Drive", 0.0f, 100.0f, 0.0f, Unit::percent, false);
+        setGroup ("Tone");
         addFloat (g, "prehp", "Pre High-Pass", 20.0f, 1000.0f, 20.0f, Unit::Hz, false, 120.0f);
         addFloat (g, "postlp", "Post Low-Pass", 1000.0f, 20000.0f, 20000.0f, Unit::Hz, false, 6000.0f);
+        setGroup ("Distortion");
         addChoice (g, "quality", "Quality", { "Good (2x)", "Best (4x)" }, 0, false);
+        setGroup ("Cabinet");
         addChoice (g, "cabinet", "Cabinet", { "Off", "1x12 Open Back", "2x12 Vintage", "4x12 British",
                                                 "4x10 Bass", "Radio Speaker" }, 0, true);
+        // v0.6.0 (appended). Own Cabinet is a switch of its own, not another choice in the
+        // list, so automation recorded on Cabinet keeps pointing at the same speaker.
+        setVersionHint (2);
+        setGroup ("Tone");
+        addFloat (g, "cleanlow", "Clean Low", 20.0f, 500.0f, 20.0f, Unit::HzOrOff, true, 120.0f);
+        setGroup ("Cabinet");
+        addBool (g, "owncab", "Own Cabinet", false, false);
+        orderUiGroups ({ "Distortion", "Tone", "Cabinet" });
     }
 
     void prepare (const juce::dsp::ProcessSpec& spec) override
@@ -49,10 +70,18 @@ public:
         os2->initProcessing (spec.maximumBlockSize);
         os4->initProcessing (spec.maximumBlockSize);
         autoGainState.prepare (sr, (int) spec.maximumBlockSize);
+        split.prepare ({ sr, spec.maximumBlockSize, 2 });
+        lowDelay.setMaxSamples (256, 2);
+        lowBand.setSize (2, (int) spec.maximumBlockSize);
+        cleanNow.prepare (sr, 15.0f);
+        ownCabinet.prepare (spec);
     }
 
     void release() override
     {
+        ownCabinet.release();
+        lowDelay.release();
+        lowBand.setSize (0, 0);
         os2.reset();
         os4.reset();
     }
@@ -66,6 +95,9 @@ public:
         voicePreLow.reset(); voicePreHigh.reset(); voicePostLow.reset(); voicePostMid.reset(); voicePostMid2.reset(); voiceLp.reset();
         cabHp.reset(); cabLp.reset();
         for (auto& f : cabBell) f.reset();
+        clearLowBand();
+        ownCabinet.reset();
+        fresh = true;
     }
 
     void process (const ProcessContext& c) override
@@ -73,6 +105,7 @@ public:
         auto& b = c.main;
         const int n = b.getNumSamples();
         const int nch = std::min (2, b.getNumChannels());
+        const bool cleaning = takeLowBand (b, n, nch);
         const float inRms = dsp::blockRms (b, n);
 
         const float hp = p (preHp);
@@ -190,7 +223,8 @@ public:
         }
 
         const int cab = pi (cabinet);
-        if (cab != cabOff)
+        const bool own = pb (ownCab) && ownCabinet.process (b, n, nch);
+        if (cab != cabOff && ! own)
         {
             const auto& cv = cabinetVoicing (cab);
             cabHp.setup (true, sr, cv.hpHz, 2);
@@ -215,7 +249,14 @@ public:
             const float g = autoGainState.update (inRms, dsp::blockRms (b, n));
             b.applyGain (0, n, g);
         }
+        if (cleaning)
+            returnLowBand (b, n, nch);
     }
+
+    void messageThreadTick (juce::AudioProcessorValueTreeState& state) override { ownCabinet.tick (state); }
+    /** The user's cabinet recording (message thread). */
+    CabinetFile& getOwnCabinet() noexcept { return ownCabinet; }
+    bool isWarning() const override { return pb (ownCab) && ! ownCabinet.isLoaded(); }
 
     int getLatencySamples() const override { return latency.load(); }
 
@@ -226,7 +267,11 @@ public:
                                                "RODENT", "GERMANIUM", "TRIANGLE FUZZ", "PLEXI", "BRITISH STACK", "US CLEAN" };
         auto text = names[juce::jlimit (0, names.size() - 1, pi (character))] + ", " + juce::String (p (drive), 1) + " DB";
         const int cab = pi (cabinet);
-        if (cab > 0 && cab < 6)
+        if (isWarning())
+            return "NO CABINET FILE LOADED";
+        if (pb (ownCab))
+            text << " INTO OWN CAB";
+        else if (cab > 0 && cab < 6)
             text << " INTO " << cabs[cab];
         return text;
     }
@@ -270,7 +315,66 @@ private:
         return table[juce::jlimit (0, 4, cab - 1)];
     }
 
+    /** Splits the lows off the sound, before anything else touches it. */
+    bool takeLowBand (juce::AudioBuffer<float>& b, int n, int nch) noexcept
+    {
+        const float hz = p (cleanLow), to = hz > 20.05f ? 1.0f : 0.0f;
+        if (fresh)
+            cleanNow.snap (to);
+        fresh = false;
+        if (! cleanNow.active (to))
+        {
+            if (wasCleaning)
+                clearLowBand();
+            wasCleaning = false;
+            return false;
+        }
+        wasCleaning = true;
+        if (to > 0.0f)
+            split.setCutoffFrequency (hz);
+        for (int i = 0; i < n; ++i)
+        {
+            const float amount = cleanNow.next (to);
+            for (int ch = 0; ch < nch; ++ch)
+            {
+                auto& x = b.getWritePointer (ch)[i];
+                float lo = 0.0f, hi = 0.0f;
+                split.processSample (ch, x, lo, hi);
+                lowBand.getWritePointer (ch)[i] = amount * lo;
+                x += amount * (hi - x);
+            }
+        }
+        return true;
+    }
+
+    /** Adds the clean lows back, delayed as much as the oversampling delayed the rest. */
+    void returnLowBand (juce::AudioBuffer<float>& b, int n, int nch) noexcept
+    {
+        const int late = latency.load();
+        for (int i = 0; i < n; ++i)
+        {
+            for (int ch = 0; ch < nch; ++ch)
+            {
+                lowDelay.push (ch, lowBand.getReadPointer (ch)[i]);
+                b.getWritePointer (ch)[i] += lowDelay.readInt (ch, late);
+            }
+            lowDelay.advance();
+        }
+    }
+
+    void clearLowBand() noexcept
+    {
+        split.reset();
+        lowDelay.clear();
+    }
+
     double sr = 44100.0;
+    juce::dsp::LinkwitzRileyFilter<float> split;
+    dsp::DelayLine lowDelay;
+    juce::AudioBuffer<float> lowBand;
+    dsp::Glide cleanNow;
+    bool fresh = true, wasCleaning = false;
+    CabinetFile ownCabinet;
     std::unique_ptr<juce::dsp::Oversampling<float>> os2, os4;
     dsp::Adaa<dsp::shapers::Tanh> tanhS;
     dsp::Adaa<dsp::shapers::Atan> atanS;

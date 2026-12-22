@@ -85,3 +85,12 @@ Smear, the resonant filter and the pitch voice are all at or below unity in the 
 
 ## D28: Make Room compares two tracks instead of ducking one (2026-12-22)
 Iikuu's Make Room dips an area only when the key is playing there and this track is loud enough there to cover it. A track that already sits below the key is left alone, so the control can stay on without thinning the mix. Tame works on what sticks out from its neighbours, not on absolute level, so it needs no threshold.
+
+## D29: Density follows each band's own average instead of a threshold (2026-12-22)
+A fixed threshold makes a one-knob control depend on the input level and changes the tone, because the highs are always quieter than the lows. Density pulls each band towards its own three-second average from both sides and takes out its own average gain, so tone and level stay.
+
+## D30: Auto Gain beyond 18 dB only pays back reduction that is happening now (2026-12-22)
+MultiKompro can turn the sound down by 40 dB, more than Auto Gain could make up. It now can, but the part above 18 dB is limited to the reduction at that moment, so the first hit after a pause can't come out 40 dB too loud.
+
+## D31: Own Cabinet is a separate switch (2026-12-22)
+Another choice in the Cabinet list would have moved automation and stored line changes to a different speaker, because hosts save choices as a position between 0 and 1. New choices should only be added where that is acceptable.

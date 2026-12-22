@@ -39,6 +39,7 @@ private:
     void returnKeyPressed (int) override { close(); }
     juce::String getNameForRow (int row) override;
     juce::String getTooltipForRow (int row) override;
+    using juce::Component::keyPressed;
     bool keyPressed (const juce::KeyPress&, juce::Component*) override;
 
     void filterChanged();

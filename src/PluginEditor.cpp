@@ -167,6 +167,8 @@ EditorView::~EditorView()
     panel.reset();
     curve.reset();
     maisteriStrip.reset();
+    gainHistory.reset();
+    cabinetStrip.reset();
     setLookAndFeel (nullptr);
 }
 
@@ -239,6 +241,8 @@ void EditorView::rebuildControls()
     panel.reset();
     curve.reset();
     maisteriStrip.reset();
+    gainHistory.reset();
+    cabinetStrip.reset();
     focusBar.reset();
 
     auto& effect = processor.getEffectHost().get ((int) shownEffect);
@@ -254,6 +258,17 @@ void EditorView::rebuildControls()
     {
         maisteriStrip = std::make_unique<MaisteriStrip> (processor, *m);
         addAndMakeVisible (*maisteriStrip);
+    }
+    if (effect.hasGainHistory())
+        if (auto* threshold = processor.getState().getParameter (juce::String (effect.getInfo().key.data(), effect.getInfo().key.size()) + ".threshold"))
+        {
+            gainHistory = std::make_unique<GainHistoryView> (effect, *threshold);
+            addAndMakeVisible (*gainHistory);
+        }
+    if (auto* d = dynamic_cast<Dissari*> (&effect))
+    {
+        cabinetStrip = std::make_unique<CabinetStrip> (processor, *d);
+        addAndMakeVisible (*cabinetStrip);
     }
     if (AfaxProcessor::canFocus (shownEffect) && focusButton.getToggleState())
     {
@@ -325,6 +340,8 @@ void EditorView::pollNow()
         curve->pollNow();
     if (maisteriStrip != nullptr)
         maisteriStrip->pollNow();
+    if (gainHistory != nullptr)
+        gainHistory->pollNow();
 }
 
 void EditorView::timerCallback()
@@ -831,6 +848,13 @@ void EditorView::layoutBody()
         maisteriStrip->setBounds (r.removeFromTop (46));
         r.removeFromTop (4);
     }
+    if (gainHistory != nullptr)
+    {
+        gainHistory->setBounds (r.removeFromTop (advanced ? 100 : 160));
+        r.removeFromTop (4);
+    }
+    if (cabinetStrip != nullptr)
+        cabinetStrip->setBounds (r.removeFromBottom (CabinetStrip::height));
     viewport.setBounds (r);
 
     if (panel != nullptr)

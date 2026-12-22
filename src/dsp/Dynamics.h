@@ -131,6 +131,91 @@ private:
 };
 
 //==============================================================================
+/** More or less attack on each hit, whatever its level: compares a quick envelope with a
+    slower copy of itself, so steady sound gives no difference and isn't touched. */
+class Punch
+{
+public:
+    void prepare (double sampleRate) noexcept
+    {
+        fastAtt = msToCoeff (0.2f, sampleRate);
+        fall = msToCoeff (70.0f, sampleRate);
+        slowAtt = msToCoeff (35.0f, sampleRate);
+        glide = msToCoeff (0.25f, sampleRate);
+        reset();
+    }
+    void reset() noexcept { fast = slow = floorLevel; gainDb = 0.0f; }
+
+    /** `level`: the louder channel, rectified. `amount`: -1 (softer hits) to 1 (harder). */
+    float process (float level, float amount) noexcept
+    {
+        const float x = level + floorLevel; // so that hiss has no hits
+        fast = x + (x > fast ? fastAtt : fall) * (fast - x);
+        slow = fast + (fast > slow ? slowAtt : fall) * (slow - fast);
+        const float hit = juce::jlimit (0.0f, 14.0f, gainToDb (fast / slow) - 1.0f);
+        const float to = amount * hit * (amount > 0.0f ? 0.6f : 0.85f);
+        gainDb = to + glide * (gainDb - to);
+        return dbToGain (gainDb);
+    }
+
+private:
+    static constexpr float floorLevel = 0.002f;
+    float fastAtt = 0, fall = 0, slowAtt = 0, glide = 0;
+    float fast = floorLevel, slow = floorLevel, gainDb = 0.0f;
+};
+
+/** The last seconds of a compressor's work, written by the audio thread and drawn by the
+    editor. A reader can at worst see one moment twice, which nobody can tell from a graph. */
+class GainHistory
+{
+public:
+    static constexpr int size = 1024, perSecond = 100;
+
+    void prepare (double sampleRate) noexcept { step = std::max (1, (int) (sampleRate / perSecond)); }
+    void reset() noexcept { count = 0; level = 0.0f; gain = 1.0f; }
+
+    void push (float levelNow, float gainNow) noexcept
+    {
+        level = std::max (level, levelNow);
+        gain = std::min (gain, gainNow);
+        if (++count < step)
+            return;
+        const auto n = written.load (std::memory_order_relaxed);
+        auto& m = moments[(size_t) (n % size)];
+        m.level.store (gainToDb (level), std::memory_order_relaxed);
+        m.reduction.store (-gainToDb (gain), std::memory_order_relaxed);
+        written.store (n + 1, std::memory_order_release);
+        reset();
+    }
+
+    /** Calls `fn (index, levelDb, reductionDb)` for the newest `num` moments, oldest first. */
+    template <typename Fn>
+    unsigned read (int num, Fn&& fn) const
+    {
+        const auto n = written.load (std::memory_order_acquire);
+        for (int k = 0; k < num; ++k)
+        {
+            const auto back = (unsigned) (num - k);
+            if (back > n || back > (unsigned) size)
+                fn (k, -100.0f, 0.0f);
+            else
+            {
+                const auto& m = moments[(size_t) ((n - back) % size)];
+                fn (k, m.level.load (std::memory_order_relaxed), m.reduction.load (std::memory_order_relaxed));
+            }
+        }
+        return n;
+    }
+
+private:
+    struct Moment { std::atomic<float> level { -100.0f }, reduction { 0.0f }; };
+    std::array<Moment, size> moments;
+    std::atomic<unsigned> written { 0 };
+    int step = 480, count = 0;
+    float level = 0.0f, gain = 1.0f;
+};
+
+//==============================================================================
 /** Lookahead brick-wall limiter with optional true-peak detection.
     Gain path: required gain -> sliding minimum (lookahead + 1) -> release smoothing
     -> moving average (lookahead). Every averaged value is ≤ the requirement of the

@@ -1,5 +1,6 @@
 // v0.6.0: the tools that make sounds fit together.
 #include "TestRig.h"
+#include "effects/Dissari.h"
 #include <catch2/catch_approx.hpp>
 
 using namespace afax;
@@ -173,14 +174,17 @@ TEST_CASE ("Iikuu Listen plays one band, and bands 7 and 8 work", "[v060][mix][i
     CHECK (toneDb (out, 1000.0) < -50.0);
 }
 
-TEST_CASE ("Iikuu's new controls move without clicks", "[v060][mix][smoothing][iikuu]")
+namespace
 {
-    auto clicks = [] (const juce::String& id, float a, float b)
+    /** What is left above 4 kHz while a control jumps back and forth under a 220 Hz tone (dB):
+        clicks and zipper noise. */
+    double clicks (EffectId fx, const juce::String& id, float a, float b, std::vector<std::pair<const char*, float>> settings = {})
     {
         static const auto in = tones (2.0, { { 220.0, 0.3f } });
-        Rig r (EffectId::iikuu, sr, true);
-        r.set ("iikuu.b2gain", 6.0f);
-        auto* prm = r.p.getState().getParameter ("iikuu." + id);
+        Rig r (fx, sr, true);
+        for (auto [name, v] : settings)
+            r.set (name, v);
+        auto* prm = r.p.getState().getParameter (id);
         juce::AudioBuffer<float> out (2, in.getNumSamples()), buf (4, block);
         for (int pos = 0; pos + block <= in.getNumSamples(); pos += block)
         {
@@ -200,9 +204,333 @@ TEST_CASE ("Iikuu's new controls move without clicks", "[v060][mix][smoothing][i
             sum += i > 9600 ? (double) v * v : 0.0;
         }
         return 10.0 * std::log10 (sum / 80400 + 1.0e-20);
+    }
+} // namespace
+
+TEST_CASE ("The new controls that fit sounds together move without clicks", "[v060][mix][smoothing]")
+{
+    const std::vector<std::pair<const char*, float>> lift { { "iikuu.b2gain", 6.0f } };
+    CHECK (clicks (EffectId::iikuu, "iikuu.makeroom", 0.0f, 100.0f, lift) < -75.0);
+    CHECK (clicks (EffectId::iikuu, "iikuu.tame", 0.0f, 100.0f, lift) < -75.0);
+    CHECK (clicks (EffectId::iikuu, "iikuu.autogain", 0.0f, 1.0f, lift) < -75.0);
+    CHECK (clicks (EffectId::iikuu, "iikuu.listen", 0.0f, 2.0f, lift) < -70.0);
+    CHECK (clicks (EffectId::moltibandi, "moltibandi.density", 0.0f, 100.0f) < -75.0);
+    CHECK (clicks (EffectId::presoori, "presoori.punch", -100.0f, 100.0f) < -75.0);
+    CHECK (clicks (EffectId::presoori, "presoori.sclisten", 0.0f, 1.0f, { { "presoori.schp", 200.0f } }) < -70.0);
+    CHECK (clicks (EffectId::dissari, "dissari.cleanlow", 20.0f, 400.0f, { { "dissari.drive", 0.0f }, { "dissari.autogain", 0.0f }, { "dissari.postlp", 1000.0f } }) < -70.0);
+}
+
+//==============================================================================
+namespace
+{
+    /** Alternating quiet and loud seconds of noise, `gap` dB apart. */
+    juce::AudioBuffer<float> steps (float amp, float gapDb, int seconds = 8)
+    {
+        auto b = pink (seconds, amp, 11);
+        for (int s = 0; s < seconds; s += 2)
+            b.applyGain (s * 48000, 48000, juce::Decibels::decibelsToGain (-gapDb));
+        return b;
+    }
+    /** Level of whole second `s`, without its first 0.4 s. */
+    double secondDb (const juce::AudioBuffer<float>& b, int s, double from = 0.4)
+    {
+        juce::AudioBuffer<float> part (2, (int) ((1.0 - from) * 48000));
+        for (int ch = 0; ch < 2; ++ch)
+            part.copyFrom (ch, 0, b, ch, (int) ((s + from) * 48000), part.getNumSamples());
+        return rmsDb (part, 0);
+    }
+    float peakOf (const juce::AudioBuffer<float>& b, int start, int len) { return b.getMagnitude (start, len); }
+    void flatten (Rig& r) // MultiKompro with only what the test turns on
+    {
+        for (auto* id : { "lowamount", "midamount", "highamount" })
+            r.set (juce::String ("moltibandi.") + id, 0.0f);
+    }
+} // namespace
+
+TEST_CASE ("MultiKompro Density evens out the level at any volume and keeps the tone", "[v060][mix][moltibandi]")
+{
+    double range[2] {};
+    int k = 0;
+    for (float amp : { 0.4f, 0.04f }) // 20 dB apart
+    {
+        Rig r (EffectId::moltibandi);
+        flatten (r);
+        r.set ("moltibandi.density", 100.0f);
+        const auto in = steps (amp, 14.0f);
+        const auto out = r.run (in);
+        range[k++] = secondDb (out, 7) - secondDb (out, 6);
+        INFO ("input " << amp << ": loud to quiet " << secondDb (in, 7) - secondDb (in, 6) << " -> " << range[k - 1]
+                       << " dB, level " << rmsDb (in, 96000) << " -> " << rmsDb (out, 96000));
+        CHECK (range[k - 1] < 9.0);
+        CHECK (rmsDb (out, 96000) == Approx (rmsDb (in, 96000)).margin (1.5));
+
+        // Low and high keep their balance.
+        const auto pair = tones (4.0, { { 80.0, amp * 0.5f }, { 6000.0, amp * 0.1f } });
+        r.run (silence (48000));
+        const auto two = r.run (pair);
+        CHECK (toneDb (two, 80.0) - toneDb (two, 6000.0) == Approx (toneDb (pair, 80.0) - toneDb (pair, 6000.0)).margin (1.0));
+    }
+    CHECK (std::abs (range[0] - range[1]) < 1.0);
+
+    // Silence stays silent: the noise floor is not lifted.
+    Rig r (EffectId::moltibandi);
+    flatten (r);
+    r.set ("moltibandi.density", 100.0f);
+    r.set ("moltibandi.autogain", 0.0f);
+    r.run (pink (3.0, 0.3f, 3));
+    const auto hiss = pink (2.0, 0.0001f, 5);
+    CHECK (rmsDb (r.run (hiss), 48000) < rmsDb (hiss, 48000) + 1.0);
+}
+
+TEST_CASE ("MultiKompro keeps its level however hard it works, and pauses don't make it jump", "[v060][mix][moltibandi]")
+{
+    struct Case { float amount, threshold, up, speed; };
+    for (auto c : { Case { 100, -60, 0, 50 }, Case { 100, -60, 0, 100 }, Case { 100, -40, 100, 100 }, Case { 100, -10, 100, 0 }, Case { 60, -50, 50, 50 } })
+    {
+        Rig r (EffectId::moltibandi);
+        for (auto* band : { "low", "mid", "high" })
+        {
+            r.set (juce::String ("moltibandi.") + band + "amount", c.amount);
+            r.set (juce::String ("moltibandi.") + band + "thr", c.threshold);
+        }
+        r.set ("moltibandi.upward", c.up);
+        r.set ("moltibandi.speed", c.speed);
+        const auto in = pink (5.0, 0.4f, 21);
+        const auto out = r.run (in);
+        INFO ("amount " << c.amount << ", threshold " << c.threshold << ", upward " << c.up << ", speed " << c.speed);
+        CHECK (rmsDb (out, 3 * 48000) == Approx (rmsDb (in, 3 * 48000)).margin (1.5));
+
+        r.run (silence (2 * 48000));
+        const auto again = r.run (in);
+        INFO ("peak before the pause " << peakOf (out, 3 * 48000, 48000) << ", first 50 ms after it " << peakOf (again, 0, 2400));
+        CHECK (peakOf (again, 0, 2400) < 8.5f * peakOf (in, 0, 2400)); // never more than the 18 dB it had before
+    }
+}
+
+TEST_CASE ("MultiKompro's Attack and Release work on their own band only", "[v060][mix][moltibandi]")
+{
+    // A burst in the lows and one in the highs, straight after silence: a slower attack lets more of the start through.
+    auto start = [] (const char* id, float times, double hz)
+    {
+        Rig r (EffectId::moltibandi);
+        r.set ("moltibandi.autogain", 0.0f);
+        for (auto* band : { "low", "mid", "high" })
+        {
+            r.set (juce::String ("moltibandi.") + band + "amount", 100.0f);
+            r.set (juce::String ("moltibandi.") + band + "thr", -40.0f);
+        }
+        if (id != nullptr)
+            r.set (id, times);
+        const auto out = r.run (tones (1.0, { { hz, 0.5f } }));
+        double e = 0.0;
+        for (int i = 480; i < 2400; ++i)
+            e += (double) out.getSample (0, i) * out.getSample (0, i);
+        return 10.0 * std::log10 (e / 1920);
     };
-    CHECK (clicks ("makeroom", 0.0f, 100.0f) < -75.0);
-    CHECK (clicks ("tame", 0.0f, 100.0f) < -75.0);
-    CHECK (clicks ("autogain", 0.0f, 1.0f) < -75.0);
-    CHECK (clicks ("listen", 0.0f, 2.0f) < -70.0);
+    const double low = start (nullptr, 1, 60.0), high = start (nullptr, 1, 8000.0);
+    CHECK (start ("moltibandi.lowattack", 5.0f, 60.0) > low + 3.0);
+    CHECK (start ("moltibandi.lowattack", 5.0f, 8000.0) == Approx (high).margin (0.1));
+    CHECK (start ("moltibandi.highattack", 5.0f, 8000.0) > high + 3.0);
+
+    auto recovery = [] (float times)
+    {
+        Rig r (EffectId::moltibandi);
+        r.set ("moltibandi.autogain", 0.0f);
+        r.set ("moltibandi.midamount", 100.0f);
+        r.set ("moltibandi.midthr", -40.0f);
+        r.set ("moltibandi.midrelease", times);
+        auto in = tones (1.0, { { 1000.0, 0.5f } });
+        in.applyGain (24000, 24000, 0.02f);
+        const auto out = r.run (in);
+        return rmsDb (out, 24000 + 4800);
+    };
+    CHECK (recovery (0.2f) > recovery (5.0f) + 3.0);
+}
+
+//==============================================================================
+namespace
+{
+    /** A drum-like hit every half second: a quick decay over a quiet body. */
+    juce::AudioBuffer<float> hits (double seconds, float amp)
+    {
+        auto b = silence ((int) (seconds * sr));
+        for (int i = 0; i < b.getNumSamples(); ++i)
+        {
+            const double t = std::fmod (i / sr, 0.5);
+            const float v = amp * (float) ((0.8 * std::exp (-t / 0.02) + 0.2 * std::exp (-t / 0.2)) * std::sin (juce::MathConstants<double>::twoPi * 180.0 * t));
+            b.setSample (0, i, v);
+            b.setSample (1, i, v);
+        }
+        return b;
+    }
+    /** How far the first 20 ms of the hits stand above what follows (dB). */
+    double snap (const juce::AudioBuffer<float>& b)
+    {
+        double head = 0.0, body = 0.0;
+        for (int i = 48000; i < b.getNumSamples(); ++i)
+        {
+            const double t = std::fmod (i / sr, 0.5), e = (double) b.getSample (0, i) * b.getSample (0, i);
+            if (t < 0.02)
+                head += e / 960;
+            else if (t > 0.1 && t < 0.3)
+                body += e / 9600;
+        }
+        return 10.0 * std::log10 (head / body);
+    }
+} // namespace
+
+TEST_CASE ("PaineKompura Punch shapes hits at any level and leaves steady sound alone", "[v060][mix][presoori]")
+{
+    for (float amp : { 0.5f, 0.05f })
+    {
+        Rig r (EffectId::presoori);
+        r.set ("presoori.threshold", 0.0f); // no compression at all
+        r.set ("presoori.automakeup", 0.0f);
+        const auto in = hits (3.0, amp);
+        const double plain = snap (r.run (in));
+        r.set ("presoori.punch", 100.0f);
+        const double hard = snap (r.run (in));
+        r.set ("presoori.punch", -100.0f);
+        const double soft = snap (r.run (in));
+        INFO ("amp " << amp << ": " << soft << " / " << plain << " / " << hard);
+        CHECK (plain == Approx (snap (in)).margin (0.05));
+        CHECK (hard > plain + 3.0);
+        CHECK (soft < plain - 3.0);
+    }
+    Rig r (EffectId::presoori);
+    r.set ("presoori.threshold", 0.0f);
+    r.set ("presoori.automakeup", 0.0f);
+    for (float v : { -100.0f, 100.0f })
+    {
+        r.set ("presoori.punch", v);
+        const auto in = tones (1.5, { { 220.0, 0.3f } });
+        CHECK (toneDb (r.run (in), 220.0) == Approx (toneDb (in, 220.0)).margin (0.1));
+    }
+}
+
+TEST_CASE ("PaineKompura Sidechain Listen plays what the detector hears", "[v060][mix][presoori]")
+{
+    Rig r (EffectId::presoori, sr, true);
+    r.set ("presoori.scsource", 1.0f);
+    r.set ("presoori.schp", 500.0f);
+    r.set ("presoori.sclisten", 1.0f);
+    const auto track = tones (1.5, { { 3000.0, 0.2f } });
+    const auto key = tones (1.5, { { 60.0, 0.2f }, { 5000.0, 0.2f } });
+    for (float ahead : { 0.0f, 5.0f })
+    {
+        r.set ("presoori.lookahead", ahead);
+        const auto out = r.run (track, &key);
+        CHECK (toneDb (out, 5000.0) == Approx (-14.0).margin (0.3));
+        CHECK (toneDb (out, 60.0) < -40.0);
+        CHECK (toneDb (out, 3000.0) < -80.0);
+    }
+    CHECK (r.p.getEffectHost().get ((int) EffectId::presoori).getStatusText().contains ("LISTENING"));
+}
+
+TEST_CASE ("PaineKompura records a history of level and gain reduction", "[v060][mix][presoori]")
+{
+    Rig r (EffectId::presoori);
+    auto& fx = r.p.getEffectHost().get ((int) EffectId::presoori);
+    REQUIRE (fx.hasGainHistory());
+    std::vector<GainMoment> m (200);
+    const auto before = fx.readGainHistory (m.data(), 200);
+    auto in = tones (2.0, { { 500.0, 0.5f } });
+    in.applyGain (0, 48000, 0.02f); // a quiet second, then a loud one
+    r.run (in);
+    const auto count = fx.readGainHistory (m.data(), 200) - before;
+    CHECK (std::abs ((int) count - 200) <= 2);
+    CHECK (m[50].reductionDb < 0.1f);
+    CHECK (m[50].levelDb == Approx (-40.0f).margin (0.5f));
+    CHECK (m[190].levelDb == Approx (-6.0f).margin (0.5f));
+    CHECK (m[190].reductionDb == Approx (9.0f).margin (1.5f)); // 12 dB over at 4:1
+}
+
+//==============================================================================
+TEST_CASE ("Räyhääjä Clean Low keeps the bass as it was under heavy drive", "[v060][mix][dissari]")
+{
+    for (int quality : { 0, 1 })
+        for (int character : { 0, 3, 11 })
+        {
+            INFO ("quality " << quality << ", character " << character);
+            Rig r (EffectId::dissari);
+            r.set ("dissari.drive", 36.0f);
+            r.set ("dissari.quality", (float) quality);
+            r.set ("dissari.character", (float) character);
+            // Bass that comes and goes under a steady riff: drive flattens that movement.
+            auto in = tones (2.0, { { 55.0, 0.3f } });
+            for (int ch = 0; ch < 2; ++ch)
+                for (int i = 0; i < in.getNumSamples(); ++i)
+                    in.setSample (ch, i, in.getSample (ch, i) * (0.6f + 0.4f * (float) std::sin (juce::MathConstants<double>::twoPi * 2.0 * i / sr)));
+            const auto riff = tones (2.0, { { 700.0, 0.1f }, { 1050.0, 0.1f } });
+            for (int ch = 0; ch < 2; ++ch)
+                in.addFrom (ch, 0, riff, ch, 0, in.getNumSamples());
+
+            r.set ("dissari.cleanlow", 150.0f);
+            const auto out = r.run (in);
+            CHECK (toneDb (out, 55.0) == Approx (toneDb (in, 55.0)).margin (1.5));
+            CHECK (toneDb (out, 53.0) == Approx (toneDb (in, 53.0)).margin (2.0)); // the movement too
+            CHECK (rmsDb (out, 48000) == Approx (rmsDb (in, 48000)).margin (1.5));
+        }
+
+    // At next to no drive the two halves add back up without a hole at the crossover.
+    Rig r (EffectId::dissari);
+    r.set ("dissari.drive", 0.0f);
+    r.set ("dissari.cleanlow", 150.0f);
+    for (double hz : { 60.0, 110.0, 150.0, 220.0, 500.0 })
+    {
+        const auto in = tones (1.5, { { hz, 0.01f } });
+        CHECK (toneDb (r.run (in), hz) == Approx (-40.0).margin (0.7));
+    }
+}
+
+TEST_CASE ("Räyhääjä plays through a cabinet file, saves it, and copes when it is gone", "[v060][mix][dissari]")
+{
+    juce::TemporaryFile temp (".wav");
+    {
+        // A recognisable "cabinet" at another sample rate: a low-pass around 1 kHz, very quiet.
+        juce::AudioBuffer<float> ir (1, 2048);
+        ir.clear();
+        for (int i = 0; i < 2048; ++i)
+            ir.setSample (0, i, 0.001f * std::exp (-(float) i * 0.14f));
+        juce::WavAudioFormat wav;
+        std::unique_ptr<juce::OutputStream> stream = std::make_unique<juce::FileOutputStream> (temp.getFile());
+        auto writer = wav.createWriterFor (stream, juce::AudioFormatWriterOptions().withSampleRate (44100.0).withNumChannels (1).withBitsPerSample (24));
+        REQUIRE (writer != nullptr);
+        writer->writeFromAudioSampleBuffer (ir, 0, 2048);
+    }
+
+    Rig r (EffectId::dissari);
+    auto& cab = dynamic_cast<Dissari&> (r.p.getEffectHost().get ((int) EffectId::dissari)).getOwnCabinet();
+    r.set ("dissari.drive", 0.0f);
+    r.set ("dissari.autogain", 0.0f);
+    const auto in = tones (1.5, { { 200.0, 0.02f }, { 8000.0, 0.02f } });
+    const auto plain = r.run (in);
+
+    r.set ("dissari.owncab", 1.0f); // nothing loaded: the sound passes, and it says so
+    CHECK (toneDb (r.run (in), 8000.0) == Approx (toneDb (plain, 8000.0)).margin (0.05));
+    CHECK (r.p.getEffectHost().get ((int) EffectId::dissari).isWarning());
+
+    cab.load (temp.getFile());
+    REQUIRE (cab.isLoaded());
+    const auto out = r.run (in);
+    INFO ("200 Hz " << toneDb (plain, 200.0) << " -> " << toneDb (out, 200.0) << ", 8 kHz " << toneDb (plain, 8000.0) << " -> " << toneDb (out, 8000.0));
+    CHECK (toneDb (out, 8000.0) - toneDb (plain, 8000.0) < toneDb (out, 200.0) - toneDb (plain, 200.0) - 12.0);
+    CHECK (std::abs (toneDb (out, 200.0) - toneDb (plain, 200.0)) < 8.0); // the file's own level doesn't matter
+
+    juce::MemoryBlock session;
+    r.p.getStateInformation (session);
+    Rig again (EffectId::dissari);
+    again.p.setStateInformation (session.getData(), (int) session.getSize());
+    again.p.serviceEffects();
+    again.p.prepareToPlay (sr, block);
+    const auto restored = again.run (in);
+    CHECK (toneDb (restored, 8000.0) == Approx (toneDb (out, 8000.0)).margin (0.2));
+
+    REQUIRE (temp.getFile().deleteFile());
+    Rig gone (EffectId::dissari);
+    gone.p.setStateInformation (session.getData(), (int) session.getSize());
+    gone.p.serviceEffects();
+    auto& lost = dynamic_cast<Dissari&> (gone.p.getEffectHost().get ((int) EffectId::dissari));
+    CHECK (lost.getOwnCabinet().getStatus().startsWith ("File not found"));
+    CHECK (std::isfinite (rmsDb (gone.run (in), 48000)));
 }

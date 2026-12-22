@@ -7,6 +7,8 @@
 #include "ui/ParamPanel.h"
 #include "ui/ResponseCurve.h"
 #include "ui/MaisteriStrip.h"
+#include "ui/GainHistoryView.h"
+#include "ui/CabinetStrip.h"
 #include "ui/Theme.h"
 #include <juce_audio_processors/juce_audio_processors.h>
 
@@ -130,6 +132,8 @@ private:
 
     std::unique_ptr<ResponseCurve> curve;
     std::unique_ptr<MaisteriStrip> maisteriStrip;
+    std::unique_ptr<GainHistoryView> gainHistory;
+    std::unique_ptr<CabinetStrip> cabinetStrip;
     std::unique_ptr<ParamPanel> panel;
     juce::Viewport viewport;
 

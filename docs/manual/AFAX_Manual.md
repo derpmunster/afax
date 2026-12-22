@@ -234,6 +234,16 @@ Three bands on phase-coherent Linkwitz-Riley crossovers, compressing down **and*
 | Auto Gain | `moltibandi.autogain` | Off/On (On) | On: more compression ≠ quieter. Projects saved before v0.5.0 load with it Off, so they sound the same |
 
 Advanced: **Low/Mid** crossover (40–1000 Hz, 200), **Mid/High** (1–12 kHz, 3 kHz), and per band **Threshold** (−60 to 0 dB, −24), **Gain** (−12 to +12 dB, 0), **Solo** (hear only that band; several can be on at once) and **Bypass** (that band passes through untouched). To set a band: Solo it, find the Threshold where its bar moves 3 to 6 dB, then turn Solo off. Amount maps to ratio 1:1–8:1. **Sidechain** (Internal/External): External lets a key signal (e.g. the kick) drive all three bands.
+New in v0.6.0, all off until you use them:
+
+| Control | ID | Range (default) | What you hear |
+|---|---|---|---|
+| Density | `moltibandi.density` | 0–100 % (0) | Loud parts come down and quiet detail comes up in all three bands at once, around each band's own average level. There is no threshold to set, it works the same on quiet and loud tracks, and the tone stays. 20–40: fuller → 100: a wall |
+| Low / Mid / High Attack | `moltibandi.lowattack` … | 0.10x–10.00x (1.00x) | How fast that band clamps down compared with Speed. 2x is twice as slow, so more of the hit gets through |
+| Low / Mid / High Release | `moltibandi.lowrelease` … | 0.10x–10.00x (1.00x) | How fast that band lets go compared with Speed. Slower lows stop the bass from pumping |
+
+**Try this:** set the three Amounts to 0 and turn up only Density. It is the quickest way to make a thin loop feel finished.
+Auto Gain now keeps the level at any setting. Before v0.6.0 the heaviest settings came out up to 21 dB too quiet.
 **Don't:** raise Upward on a noisy recording. It lifts the noise too.
 
 ---
@@ -288,6 +298,14 @@ A single-band compressor with five characters and an external sidechain. **Best 
 | Character | `presoori.character` | Clean / Opto / FET / VCA / Vari-Mu (Clean) | Clean: transparent · Opto: smooth vocal levelling · FET: bite with built-in saturation · VCA: punchy bus · Vari-Mu: soft, warm glue |
 
 Advanced: **Knee** (0–24 dB, 6), **Auto Gain** (On), **Auto Release** (Off), **Peak/RMS** (0–100 %, 0), **Stereo Link** (0–100 %, 100), **Lookahead** (0–10 ms, 0; adds latency), **Sidechain** (Internal/External), **SC High-Pass** (20–1000 Hz, 20), **Saturation** (0–100 %, 0).
+New in v0.6.0, all off until you use them:
+
+| Control | ID | Range (default) | What you hear |
+|---|---|---|---|
+| Punch | `presoori.punch` | −100 to +100 % (0) | Shapes the start of each hit, apart from the compression. −50: a drum steps back, a pick gets softer → +50: more snap. It follows the hit, not the level, so quiet and loud hits change alike |
+| Sidechain Listen | `presoori.sclisten` | Off/On (Off) | Plays what the compressor reacts to. Turn SC High-Pass until only the part you want triggers it, then switch it off |
+
+**The history graph** above the controls shows the last five seconds: the level the compressor hears rises from the bottom, and the gain reduction hangs from the top in red (the full height is 24 dB). Drag the gold line to set the Threshold right where the loud parts start.
 **Don't:** use a "Sidechain: … (needs key input)" preset without routing a sidechain into ÄfÄX. Without a key it does nothing and the scoreboard says **NO KEY**. (Before v0.6.0 it compressed on its own input instead.)
 
 ---
@@ -394,6 +412,14 @@ Anti-aliased distortion (ADAA plus 2× or 4× oversampling): six shapers plus se
 | Cabinet | `dissari.cabinet` | Off / 1x12 Open Back / 2x12 Vintage / 4x12 British / 4x10 Bass / Radio Speaker (Off) | Speaker voicing after the tone. Radio Speaker = small and boxy, lo-fi |
 
 Advanced: **Bias** (0–100 %, 0; asymmetry, even harmonics), **Dynamic Drive** (0–100 %, 0; harder hits drive harder), **Pre High-Pass** (20–1000 Hz, 20), **Post Low-Pass** (1–20 kHz, 20 kHz), **Quality** (Good 2× / Best 4×).
+New in v0.6.0, all off until you use them:
+
+| Control | ID | Range (default) | What you hear |
+|---|---|---|---|
+| Clean Low | `dissari.cleanlow` | Off, 20–500 Hz (Off) | Everything below this frequency skips the distortion and comes back untouched. 100–150 Hz: a bass keeps its weight while the top growls → 300 Hz+: only the edge is dirty |
+| Own Cabinet | `dissari.owncab` | Off/On (Off) | Uses the cabinet file you loaded instead of the built-in cabinets |
+
+**Your own cabinet:** press **Load cabinet** at the bottom, or drop a file on the strip. It takes speaker recordings (impulse responses) as WAV, AIFF or FLAC; the first half second is used and the level is evened out for you. The file's path is saved with the project and with your own presets, so keep the file where it is. If it is missing, the strip says so and the built-in Cabinet plays instead.
 **Don't:** put Fuzz or Rectify at full Drive on a lead vocal at 100 % Mix. Intelligibility goes first. Use Mix 30–45 %.
 
 ---

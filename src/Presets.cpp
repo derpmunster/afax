@@ -1,6 +1,7 @@
 #include "Presets.h"
 #include "PresetTags.h"
 #include "PluginProcessor.h"
+#include "effects/CabinetFile.h"
 
 namespace afax
 {
@@ -2164,6 +2165,8 @@ bool PresetManager::load (const Entry& e)
             return false;
         for (auto* p : xml->getChildWithTagNameIterator ("Param"))
             values.push_back ({ p->getStringAttribute ("id"), (float) p->getDoubleAttribute ("value") });
+        if (xml->hasAttribute ("cabinetFile"))
+            state.state.setProperty (CabinetFile::pathProperty, xml->getStringAttribute ("cabinetFile"), nullptr);
     }
 
     apply (id, values, e.name);
@@ -2216,6 +2219,10 @@ bool PresetManager::saveUser (EffectId id, const juce::String& rawName, PresetPu
         xml.setAttribute ("purpose", purposeName (purpose));
     if (source.isNotEmpty())
         xml.setAttribute ("source", source);
+
+    const auto cabinet = state.state.getProperty (CabinetFile::pathProperty).toString();
+    if (id == EffectId::dissari && cabinet.isNotEmpty())
+        xml.setAttribute ("cabinetFile", cabinet);
 
     const auto prefix = keyOf (id) + ".";
     for (auto* p : state.processor.getParameters())
