@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Theme.h"
+#include "effects/Effect.h"
 #include <juce_audio_processors/juce_audio_processors.h>
 
 namespace afax
@@ -23,8 +24,8 @@ private:
 /** Everything an instrument may show. All of it is measured or set by the user; nothing is made up. */
 struct Reading
 {
+    const Effect& effect;
     const juce::AudioProcessorValueTreeState& state;
-    juce::String key;             // the effect's parameter prefix
     juce::String status;          // the effect's own status line
     float gauge = -1.0f;          // Effect::getGaugePosition
     float reductionDb = 0.0f;     // gain reduction, falling back slowly
@@ -35,17 +36,16 @@ struct Reading
     double time = 0.0;            // seconds, for things that move by themselves
     bool on = true;               // false when bypassed: instruments rest
 
-    /** A control's value in its own unit. */
-    float value (const char* name) const
-    {
-        const auto* v = state.getRawParameterValue (key + "." + name);
-        return v != nullptr ? v->load() : 0.0f;
-    }
-    juce::String text (const char* name) const
-    {
-        const auto* p = state.getParameter (key + "." + name);
-        return p != nullptr ? p->getCurrentValueAsText() : juce::String();
-    }
+    /** What the effect hears from a control, in its own unit: the knob, or what Amount and Motion make of it. */
+    float value (const char* name) const;
+    /** The same, written the way the knob writes it. */
+    juce::String text (const char* name) const;
+
+    /** The effect itself, for what only it knows. A faceplate is only ever drawn for its own effect. */
+    template <typename E> const E& as() const { return static_cast<const E&> (effect); }
+
+private:
+    int control (const char* name) const;
 };
 
 /** Parts that the instruments share: the graph on the right of the strip. */

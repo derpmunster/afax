@@ -59,6 +59,7 @@ namespace
         r.set ("riiverbi.killdry", 1.0f);
         r.set ("riiverbi.level", 100.0f);
         r.set ("riiverbi.predelay", 0.0f);
+        r.run (silence (4800)); // a new pre-delay fades in over 30 ms
     }
 
     double loudestSlice (const juce::AudioBuffer<float>& b, double slice)

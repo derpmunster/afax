@@ -1,6 +1,7 @@
 // What the eye would catch, checked for all 16 effects: contrast, text that is cut off, controls that overlap.
 #include "PluginEditor.h"
 #include "PluginProcessor.h"
+#include "ui/Instrument.h"
 #include "ui/Look.h"
 #include "ui/ParamPanel.h"
 #include "ui/Theme.h"
@@ -25,7 +26,7 @@ namespace
             }
     }
 
-    /** Every effect in Simple and Advanced, with Focus closed and open. */
+    /** Every effect in Simple and Advanced, with the Focus and Motion rows closed and open. */
     void forEveryScreen (const std::function<void (EditorView&, const std::string&)>& check)
     {
         juce::ScopedJuceInitialiser_GUI init;
@@ -34,21 +35,23 @@ namespace
         processor.setPlayConfigDetails (2, 2, 48000.0, 512);
         processor.prepareToPlay (48000.0, 512);
         auto& state = processor.getState();
-        for (bool focus : { false, true })
+        for (int rows : { 0, 1, 2, 3 })
             for (bool advanced : { false, true })
                 for (const auto& info : getAllEffects())
                 {
+                    const bool focus = (rows & 1) != 0, motion = (rows & 2) != 0;
                     if (focus && ! AfaxProcessor::canFocus (info.id))
                         continue;
                     auto* effect = state.getParameter (ParamIDs::effect);
                     effect->setValueNotifyingHost (effect->convertTo0to1 ((float) info.id));
                     state.getParameter (ParamIDs::focus)->setValueNotifyingHost (focus ? 1.0f : 0.0f);
+                    state.getParameter (ParamIDs::motion)->setValueNotifyingHost (motion ? 1.0f : 0.0f);
                     processor.setUiAdvanced (advanced);
                     processor.serviceEffects();
                     std::unique_ptr<juce::AudioProcessorEditor> editor (processor.createEditor());
                     auto* view = dynamic_cast<EditorView*> (editor->getChildComponent (0));
                     REQUIRE (view != nullptr);
-                    check (*view, nameOf (info.id) + (advanced ? ", Advanced" : ", Simple") + (focus ? ", Focus open" : ""));
+                    check (*view, nameOf (info.id) + (advanced ? ", Advanced" : ", Simple") + (focus ? ", Focus open" : "") + (motion ? ", Motion open" : ""));
                 }
     }
 } // namespace
@@ -170,4 +173,42 @@ TEST_CASE ("Every effect has words for idle and bypassed", "[look]")
         }
         CHECK (juce::String (look.bypassStatus).endsWith ("(bypassed)"));
     }
+}
+
+TEST_CASE ("Instruments show what Amount makes of a knob, not where the knob stands", "[look][movement]")
+{
+    juce::ScopedJuceInitialiser_GUI init;
+    AfaxProcessor processor;
+    processor.setPlayConfigDetails (2, 2, 48000.0, 512);
+    processor.prepareToPlay (48000.0, 512);
+    auto set = [&] (const juce::String& id, float plain)
+    {
+        auto* p = processor.getState().getParameter (id);
+        REQUIRE (p != nullptr);
+        p->setValueNotifyingHost (p->convertTo0to1 (plain));
+        processor.serviceEffects();
+    };
+    set (ParamIDs::effect, (float) EffectId::loyly);
+    set ("loyly.warmth", 40.0f);
+    const auto& effect = processor.getEffectHost().get ((int) EffectId::loyly);
+    const std::vector<float> bands, scope;
+    const LevelHistory history;
+    const Reading reading { effect, processor.getState(), {}, -1.0f, 0.0f, bands, history, scope };
+    juce::AudioBuffer<float> audio (2, 512);
+    juce::MidiBuffer midi;
+    auto play = [&]
+    {
+        for (int k = 0; k < 40; ++k)
+        {
+            audio.clear();
+            processor.processBlock (audio, midi);
+        }
+    };
+    play();
+    CHECK (reading.text ("warmth") == "40 %");
+    set (ParamIDs::amount, 50.0f);
+    play();
+    CHECK (std::abs (reading.value ("warmth") - 24.0f) < 0.1f); // half of Amount takes a good third of the warmth
+    CHECK (reading.text ("warmth") == "24 %");
+    CHECK (processor.getState().getRawParameterValue ("loyly.warmth")->load() == 40.0f); // the knob itself stays
 }

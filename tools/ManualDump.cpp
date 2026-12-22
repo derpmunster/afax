@@ -3,6 +3,7 @@
 #include "PluginProcessor.h"
 #include "Presets.h"
 #include "effects/EffectRegistry.h"
+#include "../fl/FlParamOrder.h"
 #include <iostream>
 using namespace afax;
 static juce::String js(const juce::String& s){ return juce::JSON::toString(juce::var(s)); }
@@ -38,6 +39,13 @@ int main()
             if (!first) std::cout << ",\n"; first = false;
             std::cout << "{\"id\":" << js(s.id) << ",\"label\":" << js(s.label) << ",\"simple\":" << (s.simple?"true":"false") << ",\"group\":" << js(s.group) << ",\"help\":" << js(s.help) << "}";
         }
+    }
+    std::cout << "],\n\"targets\":["; // what each value of motion_target moves
+    first = true;
+    for (const auto* id : flParamIds)
+    {
+        std::cout << (first ? "" : ",") << js (id);
+        first = false;
     }
     std::cout << "],\n\"presets\":[";
     first = true;

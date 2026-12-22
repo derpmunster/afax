@@ -2,6 +2,7 @@
 
 #include "ControlHelp.h"
 #include "Effect.h"
+#include "GrownChoice.h"
 #include <algorithm>
 #include <atomic>
 
@@ -26,7 +27,26 @@ public:
             raw.push_back (state.getRawParameterValue (paramId));
             jassert (raw.back() != nullptr);
         }
+        movedValue = std::vector<std::atomic<float>> (raw.size());
+        controlSource = std::vector<std::atomic<std::atomic<float>*>> (raw.size());
+        for (size_t i = 0; i < raw.size(); ++i)
+            controlSource[i].store (raw[i]);
         onAttach (state);
+    }
+
+    int getNumControls() const noexcept final { return (int) ids.size(); }
+    const juce::String& getControlId (int control) const final { return ids[(size_t) control]; }
+    void moveControl (int control, float plainValue) noexcept final
+    {
+        movedValue[(size_t) control].store (plainValue, std::memory_order_relaxed);
+        controlSource[(size_t) control].store (&movedValue[(size_t) control], std::memory_order_release);
+    }
+    void releaseControl (int control) noexcept final { controlSource[(size_t) control].store (raw[(size_t) control], std::memory_order_release); }
+    bool getMovedValue (int control, float& plainValue) const noexcept final
+    {
+        const auto* s = controlSource[(size_t) control].load (std::memory_order_acquire);
+        plainValue = s->load (std::memory_order_relaxed);
+        return s != raw[(size_t) control];
     }
 
     const std::vector<ParamSpec>& getUiParams() const final { return ui; }
@@ -101,7 +121,10 @@ protected:
         return juce::String::fromUTF8 (getInfo().displayName.data(), (int) getInfo().displayName.size()) + " " + label;
     }
 
-    float p (int index) const noexcept { return raw[(size_t) index]->load (std::memory_order_relaxed); }
+    /** What control `index` is worth right now: the parameter, or what Amount and Motion make of it. */
+    float p (int index) const noexcept { return controlSource[(size_t) index].load (std::memory_order_acquire)->load (std::memory_order_relaxed); }
+    /** What the parameter itself says, whatever moves the control. For what must stand still, like latency. */
+    float set (int index) const noexcept { return raw[(size_t) index]->load (std::memory_order_relaxed); }
     int pi (int index) const noexcept { return juce::roundToInt (p (index)); }
     bool pb (int index) const noexcept { return p (index) > 0.5f; }
 
@@ -120,10 +143,13 @@ protected:
     }
 
     void addChoice (juce::AudioProcessorParameterGroup& g, const juce::String& name, const juce::String& label,
-                    const juce::StringArray& choices, int def, bool simple)
+                    const juce::StringArray& choices, int def, bool simple, int releasedChoices = 0)
     {
-        g.addChild (std::make_unique<juce::AudioParameterChoice> (juce::ParameterID { pid (name), versionHint },
-                                                                  hostName (label), choices, def));
+        const juce::ParameterID paramId { pid (name), versionHint };
+        if (releasedChoices > 0) // the list has grown since: keep old automation where it was
+            g.addChild (std::make_unique<GrownChoice> (paramId, hostName (label), choices, def, releasedChoices));
+        else
+            g.addChild (std::make_unique<juce::AudioParameterChoice> (paramId, hostName (label), choices, def));
         registerSpec (name, label, simple);
     }
 
@@ -170,6 +196,8 @@ private:
     std::vector<juce::String> ids;
     std::vector<ParamSpec> ui;
     std::vector<std::atomic<float>*> raw;
+    std::vector<std::atomic<float>> movedValue;
+    std::vector<std::atomic<std::atomic<float>*>> controlSource; // raw, or movedValue while something moves the control
 };
 
 /** Tempo-synced note lengths shared by delay and modulation effects. */

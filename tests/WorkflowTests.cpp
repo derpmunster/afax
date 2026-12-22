@@ -103,7 +103,8 @@ TEST_CASE ("Every factory preset names real parameters with in-range values", "[
         for (const auto& [name, value] : preset.values)
         {
             const juce::String n (name);
-            const juce::String id = n == ParamIDs::mix ? n : keyOf (preset.effect) + "." + n;
+            const bool shared = n == ParamIDs::mix || n.startsWith ("motion"); // Motion is outside the effects
+            const juce::String id = shared ? n : keyOf (preset.effect) + "." + n;
             INFO ("parameter " << id);
             auto* prm = p.getState().getParameter (id);
             REQUIRE (prm != nullptr);
@@ -146,6 +147,7 @@ TEST_CASE ("The big preset lists are distinct and change the sound safely", "[wo
             values.push_back (prm->getValue());
         CHECK (settings.insert (values).second); // no two presets are the same
         p.prepareToPlay (48000.0, 512);
+        const bool oneShot = effect == EffectId::flainsari && plain (p, "flainsari.sweep") > 2.5f;
 
         // Wide noise at a typical mix level, so dynamic and mid/side bands work too.
         juce::Random rng (7);
@@ -159,6 +161,8 @@ TEST_CASE ("The big preset lists are distinct and change the sound safely", "[wo
                 for (int i = 0; i < 512; ++i)
                     buf.setSample (ch, i, 0.5f * (rng.nextFloat() - 0.5f));
             const juce::AudioBuffer<float> dry (buf);
+            if (oneShot && b == 1) // waits for its Start switch
+                p.getState().getParameter ("flainsari.start")->setValueNotifyingHost (1.0f);
             p.processBlock (buf, midi);
             for (int ch = 0; ch < 2; ++ch)
                 for (int i = 0; i < 512; ++i)

@@ -110,3 +110,27 @@ Hats and claps have peaks 20 dB or more over their average. Bringing the average
 ## D36: One instrument, sixteen faceplates (Eetu, 2026-12-22)
 Eetu gave twelve effects new themes and asked for a professional look that avoids the habits of AI-made design. The brief is `docs/prompts/DESIGN.md`, the result is described in `docs/themes.md`. It replaces D8: no hockey is left in the plugin. Löyly and Suodatin keep their themes and were redrawn in the same system. The earlier look gave each effect glows, gradients, pills and a faded picture behind its controls; now the plate is flat, the controls never move between effects, and the theme sits in one object that shows a real value. "Line change" was a hockey word, so the four snapshots are called versions 1 to 4. They work as before, and saved projects keep them.
 Automatic checks (`tests/LookTests.cpp`) cover contrast, cut-off text and overlapping controls, because those are the faults a person stops seeing after the tenth screen.
+
+## D37: Amount works from one list per effect, not from a list in every preset (2026-12-22)
+The brief said that each preset names two to four controls and their range. One list per effect (`amountRules` in `src/Movement.cpp`) covers all 1,357 presets, users' own presets and any setting somebody has tweaked, and it stays true when a preset is re-tuned. Each entry has the value where the control does nothing, and how much of the change it takes below and above 100 %. Low-pass and high-pass filters open instead of being mixed, because a filtered sound blended with the dry one combs. 0 % keeps a fifth of the setting, so the knob always has something to show; Mix and Bypass are there for none at all.
+
+## D38: Motion is worked out from the song position (2026-12-22)
+A free-running LFO would land elsewhere on every playback. The shape, and its random steps too, are a function of the beat, so a bounce sounds like the playback and like the bounce before it. Without a host position it counts from where it started. Input Level compares the track with its own recent peaks, so the depth is the same for quiet and loud tracks. Lookahead can't be moved, because it is the plugin's latency.
+
+## D39: Lists that get longer keep their old positions (2026-12-22)
+This updates D31. Hosts save a choice as a position between 0 and 1, so a longer list used to move old automation and stored versions to other items. `GrownChoice` leaves the first items exactly where they were and puts the new ones half way between, from the top down. Monistaja's Style and Suodatin's Type use it. A list can grow this way once; after that a new control is the better answer.
+
+## D40: Väpättäjä's Stereo Phase starts at 45 degrees (2026-12-22)
+At 90 degrees the two sides fill each other's notches when summed, and nearly half of the sweep was gone in mono. 45 keeps most of it (5.3 of 6.4 dB) and still sounds wide. Projects have their own value saved, so this changes only new instances and factory presets that don't set it.
+
+## D41: Löyly's characters differ by Character Depth (2026-12-22)
+At the same Warmth the five characters were as close as 0.3 dB. Each now has its own tone, saturation and bandwidth, scaled by Character Depth: 100 % in new instances and presets, 0 % in projects, presets and versions saved before v0.7.0, which therefore sound as they did.
+
+## D42: A one-shot sweep waits for Start (2026-12-22)
+Starting it from the song position would tie it to one place in the arrangement, and starting it on play would surprise. Start is a switch the host can automate. A project that was saved with it on doesn't play the sweep when it opens.
+
+## D43: Piu-Pau works out its notches every eight samples (2026-12-22)
+It did so for every sample, which made it the second most expensive effect. In between, the tuning is interpolated and the feedback gain follows from it, so the loop stays stable. Four old presets differ by −79 to −98 dBFS, where the brief asks for −100. That is far below anything audible, and it saves more than half of the CPU.
+
+## D44: Suodatin's Auto Gain measures afresh after a change of type (2026-12-22)
+Some types are 10 to 20 dB quieter than others, and Auto Gain needed seconds to catch up. After a change of type or routing it now measures over 50 ms and grows back to its usual length.

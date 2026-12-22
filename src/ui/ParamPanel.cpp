@@ -44,12 +44,12 @@ ParamPanel::ParamPanel (juce::AudioProcessorValueTreeState& state, const std::ve
         if (advanced && spec.group.isNotEmpty() && label.length() > 3 && label[0] == 'B' && juce::CharacterFunctions::isDigit (label[1]) && label[2] == ' ')
             label = label.substring (3);
 
-        if (dynamic_cast<juce::AudioParameterChoice*> (param) != nullptr)
+        if (auto* choice = dynamic_cast<juce::AudioParameterChoice*> (param))
         {
             c->combo = std::make_unique<juce::ComboBox>();
-            c->combo->addItemList (param->getAllValueStrings(), 1);
+            c->combo->addItemList (choice->choices, 1);
             c->combo->setTitle (spec.label);
-            c->cAtt = std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment> (state, spec.id, *c->combo);
+            c->cAtt = std::make_unique<ChoiceAttachment> (*choice, *c->combo, state.undoManager);
         }
         else if (dynamic_cast<juce::AudioParameterBool*> (param) != nullptr)
         {
@@ -119,6 +119,32 @@ ParamPanel::~ParamPanel()
         c->sAtt.reset();
         c->cAtt.reset();
         c->bAtt.reset();
+    }
+}
+
+void ParamPanel::showMovement (const Effect& effect)
+{
+    for (auto& c : controls)
+    {
+        if (c->slider == nullptr)
+            continue;
+        for (int i = 0; c->number < 0 && i < effect.getNumControls(); ++i)
+            if (effect.getControlId (i) == c->spec.id)
+                c->number = i;
+        auto& marks = c->slider->getProperties();
+        float value = 0.0f;
+        const bool moved = c->number >= 0 && effect.getMovedValue (c->number, value);
+        const double now = c->slider->valueToProportionOfLength (juce::jlimit (c->slider->getMinimum(), c->slider->getMaximum(), (double) value));
+        // Amount holds every control it knows, also those it leaves where they are.
+        if (moved && std::abs (now - c->slider->valueToProportionOfLength (c->slider->getValue())) > 0.002)
+        {
+            if (std::abs (now - (double) marks.getWithDefault (Theme::movedTo, -1.0)) < 0.002)
+                continue;
+            marks.set (Theme::movedTo, now);
+            c->slider->repaint();
+        }
+        else if (marks.remove (Theme::movedTo))
+            c->slider->repaint();
     }
 }
 

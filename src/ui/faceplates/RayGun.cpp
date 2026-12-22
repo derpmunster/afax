@@ -1,6 +1,6 @@
 #include "Shapes.h"
 
-#include <complex>
+#include "effects/Flainsari.h"
 
 namespace afax
 {
@@ -79,20 +79,13 @@ const Look rayGunLook {
         }
 
         // The phaser's notches now: all-pass stages mixed with the dry sound.
-        static constexpr int stageCounts[] { 2, 4, 6, 8, 12, 16, 24 };
-        const int stages = stageCounts[juce::jlimit (0, 6, juce::roundToInt (r.value ("stages")))];
-        const float centre = r.value ("centre"), depth = r.value ("depth") / 100.0f;
-        const float feedback = juce::jlimit (-0.9f, 0.9f, r.value ("feedback") / 100.0f);
-        const bool endless = r.value ("style") > 1.5f;
-        const float now = endless ? centre * std::pow (2.0f, (r.gauge - 0.5f) * 6.0f * juce::jmax (0.2f, depth))
-                                  : centre * std::pow (2.0f, std::sin (juce::MathConstants<float>::twoPi * r.gauge) * 2.5f * depth);
-        instrument::caption (g, a.graph, inks, "Notches right now", juce::String (stages) + " stages around " + (now >= 1000.0f ? juce::String (now / 1000.0f, 2) + " kHz" : juce::String (juce::roundToInt (now)) + " Hz"));
+        const auto& phaser = r.as<Feisseri>();
+        const float centre = phaser.centreNow();
+        const auto where = juce::roundToInt (r.value ("style")) == Feisseri::endless ? juce::String (" stages, always rising")
+                         : " stages around " + (centre >= 1000.0f ? juce::String (centre / 1000.0f, 2) + " kHz" : juce::String (juce::roundToInt (centre)) + " Hz");
+        instrument::caption (g, a.graph, inks, "Notches right now", juce::String (phaser.numStages()) + where);
         instrument::frequencyAxis (g, a.graph, inks);
-        instrument::response (g, a.graph, inks, inks.signal, [&] (float hz)
-        {
-            const auto z = std::polar (1.0f, -2.0f * (float) stages * std::atan (hz / now));
-            return juce::Decibels::gainToDecibels (0.5f * std::abs (1.0f + z / (1.0f - feedback * z)), -60.0f);
-        });
+        instrument::response (g, a.graph, inks, inks.signal, [&] (float hz) { return phaser.responseNow (hz); });
     }
 };
 

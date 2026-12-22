@@ -2,11 +2,12 @@
 // that it is dependable. Not part of a normal build:
 //   python3 tools/reel/make_standin_loops.py loops      (or a folder with your own recordings)
 //   cmake --build build --target afax_preset_check
-//   afax_preset_check loops [--all] [--jobs i/n] [effect key ...]
+//   afax_preset_check loops [--all] [--jobs i/n] [--amount 50] [effect key ...]
 //
 // Rules (docs/prompts/LONG_RUN.md): loudness within 1.5 dB of the input, peaks never above
 // 0 dBFS when the input peaks at -6 dBFS, no more than 3 dB lost in mono, an audible change,
-// and no near-copies. Prints one line per preset and source that breaks a rule (--all: every
+// and no near-copies. With Amount at another setting than 100 %, the level may move by 3 dB,
+// peaks may reach +3 dBFS, 4 dB may go missing in mono, and copies are not looked for. Prints one line per preset and source that breaks a rule (--all: every
 // line) and returns how many did.
 #include "PluginProcessor.h"
 #include "PresetTags.h"
@@ -26,7 +27,9 @@ constexpr double sr = 48000.0;
 constexpr int block = 256;
 constexpr int warm = 375 * block, measured = 750 * block; // 2 and 4 seconds
 
-constexpr double levelLimit = 1.5, monoLimit = 3.0, changeLimit = -36.0, copyLimit = -35.0;
+double levelLimit = 1.5, amount = 100.0;
+double monoLimit = 3.0, peakLimit = 0.0, changeLimit = -36.0;
+constexpr double copyLimit = -35.0;
 
 /** Presets that break a rule on purpose, and why. */
 struct Exception { const char* effect; const char* text; const char* rule; const char* why; };
@@ -182,7 +185,7 @@ float setLevelGain (const Buffer& loop)
 struct Player
 {
     AfaxProcessor p;
-    bool keyed;
+    bool keyed, oneShot = false;
 
     Player (EffectId id, const PresetManager::Entry& preset, bool withKey) : keyed (withKey)
     {
@@ -197,14 +200,24 @@ struct Player
         auto* fx = p.getState().getParameter (ParamIDs::effect);
         fx->setValueNotifyingHost (fx->convertTo0to1 ((float) id));
         p.getPresets().load (preset);
+        set (ParamIDs::amount, (float) amount);
+        oneShot = id == EffectId::flainsari && *p.getState().getRawParameterValue ("flainsari.sweep") > 2.5f;
         p.prepareToPlay (sr, block);
         for (int k = 0; k < 4; ++k)
             p.serviceEffects();
         p.prepareToPlay (sr, block); // now with everything the preset asked for in place
     }
 
+    void set (const juce::String& id, float plain)
+    {
+        auto* prm = p.getState().getParameter (id);
+        prm->setValueNotifyingHost (prm->convertTo0to1 (plain));
+    }
+
     Buffer play (const Buffer& in, const Buffer& key)
     {
+        if (oneShot)
+            set ("flainsari.start", 0.0f);
         p.reset();
         Buffer out (2, in.getNumSamples()), buf (keyed ? 4 : 2, block);
         juce::MidiBuffer midi;
@@ -218,6 +231,8 @@ struct Player
                 out.copyFrom (ch, pos, buf, ch, 0, block);
             if ((pos / block) % 16 == 0)
                 p.serviceEffects();
+            if (oneShot && pos / block == warm / block / 2) // the sweep has to be started
+                set ("flainsari.start", 1.0f);
         }
         return out;
     }
@@ -253,7 +268,7 @@ void writeAudio (const juce::File& folder, std::map<juce::String, Buffer>& loops
             continue;
         for (const auto& entry : lister.getPresets().getEntries (id))
         {
-            if (entry.kind != PresetManager::Entry::Kind::factory || entry.factoryIndex >= (int) getStartHerePresets().size())
+            if (entry.kind != PresetManager::Entry::Kind::factory || entry.factoryIndex >= (int) (getStartHerePresets().size() + getMovementPresets().size()))
                 continue;
             const bool tail = id == EffectId::riiverbi || id == EffectId::diilei;
             const auto source = sourcesFor (id, entry.name)[0];
@@ -282,7 +297,7 @@ int main (int argc, char** argv)
     juce::ScopedJuceInitialiser_GUI init;
     if (argc < 2)
     {
-        std::cout << "usage: afax_preset_check <loop folder> [--all] [--jobs i/n] [--wav <out folder>] [effect key ...]\n";
+        std::cout << "usage: afax_preset_check <loop folder> [--all] [--jobs i/n] [--amount percent] [--wav <out folder>] [effect key ...]\n";
         return 1;
     }
     const auto folder = juce::File::getCurrentWorkingDirectory().getChildFile (argv[1]);
@@ -297,6 +312,13 @@ int main (int argc, char** argv)
             all = true;
         else if (a == "--wav" && k + 1 < argc)
             wavFolder = argv[++k];
+        else if (a == "--amount" && k + 1 < argc)
+        {
+            amount = juce::String (argv[++k]).getDoubleValue();
+            levelLimit = peakLimit = 3.0;
+            monoLimit = 4.0;
+            changeLimit = amount < 100.0 ? -200.0 : changeLimit; // half of a gentle preset may be hard to hear
+        }
         else if (a == "--jobs" && k + 1 < argc)
         {
             const juce::String v (argv[++k]);
@@ -375,8 +397,8 @@ int main (int argc, char** argv)
                     else
                         faults.add (juce::String (rule).toUpperCase());
                 };
-                check (! (std::abs (level) <= levelLimit), "level");
-                check (! (peak <= 0.0), "peak");
+                check (! (std::abs (level) <= levelLimit), juce::approximatelyEqual (amount, 100.0) || exceptionFor (id, name, "level") != nullptr ? "level" : "amount");
+                check (! (peak <= peakLimit), "peak");
                 check (! (mono <= monoLimit), "mono");
                 check (! (change >= changeLimit || std::abs (level) > 1.0), "change");
                 ++checked;
@@ -392,7 +414,7 @@ int main (int argc, char** argv)
             prints.emplace_back (name, added (part (player.play (music, key), 48000, 96000),
                                               part (music, 48000 - player.p.getLatencySamples(), 96000)));
         }
-        if (jobs == 1)
+        if (jobs == 1 && juce::exactlyEqual (amount, 100.0))
             for (size_t a = 0; a < prints.size(); ++a)
                 for (size_t b = 0; b < a; ++b)
                 {

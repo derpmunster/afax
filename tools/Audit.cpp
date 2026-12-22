@@ -241,6 +241,30 @@ int main (int argc, char** argv)
         for (int k = 3; k + 1 < argc; k += 2) vals.push_back (std::make_pair (a + "." + juce::String (argv[k]), (float) std::atof (argv[k + 1])));
         runCase (id, vals);
     }
+    // wav <effect> <out.wav> <seconds> [name=value ...]: the loop through one setting, for a closer look.
+    if (mode == "wav")
+    {
+        Rig r (48000, 512);
+        EffectId id = EffectId::iikuu;
+        for (int e = 0; e < numEffects; ++e)
+            if (key ((EffectId) e) == argv[2])
+                id = (EffectId) e;
+        r.select (id);
+        for (int k = 5; k < argc; ++k)
+        {
+            const juce::String setting (argv[k]), name = setting.upToFirstOccurrenceOf ("=", false, false);
+            setP (r.p, r.p.getState().getParameter (name) != nullptr ? name : key (id) + "." + name, setting.fromFirstOccurrenceOf ("=", false, false).getFloatValue());
+        }
+        r.p.prepareToPlay (48000, 512);
+        const int len = juce::roundToInt (48000 * std::atof (argv[4]));
+        juce::AudioBuffer<float> o (2, len);
+        r.run (&mixLoop, len, &o);
+        juce::File out (juce::File::getCurrentWorkingDirectory().getChildFile (argv[3]));
+        out.deleteFile();
+        std::unique_ptr<juce::OutputStream> stream = std::make_unique<juce::FileOutputStream> (out);
+        auto writer = juce::WavAudioFormat().createWriterFor (stream, juce::AudioFormatWriterOptions().withSampleRate (48000.0).withNumChannels (2).withBitsPerSample (32));
+        writer->writeFromAudioSampleBuffer (o, 0, len);
+    }
     if (mode == "render")
     {
         juce::FileOutputStream file (juce::File::getCurrentWorkingDirectory().getChildFile (argc > 2 ? argv[2] : "render.f32"));
@@ -256,6 +280,16 @@ int main (int argc, char** argv)
                 setP (r.p, ParamIDs::effect, (float) id);
                 if (preset != nullptr)
                     r.p.getPresets().load (*preset);
+                for (int k = 3; k < argc; ++k) // settings such as loyly.chardepth=0, where the preset has no value of its own
+                {
+                    const juce::String setting (argv[k]), name = setting.upToFirstOccurrenceOf ("=", false, false);
+                    bool own = false;
+                    if (preset != nullptr)
+                        for (const auto& [n, v] : getFactoryPresets()[(size_t) preset->factoryIndex].values)
+                            own = own || name == key (id) + "." + n;
+                    if (! own)
+                        setP (r.p, name, setting.fromFirstOccurrenceOf ("=", false, false).getFloatValue());
+                }
                 r.p.prepareToPlay (48000, 256);
                 juce::AudioBuffer<float> o (2, len);
                 r.run (&mixLoop, len, &o, 24000);

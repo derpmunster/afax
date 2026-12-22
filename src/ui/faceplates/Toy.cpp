@@ -1,6 +1,6 @@
 #include "Shapes.h"
 
-#include <complex>
+#include "effects/Flainsari.h"
 
 namespace afax
 {
@@ -69,20 +69,16 @@ const Look toyLook {
         g.setColour (juce::Colours::white);
         g.fillEllipse (instrument::circle (hub, 7.0f * s));
 
-        // The comb of notches at this point of the sweep (the same delay the effect uses).
-        const bool throughZero = r.value ("style") > 2.5f;
-        const float depth = r.value ("depth") / 100.0f, centre = r.value ("manual") * 0.001f;
-        const float lfo = std::sin (juce::MathConstants<float>::twoPi * r.gauge);
-        const float delay = throughZero ? std::abs (centre * depth * lfo) : centre * (1.0f + depth * 0.95f * (0.5f * lfo + 0.5f)) * 0.5f;
-        const float feedback = juce::jlimit (-0.9f, 0.9f, r.value ("feedback") / 100.0f);
-        const float sign = r.value ("style") < 0.5f && feedback < 0.0f ? -1.0f : 1.0f;
-        instrument::caption (g, a.graph, inks, "Notches right now", "Delay " + juce::String (delay * 1000.0f, 2) + " ms");
+        // The comb of notches at this point of the sweep.
+        const auto& flanger = r.as<Flainsari>();
+        const int sweep = juce::roundToInt (r.value ("sweep"));
+        const auto where = sweep == Flainsari::endlessUp ? juce::String ("Always rising")
+                         : sweep == Flainsari::endlessDown ? juce::String ("Always falling")
+                         : sweep == Flainsari::backAndForth || flanger.isSweeping() ? "Delay " + juce::String (flanger.delayNow(), 2) + " ms"
+                         : juce::String ("Waiting for Start");
+        instrument::caption (g, a.graph, inks, "Notches right now", where);
         instrument::frequencyAxis (g, a.graph, inks);
-        instrument::response (g, a.graph, inks, inks.signal, [&] (float hz)
-        {
-            const auto z = std::polar (1.0f, -juce::MathConstants<float>::twoPi * hz * delay);
-            return juce::Decibels::gainToDecibels (0.5f * std::abs (1.0f + sign * z / (1.0f - feedback * z)), -60.0f);
-        });
+        instrument::response (g, a.graph, inks, inks.signal, [&] (float hz) { return flanger.responseNow (hz); });
     }
 };
 

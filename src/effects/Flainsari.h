@@ -2,17 +2,29 @@
 
 #include "EffectBase.h"
 #include "dsp/DspCore.h"
+#include <complex>
 
 namespace afax
 {
 
-/** Väpättäjä — retro flanger: jet, tape, 70s studio (BBD) and through-zero styles. */
+/** Väpättäjä — retro flanger: jet, tape, 70s studio (BBD) and through-zero styles.
+
+    Sweep (v0.7.0) says where the comb goes:
+    - Back and Forth: the classic LFO.
+    - Endless Up / Down: three combs an even distance apart travel the same way and fade in and
+      out at the ends, so the sound seems to rise or fall for ever.
+    - One-Shot Up / Down: silent until Start is switched on; then one long sweep over Length, in
+      the song's tempo, and back to the dry sound: a riser that ends on the drop, or a fall
+      after it. Off and on again plays it once more. */
 class Flainsari final : public EffectBase
 {
 public:
     Flainsari() : EffectBase (EffectId::flainsari) {}
 
-    enum P { rate, depth, feedback, manual, style, sync, note, stereo, shape, age, autoGain, numParams };
+    enum P { rate, depth, feedback, manual, style, sync, note, stereo, shape, age, autoGain,
+             sweep, length, startSweep, // v0.7.0
+             numParams };
+    enum Sweep { backAndForth, endlessUp, endlessDown, shotUp, shotDown };
 
     void addParameters (juce::AudioProcessorParameterGroup& g) override
     {
@@ -23,19 +35,24 @@ public:
         addChoice (g, "style", "Style", { "Jet", "Tape", "Studio 70s", "Through-Zero" }, 0, true);
         addBool (g, "sync", "Sync", false, false);
         addChoice (g, "note", "Note", noteDivisionNames(), 14, false); // 1 bar
-        addFloat (g, "stereo", "Stereo Phase", 0.0f, 180.0f, 90.0f, Unit::degrees, false);
+        addFloat (g, "stereo", "Stereo Phase", 0.0f, 180.0f, 45.0f, Unit::degrees, false); // 90 before v0.7.0: in mono, 45 keeps far more of the sweep
         addChoice (g, "shape", "LFO Shape", { "Sine", "Triangle", "Random" }, 1, false);
         addFloat (g, "age", "Age", 0.0f, 100.0f, 20.0f, Unit::percent, false);
         // v0.6.0 (appended). Projects saved before 0.6.0 load with Auto Gain off (see legacyDefaults).
         setVersionHint (2);
         addBool (g, "autogain", "Auto Gain", true, false);
+        // v0.7.0 (appended).
+        setVersionHint (3);
+        addChoice (g, "sweep", "Sweep", { "Back and Forth", "Endless Up", "Endless Down", "One-Shot Up", "One-Shot Down" }, 0, true);
+        addChoice (g, "length", "Length", { "1 bar", "2 bars", "4 bars", "8 bars", "16 bars" }, 2, true);
+        addBool (g, "start", "Start", false, true);
     }
 
     void prepare (const juce::dsp::ProcessSpec& spec) override
     {
         sr = spec.sampleRate;
         level.prepare (sr, (int) spec.maximumBlockSize, 1.5f);
-        line.setMaxSamples ((int) std::ceil (0.025 * sr), 2);
+        line.setMaxSamples ((int) std::ceil (0.036 * sr), 2);
         dryLine.setMaxSamples ((int) std::ceil (0.012 * sr), 2);
     }
 
@@ -47,6 +64,11 @@ public:
         lfo[0].reset (0.0f); lfo[1].reset (0.0f);
         bbd.reset(); fb = {};
         level.reset();
+        travel = 0.0f;
+        shotAt = 1.0;
+        shotWet = 0.0f;
+        wasStarted = false;
+        fresh = true;
     }
 
     void process (const ProcessContext& c) override
@@ -56,11 +78,8 @@ public:
         const int nch = std::min (2, b.getNumChannels());
         level.before (b, n);
 
-        const int st = pi (style);
+        const int st = pi (style), way = pi (sweep);
         const float hz = pb (sync) ? (float) (c.bpm / 60.0 / noteDivisionBeats (pi (note))) : p (rate);
-        const float dep = p (depth) / 100.0f;
-        const float fbAmt = p (feedback) / 100.0f * (st == 1 ? 0.8f : 1.0f);
-        const float centre = p (manual) * 0.001f * (float) sr;
         const float phaseOff = p (stereo) / 360.0f;
         const auto shp = pi (shape) == 0 ? dsp::Lfo::Shape::sine : (pi (shape) == 1 ? dsp::Lfo::Shape::triangle : dsp::Lfo::Shape::random);
         const float ageAmt = p (age) / 100.0f;
@@ -68,46 +87,245 @@ public:
         const float darkHz = st == 2 ? 9000.0f - 6000.0f * ageAmt : (st == 1 ? 12000.0f - 5000.0f * ageAmt : 18000.0f - 8000.0f * ageAmt);
         bbd.setCutoff (sr, darkHz);
 
-        for (int i = 0; i < n; ++i)
+        // Ramps from block to block, so nothing steps when these are automated.
+        Ramp dep, fbAmt, centre;
+        dep.set (lastDepth, p (depth) / 100.0f, n, fresh);
+        fbAmt.set (lastFeedback, p (feedback) / 100.0f * (st == 1 ? 0.8f : 1.0f), n, fresh);
+        centre.set (lastCentre, p (manual) * 0.001f * (float) sr, n, fresh);
+        // Through-Zero delays the dry sound too, which is the plugin's latency: it stays where the
+        // knob is, also while Motion moves the sweep.
+        const float dryDelay = std::max (1.0f, set (manual) * 0.001f * (float) sr);
+        if (fresh)
         {
-            for (int ch = 0; ch < nch; ++ch)
-            {
-                auto* x = b.getWritePointer (ch);
-                const float l = lfo[(size_t) ch].process (sr, hz, shp, ch == 1 ? phaseOff : 0.0f);
-                // Through-zero: wet sweeps 0..2×centre while the dry path sits at centre,
-                // so the two cross and the notches pass through zero delay.
-                const float d = tz ? centre * (1.0f + dep * l) : centre * (1.0f + dep * 0.95f * (0.5f * l + 0.5f)) * 0.5f + 0.2f;
-                float wet = line.read (ch, std::max (1.0f, d));
-                wet = bbd.lowPass (wet, ch);
-                if (st == 2 && ageAmt > 0.0f)
-                    wet += 0.0003f * ageAmt * noise.next();
+            polarity = st == 0 && lastFeedback < 0.0f ? -1.0f : 1.0f;
+            wasStarted = pb (startSweep); // a project saved with Start on doesn't open with a sweep
+        }
+        fresh = false;
+        shown.dry.store (tz ? dryDelay / (float) sr : 0.0f, std::memory_order_relaxed);
+        shown.dark.store (darkHz, std::memory_order_relaxed);
 
-                float dry = x[i];
-                if (tz)
+        if (way != backAndForth)
+        {
+            travelling (c, n, nch, way, hz, phaseOff, ageAmt, st, tz ? dryDelay : 0.0f, dep, fbAmt, centre);
+        }
+        else
+        {
+            float at[2] {}; // each side's delay now
+            for (int i = 0; i < n; ++i)
+            {
+                const float d0 = dep.at (i), f0 = fbAmt.at (i), c0 = centre.at (i);
+                turnOver (st == 0 && f0 < 0.0f);
+                for (int ch = 0; ch < nch; ++ch)
                 {
-                    dryLine.push (ch, x[i]);
-                    dry = dryLine.read (ch, std::max (1.0f, centre));
+                    auto* x = b.getWritePointer (ch);
+                    const float l = lfo[(size_t) ch].process (sr, hz, shp, ch == 1 ? phaseOff : 0.0f);
+                    // Through-zero: wet sweeps 0..2×centre while the dry path sits at centre,
+                    // so the two cross and the notches pass through zero delay.
+                    const float d = tz ? c0 * (1.0f + d0 * l) : c0 * (1.0f + d0 * 0.95f * (0.5f * l + 0.5f)) * 0.5f + 0.2f;
+                    at[ch] = std::max (1.0f, d);
+                    float wet = line.read (ch, at[ch]);
+                    wet = bbd.lowPass (wet, ch);
+                    if (st == 2 && ageAmt > 0.0f)
+                        wet += 0.0003f * ageAmt * noise.next();
+
+                    float dry = x[i];
+                    if (tz)
+                    {
+                        dryLine.push (ch, x[i]);
+                        dry = dryLine.read (ch, dryDelay);
+                    }
+                    line.push (ch, x[i] + std::tanh (f0 * fb[(size_t) ch]));
+                    fb[(size_t) ch] = wet;
+                    x[i] = 0.5f * (dry + polarity * wet);
                 }
-                line.push (ch, x[i] + std::tanh (fbAmt * fb[(size_t) ch]));
-                fb[(size_t) ch] = wet;
-                x[i] = 0.5f * (dry + (st == 0 && fbAmt < 0.0f ? -wet : wet));
+                line.advance();
+                if (tz)
+                    dryLine.advance();
             }
-            line.advance();
-            if (tz)
-                dryLine.advance();
+            liveSweep.store (lfo[0].getPhase(), std::memory_order_relaxed);
+            show ({ std::pair { at[0], 1.0f }, { 0.0f, 0.0f }, { 0.0f, 0.0f } }, 1.0f, lastFeedback);
         }
         level.after (b, n, nch, pb (autoGain));
-        latency.store (tz ? juce::roundToInt (centre) : 0);
-        liveSweep.store (lfo[0].getPhase(), std::memory_order_relaxed);
+        latency.store (tz ? juce::roundToInt (dryDelay) : 0);
     }
 
     /** Where the sweep is right now, for the propeller in the readout. */
     float getGaugePosition() const override { return liveSweep.load (std::memory_order_relaxed); }
 
+    /** What the combs do to a frequency at this very moment, in dB: the left side, without Auto Gain. For the picture. */
+    float responseNow (float hz) const
+    {
+        const auto late = [hz] (float seconds) { return std::polar (1.0f, -dsp::twoPi * hz * seconds); };
+        std::complex<float> wet = 0.0f;
+        for (const auto& c : shown.combs)
+            wet += c.gain.load (std::memory_order_relaxed) * late (c.seconds.load (std::memory_order_relaxed));
+        const auto bend = [this] (float f) { return std::tan (dsp::pi * std::min (0.49f, f / (float) sr)); }; // as digital filters do near the top
+        wet /= std::complex<float> (1.0f, bend (hz) / bend (shown.dark.load (std::memory_order_relaxed)));
+        wet /= 1.0f - shown.feedback.load (std::memory_order_relaxed) * late (1.0f / (float) sr) * wet; // the loop is a sample longer
+        const auto dry = late (shown.dry.load (std::memory_order_relaxed));
+        return dsp::gainToDb (std::abs (dry + 0.5f * shown.loud.load (std::memory_order_relaxed) * (shown.polarity.load (std::memory_order_relaxed) * wet - dry)));
+    }
+
+    /** How far apart the two copies of the sound are right now, in ms. */
+    float delayNow() const { return 1000.0f * std::abs (shown.combs[0].seconds.load (std::memory_order_relaxed) - shown.dry.load (std::memory_order_relaxed)); }
+
+    /** One-shot sweeps are silent until Start. */
+    bool isSweeping() const { return shown.loud.load (std::memory_order_relaxed) > 0.0f; }
+
+    juce::String getStatusText() const override
+    {
+        const int way = pi (sweep);
+        if (way != shotUp && way != shotDown)
+            return {};
+        const float at = shotShown.load (std::memory_order_relaxed);
+        if (at < 1.0f)
+            return "Sweeping, " + juce::String (juce::roundToInt (100.0f * at)) + " %";
+        return pb (startSweep) ? "Done. Switch Start off and on to play it again" : "Switch Start on to play the sweep";
+    }
+
     int getLatencySamples() const override { return latency.load(); }
     double getTailSeconds() const override { return 0.2; }
 
 private:
+    /** A control's way through one block. */
+    struct Ramp
+    {
+        void set (float& last, float to, int n, bool snap) noexcept
+        {
+            from = snap ? to : last;
+            step = (to - from) / (float) std::max (1, n);
+            last = to;
+        }
+        float at (int i) const noexcept { return from + step * (float) (i + 1); }
+        float from = 0.0f, step = 0.0f;
+    };
+
+    /** Jet turns the wet sound over when Feedback is below zero: in 10 ms, so crossing zero doesn't click. */
+    void turnOver (bool negative) noexcept
+    {
+        const float step = 1.0f / (0.005f * (float) sr);
+        polarity += juce::jlimit (-step, step, (negative ? -1.0f : 1.0f) - polarity);
+    }
+
+    /** One of the three combs of an endless sweep: where it is (0 the longest delay, 1 the shortest) and how loud. */
+    static std::pair<float, float> endlessComb (float travelled, int which, bool up) noexcept
+    {
+        float ph = travelled + (float) which / 3.0f;
+        ph -= std::floor (ph);
+        const float w = std::sin (dsp::pi * ph);
+        return { up ? ph : 1.0f - ph, 0.8f * w * w };
+    }
+
+    /** Leaves the left side's combs (delay in samples, gain) for the picture. */
+    void show (const std::array<std::pair<float, float>, 3>& combs, float loud, float loopGain) noexcept
+    {
+        for (size_t k = 0; k < combs.size(); ++k)
+        {
+            shown.combs[k].seconds.store (combs[k].first / (float) sr, std::memory_order_relaxed);
+            shown.combs[k].gain.store (combs[k].second, std::memory_order_relaxed);
+        }
+        shown.loud.store (loud, std::memory_order_relaxed);
+        shown.feedback.store (loopGain, std::memory_order_relaxed);
+        shown.polarity.store (polarity, std::memory_order_relaxed);
+    }
+
+    /** Endless and one-shot sweeps: combs that only ever go one way. */
+    void travelling (const ProcessContext& c, int n, int nch, int way, float hz, float phaseOff, float ageAmt, int st, float dryDelay,
+                     const Ramp& dep, const Ramp& fbAmt, const Ramp& centre) noexcept
+    {
+        auto& b = c.main;
+        const bool shot = way == shotUp || way == shotDown, up = way == endlessUp || way == shotUp;
+        const bool started = pb (startSweep);
+        if (shot && started && ! wasStarted)
+            shotAt = 0.0;
+        if (! shot || ! started)
+            shotAt = 1.0;
+        wasStarted = shot && started;
+        static constexpr double bars[] { 1.0, 2.0, 4.0, 8.0, 16.0 };
+        const double shotStep = c.bpm / 60.0 / sr / (4.0 * bars[(size_t) juce::jlimit (0, 4, pi (length))]);
+        const float shortest = 0.0001f * (float) sr, longest = 0.022f * (float) sr;
+        const float edge = 1.0f / (0.01f * (float) sr); // a one-shot begins and ends within 10 ms
+
+        float ratio = 0.0f, dMax = 0.0f, dMin = 0.0f;
+        for (int i = 0; i < n; ++i)
+        {
+            if (i % 16 == 0)
+            {
+                // How far it goes: with Depth at 100 %, five octaves around Manual.
+                const float reach = std::exp2 (0.5f + 2.0f * dep.at (i));
+                dMax = std::min (longest, centre.at (i) * reach);
+                dMin = std::max (shortest, centre.at (i) / reach);
+                ratio = std::log2 (dMin / dMax);
+            }
+            const float amount = fbAmt.at (i);
+            turnOver (st == 0 && amount < 0.0f);
+            float loud = 1.0f, grow = 1.0f;
+            const float x01 = (float) std::min (1.0, shotAt);
+            if (shot)
+            {
+                // Up starts hidden and ends at full strength; Down the other way round.
+                const float strength = up ? std::sqrt (x01) : std::sqrt (1.0f - x01);
+                shotWet += juce::jlimit (-edge, edge, (shotAt < 1.0 ? strength : 0.0f) - shotWet);
+                loud = shotWet;
+                grow = 0.4f + 0.6f * strength;
+                shotAt = std::min (1.0, shotAt + shotStep);
+            }
+            else
+            {
+                travel += hz / (float) sr;
+                travel -= std::floor (travel);
+            }
+
+            for (int ch = 0; ch < nch; ++ch)
+            {
+                auto* x = b.getWritePointer (ch);
+                float wet = 0.0f;
+                auto comb = [&] (float at) // 0 is the longest delay (low), 1 the shortest
+                {
+                    return line.read (ch, std::max (1.0f, dryDelay + dMax * std::exp2 (ratio * at)));
+                };
+                if (shot)
+                {
+                    const float at = juce::jlimit (0.0f, 1.0f, (up ? x01 : 1.0f - x01) + (ch == 1 ? 0.12f * phaseOff : 0.0f));
+                    wet = comb (at);
+                }
+                else
+                    for (int v = 0; v < 3; ++v)
+                    {
+                        const auto [at, gain] = endlessComb (travel + (ch == 1 ? phaseOff / 3.0f : 0.0f), v, up);
+                        wet += gain * comb (at);
+                    }
+                wet = bbd.lowPass (wet, ch);
+                if (st == 2 && ageAmt > 0.0f)
+                    wet += 0.0003f * ageAmt * noise.next();
+
+                float dry = x[i];
+                if (dryDelay > 0.0f)
+                {
+                    dryLine.push (ch, x[i]);
+                    dry = dryLine.read (ch, dryDelay);
+                }
+                line.push (ch, x[i] + std::tanh (amount * grow * fb[(size_t) ch]));
+                fb[(size_t) ch] = shot ? wet : wet / 1.2f; // the three combs add up to 1.2 where they agree
+                x[i] = dry + loud * 0.5f * (polarity * wet - dry);
+            }
+            line.advance();
+            if (dryDelay > 0.0f)
+                dryLine.advance();
+        }
+        shotShown.store (shot ? (float) shotAt : 1.0f, std::memory_order_relaxed);
+        liveSweep.store (shot ? (float) std::min (1.0, shotAt) : travel, std::memory_order_relaxed);
+
+        std::array<std::pair<float, float>, 3> combs {};
+        for (int v = 0; v < 3; ++v)
+        {
+            const float x01 = (float) std::min (1.0, shotAt);
+            const auto [at, gain] = shot ? std::pair { up ? x01 : 1.0f - x01, v == 0 ? 1.0f : 0.0f } : endlessComb (travel, v, up);
+            combs[(size_t) v] = { std::max (1.0f, dryDelay + dMax * std::exp2 (ratio * at)), gain };
+        }
+        show (combs, shot ? shotWet : 1.0f, lastFeedback * (shot ? 0.4f + 0.6f * shotWet : 1.0f / 1.2f));
+    }
+
     double sr = 44100.0;
     dsp::LevelKeeper level;
     dsp::DelayLine line, dryLine;
@@ -117,16 +335,35 @@ private:
     std::array<float, 2> fb {};
     std::atomic<int> latency { 0 };
     std::atomic<float> liveSweep { 0.0f };
+    // v0.7.0
+    float lastDepth = 0.0f, lastFeedback = 0.0f, lastCentre = 0.0f, travel = 0.0f, shotWet = 0.0f, polarity = 1.0f;
+    double shotAt = 1.0; // how much of the one-shot has been played
+    bool wasStarted = false, fresh = true;
+    std::atomic<float> shotShown { 1.0f };
+    struct Shown // the left side after the last block; times in seconds
+    {
+        struct Comb { std::atomic<float> seconds { 0.001f }, gain { 0.0f }; };
+        std::array<Comb, 3> combs;
+        std::atomic<float> dry { 0.0f }, dark { 18000.0f }, loud { 0.0f }, feedback { 0.0f }, polarity { 1.0f };
+    } shown;
 };
 
 /** Feisseri — phaser with 2–24 virtual-analog allpass stages, OTA-style feedback
-    and an endless (barber-pole) mode. */
+    and an endless (barber-pole) mode.
+
+    v0.7.0: Follow lets the playing move the centre: harder notes push it up (or down, below
+    zero). Sharp turns pairs of stages into resonant all-passes set apart from each other. At
+    0 % a pair is exactly two of the plain stages; higher up the notches get narrow and the
+    peaks between them stand like the formants of a voice. */
 class Feisseri final : public EffectBase
 {
 public:
     Feisseri() : EffectBase (EffectId::feisseri) {}
 
-    enum P { rate, depth, feedback, stages, centre, style, sync, note, stereo, autoGain, numParams };
+    enum P { rate, depth, feedback, stages, centre, style, sync, note, stereo, autoGain,
+             follow, sharp, followFall, // v0.7.0
+             numParams };
+    enum Style { vintage, modern, endless };
 
     void addParameters (juce::AudioProcessorParameterGroup& g) override
     {
@@ -142,6 +379,11 @@ public:
         // v0.6.0 (appended). Projects saved before 0.6.0 load with Auto Gain off (see legacyDefaults).
         setVersionHint (2);
         addBool (g, "autogain", "Auto Gain", true, false);
+        // v0.7.0 (appended).
+        setVersionHint (3);
+        addFloat (g, "follow", "Follow", -100.0f, 100.0f, 0.0f, Unit::percent, true);
+        addFloat (g, "sharp", "Sharp", 0.0f, 100.0f, 0.0f, Unit::percent, true);
+        addFloat (g, "followfall", "Follow Fall", 20.0f, 2000.0f, 200.0f, Unit::ms, false, 200.0f);
     }
 
     void prepare (const juce::dsp::ProcessSpec& spec) override
@@ -152,13 +394,13 @@ public:
 
     void reset() override
     {
-        for (auto& v : voices)
-        {
-            v.z = {};
-            v.fb = {};
-        }
-        lfo[0].reset (0.0f); lfo[1].reset (0.0f);
-        sweep = 0.0f;
+        z = {};
+        fb = {};
+        clearSharp();
+        phase[0] = phase[1] = travel = 0.0f;
+        sharpIn = 0.0f;
+        playing.reset();
+        fresh = true;
         level.reset();
     }
 
@@ -169,89 +411,328 @@ public:
         const int nch = std::min (2, b.getNumChannels());
         level.before (b, n);
 
-        static constexpr int stageCounts[] { 2, 4, 6, 8, 12, 16, 24 };
-        const int ns = stageCounts[juce::jlimit (0, 6, pi (stages))];
-        const int st = pi (style);
+        Settings now = settings();
         const float hz = pb (sync) ? (float) (c.bpm / 60.0 / noteDivisionBeats (pi (note))) : p (rate);
-        const float dep = p (depth) / 100.0f;
-        const float fbAmt = p (feedback) / 100.0f;
-        const float fc = p (centre);
-        const float phaseOff = p (stereo) / 360.0f;
-        const bool vintage = st == 0;
-
-        for (int i = 0; i < n; ++i)
+        const float phaseStep = now.endless ? hz / (float) sr : (float) (hz / sr);
+        const float fbTo = p (feedback) / 100.0f, followAmt = p (follow) / 100.0f, fall = p (followFall);
+        if (fresh)
         {
-            if (st == 2)
-            {
-                // Endless: two phasers swept upward on a saw, half a cycle apart, crossfaded.
-                sweep += hz / (float) sr;
-                sweep -= std::floor (sweep);
-            }
-            for (int ch = 0; ch < nch; ++ch)
-            {
-                auto* x = b.getWritePointer (ch);
-                const float in = x[i];
-                float out = 0.0f;
-                if (st == 2)
-                {
-                    for (int v = 0; v < 2; ++v)
-                    {
-                        float ph = sweep + 0.5f * (float) v + (ch == 1 ? phaseOff : 0.0f);
-                        ph -= std::floor (ph);
-                        const float f = fc * std::pow (2.0f, (ph - 0.5f) * 6.0f * std::max (0.2f, dep));
-                        const float w = std::sin (dsp::pi * ph); // fade in/out at the ends of the sweep
-                        out += w * w * runVoice (voices[(size_t) (v * 2 + ch)], in, f, ns, fbAmt, false, ch);
-                    }
-                }
-                else
-                {
-                    const float l = lfo[(size_t) ch].process (sr, hz, dsp::Lfo::Shape::sine, ch == 1 ? phaseOff : 0.0f);
-                    const float f = fc * std::pow (2.0f, l * 2.5f * dep);
-                    out = runVoice (voices[(size_t) ch], in, f, ns, fbAmt, vintage, ch);
-                }
-                x[i] = 0.5f * (in + out);
-            }
+            lastFb = fbTo;
+            sharpIn = now.sharp > 0.0f ? 1.0f : 0.0f;
         }
+        const float fbStep = (fbTo - lastFb) / (float) std::max (1, n);
+        float fbNow = lastFb;
+        lastFb = fbTo;
+
+        // Sharp's own stages fade in when it leaves zero, and cost nothing while it is there.
+        const float sharpTo = now.sharp > 0.0f ? 1.0f : 0.0f, fadeStep = 1.0f / (0.02f * (float) sr);
+        if (sharpTo > 0.0f && sharpIn <= 0.0f)
+            clearSharp();
+
+        auto* left = b.getWritePointer (0);
+        auto* right = b.getWritePointer (nch - 1);
+        Lanes from, to, weightFrom, weightTo, hzNow;
+        std::array<Section, maxSections> coeff;
+        if (followAmt != 0.0f)
+            now.centre *= std::exp2 (4.0f * followAmt * playing.now());
+        frequencies (now, from, weightFrom);
+        plainCoefficients (from);
+        if (std::max (sharpIn, sharpTo) > 0.0f)
+            sharpCoefficients (now, coeff);
+
+        for (int start = 0; start < n; start += chunk)
+        {
+            // Everything that moves is worked out every eight samples, with straight lines between.
+            const int len = std::min (chunk, n - start);
+            const float share = 1.0f / (float) len;
+            for (int k = 0; k < len; ++k)
+                advancePhase (now.endless, phaseStep);
+            if (followAmt != 0.0f)
+            {
+                float peak = 0.0f;
+                for (int i = start; i < start + len; ++i)
+                    peak = std::max (peak, std::max (std::abs (left[i]), std::abs (right[i])));
+                now.centre = p (centre) * std::exp2 (4.0f * followAmt * playing.update (peak, len, fall, sr));
+            }
+            frequencies (now, to, weightTo);
+            hzNow = to;
+            plainCoefficients (to);
+            const bool sharpening = sharpIn > 0.0f || sharpTo > 0.0f, plain = sharpIn < 1.0f || sharpTo < 1.0f;
+            if (sharpening)
+                sharpTargets (now, hzNow, coeff, share);
+
+            for (int k = 0; k < len; ++k)
+            {
+                const int i = start + k;
+                const float t = (float) (now.endless ? k + 1 : k) * share;
+                fbNow += fbStep;
+                const float in[2] { left[i], right[i] };
+                Lanes g, w, x, y {};
+                for (int v = 0; v < 4; ++v)
+                {
+                    g[v] = from[v] + t * (to[v] - from[v]);
+                    w[v] = weightFrom[v] + t * (weightTo[v] - weightFrom[v]);
+                    x[v] = in[v & 1];
+                }
+                if (plain)
+                    y = runPlain (x, g, fbNow, now);
+                if (sharpening)
+                {
+                    const Lanes s = runSharp (x, coeff, fbNow, now);
+                    sharpIn += juce::jlimit (-fadeStep, fadeStep, sharpTo - sharpIn);
+                    for (int v = 0; v < 4; ++v)
+                        y[v] = plain ? y[v] + sharpIn * (s[v] - y[v]) : s[v];
+                }
+                const float outL = now.endless ? w[0] * y[0] + w[2] * y[2] : y[0], outR = now.endless ? w[1] * y[1] + w[3] * y[3] : y[1];
+                left[i] = 0.5f * (in[0] + outL);
+                if (nch > 1)
+                    right[i] = 0.5f * (in[1] + outR);
+            }
+            from = to;
+            weightFrom = weightTo;
+        }
+        fresh = false;
         level.after (b, n, nch, pb (autoGain));
-        liveSweep.store (st == 2 ? sweep : lfo[0].getPhase(), std::memory_order_relaxed);
+        liveSweep.store (now.endless ? travel : phase[0], std::memory_order_relaxed);
+        for (int k = 0; k < 2; ++k)
+        {
+            shown.hz[k].store (hzNow[2 * k], std::memory_order_relaxed);
+            shown.gain[k].store (now.endless ? weightTo[2 * k] : (k == 0 ? 1.0f : 0.0f), std::memory_order_relaxed);
+        }
+        shown.sharp.store (sharpIn, std::memory_order_relaxed);
     }
 
     /** Where the sweep is right now, for the rings in the readout. */
     float getGaugePosition() const override { return liveSweep.load (std::memory_order_relaxed); }
 
-private:
-    struct Voice
+    /** What the stages do to a frequency at this very moment, in dB: the left side, without Auto Gain. For the picture. */
+    float responseNow (float hz) const
     {
-        std::array<float, 24> z {};
-        std::array<float, 2> fb {};
-    };
+        using C = std::complex<float>;
+        const auto s = settings();
+        const float at = warped (hz), damp = dampingOf (s), sharpening = shown.sharp.load (std::memory_order_relaxed);
+        const C loop = p (feedback) / 100.0f * std::polar (1.0f, -dsp::twoPi * hz / (float) sr);
+        C out = 1.0f;
+        for (int k = 0; k < 2; ++k)
+        {
+            const float gain = shown.gain[k].load (std::memory_order_relaxed), tuned = shown.hz[k].load (std::memory_order_relaxed);
+            if (gain <= 0.0f)
+                continue;
+            const C plain = std::polar (1.0f, -2.0f * (float) s.stages * std::atan (at / warped (tuned)));
+            C sharpened = 1.0f;
+            for (int j = 0; j < s.stages / 2 && sharpening > 0.0f; ++j)
+            {
+                const C jw (0.0f, at / warped (tuned * sectionRatio (s, j)));
+                sharpened *= (jw * jw - damp * jw + 1.0f) / (jw * jw + damp * jw + 1.0f);
+            }
+            const C a = plain / (1.0f - loop * plain), b = sharpened / (1.0f - loop * sharpened);
+            out += gain * (a + sharpening * (b - a));
+        }
+        return dsp::gainToDb (0.5f * std::abs (out));
+    }
 
-    float runVoice (Voice& v, float in, float f, int ns, float fbAmt, bool vintage, int ch) noexcept
+    /** Where the stages are tuned right now, in Hz. */
+    float centreNow() const { return shown.hz[0].load (std::memory_order_relaxed); }
+    int numStages() const { return settings().stages; }
+
+private:
+    // Four signals side by side: left and right, twice for the two sweeps of Endless. The loops
+    // over them are short and plain, so compilers turn them into vector instructions.
+    struct alignas (16) Lanes
     {
-        const float g = std::tan (dsp::pi * juce::jlimit (20.0f, (float) sr * 0.45f, f) / (float) sr);
-        const float G = g / (1.0f + g);
-        float s = in + fbAmt * (vintage ? std::tanh (1.5f * v.fb[(size_t) ch]) / 1.5f : v.fb[(size_t) ch]);
-        for (int k = 0; k < ns; ++k)
+        float v[4] {};
+        float& operator[] (int i) noexcept { return v[i]; }
+        float operator[] (int i) const noexcept { return v[i]; }
+    };
+    struct Settings
+    {
+        int stages = 4;
+        bool endless = false, vintage = true;
+        float depth = 0.0f, centre = 0.0f, offset = 0.0f, sharp = 0.0f;
+    };
+    struct Section { Lanes g, gStep; float damp = 2.0f, dampStep = 0.0f; };
+    static constexpr int chunk = 8, maxSections = 12;
+
+    Settings settings() const noexcept
+    {
+        static constexpr int stageCounts[] { 2, 4, 6, 8, 12, 16, 24 };
+        Settings s;
+        s.stages = stageCounts[juce::jlimit (0, 6, pi (stages))];
+        s.endless = pi (style) == endless;
+        s.vintage = pi (style) == vintage;
+        s.depth = p (depth) / 100.0f;
+        s.centre = p (centre);
+        s.offset = p (stereo) / 360.0f;
+        s.sharp = p (sharp) / 100.0f;
+        return s;
+    }
+
+    void advancePhase (bool isEndless, float step) noexcept
+    {
+        if (isEndless)
+        {
+            travel += step;
+            travel -= std::floor (travel);
+            return;
+        }
+        for (auto& ph : phase)
+        {
+            ph += step;
+            if (ph >= 1.0f)
+                ph -= std::floor (ph);
+        }
+    }
+
+    /** Where the stages are tuned for each lane, in Hz, and how loud each lane is (Endless). */
+    void frequencies (const Settings& s, Lanes& hz, Lanes& weight) const noexcept
+    {
+        for (int v = 0; v < 4; ++v)
+        {
+            const float side = (v & 1) != 0 ? s.offset : 0.0f;
+            if (s.endless)
+            {
+                // Two phasers swept upward on a saw, half a cycle apart, crossfaded.
+                float ph = travel + (v > 1 ? 0.5f : 0.0f) + side;
+                ph -= std::floor (ph);
+                hz[v] = s.centre * std::pow (2.0f, (ph - 0.5f) * 6.0f * std::max (0.2f, s.depth));
+                const float w = std::sin (dsp::pi * ph); // fades in and out at the ends of the sweep
+                weight[v] = w * w;
+            }
+            else
+            {
+                float ph = phase[v & 1] + side;
+                ph -= std::floor (ph);
+                hz[v] = v < 2 ? s.centre * std::pow (2.0f, std::sin (dsp::twoPi * ph) * 2.5f * s.depth) : hz[v & 1];
+            }
+        }
+    }
+
+    float warped (float hz) const noexcept { return std::tan (dsp::pi * juce::jlimit (20.0f, (float) sr * 0.45f, hz) / (float) sr); }
+
+    void plainCoefficients (Lanes& hz) const noexcept
+    {
+        for (int v = 0; v < 4; ++v)
+        {
+            const float g = warped (hz[v]);
+            hz[v] = g / (1.0f + g);
+        }
+    }
+
+    /** Close to tanh to the last digits that matter, at a fraction of the price. */
+    static float softClip (float x) noexcept
+    {
+        x = std::min (6.0f, std::max (-6.0f, x));
+        const float x2 = x * x;
+        return x * (34459425.0f + x2 * (4729725.0f + x2 * (135135.0f + x2 * (990.0f + x2))))
+             / (34459425.0f + x2 * (16216200.0f + x2 * (945945.0f + x2 * (13860.0f + 45.0f * x2))));
+    }
+
+    Lanes runPlain (const Lanes& in, const Lanes& g, float fbAmt, const Settings& s) noexcept
+    {
+        Lanes x;
+        for (int v = 0; v < 4; ++v)
+            x[v] = in[v] + fbAmt * (s.vintage ? softClip (1.5f * fb[v]) / 1.5f : fb[v]);
+        for (int k = 0; k < s.stages; ++k)
         {
             // First-order TPT allpass: ap = 2·lp − x.
-            auto& z = v.z[(size_t) k];
-            const float vv = (s - z) * G;
-            const float lp = vv + z;
-            z = lp + vv;
-            s = 2.0f * lp - s;
-            if (vintage)
-                s = std::tanh (s * 0.9f) / 0.9f; // gentle OTA non-linearity
+            auto& state = z[(size_t) k];
+            for (int v = 0; v < 4; ++v)
+            {
+                const float d = (x[v] - state[v]) * g[v], lp = d + state[v];
+                state[v] = lp + d;
+                x[v] = 2.0f * lp - x[v];
+            }
+            if (s.vintage) // gentle OTA non-linearity
+                for (int v = 0; v < 4; ++v)
+                    x[v] = softClip (x[v] * 0.9f) / 0.9f;
         }
-        v.fb[(size_t) ch] = s;
-        return s;
+        fb = x;
+        return x;
+    }
+
+    //==============================================================================
+    // Sharp: resonant all-passes, one for each pair of stages.
+    float dampingOf (const Settings& s) const noexcept { return 2.0f * std::exp2 (-4.0f * s.sharp); } // 1/Q; Q 0.5 to 8
+
+    /** Where section `k` is tuned: apart from the others, more so the sharper they are. */
+    static float sectionRatio (const Settings& s, int k) noexcept { return std::exp2 (0.9f * s.sharp * ((float) k - 0.5f * (float) (s.stages / 2 - 1))); }
+    void tuneSection (const Settings& s, const Lanes& hz, int k, Lanes& g) const noexcept
+    {
+        const float ratio = sectionRatio (s, k);
+        for (int v = 0; v < 4; ++v)
+            g[v] = v < 2 || s.endless ? warped (hz[v] * ratio) : g[v & 1];
+    }
+
+    void sharpCoefficients (const Settings& s, std::array<Section, maxSections>& c) const noexcept
+    {
+        Lanes hz, weight;
+        frequencies (s, hz, weight);
+        for (int k = 0; k < s.stages / 2; ++k)
+        {
+            tuneSection (s, hz, k, c[(size_t) k].g);
+            c[(size_t) k].damp = dampingOf (s);
+        }
+    }
+
+    void sharpTargets (const Settings& s, const Lanes& hz, std::array<Section, maxSections>& c, float share) const noexcept
+    {
+        for (int k = 0; k < s.stages / 2; ++k)
+        {
+            auto& q = c[(size_t) k];
+            Lanes g;
+            tuneSection (s, hz, k, g);
+            for (int v = 0; v < 4; ++v)
+                q.gStep[v] = (g[v] - q.g[v]) * share;
+            q.dampStep = (dampingOf (s) - q.damp) * share;
+        }
+    }
+
+    Lanes runSharp (const Lanes& in, std::array<Section, maxSections>& c, float fbAmt, const Settings& s) noexcept
+    {
+        Lanes x;
+        for (int v = 0; v < 4; ++v)
+            x[v] = in[v] + fbAmt * softClip (1.5f * sharpFb[v]) / 1.5f;
+        for (int k = 0; k < s.stages / 2; ++k)
+        {
+            auto& q = c[(size_t) k];
+            auto& one = band[(size_t) k];
+            auto& two = low[(size_t) k];
+            const float damp = q.damp += q.dampStep;
+            for (int v = 0; v < 4; ++v)
+            {
+                q.g[v] += q.gStep[v];
+                // The gain must match the tuning on every sample, or fast sweeps blow up.
+                const float bp = (one[v] + q.g[v] * (x[v] - two[v])) / (1.0f + q.g[v] * (q.g[v] + damp)), lp = two[v] + q.g[v] * bp;
+                one[v] = 2.0f * bp - one[v];
+                two[v] = 2.0f * lp - two[v];
+                x[v] -= 2.0f * damp * bp;
+            }
+            if (s.vintage)
+                for (int v = 0; v < 4; ++v)
+                    x[v] = softClip (x[v] * 0.9f) / 0.9f;
+        }
+        sharpFb = x;
+        return x;
+    }
+
+    void clearSharp() noexcept
+    {
+        band = {};
+        low = {};
+        sharpFb = {};
     }
 
     double sr = 44100.0;
     dsp::LevelKeeper level;
-    std::array<Voice, 4> voices;
-    std::array<dsp::Lfo, 2> lfo;
-    float sweep = 0.0f;
+    std::array<Lanes, 24> z {};
+    std::array<Lanes, maxSections> band {}, low {};
+    Lanes fb, sharpFb;
+    float phase[2] {}, travel = 0.0f;
+    float lastFb = 0.0f, sharpIn = 0.0f;
+    dsp::PlayingLevel playing;
+    bool fresh = true;
     std::atomic<float> liveSweep { 0.0f };
+    struct { std::atomic<float> hz[2] { 800.0f, 800.0f }, gain[2] { 1.0f, 0.0f }, sharp { 0.0f }; } shown; // the left side after the last block
 };
 
 } // namespace afax

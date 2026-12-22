@@ -16,6 +16,10 @@ struct ProcessContext
     const juce::AudioBuffer<float>* sidechain;     // nullptr when the host has no key input connected
     double bpm = 120.0;                            // host tempo (120 when unknown)
     bool nonRealtime = false;                      // offline render: blocking and allocating are fine
+    double beats = 0.0;                            // song position of the first sample, in quarter notes; runs on when the host is stopped
+
+    /** The same moment with other audio in it. */
+    ProcessContext with (juce::AudioBuffer<float>& otherMain) const { return { otherMain, sidechain, bpm, nonRealtime, beats }; }
 };
 
 /** A control shown in the editor. Simple controls appear by default; the rest
@@ -128,6 +132,16 @@ public:
     virtual int readAnalyser (float* /*dest*/, int /*num*/, double& /*sampleRate*/) { return 0; }
     /** The same moment before the effect, for a before/after display (0: not offered). */
     virtual int readAnalyserBefore (float* /*dest*/, int /*num*/, double& /*sampleRate*/) { return 0; }
+
+    /** Movement (Amount and Motion): the audio thread can stand in for what a control is set
+        to, without touching the parameter the host automates. Controls are numbered in the
+        order they were registered. */
+    virtual int getNumControls() const noexcept { return 0; }
+    virtual const juce::String& getControlId (int /*control*/) const { static const juce::String none; return none; }
+    virtual void moveControl (int /*control*/, float /*plainValue*/) noexcept {}
+    virtual void releaseControl (int /*control*/) noexcept {}
+    /** What the effect hears from a control. False when that is the parameter itself, because nothing moves it. Any thread. */
+    virtual bool getMovedValue (int /*control*/, float& /*plainValue*/) const noexcept { return false; }
 
     virtual bool usesSidechain() const { return false; }
     virtual int getLatencySamples() const { return 0; }

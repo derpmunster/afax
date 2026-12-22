@@ -124,9 +124,10 @@ void Theme::drawRotarySlider (juce::Graphics& g, int x, int y, int width, int he
     // The scale, then the value on it. A control that goes both ways fills from its zero.
     arc (0.0f, 1.0f, inks.line.withMultipliedAlpha (dim), stroke);
     float from = 0.0f;
-    if (slider.getMinimum() < 0.0 && slider.getMaximum() > 0.0)
+    const auto& properties = slider.getProperties();
+    if (properties.contains (fillsFrom) || (slider.getMinimum() < 0.0 && slider.getMaximum() > 0.0))
     {
-        from = (float) slider.valueToProportionOfLength (0.0);
+        from = (float) slider.valueToProportionOfLength (properties.getWithDefault (fillsFrom, 0.0));
         const float a = angleOf (from);
         g.setColour (inks.quiet.withMultipliedAlpha (dim));
         g.drawLine ({ pointAt (a, r - stroke), pointAt (a, r + 2.5f) }, 1.5f);
@@ -145,6 +146,17 @@ void Theme::drawRotarySlider (juce::Graphics& g, int x, int y, int width, int he
     const float a = angleOf (sliderPos);
     g.setColour (inks.pointer.withMultipliedAlpha (dim));
     g.drawLine ({ pointAt (a, capR * 0.42f), pointAt (a, capR - 1.5f) }, size > 64.0f ? 3.0f : 2.5f);
+
+    // Where Amount or Motion hold the control right now: a bead that travels on the scale.
+    if (properties.contains (movedTo))
+    {
+        const float bead = stroke * 1.1f;
+        const auto at = pointAt (angleOf (properties[movedTo]), r - bead);
+        g.setColour (inks.plate);
+        g.fillEllipse (disc (at, bead + 1.5f));
+        g.setColour (inks.ink.withMultipliedAlpha (dim));
+        g.fillEllipse (disc (at, bead));
+    }
 
     if (slider.hasKeyboardFocus (true))
     {

@@ -102,6 +102,8 @@ public:
         keyWatch.update (external, c.sidechain, n, sr);
         const float makeupDb = p (makeup) + (pb (autoMakeup) && ! noInput ? dsp::Compressor::autoMakeupDb (s) : 0.0f);
         const float makeupGain = dsp::dbToGain (makeupDb);
+        const float makeupFrom = fresh ? makeupGain : lastMakeup, makeupStep = (makeupGain - makeupFrom) / (float) std::max (1, n);
+        lastMakeup = makeupGain;
         const float hp = p (scHighPass);
         const bool useHp = hp > 21.0f;
         if (useHp)
@@ -165,7 +167,7 @@ public:
                     const float d = fet ? drive * 1.3f : drive;
                     v = sat.process (v * d, ch) / d;
                 }
-                v *= makeupGain;
+                v *= makeupFrom + makeupStep * (float) (i + 1); // a ramp, so a moving Gain makes no steps
                 if (listening)
                     v += hear * (det[ch] - v);
                 b.getWritePointer (ch)[i] = v;
@@ -204,6 +206,7 @@ private:
     dsp::GainHistory history;
     dsp::Glide punchNow, listenNow;
     bool fresh = true, wasPunching = false;
+    float lastMakeup = 1.0f;
     std::atomic<int> latency { 0 };
     std::atomic<float> grNow { 0.0f };
 };

@@ -3,7 +3,7 @@
 Tracks `docs/prompts/LONG_RUN.md` (approved by Eetu, 2026-12-22). Status: **done** (built, measured, tested), **next**, or **planned**.
 "Heard" says whether a person has listened to it. Numbers alone only show that something is safe, not that it is good.
 
-## v0.6.0: fit and space
+## v0.6.0: fit and space (published 2026-12-22)
 
 ### 1. Reliability fixes
 
@@ -101,7 +101,53 @@ Known, for a later version: MultiKompro and Räyhääjä's Clean Low turn the ph
 
 ## v0.7.0: movement and transformation
 
-Effective-value layer, Amount, Motion; Suodatin, Murskaaja, Väpättäjä, Piu-Pau, Monistaja, Löyly; presets.
+### 1. Shared tools
+
+| Item | Status | What was checked | Heard |
+| --- | --- | --- | --- |
+| Effective-value layer | done | An effect reads what Amount and Motion make of its controls. The parameters are never written, and with both off the values pass through untouched. | n/a |
+| Amount | done | 100 % is bit for bit the setting. Every preset at 50 and 150 %: level within 3 dB, peaks at or below +3 dBFS, mono within 4 dB (two presets are listed with a reason). | no |
+| Motion | done | The shape follows the song position and is the same every time and at any buffer size. Every control it can move does so without clicks. | no |
+
+The prompt asked for two to four controls named per preset. Amount uses one list per effect instead (D37).
+
+### 2. Effects
+
+| Effect | Items | Status |
+| --- | --- | --- |
+| Väpättäjä | Endless Up and Down, One-Shot Up and Down with Length and Start, default clear in mono | done |
+| Piu-Pau | Follow (C4), Sharp, CPU (C5) | done |
+| Monistaja | Double with Timing | done |
+| Murskaaja | Beat Glitch (Stutter, Tape Stop, Reverse, Gate), Wobble Sync | done |
+| Suodatin | Ring Mod, Shift Up, Shift Down, Formant, ten patterns, Level, level after a type change | done |
+| Löyly | Worn, Character Depth | done |
+
+Measured at 48 kHz (nobody has listened to any of it yet):
+
+| What | Result |
+| --- | --- |
+| Everything off, all v0.6.0 presets | 14 effects are bit for bit the same. Piu-Pau differs by −79 dBFS at most, in four presets (D43). Löyly differs only in one preset that was re-tuned. |
+| CPU at default, 64-sample buffers (v0.6.0) | Piu-Pau 0.6 % (1.4 %), Löyly 1.0 % (0.8 %), the others unchanged. The heaviest is Kaivo with 1.5 %. |
+| CPU with the new features at full | Löyly 1.6 %, Piu-Pau 1.4 %, Monistaja 0.8 %, Väpättäjä 0.8 %, Suodatin 0.5 %, Murskaaja 0.4 % |
+| CPU of the open window | Unchanged; Motion adds up to 1.6 % of one core |
+| Default Väpättäjä in mono | The sweep moves the bands by 5.3 dB (3.6 dB before; 6.4 dB with no stereo offset at all) |
+| Löyly's two closest characters at the same Warmth | 2.1 dB apart (0.3 dB before) |
+| Double in mono | No thinner than the stereo sum; the original stays most of the middle |
+
+### 3. Presets
+
+| Item | Status |
+| --- | --- |
+| New features | done, 81 presets and 6 *Start Here* |
+| Motion in presets | done, 15 presets in eleven effects |
+| Preset test at Amount 50, 100 and 150 % (`afax_preset_check --amount`) | done: of 1,357 presets, none breaks a rule that is not listed with a reason |
+
+### 4. Release
+
+| Item | Status |
+| --- | --- |
+| Manual, Preset Reference, Quick Start, release notes, version 0.7.0 | done |
+| Demo reel v7 with long, ethereal reverb and delay | next; Eetu approves it before the release |
 
 ## v0.8.0: finish and polish
 

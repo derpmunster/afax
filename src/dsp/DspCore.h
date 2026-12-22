@@ -389,25 +389,33 @@ public:
         effects whose level moves on purpose (a rhythmic filter must keep its pulse).
         `maxBoost` is a linear gain; more than the usual 18 dB is only for effects that can
         turn the sound down further than that. */
-    void prepare (double sampleRate, int blockSize, float seconds = 0.4f, float maxBoost = 8.0f) noexcept
+    void prepare (double sampleRate, float seconds = 0.4f, float maxBoost = 8.0f) noexcept
     {
         limit = maxBoost;
-        coeff = std::exp (-(float) blockSize / (seconds * (float) sampleRate));
+        sr = (float) sampleRate;
+        slow = since = seconds;
         inPow = outPow = 1.0e-6f;
         gain = 1.0f;
     }
-    float update (float inRms, float outRms) noexcept
+    /** `numSamples` may be fewer than prepared for: hosts cut blocks short, and so does Motion. */
+    float update (float inRms, float outRms, int numSamples) noexcept
     {
-        inPow = inRms * inRms + coeff * (inPow - inRms * inRms);
-        outPow = outRms * outRms + coeff * (outPow - outRms * outRms);
+        since = std::min (slow, since + (float) numSamples / sr);
+        const float k = std::exp (-(float) numSamples / (std::max (0.05f, since) * sr));
+        inPow = inRms * inRms + k * (inPow - inRms * inRms);
+        outPow = outRms * outRms + k * (outPow - outRms * outRms);
         if (inPow > 1.0e-7f && outPow > 1.0e-7f)
             gain = juce::jlimit (0.125f, limit, std::sqrt (inPow / outPow));
         return gain;
     }
     float current() const noexcept { return gain; }
 
+    /** Forget what the sound was like and measure afresh: after a jump in level that isn't part of
+        the playing, such as another filter model. The average grows back to its usual length. */
+    void hurry() noexcept { since = 0.0f; }
+
 private:
-    float coeff = 0.99f, limit = 8.0f, inPow = 1.0e-6f, outPow = 1.0e-6f, gain = 1.0f;
+    float sr = 44100.0f, slow = 0.4f, since = 0.4f, limit = 8.0f, inPow = 1.0e-6f, outPow = 1.0e-6f, gain = 1.0f;
 };
 
 float blockRms (const juce::AudioBuffer<float>& b, int numSamples) noexcept;
@@ -439,8 +447,9 @@ class LevelKeeper
 public:
     void prepare (double sampleRate, int blockSize, float seconds) noexcept
     {
-        follow.prepare (sampleRate, blockSize, seconds);
-        rise = dbToGain (20.0f * (float) blockSize / (float) sampleRate);
+        follow.prepare (sampleRate, seconds);
+        block = blockSize;
+        risePerBlock = 20.0f * (float) blockSize / (float) sampleRate;
         reset();
     }
     void reset() noexcept { last = 1.0f; }
@@ -450,7 +459,8 @@ public:
     /** After it. */
     void after (juce::AudioBuffer<float>& b, int n, int numChannels, bool on) noexcept
     {
-        const float wanted = follow.update (inRms, blockRms (b, n));
+        const float wanted = follow.update (inRms, blockRms (b, n), n);
+        const float rise = dbToGain (risePerBlock * (float) n / (float) block);
         const float to = on ? std::min (wanted, std::max (1.0f, last) * rise) : 1.0f;
         if (std::abs (last - 1.0f) > 1.0e-6f || std::abs (to - 1.0f) > 1.0e-6f)
             for (int ch = 0; ch < numChannels; ++ch)
@@ -460,7 +470,8 @@ public:
 
 private:
     AutoGain follow;
-    float inRms = 0.0f, last = 1.0f, rise = 1.0f;
+    int block = 1;
+    float inRms = 0.0f, last = 1.0f, risePerBlock = 0.0f;
 };
 
 inline float blockRms (const juce::AudioBuffer<float>& b, int numSamples) noexcept
@@ -476,6 +487,45 @@ inline float blockRms (const juce::AudioBuffer<float>& b, int numSamples) noexce
 }
 
 //==============================================================================
+/** A random number between -1 and 1 for each step, the same every time the song plays. */
+inline float randomAt (std::int64_t n) noexcept
+{
+    auto x = (std::uint64_t) n * 0x9e3779b97f4a7c15ull + 0x632be59bd9b4e019ull;
+    x ^= x >> 31;
+    x *= 0xbf58476d1ce4e5b9ull;
+    x ^= x >> 29;
+    return (float) ((double) (x >> 40) / (double) (1 << 23)) - 1.0f;
+}
+
+/** The same numbers with a smooth way between them. */
+inline float driftAt (double position) noexcept
+{
+    const double step = std::floor (position);
+    const float x = (float) (position - step), a = randomAt ((std::int64_t) step), b = randomAt ((std::int64_t) step + 1);
+    return a + x * x * (3.0f - 2.0f * x) * (b - a);
+}
+
+/** How hard somebody plays: the level compared with its own recent peaks (0..1), so what follows
+    it does the same at any volume. Quieter than -50 dB counts as silence. */
+class PlayingLevel
+{
+public:
+    void reset() noexcept { level = loudest = value = 0.0f; }
+    /** `peak` of the next `n` samples; `fallMs` is how slowly it lets go (it rises ten times faster). */
+    float update (float peak, int n, float fallMs, double sampleRate) noexcept
+    {
+        const float ms = -1000.0f * (float) n / (float) sampleRate;
+        auto coef = [ms] (float time) { return 1.0f - std::exp (ms / time); };
+        level += (peak - level) * coef (peak > level ? juce::jlimit (1.0f, 60.0f, 0.1f * fallMs) : fallMs);
+        loudest += (level - loudest) * coef (level > loudest ? 20.0f : 6000.0f);
+        return value = juce::jlimit (0.0f, 1.0f, level / std::max (0.003f, loudest));
+    }
+    float now() const noexcept { return value; }
+
+private:
+    float level = 0.0f, loudest = 0.0f, value = 0.0f;
+};
+
 /** Tells whether an effect set to an external key actually hears one: the host may not
     offer the input at all, or offer it with nothing routed to it (silence). */
 class KeyWatch

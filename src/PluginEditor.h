@@ -3,6 +3,7 @@
 #include "PluginProcessor.h"
 #include "ui/FocusBar.h"
 #include "ui/KnobSlider.h"
+#include "ui/MotionBar.h"
 #include "ui/PresetBrowser.h"
 #include "ui/ParamPanel.h"
 #include "ui/ResponseCurve.h"
@@ -138,6 +139,12 @@ private:
     std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> focusAttachment;
     std::unique_ptr<FocusBar> focusBar;
     LineButton setLevelButton;
+
+    // Amount and Motion.
+    Knob amountKnob;
+    ParamButton motionButton { "Motion" };
+    std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> motionAttachment;
+    std::unique_ptr<MotionBar> motionBar;
 
     Knob inKnob, mixKnob, outKnob;
 

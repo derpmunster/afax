@@ -50,7 +50,7 @@ public:
         oversampler->initProcessing (spec.maximumBlockSize);
         cores[0].prepare (sr, spec.maximumBlockSize);
         cores[1].prepare (sr * 2.0, spec.maximumBlockSize * 2);
-        ag.prepare (sr, (int) spec.maximumBlockSize);
+        ag.prepare (sr);
     }
 
     void release() override { oversampler.reset(); }
@@ -206,7 +206,7 @@ public:
         // Loudness match first, then the ceiling, so the clip guards the real output
         // and Lard's lifted hits are not shaved off before Auto Gain brings them down.
         const float gStart = lastGain;
-        const float gEnd = (pb (autoGain) ? ag.update (inRms, dsp::blockRms (b, n)) : 1.0f) * dsp::dbToGain (p (level));
+        const float gEnd = (pb (autoGain) ? ag.update (inRms, dsp::blockRms (b, n), n) : 1.0f) * dsp::dbToGain (p (level));
         lastGain = gEnd;
         for (int ch = 0; ch < nch; ++ch)
         {

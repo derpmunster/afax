@@ -206,6 +206,9 @@ public:
         const auto* sc = (key.Flags & IO_Filled) != 0 ? static_cast<const float*> (key.Buffer) : nullptr;
 
         const juce::ScopedLock lock (processor.getCallbackLock());
+        TFPTime time { -1.0, 0.0 }; // left alone when FL has no answer
+        tell (FHD_GetMixingTime, 0, (intptr_t) &time); // 0: in beats
+        const double beatsPerSample = bpm.load() / (60.0 * juce::jmax (1.0, processor.getSampleRate()));
         const int capacity = scratch.getNumSamples();
         for (int pos = 0; pos < length; pos += capacity)
         {
@@ -222,6 +225,7 @@ public:
                 }
             }
 
+            songBeats = time.t < 0.0 ? -1.0 : time.t + pos * beatsPerSample;
             processor.processBlock (block, midi);
 
             for (int ch = 0; ch < 2; ++ch)
@@ -303,6 +307,8 @@ private:
         PositionInfo info;
         info.setBpm ((double) bpm.load());
         info.setIsPlaying (playing.load());
+        if (songBeats >= 0.0)
+            info.setPpqPosition (songBeats);
         return info;
     }
 
@@ -437,6 +443,7 @@ private:
     juce::MidiBuffer midi;
     std::atomic<float> bpm { 120.0f };
     std::atomic<bool> playing { false };
+    double songBeats = -1.0; // where the block being processed starts; audio thread only
     int reportedLatency = 0;
 
     std::unique_ptr<juce::AudioProcessorEditor> editor;
