@@ -241,6 +241,7 @@ public:
         club = mix ({ { l ("drums"), 1.0f }, { l ("bass"), 0.6f }, { l ("synth"), 0.55f } });
         melody = mix ({ { l ("keys"), 0.8f }, { l ("vocalchop"), 0.7f }, { l ("pad"), 0.5f } });
         rawMix = mix ({ { l ("drums"), 0.8f }, { l ("bass"), 0.35f }, { l ("keys"), 0.5f }, { l ("synth"), 0.8f }, { l ("pad"), 0.5f }, { l ("vocalchop"), 0.7f } });
+        thinBass = withoutLows (loops["bass"], 150.0f);
     }
 
     juce::StringArray missing;
@@ -304,7 +305,7 @@ public:
         add ({ .section = "Transform", .title = "A new beat from an old one", .source = "drums", .audio = loop ("drums"),
                .fx = { E::peikko, {}, { { "mode", 1 } } },
                .moves = { { "pitch", { { 0, 0 }, { 0.7f, -12 }, { 1.0f, -12 }, { 1.1f, 0 }, { 2.35f, 0 }, { 2.95f, 12 } } },
-                          { "scatter", { { 0.95f, 0 }, { 1.3f, 100 } } },
+                          { "scatter", { { 0.9f, 0 }, { 1.2f, 100 } } },
                           { "freeze", { { 0, 0 }, { 2.27f, 1 } }, true }, // right after a snare, which rolls in 16ths, 32nds and 64ths
                           { "grain", { { 0, 10 }, { 2.27f, 125 }, { 2.625f, 62.5f }, { 2.8125f, 31.25f } }, true } },
                .picture = K::waveform, .show = { "pitch", "scatter", "grain", "freeze" },
@@ -351,12 +352,13 @@ public:
                .notes = { "A second take, then eight of them,", "from the centre out to both sides" },
                .fact = [] (const Take& t) { return juce::String (juce::roundToInt (outsideCentre (t.after, t.settled))) + " % to the sides, from " + juce::String (juce::roundToInt (outsideCentre (t.before, t.settled))) + " %"; } });
 
-        add ({ .section = "Transform", .title = "Heavier with every turn", .source = "drums", .audio = loop ("drums"),
-               .fx = { E::nakkimuki, {}, { { "source", 0 }, { "fat", 0 }, { "grease", 0 }, { "lard", 0 }, { "sub", 150 }, { "low", 180 } } },
+        add ({ .section = "Transform", .title = "Heavier with every turn", .source = "a thin bass", .audio = of (thinBass),
+               .fx = { E::nakkimuki, {}, { { "source", 1 }, { "fat", 0 }, { "grease", 0 }, { "lard", 0 } } },
                .moves = { { "fat", { { 0, 0 }, { 0.9f, 95 } } }, { "grease", { { 0.9f, 0 }, { 1.5f, 75 } } }, { "lard", { { 1.4f, 0 }, { 2.0f, 95 } } }, { "subnote", { { 2.0f, 0 }, { 2.6f, 100 } } } },
                .picture = K::change, .show = { "fat", "grease", "lard", "subnote" },
-               .notes = { "First Fat, then Grease, then Lard, then", "a clean sub that follows the kick" },
-               .fact = [] (const Take& t) { return signedDb (bandLevel (t.after, t.settled, 90, 700) - bandLevel (t.before, t.settled, 90, 700)) + " of body, just as loud"; } });
+               .notes = { "First Fat, then Grease, then Lard, then", "Sub Note: the bottom it never had" },
+               .fact = [] (const Take& t) { return signedDb (bandLevel (t.after, t.settled, 30, 80) - bandLevel (t.before, t.settled, 30, 80)) + " below 80 Hz, just as loud"; },
+               .pictureRange = 24.0f });
 
         add ({ .section = "Transform", .title = "Crush only what you choose", .source = "drums, keys and vocal chops", .audio = of (beatLoop),
                .fx = { E::bittikrassari, {}, { { "bits", 16 }, { "rate", 48000 }, { "focus", 1 }, { "focus_low", 1500 }, { "focus_high", 20000 } } },
@@ -365,7 +367,7 @@ public:
                           { "focus_low", { { 1, 1500 }, { 1.9f, 20 } } },
                           { "focus_high", { { 2, 20000 }, { 2.8f, 500 } } } },
                .picture = K::spectrum, .show = { "bits", "rate", "focus_low", "focus_high" },
-               .notes = { "Focus, on 14 of the effects:", "only the highs, everything, only the lows" } });
+               .notes = { "Focus, on 15 of the effects:", "only the highs, everything, only the lows" } });
 
         //----------------------------------------------------------------------
         add ({ .section = "Ethereal space", .title = "Echoes that run away", .source = "vocal chops", .audio = loop ("vocalchop"),
@@ -1274,7 +1276,7 @@ private:
             g.drawRect (tile, 2);
             const auto inside = tile.reduced (16);
             drawPictogram (g, inside.withSize (64, 64).toFloat(), info.id, own.ink, own.accent, own.ground);
-            text (g, juce::String::fromUTF8 (info.displayName.data(), (int) info.displayName.size()), inside.withTrimmedLeft (76).withHeight (64), type::semibold (38.0f), own.ink);
+            text (g, juce::String::fromUTF8 (info.displayName.data(), (int) info.displayName.size()), inside.withTrimmedLeft (74).withHeight (64), type::semibold (34.0f), own.ink);
             text (g, juce::String::fromUTF8 (info.category.data(), (int) info.category.size()), inside.withTop (inside.getBottom() - 34), type::regular (27.0f), own.quiet);
         }
         g.endTransparencyLayer();
@@ -1356,6 +1358,7 @@ private:
                                             { { "mix", { { 1.5f, 0 }, { 1.8f, 45 }, { songFreeze, 45 }, { 9.6f, 100 }, { dropBar, 100 }, { dropBar + 0.1f, 45 } } },
                                               { "freeze", { { 0, 0 }, { songFreeze, 1 }, { dropBar, 0 } }, true },
                                               { "formant", { { 1.5f, 3 }, { songFreeze, 3 }, { dropBar, -12 }, { dropBar + 0.05f, 3 } } } }));
+        t.back().players.back().heldFrom = songFreeze;
         t.back().players.push_back (plugin ({ E::diiassari, "Start Here: Vocal, Bright Pop Take" }, 4, { { "threshold", { { 4, 0 }, { 4.8f, -24 } } } }));
         t.back().players.push_back (plugin ({ E::chorus, "Start Here: Vocal, Sung Twice" }, 4.5f, { { "level", { { 4.5f, 0 }, { 5.3f, 80 } } } }));
         t.back().players.push_back (plugin ({ E::riiverbi, "Vocal: Ethereal, Echoes Into Heaven", { { "level", 32 }, { "duck", 20 } } }, 5,
@@ -1808,7 +1811,7 @@ private:
     Mode mode;
     std::set<int> only;
     std::map<juce::String, Stereo> loops;
-    Stereo hook, beatLoop, club, melody, rawMix;
+    Stereo hook, beatLoop, club, melody, rawMix, thinBass;
     FILE* video = nullptr;
     int framesWritten = 0;
     std::vector<Log> logs;

@@ -1083,7 +1083,7 @@ static const std::vector<FactoryPreset>& getEarlierPresets()
         // Väpättäjä (Retro Flanger). Styles: 0 Jet, 1 Tape, 2 Studio 70s, 3 Through-Zero.
         // LFO shapes: 0 Sine, 1 Triangle, 2 Random. Notes: 9 = 1/4, 12 = 1/2, 14 = 1 bar, 15 = 2 bars, 16 = 4 bars.
         // Väpättäjä: classics
-        { E::flainsari, "Classic: Jet", { { "style", 0.0f }, { "rate", 0.15f }, { "depth", 80.0f }, { "feedback", 70.0f }, { "manual", 2.0f } } },
+        { E::flainsari, "Classic: Jet", { { "style", 0.0f }, { "rate", 0.15f }, { "depth", 80.0f }, { "feedback", 70.0f }, { "manual", 3.0f } } },
         { E::flainsari, "Classic: Tape Through-Zero", { { "style", 3.0f }, { "rate", 0.1f }, { "depth", 90.0f }, { "feedback", 30.0f } } },
         { E::flainsari, "Classic: Studio 70s Wide Shimmer", { { "style", 2.0f }, { "rate", 0.6f }, { "depth", 30.0f }, { "feedback", 10.0f },
                                                       { "manual", 5.0f }, { "stereo", 180.0f } } },
@@ -1122,7 +1122,7 @@ static const std::vector<FactoryPreset>& getEarlierPresets()
             { "shape", 0.0f }, { "stereo", 40.0f }, { "mix", 55.0f } } },
         { E::flainsari, "Bass: Slow Growl",
           { { "style", 0.0f }, { "rate", 0.1f }, { "depth", 70.0f }, { "feedback", 55.0f }, { "manual", 4.0f },
-            { "stereo", 0.0f }, { "mix", 55.0f } } },
+            { "stereo", 0.0f }, { "mix", 48.0f } } },
         { E::flainsari, "Bass: Fretless Wobble",
           { { "style", 2.0f }, { "rate", 0.9f }, { "depth", 25.0f }, { "feedback", 10.0f }, { "manual", 6.0f },
             { "shape", 0.0f }, { "stereo", 30.0f }, { "mix", 45.0f } } },
@@ -1265,7 +1265,7 @@ static const std::vector<FactoryPreset>& getEarlierPresets()
         { E::flainsari, "Guitar: Rockabilly Shimmer", { { "style", 2.0f }, { "rate", 0.6f }, { "depth", 40.0f }, { "feedback", 20.0f } } },
         { E::flainsari, "Guitar: Djent Metallic Chug", { { "style", 0.0f }, { "rate", 0.3f }, { "depth", 60.0f }, { "feedback", -70.0f }, { "manual", 1.0f } } },
         { E::flainsari, "Bass: Funk Slap Swirl", { { "style", 2.0f }, { "rate", 0.35f }, { "depth", 55.0f }, { "feedback", 35.0f }, { "mix", 60.0f } } },
-        { E::flainsari, "Bass: Synth Bass Sweep", { { "style", 0.0f }, { "sync", 1.0f }, { "note", 14.0f }, { "depth", 70.0f }, { "feedback", 55.0f }, { "mix", 70.0f } } },
+        { E::flainsari, "Bass: Synth Bass Sweep", { { "style", 0.0f }, { "sync", 1.0f }, { "note", 14.0f }, { "depth", 70.0f }, { "feedback", 40.0f }, { "mix", 85.0f } } },
         { E::flainsari, "Drums: Overhead Airplane", { { "style", 0.0f }, { "rate", 0.1f }, { "depth", 90.0f }, { "feedback", 75.0f }, { "manual", 1.5f } } },
         { E::flainsari, "Drums: Kit, Half-Bar Whoosh", { { "style", 1.0f }, { "sync", 1.0f }, { "note", 12.0f }, { "depth", 80.0f }, { "feedback", 40.0f } } },
         { E::flainsari, "Drums: Tambourine Sparkle", { { "style", 2.0f }, { "rate", 0.9f }, { "depth", 40.0f }, { "feedback", 5.0f }, { "manual", 1.2f } } },
@@ -1277,7 +1277,7 @@ static const std::vector<FactoryPreset>& getEarlierPresets()
         { E::flainsari, "Vocal: Dream Pop Halo", { { "style", 3.0f }, { "rate", 0.12f }, { "depth", 60.0f }, { "feedback", 15.0f }, { "mix", 40.0f } } },
         { E::flainsari, "Vocal: Glam Rock Jet", { { "style", 0.0f }, { "rate", 0.25f }, { "depth", 70.0f }, { "feedback", 50.0f }, { "mix", 50.0f } } },
         { E::flainsari, "Electronic: Breakbeat Tape Flange", { { "style", 1.0f }, { "sync", 1.0f }, { "note", 14.0f }, { "depth", 90.0f }, { "feedback", 35.0f }, { "age", 35.0f } } },
-        { E::flainsari, "Electronic: Electro Robot Comb", { { "style", 0.0f }, { "rate", 4.0f }, { "depth", 25.0f }, { "feedback", -80.0f }, { "manual", 0.4f } } },
+        { E::flainsari, "Electronic: Electro Robot Comb", { { "style", 0.0f }, { "rate", 4.0f }, { "depth", 25.0f }, { "feedback", -80.0f }, { "manual", 0.4f }, { "mix", 85.0f } } },
         { E::flainsari, "Electronic: Disco Hi-Hat Swirl", { { "style", 2.0f }, { "sync", 1.0f }, { "note", 9.0f }, { "depth", 60.0f }, { "feedback", 45.0f } } },
         { E::flainsari, "Electronic: Riser Through-Zero", { { "style", 3.0f }, { "sync", 1.0f }, { "note", 16.0f }, { "depth", 100.0f }, { "feedback", 50.0f } } },
         { E::flainsari, "Hip-Hop: Dusty Tape Phase", { { "style", 1.0f }, { "rate", 0.15f }, { "depth", 45.0f }, { "feedback", 10.0f }, { "age", 70.0f } } },
@@ -1295,7 +1295,7 @@ static const std::vector<FactoryPreset>& getEarlierPresets()
         { E::feisseri, "Classic: Script Pedal, Slow", { { "stages", 1.0f }, { "style", 0.0f }, { "rate", 0.2f }, { "depth", 75.0f }, { "feedback", 25.0f }, { "centre", 900.0f } } },
         { E::feisseri, "Classic: Bi-Phase, Wide", { { "stages", 4.0f }, { "style", 0.0f }, { "rate", 0.3f }, { "depth", 85.0f }, { "feedback", 45.0f }, { "stereo", 180.0f } } },
         { E::feisseri, "Classic: Studio Rack Sweep", { { "stages", 2.0f }, { "style", 1.0f }, { "rate", 0.25f }, { "depth", 70.0f }, { "feedback", 35.0f }, { "centre", 1200.0f } } },
-        { E::feisseri, "Classic: Twelve-Stage Jet", { { "stages", 4.0f }, { "style", 1.0f }, { "rate", 0.12f }, { "depth", 95.0f }, { "feedback", 70.0f } } },
+        { E::feisseri, "Classic: Twelve-Stage Jet", { { "stages", 4.0f }, { "style", 1.0f }, { "rate", 0.12f }, { "depth", 95.0f }, { "feedback", 60.0f } } },
         { E::feisseri, "Classic: Barber Pole, Down", { { "stages", 3.0f }, { "style", 2.0f }, { "rate", 0.08f }, { "depth", 100.0f }, { "feedback", -40.0f } } },
         // Piu-Pau: guitar and bass
         { E::feisseri, "Guitar: Funk Rhythm", { { "stages", 1.0f }, { "rate", 0.9f }, { "depth", 65.0f }, { "feedback", 30.0f }, { "centre", 1000.0f }, { "mix", 80.0f } } },
@@ -1554,7 +1554,7 @@ static const std::vector<FactoryPreset>& getEarlierPresets()
           { { "style", 2.0f }, { "rate", 0.5f }, { "depth", 35.0f }, { "voices", 3.0f }, { "level", 85.0f },
             { "delay", 10.0f }, { "width", 100.0f } } },
         { E::chorus, "Classic: Pedal in Mono",
-          { { "style", 1.0f }, { "rate", 0.9f }, { "depth", 45.0f }, { "voices", 0.0f }, { "level", 80.0f },
+          { { "style", 1.0f }, { "rate", 0.9f }, { "depth", 45.0f }, { "voices", 0.0f }, { "level", 55.0f },
             { "delay", 7.0f }, { "width", 0.0f }, { "warmth", 30.0f } } },
         // Monistaja: vocals
         { E::chorus, "Vocal: Invisible Thickener",
@@ -1750,7 +1750,7 @@ static const std::vector<FactoryPreset>& getEarlierPresets()
         { E::loyly, "Drums: Tape Bus Glue", { { "character", 1.0f }, { "warmth", 55.0f }, { "grain", 10.0f }, { "body", 45.0f } } },
         { E::loyly, "Drums: Console Punch", { { "character", 2.0f }, { "warmth", 60.0f }, { "grain", 5.0f }, { "bias", 20.0f } } },
         { E::loyly, "Drums: Boom Bap Dust", { { "character", 4.0f }, { "warmth", 50.0f }, { "grain", 40.0f }, { "crackle", 35.0f }, { "age", 45.0f }, { "tone", -15.0f } } },
-        { E::loyly, "Drums: Transformer Thump", { { "character", 3.0f }, { "warmth", 36.0f }, { "grain", 5.0f }, { "body", 0.0f } } },
+        { E::loyly, "Drums: Transformer Thump", { { "character", 3.0f }, { "warmth", 26.0f }, { "grain", 5.0f }, { "body", 0.0f } } },
         { E::loyly, "Drums: Lo-Fi Loop Wobble", { { "character", 1.0f }, { "warmth", 50.0f }, { "grain", 30.0f }, { "wobble", 30.0f }, { "age", 55.0f } } },
         { E::loyly, "Bass: Tube DI Warmth", { { "character", 0.0f }, { "warmth", 50.0f }, { "grain", 3.0f }, { "body", 45.0f }, { "bias", 50.0f } } },
         { E::loyly, "Bass: Tape Saturated", { { "character", 1.0f }, { "warmth", 65.0f }, { "grain", 5.0f }, { "body", 55.0f } } },

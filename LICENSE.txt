@@ -40,5 +40,4 @@ repository.
    VST is a trademark of Steinberg Media Technologies GmbH. FL Studio is a
    trademark of Image-Line Software. Audio Units is a trademark of Apple Inc.
    Other names belong to their owners. ÄfÄX is not affiliated with or endorsed
-   by any of them, or by any hockey club or team whose colours inspired its
-   looks.
+   by any of them.

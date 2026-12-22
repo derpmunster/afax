@@ -186,20 +186,20 @@ Measured at 48 kHz, on real recordings where nothing else is said (nobody has li
 | --- | --- |
 | Peikko: 71, twelve of them *Start Here* | done |
 | Nakkimuki, Kuri-Kalle, Shhh!: 24 for the new controls | done |
-| All 1,452 on real recordings, not only on generated ones | done: 75 older presets are set again, nearly all because of their level |
+| All 1,452 on real recordings, not only on generated ones | done: 82 older presets are set again, nearly all because of their level (D57) |
 | Two pairs that were nearly the same preset (*Bass: Upright, Smooth*, *Pedal: Rodent into 4x12*) | done, one of each is set differently |
-| Preset test at Amount 50, 100 and 150 % | AMOUNTS |
+| Preset test at Amount 50, 100 and 150 % (`afax_preset_check --amount`), on both sets of loops | done: none breaks a rule that is not listed with a reason in `tools/PresetExceptions.inc` |
 
 ### 3. Audit of all 17 effects
 
-With the same tool and loops as for v0.4.0: AUDITLINK. Everything in the v0.4.0 backlog is done except the first-run hint (part of C6): the tooltips and the Quick Start do that job.
+The [report](https://claude.ai/artifact/K37fh8EUX3Gmx75u6Q6dgR) uses the same tool and loops as the one for v0.4.0. Everything in the v0.4.0 backlog is done except the first-run hint (part of C6): the tooltips and the Quick Start do that job.
 
 ### 4. Release
 
 | Item | Status |
 | --- | --- |
 | Manual, Preset Reference, Quick Start, release notes, version 0.8.0 | done |
-| Demo reel with Peikko and 17 signs (Eetu, 2026-12-22: "reel approved", no separate round) | REEL |
+| Demo reel with Peikko and 17 signs (Eetu, 2026-12-22: "reel approved", no separate round) | done: reel v9, 4:08 (brief in `docs/prompts/DEMO_REEL.md`) |
 
 ## Later
 
