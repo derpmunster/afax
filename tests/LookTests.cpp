@@ -1,4 +1,4 @@
-// What the eye would catch, checked for all 16 effects: contrast, text that is cut off, controls that overlap.
+// What the eye would catch, checked for every effect: contrast, text that is cut off, controls that overlap.
 #include "PluginEditor.h"
 #include "PluginProcessor.h"
 #include "ui/Instrument.h"

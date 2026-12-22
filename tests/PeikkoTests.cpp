@@ -331,6 +331,31 @@ TEST_CASE ("Freeze holds the sound for as long as it is on, and lets go of it", 
         }
 }
 
+TEST_CASE ("What Freeze holds stays as loud as it was while the knobs turn", "[dsp][peikko][v080]")
+{
+    for (auto mode : { Shifter::Mode::voice, Shifter::Mode::texture })
+        for (float to : { -12.0f, 12.0f })
+        {
+            INFO ("mode " << (int) mode << ", Formant and Pitch to " << to);
+            auto in = voice (9.0, 147.0);
+            in.clear ((int) (1.5 * rate), (int) (4.5 * rate)); // the singer stops, and comes back
+            const auto out = shift (in, with (mode, 0.0f, 0.0f), 256, [to] (Settings& s, double t)
+            {
+                s.freeze = t > 1.0 && t < 6.5;
+                s.size = (float) juce::jlimit (0.0, 1.0, (t - 1.5) / 1.5) * to;
+                s.pitch = t > 4.5 && t < 6.5 ? to : 0.0f;
+            });
+            const double sung = (double) loudness (part (in, 0.3, 0.7), rate);
+            for (double t : { 1.1, 2.0, 2.5, 3.0, 3.5, 4.0, 5.0, 5.5, 6.0, 7.5, 8.0 })
+            {
+                INFO ("at " << t << " s");
+                CHECK (loudness (part (out, t, 0.45), rate) == Approx (sung).margin (1.5));
+            }
+            if (to < 0.0f) // an octave up, the voice itself reaches where clicks are looked for
+                CHECK (clickDb (out, 0.9, 8.9) < -50.0);
+        }
+}
+
 TEST_CASE ("Freeze that is switched on in silence waits for a sound", "[dsp][peikko][v080]")
 {
     Settings s;
@@ -525,6 +550,13 @@ TEST_CASE ("Peikko says what it does, in notes and in words", "[peikko][look][v0
     CHECK (e.getStatusText() == "Up 7 semitones, sized like a troll");
     CHECK (semitones (e.getNotes().first, 220.0) == Approx (0.0).margin (0.1));
     CHECK (semitones (e.getNotes().second, 220.0) == Approx (7.0).margin (0.1));
+    r.set ("peikko.scatter", 40.0f);
+    r.run (voice (0.1, 220.0));
+    CHECK (e.getStatusText() == "Up 7 semitones, sized like a troll, in loose pieces");
+    r.set ("peikko.mode", 1.0f);
+    r.run (voice (0.1, 220.0));
+    CHECK (e.getStatusText() == "Up 7 semitones, sized like a troll, hits in a new order");
+    r.set ("peikko.scatter", 0.0f);
     r.set ("peikko.mode", 2.0f);
     r.run (voice (0.2, 220.0));
     CHECK (e.getNotes() == std::pair { 0.0f, 0.0f }); // a chord has no one note

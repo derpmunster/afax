@@ -7,8 +7,8 @@
 // Rules (docs/prompts/LONG_RUN.md): loudness within 1.5 dB of the input, peaks never above
 // 0 dBFS when the input peaks at -6 dBFS, no more than 3 dB lost in mono, an audible change,
 // and no near-copies. With Amount at another setting than 100 %, the level may move by 3 dB,
-// peaks may reach +3 dBFS, 4 dB may go missing in mono, and copies are not looked for. Prints one line per preset and source that breaks a rule (--all: every
-// line) and returns how many did.
+// peaks may reach +3 dBFS, 4 dB may go missing in mono, and copies are not looked for. Prints
+// one line per preset and source that breaks a rule (--all: every line) and returns how many did.
 #include "PluginProcessor.h"
 #include "PresetTags.h"
 #include "Presets.h"
@@ -93,6 +93,8 @@ juce::StringArray sourcesFor (EffectId id, const juce::String& name)
         return { "guitar" };
     if (category == "Keys" || has ({ "Piano", "Organ" }))
         return { "keys" };
+    if (id == EffectId::dissari && (category == "Rock" || category == "Metal" || category == "Blues"))
+        return { "guitar" }; // amplifiers
     const bool wholeMix = id == EffectId::iikuu || id == EffectId::moltibandi || id == EffectId::masteri || id == EffectId::presoori
                           || id == EffectId::limitteri || id == EffectId::loyly || category == "Mix Bus" || category == "Master";
     if (id == EffectId::diiassari)

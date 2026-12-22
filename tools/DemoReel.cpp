@@ -1,11 +1,11 @@
-// Renders the ÄfÄX demo reel: under four minutes at 120 BPM, cut on bar lines, that plays real
+// Renders the ÄfÄX demo reel: about four minutes at 120 BPM, cut on bar lines, that plays real
 // source loops through the real plugin code while the editor is filmed at 30 fps.
 //
-// The script follows docs/prompts/DEMO_REEL.md (Eetu, 2026-12-22): every one of the 16 effects gets
+// The script follows docs/prompts/DEMO_REEL.md (Eetu, 2026-12-22): every one of the 17 effects gets
 // a scene with sound, at least two controls slide in each, the changes are dramatic, and where one
 // is subtle the effect goes off and on and the picture under the window shows what it did. Every
 // reel shows long, ethereal reverb, also with delay, and lets it ring out after the music stops.
-// It ends with one song that uses all 16 at once.
+// It ends with one song that uses all 17 at once.
 //
 // While an effect is on, its scene is as loud as the untouched source in the same bars, within 1 LU
 // (ITU-R BS.1770, K-weighted). Only the limiter's scene gets louder, and says by how much.
@@ -106,6 +106,7 @@ struct Scene
     std::function<juce::String (const Take&)> fact {}; // one measured number
     bool getsLouder = false;              // the limiter: its level rises on purpose
     float rideBars = 0.75f;               // how far the level match looks to each side
+    float heldFrom = 1.0e6f;              // from this bar on the effect sings by itself: there is nothing to match, so the level stays
     float pictureRange = 12.0f;           // dB, for Kind::change
 };
 
@@ -267,6 +268,17 @@ public:
                .notes = { "Stutter, Reverse, Gate and Tape Stop,", "in time with the song" } });
 
         //----------------------------------------------------------------------
+        add ({ .section = "Transform", .title = "The same tune, any size", .source = "one dry voice", .audio = loop ("vocal"),
+               .fx = { E::peikko, {}, { { "mode", 0 }, { "glide", 60 } } },
+               .wetBars = 4, .tailBars = 2, .bars = { 0, 0, 1, 0, 1 },
+               .moves = { { "formant", { { 0, 0 }, { 0.6f, 10 }, { 1.0f, 10 }, { 1.3f, -10 }, { 1.95f, -10 }, { 2.0f, -4 }, { 2.45f, -4 }, { 2.55f, 5 }, { 3.0f, 5 }, { 3.1f, 0 }, { 3.6f, 0 }, { 5.2f, -12 } } },
+                          { "pitch", { { 0, 0 }, { 2, -12 }, { 2.5f, 12 }, { 3, 0 } }, true },
+                          { "spread", { { 3.3f, 0 }, { 4.2f, 100 } } },
+                          { "freeze", { { 0, 0 }, { 3.27f, 1 } }, true } },
+               .picture = K::spectrum, .show = { "formant", "pitch", "spread", "freeze" },
+               .notes = { "Goblin, giant, an octave down, an octave up.", "Then Freeze turns the voice to stone" },
+               .heldFrom = 3.27f });
+
         add ({ .section = "Transform", .title = "From closed to talking", .source = "drums, bass and synth", .audio = of (club),
                .fx = { E::suodatin, {}, { { "type", 4 }, { "cutoff", 18000 }, { "resonance", 20 }, { "drive", 10 }, { "motion_target", target ("suodatin.cutoff") },
                                           { "motion_note", 6 }, { "motion_shape", 5 }, { "motion_depth", 55 } } },
@@ -288,6 +300,15 @@ public:
                           { "start", { { 0, 0 }, { 2, 1 } }, true } },
                .picture = K::spectrum, .show = { "manual", "feedback", "rate", "sweep" },
                .notes = { "Swept by hand, then rising without end,", "then one dive that lands on the bar" } });
+
+        add ({ .section = "Transform", .title = "A new beat from an old one", .source = "drums", .audio = loop ("drums"),
+               .fx = { E::peikko, {}, { { "mode", 1 } } },
+               .moves = { { "pitch", { { 0, 0 }, { 0.7f, -12 }, { 1.0f, -12 }, { 1.1f, 0 }, { 2.35f, 0 }, { 2.95f, 12 } } },
+                          { "scatter", { { 0.95f, 0 }, { 1.3f, 100 } } },
+                          { "freeze", { { 0, 0 }, { 2.27f, 1 } }, true }, // right after a snare, which rolls in 16ths, 32nds and 64ths
+                          { "grain", { { 0, 10 }, { 2.27f, 125 }, { 2.625f, 62.5f }, { 2.8125f, 31.25f } }, true } },
+               .picture = K::waveform, .show = { "pitch", "scatter", "grain", "freeze" },
+               .notes = { "The kit grows, then its hits change places,", "still in time. Then one snare rolls on" } });
 
         add ({ .section = "Transform", .title = "Liquid, then a ray gun", .source = "guitar", .audio = loop ("guitar"),
                .fx = { E::feisseri, {}, { { "style", 1 }, { "stages", 2 }, { "rate", 0.25f }, { "depth", 95 }, { "feedback", 30 }, { "centre", 500 }, { "stereo", 120 } } },
@@ -332,9 +353,9 @@ public:
 
         add ({ .section = "Transform", .title = "Heavier with every turn", .source = "drums", .audio = loop ("drums"),
                .fx = { E::nakkimuki, {}, { { "source", 0 }, { "fat", 0 }, { "grease", 0 }, { "lard", 0 }, { "sub", 150 }, { "low", 180 } } },
-               .moves = { { "fat", { { 0, 0 }, { 0.9f, 95 } } }, { "grease", { { 1, 0 }, { 1.8f, 75 } } }, { "lard", { { 1.9f, 0 }, { 2.6f, 95 } } } },
-               .picture = K::change, .show = { "fat", "grease", "lard" },
-               .notes = { "First Fat, then Grease, then Lard" },
+               .moves = { { "fat", { { 0, 0 }, { 0.9f, 95 } } }, { "grease", { { 0.9f, 0 }, { 1.5f, 75 } } }, { "lard", { { 1.4f, 0 }, { 2.0f, 95 } } }, { "subnote", { { 2.0f, 0 }, { 2.6f, 100 } } } },
+               .picture = K::change, .show = { "fat", "grease", "lard", "subnote" },
+               .notes = { "First Fat, then Grease, then Lard, then", "a clean sub that follows the kick" },
                .fact = [] (const Take& t) { return signedDb (bandLevel (t.after, t.settled, 90, 700) - bandLevel (t.before, t.settled, 90, 700)) + " of body, just as loud"; } });
 
         add ({ .section = "Transform", .title = "Crush only what you choose", .source = "drums, keys and vocal chops", .audio = of (beatLoop),
@@ -441,9 +462,9 @@ public:
         add ({ .section = "Finish", .title = "Louder, and never over", .source = "a raw mix", .audio = of (rawMix),
                .fx = { E::limitteri, {}, { { "gain", 0 }, { "ceiling", -1 }, { "style", 1 }, { "release", 60 } } },
                .wetBars = 3,
-               .moves = { { "gain", { { 0, 0 }, { 1.5f, 14 } } }, { "out_gain", { { 0, 0 }, { 1.5f, -12 }, { 2, -12 }, { 2.4f, -3 } } } },
-               .picture = K::waveform, .show = { "gain", "out_gain" },
-               .notes = { "First just as loud, with lower peaks,", "then as loud as the ceiling allows" },
+               .moves = { { "gain", { { 0, 0 }, { 1.2f, 14 } } }, { "clip", { { 1.1f, 0 }, { 1.7f, 6 } } }, { "out_gain", { { 0, 0 }, { 1.2f, -12 }, { 2, -12 }, { 2.4f, -3 } } } },
+               .picture = K::waveform, .show = { "gain", "clip", "out_gain" },
+               .notes = { "First just as loud, with lower peaks. Clip", "trims the hits, then up to the ceiling" },
                .fact = [] (const Take& t) { return juce::String (juce::roundToInt (loudnessWhere (t.after, during (t.settled)) - loudnessWhere (t.before, during (t.settled)))) + " LU louder, and nothing over the ceiling"; },
                .getsLouder = true });
     }
@@ -570,14 +591,13 @@ private:
         for (auto& p : chain)
             p->setPlayHead (&song);
         const int frames = in.size() / frameSamples - barFrames;
+        const int early = latencyOf (chain); // the source goes in this much earlier, so the result comes out on the beat
         Take t { Stereo (frames * frameSamples), Stereo (frames * frameSamples), std::vector<char> ((size_t) frames) };
         juce::AudioBuffer<float> buf (2, frameSamples);
         for (int f = -barFrames; f < frames; ++f)
         {
             song.beats = 4.0 * f / barFrames;
-            const auto at = (f + barFrames) * frameSamples;
-            buf.copyFrom (0, 0, in.l.data() + at, frameSamples);
-            buf.copyFrom (1, 0, in.r.data() + at, frameSamples);
+            readFrame (in, (f + barFrames) * frameSamples + early, buf);
             const auto now = playFrame (s, chain, f, output, buf);
             if (f >= 0)
             {
@@ -591,14 +611,22 @@ private:
         }
         for (auto& p : chain)
             p->setPlayHead (nullptr);
-        // The result comes out a little later than the source goes in; line them up.
-        const int latency = latencyOf (chain);
+        const int late = latencyOf (chain) - early; // a control may have changed the latency on the way
         for (int i = 0; i < t.before.size(); ++i)
         {
-            t.before.l[(size_t) i] = in.l[(size_t) (barSamples + i - latency)];
-            t.before.r[(size_t) i] = in.r[(size_t) (barSamples + i - latency)];
+            const auto from = (size_t) std::min (in.size() - 1, barSamples + i - late);
+            t.before.l[(size_t) i] = in.l[from];
+            t.before.r[(size_t) i] = in.r[from];
         }
         return t;
+    }
+
+    /** One video frame of sound from `at`, with silence after the end. */
+    static void readFrame (const Stereo& s, int at, juce::AudioBuffer<float>& to)
+    {
+        for (int k = 0; k < frameSamples; ++k)
+            for (int ch = 0; ch < 2; ++ch)
+                to.setSample (ch, k, at + k < s.size() ? (ch == 0 ? s.l : s.r)[(size_t) (at + k)] : 0.0f);
     }
 
     //==========================================================================
@@ -610,7 +638,7 @@ private:
         return [&s] (int f)
         {
             const float bars = (float) f / (float) barFrames - (float) s.dryBars;
-            return bars >= 0.0f && bars < (float) s.wetBars && ! within (s.off, bars) && ! within (s.delta, bars);
+            return bars >= 0.0f && bars < std::min ((float) s.wetBars, s.heldFrom) && ! within (s.off, bars) && ! within (s.delta, bars);
         };
     }
 
@@ -1212,14 +1240,14 @@ private:
         int thisFrame = 0;
     };
 
-    /** The opening: the name, one line and the sixteen signs. */
+    /** The opening: the name, one line and the sign of every effect. */
     static void drawTitle (juce::Graphics& g, const Page& page, float opacity)
     {
         g.beginTransparencyLayer (opacity);
         g.fillAll (page.ground);
         text (g, afaxName, { margin, 170, laneWidth, 300 }, type::semibold (260.0f), page.ink);
-        text (g, "16 effects. One free plugin.", { margin + 10, 480, laneWidth - 10, 80 }, type::regular (60.0f), page.ink);
-        const float size = 84.0f, step = ((float) laneWidth - 20.0f - size) / 15.0f;
+        text (g, juce::String (numEffects) + " effects. One free plugin.", { margin + 10, 480, laneWidth - 10, 80 }, type::regular (60.0f), page.ink);
+        const float size = 84.0f, step = ((float) laneWidth - 20.0f - size) / (float) (numEffects - 1);
         for (const auto& info : getAllEffects())
             drawPictogram (g, { (float) margin + 10.0f + step * (float) info.id, 830.0f, size, size }, info.id, page.ink, page.ink, page.ground);
         g.endTransparencyLayer();
@@ -1232,22 +1260,22 @@ private:
         g.beginTransparencyLayer (opacity);
         g.fillAll (page.ground);
         text (g, afaxName, { margin, 44, laneWidth, 230 }, type::semibold (210.0f), page.ink);
-        text (g, "16 effects and " + presetCount() + " presets, free", { margin + 8, 284, laneWidth, 74 }, type::regular (60.0f), page.ink);
+        text (g, juce::String (numEffects) + " effects and " + presetCount() + " presets, free", { margin + 8, 284, laneWidth, 74 }, type::regular (60.0f), page.ink);
         text (g, "Download at " + siteUrl, { margin + 8, 362, laneWidth, 74 }, type::semibold (60.0f), page.ink);
         text (g, "VST3, CLAP, AU and FL Studio, for Windows and Mac", { margin + 8, 448, laneWidth, 50 }, type::regular (36.0f), page.quiet);
-        constexpr int gap = 12, w = (laneWidth - 7 * gap) / 8, h = 216;
+        constexpr int columns = 6, rows = (numEffects + columns - 1) / columns, gap = 12, w = (laneWidth - (columns - 1) * gap) / columns, h = 140;
         for (const auto& info : getAllEffects())
         {
             const Page own (info.id);
-            const juce::Rectangle<int> tile (margin + ((int) info.id % 8) * (w + gap), videoH - margin - 2 * h - gap + ((int) info.id / 8) * (h + gap), w, h);
+            const juce::Rectangle<int> tile (margin + ((int) info.id % columns) * (w + gap), videoH - margin - rows * h - (rows - 1) * gap + ((int) info.id / columns) * (h + gap), w, h);
             g.setColour (own.ground);
             g.fillRect (tile);
             g.setColour (own.line); // some grounds are nearly as dark as the page
             g.drawRect (tile, 2);
             const auto inside = tile.reduced (16);
-            drawPictogram (g, inside.withSize (96, 96).toFloat(), info.id, own.ink, own.accent, own.ground);
-            text (g, juce::String::fromUTF8 (info.displayName.data(), (int) info.displayName.size()), inside.withTop (inside.getBottom() - 74).withHeight (42), type::semibold (34.0f), own.ink);
-            text (g, juce::String::fromUTF8 (info.category.data(), (int) info.category.size()), inside.withTop (inside.getBottom() - 32), type::regular (23.0f), own.quiet);
+            drawPictogram (g, inside.withSize (64, 64).toFloat(), info.id, own.ink, own.accent, own.ground);
+            text (g, juce::String::fromUTF8 (info.displayName.data(), (int) info.displayName.size()), inside.withTrimmedLeft (76).withHeight (64), type::semibold (38.0f), own.ink);
+            text (g, juce::String::fromUTF8 (info.category.data(), (int) info.category.size()), inside.withTop (inside.getBottom() - 34), type::regular (27.0f), own.quiet);
         }
         g.endTransparencyLayer();
     }
@@ -1281,9 +1309,10 @@ private:
     }
 
     //==========================================================================
-    // The last scene: one song that uses all 16, then the end card over what still rings.
+    // The last scene: one song that uses every effect, then the end card over what still rings.
 
     static constexpr int dropBar = 10, songBars = 14, cardBars = 4;
+    static constexpr float songFreeze = 9.42f; // on the last sung vowel before the silence
 
     struct Track
     {
@@ -1322,6 +1351,11 @@ private:
                                             { { "beat", { { 3.5f, 1 }, { 7, 3 }, { 10, 1 } }, true }, { "rate", { { 3.5f, 48000 }, { 4, 14000 }, { 11, 14000 }, { 11.9f, 5000 } } } }));
         t.back().players.back().rideBars = 2.0f;
         t.push_back ({ "Vocal", l ("vocal"), 0.9f, { -1, -1, 0, 1 }, {} });
+        // Peikko sings along an octave above, and holds the last vowel through the silence before the drop.
+        t.back().players.push_back (plugin ({ E::peikko, "Pop: Vocal Sparkle an Octave Above" }, 1.5f,
+                                            { { "mix", { { 1.5f, 0 }, { 1.8f, 45 }, { songFreeze, 45 }, { 9.6f, 100 }, { dropBar, 100 }, { dropBar + 0.1f, 45 } } },
+                                              { "freeze", { { 0, 0 }, { songFreeze, 1 }, { dropBar, 0 } }, true },
+                                              { "formant", { { 1.5f, 3 }, { songFreeze, 3 }, { dropBar, -12 }, { dropBar + 0.05f, 3 } } } }));
         t.back().players.push_back (plugin ({ E::diiassari, "Start Here: Vocal, Bright Pop Take" }, 4, { { "threshold", { { 4, 0 }, { 4.8f, -24 } } } }));
         t.back().players.push_back (plugin ({ E::chorus, "Start Here: Vocal, Sung Twice" }, 4.5f, { { "level", { { 4.5f, 0 }, { 5.3f, 80 } } } }));
         t.back().players.push_back (plugin ({ E::riiverbi, "Vocal: Ethereal, Echoes Into Heaven", { { "level", 32 }, { "duck", 20 } } }, 5,
@@ -1413,7 +1447,7 @@ private:
         }
 
         // Then all of them at once, on camera.
-        const int longest = *std::max_element (latency.begin(), latency.end() - 1), frames = (songBars + cardBars) * barFrames;
+        const int frames = (songBars + cardBars) * barFrames;
         Song song;
         std::vector<Player> players;
         for (size_t i = 0; i < tracks.size(); ++i)
@@ -1430,6 +1464,11 @@ private:
         Take take { Stereo (frames * frameSamples), Stereo (frames * frameSamples), std::vector<char> ((size_t) frames, 1) };
         juce::AudioBuffer<float> part (2, frameSamples), all (2, frameSamples);
         finale.start = framesWritten;
+        float first = (float) songBars;
+        for (auto& t : tracks)
+            for (auto& s : t.players)
+                first = std::min (first, s.off[0].second);
+        finale.wet = finale.start + juce::roundToInt (first * (float) barFrames);
         for (int f = -barFrames; f < frames; ++f)
         {
             song.beats = 4.0 * f / barFrames;
@@ -1438,13 +1477,8 @@ private:
             for (size_t i = 0; i < tracks.size(); ++i)
             {
                 const bool isMix = tracks[i].loop == nullptr;
-                if (! isMix) // later for the tracks that have less to wait for
-                    for (int k = 0; k < frameSamples; ++k)
-                    {
-                        const int from = (f + barFrames) * frameSamples + k - (longest - latency[i]);
-                        part.setSample (0, k, from >= 0 ? raw[i].l[(size_t) from] : 0.0f);
-                        part.setSample (1, k, from >= 0 ? raw[i].r[(size_t) from] : 0.0f);
-                    }
+                if (! isMix) // each track goes in as much earlier as its plugins and the mix's are late
+                    readFrame (raw[i], (f + barFrames) * frameSamples + latency[i] + latency.back(), part);
                 for (size_t k = 0; k < tracks[i].players.size(); ++k, ++n)
                     players[n].now = playFrame (*players[n].scene, players[n].chain, f, output[n], isMix ? all : part);
                 if (! isMix)
@@ -1461,14 +1495,12 @@ private:
         }
         if (mode != Mode::film)
             framesWritten += frames;
-        finale.full = finale.start + dropBar * barFrames;
         finale.card = finale.start + songBars * barFrames;
         finale.end = framesWritten;
-        const int late = longest + latency.back();
         for (int i = 0; i < take.before.size(); ++i)
         {
-            take.before.l[(size_t) i] = rawSum.l[(size_t) (barSamples + i - late)];
-            take.before.r[(size_t) i] = rawSum.r[(size_t) (barSamples + i - late)];
+            take.before.l[(size_t) i] = rawSum.l[(size_t) (barSamples + i)];
+            take.before.r[(size_t) i] = rawSum.r[(size_t) (barSamples + i)];
         }
         addAudio (take, barSamples * 3 / 2);
         const auto gaps = levelGaps (take, [] (int f) { return f >= dropBar * barFrames && f < songBars * barFrames; });
@@ -1476,7 +1508,7 @@ private:
         for (auto& p : players)
             finale.settings.add (p.track + ": **" + effectFull (p.scene->fx.effect) + "** " + (p.scene->fx.preset.isNotEmpty() ? presetShort (p.scene->fx.preset) + ". " : "")
                                  + describe (*p.chain[0], p.scene->fx.effect));
-        std::fprintf (stderr, "%2d %-15s all 16 against none %+4.1f LU, worst bar %+4.1f LU\n", (int) scenes.size() + 1, "All 16", gaps.first, gaps.second);
+        std::fprintf (stderr, "%2d %-15s all %d against none %+4.1f LU, worst bar %+4.1f LU\n", (int) scenes.size() + 1, "The song", numEffects, gaps.first, gaps.second);
         if (std::abs (gaps.first) > 1.0)
             std::fprintf (stderr, "   WARNING: misses the level match\n");
     }
@@ -1491,7 +1523,7 @@ private:
         int since = -1000; // the frame where it came on
     };
 
-    /** Sixteen instruments, four by four, in the order they come on. */
+    /** Every instrument, five in a row, in the order they come on. */
     void shootFinale (std::vector<Player>& players, int f)
     {
         for (auto& p : players)
@@ -1517,12 +1549,14 @@ private:
         const float card = juce::jlimit (0.0f, 1.0f, (float) (f - songBars * barFrames - barFrames / 4) / ((float) barFrames * 0.5f));
         if (card < 1.0f)
         {
-            drawTop (g, page, "One song, all 16");
-            const auto on = std::count_if (players.begin(), players.end(), [] (auto& p) { return p.now.on; });
-            text (g, on == 0 ? juce::String ("The raw mix") : juce::String (on) + " of 16 on", { videoW - margin - 500, 14, 500, 56 }, type::semibold (44.0f), page.ink, juce::Justification::centredRight);
-            constexpr int gap = 12, w = (laneWidth - 3 * gap) / 4, h = (videoH - top - margin - 3 * gap) / 4;
+            drawTop (g, page, "One song, all " + juce::String (numEffects));
+            constexpr int columns = 5, rows = (numEffects + columns - 1) / columns, gap = 12, w = (laneWidth - (columns - 1) * gap) / columns, h = (videoH - top - margin - (rows - 1) * gap) / rows;
             for (int i = 0; i < (int) order.size(); ++i)
-                drawTile (g, { margin + (i % 4) * (w + gap), top + (i / 4) * (h + gap), w, h }, *order[(size_t) i], f);
+                drawTile (g, { margin + (i % columns) * (w + gap), top + (i / columns) * (h + gap), w, h }, *order[(size_t) i], f);
+            // How many are on, where the last row ends.
+            const auto on = std::count_if (players.begin(), players.end(), [] (auto& p) { return p.now.on; });
+            auto rest = juce::Rectangle<int> (margin, top + (rows - 1) * (h + gap), laneWidth, h).withTrimmedLeft ((int) (order.size() - 1) % columns * (w + gap) + w + 48);
+            text (g, on == 0 ? juce::String ("The raw mix") : juce::String (on) + " of " + juce::String (numEffects) + " on", rest.withSizeKeepingCentre (rest.getWidth(), 130), type::semibold (120.0f), page.ink);
         }
         if (card > 0.0f)
             drawEndCard (g, card);
@@ -1635,8 +1669,9 @@ public:
         }
         if (finale.end > 0)
         {
-            clips.push_back ({ "One song, all 16", "The raw mix, then two more plugins in every bar", {}, {}, {}, {}, finale.start, finale.start + 2 * barFrames, finale.card });
-            clips.push_back ({ "Outro", "All 16 effects, download", {}, {}, {}, {}, finale.card, finale.card, finale.end });
+            const juce::String all = "all " + juce::String (numEffects);
+            clips.push_back ({ "One song, " + all, "The raw mix, then two more plugins in every bar", {}, {}, {}, {}, finale.start, finale.wet, finale.card });
+            clips.push_back ({ "Outro", "A" + all.substring (1) + " effects, download", {}, {}, {}, {}, finale.card, finale.card, finale.end });
         }
         struct Section { juce::String name; int start, end; };
         std::vector<Section> sections;
@@ -1721,7 +1756,7 @@ public:
                << (s.getsLouder ? juce::String ("louder on purpose") : juce::String (l.levelGap, 1) + " LU") << " |\n";
         }
         if (finale.end > 0)
-            md << "| " << clock (finale.start, false) << " | 2 raw, 8 with two more plugins in each, 4 with all | One song, all 16 | The raw mix, then two more plugins in every bar | drums, bass, vocal chops, vocal, synth, keys | all 16 | "
+            md << "| " << clock (finale.start, false) << " | 1.5 raw, 8.5 with two more plugins in each, 4 with all | One song, all " << numEffects << " | The raw mix, then two more plugins in every bar | drums, bass, vocal chops, vocal, synth, keys | all " << numEffects << " | "
                << finale.settings.joinIntoString ("<br>") << " | each matched by itself | " << juce::String (finale.levelGap, 1) << " LU |\n";
         outDir.getChildFile ("cue-sheet.md").replaceWithText (md, false, false, "\n");
     }
@@ -1779,7 +1814,7 @@ private:
     std::vector<Log> logs;
     struct
     {
-        int start = 0, full = 0, card = 0, end = 0;
+        int start = 0, wet = 0, card = 0, end = 0;
         double levelGap = 0.0;
         juce::StringArray settings;
     } finale;
