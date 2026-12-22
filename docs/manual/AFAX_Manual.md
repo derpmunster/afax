@@ -9,7 +9,7 @@
 
 ### What is ÄfÄX?
 
-ÄfÄX (say it "ef-ax", like a Finn saying "FX") is one plugin that holds 16 separate audio effects: EQ, compressors, a mastering chain, delay, reverb, flanger, phaser, distortion, bitcrusher, a fattener, a limiter, a de-esser, chorus, analog warmth and a filter. You pick one effect per instance from the menu at the top, and only that effect uses CPU and memory. Every effect has a short Simple view, a full Advanced view and its own folder of factory presets named after the job they do.
+ÄfÄX (say it "ef-ax", like a Finn saying "FX") is one plugin that holds 17 separate audio effects: EQ, compressors, a mastering chain, delay, reverb, flanger, phaser, distortion, bitcrusher, a fattener, a limiter, a de-esser, chorus, analog warmth, a filter and a pitch and voice changer. You pick one effect per instance from the menu at the top, and only that effect uses CPU and memory. Every effect has a short Simple view, a full Advanced view and its own folder of factory presets named after the job they do.
 
 ### Quick Start in 30 seconds
 
@@ -50,9 +50,9 @@ Download the zip for your system from the Releases page: **AfAX-Windows-x64.zip*
 
 ### The 2am explanation
 
-Think of ÄfÄX as a rack with one slot and 16 units to put in it. Only the unit in the slot runs. Need an EQ? Iikuu. Need grit? Räyhääjä. Want another effect after it? Put a second ÄfÄX after the first and pick something else. There's no chain *inside* one instance on purpose: one effect per slot keeps CPU low and keeps your routing obvious.
+Think of ÄfÄX as a rack with one slot and 17 units to put in it. Only the unit in the slot runs. Need an EQ? Iikuu. Need grit? Räyhääjä. Want another effect after it? Put a second ÄfÄX after the first and pick something else. There's no chain *inside* one instance on purpose: one effect per slot keeps CPU low and keeps your routing obvious.
 
-The "advanced but simple" bit comes from the two views. **Simple** shows the 5 to 7 controls you'll touch 90 % of the time. **Advanced** shows every control, grouped in rows. The controls always sit in the same places, and every effect has its own faceplate, so you can tell at a glance which one is open: Monistaja is an office copier, Kaikuu a submarine's sonar, Kaivo a well, Maisteri a university book, and so on.
+The "advanced but simple" bit comes from the two views. **Simple** shows the 5 to 7 controls you'll touch 90 % of the time. **Advanced** shows every control, grouped in rows. The controls always sit in the same places, and every effect has its own faceplate, so you can tell at a glance which one is open: Monistaja is an office copier, Kaikuu a submarine's sonar, Kaivo a well, Maisteri a university book, Peikko a troll in the forest, and so on.
 
 ### What happens to your audio (all effects)
 
@@ -68,7 +68,7 @@ Input ───┤                                                  ▼
 | 2. Selected effect | The effect from the menu processes the audio. When you switch effects, the old and new run side by side and crossfade over 30 ms, so there's no click. | `src/EffectHost.cpp` (`fadeSeconds = 0.03`), `src/effects/*.h` |
 | 3. Dry alignment | If the effect has latency (lookahead or oversampling), the dry copy is delayed by the same amount, so Mix, Delta and Bypass never comb-filter. | `processChunk()`, `dryDelay` |
 | 4. Level Match | When on, measures the dry and processed loudness over about 1.5 s and evens them out (up to ±24 dB). | `updateLevelMatch()` |
-| 5. Blend | `out = dry + mix × (wet − dry)`. Delta outputs only the difference. Bypass ramps the wet path to zero. | `processChunk()` |
+| 5. Blend | `out = dry + mix × (wet − dry)`. Peikko turns the blend up by what the two lose when they are different notes, so a harmony at 50 % is as loud as either alone. Delta outputs only the difference. Bypass ramps the wet path to zero. | `processChunk()` |
 | 6. Output Gain | Sets the final level of the whole blend. | `processChunk()` |
 
 Stereo handling: ÄfÄX runs in mono or stereo (input layout = output layout). Most effects process left and right with linked settings, and many have their own stereo controls (Width, Stereo Phase, Stereo Link, per-band Mid/Side/Left/Right routing). An optional stereo **Sidechain** input feeds PaineKompura, Suodatin, MultiKompro and Shhh!, Iikuu's Make Room, the Duck of Kaikuu and Kaivo, and Motion on every effect. With Sidechain (or Duck Source) set to External and no key routed, those effects don't react at all, so nothing moves by surprise. PaineKompura, MultiKompro and Iikuu also say **No key** in the status line, so you know why.
@@ -91,7 +91,7 @@ From top to bottom the window has a **header**, a **status line**, the **effect'
 
 | Element | What it does | Technical | Try This |
 |---|---|---|---|
-| **Effect name** (`effect`) | It's a menu: click the name to pick another of the 16 effects. | Choice 0–15, default Iikuu. Only the chosen effect allocates memory. 30 ms crossfade on switch. | Automate it for a drop: EQ in the verse, Räyhääjä in the chorus. |
+| **Effect name** (`effect`) | It's a menu: click the name to pick another of the 17 effects. | Choice 0–16, default Iikuu. Only the chosen effect allocates memory. 30 ms crossfade on switch. | Automate it for a drop: EQ in the verse, Räyhääjä in the chorus. |
 | **‹ Preset box ›** | Shows the loaded preset. Click it to open the preset browser (below). The arrows step to the previous/next preset, and stay inside the filters you set in the browser. | Loading a preset is one undo step. | Step through *Start Here* with the arrows while the track plays. |
 | **Save** | Saves your settings as a user preset. Give it a Purpose and a Source, and the browser's filters find it too. | `.afaxpreset` files in `Documents/AfAX/Presets/<effect>/`. | — |
 | **Bypass** (`bypass`) | You hear the dry input. The faceplate loses its signal colour, so you can see it from across the room. | Ramps the wet amount to 0, delay-compensated. Default Off. | Use with Level Match on for honest A/B. |
@@ -122,6 +122,7 @@ Click the preset name to open the list over the controls. The track keeps playin
 - **Knobs and menus** for the selected effect (see Section 4). Hold the pointer over any of them for a one-sentence explanation. The largest knob is the one to try first.
 - **The instrument** (Simple): an object that shows what the effect is doing, beside a graph of the real sound or setting. Kaivo's bucket hangs deeper as Decay grows, Nakkimuki's cup fills with Fat, PaineKompura's dial and MultiKompro's press show the gain reduction. It moves only when the sound or a setting does.
 - **Response curve** (Iikuu, Maisteri and Suodatin): shows the filter shape over a live spectrum. On **Iikuu** and **Maisteri**, drag a dot to move a band's frequency and gain, use the **mouse wheel** on a dot to change Q, and **double-click** a dot to switch the band on or off.
+- **Loudness figures** (Maisteri and Kuri-Kalle): momentary, short-term and whole-song loudness, loudness range, true peak and what streaming services will do with it. Click them to start measuring afresh.
 - **Gain reduction meter** (Advanced view of MultiKompro, PaineKompura, Kuri-Kalle and Shhh!, both views of Maisteri): a bar marked 3/6/12/18/24 dB with the figure above it. Watch it: if it lives below 6 dB on a mix bus, you're squashing. MultiKompro shows one bar per band (L, M, H).
 
 ### Bottom row (left to right)
@@ -185,7 +186,7 @@ The bead on the knob shows where the control is right now. The knob itself, and 
 ### Working with knobs
 
 - **Drag** up or right to turn up, down or left to turn down. **Hold Shift** for ten times finer moves, at any point in the drag.
-- **Mouse wheel:** 1 % per step, 0.1 % with Shift.
+- **Mouse wheel:** 1 % per step, 0.1 % with Shift. Knobs that count in whole steps, such as Peikko's Pitch, move one step at a time.
 - **Click the number** to type a value: `2k`, `2.5 kHz`, `-3 dB`, `1.2 s`, `4:1` and `0,5` all work. Many DAWs accept the same text in their own parameter boxes.
 - **Double-click** (or Alt-click) a knob to reset it.
 
@@ -212,7 +213,7 @@ The bead on the knob shows where the control is right now. The knob itself, and 
 | **Delta** | — | — | — | Checking what an EQ cut, de-esser or compressor removes | — | Leave it on and bounce. You'll print only the difference. |
 | **Level Match** | — | — | — | A/B, preset shopping | — | Leave it on while you set a limiter's loudness: it will undo the loudness you just added. |
 
-### 4.2 The 16 effects
+### 4.2 The 17 effects
 
 Each table lists the **Simple-view** controls with exact ranges and defaults from the code, and what they sound like low → mid → high. The other controls are named under each table; full ranges are in the Preset Reference appendix and `inventory.md`.
 
@@ -488,12 +489,16 @@ Advanced: **Wobble Rate** (0.05–20 Hz, 2), **Quantizer** (Linear / Mu-law / So
 | Fat | `nakkimuki.fat` | 0–100 % (35) | body and weight: 0 → 35 thick → 100 chunky, dense |
 | Grease | `nakkimuki.grease` | 0–100 % (20) | saturation and grit: 0 clean → 20 → 100 sizzling |
 | Lard | `nakkimuki.lard` | 0–100 % (0) | punch: 0 → 40 every hit jumps → 100 smashed, huge |
+| Sub Note | `nakkimuki.subnote` | 0–100 % (0) | a deep, clean tone that follows the note: 0 off → 50 a thin kick or bass gets its bottom back → 100 a real sub |
 | Source | `nakkimuki.source` | Drums / Bass / Vocal / Synth / Mix Bus / Kick / Snare / Hat / Cymbals (Drums) | Re-maps the crossovers and how hard each region is pushed. **Set this to what you're processing.** |
 | Auto Gain | `nakkimuki.autogain` | Off/On (On) | On: fatter, not louder |
 | Level | `nakkimuki.level` | −24 to +12 dB (0) | Extra volume before Ceiling Clip. Short hits (hats, snares) can come out quieter than a steady sound; this makes up for it |
 
-Advanced: **Low Drive, Mid Drive, Exciter, Sub Weight, Squash** (each 0–200 %, 100), **Ceiling Clip** (On), **Mono Bass** (On), **Quality** (Eco / High 2x: oversampled saturation, less harshness on bright sources, a few samples of latency).
+Advanced: **Low Drive, Mid Drive, Exciter, Sub Weight, Squash** (each 0–200 %, 100), **Ceiling Clip** (On), **Mono Bass** (On), **Sub Octave** (Auto / Same / One Down: where Sub Note sits. Auto plays it an octave down when the note is above about 78 Hz), **Quality** (Eco / High 2x: oversampled saturation, less harshness on bright sources, a few samples of latency).
+**Sub Note:** finds the note of a kick or bass, even when its own lowest tone is missing, and plays a sine under it. It fills in only what isn't there, so a bass that is already deep hardly changes. It follows one note at a time, so leave it at 0 on chords and on a whole mix.
+The bars on the faceplate show how loud the lows, mids and highs are before and after.
 Since v0.5.0 Ceiling Clip no longer adds about 3 dB to everything, so Nakkimuki at its default is as loud as the input. Older projects get the corrected level too.
+Since v0.8.0 the top end is no longer dulled and every Source is tuned on real recordings. Older projects get this too: basses and kicks come out 1 to 3 dB brighter.
 **Don't:** leave Source on Drums when it's on a vocal. Switch to Vocal (or use **Vocal: Upfront**).
 
 ---
@@ -504,13 +509,16 @@ Lookahead true-peak limiter with loudness targets and Learn Gain. **Best on:** t
 | Control | ID | Range (default) | Low → Mid → High |
 |---|---|---|---|
 | Gain | `limitteri.gain` | 0–24 dB (0) | how hard you push into the ceiling: 0 → 4 typical → 10+ squashed |
+| Clip | `limitteri.clip` | 0–6 dB (0) | shaves this much off short peaks before the limiter has to turn the whole song down: 0 off → 3 the snare still cracks → 6 as loud as it goes. Long notes are left alone |
 | Ceiling | `limitteri.ceiling` | −12 to 0 dB (−1) | max output peak. −1 dB is safe for streaming |
 | Release | `limitteri.release` | 1 ms–1 s (80 ms) | 1 ms: loud but distorts lows → 80 → 500+: smooth, more pumping |
 | Style | `limitteri.style` | Transparent / Punchy / Loud / Safe (Transparent) | Punchy: faster release, ≥1 ms lookahead · Loud: soft-clips the top 2 dB first · Safe: slower, 0.3 dB lower ceiling, ≥3 ms lookahead |
 | Target | `limitteri.target` | Off / Streaming −14 / Apple Music −16 / Podcast −16 / CD −9 / Club −8 / YouTube −14 / Amazon Music −14 / Deezer −15 / Broadcast EBU R128 −23 / Broadcast ATSC A/85 −24 (Streaming −14) | Loudness for Learn Gain |
 | Learn Gain | `limitteri.learn` | Off/On (Off) | Play ~6 s of music; it sets Gain to hit the Target, then switches off |
 
-Advanced: **Lookahead** (0.5–10 ms, 2; = latency), **True Peak** (On), **Dither** (Off / 16-bit / 24-bit).
+Advanced: **Lookahead** (0.5–10 ms, 2; = latency), **True Peak** (On), **Stereo Link** (0–100 %, 100: both sides are turned down together. Lower keeps a hit on the left from ducking the right), **Dither** (Off / 16-bit / 24-bit).
+**Loud without the pumping:** raise Gain until the gain reduction passes 4 dB, then raise Clip until it is back under 3. On our test mix at −9 LUFS, 3 dB of Clip took the limiter from 7 dB of work to 2.5.
+**Loudness figures:** the ledger beside the graph reads the finished sound, as in Maisteri. Click it at the top of the song to start afresh.
 **Don't:** add Dither on anything but your final export.
 
 ---
@@ -523,10 +531,14 @@ De-esser with a level-independent (Relative) detector, split-band or wideband re
 | Threshold | `diiassari.threshold` | −40 to 0 dB (−14) | 0: rarely acts → −14 → −35: every "s" and "t" gets hit |
 | Frequency | `diiassari.freq` | 2–16 kHz (6.5) | 4–5 kHz: deep voices → 6.5 → 9–10 kHz: bright female, airy |
 | Max Reduction | `diiassari.range` | 0–24 dB (10) | cap on how much it can cut: 4 natural → 10 → 20 lispy |
+| Harsh Mids | `diiassari.harsh` | 0–100 % (0) | softens the hard edge of loud vowels around 3 kHz, only while it stands out: 0 off → 50 calmer → 100 shouting loses its edge |
 | Mode | `diiassari.mode` | Split-band / Wideband (Split-band) | Split-band: cuts only the "s" range · Wideband: turns the whole voice down on "s" (smoother, more natural on some voices) |
 | Listen | `diiassari.listen` | Off/On (Off) | Hear only what Shhh! removes. If you hear words, not just "sss", it's cutting too much |
 
-Advanced: **Auto-Track** (On), **Detection** (Relative/Absolute), **Attack** (0.1–10 ms, 0.5), **Release** (5–300 ms, 50), **Sidechain** (Internal/External: External listens to a key signal for the esses, e.g. an unprocessed vocal copy).
+Advanced: **Auto-Track** (On), **Mids Frequency** (1.5–6 kHz, 3.2: where Harsh Mids works), **Detection** (Relative / Absolute / Full Mix), **Part** (All / Mid / Side), **Sidechain** (Internal/External: External listens to a key signal for the esses, e.g. an unprocessed vocal copy), **Attack** (0.1–10 ms, 0.5), **Release** (5–300 ms, 50), **Lookahead** (0–5 ms, 0: catches the first bite of an S too, and adds the same latency).
+**Detection:** Relative suits a voice on its own, sung quietly or loudly. Absolute goes by level. **Full Mix** finds the singer's S in a finished song and leaves the hats alone.
+**Part:** Mid works on the middle only, where the singer usually is, and doesn't touch the sides. Side is the other way round, for cymbals that spit.
+**A sharp singer in a finished song:** load **Mix Bus: Sharp Singer, Finished Song**, turn on Listen and set Threshold so that you hear only "sss".
 **Don't:** forget Listen is on. You'll hear only the removed esses, not your vocal.
 
 ---
@@ -585,6 +597,28 @@ Advanced: *Routing* **Routing** (Single / Serial / Parallel / Stereo A-left B-ri
 **Ring Mod and Shift:** Ring Mod multiplies the sound by a tone at Cutoff. Shift moves every frequency by the same number of Hz, a twentieth of Cutoff, and the status line shows it. Under 10 Hz with Resonance up and Mix near 50 %, it becomes an endless spiral.
 **Don't:** turn Drive and Resonance up together on a full mix. When the check-engine lamp lights, back off.
 
+---
+
+#### Peikko (Pitch & Formant) · key `peikko`
+Moves the note and the size of whoever sings it, each without the other. Turn only **Formant** and the same tune is sung by a giant or a goblin. Turn only **Pitch** and the same person sings it higher or lower. Underneath, the sound is cut into short pieces and put together again, so the pieces can also be shuffled, spread out or stopped. The troll on the faceplate is as big as the sound, and Freeze turns it to stone. **Best on:** vocals, drums, basses, pads, transitions.
+
+| Control | ID | Range (default) | Low → Mid → High |
+|---|---|---|---|
+| Mode | `peikko.mode` | Voice / Drums / Texture (Voice) | Voice: a singer, a bass, anything that plays one note at a time · Drums: every hit stays in time · Texture: chords, pads and whole songs. **Set this to what you're processing.** |
+| Pitch | `peikko.pitch` | −24 to +24 st (0) | the note, in whole semitones: −12 an octave down → 0 as it was → +12 an octave up |
+| Formant | `peikko.formant` | −12 to +12 st (0) | the size: −12 giant → −3 bigger singer, deeper drum → 0 → +3 smaller → +12 goblin |
+| Grain | `peikko.grain` | Auto, 10–400 ms (Auto) | how long the pieces are: Auto fits them to the sound · 30 rough and fluttering → 150 vowels hang in the air → 400 slow, smeared, robotic |
+| Scatter | `peikko.scatter` | 0–100 % (0) | takes the pieces from further back: 20 loosened → 50 a blur → 100 the words fall apart. In Drums the hits swap places |
+| Spread | `peikko.spread` | 0–100 % (0) | a second voice at the sides: 30 wider → 100 all around you. In mono it cancels out and leaves the original |
+| Freeze | `peikko.freeze` | Off/On (Off) | holds this moment until you let go. In Drums the last hit rolls on in time |
+
+Advanced: **Fine** (−100 to +100 cents, 0). For Voice only: **Melody** (Own keeps the tune, Nearest Note tunes it to the closest semitone, One Note sings it all on one note), **Note** (C1–C6, A3: the note for One Note. C4 is middle C, which FL Studio calls C5), **Glide** (0–500 ms, 30: how slowly the voice slides to its new note. 0 is a robot).
+**Harmonies:** every note moves by the same distance, so octaves, a fifth (+7) and a fourth (−5 or +5) stay in key nearly everywhere, and a third doesn't. The presets that join a song use only those. Mix sets how loud the second voice is, and the whole stays as loud as it was.
+**Drums:** Pitch works like tuning a drum: lower is also bigger and darker. Formant changes the size and leaves the timing and the pitch of the hit alone.
+**Freeze:** switched on in silence it waits for the next sound, and if a pad is just opening up it waits until it has. Automate it for a breakdown.
+Peikko is always as loud as what goes in, and always 40 ms late. The DAW evens that out, but don't sing through it live.
+**Don't:** play chords into Voice. It listens for one note, and a chord makes it stumble. That's what Texture is for.
+
 > **Try This (whole section):** On any effect, set Mix to 0 %, then slowly bring it up while watching Level Match's readout. The point where it starts to sound "different" rather than "louder" is usually your Mix setting.
 
 
@@ -635,6 +669,12 @@ Advanced: *Routing* **Routing** (Single / Serial / Parallel / Stereo A-left B-ri
 | Guitar, classic jet | Väpättäjä › **Classic: Jet** | Väpättäjä › FX: Goal Siren (an FX, not a guitar sound) |
 | Keys, slow swirl | Piu-Pau › **Keys: Slow Swirl** | Piu-Pau › FX: Endless Rise (barber-pole riser) |
 | Vocal, sung twice | Monistaja › **Start Here: Vocal, Sung Twice** | Monistaja › Vocal: Backing, Stacked Eight High (a crowd, not a double) |
+| Vocal, a harmony without a singer | Peikko › **Pop: Vocal Fifth Above the Hook** or **R&B: Vocal Fourth Below, Tucked In** | Peikko › Start Here: Vocal, Goblin (another creature, not a harmony) |
+| Vocal, deeper but the same tune | Peikko › **Start Here: Vocal, Same Tune, Bigger Singer** | Peikko › Hip-Hop: Vocal Hook, Octave Down (moves the tune too) |
+| Thin kick, real sub | Nakkimuki › **Kick: Thin Sample, Real Chest** | Iikuu › a low shelf (there is nothing down there to turn up) |
+| S sounds in a finished song | Shhh! › **Mix Bus: Sharp Singer, Finished Song** | Shhh! › Vocal: Bright Voice (made for a voice on its own, hits the hats too) |
+| Master, loud but not pumping | Kuri-Kalle › **Master: Loud Without the Pumping** | Kuri-Kalle › Master: Club, Hard and Loud with more Gain (the limiter does all the work) |
+| Drum loop, a new beat from an old one | Peikko › **Start Here: Drums, Loop in a New Order** | Murskaaja › FX: Dropouts (holes, not a new beat) |
 | Riser into a drop | Väpättäjä › **FX: Riser, Four Bars to the Drop**, with Start automated | Väpättäjä › Techno: Endless Tension (never arrives) |
 | Stutter before the next bar | Murskaaja › **Rhythmic: Stutter Into the Next Bar** | Murskaaja › FX: Dropouts (random, not in time) |
 | Tape that is falling apart | Löyly › **Start Here: Mix, Barely Working** | Löyly › Mix Bus: Tape Machine (a healthy one) |
@@ -648,7 +688,7 @@ Advanced: *Routing* **Routing** (Single / Serial / Parallel / Stereo A-left B-ri
 
 ## 6. Recipes (existing presets + tweaks)
 
-Recipes 1 to 8 and 10 to 11 use only factory presets. Values in brackets are the preset's own values from the code.
+All recipes except 9 start from a factory preset. Values in brackets are the preset's own values from the code.
 
 **1. Lo-fi vocal that still sounds professional**
 - **Source:** lead vocal · **Routing:** insert
@@ -705,6 +745,21 @@ Recipes 1 to 8 and 10 to 11 use only factory presets. Values in brackets are the
 - **Start:** Monistaja › **Start Here: Vocal, Sung Twice** [Double, 1 voice, Timing 40, Depth 35]
 - **Tweak:** Timing → 20 % for a tight pop double, Chorus Level → 35 % when it should be felt and not heard. For the chorus, set Voices to 3 and automate Amount from 60 to 120 %.
 
+**12. A second singer who never complains**
+- **Source:** lead vocal, in the chorus · **Routing:** insert
+- **Start:** Peikko › **Pop: Vocal Fifth Above the Hook** [Voice, Pitch +7, Formant +1.5, Spread 45, Mix 38 %]
+- **Tweak:** Pitch → +12 or −12 if a note sticks out: an octave fits every song. Formant sets whether the second singer is smaller or bigger than the first. **Automate** Mix from 0 to 38 % for the last line only.
+
+**13. Time stands still before the drop**
+- **Source:** pad, synth bus or the whole instrumental · **Routing:** insert
+- **Start:** Peikko › **Start Here: Pad, Turned to Stone** [Texture, Scatter 45, Spread 70, Freeze on]. Switch Freeze off.
+- **Automate:** Freeze to On on the last beat of the bar before the drop, and Off on the downbeat. For more, let Formant sink from 0 to −12 while the sound stands still.
+
+**14. A chest for a thin kick**
+- **Source:** kick sample with no bottom · **Routing:** insert
+- **Start:** Nakkimuki › **Kick: Thin Sample, Real Chest** [Kick, Fat 30, Grease 5, Lard 40, Sub Note 100]
+- **Tweak:** Sub Note down until it sits with the bass. If the two fight, set Sub Octave to Same or One Down, whichever leaves the bass its own place.
+
 > **Try This:** Recipe 4 on a clean 808 loop. Ten seconds, guaranteed grin.
 
 
@@ -712,7 +767,7 @@ Recipes 1 to 8 and 10 to 11 use only factory presets. Values in brackets are the
 ## 7. Troubleshooting + FAQ
 
 **It's too quiet or too loud.**
-Input only feeds the effect, and Output sets the final level. Effects with **Auto Gain** (PaineKompura, MultiKompro, Räyhääjä, Nakkimuki, Löyly, Suodatin, Väpättäjä, Piu-Pau) compensate automatically, so if it's still loud, check Auto Gain is on. Maisteri and Kuri-Kalle are *meant* to be louder (Loudness/Gain). Delay and reverb add their echo on top of the dry signal, so Echo/Reverb Level adds volume. Quick fix: turn on **Level Match**. If a compressor or drive preset does nearly nothing, or far too much, your track is quieter or louder than the preset expects: click **Set Level** while it plays.
+Input only feeds the effect, and Output sets the final level. Effects with **Auto Gain** (PaineKompura, MultiKompro, Räyhääjä, Nakkimuki, Löyly, Suodatin, Väpättäjä, Piu-Pau) compensate automatically, so if it's still loud, check Auto Gain is on. Peikko always does. Maisteri and Kuri-Kalle are *meant* to be louder (Loudness/Gain). Delay and reverb add their echo on top of the dry signal, so Echo/Reverb Level adds volume. Quick fix: turn on **Level Match**. If a compressor or drive preset does nearly nothing, or far too much, your track is quieter or louder than the preset expects: click **Set Level** while it plays.
 
 **It sounds too harsh.**
 First, you probably loaded the wrong preset family: check the name before the colon matches your source (a *Drums:* preset on a vocal, an *FX:* preset on a bus). Then turn down, in this order: Mix → Drive/Grease/Bits/Resonance (the effect's "danger" knob) → Input. On Suodatin, the check-engine lamp means Drive or Resonance is near the edge.
@@ -722,11 +777,13 @@ Only these add latency, and ÄfÄX reports it to your DAW so it compensates auto
 
 | Effect | Latency (from the code) |
 |---|---|
-| Kuri-Kalle | Lookahead (default 2 ms ≈ 96 samples at 48 kHz), plus 24 samples when True Peak is on. Punchy ≥ 1 ms, Safe ≥ 3 ms |
+| Peikko | 40 ms (1920 samples at 48 kHz), always: it has to hear a whole piece before it can play it |
+| Kuri-Kalle | Lookahead (default 2 ms ≈ 96 samples at 48 kHz), plus 24 samples when True Peak is on and 16 for Clip, which is always in the path. Punchy ≥ 1 ms, Safe ≥ 3 ms |
 | Maisteri | Lookahead (default 1.5 ms = 72 samples at 48 kHz) + 24 samples true-peak detection. Linear EQ Phase adds about 21 ms (1023 samples at 48 kHz); Quality High (2x) adds a few samples more. The host compensates automatically. |
 | Löyly | 1.5 ms (72 samples at 48 kHz), always; Quality High (2x) adds a few samples |
 | Nakkimuki | Only with Quality High (2x): a few samples |
 | PaineKompura | Lookahead knob, 0–10 ms (default 0 = no latency) |
+| Shhh! | Lookahead knob, 0–5 ms (default 0 = no latency) |
 | Väpättäjä | Only in Through-Zero style: equal to Manual (default 2.5 ms) |
 | Räyhääjä | A few samples from the 2×/4× oversampling filters |
 | All others | 0 |
@@ -737,10 +794,10 @@ If you play live through ÄfÄX, avoid those settings on the record-armed track.
 The DSP is identical in every host. Two real differences: FL shows effect names without umlauts, and the FL native plugin and the VST3 are separate plugins (a project keeps the one it was made with). Tempo-synced controls (Kaikuu Note, Sync on Väpättäjä/Piu-Pau/Monistaja/Suodatin) follow the host tempo. Motion's shapes, Murskaaja's Beat Glitch and its synced Wobble also follow the song position, so they repeat exactly. If a host reports none, ÄfÄX uses 120 BPM and counts from when it started.
 
 **Mono or stereo? What happens to the stereo image?**
-Both work: mono in = mono out, stereo in = stereo out. On mono, Width, Stereo Phase and Stereo Drift have nothing to widen, and Suodatin's Stereo and Mid/Side routings fall back to Single. Widening controls: Maisteri Width and Low/Mid/High Width (keeps bass mono below Mono Bass), Kaikuu Width/Ping-Pong/L/R Offset, Kaivo Width, Monistaja Width, Löyly Stereo Drift, Iikuu per-band Mid/Side/Left/Right. Nakkimuki's Mono Bass (on by default) keeps its low end centred.
+Both work: mono in = mono out, stereo in = stereo out. On mono, Width, Stereo Phase and Stereo Drift have nothing to widen, and Suodatin's Stereo and Mid/Side routings fall back to Single. Widening controls: Maisteri Width and Low/Mid/High Width (keeps bass mono below Mono Bass), Kaikuu Width/Ping-Pong/L/R Offset, Kaivo Width, Monistaja Width, Peikko Spread, Löyly Stereo Drift, Iikuu per-band Mid/Side/Left/Right. Shhh! can work on the middle or the sides only (Part). Nakkimuki's Mono Bass (on by default) keeps its low end centred.
 
 **How heavy is it on CPU?**
-Only the selected effect runs, and unused effects free their memory. At 48 kHz with 64-sample buffers, every effect's default settings measured under 2 % of one core on our test machine. The heavier ones are Kaivo (8-line reverb network), Maisteri (a full mastering chain, more with Linear EQ Phase), Räyhääjä at **Best (4×)** quality, Suodatin in Serial/Parallel routings with non-linear types (runs at 2× internally), and Monistaja with 8 voices. To reduce: Räyhääjä Quality → Good (2×), Nakkimuki and Löyly Quality → Eco, fewer Monistaja Voices, Suodatin Routing → Single, and put reverb on one send instead of on every track.
+Only the selected effect runs, and unused effects free their memory. At 48 kHz with 64-sample buffers, every effect's default settings measured under 2 % of one core on our test machine. The heavier ones are Kaivo (8-line reverb network), Maisteri (a full mastering chain, more with Linear EQ Phase), Peikko (more with Spread up), Räyhääjä at **Best (4×)** quality, Suodatin in Serial/Parallel routings with non-linear types (runs at 2× internally), and Monistaja with 8 voices. To reduce: Räyhääjä Quality → Good (2×), Nakkimuki and Löyly Quality → Eco, fewer Monistaja Voices, Suodatin Routing → Single, and put reverb on one send instead of on every track.
 
 **My one-shot sweep does nothing.**
 It waits for **Start**. Switch it on (or automate it) while the song plays. A project that was saved with Start on doesn't play the sweep when it opens: switch it off and on.
@@ -763,7 +820,7 @@ Amount is away from 100 %, or Motion is on. The mark on the knob shows the value
 | | |
 |---|---|
 | **Product** | ÄfÄX (file name AfAX), version {{VERSION}} |
-| **Effects** | 16, one active per instance |
+| **Effects** | 17, one active per instance |
 | **Parameters** | {{PARAMS}} ({{GLOBAL_PARAMS}} global + {{EFFECT_PARAMS}} effect), all automatable |
 | **Factory presets** | {{PRESETS}} |
 | **Formats** | Windows x64: VST3, CLAP, FL Studio native, Standalone · macOS (Universal: Apple Silicon + Intel, macOS 11+): VST3, AU, CLAP, Standalone |

@@ -103,6 +103,8 @@ public:
         juce::StringArray says { distance (p (pitch) + 0.01f * p (fine)), size (p (formant)) };
         if (pi (mode) == (int) Shifter::Mode::voice && pi (melody) > 0)
             says.insert (0, pi (melody) == 1 ? juce::String ("On the nearest note") : "All on " + noteName (juce::roundToInt (p (note))));
+        if (p (scatter) >= 1.0f)
+            says.add (pi (mode) == (int) Shifter::Mode::drums ? "hits in a new order" : "in loose pieces");
         says.removeEmptyStrings();
         const auto text = says.joinIntoString (", ");
         return text.substring (0, 1).toUpperCase() + text.substring (1);

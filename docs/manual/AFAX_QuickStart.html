@@ -26,7 +26,7 @@ td { border-bottom: 1px solid #d6d3cb; padding: 1px 6px 1px 0; vertical-align: t
 .foot { margin-top: 5px; font-size: 7.6pt; color: #5c584f; }
 code { font-family: inherit; color: #5c584f; }
 </style></head><body>
-<div class="top"><h1>ÄfÄX Quick Start <small>v{{VERSION}} · 16 effects, one per instance · {{PRESETS}} factory presets</small></h1><div>eetusalin.fi/projects/afax</div></div>
+<div class="top"><h1>ÄfÄX Quick Start <small>v{{VERSION}} · {{EFFECTS}} effects, one per instance · {{PRESETS}} factory presets</small></h1><div>eetusalin.fi/projects/afax</div></div>
 <div class="cols">
 
 <div>
@@ -35,7 +35,7 @@ code { font-family: inherit; color: #5c584f; }
 <b class="n" style="left:1.2%;top:5.3%">1</b><b class="n" style="left:44.4%;top:5.3%">2</b><b class="n" style="left:94.2%;top:1.5%">3</b><b class="n" style="left:1.2%;top:13.3%">4</b><b class="n" style="left:20.1%;top:13.3%">5</b><b class="n" style="left:98.7%;top:18.7%">6</b><b class="n" style="left:2.3%;top:83.5%">7</b><b class="n" style="left:16.2%;top:83.5%">8</b><b class="n" style="left:25.8%;top:83.5%">9</b><b class="n" style="left:33.6%;top:83.5%">10</b><b class="n" style="left:45.4%;top:83.5%">11</b><b class="n" style="left:62.4%;top:83.5%">12</b><b class="n" style="left:79.4%;top:83.5%">13</b>
 </div>
 <table class="legend">
-<tr><td><b class="n">1</b></td><td>Pick 1 of 16 effects (<code>effect</code>). 30 ms crossfade</td></tr>
+<tr><td><b class="n">1</b></td><td>Pick 1 of {{EFFECTS}} effects (<code>effect</code>). 30 ms crossfade</td></tr>
 <tr><td><b class="n">2</b></td><td>Load resets the effect, Amount, Motion and Mix. Input/Output kept</td></tr>
 <tr><td><b class="n">3</b></td><td>Bypass, with matched latency (<code>bypass</code>)</td></tr>
 <tr><td><b class="n">4</b></td><td>Simple: the main controls. Advanced: all of them</td></tr>
@@ -83,6 +83,7 @@ code { font-family: inherit; color: #5c584f; }
 <tr><td>Pad space</td><td class="ok">Kaivo › Synth: Pad, Endless</td><td class="no">Drums: Tight Room</td></tr>
 <tr><td>Filter build</td><td class="ok">Suodatin › Pop: Intro Low-Pass Build</td><td class="no">Techno: Acid Squelch</td></tr>
 <tr><td>Vocal, sung twice</td><td class="ok">Monistaja › Start Here: Vocal, Sung Twice</td><td class="no">Vocal: Backing, Stacked Eight High</td></tr>
+<tr><td>Vocal harmony</td><td class="ok">Peikko › Pop: Vocal Fifth Above the Hook</td><td class="no">Start Here: Vocal, Goblin</td></tr>
 <tr><td>Stutter into the next bar</td><td class="ok">Murskaaja › Rhythmic: Stutter Into the Next Bar</td><td class="no">FX: Dropouts</td></tr>
 <tr><td>Synth wider</td><td class="ok">Monistaja › Synth: Supersaw Spread</td><td class="no">FX: Seasick Tape</td></tr>
 <tr><td>Mix bus extra</td><td class="ok">Löyly › Mix Bus: Tape Machine</td><td class="no">any FX:</td></tr>
@@ -90,7 +91,6 @@ code { font-family: inherit; color: #5c584f; }
 <tr><td>Master, 16-bit file</td><td class="ok">Kuri-Kalle › Master: CD (16-bit Dither)</td><td class="no">Master: 24-bit Final</td></tr>
 <tr><td>Duck under kick</td><td class="ok">PaineKompura › Sidechain: Ducking (needs key input) + routed key</td><td class="no">same, no key</td></tr>
 </table>
-<div class="foot">Names are <b>Source: Job</b>. Read the part before the colon first. <b>Send:</b> presets go on a return track. All {{PRESETS}} with exact values are in the Factory Preset Reference.</div>
 </div>
 
 <div>
@@ -98,7 +98,7 @@ code { font-family: inherit; color: #5c584f; }
 <div class="rec"><b class="t">1 · Fat drum loop in 30 s</b><br>Insert › Nakkimuki › <b>Drums: Thick Kit</b> [Drums, Fat 50, Grease 30]. <i>Then</i> Mix 50 %. Level Match on, Bypass to compare.</div>
 <div class="rec"><b class="t">2 · Broken-machine drums</b><br>Insert › Murskaaja › <b>FX: Dropouts</b> [12 bit, 32000 Hz, Glitch 50]. Glitch → 25 %, Mix 70 %. Second ÄfÄX: Suodatin › <b>Basic: Band-Pass Telephone</b> at Mix 40 %.</div>
 <div class="rec"><b class="t">3 · Riser into the drop</b><br>Insert › Väpättäjä › <b>FX: Riser, Four Bars to the Drop</b> [Jet, One-Shot Up, Length 4 bars]. Automate Start to On four bars before the drop. It ends on the downbeat, in any tempo.</div>
-<h2>The 16 effects</h2>
+<h2>The {{EFFECTS}} effects</h2>
 <table>
 <tr><td>Iikuu</td><td>Parametric EQ</td><td>Räyhääjä</td><td>Distortion</td></tr>
 <tr><td>MultiKompro</td><td>Multiband comp</td><td>Murskaaja</td><td>Bitcrusher</td></tr>
@@ -108,6 +108,7 @@ code { font-family: inherit; color: #5c584f; }
 <tr><td>Kaivo</td><td>Reverb</td><td>Monistaja</td><td>Chorus</td></tr>
 <tr><td>Väpättäjä</td><td>Retro flanger</td><td>Löyly</td><td>Analog warmth</td></tr>
 <tr><td>Piu-Pau</td><td>Phaser</td><td>Suodatin</td><td>Filter</td></tr>
+<tr><td>Peikko</td><td>Pitch &amp; formant</td><td></td><td></td></tr>
 </table>
 <h2>Golden rules</h2>
 <table>
@@ -116,8 +117,9 @@ code { font-family: inherit; color: #5c584f; }
 <tr><td>3</td><td><b>Level Match</b> on before you judge anything.</td></tr>
 <tr><td>4</td><td>Harsh? Mix down → danger knob (Drive / Grease / Bits / Resonance) down → Input down.</td></tr>
 <tr><td>5</td><td>Want two effects? Two ÄfÄX instances.</td></tr>
-<tr><td>6</td><td><b>Latency</b> only on Kuri-Kalle, Maisteri, Löyly (1.5 ms), PaineKompura Lookahead, Väpättäjä Through-Zero, Räyhääjä oversampling. Reported to the DAW.</td></tr>
+<tr><td>6</td><td><b>Latency</b> only on Peikko (40 ms), Kuri-Kalle, Maisteri, Löyly (1.5 ms), PaineKompura and Shhh! Lookahead, Väpättäjä Through-Zero, Räyhääjä oversampling. Reported to the DAW.</td></tr>
 <tr><td>7</td><td><b>Sidechain:</b> presets need a key routed to the sidechain input.</td></tr>
+<tr><td>8</td><td>Preset names are <b>Source: Job</b>. Read the part before the colon first. <b>Send:</b> presets go on a return track. All {{PRESETS}} with exact values are in the Factory Preset Reference.</td></tr>
 </table>
 </div>
 </div>

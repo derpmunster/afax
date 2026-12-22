@@ -4,14 +4,40 @@
 #include "PluginEditor.h"
 #include "PluginProcessor.h"
 #include <juce_gui_basics/juce_gui_basics.h>
+#include <array>
 #include <functional>
 #include <set>
 
 namespace
 {
-    // A rough "mix": pink-ish noise, a pulsing bass note and a mid tone.
-    void renderTestSignal (afax::AfaxProcessor& processor, afax::EditorView* view, double seconds)
+    /** Somebody singing a slow tune on "aah", for the effect that listens to notes. */
+    struct Singer
     {
+        double phase = 0.0, note = 0.0;
+
+        float next (double t, double sr)
+        {
+            static constexpr double tune[] { 0.0, 3.0, 7.0, 5.0, 3.0, 7.0, 10.0, 7.0 };
+            const double at = t / 0.75, into = at - std::floor (at);
+            note += (tune[(size_t) at % std::size (tune)] - note) * (1.0 - std::exp (-1.0 / (0.025 * sr)));
+            const double hz = 220.0 * std::exp2 (note / 12.0) * (1.0 + 0.007 * into * std::sin (juce::MathConstants<double>::twoPi * 5.5 * t));
+            phase += hz / sr;
+            double sum = 0.0;
+            for (int h = 1; h * hz < 5000.0; ++h)
+            {
+                double strength = 0.03;
+                for (auto [centre, width, height] : { std::array { 700.0, 130.0, 1.0 }, { 1150.0, 150.0, 0.7 }, { 2700.0, 250.0, 0.25 } })
+                    strength += height / (1.0 + std::pow ((h * hz - centre) / width, 2.0));
+                sum += strength * std::sin (juce::MathConstants<double>::twoPi * h * phase);
+            }
+            return (float) (0.22 * sum * std::min (1.0, 20.0 * std::min (into, 0.93 - into)) * (into < 0.93 ? 1.0 : 0.0)); // a breath between the notes
+        }
+    };
+
+    // A rough "mix": pink-ish noise, a pulsing bass note and a mid tone. Or a singer.
+    void renderTestSignal (afax::AfaxProcessor& processor, afax::EditorView* view, double seconds, bool sung)
+    {
+        Singer singer;
         constexpr double sr = 48000.0;
         constexpr int block = 512;
         juce::AudioBuffer<float> buf (2, block);
@@ -24,6 +50,13 @@ namespace
             for (int i = 0; i < block; ++i)
             {
                 const double t = (double) (k * block + i) / sr;
+                if (sung)
+                {
+                    const float v = singer.next (t, sr);
+                    buf.setSample (0, i, v);
+                    buf.setSample (1, i, v);
+                    continue;
+                }
                 const float white = rng.nextFloat() * 2.0f - 1.0f;
                 b0 = 0.99765f * b0 + white * 0.0990460f;
                 b1 = 0.96300f * b1 + white * 0.2965164f;
@@ -130,7 +163,8 @@ int main (int argc, char** argv)
             auto* view = dynamic_cast<afax::EditorView*> (editor->getChildComponent (0));
             if (extra == "browser")
                 view->showPresetBrowser (true);
-            renderTestSignal (processor, view, 6.0); // long enough to fill the level history
+            const bool sung = info.id == afax::EffectId::peikko && processor.getState().getRawParameterValue ("peikko.mode")->load() < 0.5f;
+            renderTestSignal (processor, view, 6.0, sung); // long enough to fill the level history
 
             if (extra == "windows")
             {

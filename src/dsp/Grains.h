@@ -313,7 +313,8 @@ private:
         }
 
         gain = gainTo;
-        gainTo = match.update (chunk, frozen, resting());
+        using Held = LoudnessMatch::Held;
+        gainTo = match.update (chunk, ! frozen ? Held::nothing : now.mode == Mode::drums ? Held::gain : Held::loudness, resting());
         sides = sidesTo;
         sidesTo += ease * (0.9f * s.spread - sidesTo);
         if (s.spread < 0.001f && sidesTo < 0.001f)
@@ -915,6 +916,9 @@ private:
             keptPlace = from - late;
             kept.copy (live, live.now() - (std::int64_t) (1.1 * sr));
             keep (keptPlace);
+            const bool waves = now.mode == Mode::voice;
+            match.hold ((waves ? keptPlace - keptMarks[(size_t) numKept - 1].place : (0.1 + 0.8 * now.scatter) * sr) / chunk,
+                        waves ? (keptPlace - keptMarks[0].place) / chunk : 0.0);
             if (now.mode == Mode::drums) // the hit rings out before it comes round for the first time
                 keptUntil = rollPlace + std::max (rollLength, now.grainMs * 0.001 * sr) + margin;
         }

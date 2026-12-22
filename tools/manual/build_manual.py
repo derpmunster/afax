@@ -10,14 +10,13 @@ Render the .html files to PDF with pdf.js. Needs the "markdown" package.
 import json, os, re, sys, pathlib
 import markdown
 
-KEYS = ['iikuu', 'moltibandi', 'masteri', 'presoori', 'diilei', 'riiverbi', 'flainsari', 'feisseri', 'dissari',
-        'bittikrassari', 'nakkimuki', 'limitteri', 'diiassari', 'chorus', 'loyly', 'suodatin']
-
 dump_path, version, docs, out = sys.argv[1:5]
 d = json.load(open(dump_path, encoding='utf-8'))
 P = {p['id']: p for p in d['params']}
 U = {u['id']: u for u in d['ui']}
+KEYS = list(dict.fromkeys(u['id'].split('.')[0] for u in d['ui']))  # the effects, in the plugin's order
 fxnames = P['effect']['choices'].split('|')
+assert len(fxnames) == len(KEYS), 'the effect menu and the controls disagree'
 short = [n.split(' (')[0] for n in fxnames]
 counts = [sum(1 for x in d['presets'] if x['fx'] == k) for k in KEYS]
 
@@ -53,6 +52,7 @@ values = {
     'PARAMS': str(len(d['params'])),
     'EFFECT_PARAMS': str(len(d['ui'])),
     'GLOBAL_PARAMS': str(len(d['params']) - len(d['ui'])),
+    'EFFECTS': str(len(KEYS)),
     'MIX_PRESETS': str(sum(1 for x in d['presets'] if any(n == 'mix' for n, _ in x['v']))),
     'PRESET_FAMILIES': ' · '.join(f"{n} {c}" for n, c in zip(short, counts)),
 }
