@@ -414,3 +414,5 @@
 "suodatin.formant",
 "suodatin.pattern",
 "suodatin.level",
+"nakkimuki.subnote",
+"nakkimuki.suboct",

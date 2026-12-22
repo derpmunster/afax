@@ -290,7 +290,7 @@ namespace
             // Nakkimuki
             { "nakkimuki.fat", "Main amount: thicker lows and fuller mids." },
             { "nakkimuki.grease", "Saturation and shine on top of Fat." },
-            { "nakkimuki.lard", "Heavy, slow weight that fills the space between hits." },
+            { "nakkimuki.lard", "Punch: lifts every hit, over a thick, squashed layer of the same sound." },
             { "nakkimuki.source", "What you are fattening. Moves every stage to where that sound lives." },
             { "nakkimuki.autogain", "Keeps the output as loud as the input, so fatter doesn't just mean louder." },
             { "nakkimuki.low", "Scales the drive in the lows. 100 % follows Fat." },
@@ -302,6 +302,8 @@ namespace
             { "nakkimuki.monobass", "Makes the lows mono, for solid bass on every system." },
             { "nakkimuki.quality", "High runs at twice the rate for cleaner highs, and uses more CPU." },
             { "nakkimuki.level", "Volume before Ceiling Clip, so more level never clips harshly." },
+            { "nakkimuki.subnote", "A deep, clean tone that follows the note and fills in what a thin kick or bass is missing." },
+            { "nakkimuki.suboct", "Where that tone sits. Auto plays it an octave down when the note is too high to be a sub." },
 
             // Kuri-Kalle
             { "limitteri.gain", "Pushes the sound into the limiter. More is louder and flatter." },

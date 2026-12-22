@@ -131,3 +131,112 @@ TEST_CASE ("Effects with saturation sound the same at 44.1 and 96 kHz", "[dsp][v
         }
     }
 }
+
+namespace
+{
+    /** A plucked bass note without its own lowest tone, as a thin recording leaves it. */
+    juce::AudioBuffer<float> thinNote (double sr, double seconds, double hz)
+    {
+        auto b = silence ((int) (sr * seconds));
+        for (int i = 0; i < b.getNumSamples(); ++i)
+        {
+            const double t = i / sr;
+            double x = 0.0;
+            for (int h = 2; h <= 7; ++h)
+                x += std::sin (twoPi * hz * h * t + 0.7 * h) / h;
+            for (int ch = 0; ch < 2; ++ch)
+                b.setSample (ch, i, (float) (0.25 * std::exp (-t) * x));
+        }
+        return b;
+    }
+
+    float loudness (const juce::AudioBuffer<float>& b, double sr)
+    {
+        dsp::LoudnessMeter m;
+        m.prepare (sr);
+        m.process (b, b.getNumSamples());
+        return m.integrated;
+    }
+
+    struct FattenerRig : Rig
+    {
+        explicit FattenerRig (int source, double rate = 48000.0) : Rig (EffectId::nakkimuki, rate)
+        {
+            set ("nakkimuki.source", (float) source);
+            set ("nakkimuki.fat", 0.0f);
+            set ("nakkimuki.grease", 0.0f);
+        }
+    };
+}
+
+TEST_CASE ("Sub Note plays the note of a thin bass, an octave down when it is high, and no louder", "[dsp][v080]")
+{
+    for (double sr : { 44100.0, 96000.0 })
+        for (float quality : { 0.0f, 1.0f })
+            for (auto [hz, subHz] : { std::pair { 41.2, 41.2 }, { 61.7, 61.7 }, { 98.0, 49.0 }, { 146.8, 73.4 } })
+            {
+                INFO (sr << " Hz, quality " << quality << ", note " << hz << " Hz");
+                const auto note = thinNote (sr, 1.5, hz);
+                const int from = (int) (0.3 * sr);
+                FattenerRig r (1, sr);
+                r.set ("nakkimuki.quality", quality);
+                r.run (note);
+                const auto without = r.run (note);
+                r.set ("nakkimuki.subnote", 100.0f);
+                r.run (note);
+                const auto with = r.run (note);
+                const double sub = toneDb (with, sr, subHz, from);
+                CHECK (sub > rmsDb (without, from) - 4.0);
+                CHECK (sub > toneDb (without, sr, subHz, from) + 25.0);
+                for (double other : { 0.841, 1.189 }) // three semitones either way
+                    CHECK (toneDb (with, sr, subHz * other, from) < sub - 25.0);
+                CHECK (loudness (with, sr) == Approx (loudness (without, sr)).margin (0.8));
+            }
+}
+
+TEST_CASE ("Sub Note keeps out where nothing is missing or nothing has a note", "[dsp][v080]")
+{
+    constexpr double sr = 48000.0;
+    auto changeDb = [&] (int source, const juce::AudioBuffer<float>& in)
+    {
+        FattenerRig plain (source), withSub (source);
+        withSub.set ("nakkimuki.subnote", 100.0f);
+        const auto a = plain.run (in);
+        auto b = withSub.run (in);
+        for (int ch = 0; ch < 2; ++ch)
+            b.addFrom (ch, 0, a, ch, 0, a.getNumSamples(), -1.0f);
+        return rmsDb (b, (int) (0.5 * sr)) - rmsDb (a, (int) (0.5 * sr));
+    };
+    CHECK (changeDb (1, sine (sr, 1.5, 55.0, 0.3f)) < -20.0);  // a full, low bass
+    CHECK (changeDb (0, noise (sr, 1.5, 0.3f, 3)) < -30.0);    // a hiss
+    CHECK (changeDb (3, sine (sr, 1.5, 659.3, 0.3f)) < -60.0); // a lead far above the range
+    CHECK (changeDb (7, sine (sr, 1.5, 55.0, 0.3f)) < -100.0); // hats have no note to follow
+}
+
+TEST_CASE ("Sub Note comes and goes without a click", "[dsp][v080]")
+{
+    constexpr double sr = 48000.0;
+    const auto note = thinNote (sr, 0.4, 55.0);
+    FattenerRig plain (1), moved (1);
+    for (auto* r : { &plain, &moved })
+    {
+        r->set ("nakkimuki.autogain", 0.0f);
+        r->set ("nakkimuki.ceiling", 0.0f);
+        r->run (note);
+    }
+    dsp::CutFilter high;
+    high.setup (true, sr, 1000.0f, 8);
+    double loudest = -200.0;
+    for (float amount : { 100.0f, 100.0f, 0.0f, 60.0f, 0.0f })
+    {
+        moved.set ("nakkimuki.subnote", amount);
+        auto sub = moved.run (note);
+        const auto a = plain.run (note);
+        for (int ch = 0; ch < 2; ++ch)
+            sub.addFrom (ch, 0, a, ch, 0, a.getNumSamples(), -1.0f);
+        for (int i = 0; i < sub.getNumSamples(); ++i)
+            loudest = std::max (loudest, (double) dsp::gainToDb (std::abs (high.process (sub.getSample (0, i), 0))));
+    }
+    INFO ("loudest thing above 1 kHz " << loudest << " dBFS");
+    CHECK (loudest < -60.0);
+}

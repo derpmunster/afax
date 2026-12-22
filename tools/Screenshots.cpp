@@ -38,6 +38,8 @@ namespace
             processor.processBlock (buf, midi);
             if (view != nullptr && k % 4 == 0)
                 view->pollNow();
+            if (view != nullptr && k % 20 == 0) // an open window is painted all the time, and some meters run only then
+                view->createComponentSnapshot (view->getLocalBounds(), true, 0.1f);
         }
     }
 } // namespace
