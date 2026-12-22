@@ -418,3 +418,7 @@
 "nakkimuki.suboct",
 "limitteri.clip",
 "limitteri.link",
+"diiassari.harsh",
+"diiassari.harshfreq",
+"diiassari.part",
+"diiassari.lookahead",

@@ -1,5 +1,5 @@
 // v0.8.0: treble and quiet sounds through the saturation stages, Nakkimuki's Sub Note, and Kuri-Kalle's
-// Clip, Stereo Link and loudness figures.
+// Clip, Stereo Link and loudness figures, and Shhh!'s Full Mix, Part, Harsh Mids and Lookahead.
 #include "TestRig.h"
 #include "dsp/DspCore.h"
 #include "effects/MasterMetered.h"
@@ -443,4 +443,167 @@ TEST_CASE ("Kuri-Kalle says what streaming services will do with the song", "[li
     r.run (silence ((int) (2.5 * sr)));
     r.run (sine (sr, 4.0, 997.0, 0.98f));
     CHECK (kalle.codecWarning().isEmpty());
+}
+
+namespace
+{
+    /** Noise between two frequencies, on for `length` seconds from each of `starts`, with soft or hard edges. */
+    juce::AudioBuffer<float> bursts (double sr, double seconds, float lowHz, float highHz, float amp, std::vector<double> starts, double length, double fade, int seed)
+    {
+        auto b = noise (sr, seconds, amp, seed);
+        b.copyFrom (1, 0, b, 0, 0, b.getNumSamples()); // the same on both sides
+        dsp::CutFilter low, high;
+        low.setup (true, sr, lowHz, 8);
+        high.setup (false, sr, highHz, 8);
+        for (int i = 0; i < b.getNumSamples(); ++i)
+        {
+            double on = 0.0;
+            for (double start : starts)
+            {
+                const double t = i / sr - start;
+                on = std::max (on, std::min (1.0, std::min (t, length - t) / fade));
+            }
+            for (int ch = 0; ch < 2; ++ch)
+                b.setSample (ch, i, high.process (low.process (b.getSample (ch, i), ch), ch) * (float) std::max (0.0, on));
+        }
+        return b;
+    }
+
+    void addTo (juce::AudioBuffer<float>& b, const juce::AudioBuffer<float>& more, float left = 1.0f, float right = 1.0f)
+    {
+        b.addFrom (0, 0, more, 0, 0, b.getNumSamples(), left);
+        b.addFrom (1, 0, more, 1, 0, b.getNumSamples(), right);
+    }
+
+    /** What happened between two moments to the sound between two frequencies, in dB. */
+    double changeDb (const juce::AudioBuffer<float>& in, const juce::AudioBuffer<float>& out, double sr, float lowHz, float highHz, double from, double to, int latency = 0)
+    {
+        auto level = [&] (const juce::AudioBuffer<float>& b, int late)
+        {
+            dsp::CutFilter low, high;
+            low.setup (true, sr, lowHz, 4);
+            high.setup (false, sr, highHz, 4);
+            double sum = 0.0;
+            for (int i = 0; i < (int) (to * sr) + late; ++i)
+                for (int ch = 0; ch < 2; ++ch)
+                {
+                    const double x = high.process (low.process (b.getSample (ch, i), ch), ch);
+                    if (i >= (int) (from * sr) + late)
+                        sum += x * x;
+                }
+            return 10.0 * std::log10 (sum + 1.0e-12);
+        };
+        return level (out, latency) - level (in, 0);
+    }
+
+    struct HushRig : Rig
+    {
+        explicit HushRig (std::initializer_list<std::pair<const char*, float>> settings, double rate = 48000.0) : Rig (EffectId::diiassari, rate)
+        {
+            for (auto [k, v] : settings)
+                set (juce::String ("diiassari.") + k, v);
+            run (silence (4 * block));
+        }
+    };
+
+    /** A vowel: a voice's notes on 180 Hz, with an edge around 3.2 kHz as loud as asked. */
+    juce::AudioBuffer<float> vowel (double sr, double seconds, float amp, float edge)
+    {
+        auto b = silence ((int) (sr * seconds));
+        for (int h = 1; h <= 25; ++h)
+        {
+            const double hz = 180.0 * h;
+            const double part = 1.0 / h + edge * std::exp (-std::pow ((hz - 3200.0) / 500.0, 2.0));
+            addTo (b, sine (sr, seconds, hz, amp * (float) part));
+        }
+        return b;
+    }
+}
+
+TEST_CASE ("Full Mix finds a singer's S behind kick and bass, and lets hats pass", "[dsp][diiassari][v080]")
+{
+    constexpr double sr = 48000.0;
+    // A loud bass, a voice in the middle with an S each second, and hats on the right.
+    auto mix = sine (sr, 4.0, 60.0, 0.35f);
+    addTo (mix, vowel (sr, 4.0, 0.05f, 0.0f));
+    addTo (mix, bursts (sr, 4.0, 5000.0f, 9500.0f, 0.4f, { 1.4, 2.4, 3.4 }, 0.14, 0.02, 1));
+    addTo (mix, bursts (sr, 4.0, 7000.0f, 16000.0f, 0.12f, { 1.0, 1.75, 2.0, 2.75, 3.0, 3.75 }, 0.04, 0.001, 2), 0.25f, 1.0f);
+    auto measure = [&] (float detection)
+    {
+        HushRig r ({ { "detection", detection } });
+        const auto out = r.run (mix);
+        return std::pair { changeDb (mix, out, sr, 5500.0f, 9000.0f, 2.42, 2.52), changeDb (mix, out, sr, 8000.0f, 15000.0f, 2.75, 2.79) };
+    };
+    const auto [sBefore, hatBefore] = measure (0.0f);
+    const auto [s, hat] = measure (2.0f);
+    INFO ("Relative: S " << sBefore << " dB, hat " << hatBefore << " dB; Full Mix: S " << s << " dB, hat " << hat << " dB");
+    CHECK (s < -5.0);
+    CHECK (s < sBefore - 3.0); // the bass hides the S from Relative
+    CHECK (hat > -1.0);
+}
+
+TEST_CASE ("Part works on the middle or the sides and leaves the other alone", "[dsp][diiassari][v080]")
+{
+    constexpr double sr = 48000.0;
+    auto in = silence ((int) sr);
+    addTo (in, bursts (sr, 1.0, 5000.0f, 9000.0f, 0.3f, { 0.3 }, 0.5, 0.01, 3));               // in the middle
+    addTo (in, bursts (sr, 1.0, 5000.0f, 9000.0f, 0.3f, { 0.3 }, 0.5, 0.01, 4), 1.0f, -1.0f);  // at the sides
+    for (float part : { 1.0f, 2.0f })
+    {
+        INFO ("Part " << part);
+        HushRig r ({ { "part", part }, { "harsh", 50.0f } });
+        const auto out = r.run (in);
+        double worked = 0.0, workedBefore = 0.0, left = 0.0;
+        for (int i = (int) (0.4 * sr); i < (int) (0.7 * sr); ++i)
+        {
+            const float sign = part < 1.5f ? 1.0f : -1.0f;
+            const double a = in.getSample (0, i) + sign * in.getSample (1, i), b = out.getSample (0, i) + sign * out.getSample (1, i);
+            const double c = in.getSample (0, i) - sign * in.getSample (1, i), d = out.getSample (0, i) - sign * out.getSample (1, i);
+            workedBefore += a * a;
+            worked += b * b;
+            left = std::max (left, std::abs (c - d));
+        }
+        CHECK (10.0 * std::log10 (worked / workedBefore) < -5.0);
+        CHECK (left < 1.0e-6);
+    }
+}
+
+TEST_CASE ("Harsh Mids softens the edge of a hard vowel, not a soft one or an S", "[dsp][diiassari][v080]")
+{
+    constexpr double sr = 48000.0;
+    auto change = [&] (const juce::AudioBuffer<float>& in, float lowHz, float highHz)
+    {
+        HushRig r ({ { "range", 0.0f }, { "harsh", 100.0f } });
+        return changeDb (in, r.run (in), sr, lowHz, highHz, 0.4, 1.0);
+    };
+    const auto hard = vowel (sr, 1.0, 0.1f, 0.7f), soft = vowel (sr, 1.0, 0.1f, 0.0f);
+    CHECK (change (hard, 2600.0f, 3800.0f) < -4.0);
+    CHECK (std::abs (change (hard, 100.0f, 900.0f)) < 0.3);
+    CHECK (change (soft, 2600.0f, 3800.0f) > -0.5);
+    CHECK (change (bursts (sr, 1.0, 5000.0f, 10000.0f, 0.3f, { 0.2 }, 0.8, 0.01, 6), 2600.0f, 10000.0f) > -0.5);
+}
+
+TEST_CASE ("Lookahead catches the start of an S, and its latency is exact", "[dsp][diiassari][v080]")
+{
+    for (double sr : { 44100.0, 96000.0 })
+    {
+        auto in = vowel (sr, 1.0, 0.02f, 0.0f);
+        addTo (in, bursts (sr, 1.0, 5000.0f, 10000.0f, 0.4f, { 0.5 }, 0.2, 0.0005, 7));
+        std::array<double, 2> start {};
+        for (int k = 0; k < 2; ++k)
+        {
+            HushRig r ({ { "lookahead", 2.0f * (float) k } }, sr);
+            CHECK (r.p.getLatencySamples() == juce::roundToInt (0.002 * k * sr));
+            start[(size_t) k] = changeDb (in, r.run (in), sr, 5500.0f, 9000.0f, 0.5, 0.502, r.p.getLatencySamples());
+        }
+        INFO (sr << " Hz: the first 2 ms by " << start[0] << " dB without, " << start[1] << " dB with 2 ms of lookahead");
+        CHECK (start[1] < start[0] - 1.5);
+
+        HushRig still ({ { "lookahead", 5.0f }, { "range", 0.0f } }, sr);
+        const auto out = still.run (in);
+        float difference = 0.0f;
+        for (int i = 0, late = still.p.getLatencySamples(); i + late < in.getNumSamples(); ++i)
+            difference = std::max (difference, std::abs (out.getSample (0, i + late) - in.getSample (0, i)));
+        CHECK (difference < 1.0e-6f);
+    }
 }

@@ -325,10 +325,14 @@ namespace
             { "diiassari.mode", "Split-band turns down only the highs; Wideband turns down the whole voice." },
             { "diiassari.listen", "Hear only what is being removed, to find the right frequency." },
             { "diiassari.tracking", "Follows the S sounds up and down instead of staying at Frequency." },
-            { "diiassari.detection", "Relative works the same on quiet and loud singing; Absolute reacts to level." },
+            { "diiassari.detection", "Relative suits quiet and loud singing; Absolute goes by level; Full Mix finds the singer's S in a finished song, not the hats." },
             { "diiassari.attack", "How quickly it clamps down on an S." },
             { "diiassari.release", "How quickly it lets go after an S." },
             { "diiassari.scsource", "External: S sounds in the sidechain input trigger the reduction." },
+            { "diiassari.harsh", "Softens the hard edge of loud vowels around 3 kHz, only while it stands out." },
+            { "diiassari.harshfreq", "Where that edge is. Lower for a nasal sound, higher for a piercing one." },
+            { "diiassari.part", "Mid works on the middle only, where the singer is, and leaves the sides alone. Side is the other way round." },
+            { "diiassari.lookahead", "Turns down a moment before the S begins, so its first bite is caught too. Adds latency." },
 
             // Monistaja
             { "chorus.rate", "Speed of the movement." },

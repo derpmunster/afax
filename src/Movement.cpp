@@ -66,7 +66,7 @@ namespace
                                                       { "mix", 0.0f, 0.8f, 0.0f, 100.0f, { "beat", choice ({ 1, 2, 3, 4 }) } } }; // a stutter can only be mixed in
             t[(size_t) EffectId::nakkimuki] = R { { "fat", 0.0f }, { "grease", 0.0f }, { "lard", 0.0f }, { "subnote", 0.0f } };
             t[(size_t) EffectId::limitteri] = R { { "gain", 0.0f, 1.0f, 0.6f }, { "clip", 0.0f } };
-            t[(size_t) EffectId::diiassari] = R { { "threshold", 0.0f, 0.6f, 0.4f }, { "range", 0.0f } };
+            t[(size_t) EffectId::diiassari] = R { { "threshold", 0.0f, 0.6f, 0.4f }, { "range", 0.0f }, { "harsh", 0.0f } };
             t[(size_t) EffectId::chorus] = R { { "depth", 0.0f, 0.7f }, { "level", 0.0f, 1.0f, 0.6f, 100.0f, { "killdry", choice ({ 0 }) } }, { "feedback", 0.0f, 1.0f, 1.0f, 70.0f }, { "timing", 0.0f, 0.5f, 0.5f } };
             t[(size_t) EffectId::loyly] = R { { "warmth", 0.0f }, { "worn", 0.0f }, { "grain", 0.0f }, { "wobble", 0.0f }, { "crackle", 0.0f } };
             const AmountRule::When single { "routing", choice ({ 0 }) }, lowPass { "type", choice ({ 0, 1, 4, 5, 6, 8 }) }, highPass { "type", choice ({ 3, 7, 11 }) };
