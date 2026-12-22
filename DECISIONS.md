@@ -173,3 +173,24 @@ Formant and Pitch change how loud a held moment is, by up to 14 dB, so a frozen 
 
 ## D57: Factory presets are checked on real recordings too (2026-12-22)
 Until now every preset was set and checked on generated loops. On real voices, basses, drums, guitars and whole songs, 82 older ones were too loud or too quiet, so they are set again under the same names (Eetu allowed that when he approved the long-run prompt). Projects keep the sound they were saved with, because a preset only acts when it is loaded. The recordings come from free sample libraries and stay out of the repository.
+
+## D58: Kaikuu's resonance is for the ear, the loop gets a plain filter (2026-12-22)
+The resonant filter sat in the loop. To keep it from growing without end it had to be turned down by its own peak, so everything away from the peak died after a few repeats, even at 107 % Feedback. With Low-Pass and High-Pass, a plain filter now goes round the loop and the resonant one only colours what you hear. Band-Pass still rings in the loop, because there the note is the point. Projects and user presets saved before v1.0.0 keep the old sound: a mark in the saved state says which one they were made with. Loading a factory preset brings the new one.
+
+## D59: The dry sound turns with the crossover (2026-12-22)
+MultiKompro and Räyhääjä's Clean Low split the sound, and a split turns its phase. Blended with an untouched copy, parts of it cancelled at half Mix. The copy that Mix blends in now goes through the same turn, and at Mix 0 % or in Bypass it is the untouched sound as before. Old projects keep the old blend, with the mark from D58.
+
+## D60: Output rests in Bypass, in old projects too (2026-12-22)
+Bypass is for comparing with the sound that came in. With Output at -12 dB the comparison was off by 12 dB. This is the one audit fix that changes old projects, and only while Bypass is on.
+
+## D61: Installers put the plugins where everybody's go (2026-12-22)
+On the Mac the old zips said `~/Library`; the installer uses `/Library`, as other makers do, and needs a password. Both at once would show ÄfÄX twice, so old copies in `~/Library` are moved to the Trash after a check of their bundle ID. They are moved, never deleted.
+
+## D62: The Windows installer looks before it touches anything (2026-12-22)
+A plugin that is open in a DAW can't be replaced, and half an update is worse than none. Setup first checks that every file it will replace is free, and stops with nothing changed if one isn't. It finds FL Studio by looking in Program Files and at the folder that FL Studio notes for its user; any other folder can be picked by hand.
+
+## D63: The installer's pictures are the plugin's faceplates (2026-12-22)
+A rack of 17 plates in the colours of the 17 effects, drawn from the palettes in the code by `installer/art/make_art.js`. The icon is an A with two amber dots, so it still reads at 16 pixels.
+
+## D64: The same C++ runtime inside every Windows file (2026-12-22)
+The files needed Microsoft's runtime, which a new PC may not have. It is now part of each of them, and every build checks that none asks for it.

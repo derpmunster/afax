@@ -22,27 +22,36 @@
 
 ### Installation
 
-Download the zip for your system from the Releases page: **AfAX-Windows-x64.zip** or **AfAX-macOS-Universal.zip**. The builds aren't code-signed yet, and each zip has a `README-UNSIGNED.txt` that repeats these steps.
+**Windows:** download [AfAX-Windows-x64-Setup.exe](https://github.com/derpmunster/afax/releases/latest/download/AfAX-Windows-x64-Setup.exe) and run it.
+**Mac (macOS 11 or newer):** download [AfAX-macOS-Universal.pkg](https://github.com/derpmunster/afax/releases/latest/download/AfAX-macOS-Universal.pkg) and open it.
 
-| System | Format | Copy this | To here |
-|---|---|---|---|
-| Windows | VST3 | `AfAX.vst3` | `C:\Program Files\Common Files\VST3` |
-| Windows | CLAP | `AfAX.clap` | `C:\Program Files\Common Files\CLAP` |
-| Windows | FL Studio native | the folder `FL Studio\AfAX` | `C:\Program Files\Image-Line\FL Studio 2026\Plugins\Fruity\Effects` (you end up with `...\Effects\AfAX\AfAX_x64.dll`) |
-| Windows | Standalone | `AfAX.exe` | anywhere; it runs on its own |
-| macOS | VST3 | `AfAX.vst3` | `~/Library/Audio/Plug-Ins/VST3` |
-| macOS | AU | `AfAX.component` | `~/Library/Audio/Plug-Ins/Components` |
-| macOS | CLAP | `AfAX.clap` | `~/Library/Audio/Plug-Ins/CLAP` |
-| macOS | Standalone | `AfAX.app` | Applications; first time, right-click › Open › Open |
+Close your DAW first, click through the pages, and open the DAW again. Everything is ticked from the start; untick what you don't use.
 
-**macOS, unsigned builds:** after copying, run this once in Terminal:
-`xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/VST3/AfAX.vst3 ~/Library/Audio/Plug-Ins/Components/AfAX.component ~/Library/Audio/Plug-Ins/CLAP/AfAX.clap`
+| | Windows | Mac |
+|---|---|---|
+| VST3 | `C:\Program Files\Common Files\VST3` | `/Library/Audio/Plug-Ins/VST3` |
+| CLAP | `C:\Program Files\Common Files\CLAP` | `/Library/Audio/Plug-Ins/CLAP` |
+| AU (Logic, GarageBand) | – | `/Library/Audio/Plug-Ins/Components` |
+| FL Studio's own format | `Plugins\Fruity\Effects\AfAX` in every FL Studio you have | – |
+| App | `C:\Program Files\AfAX`, and the Start menu | `/Applications` |
+| Manual, Quick Start, Preset Reference | `C:\Program Files\AfAX\Manual`, and the Start menu | `/Library/Application Support/AfAX/Manual` |
+
+**If the system warns you:** the installers aren't signed with a paid certificate, so Windows and macOS don't know who made them.
+- **Windows** may say *Windows protected your PC*. Click **More info**, then **Run anyway**.
+- **macOS** says that it can't check the file. Click **Done**, open *System Settings › Privacy & Security*, scroll down to the message about AfAX-macOS-Universal.pkg, click **Open Anyway** and confirm.
+
+**Update:** run the newer installer. It replaces the old version, also one that you copied into place by hand. On a Mac, old copies in your own `~/Library` go to the Trash. Your projects and your own presets (`Documents/AfAX`) stay as they are.
+
+**A new FL Studio:** every yearly version has its own folder, so run the installer again after you install one.
+
+**Remove:** on Windows, open *Settings › Apps › Installed apps*, find ÄfÄX and choose *Uninstall*. On a Mac, double-click `Uninstall AfAX.command` in `/Library/Application Support/AfAX`. Your own presets stay.
+
+**By hand:** the release page also has a zip for each system with the same files. Copy them to the folders in the table.
 
 **Rescan your DAW:**
-- **FL Studio:** *Options › Manage plugins › Find plugins*. The native plugin and the VST3 show up as two separate plugins. A project keeps whichever one it was made with. FL shows the effect names without umlauts (e.g. "Vapattaja").
+- **FL Studio:** *Options › Manage plugins › Find installed plugins*. The native plugin and the VST3 show up as two separate plugins. A project keeps whichever one it was made with. FL shows the effect names without umlauts (e.g. "Vapattaja").
 - **Ableton Live:** *Settings › Plug-Ins*, turn on VST3 (and set the custom folder if you use one), then *Rescan*.
 - **Logic Pro (Mac):** uses the AU. Restart Logic, or open *Plug-in Manager* and *Reset & Rescan Selection*.
-- **Windows warns about an unknown publisher?** That's because the files aren't signed yet. It's expected.
 
 
 
@@ -66,10 +75,10 @@ Input ───┤                                                  ▼
 |---|---|---|
 | 1. Input Gain | Turns the signal up or down *into the effect only*. The dry copy is taken before this, so Mix 0 % is always your untouched input. | `src/PluginProcessor.cpp`, `processChunk()` |
 | 2. Selected effect | The effect from the menu processes the audio. When you switch effects, the old and new run side by side and crossfade over 30 ms, so there's no click. | `src/EffectHost.cpp` (`fadeSeconds = 0.03`), `src/effects/*.h` |
-| 3. Dry alignment | If the effect has latency (lookahead or oversampling), the dry copy is delayed by the same amount, so Mix, Delta and Bypass never comb-filter. | `processChunk()`, `dryDelay` |
+| 3. Dry alignment | If the effect has latency (lookahead or oversampling), the dry copy is delayed by the same amount, so Mix, Delta and Bypass never comb-filter. For MultiKompro and Räyhääjä's Clean Low, the part that Mix blends in also gets the turn that their crossovers give the sound, so a half-way Mix stays as full as either end. | `processChunk()`, `dryDelay` |
 | 4. Level Match | When on, measures the dry and processed loudness over about 1.5 s and evens them out (up to ±24 dB). | `updateLevelMatch()` |
 | 5. Blend | `out = dry + mix × (wet − dry)`. Peikko turns the blend up by what the two lose when they are different notes, so a harmony at 50 % is as loud as either alone. Delta outputs only the difference. Bypass ramps the wet path to zero. | `processChunk()` |
-| 6. Output Gain | Sets the final level of the whole blend. | `processChunk()` |
+| 6. Output Gain | Sets the final level of the whole blend. It rests while Bypass is on, so you hear exactly what came in. | `processChunk()` |
 
 Stereo handling: ÄfÄX runs in mono or stereo (input layout = output layout). Most effects process left and right with linked settings, and many have their own stereo controls (Width, Stereo Phase, Stereo Link, per-band Mid/Side/Left/Right routing). An optional stereo **Sidechain** input feeds PaineKompura, Suodatin, MultiKompro and Shhh!, Iikuu's Make Room, the Duck of Kaikuu and Kaivo, and Motion on every effect. With Sidechain (or Duck Source) set to External and no key routed, those effects don't react at all, so nothing moves by surprise. PaineKompura, MultiKompro and Iikuu also say **No key** in the status line, so you know why.
 
@@ -361,7 +370,7 @@ New in v0.6.0, all off until you use them:
 | Reverse | `diilei.reverse` | Off/On (Off) | Each echo plays backwards. The second repeat of a reversed echo is forwards again |
 | Pattern | `diilei.pattern` | Off / Gallop / Triplets / Dotted Pair / Rising / Bouncing Ball / Scatter (Off) | Extra echoes between the main ones, at the same total loudness |
 | Echo Pitch, Pitch Amount | `diilei.pitch`, `diilei.pitchamt` | Off / Octave Up / Fifth Up / Octave Down (Off), 0–100 % (50) | Each repeat is shifted again, so echoes climb or sink. Low amounts add a halo |
-| Echo Filter, Filter Freq, Resonance | `diilei.filter`, `diilei.filterfreq`, `diilei.filterreso` | Off / Low-Pass / Band-Pass / High-Pass (Off), 80 Hz–12 kHz (1 kHz), 0–100 % (40) | A resonant filter in the loop: each repeat sounds more like the filter's own note |
+| Echo Filter, Filter Freq, Resonance | `diilei.filter`, `diilei.filterfreq`, `diilei.filterreso` | Off / Low-Pass / Band-Pass / High-Pass (Off), 80 Hz–12 kHz (1 kHz), 0–100 % (40) | A resonant filter on the echoes. With Low-Pass and High-Pass, a plain copy of it sits in the loop, so the repeats darken or thin out without dying early. With Band-Pass, each repeat sounds more like the filter's own note |
 
 Nothing in the loop adds gain, so Feedback alone decides how long the echoes live. Above 95 % Feedback, runaway echoes stop at full scale instead of clipping your track. Pattern plays forwards even when Reverse is on.
 **Don't:** leave Kill Dry off on a send. Use the "Send: … Echo Only" preset.
@@ -831,8 +840,8 @@ Amount is away from 100 %, or Motion is on. The mark on the knob shows the value
 | **GUI** | 900×600 base, resizable 75–200 % |
 | **State** | Parameters, Simple/Advanced view, preset name and versions 1–4 are saved with your project |
 | **Built with** | JUCE 8 (C++20); CLAP via clap-juce-extensions |
-| **Licence** | Freeware: free for personal and commercial use. You may share the unmodified official zips. No selling, repackaging or rebranding. Source published for reference, not open source. See LICENSE.txt |
-| **Code signing** | Not signed yet (see Installation) |
+| **Licence** | Freeware: free for personal and commercial use. You may share the unmodified official downloads. No selling, repackaging or rebranding. Source published for reference, not open source. See LICENSE.txt |
+| **Code signing** | The installers are not signed with a paid certificate (see Installation) |
 | **Credits** | Made by derpmunster |
 | **Website** | [eetusalin.fi/projects/afax](https://eetusalin.fi/projects/afax/) · Downloads: [github.com/derpmunster/afax/releases](https://github.com/derpmunster/afax/releases) |
 

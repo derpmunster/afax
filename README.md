@@ -34,7 +34,14 @@ Screenshots of every effect are in [docs/gallery](docs/gallery). The demo reel (
 
 ## Downloads
 
-Ready-made builds are on the [Releases page](https://github.com/derpmunster/afax/releases): numbered releases (the newest is marked Latest) and a "dev" pre-release that follows main. Each has one zip for Windows (VST3, CLAP, Standalone and the native FL Studio plugin) and one for macOS (VST3, AU, CLAP and Standalone, Universal). They are not code-signed yet; the README-UNSIGNED.txt inside each zip says how to install.
+Ready-made builds are on the [Releases page](https://github.com/derpmunster/afax/releases): numbered releases (the newest is marked Latest) and a "dev" pre-release that follows main. Each has an installer for either system:
+
+- **Windows:** [AfAX-Windows-x64-Setup.exe](https://github.com/derpmunster/afax/releases/latest/download/AfAX-Windows-x64-Setup.exe) puts in the VST3, the CLAP, the app and the native plugin for every FL Studio it finds.
+- **Mac:** [AfAX-macOS-Universal.pkg](https://github.com/derpmunster/afax/releases/latest/download/AfAX-macOS-Universal.pkg) puts in the VST3, the AU, the CLAP and the app, for Apple and Intel processors.
+
+Run a newer installer to update. A new yearly FL Studio gets a folder of its own, so run the installer again after you install one. Your own presets, in `Documents/AfAX`, are never touched. What to do when Windows or macOS warns about the file, and how to remove ÄfÄX, is in the [manual](docs/manual/AFAX_Manual.md#installation).
+
+There is also a zip for each system for copying the files into place by hand, and `SHA256SUMS.txt` to check a download. How releases are made: [docs/RELEASING.md](docs/RELEASING.md).
 
 ## Building
 
@@ -58,10 +65,10 @@ Copy the folder `build/AFAX_artefacts/Release/FL/AfAX` to `C:\Program Files\Imag
 
 The FL SDK headers belong to Image-Line and are downloaded at configure time, not stored here.
 
-### Installing the VST3 for FL Studio (dev builds)
+### Trying out the VST3 you built
 
-- **Windows:** copy `AfAX.vst3` to `C:\Program Files\Common Files\VST3\`, then in FL Studio open *Options → Manage plugins → Find plugins*.
-- **macOS:** copy `AfAX.vst3` to `~/Library/Audio/Plug-Ins/VST3/`, then rescan in FL Studio's plugin manager. Unsigned builds may need `xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/VST3/AfAX.vst3`.
+- **Windows:** copy `AfAX.vst3` to `C:\Program Files\Common Files\VST3\`, then in FL Studio open *Options → Manage plugins → Find installed plugins*.
+- **macOS:** copy `AfAX.vst3` to `/Library/Audio/Plug-Ins/VST3/`, where the installer puts it too, then rescan in FL Studio's plugin manager.
 
 ## Long-running build prompt
 
@@ -69,6 +76,6 @@ The FL SDK headers belong to Image-Line and are downloaded at configure time, no
 
 ## Licence
 
-ÄfÄX is **freeware**: free to download and use for personal and commercial work, with no royalties. You may share the unmodified release zips. Selling it, or changing and redistributing it, needs written permission. The source is published so you can see how it works and build it yourself, but it is not open source. Full terms are in [LICENSE.txt](LICENSE.txt).
+ÄfÄX is **freeware**: free to download and use for personal and commercial work, with no royalties. You may share the unmodified installers and zips. Selling it, or changing and redistributing it, needs written permission. The source is published so you can see how it works and build it yourself, but it is not open source. Full terms are in [LICENSE.txt](LICENSE.txt).
 
 ÄfÄX is built with JUCE under the JUCE 8 Starter licence. Other third-party components and their licences are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

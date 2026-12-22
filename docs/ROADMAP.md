@@ -201,12 +201,31 @@ The [report](https://claude.ai/artifact/K37fh8EUX3Gmx75u6Q6dgR) uses the same to
 | Manual, Preset Reference, Quick Start, release notes, version 0.8.0 | done |
 | Demo reel with Peikko and 17 signs (Eetu, 2026-12-22: "reel approved", no separate round) | done: reel v9, 4:08 (brief in `docs/prompts/DEMO_REEL.md`) |
 
+## v1.0.0: installers
+
+Brief: `docs/prompts/INSTALLER_1_0.md` (approved by Eetu, 2026-12-22). From here on, every release has an installer for Windows and one for Mac.
+
+### 1. Findings of the v0.8.0 audit
+
+| Finding | Status | Old projects |
+| --- | --- | --- |
+| Kaikuu: Resonance turned the echoes down with an Echo Filter on | done (D58) | keep the old sound |
+| MultiKompro and Räyhääjä with Clean Low: Mix below 100 % thinned the sound | done (D59) | keep the old sound |
+| Output worked after Bypass | done (D60) | change here too |
+| Amount above 100 % has nothing left to turn up in some presets | the tooltip says so | no change |
+| Kaivo: the tail drops where Bloom ends | no fault: the demo reel's level matching caused it | no change |
+
+### 2. Installers
+
+| Item | Status |
+| --- | --- |
+| Windows installer with its tests | in progress |
+| Mac installer with its tests | in progress |
+| Manual first, signing when the secrets exist, all files on every release | in progress |
+| Icon, pictures, manual, release notes, `docs/RELEASING.md` | in progress |
+| Tried by hand by Eetu on Windows | waiting for the test version |
+| Tried by hand on a Mac | nobody yet |
+
 ## Later
 
-From the v0.8.0 audit. The first five would change how old projects sound, so they wait for Eetu.
-
-- Kaikuu: with an Echo Filter on, Resonance turns the rest of the echo down, so even 107 % Feedback dies away.
-- Kaivo: the tail drops several dB at once where Bloom ends.
-- Amount above 100 % has nothing left to turn up in MultiKompro presets that are already at their maximum.
-- Output works after Bypass, so with a large Output the untouched sound jumps for a moment when Bypass is pressed.
-- MultiKompro and Räyhääjä with Clean Low: with Mix below 100 % the crossover's phase thins the sound.
+- Signed installers: the pipeline signs by itself once the secrets are there (`docs/RELEASING.md`).

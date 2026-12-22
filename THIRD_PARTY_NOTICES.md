@@ -24,6 +24,12 @@ The full licence texts for the components bundled with JUCE are listed in
 JUCE's [LICENSE.md](https://github.com/juce-framework/JUCE/blob/master/LICENSE.md)
 and sit next to each component in the JUCE source.
 
+## Shipped inside the Windows installer
+
+| Component | Used for | Licence |
+|---|---|---|
+| [Inno Setup](https://jrsoftware.org/isinfo.php) 6 | The installer and uninstaller themselves | Inno Setup License, © 1997-2026 Jordan Russell, portions © 2000-2026 Martijn Laan |
+
 ## Used only to build and test, not shipped
 
 | Component | Used for | Licence |
