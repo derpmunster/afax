@@ -97,6 +97,13 @@ Source: "{#Manual}\*.pdf"; DestDir: "{app}\Manual"; Flags: ignoreversion
 Source: "..\..\LICENSE.txt"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\..\THIRD_PARTY_NOTICES.md"; DestDir: "{app}"; DestName: "THIRD_PARTY_NOTICES.txt"; Flags: ignoreversion
 
+[UninstallDelete]
+; Setup leaves a folder that was there before it, so one made by hand would stay behind empty.
+#sub FlFolder
+Type: dirifempty; Name: "{code:FlTarget|{#Slot}}"; Components: fl; Check: UseFl({#Slot})
+#endsub
+#for {Slot = 0; Slot < FlSlots; Slot++} FlFolder
+
 [Icons]
 Name: "{group}\ÄfÄX"; Filename: "{app}\AfAX.exe"; Components: app
 Name: "{group}\Quick Start"; Filename: "{app}\Manual\AFAX_QuickStart.pdf"
@@ -280,5 +287,5 @@ begin
   while AnythingInUse do
     if SuppressibleMsgBox('ÄfÄX is open in a music program. Save your project, close the program, and choose Retry.',
                           mbError, MB_RETRYCANCEL, IDCANCEL) <> IDRETRY then
-      RaiseException('ÄfÄX is in use. Nothing was changed.');
+      Abort;
 end;
