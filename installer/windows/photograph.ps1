@@ -7,19 +7,19 @@ foreach ($year in 2025, 2026) { New-Item -ItemType Directory -Force "$env:Progra
 
 $setupProcess = Start-Process $Setup -PassThru
 $shell = New-Object -ComObject WScript.Shell
-function Page([string] $name, [string] $keys, [int] $seconds = 2) {
+function Page([string] $name, [string[]] $keys, [int] $seconds = 2) {
     Start-Sleep $seconds
     [void] $shell.AppActivate('ÄfÄX')
     $area = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
     $picture = New-Object System.Drawing.Bitmap $area.Width, $area.Height
     [System.Drawing.Graphics]::FromImage($picture).CopyFromScreen($area.Location, [System.Drawing.Point]::Empty, $area.Size)
     $picture.Save("$Out\$name.png")
-    [System.Windows.Forms.SendKeys]::SendWait($keys)
+    foreach ($k in $keys) { [System.Windows.Forms.SendKeys]::SendWait($k); Start-Sleep -Milliseconds 300 }
 }
 Page '1-welcome' '%n' 5
-Page '2-licence' '%a%n'
+Page '2-licence' '%a', '%n'
 Page '3-what' '%n'
 Page '4-fl-studio' '%n'
 Page '5-ready' '%i'
-Page '6-done' ' %f' 15 # the space unticks the Quick Start
-if (-not $setupProcess.WaitForExit(20000)) { Page '7-stuck' ''; $setupProcess.Kill(); throw 'The installer did not finish.' }
+Page '6-done' ' ', '%f' 15 # the space unticks the Quick Start
+if (-not $setupProcess.WaitForExit(20000)) { Page '7-stuck' @(); $setupProcess.Kill(); throw 'The installer did not finish.' }
