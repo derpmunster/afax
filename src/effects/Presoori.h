@@ -69,9 +69,14 @@ public:
         s.character = static_cast<dsp::Compressor::Character> (pi (character));
         comp.setSettings (s);
 
-        const float makeupDb = p (makeup) + (pb (autoMakeup) ? dsp::Compressor::autoMakeupDb (s) : 0.0f);
+        // External listens only to the key: with no key input, nothing is compressed (and
+        // there is nothing for Auto Gain to make up for).
+        const bool external = pi (scSource) == 1;
+        const int keyCh = external && c.sidechain != nullptr ? c.sidechain->getNumChannels() : 0;
+        const bool noInput = external && keyCh == 0;
+        keyWatch.update (external, c.sidechain, n, sr);
+        const float makeupDb = p (makeup) + (pb (autoMakeup) && ! noInput ? dsp::Compressor::autoMakeupDb (s) : 0.0f);
         const float makeupGain = dsp::dbToGain (makeupDb);
-        const bool external = pi (scSource) == 1 && c.sidechain != nullptr && c.sidechain->getNumChannels() > 0;
         const float hp = p (scHighPass);
         const bool useHp = hp > 21.0f;
         if (useHp)
@@ -87,8 +92,9 @@ public:
             float det[2] {};
             for (int ch = 0; ch < nch; ++ch)
             {
-                float d = external ? c.sidechain->getReadPointer (std::min (ch, c.sidechain->getNumChannels() - 1))[i]
-                                   : b.getReadPointer (ch)[i];
+                float d = noInput ? 0.0f
+                                  : external ? c.sidechain->getReadPointer (std::min (ch, keyCh - 1))[i]
+                                             : b.getReadPointer (ch)[i];
                 if (useHp)
                     d = scFilter.process (d, ch);
                 det[ch] = d;
@@ -123,7 +129,11 @@ public:
     bool usesSidechain() const override { return true; }
     bool hasGainReductionMeter() const override { return true; }
     float getGainReductionDb() const override { return grNow.load(); }
-    juce::String getStatusText() const override { return "GR -" + juce::String (grNow.load(), 1) + " dB"; }
+    juce::String getStatusText() const override
+    {
+        return keyWatch.isMissing() ? juce::String ("NO KEY: ROUTE A SIDECHAIN IN") : "GR -" + juce::String (grNow.load(), 1) + " dB";
+    }
+    bool isWarning() const override { return keyWatch.isMissing(); }
 
 private:
     double sr = 44100.0;
@@ -131,6 +141,7 @@ private:
     dsp::CutFilter scFilter;
     dsp::Adaa<dsp::shapers::Tanh> sat;
     dsp::DelayLine lookaheadLine;
+    dsp::KeyWatch keyWatch;
     std::atomic<int> latency { 0 };
     std::atomic<float> grNow { 0.0f };
 };

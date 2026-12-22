@@ -1,6 +1,7 @@
 #pragma once
 
 #include "PluginProcessor.h"
+#include "ui/KnobSlider.h"
 #include "ui/ParamPanel.h"
 #include "ui/ResponseCurve.h"
 #include "ui/MaisteriStrip.h"
@@ -58,11 +59,11 @@ private:
 
     struct Knob
     {
-        juce::Slider slider { juce::Slider::RotaryHorizontalVerticalDrag, juce::Slider::TextBoxBelow };
+        KnobSlider slider;
         Nameplate label;
         std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> attachment;
     };
-    void setupKnob (Knob&, const juce::String& paramId, const juce::String& text, const juce::String& tip);
+    void setupKnob (Knob&, const juce::String& paramId, const juce::String& text);
 
     AfaxProcessor& processor;
     Theme& theme;
@@ -105,6 +106,7 @@ private:
 
     float inLevelDb[2] { -100.0f, -100.0f }, outLevelDb[2] { -100.0f, -100.0f };
     float grShownDb = 0.0f;
+    std::vector<float> bandGrShownDb; // one bar per band, for effects that work in bands
     bool showGr = false;
 
     juce::Rectangle<int> headerArea, titleArea, bodyArea, iceArea, footerArea;

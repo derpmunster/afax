@@ -164,7 +164,9 @@ public:
         loaderPool = std::make_unique<juce::ThreadPool> (juce::ThreadPoolOptions{}.withNumberOfThreads (1).withThreadName ("Maisteri reference"));
 
         kernelSignature.clear();
-        if (pi (eqMode) == 1)
+        wasLinear = pi (eqMode) == 1;
+        sinceKernelCheck = 0;
+        if (wasLinear)
             designKernelNow (true);
         reset();
     }
@@ -203,6 +205,7 @@ public:
         lraHist.fill (0);
         lraCount = 0;
         tpMax.store (-100.0f);
+        lastLoudness = -1.0f;
         compareGainDb = 0.0f;
         monitorSource = 0;
         ditherErr = {};
@@ -250,7 +253,11 @@ public:
         const float I = p (intensity) / 100.0f * 1.25f; // v0.1 macro curve, kept so old sessions sound the same
 
         cleanUp (b, n, nch);
-        if (pi (eqMode) == 1)
+        const bool linear = pi (eqMode) == 1;
+        if (c.nonRealtime && linear)
+            offlineKernel (n);
+        wasLinear = linear;
+        if (linear)
             linearEq (b, n, nch, I);
         else
             naturalEq (b, n, nch, I);
@@ -507,6 +514,20 @@ private:
         }
     }
 
+    /** Offline render: no timer is guaranteed to run and nothing has to be on time, so build
+        the kernel right here when Linear is switched on, and follow later EQ changes. */
+    void offlineKernel (int n)
+    {
+        sinceKernelCheck += n;
+        if (! wasLinear)
+            designKernelNow (true);
+        else if (sinceKernelCheck >= (int) (sr * 0.05))
+            designKernelNow (false);
+        else
+            return;
+        sinceKernelCheck = 0;
+    }
+
     void linearEq (juce::AudioBuffer<float>& b, int n, int nch, float I) noexcept
     {
         if (convolution == nullptr)
@@ -755,7 +776,9 @@ private:
 
     void maximizer (juce::AudioBuffer<float>& b, int n) noexcept
     {
-        b.applyGain (0, n, dsp::dbToGain (p (loudness)));
+        const float g = dsp::dbToGain (p (loudness));
+        b.applyGainRamp (0, n, lastLoudness < 0.0f ? g : lastLoudness, g); // ramped, so automation has no steps
+        lastLoudness = g;
         const int st = pi (limStyle);
         float rel = p (releaseMs), ceil = p (ceiling), la = p (lookahead);
         if (st == 1) { rel *= 0.6f; la = std::max (la, 1.0f); }
@@ -832,17 +855,18 @@ private:
 
     void updateLra() noexcept
     {
+        const auto& power = dsp::LoudnessMeter::binPowers();
         double sum = 0.0;
         long count = 0;
         for (int i = 0; i < 800; ++i)
             if (lraHist[(size_t) i] > 0)
             {
-                sum += lraHist[(size_t) i] * std::pow (10.0, ((i + 0.5) / 10.0 - 70.0) / 10.0);
+                sum += lraHist[(size_t) i] * power[(size_t) i];
                 count += lraHist[(size_t) i];
             }
         if (count < 10)
             return;
-        const double gate = 10.0 * std::log10 (sum / count) - 20.0;
+        const double gate = -0.691 + 10.0 * std::log10 (sum / count) - 20.0;
         const int start = juce::jlimit (0, 799, (int) ((gate + 70.0) * 10.0));
         long gated = 0;
         for (int i = start; i < 800; ++i)
@@ -968,10 +992,11 @@ private:
     }
 
     //==========================================================================
-    // Linear-phase kernel (message thread).
+    // Linear-phase kernel (message thread, or the render thread when rendering offline).
 
     void designKernelNow (bool force)
     {
+        const std::lock_guard<std::mutex> lock (kernelMutex); // never taken by a realtime audio thread
         if (! force && (convolution == nullptr || pi (eqMode) != 1))
             return;
         // Rebuild only when something that shapes the EQ changed.
@@ -1478,7 +1503,10 @@ private:
     juce::AudioBuffer<float> msBuffer;
     std::unique_ptr<juce::dsp::Convolution> convolution;
     int linTaps = 2047;
+    std::mutex kernelMutex;
     std::vector<float> kernelSignature;
+    bool wasLinear = false;
+    int sinceKernelCheck = 0;
     std::array<DynBand, 2> dyn;
 
     dsp::Compressor glueComp;
@@ -1497,6 +1525,7 @@ private:
     dsp::Svf sideLo, sideHi;
 
     dsp::Limiter limiter;
+    float lastLoudness = -1.0f; // below 0 after a reset
     dsp::Noise noise;
     std::array<float, 2> ditherErr {};
 

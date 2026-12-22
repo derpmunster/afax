@@ -7,7 +7,7 @@ read from the real processor). Writes to <out dir>:
   AFAX_Manual.md / .html, AFAX_Preset_Reference.md / .html, AFAX_QuickStart.html
 Render the .html files to PDF with pdf.js. Needs the "markdown" package.
 """
-import json, os, sys
+import json, os, re, sys
 import markdown
 
 KEYS = ['iikuu', 'moltibandi', 'masteri', 'presoori', 'diilei', 'riiverbi', 'flainsari', 'feisseri', 'dissari',
@@ -21,7 +21,33 @@ fxnames = P['effect']['choices'].split('|')
 short = [n.split(' (')[0] for n in fxnames]
 counts = [sum(1 for x in d['presets'] if x['fx'] == k) for k in KEYS]
 
+# "Every control in one sentence": the tooltips, straight from the plugin. Numbered bands that
+# read the same are listed once.
+def controls():
+    out = ["## 9. Every Control in One Sentence", "",
+           "The same words you see when you hold the pointer over a control. **S** marks the ones in the Simple view.", ""]
+    for i, k in enumerate(KEYS):
+        out += [f"### {fxnames[i]}", "", "| Control | | What it does |", "|---|---|---|"]
+        seen = set()
+        for u in d['ui']:
+            if not u['id'].startswith(k + '.'):
+                continue
+            label = u['label']
+            if k in ('iikuu', 'masteri') and re.match(r'%s\.b\d' % k, u['id']):
+                name = re.sub(r'^b\d', '', u['id'].split('.')[1])
+                if name in seen:
+                    continue
+                seen.add(name)
+                label = 'Each band: ' + {'on': 'On', 'type': 'Type', 'freq': 'Freq', 'gain': 'Gain', 'q': 'Q', 'slope': 'Slope', 'route': 'Stereo',
+                                         'dynthr': 'Dyn Thresh', 'dynrange': 'Dyn Range', 'ms': 'Channels'}[name]
+            elif u['group'] and k in ('masteri', 'suodatin') and u['group'] != 'Main':
+                label = f"{u['group']}: {label}"
+            out.append(f"| {label} | {'S' if u['simple'] and not label.startswith('Each band') else ''} | {u['help']} |")
+        out.append("")
+    return "\n".join(out)
+
 values = {
+    'CONTROLS': controls(),
     'VERSION': version,
     'PRESETS': str(len(d['presets'])),
     'PARAMS': str(len(d['params'])),

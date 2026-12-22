@@ -55,3 +55,15 @@ Eetu asked for a numbered release once Suodatin was in main. 0.3.0 is the 16-eff
 
 ## D18: Effects keep the pitch unless bending it is the point (Eetu, 2026-12-21)
 Eetu heard pitch changes from Kaikuu and some other effects. A steady 440 Hz tone through every effect, at defaults and with every factory preset, at 44.1, 48 and 96 kHz, showed two causes. Kaikuu slid its read position whenever the time changed (knob, automation, tempo sync), which bends the echo like a tape machine, and its Tape mode wobbled at the default Modulation of 15%. Kaivo's tail wobbled audibly in a few presets. Fixes: Kaikuu now crossfades to the new time over 50 ms, so echoes keep their pitch; a new Repitch switch (appended as `diilei.repitch`, off by default) brings back the tape-style glide; Modulation defaults to 0 and its wow and flutter are half as deep; three mainstream presets lost their modulation (lo-fi, shoegaze and dub presets keep it on purpose). Kaivo's tail modulation is half as deep and half as fast. Chorus, flanger, phaser, Suodatin's LFO and sequencer, and the Wobble controls of Löyly and Murskaaja still move the pitch, because that is what they are for. A [pitch] test checks that every other effect keeps a tone within 1.5 cents at defaults, and that Kaikuu's crossfade and Repitch behave as described.
+
+## D19: The long-run improvement prompt sets v0.6.0 to v0.8.0 (Eetu, 2026-12-22)
+Eetu approved `docs/prompts/LONG_RUN.md` as written: three releases, existing factory presets may be re-tuned under the same names, and a 17th effect (pitch and formant) comes last. Progress, measurements and smaller decisions are in `docs/ROADMAP.md`.
+
+## D20: External sidechain with no key means no reaction, in PaineKompura too (2026-12-22)
+The other sidechain effects already worked this way (v0.5.0). PaineKompura fell back to its own input, which squashed the track by 15 to 25 dB with the ducking presets. It now leaves the sound alone and shows NO KEY. This changes old projects only where External was chosen and nothing was routed, which is the case the audit (A6) reported as broken.
+
+## D21: Kaivo crossfades between sizes instead of sliding (2026-12-22)
+Sliding the delay lengths would bend the pitch of the whole tail (against D18), so a new Size fades in over 80 ms, like Kaikuu's time changes.
+
+## D22: Tooltips have one source (2026-12-22)
+`src/effects/ControlHelp.cpp` holds one sentence per parameter ID. The editor shows it and the manual prints it. A test fails when a control has none, so new controls can't ship unexplained.

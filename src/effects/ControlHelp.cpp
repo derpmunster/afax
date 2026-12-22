@@ -1,0 +1,347 @@
+#include "ControlHelp.h"
+#include <string_view>
+#include <unordered_map>
+
+namespace afax
+{
+
+namespace
+{
+    using Table = std::unordered_map<std::string_view, const char*>;
+
+    // Repeated band controls, by the name after "b1", "b2" and so on.
+    const Table& iikuuBand()
+    {
+        static const Table t {
+            { "on", "Turns this band on or off." },
+            { "type", "What this band does: boost or cut around a point, tilt one end, or filter everything past it." },
+            { "freq", "Where in the spectrum this band works." },
+            { "gain", "How much this band boosts or cuts." },
+            { "q", "How narrow the band is: low is broad and gentle, high is surgical." },
+            { "slope", "How steeply Low Cut and High Cut remove sound past their frequency." },
+            { "route", "Which part of the stereo picture this band changes: both sides, the middle, the sides, left or right." },
+            { "dynthr", "Level in this band where Dyn Range starts to act." },
+            { "dynrange", "Extra boost or cut that comes in only when this band gets loud. 0 dB is off." },
+        };
+        return t;
+    }
+
+    const Table& masteriBand()
+    {
+        static const Table t {
+            { "freq", "Where in the spectrum this band works." },
+            { "gain", "How much this band boosts or cuts. For mastering, 1 or 2 dB is usually plenty." },
+            { "q", "How narrow the band is. Low values sound more natural on a whole mix." },
+            { "ms", "Which part of the mix this band changes: everything, only the middle, or only the sides." },
+        };
+        return t;
+    }
+
+    const Table& table()
+    {
+        static const Table t {
+            // Shared controls
+            { "effect", "Pick the effect for this instance. Only the selected effect uses CPU and memory." },
+            { "in_gain", "Level into the effect (the dry signal is not affected)." },
+            { "out_gain", "Final level after the mix." },
+            { "mix", "Blend between the dry and processed signal." },
+            { "bypass", "Bypass: sends the effect to the penalty box." },
+            { "delta", "Delta: hear only what the effect adds or removes." },
+            { "gain_match", "Level Match: keeps the effect as loud as the input, so you compare the sound, not the volume." },
+
+            // MultiKompro
+            { "moltibandi.lowamount", "How hard the low band is compressed." },
+            { "moltibandi.midamount", "How hard the mid band is compressed." },
+            { "moltibandi.highamount", "How hard the high band is compressed." },
+            { "moltibandi.speed", "How fast all bands react: low is smooth, high is tight and pumping." },
+            { "moltibandi.upward", "Also lifts quiet detail up towards the threshold, for a dense, in-your-face sound." },
+            { "moltibandi.lowx", "Where the low band ends and the mid band begins." },
+            { "moltibandi.highx", "Where the mid band ends and the high band begins." },
+            { "moltibandi.lowthr", "Level above which the low band is turned down." },
+            { "moltibandi.lowgain", "Volume of the low band after compression." },
+            { "moltibandi.midthr", "Level above which the mid band is turned down." },
+            { "moltibandi.midgain", "Volume of the mid band after compression." },
+            { "moltibandi.highthr", "Level above which the high band is turned down." },
+            { "moltibandi.highgain", "Volume of the high band after compression." },
+            { "moltibandi.autogain", "Keeps the output as loud as the input, so you judge the compression and not the volume." },
+            { "moltibandi.scsource", "External: each band reacts to the same band of the sidechain input instead of this track." },
+            { "moltibandi.lowsolo", "Hear only the low band." },
+            { "moltibandi.midsolo", "Hear only the mid band." },
+            { "moltibandi.highsolo", "Hear only the high band." },
+            { "moltibandi.lowbypass", "Passes the low band through untouched." },
+            { "moltibandi.midbypass", "Passes the mid band through untouched." },
+            { "moltibandi.highbypass", "Passes the high band through untouched." },
+
+            // Maisteri
+            { "masteri.loudness", "Pushes the mix into the limiter. More is louder and flatter." },
+            { "masteri.intensity", "How strongly Tone, Glue, Warmth and Width act together." },
+            { "masteri.tone", "Tilts the whole mix: left is warmer, right is brighter." },
+            { "masteri.glue", "Gentle bus compression that makes the mix move as one." },
+            { "masteri.width", "Stereo width of the whole mix. 100 % leaves it as it is." },
+            { "masteri.target", "Where the song will be played. The Assistant aims for this loudness." },
+            { "masteri.assistant", "Turn on and play the loudest part: it listens, then suggests settings with reasons." },
+            { "masteri.bass", "Broad boost or cut of the low end." },
+            { "masteri.air", "Broad boost or cut of the top end." },
+            { "masteri.warmth", "Adds soft harmonics for a fuller, more analog tone." },
+            { "masteri.monobass", "Everything below this frequency becomes mono, for solid lows on every system. Fully left is off." },
+            { "masteri.ceiling", "The highest peak the master may reach. -1 dB is safe for streaming." },
+            { "masteri.release", "How quickly the limiter lets go after a peak. Short is louder, long is cleaner." },
+            { "masteri.compare", "Hear the unmastered mix at the same loudness as the master." },
+            { "masteri.genre", "Sets the tonal balance target drawn behind the curve." },
+            { "masteri.reference", "Hear your reference track at the master's loudness. Load one below first." },
+            { "masteri.subfilter", "Removes rumble below this frequency to free up headroom." },
+            { "masteri.eqmode", "Natural has no delay. Linear keeps the timing of all frequencies intact, with about 21 ms latency." },
+            { "masteri.d1on", "Turns on the first dynamic band: it cuts only when its range jumps out." },
+            { "masteri.d1freq", "Centre of the range the first dynamic band controls." },
+            { "masteri.d1thresh", "How far the range must jump above its own average before the first band cuts." },
+            { "masteri.d1range", "The most the first dynamic band may cut." },
+            { "masteri.d2on", "Turns on the second dynamic band: it cuts only when its range jumps out." },
+            { "masteri.d2freq", "Centre of the range the second dynamic band controls." },
+            { "masteri.d2thresh", "How far the range must jump above its own average before the second band cuts." },
+            { "masteri.d2range", "The most the second dynamic band may cut." },
+            { "masteri.dlisten", "Hear only what a dynamic band is reacting to, to find the right frequency." },
+            { "masteri.glueratio", "How firmly Glue holds peaks back. Auto follows the Glue knob." },
+            { "masteri.glueattack", "How long peaks pass before Glue reacts. Longer keeps more punch." },
+            { "masteri.gluerelease", "How quickly Glue lets go. Match it to the song's groove." },
+            { "masteri.glueauto", "Lets the music set the release time: quick after peaks, slow on sustained parts." },
+            { "masteri.gluehp", "Keeps lows below this frequency from triggering Glue, so the kick doesn't pump the mix." },
+            { "masteri.gluemix", "Blends the glued mix with the unglued one (parallel compression)." },
+            { "masteri.gluemulti", "Splits Glue into three bands so the lows can't duck the highs." },
+            { "masteri.xlow", "Split point between the low and mid Glue bands." },
+            { "masteri.xhigh", "Split point between the mid and high Glue bands." },
+            { "masteri.warmband", "Which part of the mix gets the warmth." },
+            { "masteri.quality", "High runs Warmth at twice the rate for cleaner highs, and uses a little more CPU." },
+            { "masteri.widthlow", "Stereo width below about 250 Hz." },
+            { "masteri.widthmid", "Stereo width between about 250 Hz and 4 kHz." },
+            { "masteri.widthhigh", "Stereo width above about 4 kHz." },
+            { "masteri.limstyle", "The limiter's character: clean, punchy, as loud as possible, or extra safe." },
+            { "masteri.lookahead", "How early the limiter sees peaks coming. Longer is cleaner and adds latency." },
+            { "masteri.dither", "Turn on only for the final export, set to the file's bit depth." },
+            { "masteri.dithershape", "Shaped moves the dither noise to where the ear hears it least." },
+
+            // PaineKompura
+            { "presoori.threshold", "Level above which the sound is turned down." },
+            { "presoori.ratio", "How firmly it is turned down. 2:1 is gentle, 10:1 and up is limiting." },
+            { "presoori.attack", "How long a hit passes before the compressor reacts. Longer keeps more punch." },
+            { "presoori.release", "How quickly it lets go. Short pumps, long is smooth." },
+            { "presoori.makeup", "Volume after compression." },
+            { "presoori.character", "The type of compressor: clean, or modelled on opto, FET, VCA and tube units." },
+            { "presoori.knee", "How gradually compression sets in around the threshold." },
+            { "presoori.automakeup", "Brings the level back up by about as much as compression takes away." },
+            { "presoori.autorelease", "Lets the sound set the release time: quick after peaks, slow on sustained parts." },
+            { "presoori.rms", "What it reacts to: single peaks (left) or average loudness (right)." },
+            { "presoori.link", "How much left and right are turned down together. 100 % keeps the stereo image steady." },
+            { "presoori.lookahead", "Lets it react before a peak arrives. Adds the same amount of latency." },
+            { "presoori.scsource", "External: the sidechain input does the triggering, for ducking under a kick or a vocal." },
+            { "presoori.schp", "Keeps lows below this frequency from triggering the compressor." },
+            { "presoori.saturation", "Adds harmonics after compression for more bite." },
+
+            // Kaikuu
+            { "diilei.sync", "Locks the echo time to the song's tempo." },
+            { "diilei.note", "Echo time as a note length, when Sync is on." },
+            { "diilei.feedback", "How many times the echo repeats. Above 100 % it builds up on its own." },
+            { "diilei.level", "Volume of the echoes. The dry sound stays as it is." },
+            { "diilei.tone", "Darkens the echoes. Each repeat gets darker still." },
+            { "diilei.duck", "Turns the echoes down while you play, and lets them bloom in the gaps." },
+            { "diilei.mode", "Character of the repeats: clean, tape or dark analog chip (BBD)." },
+            { "diilei.time", "Echo time when Sync is off." },
+            { "diilei.pingpong", "Bounces the echoes between left and right." },
+            { "diilei.lowcut", "Removes lows from the echoes so they don't cloud the mix." },
+            { "diilei.mod", "Makes the repeats drift gently in pitch, like a worn tape." },
+            { "diilei.drive", "Saturates the repeats: warmer first, then dirty." },
+            { "diilei.spread", "Makes the left and right echo times differ, for a wider sound." },
+            { "diilei.width", "Stereo width of the echoes." },
+            { "diilei.freeze", "Holds what is in the delay and repeats it for as long as this is on." },
+            { "diilei.killdry", "Outputs only the echoes. Use it on a send track." },
+            { "diilei.repitch", "Time changes glide in pitch, like moving the head of a tape echo." },
+            { "diilei.scsource", "What Duck listens to: this track, or the sidechain input." },
+
+            // Kaivo
+            { "riiverbi.mode", "The kind of space, from a small room to an empty arena." },
+            { "riiverbi.size", "How big the space is." },
+            { "riiverbi.decay", "How long the tail takes to die away." },
+            { "riiverbi.predelay", "Gap before the reverb starts. Longer keeps the source up front." },
+            { "riiverbi.damping", "How bright the tail is. Lower dies away darker, like a room with curtains." },
+            { "riiverbi.level", "Volume of the reverb. The dry sound stays as it is." },
+            { "riiverbi.lowcut", "Removes lows from the reverb so it doesn't cloud the mix." },
+            { "riiverbi.highcut", "Removes highs from the reverb so it sits behind the source." },
+            { "riiverbi.early", "Balance between the first reflections (left) and the long tail (right)." },
+            { "riiverbi.diffusion", "How smooth the reverb is. Low lets you hear separate echoes." },
+            { "riiverbi.moddepth", "Gentle movement in the tail that keeps it from ringing." },
+            { "riiverbi.width", "Stereo width of the reverb." },
+            { "riiverbi.bassmult", "How long the lows ring compared to the rest." },
+            { "riiverbi.duck", "Turns the reverb down while you play, and lets it bloom in the gaps." },
+            { "riiverbi.freeze", "Holds the current tail for as long as this is on." },
+            { "riiverbi.killdry", "Outputs only the reverb. Use it on a send track." },
+            { "riiverbi.scsource", "What Duck listens to: this track, or the sidechain input." },
+
+            // Väpättäjä
+            { "flainsari.rate", "Speed of the sweep." },
+            { "flainsari.depth", "How far the sweep travels." },
+            { "flainsari.feedback", "Makes the sweep ring. Below zero sounds hollow, above zero metallic." },
+            { "flainsari.manual", "Centre of the sweep: short delays sound sharp, long ones chorus-like." },
+            { "flainsari.style", "The type of flanger, from jet plane to tape reels passing each other." },
+            { "flainsari.sync", "Locks the sweep to the song's tempo." },
+            { "flainsari.note", "Length of one sweep, when Sync is on." },
+            { "flainsari.stereo", "Offsets the right side's sweep from the left, for a wider sound." },
+            { "flainsari.shape", "Path of the sweep: smooth, even, or wandering." },
+            { "flainsari.age", "Adds the wear of an old unit: duller, noisier and less steady." },
+
+            // Piu-Pau
+            { "feisseri.rate", "Speed of the sweep." },
+            { "feisseri.depth", "How far the sweep travels." },
+            { "feisseri.feedback", "Makes the notches sharper and more vocal. Below zero moves them." },
+            { "feisseri.stages", "How many filters are in the chain. More gives more notches." },
+            { "feisseri.centre", "Middle of the range the sweep covers." },
+            { "feisseri.style", "Vintage is soft, Modern is clear, Endless seems to rise or fall forever." },
+            { "feisseri.sync", "Locks the sweep to the song's tempo." },
+            { "feisseri.note", "Length of one sweep, when Sync is on." },
+            { "feisseri.stereo", "Offsets the right side's sweep from the left, for a wider sound." },
+
+            // Räyhääjä
+            { "dissari.drive", "How hard the sound is pushed into the distortion." },
+            { "dissari.character", "The type of distortion, from warm tube to classic pedals and amps." },
+            { "dissari.tone", "Tilts the distorted sound: left is darker, right is brighter." },
+            { "dissari.autogain", "Keeps the output as loud as the input, so more Drive means more dirt and not more volume." },
+            { "dissari.bias", "Makes the distortion lopsided, which adds even harmonics and splutter." },
+            { "dissari.dynamics", "Loud notes distort more and quiet ones clean up, like a real amp." },
+            { "dissari.prehp", "Removes lows before the distortion so they don't turn to mud." },
+            { "dissari.postlp", "Removes fizz after the distortion." },
+            { "dissari.quality", "Best runs at four times the rate for cleaner highs, and uses more CPU." },
+            { "dissari.cabinet", "Plays the result through a speaker cabinet. Use it to tame pedals and amps." },
+
+            // Murskaaja
+            { "bittikrassari.bits", "Bit depth. Lower adds more grit and noise." },
+            { "bittikrassari.rate", "Sample rate. Lower gets duller and adds metallic overtones." },
+            { "bittikrassari.noise", "Adds dither hiss that smooths over low bit depths." },
+            { "bittikrassari.wobble", "Makes the sample rate drift up and down." },
+            { "bittikrassari.wobblerate", "Speed of Wobble." },
+            { "bittikrassari.quantizer", "How levels are rounded: even steps, finer steps when quiet, or with soft clipping first." },
+            { "bittikrassari.antialias", "Filters before the rate reduction, for a duller and cleaner result." },
+            { "bittikrassari.smooth", "Rounds off the steps in the output, like an old sampler's filter." },
+            { "bittikrassari.jitter", "Makes the sample clock unsteady, for a rough, broken edge." },
+            { "bittikrassari.model", "Free uses your own Bits and Rate; the others copy a type of old hardware." },
+            { "bittikrassari.glitch", "How often the sound drops out or freezes. Works with the Broken Digital model." },
+
+            // Nakkimuki
+            { "nakkimuki.fat", "Main amount: thicker lows and fuller mids." },
+            { "nakkimuki.grease", "Saturation and shine on top of Fat." },
+            { "nakkimuki.lard", "Heavy, slow weight that fills the space between hits." },
+            { "nakkimuki.source", "What you are fattening. Moves every stage to where that sound lives." },
+            { "nakkimuki.autogain", "Keeps the output as loud as the input, so fatter doesn't just mean louder." },
+            { "nakkimuki.low", "Scales the drive in the lows. 100 % follows Fat." },
+            { "nakkimuki.mid", "Scales the drive in the mids. 100 % follows Fat." },
+            { "nakkimuki.high", "Scales the added sparkle at the top. 100 % follows Grease." },
+            { "nakkimuki.sub", "Scales the added weight below the lows. 100 % follows Fat." },
+            { "nakkimuki.squash", "Scales how tightly it is compressed. 100 % follows Fat." },
+            { "nakkimuki.ceiling", "Catches peaks with a soft clip so the result never overloads." },
+            { "nakkimuki.monobass", "Makes the lows mono, for solid bass on every system." },
+            { "nakkimuki.quality", "High runs at twice the rate for cleaner highs, and uses more CPU." },
+
+            // Kuri-Kalle
+            { "limitteri.gain", "Pushes the sound into the limiter. More is louder and flatter." },
+            { "limitteri.ceiling", "The highest peak allowed out." },
+            { "limitteri.release", "How quickly it lets go after a peak. Short is louder, long is cleaner." },
+            { "limitteri.style", "The limiter's character: clean, punchy, as loud as possible, or extra safe." },
+            { "limitteri.target", "Loudness goal for Learn Gain, by where the music will be played." },
+            { "limitteri.learn", "Listens while you play the loudest part, then sets Gain to reach Target." },
+            { "limitteri.lookahead", "How early it sees peaks coming. Longer is cleaner and adds latency." },
+            { "limitteri.truepeak", "Also catches peaks that only appear between samples when the file is played back." },
+            { "limitteri.dither", "Turn on only for the final export, set to the file's bit depth." },
+
+            // Shhh!
+            { "diiassari.threshold", "How strong an S must be before it is turned down." },
+            { "diiassari.freq", "Where the harsh S sounds are. Lower for deep voices, higher for bright ones." },
+            { "diiassari.range", "The most an S may be turned down." },
+            { "diiassari.mode", "Split-band turns down only the highs; Wideband turns down the whole voice." },
+            { "diiassari.listen", "Hear only what is being removed, to find the right frequency." },
+            { "diiassari.tracking", "Follows the S sounds up and down instead of staying at Frequency." },
+            { "diiassari.detection", "Relative works the same on quiet and loud singing; Absolute reacts to level." },
+            { "diiassari.attack", "How quickly it clamps down on an S." },
+            { "diiassari.release", "How quickly it lets go after an S." },
+            { "diiassari.scsource", "External: S sounds in the sidechain input trigger the reduction." },
+
+            // Monistaja
+            { "chorus.rate", "Speed of the movement." },
+            { "chorus.depth", "How far each voice drifts in pitch and time." },
+            { "chorus.voices", "How many copies are added. More is thicker." },
+            { "chorus.width", "How widely the copies are spread." },
+            { "chorus.level", "Volume of the copies. The dry sound stays as it is." },
+            { "chorus.style", "The type of chorus, from clean and modern to classic synths and pedals." },
+            { "chorus.delay", "How far behind the copies play. Longer sounds more like a double take." },
+            { "chorus.feedback", "Sends the copies round again, for a ringing, flanger-like edge." },
+            { "chorus.tone", "Darkens the copies so they sit behind the dry sound." },
+            { "chorus.lowcut", "Keeps lows out of the copies so the bass stays tight." },
+            { "chorus.drift", "Makes the movement less regular, like old hardware." },
+            { "chorus.warmth", "Adds soft saturation to the copies." },
+            { "chorus.sync", "Locks the movement to the song's tempo." },
+            { "chorus.note", "Length of one cycle, when Sync is on." },
+            { "chorus.killdry", "Outputs only the copies. Use it on a send track." },
+
+            // Löyly
+            { "loyly.warmth", "Main amount: soft saturation and a rounder top." },
+            { "loyly.grain", "Adds the hiss and texture of analog gear, moving with the sound." },
+            { "loyly.character", "Which kind of analog gear to sound like." },
+            { "loyly.tone", "Tilts the result: left is darker, right is brighter." },
+            { "loyly.wobble", "Slow drift in pitch, like a tape that runs a little uneven." },
+            { "loyly.autogain", "Keeps the output as loud as the input, so you judge the warmth and not the volume." },
+            { "loyly.bias", "More even harmonics: rounder and more tube-like." },
+            { "loyly.body", "Thickens the low mids." },
+            { "loyly.age", "Wears the gear down: duller, noisier and less steady." },
+            { "loyly.crackle", "Adds the clicks and pops of a dusty record." },
+            { "loyly.graintone", "How bright the grain is." },
+            { "loyly.flutter", "Fast, shallow pitch shake on top of Wobble." },
+            { "loyly.drift", "Lets left and right move apart a little, for a wider, looser sound." },
+            { "loyly.quality", "High runs at twice the rate for cleaner highs, and uses more CPU." },
+
+            // Suodatin
+            { "suodatin.type", "The filter model: which part passes, and how it sounds when pushed." },
+            { "suodatin.cutoff", "Where the filter works. Sweep this one." },
+            { "suodatin.resonance", "Emphasis at the cutoff. High settings whistle." },
+            { "suodatin.drive", "Pushes the sound into the filter for more dirt." },
+            { "suodatin.envamount", "How far loud sounds move the cutoff, up or down." },
+            { "suodatin.lfodepth", "How far the LFO moves the cutoff." },
+            { "suodatin.lforate", "Speed of the LFO when Sync is off." },
+            { "suodatin.routing", "Use one filter, or two in a row, side by side, per stereo side, or for middle and sides." },
+            { "suodatin.balance", "Balance between filter A and filter B." },
+            { "suodatin.spread", "Moves the cutoff apart on left and right, for a wider sound." },
+            { "suodatin.typeb", "The model for the second filter." },
+            { "suodatin.offsetb", "How far filter B's cutoff sits from filter A's." },
+            { "suodatin.resonanceb", "Emphasis at filter B's cutoff." },
+            { "suodatin.envattack", "How quickly the envelope rises when a sound starts." },
+            { "suodatin.envrelease", "How quickly the envelope falls back." },
+            { "suodatin.envsens", "Turn up if quiet sounds don't move the filter enough." },
+            { "suodatin.scsource", "What moves the envelope: this track, or the sidechain input." },
+            { "suodatin.lfoshape", "Shape of the LFO's movement." },
+            { "suodatin.lfosync", "Locks the LFO to the song's tempo." },
+            { "suodatin.lfonote", "Length of one LFO cycle, when Sync is on." },
+            { "suodatin.lfostereo", "Offsets the right side's LFO from the left, for a wider sound." },
+            { "suodatin.seqamount", "How far the step pattern moves the cutoff, up or down." },
+            { "suodatin.seqsteps", "How many steps play before the pattern repeats." },
+            { "suodatin.seqnote", "Length of each step." },
+            { "suodatin.seqglide", "Slides between steps instead of jumping." },
+            { "suodatin.autogain", "Keeps the output as loud as the input while you sweep." },
+        };
+        return t;
+    }
+
+    juce::String find (const Table& t, const juce::String& key)
+    {
+        const auto it = t.find (std::string_view (key.toRawUTF8()));
+        return it != t.end() ? juce::String (it->second) : juce::String();
+    }
+} // namespace
+
+juce::String controlHelp (const juce::String& id)
+{
+    if (auto text = find (table(), id); text.isNotEmpty())
+        return text;
+    if (id.startsWith ("suodatin.step"))
+        return "Cutoff position on step " + id.getLastCharacters (1) + " of the pattern.";
+    for (auto [prefix, bands] : { std::pair { "iikuu.b", &iikuuBand() }, { "masteri.b", &masteriBand() } })
+        if (id.startsWith (prefix))
+            return find (*bands, id.fromFirstOccurrenceOf (prefix, false, false).substring (1));
+    return {};
+}
+
+} // namespace afax

@@ -10,6 +10,7 @@ set_property(GLOBAL PROPERTY USE_FOLDERS ON)
 
 option(AFAX_BUILD_TESTS "Build unit tests" ON)
 option(AFAX_BUILD_CLAP "Build the CLAP format" ON)
+option(AFAX_LTO "Link-time optimisation (turn off for quick test builds)" ON)
 
 include(FetchContent)
 set(FETCHCONTENT_QUIET OFF)
@@ -46,6 +47,7 @@ juce_add_plugin(AFAX
 target_sources(AFAX PRIVATE
     src/effects/EffectRegistry.cpp
     src/effects/EffectFactory.cpp
+    src/effects/ControlHelp.cpp
     src/EffectHost.cpp
     src/UndoHistory.cpp
     src/Lines.cpp
@@ -74,7 +76,7 @@ target_link_libraries(AFAX
         juce::juce_dsp
     PUBLIC
         juce::juce_recommended_config_flags
-        juce::juce_recommended_lto_flags
+        $<$<BOOL:${AFAX_LTO}>:juce::juce_recommended_lto_flags>
         juce::juce_recommended_warning_flags)
 
 if(AFAX_BUILD_CLAP)
@@ -115,3 +117,9 @@ add_executable(afax_manual_dump EXCLUDE_FROM_ALL tools/ManualDump.cpp)
 target_link_libraries(afax_manual_dump PRIVATE AFAX)
 target_include_directories(afax_manual_dump PRIVATE $<TARGET_PROPERTY:AFAX,INCLUDE_DIRECTORIES>)
 target_compile_definitions(afax_manual_dump PRIVATE $<TARGET_PROPERTY:AFAX,COMPILE_DEFINITIONS>)
+
+# Measuring tool for effect audits (level, aliasing, tails, latency, CPU, presets). Not part of a normal build.
+add_executable(afax_audit EXCLUDE_FROM_ALL tools/Audit.cpp)
+target_link_libraries(afax_audit PRIVATE AFAX)
+target_include_directories(afax_audit PRIVATE $<TARGET_PROPERTY:AFAX,INCLUDE_DIRECTORIES>)
+target_compile_definitions(afax_audit PRIVATE $<TARGET_PROPERTY:AFAX,COMPILE_DEFINITIONS>)

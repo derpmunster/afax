@@ -16,7 +16,9 @@ public:
     static constexpr int numBands = 3;
     enum P { lowAmount, midAmount, highAmount, speed, upward, lowX, highX,
              lowThr, lowGain, midThr, midGain, highThr, highGain,
-             autoGain, scSource, numParams }; // v0.5.0: autoGain, scSource appended
+             autoGain, scSource,                       // v0.5.0
+             lowSolo, midSolo, highSolo, lowBypass, midBypass, highBypass, // v0.6.0
+             numParams };
 
     void addParameters (juce::AudioProcessorParameterGroup& g) override
     {
@@ -43,6 +45,20 @@ public:
         addBool (g, "autogain", "Auto Gain", true, true);
         setGroup ("Sidechain");
         addChoice (g, "scsource", "Sidechain", { "Internal", "External" }, 0, false);
+        // v0.6.0 (appended).
+        const char* bandGroups[numBands] { "Low band", "Mid band", "High band" };
+        const char* bandIds[numBands] { "low", "mid", "high" };
+        const char* labels[numBands] { "Low", "Mid", "High" };
+        for (int k = 0; k < numBands; ++k)
+        {
+            setGroup (bandGroups[k]);
+            addBool (g, juce::String (bandIds[k]) + "solo", juce::String (labels[k]) + " Solo", false, false);
+        }
+        for (int k = 0; k < numBands; ++k)
+        {
+            setGroup (bandGroups[k]);
+            addBool (g, juce::String (bandIds[k]) + "bypass", juce::String (labels[k]) + " Bypass", false, false);
+        }
         orderUiGroups ({ "Main", "Crossovers", "Low band", "Mid band", "High band", "Sidechain" });
     }
 
@@ -63,6 +79,7 @@ public:
             f->reset();
         env = {};
         gainDb = {};
+        bandOut.fill (-1.0f);
         lastGain = 1.0f;
     }
 
@@ -83,6 +100,7 @@ public:
         // same band of the key (kick ducks the lows, vocal ducks the mids).
         // External listens only to the key: with no key connected, nothing is compressed.
         const bool external = pi (scSource) == 1;
+        keyWatch.update (external, c.sidechain, n, sr);
         const int kch = external && c.sidechain != nullptr ? std::min (2, c.sidechain->getNumChannels()) : 0;
         if (kch > 0)
         {
@@ -104,6 +122,19 @@ public:
         float ratio[numBands];
         for (int k = 0; k < numBands; ++k)
             ratio[k] = 1.0f + amount[k] / 100.0f * 7.0f;
+
+        // Solo and Bypass per band, faded over a few milliseconds.
+        const bool solo[numBands] { pb (lowSolo), pb (midSolo), pb (highSolo) };
+        const bool bypassed[numBands] { pb (lowBypass), pb (midBypass), pb (highBypass) };
+        const bool anySolo = solo[0] || solo[1] || solo[2];
+        const float fadeC = dsp::msToCoeff (3.0f, sr);
+        for (int k = 0; k < numBands; ++k)
+            if (bandOut[(size_t) k] < 0.0f) // first block
+            {
+                bandOut[(size_t) k] = ! anySolo || solo[k] ? 1.0f : 0.0f;
+                bandWork[(size_t) k] = bypassed[k] ? 0.0f : 1.0f;
+            }
+        double allBands = 0.0; // power of all three bands together, so Solo doesn't upset Auto Gain
 
         float blockGr[numBands] {};
 
@@ -157,19 +188,30 @@ public:
                 gd = target + (target < gd ? gAtt : gRel) * (gd - target);
                 blockGr[k] = std::min (blockGr[k], gd);
 
-                const float g = dsp::dbToGain (gd + makeup[k]);
+                auto& work = bandWork[(size_t) k];
+                const float workTo = bypassed[k] ? 0.0f : 1.0f;
+                work = workTo + fadeC * (work - workTo);
+                const float g = 1.0f + work * (dsp::dbToGain (gd + makeup[k]) - 1.0f);
                 for (int ch = 0; ch < nch; ++ch)
                     bands[k][ch] *= g;
+
+                auto& out = bandOut[(size_t) k];
+                const float outTo = ! anySolo || solo[k] ? 1.0f : 0.0f;
+                out = outTo + fadeC * (out - outTo);
             }
 
             for (int ch = 0; ch < nch; ++ch)
-                b.getWritePointer (ch)[i] = bands[0][ch] + bands[1][ch] + bands[2][ch];
+            {
+                const float all = bands[0][ch] + bands[1][ch] + bands[2][ch];
+                allBands += (double) all * all;
+                b.getWritePointer (ch)[i] = bandOut[0] * bands[0][ch] + bandOut[1] * bands[1][ch] + bandOut[2] * bands[2][ch];
+            }
         }
 
         // Auto Gain (v0.5.0): keep the output as loud as the input, so the
         // compression is judged by its sound, not by being quieter.
         const float gStart = lastGain;
-        const float gEnd = pb (autoGain) ? ag.update (inRms, dsp::blockRms (b, n)) : 1.0f;
+        const float gEnd = pb (autoGain) ? ag.update (inRms, (float) std::sqrt (allBands / std::max (1, n * nch))) : 1.0f;
         lastGain = gEnd;
         if (std::abs (gStart - 1.0f) > 1.0e-6f || std::abs (gEnd - 1.0f) > 1.0e-6f)
             for (int ch = 0; ch < nch; ++ch)
@@ -182,8 +224,9 @@ public:
         float worst = 0.0f;
         for (int k = 0; k < numBands; ++k)
         {
-            bandGr[(size_t) k].store (-blockGr[k]);
-            worst = std::max (worst, -blockGr[k]);
+            const float gr = bypassed[k] ? 0.0f : -blockGr[k];
+            bandGr[(size_t) k].store (gr);
+            worst = std::max (worst, gr);
         }
         grNow.store (worst);
     }
@@ -191,8 +234,14 @@ public:
     bool usesSidechain() const override { return true; }
     bool hasGainReductionMeter() const override { return true; }
     float getGainReductionDb() const override { return grNow.load(); }
+    int getNumGainReductionBands() const override { return numBands; }
+    float getBandGainReductionDb (int k) const override { return bandGr[(size_t) k].load(); }
+    juce::String getGainReductionBandName (int k) const override { return k == 0 ? "L" : (k == 1 ? "M" : "H"); }
+    bool isWarning() const override { return keyWatch.isMissing(); }
     juce::String getStatusText() const override
     {
+        if (keyWatch.isMissing())
+            return "NO KEY: ROUTE A SIDECHAIN IN";
         return "L -" + juce::String (bandGr[0].load(), 1) + "  M -" + juce::String (bandGr[1].load(), 1)
                + "  H -" + juce::String (bandGr[2].load(), 1) + " dB";
     }
@@ -202,7 +251,8 @@ private:
     juce::dsp::LinkwitzRileyFilter<float> x1, x2, ap2, k1, k2, kap2;
     dsp::AutoGain ag;
     float lastGain = 1.0f;
-    std::array<float, numBands> env {}, gainDb {};
+    std::array<float, numBands> env {}, gainDb {}, bandOut { -1.0f, -1.0f, -1.0f }, bandWork { 1.0f, 1.0f, 1.0f };
+    dsp::KeyWatch keyWatch;
     std::array<std::atomic<float>, numBands> bandGr {};
     std::atomic<float> grNow { 0.0f };
 };

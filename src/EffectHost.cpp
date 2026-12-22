@@ -119,7 +119,7 @@ void EffectHost::process (const ProcessContext& context, int target, bool nonRea
         scratch.copyFrom (ch, 0, buffer, ch, 0, numSamples);
 
     juce::AudioBuffer<float> oldView (scratch.getArrayOfWritePointers(), numChannels, numSamples);
-    effects[(size_t) fadingFrom]->process ({ oldView, context.sidechain, context.bpm });
+    effects[(size_t) fadingFrom]->process ({ oldView, context.sidechain, context.bpm, context.nonRealtime });
     effects[(size_t) active]->process (context);
 
     for (int ch = 0; ch < numChannels; ++ch)

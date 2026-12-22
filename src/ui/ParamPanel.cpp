@@ -1,4 +1,5 @@
 #include "ParamPanel.h"
+#include "KnobSlider.h"
 
 namespace afax
 {
@@ -49,7 +50,7 @@ ParamPanel::ParamPanel (juce::AudioProcessorValueTreeState& state, const std::ve
         }
         else
         {
-            c->slider = std::make_unique<juce::Slider> (juce::Slider::RotaryHorizontalVerticalDrag, juce::Slider::TextBoxBelow);
+            c->slider = std::make_unique<KnobSlider>();
             c->slider->setTitle (spec.label);
             c->slider->setTextBoxStyle (juce::Slider::TextBoxBelow, false, 80, 16);
             c->sAtt = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment> (state, spec.id, *c->slider);
@@ -59,6 +60,8 @@ ParamPanel::ParamPanel (juce::AudioProcessorValueTreeState& state, const std::ve
         c->label->setText (label);
         addAndMakeVisible (*c->label);
         c->main()->getProperties().set (paramIdProperty, spec.id);
+        if (auto* tip = dynamic_cast<juce::SettableTooltipClient*> (c->main()))
+            tip->setTooltip (spec.help);
         addAndMakeVisible (c->main());
         if (c->toggle)
             c->label->setVisible (false); // the button carries its own text

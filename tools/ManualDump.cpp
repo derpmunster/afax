@@ -36,7 +36,7 @@ int main()
         for (auto& s : e.getUiParams())
         {
             if (!first) std::cout << ",\n"; first = false;
-            std::cout << "{\"id\":" << js(s.id) << ",\"label\":" << js(s.label) << ",\"simple\":" << (s.simple?"true":"false") << ",\"group\":" << js(s.group) << "}";
+            std::cout << "{\"id\":" << js(s.id) << ",\"label\":" << js(s.label) << ",\"simple\":" << (s.simple?"true":"false") << ",\"group\":" << js(s.group) << ",\"help\":" << js(s.help) << "}";
         }
     }
     std::cout << "],\n\"presets\":[";

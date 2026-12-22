@@ -15,6 +15,7 @@ struct ProcessContext
     juce::AudioBuffer<float>& main;                // in-place: input in, output out
     const juce::AudioBuffer<float>* sidechain;     // nullptr when the host has no key input connected
     double bpm = 120.0;                            // host tempo (120 when unknown)
+    bool nonRealtime = false;                      // offline render: blocking and allocating are fine
 };
 
 /** A control shown in the editor. Simple controls appear by default; the rest
@@ -25,6 +26,7 @@ struct ParamSpec
     juce::String label;
     bool simple = false;
     juce::String group; // Advanced view shows each group as its own row
+    juce::String help;  // one plain-words sentence: the tooltip, and the manual's text
 };
 
 /** Long-term tonal balance in 1/3-octave bands (Maisteri): the output, the genre's
@@ -82,6 +84,10 @@ public:
     /** Current gain reduction in dB (positive number), for dynamics effects. Any thread. */
     virtual bool hasGainReductionMeter() const { return false; }
     virtual float getGainReductionDb() const { return 0.0f; }
+    /** Per-band gain reduction, for effects that work in bands (0 = one meter for everything). */
+    virtual int getNumGainReductionBands() const { return 0; }
+    virtual float getBandGainReductionDb (int /*band*/) const { return 0.0f; }
+    virtual juce::String getGainReductionBandName (int /*band*/) const { return {}; }
 
     /** Short live readout for the jumbotron (e.g. "-9.8 LUFS"). Message thread. */
     virtual juce::String getStatusText() const { return {}; }

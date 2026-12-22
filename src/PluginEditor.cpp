@@ -1,4 +1,5 @@
 #include "PluginEditor.h"
+#include "effects/ControlHelp.h"
 #include "ui/HockeyArt.h"
 #include "ui/SaunaArt.h"
 #include "ui/GarageArt.h"
@@ -32,7 +33,7 @@ EditorView::EditorView (AfaxProcessor& p, Theme& t) : processor (p), theme (t)
     for (const auto& info : getAllEffects())
         effectSelector.addItem (hockey::jerseyLabel (info.id) + "  " + utf8 (getFullDisplayName (info.id)), itemId++);
     effectSelector.setTitle ("Effect");
-    effectSelector.setTooltip ("Pick the effect for this instance. Only the selected effect uses CPU and memory.");
+    effectSelector.setTooltip (controlHelp (ParamIDs::effect));
     effectSelector.getProperties().set (paramIdProperty, ParamIDs::effect);
     bypassButton.getProperties().set (paramIdProperty, ParamIDs::bypass);
     deltaButton.getProperties().set (paramIdProperty, ParamIDs::delta);
@@ -41,12 +42,12 @@ EditorView::EditorView (AfaxProcessor& p, Theme& t) : processor (p), theme (t)
     effectAttachment = std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment> (state, ParamIDs::effect, effectSelector);
 
     bypassButton.setClickingTogglesState (true);
-    bypassButton.setTooltip ("Bypass: sends the effect to the penalty box");
+    bypassButton.setTooltip (controlHelp (ParamIDs::bypass));
     addAndMakeVisible (bypassButton);
     bypassAttachment = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment> (state, ParamIDs::bypass, bypassButton);
 
     deltaButton.setClickingTogglesState (true);
-    deltaButton.setTooltip ("Delta: hear only what the effect adds or removes");
+    deltaButton.setTooltip (controlHelp (ParamIDs::delta));
     addAndMakeVisible (deltaButton);
     deltaAttachment = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment> (state, ParamIDs::delta, deltaButton);
 
@@ -106,8 +107,7 @@ EditorView::EditorView (AfaxProcessor& p, Theme& t) : processor (p), theme (t)
     }
 
     matchButton.setClickingTogglesState (true);
-    matchButton.setTooltip ("Level Match: keeps the effect as loud as the input, so Bypass and line changes "
-                            "compare the sound, not the volume");
+    matchButton.setTooltip (controlHelp (ParamIDs::gainMatch));
     addAndMakeVisible (matchButton);
     matchAttachment = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment> (state, ParamIDs::gainMatch, matchButton);
 
@@ -117,9 +117,9 @@ EditorView::EditorView (AfaxProcessor& p, Theme& t) : processor (p), theme (t)
     addAndMakeVisible (redoButton);
     setWantsKeyboardFocus (true);
 
-    setupKnob (inKnob, ParamIDs::inGain, "Input", "Level into the effect (dry signal is not affected)");
-    setupKnob (mixKnob, ParamIDs::mix, "Mix", "Blend between the dry and processed signal");
-    setupKnob (outKnob, ParamIDs::outGain, "Output", "Final level after the mix");
+    setupKnob (inKnob, ParamIDs::inGain, "Input");
+    setupKnob (mixKnob, ParamIDs::mix, "Mix");
+    setupKnob (outKnob, ParamIDs::outGain, "Output");
 
     viewport.setScrollBarsShown (true, false, true, false);
     viewport.setScrollBarThickness (8);
@@ -141,11 +141,11 @@ EditorView::~EditorView()
     setLookAndFeel (nullptr);
 }
 
-void EditorView::setupKnob (Knob& k, const juce::String& paramId, const juce::String& text, const juce::String& tip)
+void EditorView::setupKnob (Knob& k, const juce::String& paramId, const juce::String& text)
 {
     k.slider.getProperties().set (paramIdProperty, paramId);
     k.slider.setTitle (text);
-    k.slider.setTooltip (tip);
+    k.slider.setTooltip (controlHelp (paramId));
     k.slider.setTextBoxStyle (juce::Slider::TextBoxBelow, false, 80, 16);
     addAndMakeVisible (k.slider);
     k.label.setText (text);
@@ -187,6 +187,7 @@ void EditorView::rebuildControls()
     auto& effect = processor.getEffectHost().get ((int) shownEffect);
     showGr = effect.hasGainReductionMeter();
     grShownDb = 0.0f;
+    bandGrShownDb.assign ((size_t) effect.getNumGainReductionBands(), 0.0f);
     if (effect.hasResponseCurve())
     {
         curve = std::make_unique<ResponseCurve> (effect, processor.getState());
@@ -295,6 +296,16 @@ void EditorView::timerCallback()
         {
             grShownDb = next;
             repaint (grArea);
+        }
+        for (size_t k = 0; k < bandGrShownDb.size(); ++k)
+        {
+            const float now = bypassed ? 0.0f : std::abs (effect.getBandGainReductionDb ((int) k));
+            const float shown = juce::jmax (now, bandGrShownDb[k] - 0.6f);
+            if (std::abs (shown - bandGrShownDb[k]) > 0.01f)
+            {
+                bandGrShownDb[k] = shown;
+                repaint (grArea);
+            }
         }
     }
 }
@@ -574,10 +585,34 @@ void EditorView::drawGainReduction (juce::Graphics& g, juce::Rectangle<int> area
     hockey::drawLedReadout (g, readout, "GR dB", grShownDb < 0.05f ? "0.0" : "-" + juce::String (grShownDb, 1), 1.0f);
     r.removeFromTop (6.0f);
 
+    const float maxDb = 24.0f;
+    if (! bandGrShownDb.empty())
+    {
+        // One bar per band, named underneath; ticks every 6 dB.
+        const auto& effect = processor.getEffectHost().get ((int) shownEffect);
+        auto names = r.removeFromBottom (13.0f);
+        const float cell = r.getWidth() / (float) bandGrShownDb.size();
+        for (size_t k = 0; k < bandGrShownDb.size(); ++k)
+        {
+            const auto column = juce::Rectangle<float> (r.getX() + cell * (float) k, r.getY(), cell, r.getHeight());
+            const auto bandBar = column.withSizeKeepingCentre (10.0f, column.getHeight());
+            g.setColour (juce::Colours::black.withAlpha (0.55f));
+            g.fillRoundedRectangle (bandBar, 2.0f);
+            g.setColour (juce::Colour (Theme::ledAmber));
+            g.fillRoundedRectangle (bandBar.withHeight (bandBar.getHeight() * juce::jlimit (0.0f, 1.0f, bandGrShownDb[k] / maxDb)), 2.0f);
+            g.setColour (juce::Colours::white.withAlpha (0.25f));
+            for (float db : { 6.0f, 12.0f, 18.0f })
+                g.fillRect (bandBar.getX(), bandBar.getY() + bandBar.getHeight() * db / maxDb, bandBar.getWidth(), 1.0f);
+            g.setColour (Theme::colour (theme.getPalette().text).withAlpha (0.7f));
+            g.setFont (juce::FontOptions (10.0f, juce::Font::bold));
+            g.drawText (effect.getGainReductionBandName ((int) k), names.withX (column.getX()).withWidth (cell), juce::Justification::centred);
+        }
+        return;
+    }
+
     auto bar = r.withSizeKeepingCentre (12.0f, r.getHeight());
     g.setColour (juce::Colours::black.withAlpha (0.55f));
     g.fillRoundedRectangle (bar, 2.0f);
-    const float maxDb = 24.0f;
     const float norm = juce::jlimit (0.0f, 1.0f, grShownDb / maxDb);
     g.setColour (juce::Colour (Theme::ledAmber));
     g.fillRoundedRectangle (bar.withHeight (bar.getHeight() * norm), 2.0f);
