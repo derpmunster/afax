@@ -162,6 +162,14 @@ namespace
             { "diilei.killdry", "Outputs only the echoes. Use it on a send track." },
             { "diilei.repitch", "Time changes glide in pitch, like moving the head of a tape echo." },
             { "diilei.scsource", "What Duck listens to: this track, or the sidechain input." },
+            { "diilei.smear", "Blurs the repeats a little more each time, until the echo turns into a wash." },
+            { "diilei.reverse", "Plays each echo backwards." },
+            { "diilei.filter", "A resonant filter in the echo path. Each repeat gets more of it." },
+            { "diilei.filterfreq", "Where the echo filter works." },
+            { "diilei.filterreso", "How much the echo filter sings at its frequency." },
+            { "diilei.pitch", "Shifts each repeat again, so the echoes climb or sink." },
+            { "diilei.pitchamt", "How much of each repeat is shifted." },
+            { "diilei.pattern", "Adds a rhythm of extra echoes between the main ones." },
 
             // Kaivo
             { "riiverbi.mode", "The kind of space, from a small room to an empty arena." },

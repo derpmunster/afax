@@ -39,12 +39,24 @@ Off, all three leave every preset and default as in PR 12.
 
 | Effect | Items | Status |
 | --- | --- | --- |
-| Kaivo | Bloom, Shimmer, Echo In, Gate, Reverse, Long | planned |
-| Kaikuu | Smear, Reverse, resonant filter, octave/fifth, Patterns, feedback below 0 dBFS | planned |
+| Kaivo | Bloom, Shimmer, Echo In, Gate, Reverse, Long | done |
+| Kaikuu | Smear, Reverse, resonant filter, octave/fifth, Patterns, feedback below 0 dBFS | done |
 | Iikuu | Make Room, Tame, Listen, Auto Gain, 8 bands, before/after analyser | planned |
 | MultiKompro | Attack and Release per band, Density, level at heavy settings | planned |
 | PaineKompura | Punch, Sidechain Listen, gain-reduction history | planned |
 | Räyhääjä | Clean Low, own cabinet file, presets below 0 dBFS | planned |
+
+Kaivo and Kaikuu, measured (nobody has listened to them yet):
+
+| What | Result |
+| --- | --- |
+| Everything off | All presets identical to v0.5.0 |
+| CPU, everything on (default) | Kaivo 2.5 % (1.5 %), Kaikuu 1.6 % (0.5 %) |
+| Bloom 100 % | Loudest point moves from the first 0.1 s to after 0.3 s; energy within 2.5 dB |
+| Shimmer 100 % | The shifted voice is at least as strong as the note within 8 dB; the tail is no louder (+2 dB at most) |
+| Gated and Reverse | Same shape for hits 28 dB apart, down 30 dB right after the end |
+| Kaikuu at 110 % Feedback, hits at -6 dBFS | Peaks below 0 dBFS in all three modes, still sounding six seconds after the last hit |
+| Kaikuu filter at full Resonance, 95 % Feedback | The echo still dies away |
 
 ### 4. Presets
 

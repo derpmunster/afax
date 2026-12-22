@@ -203,17 +203,19 @@ TEST_CASE ("Kaivo Echo In repeats in time and rings on in the reverb", "[v060][s
     CHECK (level (out, 1.0, 1.05) == Approx (level (out, 0.5, 0.55) - 6.0).margin (2.5));
 }
 
-TEST_CASE ("Kaivo's new controls move without clicks", "[v060][space][smoothing][riiverbi]")
+namespace
 {
-    // A low sine only: anything above 4 kHz is a click.
-    const auto in = tone (3.0, 3.0, 220.0, 0.3f);
-    auto clicks = [&in] (const juce::String& id, float a, float b, std::vector<std::pair<const char*, float>> setup)
+    /** Flips one control twice in 0.6 s over a steady low sine: anything above 4 kHz is a click. */
+    double clicksDb (EffectId effect, const juce::String& id, float a, float b, std::vector<std::pair<const char*, float>> setup)
     {
-        Rig r (EffectId::riiverbi);
-        r.set ("riiverbi.level", 100.0f);
+        static const auto in = tone (2.0, 2.0, 220.0, 0.3f);
+        const auto info = getEffectInfo (effect);
+        const auto prefix = juce::String (info.key.data(), info.key.size()) + ".";
+        Rig r (effect);
+        r.set (prefix + "level", 100.0f);
         for (auto& [n, v] : setup)
-            r.set (juce::String ("riiverbi.") + n, v);
-        auto* prm = r.p.getState().getParameter ("riiverbi." + id);
+            r.set (prefix + n, v);
+        auto* prm = r.p.getState().getParameter (prefix + id);
         juce::AudioBuffer<float> out (2, in.getNumSamples()), buf (2, block);
         for (int pos = 0; pos + block <= in.getNumSamples(); pos += block)
         {
@@ -228,7 +230,7 @@ TEST_CASE ("Kaivo's new controls move without clicks", "[v060][space][smoothing]
         f1.coefficients = f2.coefficients = juce::dsp::IIR::Coefficients<float>::makeHighPass (sr, 4000.0f);
         double sum = 0.0;
         int count = 0;
-        for (int i = 0; i < 2 * 48000; ++i)
+        for (int i = 0; i < 90000; ++i)
         {
             const float v = f2.processSample (f1.processSample (out.getSample (0, i)));
             if (i > 9600)
@@ -238,7 +240,13 @@ TEST_CASE ("Kaivo's new controls move without clicks", "[v060][space][smoothing]
             }
         }
         return 10.0 * std::log10 (sum / count + 1.0e-20);
-    };
+    }
+} // namespace
+
+TEST_CASE ("Kaivo's new controls move without clicks", "[v060][space][smoothing][riiverbi]")
+{
+    auto clicks = [] (const juce::String& id, float a, float b, std::vector<std::pair<const char*, float>> setup)
+    { return clicksDb (EffectId::riiverbi, id, a, b, std::move (setup)); };
     CHECK (clicks ("bloom", 0.0f, 100.0f, {}) < -70.0);
     CHECK (clicks ("shimmer", 0.0f, 100.0f, {}) < -65.0); // the climbing voice itself is up here
     CHECK (clicks ("shimmerpitch", 0.0f, 1.0f, { { "shimmer", 60.0f } }) < -60.0);
@@ -248,4 +256,173 @@ TEST_CASE ("Kaivo's new controls move without clicks", "[v060][space][smoothing]
     CHECK (clicks ("echoin", 0.0f, 100.0f, {}) < -70.0);
     CHECK (clicks ("echonote", 3.0f, 6.0f, { { "echoin", 100.0f } }) < -70.0);
     CHECK (clicks ("long", 0.0f, 1.0f, {}) < -70.0);
+}
+
+//==============================================================================
+namespace
+{
+    /** Kaikuu as a clean 500 ms echo, echoes only. */
+    std::unique_ptr<Rig> kaikuu (float feedback)
+    {
+        auto r = std::make_unique<Rig> (EffectId::diilei);
+        for (auto& [n, v] : std::vector<std::pair<const char*, float>> { { "sync", 0.0f }, { "time", 500.0f }, { "feedback", feedback }, { "level", 100.0f },
+                                                                         { "mode", 0.0f }, { "drive", 0.0f }, { "tone", 20000.0f }, { "lowcut", 20.0f },
+                                                                         { "killdry", 1.0f } })
+            r->set (juce::String ("diilei.") + n, v);
+        return r;
+    }
+} // namespace
+
+TEST_CASE ("Kaikuu Smear blurs each repeat more, without feeding the loop", "[v060][space][diilei]")
+{
+    auto r = kaikuu (90.0f);
+    const auto clean = r->run (hit (5.0));
+    r->run (silence (48000 * 60));
+    r->set ("diilei.smear", 100.0f);
+    const auto smeared = r->run (hit (5.0));
+    // How much of each repeat is in its first 50 ms.
+    auto focus = [] (const juce::AudioBuffer<float>& b, int k) { return level (b, 0.5 * k, 0.5 * k + 0.05) - level (b, 0.5 * k, 0.5 * k + 0.5); };
+    INFO ("clean " << focus (clean, 1) << " " << focus (clean, 5) << ", smeared " << focus (smeared, 1) << " " << focus (smeared, 5));
+    CHECK (focus (smeared, 1) < focus (clean, 1) - 1.5);
+    r->run (silence (48000 * 60));
+    r->set ("diilei.smear", 35.0f);
+    const auto lightly = r->run (hit (5.0));
+    INFO ("at 35 %: " << focus (lightly, 1) << " then " << focus (lightly, 5));
+    CHECK (focus (lightly, 1) > focus (smeared, 1) + 4.0);
+    CHECK (focus (lightly, 5) < focus (lightly, 1) - 3.0);
+    INFO ("levels " << level (clean, 0.5, 5.0) << " and " << level (smeared, 0.5, 5.0));
+    CHECK (level (smeared, 0.5, 5.0) <= level (clean, 0.5, 5.0) + 0.5);
+    CHECK (level (smeared, 0.5, 5.0) > level (clean, 0.5, 5.0) - 3.0);
+}
+
+TEST_CASE ("Kaikuu Reverse plays the echo backwards", "[v060][space][diilei]")
+{
+    // A decaying hit must come back as a swell.
+    auto r = kaikuu (0.0f);
+    r->set ("diilei.reverse", 1.0f);
+    auto in = silence (48000 * 3);
+    const auto n = noise (sr, 0.3, 0.5f, 9);
+    for (int i = 0; i < n.getNumSamples(); ++i)
+        for (int ch = 0; ch < 2; ++ch)
+            in.setSample (ch, 6000 + i, n.getSample (ch, i) * std::exp (-(float) i / 2400.0f));
+    const auto out = r->run (in);
+    int peakAt = 0;
+    float best = 0.0f;
+    for (int i = 0; i < out.getNumSamples(); ++i)
+        if (std::abs (out.getSample (0, i)) > best)
+        {
+            best = std::abs (out.getSample (0, i));
+            peakAt = i;
+        }
+    const double t = peakAt / sr;
+    INFO ("peak at " << t);
+    REQUIRE (t > 0.2);
+    CHECK (level (out, t - 0.05, t) > level (out, t + 0.02, t + 0.07) + 12.0);
+}
+
+TEST_CASE ("Kaikuu's echo pitch climbs with every repeat and stays in time", "[v060][space][diilei]")
+{
+    for (int pitch = 1; pitch <= 3; ++pitch)
+    {
+        const double ratio = std::array { 2.0, 1.4983, 0.5 }[(size_t) (pitch - 1)];
+        auto r = kaikuu (80.0f);
+        r->set ("diilei.time", 1000.0f);
+        r->set ("diilei.pitch", (float) pitch);
+        r->set ("diilei.pitchamt", 100.0f);
+        const auto out = r->run (tone (4.0, 0.7, 440.0, 0.4f));
+        const double first = bandDb (out, 1.0, 440.0 * ratio), second = bandDb (out, 2.0, 440.0 * ratio * ratio);
+        INFO ("pitch " << pitch << ": " << first << " vs plain " << bandDb (out, 1.0, 440.0) << ", second " << second);
+        CHECK (first > bandDb (out, 1.0, 440.0) + 20.0);
+        CHECK (second > bandDb (out, 2.0, 440.0 * ratio) + 15.0);
+        CHECK (second > first - 6.0);
+        CHECK (level (out, 1.05, 1.65) > level (out, 1.8, 1.95) + 25.0); // starts and stops with the echo
+        CHECK (level (out, 0.8, 0.94) < level (out, 1.05, 1.65) - 25.0);
+    }
+}
+
+TEST_CASE ("Kaikuu's resonant filter never makes the echo grow", "[v060][space][diilei]")
+{
+    for (int type = 1; type <= 3; ++type)
+    {
+        auto r = kaikuu (95.0f);
+        r->set ("diilei.filter", (float) type);
+        r->set ("diilei.filterfreq", 800.0f);
+        r->set ("diilei.filterreso", 100.0f);
+        const auto out = r->run (hit (12.0));
+        INFO ("type " << type << ": " << level (out, 0.5, 1.0) << " " << level (out, 6.0, 6.5) << " " << level (out, 11.0, 11.5));
+        CHECK (level (out, 6.0, 6.5) < level (out, 0.5, 1.0) - 3.0);
+        CHECK (level (out, 11.0, 11.5) < level (out, 6.0, 6.5) - 2.0);
+        // It rings at its own frequency.
+        CHECK (bandDb (out, 6.0, 800.0, 0.1) > bandDb (out, 6.0, 1600.0, 0.1) + 20.0);
+        CHECK (bandDb (out, 6.0, 800.0, 0.1) > bandDb (out, 6.0, 400.0, 0.1) + 20.0);
+    }
+}
+
+TEST_CASE ("Kaikuu Patterns add echoes in rhythm at the same loudness", "[v060][space][diilei]")
+{
+    auto r = kaikuu (0.0f);
+    r->set ("diilei.time", 1000.0f);
+    const auto plain = r->run (hit (2.0));
+    const std::vector<std::vector<double>> hits { {}, { 0.5, 0.75 }, { 0.3333, 0.6667 }, { 0.75 }, { 0.25, 0.5, 0.75 }, { 0.4, 0.68, 0.84, 0.94 },
+                                                  { 0.13, 0.29, 0.47, 0.62, 0.83 } };
+    for (size_t k = 1; k < hits.size(); ++k)
+    {
+        r->set ("diilei.pattern", (float) k);
+        r->run (silence (48000 * 3));
+        const auto out = r->run (hit (2.0));
+        for (double t : hits[k])
+        {
+            INFO ("pattern " << k << " at " << t);
+            CHECK (level (out, t, t + 0.02) > level (out, t - 0.03, t - 0.002) + 30.0);
+        }
+        CHECK (level (out, 1.0, 1.02) > level (out, 0.965, 0.998) + 30.0);
+        CHECK (level (out, 0.0, 2.0) == Approx (level (plain, 0.0, 2.0)).margin (1.5));
+    }
+}
+
+TEST_CASE ("Kaikuu at full feedback stays below 0 dBFS and keeps going", "[v060][space][diilei]")
+{
+    auto in = noise (sr, 12.0, 1.0f, 17);
+    for (int i = 0; i < in.getNumSamples(); ++i) // hits peaking at -6 dBFS, four a second, for six seconds
+        for (int ch = 0; ch < 2; ++ch)
+            in.setSample (ch, i, i < 6 * 48000 ? 0.5f * in.getSample (ch, i) * std::exp (-(float) (i % 12000) / 2000.0f) : 0.0f);
+    for (float mode : { 0.0f, 1.0f, 2.0f })
+        for (float extras : { 0.0f, 1.0f })
+        {
+            Rig r (EffectId::diilei);
+            r.set ("diilei.mode", mode);
+            r.set ("diilei.feedback", 110.0f);
+            r.set ("diilei.level", 100.0f);
+            r.set ("diilei.drive", 0.0f);
+            if (extras > 0.0f)
+            {
+                r.set ("diilei.smear", 60.0f);
+                r.set ("diilei.pitch", 1.0f);
+                r.set ("diilei.filter", 1.0f);
+                r.set ("diilei.pattern", 6.0f);
+            }
+            const auto out = r.run (in);
+            INFO ("mode " << mode << ", extras " << extras << ", at the end " << level (out, 11.0, 12.0));
+            CHECK (std::max (out.getMagnitude (0, 0, out.getNumSamples()), out.getMagnitude (1, 0, out.getNumSamples())) < 1.0f);
+            if (extras < 0.5f)
+                CHECK (level (out, 11.0, 12.0) > -20.0);
+        }
+}
+
+TEST_CASE ("Kaikuu's new controls move without clicks", "[v060][space][smoothing][diilei]")
+{
+    auto clicks = [] (const juce::String& id, float a, float b, std::vector<std::pair<const char*, float>> setup)
+    {
+        setup.push_back ({ "mode", 0.0f });
+        setup.push_back ({ "drive", 0.0f });
+        return clicksDb (EffectId::diilei, id, a, b, std::move (setup));
+    };
+    CHECK (clicks ("smear", 0.0f, 100.0f, {}) < -65.0);
+    CHECK (clicks ("reverse", 0.0f, 1.0f, {}) < -65.0);
+    CHECK (clicks ("filter", 0.0f, 1.0f, {}) < -65.0);
+    CHECK (clicks ("filterfreq", 200.0f, 2000.0f, { { "filter", 1.0f } }) < -65.0);
+    CHECK (clicks ("filterreso", 0.0f, 100.0f, { { "filter", 2.0f } }) < -65.0);
+    CHECK (clicks ("pitchamt", 0.0f, 100.0f, { { "pitch", 1.0f } }) < -60.0);
+    CHECK (clicks ("pitch", 0.0f, 1.0f, {}) < -60.0);
+    CHECK (clicks ("pattern", 0.0f, 6.0f, {}) < -65.0);
 }

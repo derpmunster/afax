@@ -2,6 +2,7 @@
 
 #include "EffectBase.h"
 #include "dsp/DspCore.h"
+#include "dsp/Space.h"
 
 namespace afax
 {
@@ -12,7 +13,11 @@ namespace afax
     The echoes keep the pitch of the input. When the delay time changes (the Time knob, a new
     note value or a tempo change) the old echo crossfades into the new one over 50 ms instead
     of gliding, which would bend the pitch. Repitch brings back the tape-machine glide, and
-    Modulation (off by default) adds wow and flutter, for when a bend is wanted. */
+    Modulation (off by default) adds wow and flutter, for when a bend is wanted.
+
+    v0.6.0 adds, all off by default: Smear, a resonant filter and an octave or fifth inside the
+    loop (so they build up with every repeat), reversed echoes, and rhythmic Patterns. Nothing
+    in the loop ever adds gain, so Feedback alone decides how long the echo lives. */
 class Diilei final : public EffectBase
 {
 public:
@@ -20,10 +25,13 @@ public:
 
     enum P { sync, note, feedback, level, tone, duck, mode,
              timeMs, pingPong, lowCut, modulation, drive, spread, width, freeze, killDry, repitch,
-             scSource, numParams }; // v0.5.0: scSource appended
+             scSource,                                                               // v0.5.0
+             smear, reverse, filterType, filterFreq, filterReso, pitch, pitchAmt, pattern, // v0.6.0
+             numParams };
 
     void addParameters (juce::AudioProcessorParameterGroup& g) override
     {
+        const juce::String mainRow, repeatRow ("Repeats"), timeRow ("Time"), filterRow ("Filter"), stereoRow ("Stereo"), outRow ("Output");
         addBool (g, "sync", "Sync", true, true);
         addChoice (g, "note", "Note", noteDivisionNames(), 7, true); // 1/8 dotted
         addFloat (g, "feedback", "Feedback", 0.0f, 110.0f, 35.0f, Unit::percent, true);
@@ -31,18 +39,43 @@ public:
         addFloat (g, "tone", "Tone", 500.0f, 20000.0f, 7000.0f, Unit::Hz, true, 4000.0f);
         addFloat (g, "duck", "Duck", 0.0f, 100.0f, 0.0f, Unit::percent, true);
         addChoice (g, "mode", "Mode", { "Digital", "Tape", "BBD" }, 1, true);
+        setGroup (timeRow);
         addFloat (g, "time", "Time", 1.0f, 2000.0f, 375.0f, Unit::ms, false, 300.0f);
+        setGroup (stereoRow);
         addBool (g, "pingpong", "Ping-Pong", false, false);
+        setGroup (filterRow);
         addFloat (g, "lowcut", "Low Cut", 20.0f, 2000.0f, 120.0f, Unit::Hz, false, 200.0f);
+        setGroup (repeatRow);
         addFloat (g, "mod", "Modulation", 0.0f, 100.0f, 0.0f, Unit::percent, false);
         addFloat (g, "drive", "Saturation", 0.0f, 100.0f, 20.0f, Unit::percent, false);
+        setGroup (stereoRow);
         addFloat (g, "spread", "L/R Offset", 0.0f, 50.0f, 0.0f, Unit::percent, false);
         addFloat (g, "width", "Width", 0.0f, 100.0f, 100.0f, Unit::percent, false);
+        setGroup (outRow);
         addBool (g, "freeze", "Freeze", false, false);
         addBool (g, "killdry", "Kill Dry", false, false);
+        setGroup (timeRow);
         addBool (g, "repitch", "Repitch", false, false); // glide to a new time like tape, bending the pitch
         // v0.5.0 (appended): Duck listens to the sidechain (key) input when External.
+        setGroup (outRow);
         addChoice (g, "scsource", "Duck Source", { "Internal", "External" }, 0, false);
+
+        // v0.6.0 (appended).
+        setVersionHint (2);
+        setGroup (mainRow);
+        addFloat (g, "smear", "Smear", 0.0f, 100.0f, 0.0f, Unit::percent, true);
+        setGroup (timeRow);
+        addBool (g, "reverse", "Reverse", false, false);
+        setGroup (filterRow);
+        addChoice (g, "filter", "Echo Filter", { "Off", "Low-Pass", "Band-Pass", "High-Pass" }, 0, false);
+        addFloat (g, "filterfreq", "Filter Freq", 80.0f, 12000.0f, 1000.0f, Unit::Hz, false, 1000.0f);
+        addFloat (g, "filterreso", "Resonance", 0.0f, 100.0f, 40.0f, Unit::percent, false);
+        setGroup (repeatRow);
+        addChoice (g, "pitch", "Echo Pitch", { "Off", "Octave Up", "Fifth Up", "Octave Down" }, 0, false);
+        addFloat (g, "pitchamt", "Pitch Amount", 0.0f, 100.0f, 50.0f, Unit::percent, false);
+        setGroup (timeRow);
+        addChoice (g, "pattern", "Pattern", { "Off", "Gallop", "Triplets", "Dotted Pair", "Rising", "Bouncing Ball", "Scatter" }, 0, false);
+        orderUiGroups ({ mainRow, timeRow, repeatRow, filterRow, stereoRow, outRow });
     }
 
     void prepare (const juce::dsp::ProcessSpec& spec) override
@@ -51,9 +84,16 @@ public:
         line.setMaxSamples ((int) std::ceil (sr * 4.2), 2); // 4 s plus modulation headroom
         curDelay = -1.0f;
         fadePos = 1.0f;
+        blur.prepare (sr, { 13.1f, 23.9f, 37.3f, 53.9f });
+        for (auto* a : { &smearAmt, &reverseAmt, &filterAmt, &pitchMix })
+            a->prepare (sr, 15.0f);
+        smearAmt.prepare (sr, 30.0f);
+        freqGlide.prepare (sr / filterEvery, 20.0f);
+        resoGlide.prepare (sr / filterEvery, 20.0f);
+        heads.jitterSamples = 0.002f * (float) sr;
     }
 
-    void release() override { line.release(); }
+    void release() override { line.release(); blur.release(); }
 
     void reset() override
     {
@@ -63,6 +103,15 @@ public:
         fb = {};
         curDelay = -1.0f;
         fadePos = 1.0f;
+
+        blur.clear();
+        heads.reset();
+        loopFilter.reset();
+        reversePos = 0;
+        reverseLen = 0;
+        wetGuard = 1.0f;
+        patternNow = patternOld = 0;
+        fresh = true;
     }
 
     void process (const ProcessContext& c) override
@@ -99,6 +148,29 @@ public:
         const float glide = 1.0f - std::exp (-1.0f / (0.08f * (float) sr)); // ~80 ms tape-style glide
         const float fadeStep = 1.0f / (0.05f * (float) sr);                  // 50 ms crossfade
 
+        // v0.6.0 stages. Each one costs nothing while it is off.
+        const float smearTo = p (smear) / 100.0f, reverseTo = pb (reverse) ? 1.0f : 0.0f;
+        const float filterTo = pi (filterType) > 0 ? 1.0f : 0.0f, pitchTo = pi (pitch) > 0 ? p (pitchAmt) / 100.0f : 0.0f;
+        const int patternTo = juce::jlimit (0, (int) patterns.size() - 1, pi (pattern));
+        if (fresh)
+        {
+            smearAmt.snap (smearTo); reverseAmt.snap (reverseTo); filterAmt.snap (filterTo); pitchMix.snap (pitchTo);
+            freqGlide.snap (p (filterFreq)); resoGlide.snap (p (filterReso));
+            patternNow = patternOld = patternTo;
+            fresh = false;
+        }
+        const bool smearing = smearAmt.active (smearTo), reversing = reverseAmt.active (reverseTo);
+        const bool filtering = filterAmt.active (filterTo), pitching = pitchMix.active (pitchTo);
+        if (smearing && ! wasSmearing)
+            blur.clear(); // what was left in it when it was last on must not come back
+        wasSmearing = smearing;
+        if (pi (pitch) > 0)
+            speed = dsp::pitchChoiceSpeed (pi (pitch));
+        if (pi (filterType) > 0)
+            shownFilter = pi (filterType);
+        const bool guarded = fbAmt > 0.95f;
+        const float guardBack = 1.0f - dsp::msToCoeff (150.0f, sr);
+
         for (int i = 0; i < n; ++i)
         {
             if (glideMode)
@@ -106,8 +178,10 @@ public:
                 curDelay += glide * (targetDelay - curDelay); // bends the pitch while it moves
                 fadePos = 1.0f;
             }
-            else if (fadePos >= 1.0f && std::abs (targetDelay - curDelay) > 1.0f)
+            else if (fadePos >= 1.0f && (std::abs (targetDelay - curDelay) > 1.0f || patternNow != patternTo))
             {
+                patternOld = patternNow;
+                patternNow = patternTo;
                 prevDelay = curDelay; // start a crossfade from the old time to the new one
                 curDelay = targetDelay;
                 fadePos = 0.0f;
@@ -142,6 +216,68 @@ public:
                 if (fading)
                     wet[ch] = wet[ch] * fadeIn + line.read (ch, prevDelay * scale + wobble) * (1.0f - fadeIn);
             }
+            if (glideMode)
+                patternNow = patternOld = patternTo;
+
+            const float held[2] { wet[0], wet[1] }; // Freeze loops this, untouched by the stages below
+            if (pitching)
+            {
+                const float grain = std::min (0.085f * (float) sr, 1.6f * curDelay);
+                heads.step (speed, std::max (64.0f, grain));
+                const float a = pitchMix.next (pitchTo);
+                const float base = std::max (curDelay, dsp::PitchHeads::swing (speed, grain) + heads.jitterSamples + 2.0f);
+                for (int ch = 0; ch < 2; ++ch)
+                    wet[ch] += a * (heads.read (line, ch, base * (ch == 1 ? 1.0f + spr : 1.0f)) - wet[ch]);
+            }
+            if (reversing)
+            {
+                // One echo length at a time, played backwards; the edges fade so chunks join softly.
+                const float a = reverseAmt.next (reverseTo);
+                if (++reversePos >= reverseLen)
+                {
+                    float len = curDelay;
+                    while (len * (1.0f + (pitching ? std::max (1.0f, speed) : 1.0f)) > 4.1f * (float) sr)
+                        len *= 0.5f; // the longest notes don't fit, so they turn over twice as often
+                    reverseLen = std::max (64, (int) len);
+                    reversePos = 0;
+                }
+                const float edge = std::min (0.012f * (float) sr, 0.25f * (float) reverseLen);
+                const float in = std::min ({ 1.0f, (float) reversePos / edge, (float) (reverseLen - reversePos) / edge });
+                const float window = in * in * (3.0f - 2.0f * in);
+                const float pm = pitching ? pitchMix.now : 0.0f;
+                for (int ch = 0; ch < 2; ++ch)
+                {
+                    float r = line.read (ch, 2.0f * (float) reversePos + 1.0f);
+                    if (pitching)
+                        r += pm * (line.read (ch, (1.0f + speed) * (float) reversePos + 1.0f) - r);
+                    wet[ch] += a * (window * r - wet[ch]);
+                }
+            }
+            if (smearing)
+            {
+                const float a = smearAmt.next (smearTo);
+                for (int ch = 0; ch < 2; ++ch)
+                    wet[ch] += a * (blur.process (wet[ch], ch, 0.6f) - wet[ch]);
+                blur.advance();
+            }
+            float ring = 1.0f;
+            if (filtering)
+            {
+                if (--filterWait <= 0)
+                {
+                    filterWait = filterEvery;
+                    const float q = 0.707f * std::pow (17.0f, resoGlide.next (p (filterReso)) / 100.0f); // up to 12
+                    loopFilter.setup (shownFilter == 1 ? dsp::Svf::Type::lowPass : shownFilter == 2 ? dsp::Svf::Type::bandPass
+                                                                                                    : dsp::Svf::Type::highPass,
+                                      sr, freqGlide.next (p (filterFreq)), q);
+                    // Inside the loop the peak sits at 0 dB, so Resonance can't start a howl by itself.
+                    peak = shownFilter == 2 ? 1.0f : std::max (1.0f, q / std::sqrt (std::max (0.01f, 1.0f - 0.25f / (q * q))));
+                }
+                const float a = filterAmt.next (filterTo);
+                for (int ch = 0; ch < 2; ++ch)
+                    wet[ch] += a * (loopFilter.process (wet[ch], ch) / peak - wet[ch]);
+                ring = 1.0f + a * (std::pow (peak, 0.7f) - 1.0f); // what you hear gets most of it back
+            }
 
             float send[2];
             if (pp)
@@ -167,13 +303,28 @@ public:
                         s += 0.0004f * noiseGen.next();
                 }
                 line.push (ch, s);
-                fb[(size_t) ch] = wet[ch];
+                fb[(size_t) ch] = frz ? held[ch] : wet[ch];
             }
             line.advance();
 
+            for (float& w : wet)
+                w *= ring;
+            if (patternNow != 0 || (fading && patternOld != 0))
+                addPattern (wet, fading, fadeIn, 1.0f + spr);
+
             // Width on the echoes only.
             const float mid = 0.5f * (wet[0] + wet[1]), side = 0.5f * (wet[0] - wet[1]) * wid;
-            const float outL = (mid + side) * lvl * duckGain, outR = (mid - side) * lvl * duckGain;
+            float outL = (mid + side) * lvl * duckGain, outR = (mid - side) * lvl * duckGain;
+            if (guarded)
+            {
+                // Runaway echoes may fill the room up to full scale, never past it.
+                wetGuard += guardBack * (1.0f - wetGuard);
+                for (const auto& [dry, w] : { std::pair { inL * dryGain, outL }, std::pair { inR * dryGain, outR } })
+                    if (std::abs (dry) + std::abs (w) * wetGuard > 0.98f && std::abs (w) > 1.0e-6f)
+                        wetGuard = std::max (0.0f, 0.98f - std::abs (dry)) / std::abs (w);
+                outL *= wetGuard;
+                outR *= wetGuard;
+            }
             b.getWritePointer (0)[i] = inL * dryGain + outL;
             if (nch > 1)
                 b.getWritePointer (1)[i] = inR * dryGain + outR;
@@ -197,6 +348,69 @@ private:
     float curDelay = -1.0f, prevDelay = 0.0f; // samples; prevDelay is the time being faded out
     float fadePos = 1.0f;                     // 0..1 through a crossfade, 1 when none is running
     std::atomic<float> delayMs { 0.0f };
+
+    // v0.6.0
+    struct Tap { float at, gain, pan; }; // fraction of the echo time, level, -1 left to +1 right
+    struct Pattern { int count; float mainGain; std::array<Tap, 5> taps; };
+    static constexpr std::array<Pattern, 7> patterns { {
+        { 0, 1.0f, {} },
+        { 2, 0.9f, { { { 0.5f, 0.75f, -0.5f }, { 0.75f, 0.65f, 0.5f } } } },                                    // Gallop
+        { 2, 0.9f, { { { 1.0f / 3, 0.7f, -0.7f }, { 2.0f / 3, 0.8f, 0.7f } } } },                               // Triplets
+        { 1, 0.9f, { { { 0.75f, 0.9f, 0.0f } } } },                                                             // Dotted Pair
+        { 3, 1.0f, { { { 0.25f, 0.25f, -0.8f }, { 0.5f, 0.45f, 0.8f }, { 0.75f, 0.7f, -0.4f } } } },            // Rising
+        { 4, 0.35f, { { { 0.4f, 1.0f, 0.0f }, { 0.68f, 0.75f, -0.4f }, { 0.84f, 0.55f, 0.4f }, { 0.94f, 0.42f, -0.2f } } } }, // Bouncing Ball
+        { 5, 0.6f, { { { 0.13f, 0.5f, 0.9f }, { 0.29f, 0.6f, -0.9f }, { 0.47f, 0.5f, 0.5f }, { 0.62f, 0.65f, -0.6f }, { 0.83f, 0.5f, 1.0f } } } }, // Scatter
+    } };
+
+    /** Extra repeats between the main ones. Together they are as loud as the plain echo. */
+    void addPattern (float (&wet)[2], bool fading, float fadeIn, float rightScale) const noexcept
+    {
+        const float plain[2] { wet[0], wet[1] };
+        auto play = [&] (int which, float delay, float (&out)[2])
+        {
+            const auto& pat = patterns[(size_t) which];
+            float power = pat.mainGain * pat.mainGain;
+            for (int t = 0; t < pat.count; ++t)
+            {
+                const auto& tap = pat.taps[(size_t) t];
+                const float quiet = 1.0f - std::abs (tap.pan); // the channel it leans away from
+                power += tap.gain * tap.gain * 0.5f * (1.0f + quiet * quiet);
+            }
+            const float norm = 1.0f / std::sqrt (power);
+            for (int ch = 0; ch < 2; ++ch)
+                out[ch] = norm * pat.mainGain * plain[ch];
+            for (int t = 0; t < pat.count; ++t)
+            {
+                const auto& tap = pat.taps[(size_t) t];
+                for (int ch = 0; ch < 2; ++ch)
+                {
+                    const float side = 1.0f + (ch == 0 ? -tap.pan : tap.pan); // 0..2, one in the middle
+                    out[ch] += norm * tap.gain * std::min (1.0f, side)
+                               * line.read (ch, std::max (1.0f, delay * tap.at * (ch == 1 ? rightScale : 1.0f)));
+                }
+            }
+        };
+        float now[2];
+        play (patternNow, curDelay, now);
+        if (fading)
+        {
+            float old[2];
+            play (patternOld, prevDelay, old);
+            for (int ch = 0; ch < 2; ++ch)
+                now[ch] = old[ch] + fadeIn * (now[ch] - old[ch]);
+        }
+        wet[0] = now[0];
+        wet[1] = now[1];
+    }
+
+    static constexpr int filterEvery = 16;
+    dsp::Smear blur;
+    dsp::PitchHeads heads;
+    dsp::Svf loopFilter;
+    dsp::Glide smearAmt, reverseAmt, filterAmt, pitchMix, freqGlide, resoGlide;
+    int reversePos = 0, reverseLen = 0, filterWait = 0, shownFilter = 1, patternNow = 0, patternOld = 0;
+    float speed = 2.0f, peak = 1.0f, wetGuard = 1.0f;
+    bool fresh = true, wasSmearing = false;
 };
 
 } // namespace afax

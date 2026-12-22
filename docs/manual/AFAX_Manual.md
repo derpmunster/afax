@@ -294,6 +294,18 @@ Stereo delay with tempo sync, ping-pong, ducking and Digital / Tape / BBD charac
 | Mode | `diilei.mode` | Digital / Tape / BBD (Tape) | Digital: clean · Tape: warm, saturated · BBD: dark (tone capped at 4.5 kHz), with a little noise |
 
 Advanced: **Time** (1–2000 ms, 375), **Ping-Pong**, **Low Cut** (20–2000 Hz, 120), **Modulation** (0–100 %, 0), **Saturation** (0–100 %, 20), **L/R Offset** (0–50 %, 0), **Width** (0–100 %, 100), **Freeze**, **Kill Dry**, **Repitch**, **Duck Source** (Internal/External: External ducks the echoes under the sidechain key, e.g. the lead vocal, while the delay sits on another track).
+
+New in v0.6.0, all off until you use them:
+
+| Control | ID | Range (default) | What you hear |
+|---|---|---|---|
+| Smear (Simple) | `diilei.smear` | 0–100 % (0) | 20: repeats lose their edges → 50: they melt together → 100: an echo that turns into a reverb |
+| Reverse | `diilei.reverse` | Off/On (Off) | Each echo plays backwards. The second repeat of a reversed echo is forwards again |
+| Pattern | `diilei.pattern` | Off / Gallop / Triplets / Dotted Pair / Rising / Bouncing Ball / Scatter (Off) | Extra echoes between the main ones, at the same total loudness |
+| Echo Pitch, Pitch Amount | `diilei.pitch`, `diilei.pitchamt` | Off / Octave Up / Fifth Up / Octave Down (Off), 0–100 % (50) | Each repeat is shifted again, so echoes climb or sink. Low amounts add a halo |
+| Echo Filter, Filter Freq, Resonance | `diilei.filter`, `diilei.filterfreq`, `diilei.filterreso` | Off / Low-Pass / Band-Pass / High-Pass (Off), 80 Hz–12 kHz (1 kHz), 0–100 % (40) | A resonant filter in the loop: each repeat sounds more like the filter's own note |
+
+Nothing in the loop adds gain, so Feedback alone decides how long the echoes live. Above 95 % Feedback, runaway echoes stop at full scale instead of clipping your track. Pattern plays forwards even when Reverse is on.
 **Don't:** leave Kill Dry off on a send. Use the "Send: … Echo Only" preset.
 
 ---
@@ -311,6 +323,16 @@ Algorithmic reverb: early reflections, diffusion and an 8-line modulated feedbac
 | Reverb Level | `riiverbi.level` | 0–100 % (30) | Reverb volume on top of the dry signal |
 
 Advanced: **Low Cut** (20–1000 Hz, 100), **High Cut** (2–20 kHz, 16 kHz), **Early/Late** (0–100 %, 40), **Diffusion** (0–100 %, 75), **Modulation** (0–100 %, 30), **Width** (0–150 %, 100), **Bass Decay** (0.5–2×, 1.1×), **Duck** (0–100 %, 0), **Duck Source** (Internal/External), **Freeze**, **Kill Dry**.
+
+New in v0.6.0, all off until you use them:
+
+| Control | ID | Range (default) | What you hear |
+|---|---|---|---|
+| Bloom (Simple) | `riiverbi.bloom` | 0–100 % (0) | 30: a softer start → 100: no attack at all, the reverb swells up over most of a second |
+| Shimmer (Simple), Shimmer Pitch | `riiverbi.shimmer`, `riiverbi.shimmerpitch` | 0–100 % (0), Octave Up / Fifth Up / Octave Down | A pitched voice sings in the tail: 15 for air, 60 for angels. The tail stays as loud as before |
+| Long (4x) | `riiverbi.long` | Off/On (Off) | The tail lasts four times what Decay says, up to 80 seconds |
+| Tail Shape, Tail Length | `riiverbi.tail`, `riiverbi.taillength` | Natural / Gated / Reverse, 80–2000 ms (400) | Gated: full, then stops, like an 80s snare. Reverse: swells, then stops. Both react the same to quiet and loud hits. They use Tail Length instead of Decay |
+| Echo In, Echo Note, Echo Repeats | `riiverbi.echoin`, `riiverbi.echonote`, `riiverbi.echorepeats` | 0–100 % (0), 1/16–1/1 (1/8D), 0–95 % (45) | Echoes in time with the song that play into the reverb: delay and reverb in one instance |
 **Don't:** set Low Cut to 20 Hz on a vocal reverb. Mud. Start at 200–250 Hz.
 
 ---
@@ -536,7 +558,7 @@ Advanced: *Routing* **Routing** (Single / Serial / Parallel / Stereo A-left B-ri
 
 ## 6. Recipes (existing presets + tweaks)
 
-Each recipe uses only factory presets. Values in brackets are the preset's own values from the code.
+Recipes 1 to 8 use only factory presets. Values in brackets are the preset's own values from the code.
 
 **1. Lo-fi vocal that still sounds professional**
 - **Source:** lead vocal · **Routing:** insert
@@ -577,6 +599,11 @@ Each recipe uses only factory presets. Values in brackets are the preset's own v
 - **Source:** any loop · **Routing:** insert, then render
 - **Start:** Murskaaja › **Sampler: Dusty Breaks** [Sampler, 12 bit, 22050 Hz, Noise 10]. Bounce/resample the result, then put ÄfÄX on the bounce with Löyly › **Drums: Boom Bap Dust** [Vinyl, Warmth 50, Grain 40, Crackle 35].
 - **Why:** the second pass crunches the first pass's noise and aliasing too, which you can't get in one go.
+
+**9. Ethereal cloud from anything**
+- **Source:** vocal, guitar, piano, pad · **Routing:** send or insert
+- **Start:** Kaivo at Default. Space Hall, Size 80, Decay 8 s, **Bloom 70 %**, **Shimmer 35 %**, Reverb Level 60 %.
+- **Tweak:** add **Echo In** 60 % at 1/4 so the cloud keeps moving, and Duck 40 % so it waits for the source. Turn on **Long** for a breakdown and let the last note ring.
 
 > **Try This:** Recipe 4 on a clean 808 loop. Ten seconds, guaranteed grin.
 

@@ -76,3 +76,9 @@ It is a trim into the effect and the opposite trim out, so only the effect notic
 
 ## D25: Preset tags sit beside the frozen names (2026-12-22)
 The source is the category in the name. The purpose (Transform, Character, Fit, Fix) comes from rules in `src/PresetTags.cpp`, with exceptions listed by name. The browser uses Level Match without touching its parameter, so opening the list never writes automation, never adds undo steps, and never changes an offline bounce.
+
+## D26: Kaivo's gated and reversed tails are drawn, not triggered (2026-12-22)
+They are 96 jittered taps with a fixed envelope instead of a threshold and a timer, so a quiet ghost note and a loud hit get the same shape and there is nothing to set up. They replace the natural tail, and use Tail Length instead of Decay.
+
+## D27: Nothing inside Kaikuu's loop adds gain (2026-12-22)
+Smear, the resonant filter and the pitch voice are all at or below unity in the loop. The filter's peak is made up only in what you hear. Feedback therefore keeps its meaning whatever else is on. Above 95 % Feedback the echoes are held under full scale, which can make a runaway echo quieter than in v0.5.0 when it would have clipped.
