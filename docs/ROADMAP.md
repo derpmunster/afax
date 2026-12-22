@@ -203,10 +203,9 @@ The [report](https://claude.ai/artifact/K37fh8EUX3Gmx75u6Q6dgR) uses the same to
 
 ## Later
 
-From the v0.8.0 audit. The first five would change how old projects sound, so they wait for Eetu.
+From the v0.8.0 audit. The first four would change how old projects sound, so they wait for Eetu.
 
 - Kaikuu: with an Echo Filter on, Resonance turns the rest of the echo down, so even 107 % Feedback dies away.
-- Kaivo: the tail drops several dB at once where Bloom ends.
 - Amount above 100 % has nothing left to turn up in MultiKompro presets that are already at their maximum.
 - Output works after Bypass, so with a large Output the untouched sound jumps for a moment when Bypass is pressed.
 - MultiKompro and Räyhääjä with Clean Low: with Mix below 100 % the crossover's phase thins the sound.
