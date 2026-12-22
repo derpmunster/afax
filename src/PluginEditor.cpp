@@ -55,6 +55,12 @@ EditorView::EditorView (AfaxProcessor& p, Theme& t) : processor (p), theme (t)
     addAndMakeVisible (focusButton);
     focusAttachment = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment> (state, ParamIDs::focus, focusButton);
 
+    motionButton.getProperties().set (paramIdProperty, ParamIDs::motion);
+    motionButton.setClickingTogglesState (true);
+    motionButton.setTooltip (controlHelp (ParamIDs::motion));
+    addAndMakeVisible (motionButton);
+    motionAttachment = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment> (state, ParamIDs::motion, motionButton);
+
     setLevelButton.setTooltip ("Play the track and click: this listens for four seconds and brings the sound to the level the presets are made for, "
                                "then takes the change back out after the effect. Right-click to go back to 0 dB.");
     setLevelButton.onClick = [this]
@@ -103,7 +109,7 @@ EditorView::EditorView (AfaxProcessor& p, Theme& t) : processor (p), theme (t)
     // Compare: four sets of settings.
     compareLabel.setText ("Compare versions");
     levelLabel.setText ("Level");
-    listenLabel.setText ("Listen");
+    listenLabel.setText ("Tools");
     for (auto* l : { &compareLabel, &levelLabel, &listenLabel })
     {
         l->setJustification (juce::Justification::centredLeft);
@@ -141,6 +147,8 @@ EditorView::EditorView (AfaxProcessor& p, Theme& t) : processor (p), theme (t)
     addAndMakeVisible (redoButton);
     setWantsKeyboardFocus (true);
 
+    setupKnob (amountKnob, ParamIDs::amount, "Amount");
+    amountKnob.slider.getProperties().set (Theme::fillsFrom, 100.0);
     setupKnob (inKnob, ParamIDs::inGain, "Input");
     setupKnob (mixKnob, ParamIDs::mix, "Mix");
     setupKnob (outKnob, ParamIDs::outGain, "Output");
@@ -256,6 +264,7 @@ void EditorView::rebuildControls()
     gainHistory.reset();
     cabinetStrip.reset();
     focusBar.reset();
+    motionBar.reset();
 
     auto& effect = processor.getEffectHost().get ((int) shownEffect);
     grShownDb = 0.0f;
@@ -286,6 +295,11 @@ void EditorView::rebuildControls()
         focusBar = std::make_unique<FocusBar> (processor);
         addAndMakeVisible (*focusBar);
     }
+    if (motionButton.getToggleState())
+    {
+        motionBar = std::make_unique<MotionBar> (processor, shownEffect);
+        addAndMakeVisible (*motionBar);
+    }
     panel = std::make_unique<ParamPanel> (processor.getState(), effect.getUiParams(), advanced, mainControlOf (shownEffect));
     viewport.setViewedComponent (panel.get(), false);
     viewport.setViewPosition (0, 0);
@@ -312,7 +326,7 @@ void EditorView::refreshTools()
     if (matchButton.getY() != (usable ? focusButton : deltaButton).getY())
         matchButton.setTopLeftPosition (matchButton.getX(), (usable ? focusButton : deltaButton).getY()); // no gap where Set Level would be
     matchInfoArea.setY (matchButton.getY());
-    listenLabel.setText (usable ? "Listen and focus" : "Listen");
+    motionButton.setTopLeftPosition (usable ? focusButton.getRight() + 2 : focusButton.getX(), motionButton.getY());
 
     const auto& listener = processor.getSetLevel();
     const float trim = processor.getState().getRawParameterValue (ParamIDs::trim)->load();
@@ -387,8 +401,12 @@ void EditorView::timerCallback()
     if (updateStatus())
         repaint (statusArea);
 
-    if ((focusBar != nullptr) != (AfaxProcessor::canFocus (shownEffect) && focusButton.getToggleState()))
+    if ((focusBar != nullptr) != (AfaxProcessor::canFocus (shownEffect) && focusButton.getToggleState())
+        || (motionBar != nullptr) != motionButton.getToggleState())
         rebuildControls();
+    if (motionBar != nullptr)
+        motionBar->refresh();
+    panel->showMovement (processor.getEffectHost().get ((int) shownEffect));
     refreshTools();
     refreshWorkflowButtons();
     if (processor.getPresets().getCurrentName() != shownPresetName)
@@ -755,20 +773,22 @@ void EditorView::resized()
     auto foot = footerArea.reduced (margin, 0).withTrimmedTop (12).withTrimmedBottom (10);
     auto place = [&foot] (Knob& k)
     {
-        auto b = foot.removeFromLeft (92);
+        auto b = foot.removeFromLeft (80);
         k.label.setBounds (b.removeFromTop (18));
         k.slider.setBounds (b);
     };
+    place (amountKnob);
+    foot.removeFromLeft (22);
     inMeterArea = foot.removeFromLeft (14);
-    foot.removeFromLeft (6);
+    foot.removeFromLeft (4);
     place (inKnob);
     place (mixKnob);
     place (outKnob);
-    foot.removeFromLeft (6);
+    foot.removeFromLeft (4);
     outMeterArea = foot.removeFromLeft (14);
 
-    foot.removeFromLeft (40);
-    const int gap = 20, column = (foot.getWidth() - 2 * gap) / 3;
+    foot.removeFromLeft (30);
+    const int gap = 16, column = (foot.getWidth() - 2 * gap) / 3;
     auto rows = [] (juce::Rectangle<int> c, juce::Component& label)
     {
         label.setBounds (c.removeFromTop (18));
@@ -799,7 +819,8 @@ void EditorView::resized()
     {
         auto [delta, focus] = rows (foot, listenLabel);
         deltaButton.setBounds (delta);
-        focusButton.setBounds (focus);
+        focusButton.setBounds (focus.removeFromLeft (focus.getWidth() / 2 - 1));
+        motionButton.setBounds (focus.withTrimmedLeft (2));
     }
 
     layoutBody();
@@ -833,10 +854,16 @@ void EditorView::layoutBody()
         focusBar->setBounds (r.removeFromTop (FocusBar::height));
         r.removeFromTop (8);
     }
+    if (motionBar != nullptr)
+    {
+        motionBar->setBounds (r.removeFromTop (MotionBar::height));
+        r.removeFromTop (8);
+    }
+    const int bars = (focusBar != nullptr ? 1 : 0) + (motionBar != nullptr ? 1 : 0), display = 164 - 32 * bars;
     if (! advanced && look.drawInstrument != nullptr)
     {
         // The instrument: an object from the theme beside a graph, together as wide as the controls.
-        auto strip = r.removeFromTop (focusBar != nullptr ? 132 : 164);
+        auto strip = r.removeFromTop (display);
         r.removeFromTop (8);
         areas.object = strip.removeFromLeft (strip.getHeight()).toFloat();
         strip.removeFromLeft (16);
@@ -852,7 +879,7 @@ void EditorView::layoutBody()
     if (curve != nullptr)
     {
         const int below = maisteriStrip != nullptr ? 8 + 46 + 6 : 8;
-        curve->setBounds (r.removeFromTop (advanced ? snapped (r, maisteriStrip != nullptr ? 110 : 150, below) : maisteriStrip != nullptr ? 108 : focusBar != nullptr ? 132 : 164));
+        curve->setBounds (r.removeFromTop (advanced ? snapped (r, maisteriStrip != nullptr ? 110 : 150, below) : maisteriStrip != nullptr ? (motionBar != nullptr ? 84 : 108) : display));
         r.removeFromTop (8);
     }
     if (maisteriStrip != nullptr)

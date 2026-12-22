@@ -1,6 +1,7 @@
 #pragma once
 
 #include "EffectBase.h"
+#include "dsp/Broken.h"
 #include "dsp/Dynamics.h"
 
 namespace afax
@@ -9,14 +10,20 @@ namespace afax
 /** Löyly — analog warmth and grain. Warmth pushes the sound through a choice of
     analog stages (tube, tape, console, transformer, vinyl); Grain adds the hiss and
     texture of old gear, following the music so it never hisses on its own; Wobble
-    adds tape wow and flutter. Loudness-matched, so warmer never just means louder. */
+    adds tape wow and flutter. Loudness-matched, so warmer never just means louder.
+
+    v0.7.0: Worn wears the machine down, from hi-fi to barely working: the tone sags and comes
+    back, the lows thin out, contact comes and goes. Character Depth gives each character its own
+    tone curve on top of its distortion; at 0 % they are as close as they were before. */
 class Loyly final : public EffectBase
 {
 public:
     Loyly() : EffectBase (EffectId::loyly) {}
 
     enum P { warmth, grain, character, tone, wobble, autoGain, bias, body, age, crackle, grainTone, flutter, drift,
-             quality, numParams }; // v0.5.0: quality appended
+             quality,             // v0.5.0
+             worn, characterDepth, // v0.7.0
+             numParams };
     enum Character { tube, tape, console, transformer, vinyl, numCharacters };
 
     static const juce::StringArray& characterNames()
@@ -45,6 +52,12 @@ public:
         // v0.5.0 (appended): High runs the analog stage at twice the sample rate.
         setGroup ("Colour");
         addChoice (g, "quality", "Quality", { "Eco", "High (2x)" }, 0, false);
+        // v0.7.0 (appended). Projects saved before 0.7.0 load with Character Depth at 0 % (see legacyDefaults).
+        setVersionHint (3);
+        setGroup ({});
+        addFloat (g, "worn", "Worn", 0.0f, 100.0f, 0.0f, Unit::percent, true);
+        setGroup ("Colour");
+        addFloat (g, "chardepth", "Character Depth", 0.0f, 100.0f, 100.0f, Unit::percent, false);
         orderUiGroups ({ juce::String(), "Colour", "Grain and wobble" });
     }
 
@@ -54,7 +67,7 @@ public:
         baseDelay = (float) std::round (baseDelayMs * 0.001 * sr); // whole samples: no interpolation blur when Wobble is off
         line.setMaxSamples ((int) std::ceil (2.0 * baseDelay) + 8, 2);
         latency.store (juce::roundToInt (baseDelay));
-        ag.prepare (sr, (int) spec.maximumBlockSize);
+        ag.prepare (sr);
         envelope.setup (sr, 5.0f, 200.0f);
         oversampler = std::make_unique<juce::dsp::Oversampling<float>> (
             2, 1, juce::dsp::Oversampling<float>::filterHalfBandPolyphaseIIR, true, true);
@@ -87,6 +100,11 @@ public:
         wander[0].reset (0.0f); wander[1].reset (0.5f);
         click = {};
         lastGain = 1.0f;
+        for (auto* f : { &toneLow, &toneMid, &toneTop })
+            f->reset();
+        earIn.reset();
+        earOut.reset();
+        wear.reset();
     }
 
     void process (const ProcessContext& c) override
@@ -94,7 +112,9 @@ public:
         auto& b = c.main;
         const int n = b.getNumSamples();
         const int nch = std::min (2, b.getNumChannels());
-        const float inRms = dsp::blockRms (b, n);
+        // With Character Depth the lows change a lot, and the ear hardly counts them, so neither does Auto Gain.
+        const bool shaping = p (characterDepth) * p (warmth) > 0.0f;
+        const float inRms = shaping ? rmsAboveLows (b, n, earIn) : dsp::blockRms (b, n);
 
         // How each analog stage behaves: drive range, even-harmonic bias scale, how much
         // the lows saturate more than the highs, tape-style emphasis, top-end roll-off,
@@ -111,10 +131,28 @@ public:
         const auto& v = voicings[model];
 
         const float W = p (warmth) / 100.0f, G = p (grain) / 100.0f, ageAmt = p (age) / 100.0f;
+        // Character Depth: each character's own tone curve, and more of what makes it distort its way.
+        // Full from Warmth 40 %, gone at 0 %.
+        struct Curve { float lowHz, lowDb, midHz, midQ, midDb, topHz, topDb, moreBias, moreLows; };
+        static constexpr Curve curves[numCharacters] {
+            { 120.0f,  0.5f,  800.0f, 0.6f,  3.0f,  6000.0f, -3.0f, 0.6f, 0.0f },  // Tube: forward mids, soft top
+            {  90.0f,  2.0f, 3000.0f, 0.7f, -1.0f,  8000.0f, -4.5f, 0.0f, 0.2f },  // Tape: full lows, rounded top
+            {  90.0f, -2.0f, 3800.0f, 0.8f,  2.0f, 10000.0f,  3.0f, 0.0f, 0.0f },  // Console: tight, present, open
+            {  80.0f,  4.5f,  450.0f, 0.7f, -2.5f, 12000.0f,  0.5f, 0.2f, 1.0f },  // Transformer: heavy lows, scooped
+            { 110.0f, -5.0f, 1600.0f, 0.5f,  2.5f,  5000.0f, -8.0f, 0.2f, 0.0f },  // Vinyl: narrow and old
+        };
+        const auto& cv = curves[model];
+        const float shaped = p (characterDepth) / 100.0f * std::min (1.0f, 2.5f * W);
+        if (shaping)
+        {
+            toneLow.setup (dsp::Svf::Type::lowShelf, sr, cv.lowHz, 0.7f, cv.lowDb * shaped);
+            toneMid.setup (dsp::Svf::Type::bell, sr, cv.midHz, cv.midQ, cv.midDb * shaped);
+            toneTop.setup (dsp::Svf::Type::highShelf, sr, cv.topHz, 0.6f, cv.topDb * shaped);
+        }
         const float drive = dsp::dbToGain (W * v.maxDriveDb);
         const float norm = std::pow (drive, -0.85f); // +3.6 dB at most when Auto Gain is off
-        const float biasAmt = 0.6f * (p (bias) / 100.0f) * v.biasScale;
-        const float lowExtra = v.lowDrive * W;
+        const float biasAmt = 0.6f * (p (bias) / 100.0f) * (v.biasScale + shaped * cv.moreBias);
+        const float lowExtra = (v.lowDrive + shaped * cv.moreLows) * W;
         const float bodyAmt = p (body) / 100.0f;
         const float tilt = p (tone) / 100.0f;
 
@@ -210,6 +248,8 @@ public:
                 y = bump.process (y, ch);
                 y = ageLp.process (y, ch);
                 y = highShelf.process (lowShelf.process (y, ch), ch);
+                if (shaping)
+                    y = toneTop.process (toneMid.process (toneLow.process (y, ch), ch), ch);
 
                 // Grain on top, spread across the stereo field by Stereo Drift.
                 const float own = rng.next();
@@ -230,7 +270,7 @@ public:
         }
 
         const float gStart = lastGain;
-        const float gEnd = pb (autoGain) ? ag.update (inRms, dsp::blockRms (b, n)) : 1.0f;
+        const float gEnd = pb (autoGain) ? ag.update (inRms, shaping ? rmsAboveLows (b, n, earOut) : dsp::blockRms (b, n), n) : 1.0f;
         lastGain = gEnd;
         for (int ch = 0; ch < nch; ++ch)
         {
@@ -238,6 +278,9 @@ public:
             for (int i = 0; i < n; ++i)
                 x[i] *= gStart + (gEnd - gStart) * (float) (i + 1) / (float) n;
         }
+
+        // After Auto Gain, which would otherwise try to fill the dropouts.
+        wear.process (b, n, nch, p (worn) / 100.0f, sr);
     }
 
     juce::String getStatusText() const override
@@ -246,6 +289,8 @@ public:
         auto text = characterNames()[juce::jlimit (0, numCharacters - 1, pi (character))] + ", "
                     + juce::String (60 + juce::roundToInt (p (warmth) * 0.5f)) + juce::String::fromUTF8 (" \xc2\xb0" "C")
                     + ", grain " + juce::String (juce::roundToInt (p (grain))) + " %";
+        if (p (worn) > 0.5f)
+            text << ", worn " << juce::roundToInt (p (worn)) << " %";
         if (p (wobble) > 0.5f)
             text << ", wobble " << juce::roundToInt (p (wobble)) << " %";
         return text;
@@ -280,7 +325,26 @@ private:
     std::unique_ptr<juce::dsp::Oversampling<float>> oversampler;
     juce::AudioBuffer<float> input;
     bool lastHigh = false;
-    dsp::Svf bump, lowShelf, highShelf;
+    dsp::Svf bump, lowShelf, highShelf, toneLow, toneMid, toneTop;
+    dsp::Wear wear;
+    dsp::OnePole earIn, earOut;
+
+    float rmsAboveLows (const juce::AudioBuffer<float>& b, int n, dsp::OnePole& ear) noexcept
+    {
+        ear.setCutoff (sr, 200.0f);
+        double sum = 0.0;
+        const int nch = std::min (2, b.getNumChannels());
+        for (int ch = 0; ch < nch; ++ch)
+        {
+            const auto* x = b.getReadPointer (ch);
+            for (int i = 0; i < n; ++i)
+            {
+                const float y = ear.highPass (x[i], ch);
+                sum += y * y;
+            }
+        }
+        return (float) std::sqrt (sum / std::max (1, n * nch));
+    }
     dsp::CutFilter ageLp;
     dsp::OnePole noiseLp, noiseHp, crackleHp, dcBlock;
     dsp::EnvelopeFollower envelope;

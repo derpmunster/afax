@@ -1,5 +1,6 @@
 #include "Lines.h"
 #include "PluginProcessor.h"
+#include "Presets.h"
 
 namespace afax
 {
@@ -34,6 +35,8 @@ Lines::Snapshot Lines::capture() const
     for (auto* id : { ParamIDs::effect, ParamIDs::inGain, ParamIDs::mix, ParamIDs::outGain, ParamIDs::focus, ParamIDs::focusLow,
                       ParamIDs::focusHigh, ParamIDs::focusPart, ParamIDs::focusWhen })
         snap.push_back ({ id, state.getParameter (id)->getValue() });
+    for (auto* id : ParamIDs::movement)
+        snap.push_back ({ id, state.getParameter (id)->getValue() });
     for (auto* p : state.processor.getParameters())
         if (auto* ranged = dynamic_cast<juce::RangedAudioParameter*> (p))
             if (ranged->getParameterID().startsWith (prefix))
@@ -44,10 +47,25 @@ Lines::Snapshot Lines::capture() const
 void Lines::recall (const Snapshot& snap, const juce::String& undoName)
 {
     const UndoHistory::ScopedGroup group (undo, undoName);
+    auto set = [this] (const juce::String& id, float normalised)
+    {
+        if (auto* p = state.getParameter (id))
+            if (std::abs (p->getValue() - normalised) > 1.0e-7f)
+                UndoHistory::setAsGesture (*p, normalised);
+    };
     for (const auto& v : snap) // the effect choice comes first, then its parameters
-        if (auto* p = state.getParameter (v.id))
-            if (std::abs (p->getValue() - v.normalised) > 1.0e-7f)
-                UndoHistory::setAsGesture (*p, v.normalised);
+        set (v.id, v.normalised);
+
+    // Settings from after the version was stored, by an older ÄfÄX: as it sounded then.
+    for (const auto& v : capture())
+        if (std::none_of (snap.begin(), snap.end(), [&v] (const Value& s) { return s.id == v.id; }))
+        {
+            auto normalised = state.getParameter (v.id)->getDefaultValue();
+            for (const auto& old : legacyDefaults)
+                if (v.id == old.id)
+                    normalised = state.getParameter (v.id)->convertTo0to1 (old.value);
+            set (v.id, normalised);
+        }
 }
 
 void Lines::select (int line)

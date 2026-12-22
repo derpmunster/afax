@@ -1,6 +1,7 @@
 #pragma once
 
 #include "EffectBase.h"
+#include "dsp/Broken.h"
 #include "dsp/DspCore.h"
 #include <atomic>
 #include <complex>
@@ -15,7 +16,12 @@ namespace afax
     The Poly, Ladder, Grit and State types cover the owner's TapparSAW synth filters; Comb, Vowel
     (the eight Finnish vowels) and the extra State shapes are ÄfÄX additions. Non-linear types run
     at twice the sample rate (two filter ticks per sample, averaged). Resonance is capped below
-    self-oscillation, so the filter always rings out once the input stops. */
+    self-oscillation, so the filter always rings out once the input stops.
+
+    v0.7.0: Ring Mod multiplies the sound by a tone at Cutoff. Shift Up and Shift Down move every
+    frequency by the same number of Hz (a twentieth of Cutoff, so 1 Hz to 1 kHz), and Resonance
+    feeds the result back for spirals. Formant moves the vowels without changing which vowel it is,
+    and Pattern offers ready-made step patterns. */
 class Suodatin final : public EffectBase
 {
 public:
@@ -30,6 +36,7 @@ public:
         lfoShape, lfoSync, lfoNote, lfoStereo,
         seqAmount, seqSteps, seqNote, seqGlide, step1, step2, step3, step4, step5, step6, step7, step8,
         autoGain, // v0.5.0, appended
+        formant, pattern, level, // v0.7.0
         numParams
     };
 
@@ -37,6 +44,7 @@ public:
     {
         poly24, poly12, polyBp, poly24Hp, ladder24, ladder12, gritLp, gritHp,
         stateLp, stateBp, stateNotch, stateHp, statePeak, stateAllPass, combPlus, combMinus, vowel, gritBp,
+        ringMod, shiftUp, shiftDown, // v0.7.0
         numTypes
     };
 
@@ -47,7 +55,8 @@ public:
     {
         static const juce::StringArray t { "Poly 24 LP", "Poly 12 LP", "Poly BP", "Poly 24 HP", "Ladder 24 LP", "Ladder 12 LP",
                                            "Grit LP", "Grit HP", "State LP", "State BP", "State Notch", "State HP", "State Peak",
-                                           "State All-Pass", "Comb +", "Comb -", "Vowel", "Grit BP" };
+                                           "State All-Pass", "Comb +", "Comb -", "Vowel", "Grit BP",
+                                           "Ring Mod", "Shift Up", "Shift Down" };
         return t;
     }
 
@@ -88,14 +97,36 @@ public:
         addChoice (g, "seqsteps", "Steps", { "2", "3", "4", "5", "6", "7", "8" }, 6, false);
         addChoice (g, "seqnote", "Step Length", noteDivisionNames(), 3, false); // 1/16
         addFloat (g, "seqglide", "Glide", 0.0f, 100.0f, 10.0f, Unit::percent, false);
-        const float pattern[8] { 100.0f, 20.0f, 60.0f, 0.0f, 80.0f, 35.0f, 50.0f, 10.0f };
+        const float usual[8] { 100.0f, 20.0f, 60.0f, 0.0f, 80.0f, 35.0f, 50.0f, 10.0f };
         for (int s = 0; s < 8; ++s)
-            addFloat (g, "step" + juce::String (s + 1), "Step " + juce::String (s + 1), 0.0f, 100.0f, pattern[s], Unit::percent, false);
+            addFloat (g, "step" + juce::String (s + 1), "Step " + juce::String (s + 1), 0.0f, 100.0f, usual[s], Unit::percent, false);
 
         // v0.5.0 (appended). Projects saved before 0.5.0 load with Auto Gain off (see legacyDefaults).
         setGroup ({});
         addBool (g, "autogain", "Auto Gain", true, false);
+        // v0.7.0 (appended).
+        setVersionHint (3);
+        addFloat (g, "formant", "Formant", -12.0f, 12.0f, 0.0f, Unit::semitones, false);
+        setGroup ("Sequencer");
+        addChoice (g, "pattern", "Pattern", patternNames(), 0, false);
+        setGroup ({});
+        addFloat (g, "level", "Level", -24.0f, 12.0f, 0.0f, Unit::dB, false);
         orderUiGroups ({ juce::String() }); // shown with the main controls
+    }
+
+    /** Ready-made step patterns; the first uses the Step knobs. */
+    static const juce::StringArray& patternNames()
+    {
+        static const juce::StringArray names { "Own Steps", "Rise", "Fall", "Arch", "Zigzag", "Stairs", "Off-Beats", "Pump", "Trance", "Gallop", "Acid" };
+        return names;
+    }
+    static float patternStep (int which, int step) noexcept
+    {
+        static constexpr float steps[][8] { { 0, 14, 28, 43, 57, 71, 86, 100 },    { 100, 86, 71, 57, 43, 28, 14, 0 },  { 0, 33, 66, 100, 100, 66, 33, 0 },
+                                            { 0, 100, 25, 100, 50, 100, 75, 100 }, { 0, 0, 33, 33, 66, 66, 100, 100 },  { 0, 0, 100, 60, 0, 0, 100, 60 },
+                                            { 0, 45, 80, 100, 0, 45, 80, 100 },    { 100, 0, 100, 100, 0, 100, 100, 0 }, { 100, 0, 60, 80, 100, 0, 60, 80 },
+                                            { 100, 20, 60, 0, 85, 35, 100, 50 } };
+        return steps[juce::jlimit (0, (int) std::size (steps) - 1, which - 1)][step & 7] / 100.0f;
     }
 
     void prepare (const juce::dsp::ProcessSpec& spec) override
@@ -106,7 +137,7 @@ public:
             for (auto& c : *bank)
                 c.comb.assign ((size_t) combSize, 0.0f);
         envelope.setup (sr, p (envAttack), p (envRelease));
-        ag.prepare (sr, (int) spec.maximumBlockSize, 3.0f);
+        ag.prepare (sr, 3.0f);
         {
             const juce::SpinLock::ScopedLockType sl (analyserLock);
             if (analyser.empty())
@@ -143,6 +174,8 @@ public:
         smoothedCutoff = -1.0f;
         liveModOct.store (0.0f);
         lastGain = 1.0f;
+        lastModels = -1;
+        outLevel.reset();
         dcIn = { 0.0f, 0.0f };
         dcOut = { 0.0f, 0.0f };
         controlCountdown = 0;
@@ -274,8 +307,13 @@ public:
 
         // Auto Gain (v0.5.0): slow (3 s), so band-pass and formant settings come back up
         // to the input's level while LFO, envelope and sequencer pulses keep their shape.
+        // Another filter model can be 15 dB louder or quieter, so then it catches up at once.
+        const int models = pi (type) + 64 * pi (typeB) + 4096 * pi (routing);
+        if (models != lastModels && lastModels >= 0)
+            ag.hurry();
+        lastModels = models;
         const float gStart = lastGain;
-        const float gEnd = pb (autoGain) ? ag.update (inRms, dsp::blockRms (b, n)) : 1.0f;
+        const float gEnd = pb (autoGain) ? ag.update (inRms, dsp::blockRms (b, n), n) : 1.0f;
         lastGain = gEnd;
         if (std::abs (gStart - 1.0f) > 1.0e-6f || std::abs (gEnd - 1.0f) > 1.0e-6f)
             for (int ch = 0; ch < nch; ++ch)
@@ -284,13 +322,17 @@ public:
                 for (int i = 0; i < n; ++i)
                     d[i] *= gStart + (gEnd - gStart) * (float) (i + 1) / (float) n;
             }
+        outLevel.apply (b, n, nch, p (level));
     }
 
     juce::String getStatusText() const override
     {
         const float hz = displayCutoff();
         const juce::String f = hz >= 1000.0f ? fixed (hz / 1000.0f, hz >= 10000.0f ? 1 : 2) + " kHz" : fixed (hz, hz < 100.0f ? 1 : 0) + " Hz";
-        return typeNames()[juce::jlimit (0, numTypes - 1, pi (type))] + ", " + f + ", resonance "
+        const int t = juce::jlimit (0, numTypes - 1, pi (type));
+        if (isShift (t))
+            return typeNames()[t] + ", " + fixed (hz * shiftPerCutoff, hz < 2000.0f ? 1 : 0) + " Hz";
+        return typeNames()[t] + ", " + f + ", resonance "
                + juce::String (juce::roundToInt (p (resonance))) + " %";
     }
 
@@ -382,6 +424,8 @@ public:
     }
 
 private:
+    static bool isShift (int t) noexcept { return t == shiftUp || t == shiftDown; }
+    static constexpr float shiftPerCutoff = 0.05f;
     static constexpr float minHz = 16.0f;
     static constexpr int controlStep = 8;
     static constexpr float vowelGains[3] { 1.0f, 0.7f, 0.45f };
@@ -397,6 +441,8 @@ private:
         float delay = 100.0f, combFb = 0.0f, combNorm = 1.0f;
         // Vowel (1x rate): three band-passes
         float va1[3] {}, va2[3] {}, va3[3] {}, vk[3] {};
+        // Ring Mod and Shift (1x rate): cycles per sample, and what goes round again
+        float turn = 0.0f, again = 0.0f;
     };
 
     struct Core
@@ -407,6 +453,7 @@ private:
         float combLp = 0.0f;
         std::vector<float> comb;
         int combPos = 0;
+        dsp::Carrier carrier;
 
         void clear()
         {
@@ -417,6 +464,7 @@ private:
             combLp = 0.0f;
             std::fill (comb.begin(), comb.end(), 0.0f);
             combPos = 0;
+            carrier.reset();
         }
     };
 
@@ -488,10 +536,21 @@ private:
             c.combNorm = 1.0f - 0.6f * std::abs (c.combFb);
             return;
         }
+        if (t == ringMod || isShift (t))
+        {
+            c.turn = hz / (float) sr * (t == ringMod ? 1.0f : t == shiftUp ? shiftPerCutoff : -shiftPerCutoff);
+            c.again = (t == ringMod ? 0.6f : 0.85f) * reso; // a ring modulator's peaks are 3 dB up: below 1 all the way round
+            c.delay = std::min ((float) (combSize - 4), 0.012f * (float) sr);
+            c.makeup *= 1.0f - 0.35f * reso;
+            return;
+        }
         if (t == vowel)
         {
             float f[3];
             vowelAt (vowelPosition (hz), f);
+            const float moved = std::exp2 (p (formant) / 12.0f);
+            for (auto& v : f)
+                v *= moved;
             const float q = 5.0f + 20.0f * reso;
             c.makeup *= std::sqrt (q / 5.0f); // narrower formants pass less, so they get a little more level back
             for (int k = 0; k < 3; ++k)
@@ -601,6 +660,20 @@ private:
             s.combPos = (s.combPos + 1) % size;
             return y * c.combNorm * c.makeup;
         }
+        if (t == ringMod || isShift (t))
+        {
+            float in = x * c.driveGain;
+            if (c.again > 0.0f && ! s.comb.empty()) // round again a little later, moved once more each time
+                in += c.again * s.comb[(size_t) ((s.combPos - (int) c.delay + (int) s.comb.size()) % (int) s.comb.size())];
+            in = 1.6f * tanhFast (in * 0.625f);
+            const float y = t == ringMod ? s.carrier.ring (in, c.turn) : s.carrier.shift (in, c.turn);
+            if (! s.comb.empty())
+            {
+                s.comb[(size_t) s.combPos] = y;
+                s.combPos = (s.combPos + 1) % (int) s.comb.size();
+            }
+            return y * c.makeup;
+        }
         if (t == vowel)
         {
             const float pre = 1.6f * tanhFast (x * c.driveGain * 0.625f);
@@ -685,7 +758,8 @@ private:
         const double stepSamples = std::max (1.0, noteDivisionBeats (pi (seqNote)) * 60.0 / std::max (20.0, bpm) * sr);
         seqClock += controlStep;
         const int stepIndex = (int) std::fmod (std::floor (seqClock / stepSamples), (double) numSteps);
-        const float stepTarget = p (step1 + stepIndex) / 100.0f;
+        const int ready = pi (pattern);
+        const float stepTarget = ready > 0 ? patternStep (ready, stepIndex) : p (step1 + stepIndex) / 100.0f;
         const double glideTime = 0.002 + (p (seqGlide) / 100.0) * stepSamples / sr * 0.6;
         if (seqValue < 0.0f)
             seqValue = stepTarget;
@@ -716,9 +790,11 @@ private:
     }
 
     /** Analog-prototype response of one filter type, for the display. */
-    static std::complex<float> response (int t, float fc, float reso, float f)
+    std::complex<float> response (int t, float fc, float reso, float f) const
     {
         using C = std::complex<float>;
+        if (t >= ringMod)
+            return 1.0f; // these move frequencies instead of picking them
         const C s (0.0f, f / std::max (1.0f, fc));
         const float k = feedbackFor (t, reso);
         if (t <= ladder12)
@@ -745,6 +821,8 @@ private:
         {
             float fr[3];
             vowelAt (vowelPosition (fc), fr);
+            for (auto& v : fr)
+                v *= std::exp2 (p (formant) / 12.0f);
             const float q = 5.0f + 20.0f * reso;
             C y = 0.0f;
             for (int i = 0; i < 3; ++i)
@@ -779,7 +857,9 @@ private:
     dsp::EnvelopeFollower envelope;
     dsp::Noise rng;
     dsp::AutoGain ag;
+    dsp::OutLevel outLevel;
     float lastGain = 1.0f;
+    int lastModels = -1;
     std::array<float, 2> dcIn {}, dcOut {};
     double lfoPhase = 0.0;
     std::array<std::pair<float, float>, 2> lfoRandom {}; // (current, previous)

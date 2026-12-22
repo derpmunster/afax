@@ -11,7 +11,8 @@ namespace afax
 enum class PresetPurpose { none, transform, character, fit, fix };
 
 /** A built-in starting point. Values are plain (display) units, keyed by the parameter
-    name inside the effect ("threshold", "b3gain"), or "mix" for the global Mix. */
+    name inside the effect ("threshold", "b3gain"), "mix" for the global Mix, or one of
+    ParamIDs::movement for Motion ("motion", "motion_depth"). */
 struct FactoryPreset
 {
     EffectId effect;
@@ -22,6 +23,7 @@ struct FactoryPreset
 
 const std::vector<FactoryPreset>& getFactoryPresets();
 const std::vector<FactoryPreset>& getStartHerePresets(); // part of the list above
+const std::vector<FactoryPreset>& getMovementPresets();  // so is this
 
 /** Every factory preset is named "<Category>: <name>", with the category from this
     list. Frozen in v0.5.0: add categories only when nothing here fits. */
@@ -30,11 +32,19 @@ const juce::StringArray& presetCategories();
 juce::String purposeName (PresetPurpose); // "Transform"..., empty for none
 PresetPurpose purposeFromName (const juce::String&);
 
+/** Settings that didn't exist when a project or a user's preset was saved take their default,
+    except the ones in this list, which keep the old sound: projects from before v0.5.0 had no
+    Auto Gain on MultiKompro or Suodatin, those from before v0.6.0 none on Väpättäjä or Piu-Pau,
+    and Löyly had no Character Depth before v0.7.0. */
+struct LegacyDefault { const char* id; float value; };
+inline constexpr LegacyDefault legacyDefaults[] { { "moltibandi.autogain", 0.0f }, { "suodatin.autogain", 0.0f }, { "flainsari.autogain", 0.0f },
+                                                  { "feisseri.autogain", 0.0f }, { "loyly.chardepth", 0.0f } };
+
 /** Lists, loads and saves presets for one effect at a time.
 
     Loading a preset resets every parameter of its effect to the default, applies the
-    preset's values and sets Mix (100 % unless the preset says otherwise). Input and
-    Output gain are left alone. A load is one undo step. User presets are XML files
+    preset's values, sets Mix and Amount (100 % unless the preset says otherwise) and turns
+    Motion off or on as the preset has it. Input and Output gain are left alone. A load is one undo step. User presets are XML files
     (.afaxpreset) in Documents/AfAX/Presets/<effect>/. */
 class PresetManager
 {

@@ -1,6 +1,6 @@
 // Renders the editor for every effect to PNG files (docs gallery, visual review).
 // Plays a short test signal first so meters, instruments and the EQ analyser show live values.
-// Usage: afax_screenshots <output-dir> [scale] [focus|browser|windows]   (Focus on, the preset list, or the menus and the save window)
+// Usage: afax_screenshots <output-dir> [scale] [focus|motion|browser|windows]   (Focus on, Motion and Amount on, the preset list, or the menus and the save window)
 #include "PluginEditor.h"
 #include "PluginProcessor.h"
 #include <juce_gui_basics/juce_gui_basics.h>
@@ -103,6 +103,11 @@ int main (int argc, char** argv)
         wanted.addIfNotAlreadyThere (id.upToFirstOccurrenceOf (".", false, false));
     }
 
+    if (extra == "motion")
+    {
+        processor.getState().getParameter (afax::ParamIDs::motion)->setValueNotifyingHost (1.0f);
+        processor.getState().getParameter (afax::ParamIDs::amount)->setValueNotifyingHost (0.87f); // 130 %
+    }
     if (extra == "focus")
         processor.getState().getParameter (afax::ParamIDs::focus)->setValueNotifyingHost (1.0f);
 

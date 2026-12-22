@@ -1,6 +1,7 @@
 #pragma once
 
 #include "EffectBase.h"
+#include "dsp/Broken.h"
 #include "dsp/DspCore.h"
 
 namespace afax
@@ -17,7 +18,10 @@ namespace afax
     - Console: an 8-bit game console. No filtering at all, slightly uneven DAC steps, and
       the output capacitor's low cut and RC top roll-off.
     - Broken Digital: a failing codec. Mu-law steps plus random freezes and dropouts;
-      Glitch sets how often. */
+      Glitch sets how often.
+
+    v0.7.0: Beat Glitch cuts the sound up in time with the song before it is crushed, and
+    Wobble can follow the tempo. */
 class Bittikrassari final : public EffectBase
 {
 public:
@@ -25,6 +29,7 @@ public:
 
     enum P { bits, rate, noiseAmt, wobble, wobbleRate, quantizer, antiAlias, smooth, jitter, model, glitch,
              level, // v0.6.0
+             beat, beatWhen, beatSlice, gatePattern, wobbleSync, wobbleNote, // v0.7.0
              numParams };
     enum Model { free, sampler, console, broken };
 
@@ -44,9 +49,23 @@ public:
         // v0.6.0 (appended).
         setVersionHint (2);
         addFloat (g, "level", "Level", -24.0f, 12.0f, 0.0f, Unit::dB, true);
+        // v0.7.0 (appended).
+        setVersionHint (3);
+        addChoice (g, "beat", "Beat Glitch", dsp::BeatGlitch::modeNames(), 0, true);
+        addChoice (g, "beatwhen", "When", dsp::BeatGlitch::whenNames(), 2, true);
+        addChoice (g, "beatslice", "Slice", noteDivisionNames(), 3, false); // 1/16
+        addChoice (g, "gatepattern", "Gate Pattern", dsp::BeatGlitch::patternNames(), 0, false);
+        addBool (g, "wobblesync", "Wobble Sync", false, false);
+        addChoice (g, "wobblenote", "Wobble Note", noteDivisionNames(), 6, false); // 1/8
     }
 
-    void prepare (const juce::dsp::ProcessSpec& spec) override { sr = spec.sampleRate; }
+    void prepare (const juce::dsp::ProcessSpec& spec) override
+    {
+        sr = spec.sampleRate;
+        beatGlitch.prepare (sr);
+    }
+
+    void release() override { beatGlitch.release(); }
 
     void reset() override
     {
@@ -61,6 +80,7 @@ public:
         glitchMute = false;
         gate = 1.0f;
         outLevel.reset();
+        beatGlitch.reset();
     }
 
     void process (const ProcessContext& c) override
@@ -90,11 +110,15 @@ public:
         const float glitchPerSecond = mdl == broken ? 3.0f * p (glitch) / 100.0f : 0.0f;
         const float gateStep = 1.0f / (0.002f * (float) sr);
 
+        beatGlitch.process (b, n, nch, { pi (beat), pi (beatWhen), pi (gatePattern), noteDivisionBeats (pi (beatSlice)), c.bpm, c.beats });
+        const bool inTime = pb (wobbleSync);
+        const double wobblePos = c.beats / noteDivisionBeats (pi (wobbleNote)), wobbleStep = c.bpm / (60.0 * sr * noteDivisionBeats (pi (wobbleNote)));
+
         for (int i = 0; i < n; ++i)
         {
             float r = baseRate;
             if (wob > 0.0f)
-                r *= std::pow (2.0f, wob * 2.0f * lfo.process (sr, p (wobbleRate), dsp::Lfo::Shape::random));
+                r *= std::pow (2.0f, wob * 2.0f * (inTime ? dsp::driftAt (wobblePos + i * wobbleStep) : lfo.process (sr, p (wobbleRate), dsp::Lfo::Shape::random)));
             if (jit > 0.0f)
                 r *= 1.0f + jit * 0.5f * rng.next();
             phase += r / (float) sr;
@@ -151,8 +175,17 @@ public:
         return juce::jlimit (0.0f, 1.0f, std::max (byBits, byRate));
     }
 
+    juce::String getStatusText() const override
+    {
+        const int mode = pi (beat);
+        if (mode == dsp::BeatGlitch::off)
+            return {};
+        return dsp::BeatGlitch::modeNames()[mode] + ", " + noteDivisionNames()[pi (beatSlice)] + ", " + dsp::BeatGlitch::whenNames()[pi (beatWhen)].toLowerCase();
+    }
+
 private:
     dsp::OutLevel outLevel;
+    dsp::BeatGlitch beatGlitch;
     float quantize (float x, float levels, int mode, float noise) noexcept
     {
         const float dith = noise * (rng.next() + rng.next()) * 0.5f / levels * 2.0f;

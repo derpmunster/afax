@@ -91,6 +91,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout AfaxProcessor::createLayout 
     tools->addChild (std::make_unique<AudioParameterBool> (ParameterID { ParamIDs::focusListen, 2 }, "Focus Listen", false));
     layout.add (std::move (tools));
 
+    Movement::addParameters (layout, fx); // v0.7.0
     return layout;
 }
 
@@ -167,6 +168,7 @@ void AfaxProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     restDelay.setMaxSamples ((int) std::ceil (sampleRate * 0.05) + 64, juce::jmax (1, mainChannels));
     focusSplit.prepare (sampleRate, samplesPerBlock);
     setLevel.prepare (sampleRate);
+    movement.prepare (sampleRate);
 
     constexpr double smoothing = 0.02;
     const bool toolsOn = canFocus (getSelectedEffect());
@@ -234,11 +236,17 @@ void AfaxProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBu
         sidechain = &sidechainStorage;
     }
 
+    // Synced shapes follow the song while it plays, and run on at its tempo while it stands still.
     double bpm = 120.0;
     if (auto* ph = getPlayHead())
         if (auto pos = ph->getPosition())
+        {
             if (auto b = pos->getBpm())
                 bpm = *b;
+            if (auto ppq = pos->getPpqPosition(); ppq.hasValue() && pos->getIsPlaying())
+                songBeats = *ppq;
+        }
+    const double beatsPerSample = bpm / (60.0 * juce::jmax (1.0, getSampleRate()));
 
     // Hosts may send blocks larger than announced; process in chunks so
     // scratch buffers are never reallocated on the audio thread.
@@ -251,16 +259,17 @@ void AfaxProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBu
         if (sidechain != nullptr)
         {
             juce::AudioBuffer<float> scChunk (sidechainStorage.getArrayOfWritePointers(), sidechainStorage.getNumChannels(), pos, len);
-            processChunk (mainChunk, &scChunk, bpm);
+            processChunk (mainChunk, &scChunk, bpm, songBeats + pos * beatsPerSample);
         }
         else
         {
-            processChunk (mainChunk, nullptr, bpm);
+            processChunk (mainChunk, nullptr, bpm, songBeats + pos * beatsPerSample);
         }
     }
+    songBeats += numSamples * beatsPerSample;
 }
 
-void AfaxProcessor::processChunk (juce::AudioBuffer<float>& buffer, const juce::AudioBuffer<float>* sidechain, double bpm)
+void AfaxProcessor::processChunk (juce::AudioBuffer<float>& buffer, const juce::AudioBuffer<float>* sidechain, double bpm, double beats)
 {
     const int numSamples = buffer.getNumSamples();
     const int numChannels = juce::jmin (buffer.getNumChannels(), dryBuffer.getNumChannels());
@@ -270,7 +279,6 @@ void AfaxProcessor::processChunk (juce::AudioBuffer<float>& buffer, const juce::
 
     inGain.setTargetValue (juce::Decibels::decibelsToGain (inGainParam->get()));
     outGain.setTargetValue (juce::Decibels::decibelsToGain (outGainParam->get()));
-    mix.setTargetValue (mixParam->get() / 100.0f);
     wetAmount.setTargetValue (bypassParam->get() ? 0.0f : 1.0f);
     deltaAmount.setTargetValue (deltaParam->get() && ! bypassParam->get() ? 1.0f : 0.0f);
 
@@ -312,7 +320,8 @@ void AfaxProcessor::processChunk (juce::AudioBuffer<float>& buffer, const juce::
         buffer.applyGain (inGain.getTargetValue());
     }
 
-    host.process ({ buffer, sidechain, bpm, isNonRealtime() }, (int) getSelectedEffect(), isNonRealtime(), fadeBuffer);
+    processEffect ({ buffer, sidechain, bpm, isNonRealtime(), beats });
+    mix.setTargetValue (mixParam->get() / 100.0f * movement.getMixScale());
 
     // Delay the dry copy by the active effect's latency so Mix, Delta and Bypass stay phase-aligned.
     const int latency = juce::jlimit (0, dryDelay.capacity() - 4, host.get (host.getActiveIndex()).getLatencySamples());
@@ -379,6 +388,34 @@ void AfaxProcessor::processChunk (juce::AudioBuffer<float>& buffer, const juce::
         for (int i = 0; i < numSamples; ++i, ++at)
             scope.samples[at % ScopeTap::size].store (0.5f * (l[i] + r[i]), std::memory_order_relaxed);
         scope.written.store (at, std::memory_order_release);
+    }
+}
+
+/** Runs the effect; in short steps while Amount or Motion moves its controls. */
+void AfaxProcessor::processEffect (const ProcessContext& block) noexcept
+{
+    const int effect = (int) getSelectedEffect(), numSamples = block.main.getNumSamples();
+    if (! movement.isMoving())
+    {
+        movement.advance (effect, block);
+        host.process (block, effect, block.nonRealtime, fadeBuffer);
+        return;
+    }
+    const double beatsPerSample = block.bpm / (60.0 * getSampleRate());
+    for (int pos = 0; pos < numSamples; pos += Movement::stepSamples)
+    {
+        const int n = juce::jmin (Movement::stepSamples, numSamples - pos);
+        juce::AudioBuffer<float> main (block.main.getArrayOfWritePointers(), block.main.getNumChannels(), pos, n);
+        ProcessContext step { main, nullptr, block.bpm, block.nonRealtime, block.beats + pos * beatsPerSample };
+        juce::AudioBuffer<float> key;
+        if (block.sidechain != nullptr)
+        {
+            // Only read from: the view just needs pointers it could write through.
+            key.setDataToReferTo (const_cast<float* const*> (block.sidechain->getArrayOfReadPointers()), block.sidechain->getNumChannels(), pos, n);
+            step.sidechain = &key;
+        }
+        movement.advance (effect, step);
+        host.process (step, effect, block.nonRealtime, fadeBuffer);
     }
 }
 
@@ -460,13 +497,6 @@ void AfaxProcessor::setStateInformation (const void* data, int sizeInBytes)
         auto tree = juce::ValueTree::fromXml (*xml);
         if (tree.hasType (state.state.getType()))
         {
-            // Parameters added after a project was saved take their default, except
-            // these, which keep the old sound: projects from before v0.5.0 had no Auto Gain on
-            // MultiKompro or Suodatin, and those from before v0.6.0 none on Väpättäjä or
-            // Piu-Pau, so it stays off for them.
-            struct LegacyDefault { const char* id; float value; };
-            static constexpr LegacyDefault legacyDefaults[] { { "moltibandi.autogain", 0.0f }, { "suodatin.autogain", 0.0f },
-                                                       { "flainsari.autogain", 0.0f }, { "feisseri.autogain", 0.0f } };
             for (const auto& ld : legacyDefaults)
                 if (! tree.getChildWithProperty ("id", ld.id).isValid())
                 {

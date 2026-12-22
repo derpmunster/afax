@@ -83,7 +83,7 @@ public:
             f->prepare (s2);
         ap2.setType (juce::dsp::LinkwitzRileyFilterType::allpass);
         kap2.setType (juce::dsp::LinkwitzRileyFilterType::allpass);
-        ag.prepare (sr, (int) spec.maximumBlockSize, 0.4f, 300.0f);
+        ag.prepare (sr, 0.4f, 300.0f);
         densityNow.prepare (sr, 20.0f);
         reduction.assign (spec.maximumBlockSize, 0.0f);
     }
@@ -254,7 +254,7 @@ public:
         // Auto Gain (v0.5.0): keep the output as loud as the input, so the
         // compression is judged by its sound, not by being quieter.
         const float gStart = lastGain;
-        const float gEnd = pb (autoGain) ? ag.update (inRms, (float) std::sqrt (allBands / std::max (1, n * nch))) : 1.0f;
+        const float gEnd = pb (autoGain) ? ag.update (inRms, (float) std::sqrt (allBands / std::max (1, n * nch)), n) : 1.0f;
         lastGain = gEnd;
         if (std::abs (gStart - 1.0f) > 1.0e-6f || std::abs (gEnd - 1.0f) > 1.0e-6f)
         {

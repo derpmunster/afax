@@ -2,6 +2,7 @@
 
 #include "EffectHost.h"
 #include "Lines.h"
+#include "Movement.h"
 #include "Presets.h"
 #include "SetLevel.h"
 #include "UndoHistory.h"
@@ -91,6 +92,7 @@ public:
     EffectId getSelectedEffect() const noexcept;
     EffectId getActiveEffect() const noexcept { return static_cast<EffectId> (host.getActiveIndex()); }
     EffectHost& getEffectHost() noexcept { return host; }
+    const Movement& getMovement() const noexcept { return movement; }
     MeterLevels& getMeters() noexcept { return meters; }
     ScopeTap& getScope() noexcept { return scope; }
     UndoHistory& getUndo() noexcept { return undo; }
@@ -124,12 +126,15 @@ public:
 
 private:
     void timerCallback() override { serviceEffects(); }
-    void processChunk (juce::AudioBuffer<float>& main, const juce::AudioBuffer<float>* sidechain, double bpm);
+    void processChunk (juce::AudioBuffer<float>& main, const juce::AudioBuffer<float>* sidechain, double bpm, double beats);
+    void processEffect (const ProcessContext&) noexcept;
     void splitFocus (juce::AudioBuffer<float>& main, int numSamples, int numChannels) noexcept;
     void updateLevelMatch (const juce::AudioBuffer<float>& fx, int numSamples, int numChannels);
 
     EffectHost host;
     juce::AudioProcessorValueTreeState state;
+    Movement movement { state, host.all() };
+    double songBeats = 0.0; // where the next block starts when the host doesn't say
 
     juce::AudioParameterChoice* effectParam = nullptr;
     juce::AudioParameterFloat* inGainParam = nullptr;

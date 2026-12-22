@@ -52,6 +52,9 @@ public:
     void resized() override;
     void paint (juce::Graphics&) override;
 
+    /** Shows on each knob where Amount and Motion hold it right now. */
+    void showMovement (const Effect&);
+
     /** Height the content needs at the given width (for scrolling). */
     int getContentHeight (int width) const;
     static constexpr int minGroupRow = 92;
@@ -67,6 +70,7 @@ private:
         bool isMain = false;
         int span = 1; // columns in Advanced
         float menuWidth = 0.0f; // what a menu needs for its longest entry
+        int number = -1;        // in the effect
         std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> sAtt;
         std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> cAtt;
         std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> bAtt;

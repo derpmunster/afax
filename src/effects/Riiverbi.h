@@ -179,7 +179,13 @@ public:
             bassSplit[(size_t) k].setCutoff (sr, 250.0f);
         }
         const float diffG = 0.75f * sp.diff * p (diffusion) / 100.0f;
-        const float preSamples = p (predelay) * 0.001f * (float) sr;
+        const float preWanted = std::max (1.0f, p (predelay) * 0.001f * (float) sr);
+        if (fresh)
+        {
+            preTime = preWanted;
+            preFade = 1.0f;
+        }
+        const float preFadeStep = 1.0f / (0.03f * (float) sr);
         // Slow, shallow line modulation: enough to break up metallic ringing without the tail
         // drifting off pitch (it recirculates, so every pass adds a little).
         const float modSamples = p (modDepth) / 100.0f * 6.0f * fsScale;
@@ -265,7 +271,19 @@ public:
             // Pre-delay.
             pre.push (0, frz ? 0.0f : feedL);
             pre.push (1, frz ? 0.0f : feedR);
-            float x[2] { pre.read (0, std::max (1.0f, preSamples)), pre.read (1, std::max (1.0f, preSamples)) };
+            if (preFade >= 1.0f && std::abs (preWanted - preTime) > 0.01f)
+            {
+                preOld = preTime; // a new pre-delay fades in, without clicks or a change of pitch
+                preTime = preWanted;
+                preFade = 0.0f;
+            }
+            float x[2] { pre.read (0, preTime), pre.read (1, preTime) };
+            if (preFade < 1.0f)
+            {
+                for (int ch = 0; ch < 2; ++ch)
+                    x[ch] = pre.read (ch, preOld) + preFade * (x[ch] - pre.read (ch, preOld));
+                preFade = std::min (1.0f, preFade + preFadeStep);
+            }
             pre.advance();
 
             // Early reflections (tapped delay, stereo-decorrelated by tap parity).
@@ -475,6 +493,7 @@ private:
     dsp::ShapedTail shaped;
     dsp::Glide bloomAmt, shimmerAmt, shapeAmt, echoAmt;
     float echoTime = 0.0f, echoOld = 0.0f, echoFade = 1.0f;
+    float preTime = 0.0f, preOld = 0.0f, preFade = 1.0f;
     bool fresh = true, wasBlooming = false, wasShimmering = false, wasEchoing = false, wasShaping = false;
     std::atomic<int> shapeShown { 0 };
     std::atomic<float> lengthShown { 400.0f }, extraTail { 0.0f };

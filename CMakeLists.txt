@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.25)
 
 # Single source of truth for the version.
-project(AFAX VERSION 0.6.0 LANGUAGES C CXX)
+project(AFAX VERSION 0.7.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -51,8 +51,10 @@ target_sources(AFAX PRIVATE
     src/EffectHost.cpp
     src/UndoHistory.cpp
     src/Lines.cpp
+    src/Movement.cpp
     src/Presets.cpp
     src/StartHerePresets.cpp
+    src/MovementPresets.cpp
     src/PresetTags.cpp
     src/PluginProcessor.cpp
     src/PluginEditor.cpp
@@ -79,6 +81,7 @@ target_sources(AFAX PRIVATE
     src/ui/faceplates/Well.cpp
     src/ui/ParamPanel.cpp
     src/ui/FocusBar.cpp
+    src/ui/MotionBar.cpp
     src/ui/PresetBrowser.cpp
     src/ui/ResponseCurve.cpp
     src/ui/GainHistoryView.cpp

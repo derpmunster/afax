@@ -71,7 +71,7 @@ public:
         os4 = std::make_unique<OS> (spec.numChannels, 2, OS::filterHalfBandPolyphaseIIR, true, true);
         os2->initProcessing (spec.maximumBlockSize);
         os4->initProcessing (spec.maximumBlockSize);
-        autoGainState.prepare (sr, (int) spec.maximumBlockSize);
+        autoGainState.prepare (sr);
         split.prepare ({ sr, spec.maximumBlockSize, 2 });
         lowDelay.setMaxSamples (256, 2);
         lowBand.setSize (2, (int) spec.maximumBlockSize);
@@ -249,7 +249,7 @@ public:
 
         if (pb (autoGain))
         {
-            const float g = autoGainState.update (inRms, dsp::blockRms (b, n));
+            const float g = autoGainState.update (inRms, dsp::blockRms (b, n), n);
             b.applyGain (0, n, g);
         }
         if (cleaning)

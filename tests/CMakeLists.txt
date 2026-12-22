@@ -14,6 +14,8 @@ add_executable(afax_tests
     MaisteriTests.cpp
     V050Tests.cpp
     V060Tests.cpp
+    V070MovementTests.cpp
+    V070FeatureTests.cpp
     V060SpaceTests.cpp
     V060MixTests.cpp
     V060PresetTests.cpp

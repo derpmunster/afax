@@ -47,9 +47,10 @@ public:
     static juce::Colour colourOnHeader (const Inks&);
 
     // Component properties: what kind of button it is, whether it sits on the header band, a knob's size,
-    // and a version that nothing is saved in yet.
+    // a version that nothing is saved in yet, the value a knob fills from, and where Amount or Motion
+    // have moved it (0..1 along its scale).
     static inline const juce::Identifier kind { "kind" }, onHeader { "onHeader" }, knobSize { "knobSize" },
-                                         unused { "unused" };
+                                         unused { "unused" }, fillsFrom { "fillsFrom" }, movedTo { "movedTo" };
 
     /** The space under a knob for its value; rockers and menus in the same row leave it too. */
     static constexpr int valueHeight = 20;

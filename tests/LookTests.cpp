@@ -25,7 +25,7 @@ namespace
             }
     }
 
-    /** Every effect in Simple and Advanced, with Focus closed and open. */
+    /** Every effect in Simple and Advanced, with the Focus and Motion rows closed and open. */
     void forEveryScreen (const std::function<void (EditorView&, const std::string&)>& check)
     {
         juce::ScopedJuceInitialiser_GUI init;
@@ -34,21 +34,23 @@ namespace
         processor.setPlayConfigDetails (2, 2, 48000.0, 512);
         processor.prepareToPlay (48000.0, 512);
         auto& state = processor.getState();
-        for (bool focus : { false, true })
+        for (int rows : { 0, 1, 2, 3 })
             for (bool advanced : { false, true })
                 for (const auto& info : getAllEffects())
                 {
+                    const bool focus = (rows & 1) != 0, motion = (rows & 2) != 0;
                     if (focus && ! AfaxProcessor::canFocus (info.id))
                         continue;
                     auto* effect = state.getParameter (ParamIDs::effect);
                     effect->setValueNotifyingHost (effect->convertTo0to1 ((float) info.id));
                     state.getParameter (ParamIDs::focus)->setValueNotifyingHost (focus ? 1.0f : 0.0f);
+                    state.getParameter (ParamIDs::motion)->setValueNotifyingHost (motion ? 1.0f : 0.0f);
                     processor.setUiAdvanced (advanced);
                     processor.serviceEffects();
                     std::unique_ptr<juce::AudioProcessorEditor> editor (processor.createEditor());
                     auto* view = dynamic_cast<EditorView*> (editor->getChildComponent (0));
                     REQUIRE (view != nullptr);
-                    check (*view, nameOf (info.id) + (advanced ? ", Advanced" : ", Simple") + (focus ? ", Focus open" : ""));
+                    check (*view, nameOf (info.id) + (advanced ? ", Advanced" : ", Simple") + (focus ? ", Focus open" : "") + (motion ? ", Motion open" : ""));
                 }
     }
 } // namespace

@@ -143,6 +143,7 @@ struct Host final : TFruityPlugHost
     int changes = 0, lastChanged = -1, hints = 0, latency = 0, resizes = 0, menuParam = -1;
     std::string lastHint;
     std::vector<float>* sidechain = nullptr;
+    double beats = 0.0;
 
     intptr_t _stdcall Dispatcher (TPluginTag, intptr_t id, intptr_t index, intptr_t value) override
     {
@@ -153,6 +154,7 @@ struct Host final : TFruityPlugHost
             menuParam = (int) index;
             return value < 3 ? (intptr_t) &entries[value] : 0;
         }
+        if (id == FHD_GetMixingTime && index == 0) ((PFPTime) value)->t = beats;
         if (id == FHD_SetLatency) latency = (int) value;
         if (id == FHD_EditorResized) ++resizes;
         return 0;

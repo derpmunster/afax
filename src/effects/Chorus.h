@@ -20,7 +20,11 @@ namespace afax
       so Rate, Depth and Voices are not used.
     - Poly 8: a lush two-voice ensemble with a slow sweep plus a fast shimmer, in the spirit
       of the big eight-voice polys of the era. Rate and Depth work as usual.
-    - Blue Pedal: a single-voice bucket-brigade guitar pedal, mono, dark and warm. */
+    - Blue Pedal: a single-voice bucket-brigade guitar pedal, mono, dark and warm.
+    - Double (v0.7.0): not a chorus but the same part sung or played again. Every voice is a pair of
+      takes, one on each side, that come in late by their own amount and wander in time and
+      pitch on their own: Timing sets how loosely, Depth how far out of tune, Rate how
+      restlessly. The original stays alone in the middle, so the centre is as solid as before. */
 class Chorus final : public EffectBase
 {
 public:
@@ -28,9 +32,11 @@ public:
 
     static constexpr int maxVoices = 8;
     static constexpr float maxCents = 50.0f;
-    enum Style { modern, ensemble, dimension, tape, poly60I, poly60II, poly60Both, poly8, bluePedal };
+    enum Style { modern, ensemble, dimension, tape, poly60I, poly60II, poly60Both, poly8, bluePedal, doubler };
     enum P { rate, depth, voices, width, level, style,
-             delay, feedback, tone, lowCut, drift, warmth, sync, note, killDry, numParams };
+             delay, feedback, tone, lowCut, drift, warmth, sync, note, killDry,
+             timing, // v0.7.0
+             numParams };
 
     void addParameters (juce::AudioProcessorParameterGroup& g) override
     {
@@ -40,7 +46,7 @@ public:
         addFloat (g, "width", "Width", 0.0f, 150.0f, 100.0f, Unit::percent, true);
         addFloat (g, "level", "Chorus Level", 0.0f, 100.0f, 60.0f, Unit::percent, true);
         addChoice (g, "style", "Style", { "Modern", "Ensemble", "Dimension", "Tape",
-                                           "Poly 60 I", "Poly 60 II", "Poly 60 I+II", "Poly 8", "Blue Pedal" }, 0, true);
+                                           "Poly 60 I", "Poly 60 II", "Poly 60 I+II", "Poly 8", "Blue Pedal", "Double" }, 0, true);
         addFloat (g, "delay", "Delay", 2.0f, 30.0f, 10.0f, Unit::ms, false, 10.0f);
         addFloat (g, "feedback", "Feedback", -80.0f, 80.0f, 0.0f, Unit::percent, false);
         addFloat (g, "tone", "Tone", 1000.0f, 20000.0f, 12000.0f, Unit::Hz, false, 5000.0f);
@@ -50,12 +56,15 @@ public:
         addBool (g, "sync", "Sync", false, false);
         addChoice (g, "note", "Note", noteDivisionNames(), 14, false); // 1 bar
         addBool (g, "killdry", "Kill Dry", false, false);
+        // v0.7.0 (appended).
+        setVersionHint (3);
+        addFloat (g, "timing", "Timing", 0.0f, 100.0f, 40.0f, Unit::percent, true);
     }
 
     void prepare (const juce::dsp::ProcessSpec& spec) override
     {
         sr = spec.sampleRate;
-        line.setMaxSamples ((int) std::ceil (0.08 * sr), 2);
+        line.setMaxSamples ((int) std::ceil (0.095 * sr), 2);
         const float controlRate = (float) sr / controlStep;
         paramGlide = 1.0f - std::exp (-1.0f / (0.05f * controlRate));
         delayGlide = 1.0f - std::exp (-1.0f / (0.005f * controlRate));
@@ -71,6 +80,7 @@ public:
         wander = {};
         for (int v = 0; v < maxVoices; ++v)
             wander[(size_t) v].reset ((float) v / maxVoices); // each voice wanders on its own
+        takeClock = 0.0;
         fb = {};
         counter = 0;
         snap = true;
@@ -142,6 +152,10 @@ public:
             return juce::String (st == poly60I ? "Mode I" : (st == poly60II ? "Mode II" : "Mode I+II"))
                  + ", " + juce::String (poly60Rate (st), 2) + " Hz, fixed like the original";
         const int count = activeVoices (st);
+        if (st == doubler)
+            return juce::String (count) + (count == 1 ? " double" : " doubles") + " on each side, up to "
+                 + juce::String (juce::roundToInt (p (delay) + takeSpreadMs * p (timing) / 100.0f)) + " ms late, within "
+                 + juce::String (juce::roundToInt (maxCents * p (depth) / 100.0f)) + " cents";
         return juce::String (count) + (count == 1 ? " voice, " : " voices, ")
              + juce::String (juce::roundToInt (maxCents * p (depth) / 100.0f)) + " cents";
     }
@@ -151,7 +165,7 @@ public:
 
 private:
     static constexpr int controlStep = 16;
-    static constexpr float maxSweepMs = 12.0f;
+    static constexpr float maxSweepMs = 12.0f, takeSpreadMs = 28.0f;
 
     struct Voice
     {
@@ -216,6 +230,10 @@ private:
         phase -= std::floor (phase);
         shimmerPhase += shimmerHz * (float) controlStep / (float) sr;
         shimmerPhase -= std::floor (shimmerPhase);
+        takeClock += (double) f * controlStep / sr;
+        follow (looseNow, p (timing) / 100.0f);
+        // A random walk that covers A ms between steps shifts the pitch by at most 1.5·2A·f.
+        const float takeMs = std::min (maxSweepMs, 1000.0f * shift / (3.0f * f));
 
         const float driftMs = p (drift) / 100.0f * (st == tape ? 2.5f : 1.2f);
         const float controlRate = (float) sr / controlStep;
@@ -256,6 +274,17 @@ private:
                         sweep = 1.845f * triangle (ph); reach = 1.845f; centre = 3.505f; break;
                     case poly60Both: // both buttons: a fast, shallow wobble between 3.3 and 3.7 ms
                         sweep = 0.2f * std::sin (dsp::twoPi * ph); reach = 0.2f; centre = 3.5f; break;
+                    case doubler:
+                    {
+                        // Each take has its own lateness, and two walks: a quick one for pitch, a slow one for timing.
+                        const int take = 2 * k + ch;
+                        const double own = 977.0 * take;
+                        const float late = 0.61803399f * (float) take + 0.2f;
+                        sweep = takeMs * dsp::driftAt (own + takeClock) + 2.0f * looseNow * dsp::driftAt (own + 500.0 + 0.23 * takeClock)
+                                + looseNow * (2.0f + (takeSpreadMs - 2.0f) * (late - std::floor (late)));
+                        reach = takeMs + 2.0f * looseNow;
+                        break;
+                    }
                     default:        sweep = sineMs * std::sin (dsp::twoPi * ph); break;
                 }
                 if (centre <= 0.0f)
@@ -290,6 +319,8 @@ private:
     std::array<float, 2> fb {};
     float phase = 0.0f, shimmerPhase = 0.0f, hz = 0.6f;
     float wetNow = 0.0f, dryNow = 1.0f, widthNow = 1.0f, baseMs = 10.0f, centsNow = 0.0f;
+    double takeClock = 0.0;
+    float looseNow = 0.0f;
     float averageGain = 1.0f, powerGain = 1.0f, paramGlide = 1.0f, delayGlide = 1.0f;
     int counter = 0;
     bool snap = true;

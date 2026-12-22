@@ -50,7 +50,7 @@ namespace
             { "in_gain", "Level into the effect (the dry signal is not affected)." },
             { "out_gain", "Final level after the mix." },
             { "mix", "Blend between the dry and processed signal." },
-            { "bypass", "Bypass: sends the effect to the penalty box." },
+            { "bypass", "Bypass: the sound passes through untouched." },
             { "delta", "Delta: hear only what the effect adds or removes." },
             { "gain_match", "Level Match: keeps the effect as loud as the input, so you compare the sound, not the volume." },
             { "trim", "Set Level: brings the track to the level the presets are made for, and takes it back out after the effect." },
@@ -60,6 +60,14 @@ namespace
             { "focus_part", "Work on both channels, only the middle, or only the sides." },
             { "focus_when", "Work on everything, only the hits, or only what rings on between them." },
             { "focus_listen", "Hear only the part the effect will get." },
+            { "amount", "How much of the current sound's effect you get: 0 % is subtle, 100 % is as set, 150 % is extreme." },
+            { "motion", "Motion: moves one control for you, in time with the song or with the level of a sound." },
+            { "motion_source", "What moves the control: a shape in time with the song, the level of this track, or the level of the sidechain." },
+            { "motion_target", "Which control moves. Its knob shows where it is right now." },
+            { "motion_depth", "How far the control moves, as a part of its whole travel. Below zero it moves the other way." },
+            { "motion_note", "How long one round of the shape takes." },
+            { "motion_shape", "The path the control follows, in every round." },
+            { "motion_speed", "How quickly the control falls back when the sound gets quieter." },
 
             // MultiKompro
             { "moltibandi.lowamount", "How hard the low band is compressed." },
@@ -225,6 +233,9 @@ namespace
             { "flainsari.shape", "Path of the sweep: smooth, even, or wandering." },
             { "flainsari.age", "Adds the wear of an old unit: duller, noisier and less steady." },
             { "flainsari.autogain", "Keeps the output as loud as the input. The sweep on its own makes the sound quieter." },
+            { "flainsari.sweep", "How the sweep moves: back and forth, rising or falling without end, or once through as a riser." },
+            { "flainsari.length", "How many bars a one-shot sweep takes." },
+            { "flainsari.start", "Plays the one-shot sweep. Switch it off and on to play it again, or automate it so the sweep ends on the drop." },
 
             // Piu-Pau
             { "feisseri.rate", "Speed of the sweep." },
@@ -237,6 +248,9 @@ namespace
             { "feisseri.note", "Length of one sweep, when Sync is on." },
             { "feisseri.stereo", "Offsets the right side's sweep from the left, for a wider sound." },
             { "feisseri.autogain", "Keeps the output as loud as the input. The sweep on its own makes the sound quieter." },
+            { "feisseri.follow", "How far loud notes push the sweep: up to the right, down to the left." },
+            { "feisseri.sharp", "Makes the notches narrower and deeper, more like vowels." },
+            { "feisseri.followfall", "How quickly Follow falls back after a note." },
 
             // Räyhääjä
             { "dissari.drive", "How hard the sound is pushed into the distortion." },
@@ -266,6 +280,12 @@ namespace
             { "bittikrassari.model", "Free uses your own Bits and Rate; the others copy a type of old hardware." },
             { "bittikrassari.glitch", "How often the sound drops out or freezes. Works with the Broken Digital model." },
             { "bittikrassari.level", "Volume after crushing." },
+            { "bittikrassari.beat", "Cuts the sound up in time with the song: repeats, a tape that stops, backwards pieces or a gate." },
+            { "bittikrassari.beatwhen", "Which part of the bar Beat Glitch works on." },
+            { "bittikrassari.beatslice", "Length of each piece Beat Glitch cuts. Tape Stop ignores it." },
+            { "bittikrassari.gatepattern", "Which steps stay open when Beat Glitch is set to Gate." },
+            { "bittikrassari.wobblesync", "Locks Wobble to the song's tempo." },
+            { "bittikrassari.wobblenote", "Length of each turn of Wobble, when Wobble Sync is on." },
 
             // Nakkimuki
             { "nakkimuki.fat", "Main amount: thicker lows and fuller mids." },
@@ -322,6 +342,7 @@ namespace
             { "chorus.sync", "Locks the movement to the song's tempo." },
             { "chorus.note", "Length of one cycle, when Sync is on." },
             { "chorus.killdry", "Outputs only the copies. Use it on a send track." },
+            { "chorus.timing", "Works with the Double style: how loosely the doubles follow the original. Low is tight, high is a sloppy double take." },
 
             // Löyly
             { "loyly.warmth", "Main amount: soft saturation and a rounder top." },
@@ -338,6 +359,8 @@ namespace
             { "loyly.flutter", "Fast, shallow pitch shake on top of Wobble." },
             { "loyly.drift", "Lets left and right move apart a little, for a wider, looser sound." },
             { "loyly.quality", "High runs at twice the rate for cleaner highs, and uses more CPU." },
+            { "loyly.worn", "How broken the machine is: from hi-fi, through a tired tape, to barely working." },
+            { "loyly.chardepth", "How strongly the chosen character's own tone comes through. At 0 % they sound more alike." },
 
             // Suodatin
             { "suodatin.type", "The filter model: which part passes, and how it sounds when pushed." },
@@ -366,6 +389,9 @@ namespace
             { "suodatin.seqnote", "Length of each step." },
             { "suodatin.seqglide", "Slides between steps instead of jumping." },
             { "suodatin.autogain", "Keeps the output as loud as the input while you sweep." },
+            { "suodatin.formant", "Works with the Vowel types: a bigger or smaller voice saying the same vowel." },
+            { "suodatin.pattern", "Ready-made step patterns. Own Steps uses the Step knobs." },
+            { "suodatin.level", "Volume after the filter." },
         };
         return t;
     }

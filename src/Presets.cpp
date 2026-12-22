@@ -13,6 +13,12 @@ namespace
         const auto k = getEffectInfo (id).key;
         return juce::String (k.data(), k.size());
     }
+
+    /** Settings outside the effect that belong to a preset: Mix, Amount and Motion. */
+    bool isShared (const juce::String& id)
+    {
+        return id == ParamIDs::mix || std::any_of (std::begin (ParamIDs::movement), std::end (ParamIDs::movement), [&id] (const char* m) { return id == m; });
+    }
 } // namespace
 
 // Starting points, named by source. Choice values are item indices; switches are 0/1.
@@ -2040,8 +2046,8 @@ const std::vector<FactoryPreset>& getFactoryPresets()
     static const auto all = []
     {
         auto list = getStartHerePresets();
-        const auto& earlier = getEarlierPresets();
-        list.insert (list.end(), earlier.begin(), earlier.end());
+        for (const auto* more : { &getMovementPresets(), &getEarlierPresets() })
+            list.insert (list.end(), more->begin(), more->end());
         return list;
     }();
     return all;
@@ -2157,7 +2163,7 @@ bool PresetManager::load (const Entry& e)
         for (const auto& [name, value] : preset.values)
         {
             const juce::String n (name);
-            values.push_back ({ n == ParamIDs::mix ? n : prefix + n, value });
+            values.push_back ({ isShared (n) ? n : prefix + n, value });
         }
     }
     else if (e.kind == Entry::Kind::user)
@@ -2177,6 +2183,8 @@ bool PresetManager::load (const Entry& e)
             return false;
         for (auto* p : xml->getChildWithTagNameIterator ("Param"))
             values.push_back ({ p->getStringAttribute ("id"), (float) p->getDoubleAttribute ("value") });
+        for (const auto& old : legacyDefaults) // only counts where the preset has no value of its own: the first one wins
+            values.push_back ({ old.id, old.value });
         if (xml->hasAttribute ("cabinetFile"))
             state.state.setProperty (CabinetFile::pathProperty, xml->getStringAttribute ("cabinetFile"), nullptr);
     }
@@ -2208,11 +2216,8 @@ void PresetManager::apply (EffectId id, const Values& values, const juce::String
 
     for (auto* p : state.processor.getParameters())
         if (auto* ranged = dynamic_cast<juce::RangedAudioParameter*> (p))
-            if (ranged->getParameterID().startsWith (prefix))
+            if (ranged->getParameterID().startsWith (prefix) || isShared (ranged->getParameterID()))
                 set (*ranged, plainFor (ranged->getParameterID(), *ranged));
-
-    if (auto* mix = state.getParameter (ParamIDs::mix))
-        set (*mix, plainFor (ParamIDs::mix, *mix));
 
     setCurrentName (name);
 }
@@ -2239,7 +2244,7 @@ bool PresetManager::saveUser (EffectId id, const juce::String& rawName, PresetPu
     const auto prefix = keyOf (id) + ".";
     for (auto* p : state.processor.getParameters())
         if (auto* ranged = dynamic_cast<juce::RangedAudioParameter*> (p))
-            if (ranged->getParameterID().startsWith (prefix) || ranged->getParameterID() == ParamIDs::mix)
+            if (ranged->getParameterID().startsWith (prefix) || isShared (ranged->getParameterID()))
             {
                 auto* e = xml.createNewChildElement ("Param");
                 e->setAttribute ("id", ranged->getParameterID());
