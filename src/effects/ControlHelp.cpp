@@ -162,6 +162,14 @@ namespace
             { "diilei.killdry", "Outputs only the echoes. Use it on a send track." },
             { "diilei.repitch", "Time changes glide in pitch, like moving the head of a tape echo." },
             { "diilei.scsource", "What Duck listens to: this track, or the sidechain input." },
+            { "diilei.smear", "Blurs the repeats a little more each time, until the echo turns into a wash." },
+            { "diilei.reverse", "Plays each echo backwards." },
+            { "diilei.filter", "A resonant filter in the echo path. Each repeat gets more of it." },
+            { "diilei.filterfreq", "Where the echo filter works." },
+            { "diilei.filterreso", "How much the echo filter sings at its frequency." },
+            { "diilei.pitch", "Shifts each repeat again, so the echoes climb or sink." },
+            { "diilei.pitchamt", "How much of each repeat is shifted." },
+            { "diilei.pattern", "Adds a rhythm of extra echoes between the main ones." },
 
             // Kaivo
             { "riiverbi.mode", "The kind of space, from a small room to an empty arena." },
@@ -181,6 +189,15 @@ namespace
             { "riiverbi.freeze", "Holds the current tail for as long as this is on." },
             { "riiverbi.killdry", "Outputs only the reverb. Use it on a send track." },
             { "riiverbi.scsource", "What Duck listens to: this track, or the sidechain input." },
+            { "riiverbi.bloom", "Turns the start of the reverb into a slow swell. High settings make pads out of almost anything." },
+            { "riiverbi.shimmer", "Adds a pitched, singing voice to the tail." },
+            { "riiverbi.shimmerpitch", "The pitch of the Shimmer voice: an octave or a fifth up, or an octave down." },
+            { "riiverbi.long", "Makes the tail last four times as long as Decay says." },
+            { "riiverbi.tail", "Natural dies away. Gated stops short, like an 80s snare. Reverse swells and stops, for lead-ins." },
+            { "riiverbi.taillength", "How long a gated or reversed tail lasts. Natural tails use Decay." },
+            { "riiverbi.echoin", "Echoes in time with the song, played into the reverb. Delay and reverb in one." },
+            { "riiverbi.echonote", "Echo time as a note length." },
+            { "riiverbi.echorepeats", "How many times the echo repeats before the reverb swallows it." },
 
             // Väpättäjä
             { "flainsari.rate", "Speed of the sweep." },

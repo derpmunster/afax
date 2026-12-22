@@ -2,13 +2,18 @@
 
 #include "EffectBase.h"
 #include "dsp/DspCore.h"
+#include "dsp/Space.h"
 
 namespace afax
 {
 
 /** Kaivo — algorithmic reverb: velvet-style early reflections, allpass input
     diffusion and an 8-line modulated feedback delay network with Householder mixing
-    and frequency-dependent decay. */
+    and frequency-dependent decay.
+
+    v0.6.0 adds, all off by default: Echo In (tempo-synced repeats in front of the reverb),
+    Bloom (long all-passes that turn the attack into a swell), Shimmer (a pitched voice that
+    joins the tail), a Long switch, and gated and reversed tails. */
 class Riiverbi final : public EffectBase
 {
 public:
@@ -16,30 +21,55 @@ public:
 
     enum P { mode, size, decay, predelay, damping, level,
              lowCut, highCut, early, diffusion, modDepth, width, bassMult, duck, freeze, killDry,
-             scSource, numParams }; // v0.5.0: scSource appended
+             scSource,                                                      // v0.5.0
+             bloom, shimmer, shimmerPitch, longTail, tail, tailLength,      // v0.6.0
+             echoIn, echoNote, echoRepeats, numParams };
 
     static constexpr int numLines = 8;
 
     void addParameters (juce::AudioProcessorParameterGroup& g) override
     {
+        const juce::String room, tailRow ("Tail"), toneRow ("Tone and width"), airRow ("Atmosphere"), echoRow ("Echo in"), duckRow ("Output");
         addChoice (g, "mode", "Space", { "Room", "Hall", "Plate", "Chamber", "Arena" }, 1, true);
         addFloat (g, "size", "Size", 0.0f, 100.0f, 50.0f, Unit::percent, true);
         addFloat (g, "decay", "Decay", 0.2f, 20.0f, 2.2f, Unit::seconds, true, 2.0f);
         addFloat (g, "predelay", "Pre-delay", 0.0f, 250.0f, 15.0f, Unit::ms, true, 40.0f);
         addFloat (g, "damping", "Tone", 1000.0f, 20000.0f, 7000.0f, Unit::Hz, true, 5000.0f);
         addFloat (g, "level", "Reverb Level", 0.0f, 100.0f, 30.0f, Unit::percent, true);
+        setGroup (toneRow);
         addFloat (g, "lowcut", "Low Cut", 20.0f, 1000.0f, 100.0f, Unit::Hz, false, 150.0f);
         addFloat (g, "highcut", "High Cut", 2000.0f, 20000.0f, 16000.0f, Unit::Hz, false, 8000.0f);
+        setGroup (tailRow);
         addFloat (g, "early", "Early/Late", 0.0f, 100.0f, 40.0f, Unit::percent, false);
         addFloat (g, "diffusion", "Diffusion", 0.0f, 100.0f, 75.0f, Unit::percent, false);
         addFloat (g, "moddepth", "Modulation", 0.0f, 100.0f, 30.0f, Unit::percent, false);
+        setGroup (toneRow);
         addFloat (g, "width", "Width", 0.0f, 150.0f, 100.0f, Unit::percent, false);
         addFloat (g, "bassmult", "Bass Decay", 0.5f, 2.0f, 1.1f, Unit::x, false, 1.0f);
+        setGroup (duckRow);
         addFloat (g, "duck", "Duck", 0.0f, 100.0f, 0.0f, Unit::percent, false);
+        setGroup (airRow);
         addBool (g, "freeze", "Freeze", false, false);
+        setGroup (duckRow);
         addBool (g, "killdry", "Kill Dry", false, false);
         // v0.5.0 (appended): Duck listens to the sidechain (key) input when External.
         addChoice (g, "scsource", "Duck Source", { "Internal", "External" }, 0, false);
+
+        // v0.6.0 (appended).
+        setVersionHint (2);
+        setGroup (airRow);
+        addFloat (g, "bloom", "Bloom", 0.0f, 100.0f, 0.0f, Unit::percent, true);
+        addFloat (g, "shimmer", "Shimmer", 0.0f, 100.0f, 0.0f, Unit::percent, true);
+        addChoice (g, "shimmerpitch", "Shimmer Pitch", { "Octave Up", "Fifth Up", "Octave Down" }, 0, false);
+        addBool (g, "long", "Long (4x)", false, false);
+        setGroup (tailRow);
+        addChoice (g, "tail", "Tail Shape", { "Natural", "Gated", "Reverse" }, 0, false);
+        addFloat (g, "taillength", "Tail Length", 80.0f, 2000.0f, 400.0f, Unit::ms, false, 400.0f);
+        setGroup (echoRow);
+        addFloat (g, "echoin", "Echo In", 0.0f, 100.0f, 0.0f, Unit::percent, false);
+        addChoice (g, "echonote", "Echo Note", echoNotes(), 4, false); // 1/8 dotted
+        addFloat (g, "echorepeats", "Echo Repeats", 0.0f, 95.0f, 45.0f, Unit::percent, false);
+        orderUiGroups ({ room, airRow, tailRow, echoRow, toneRow, duckRow });
     }
 
     void prepare (const juce::dsp::ProcessSpec& spec) override
@@ -60,6 +90,18 @@ public:
             erTime[(size_t) t] = (0.004f + 0.076f * ((float) t + 0.5f * (rng.next() + 1.0f)) / numTaps);
             erGain[(size_t) t] = (rng.next() > 0.0f ? 1.0f : -1.0f) * (1.0f - 0.7f * (float) t / numTaps) * 0.35f;
         }
+
+        echo.setMaxSamples ((int) (maxEchoSeconds * sr) + 8, 2);
+        bloomer.prepare (sr, { 61.0f, 97.0f, 149.0f, 211.0f });
+        shiftLine.setMaxSamples ((int) (0.3 * sr), 2);
+        shaped.prepare (sr);
+        for (auto* a : { &bloomAmt, &shimmerAmt, &shapeAmt, &echoAmt })
+            a->prepare (sr, 20.0f);
+        for (auto& f : echoTone) f.setCutoff (sr, 6500.0f);
+        for (auto& f : shiftTone) f.setCutoff (sr, 7000.0f);
+        shiftLow.setCutoff (sr, 180.0f);
+        for (auto& h : heads)
+            h.jitterSamples = 0.004f * (float) sr;
     }
 
     void release() override
@@ -67,6 +109,7 @@ public:
         pre.release(); er.release();
         for (auto& d : diffusers) d.release();
         for (auto& l : lines) l.release();
+        echo.release(); bloomer.release(); shiftLine.release(); shaped.release();
     }
 
     void reset() override
@@ -81,6 +124,11 @@ public:
         lowCutF.reset(); highCutF.reset(); duckEnv.reset();
         scaleNow = scaleNext = 0.0f;
         sizeFade = 1.0f;
+
+        clearEcho(); clearBloom(); clearShimmer(); shaped.clear();
+        for (auto* a : { &bloomAmt, &shimmerAmt, &shapeAmt, &echoAmt })
+            a->snap (0.0f);
+        fresh = true;
     }
 
     void process (const ProcessContext& c) override
@@ -116,7 +164,7 @@ public:
         static constexpr int diffLen[numDiff] { 142, 107, 379, 277 };
         float len[2][numLines]; // [0] the size being heard, [1] the one being faded to
         const float scales[2] { scaleNow, scaleNext };
-        const float rt60 = pb (freeze) ? 1.0e9f : p (decay);
+        const float rt60 = pb (freeze) ? 1.0e9f : p (decay) * (pb (longTail) ? 4.0f : 1.0f);
         const float bassRt = rt60 * p (bassMult);
         const float dampHz = std::min (20000.0f, p (damping) * sp.bright);
         for (int k = 0; k < numLines; ++k)
@@ -149,6 +197,33 @@ public:
         const float dryGain = pb (killDry) ? 0.0f : 1.0f;
         const bool frz = pb (freeze);
 
+        // v0.6.0 stages. Each one costs nothing while it is off.
+        const float bloomTo = p (bloom) / 100.0f, shimmerTo = p (shimmer) / 100.0f, echoTo = p (echoIn) / 100.0f;
+        const float shapeTo = pi (tail) > 0 ? 1.0f : 0.0f;
+        if (fresh) // after a reset nothing is ringing, so there is nothing to fade
+        {
+            bloomAmt.snap (bloomTo); shimmerAmt.snap (shimmerTo); echoAmt.snap (echoTo); shapeAmt.snap (shapeTo);
+            fresh = false;
+        }
+        const bool blooming = bloomAmt.active (bloomTo), shimmering = shimmerAmt.active (shimmerTo);
+        const bool echoing = echoAmt.active (echoTo), shaping = shapeAmt.active (shapeTo);
+        // What was left in a stage when it was last switched off must not come back.
+        if (blooming && ! wasBlooming) clearBloom();
+        if (shimmering && ! wasShimmering) clearShimmer();
+        if (echoing && ! wasEchoing) clearEcho();
+        if (shaping && ! wasShaping) shaped.clear();
+        wasBlooming = blooming; wasShimmering = shimmering; wasEchoing = echoing; wasShaping = shaping;
+
+        const float speed = dsp::pitchChoiceSpeed (pi (shimmerPitch) + 1);
+        const float grain[2] { 0.120f * (float) sr, 0.137f * (float) sr };
+        const float echoWanted = (float) std::min ((double) maxEchoSeconds, noteDivisionBeats (firstEchoNote + pi (echoNote)) * 60.0 / std::max (20.0, c.bpm)) * (float) sr;
+        const float echoFb = p (echoRepeats) / 100.0f;
+        if (echoTime <= 0.0f)
+            echoTime = echoWanted;
+        const float echoFadeStep = 1.0f / (0.05f * (float) sr);
+        if (shapeTo > 0.0f)
+            shaped.set (pi (tail) == 1 ? dsp::ShapedTail::gated : dsp::ShapedTail::reversed, p (tailLength) * 0.001f);
+
         for (int i = 0; i < n; ++i)
         {
             const float inL = b.getReadPointer (0)[i];
@@ -160,9 +235,36 @@ public:
             auto blend = [fade] (float a, float z) { return a + fade * (z - a); };
             sizeFade = std::min (1.0f, sizeFade + fadeStep);
 
+            // Echo In: repeats that go into the reverb, and are heard a little on their own.
+            float feedL = inL, feedR = inR, echoOut[2] {};
+            if (echoing)
+            {
+                if (echoFade >= 1.0f && std::abs (echoWanted - echoTime) > 1.0f)
+                {
+                    echoOld = echoTime; // a new time fades in, so the repeats keep their pitch
+                    echoTime = echoWanted;
+                    echoFade = 0.0f;
+                }
+                const float a = echoAmt.next (echoTo);
+                const float in[2] { inL, inR };
+                for (int ch = 0; ch < 2; ++ch)
+                {
+                    float e = echo.read (ch, echoTime);
+                    if (echoFade < 1.0f)
+                        e = echo.read (ch, echoOld) + echoFade * (e - echo.read (ch, echoOld));
+                    e = echoTone[(size_t) ch].lowPass (e, 0);
+                    echo.push (ch, (frz ? 0.0f : in[ch]) + echoFb * e);
+                    echoOut[ch] = a * e;
+                }
+                echo.advance();
+                echoFade = std::min (1.0f, echoFade + echoFadeStep);
+                feedL += echoOut[0];
+                feedR += echoOut[1];
+            }
+
             // Pre-delay.
-            pre.push (0, frz ? 0.0f : inL);
-            pre.push (1, frz ? 0.0f : inR);
+            pre.push (0, frz ? 0.0f : feedL);
+            pre.push (1, frz ? 0.0f : feedR);
             float x[2] { pre.read (0, std::max (1.0f, preSamples)), pre.read (1, std::max (1.0f, preSamples)) };
             pre.advance();
 
@@ -180,6 +282,36 @@ public:
                 erOut[ch] += erGain[(size_t) t] * v;
             }
             er.advance();
+
+            // Shimmer: a pitched copy joins what goes into the tail, and climbs a second step.
+            if (shimmering)
+            {
+                const float a = shimmerAmt.next (shimmerTo);
+                const float keep = 1.0f / std::sqrt (1.0f + shimmerGain * shimmerGain * a * a); // same tail level
+                for (int ch = 0; ch < 2; ++ch)
+                {
+                    auto& h = heads[(size_t) ch];
+                    h.step (speed, grain[ch]);
+                    float v = h.read (shiftLine, ch, dsp::PitchHeads::swing (speed, grain[ch]) + 0.006f * (float) sr);
+                    v = shiftTone[(size_t) ch].lowPass (v, 0);
+                    v = shiftTone[(size_t) ch].lowPass (v, 1);
+                    v -= shiftLow.lowPass (v, ch);
+                    shiftLine.push (ch, x[ch] + 0.4f * v);
+                    x[ch] = keep * (x[ch] + shimmerGain * a * v);
+                }
+                shiftLine.advance();
+            }
+
+            // Bloom: long all-passes spread the attack over most of a second.
+            float bloomNow = 0.0f;
+            if (blooming)
+            {
+                bloomNow = bloomAmt.next (bloomTo);
+                const float straight = std::cos (halfPi * bloomNow), smeared = std::sin (halfPi * bloomNow);
+                for (int ch = 0; ch < 2; ++ch)
+                    x[ch] = straight * x[ch] + smeared * bloomer.process (x[ch], ch, 0.62f);
+                bloomer.advance();
+            }
 
             // Input diffusion: Schroeder allpasses.
             for (int k = 0; k < numDiff; ++k)
@@ -228,10 +360,31 @@ public:
                 lateR += ((k % 4) == 0 || (k % 4) == 3 ? out[k] : -out[k]);
             }
 
+            if (shaping) // a gated or reversed tail takes the place of the natural one
+            {
+                const float a = shapeAmt.next (shapeTo);
+                float out2[2];
+                shaped.process (x, out2);
+                lateL += a * (shapedGain * out2[0] - lateL);
+                lateR += a * (shapedGain * out2[1] - lateR);
+                erOut[0] *= 1.0f - a;
+                erOut[1] *= 1.0f - a;
+            }
+            if (blooming)
+            {
+                erOut[0] *= 1.0f - bloomNow; // the first reflections would give the attack away
+                erOut[1] *= 1.0f - bloomNow;
+            }
+
             float wetL = (erOut[0] * erMix + lateL * 0.35f * lateMix);
             float wetR = (erOut[1] * erMix + lateR * 0.35f * lateMix);
             wetL = highCutF.process (lowCutF.process (wetL, 0), 0);
             wetR = highCutF.process (lowCutF.process (wetR, 1), 1);
+            if (echoing)
+            {
+                wetL += echoDirect * echoOut[0];
+                wetR += echoDirect * echoOut[1];
+            }
             const float mid = 0.5f * (wetL + wetR), side = 0.5f * (wetL - wetR) * wid;
             float duckIn = external ? 0.0f : std::max (std::abs (inL), std::abs (inR));
             if (keyCh > 0)
@@ -249,13 +402,33 @@ public:
                 b.getWritePointer (1)[i] = inR * dryGain + (mid - side) * g;
         }
         rtShown.store (rt60);
+        shapeShown.store (pi (tail));
+        lengthShown.store (p (tailLength));
+        const float repeats = echoTo > 0.0f ? 1.0f + 6.9f / -std::log (std::max (0.01f, echoFb)) : 0.0f;
+        extraTail.store (repeats * echoTime / (float) sr + (blooming ? 1.5f : 0.0f) + (shaping ? p (tailLength) * 0.001f : 0.0f));
     }
 
     bool usesSidechain() const override { return true; }
-    double getTailSeconds() const override { return std::min (30.0, (double) rtShown.load() * 1.5 + 0.3); }
+    double getTailSeconds() const override
+    {
+        const double rt = (double) rtShown.load();
+        const double natural = std::min (rt > 20.0 && rt < 1000.0 ? 120.0 : 30.0, rt * 1.5 + 0.3); // up to 80 s with Long
+        return std::min (120.0, natural + (double) extraTail.load());
+    }
     juce::String getStatusText() const override
     {
+        if (shapeShown.load() > 0)
+            return (shapeShown.load() == 1 ? "GATED " : "REVERSE ") + juce::String (juce::roundToInt (lengthShown.load())) + " ms";
         return rtShown.load() > 1000.0f ? juce::String ("FROZEN") : "RT60 " + juce::String (rtShown.load(), 1) + " s";
+    }
+
+    /** 1/16 to a whole bar. */
+    static juce::StringArray echoNotes()
+    {
+        juce::StringArray names;
+        for (int k = firstEchoNote; k <= lastEchoNote; ++k)
+            names.add (noteDivisionNames()[k]);
+        return names;
     }
 
 private:
@@ -273,6 +446,38 @@ private:
     dsp::CutFilter lowCutF, highCutF;
     dsp::EnvelopeFollower duckEnv;
     std::atomic<float> rtShown { 2.0f };
+
+    // v0.6.0
+    static constexpr int firstEchoNote = 3, lastEchoNote = 14;
+    static constexpr float maxEchoSeconds = 4.0f, halfPi = juce::MathConstants<float>::halfPi;
+    static constexpr float shimmerGain = 1.4f, shapedGain = 1.75f, echoDirect = 0.35f;
+    void clearEcho() noexcept
+    {
+        echo.clear();
+        for (auto& f : echoTone) f.reset();
+        echoTime = 0.0f;
+        echoFade = 1.0f;
+    }
+    void clearBloom() noexcept { bloomer.clear(); }
+    void clearShimmer() noexcept
+    {
+        shiftLine.clear();
+        for (auto& f : shiftTone) f.reset();
+        shiftLow.reset();
+        heads[0].reset (0.0f);
+        heads[1].reset (0.31f);
+    }
+    dsp::DelayLine echo, shiftLine;
+    std::array<dsp::OnePole, 2> echoTone, shiftTone;
+    dsp::OnePole shiftLow;
+    dsp::Smear bloomer;
+    std::array<dsp::PitchHeads, 2> heads;
+    dsp::ShapedTail shaped;
+    dsp::Glide bloomAmt, shimmerAmt, shapeAmt, echoAmt;
+    float echoTime = 0.0f, echoOld = 0.0f, echoFade = 1.0f;
+    bool fresh = true, wasBlooming = false, wasShimmering = false, wasEchoing = false, wasShaping = false;
+    std::atomic<int> shapeShown { 0 };
+    std::atomic<float> lengthShown { 400.0f }, extraTail { 0.0f };
 };
 
 } // namespace afax

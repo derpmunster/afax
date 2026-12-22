@@ -50,7 +50,7 @@ public:
         switch (u)
         {
             case Unit::dB:        return fixed (v, std::abs (v) < 10.0f ? 1 : 0) + " dB";
-            case Unit::Hz:        return v >= 1000.0f ? fixed (v / 1000.0f, v >= 10000.0f ? 1 : 2) + " kHz"
+            case Unit::Hz:        return v >= 999.5f ? fixed (v / 1000.0f, v >= 10000.0f ? 1 : 2) + " kHz"
                                                       : fixed (v, v < 100.0f ? 1 : 0) + " Hz";
             case Unit::ms:        return v >= 1000.0f ? juce::String (v / 1000.0f, 2) + " s"
                                                       : fixed (v, v < 10.0f ? 2 : (v < 100.0f ? 1 : 0)) + " ms";
