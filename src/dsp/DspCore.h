@@ -104,6 +104,72 @@ private:
     std::array<std::array<float, 2>, 2> state {};
 };
 
+/** Turns the highs down by a gain that may change with every sample. Two shelves in a row make it
+    steep: from `freq` up the cut is nearly complete, an octave below it is hardly there. Unlike
+    taking a high-pass out of the sound, it cuts as much as it is told to, because nothing with
+    another phase is added back. While the gain is 1 the sound passes through untouched. */
+class HighShelfCut
+{
+public:
+    void setup (double sampleRate, float freq) noexcept
+    {
+        const float to = std::tan (pi * juce::jlimit (20.0f, (float) (sampleRate * 0.45), freq * 0.8f) / (float) sampleRate);
+        if (! juce::exactlyEqual (to, corner))
+        {
+            corner = to;
+            setGain (gain);
+        }
+    }
+
+    void setGain (float highs) noexcept
+    {
+        gain = highs;
+        const float a = std::sqrt (std::sqrt (std::max (1.0e-4f, highs))); // half the cut in each shelf
+        const float g = corner * std::sqrt (a);
+        for (auto& s : shelves)
+        {
+            s.a1 = 1.0f / (1.0f + g * (g + s.k));
+            s.a2 = g * s.a1;
+            s.a3 = g * s.a2;
+            s.m0 = a * a;
+            s.m1 = s.k * (1.0f - a) * a;
+            s.m2 = 1.0f - a * a;
+        }
+    }
+
+    float process (float x, int ch) noexcept
+    {
+        for (auto& s : shelves)
+        {
+            auto& z = s.state[(size_t) ch];
+            const float v3 = x - z[1];
+            const float v1 = s.a1 * z[0] + s.a2 * v3;
+            const float v2 = z[1] + s.a2 * z[0] + s.a3 * v3;
+            z[0] = 2.0f * v1 - z[0];
+            z[1] = 2.0f * v2 - z[1];
+            x = s.m0 * x + s.m1 * v1 + s.m2 * v2;
+        }
+        return x;
+    }
+
+    void reset() noexcept
+    {
+        for (auto& s : shelves)
+            s.state = {};
+        setGain (1.0f);
+    }
+
+private:
+    struct Shelf
+    {
+        float k; // damping; together the two are a fourth-order Butterworth
+        float a1 = 1, a2 = 0, a3 = 0, m0 = 1, m1 = 0, m2 = 0;
+        std::array<std::array<float, 2>, 2> state {};
+    };
+    std::array<Shelf, 2> shelves { Shelf { 1.8478f }, Shelf { 0.7654f } };
+    float corner = 0.5f, gain = 1.0f;
+};
+
 /** Butterworth high/low cut from cascaded SVF sections (12..48 dB/oct). */
 class CutFilter
 {

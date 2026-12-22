@@ -1,4 +1,4 @@
-// v0.7.0: the new controls in Väpättäjä, Piu-Pau, Monistaja, Löyly, Murskaaja and Suodatin.
+// v0.7.0: the new controls in Väpättäjä, Piu-Pau, Monistaja, Löyly, Murskaaja and Suodatin, and Shhh!'s real cut.
 #include "TestRig.h"
 #include "dsp/Broken.h"
 #include "effects/Chorus.h"
@@ -93,6 +93,39 @@ namespace
 } // namespace
 
 //==============================================================================
+TEST_CASE ("Shhh! takes away as much of an S as its meter says, and leaves the rest of the voice alone", "[v070][deesser]")
+{
+    Rig r (EffectId::diiassari);
+    r.set ("diiassari.tracking", 0.0f);
+    r.set ("diiassari.freq", 6500.0f);
+    r.set ("diiassari.threshold", -30.0f);
+    r.set ("diiassari.range", 12.0f);
+    const auto vowel = tone (0.5, 1000.0, 0.03f);
+    for (double hz : { 6500.0, 7500.0, 9000.0, 12000.0 })
+    {
+        INFO (hz << " Hz");
+        auto in = tone (0.5, hz, 0.1f);
+        for (int ch = 0; ch < 2; ++ch)
+            in.addFrom (ch, 0, vowel, ch, 0, in.getNumSamples());
+        r.set ("diiassari.listen", 0.0f);
+        const auto out = r.run (in);
+        CHECK (r.p.getEffectHost().get ((int) EffectId::diiassari).getGainReductionDb() == Approx (12.0).margin (0.1));
+        CHECK (levelAt (out, hz, 12000) - levelAt (in, hz, 12000) == Approx (-12.0).margin (hz < 7000.0 ? 2.5 : 1.0));
+        CHECK (levelAt (out, 1000.0, 12000) - levelAt (in, 1000.0, 12000) == Approx (0.0).margin (0.1));
+        // Listen plays the rest: together they are the voice.
+        r.set ("diiassari.listen", 1.0f);
+        auto removed = r.run (in);
+        for (int ch = 0; ch < 2; ++ch)
+            removed.addFrom (ch, 0, out, ch, 0, in.getNumSamples());
+        CHECK (rmsDb (part (difference (removed, in), 0.25, 0.25), 0) < -90.0);
+    }
+    r.set ("diiassari.listen", 0.0f);
+    r.set ("diiassari.threshold", 0.0f); // nothing is that much of an S
+    r.run (silence (24000));
+    const auto in = noise (rate, 0.5, 0.2f, 7);
+    CHECK (rmsDb (difference (r.run (in), in), 0) < -100.0);
+}
+
 TEST_CASE ("Flanger: a one-shot sweep is silent, plays once over its length in the song's tempo, and ends", "[v070][flanger]")
 {
     Rig r (EffectId::flainsari);

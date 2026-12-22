@@ -134,3 +134,6 @@ It did so for every sample, which made it the second most expensive effect. In b
 
 ## D44: Suodatin's Auto Gain measures afresh after a change of type (2026-12-22)
 Some types are 10 to 20 dB quieter than others, and Auto Gain needed seconds to catch up. After a change of type or routing it now measures over 50 ms and grows back to its usual length.
+
+## D45: Shhh! cuts what its meter says, in old projects too (2026-12-22)
+Split-band mode took a high-pass filter's output out of the sound and added a quieter copy back. The two halves had different phases, so most of the cut was undone: at 10 dB of reduction an S around the set frequency came out as loud as before, or even 0.6 dB louder. It showed while the demo reel was being measured. Two high shelves in a row now do the cutting: at rest they pass the sound through untouched, from the set frequency up they reach at least 80 % of the reduction, and an octave below they do almost nothing. As with Nakkimuki's level in v0.5.0, a fault is fixed for every project, not only new ones. The presets keep their settings, which were chosen as real decibels: on a voice full of S sounds they now cut them by 3 to 12 dB, *Lisp Effect* by 23.

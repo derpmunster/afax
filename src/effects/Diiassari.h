@@ -6,8 +6,8 @@
 namespace afax
 {
 
-/** Shhh! (internal key "diiassari") — de-esser with a level-independent (relative) detector, split-band or
-    wideband reduction, and automatic frequency tracking. */
+/** Shhh! (internal key "diiassari") — de-esser with a level-independent (relative) detector, reduction of
+    the highs only (split-band) or of everything (wideband), and automatic frequency tracking. */
 class Diiassari final : public EffectBase
 {
 public:
@@ -40,7 +40,7 @@ public:
 
     void reset() override
     {
-        split.reset();
+        highs.reset();
         detBand.reset();
         for (auto& f : probe)
             f.reset();
@@ -61,7 +61,7 @@ public:
         float f = track ? trackedFreq : userFreq;
         f = juce::jlimit (userFreq * 0.6f, userFreq * 1.6f, f);
 
-        split.setup (dsp::Svf::Type::highPass, sr, f, 0.707f);
+        highs.setup (sr, f);
         detBand.setup (dsp::Svf::Type::bandPass, sr, f * 1.2f, 1.0f);
         if (track)
             for (int k = 0; k < 5; ++k)
@@ -116,15 +116,12 @@ public:
                     probeEnv[(size_t) k] = v + 0.999f * (probeEnv[(size_t) k] - v);
                 }
 
+            highs.setGain (g);
             for (int ch = 0; ch < nch; ++ch)
             {
                 auto* x = b.getWritePointer (ch);
-                const float hi = split.process (x[i], ch);
-                const float lo = x[i] - hi; // complementary split: lo + hi == x exactly
-                if (listenOn)
-                    x[i] = wide ? x[i] * (1.0f - g) : hi * (1.0f - g); // hear only what is removed
-                else
-                    x[i] = wide ? x[i] * g : lo + hi * g;
+                const float cut = highs.process (x[i], ch), result = wide ? x[i] * g : cut;
+                x[i] = listenOn ? x[i] - result : result; // Listen: hear only what is removed
             }
         }
 
@@ -155,7 +152,8 @@ public:
 
 private:
     double sr = 44100.0;
-    dsp::Svf split, detBand;
+    dsp::Svf detBand;
+    dsp::HighShelfCut highs;
     std::array<dsp::Svf, 5> probe;
     std::array<float, 5> probeEnv {};
     static constexpr std::array<float, 5> probeRatios { 0.7f, 0.85f, 1.0f, 1.2f, 1.45f };
