@@ -92,6 +92,11 @@ public:
     /** Focus and Set Level make no sense for the two effects that own the whole mix's level. */
     static bool canFocus (EffectId id) noexcept { return id != EffectId::masteri && id != EffectId::limitteri; }
 
+    /** While the preset browser is open, Level Match runs whatever its switch says, so louder
+        presets don't win. The parameter itself, and offline bounces, are left alone. */
+    void setAuditioning (bool a) noexcept { auditioning.store (a); }
+    bool isLevelMatching() const noexcept { return gainMatchParam->get() || (auditioning.load() && ! isNonRealtime()); }
+
     /** Editor view mode (Simple / Advanced), saved with the session. */
     bool getUiAdvanced() const noexcept { return uiAdvanced.load(); }
     void setUiAdvanced (bool a) noexcept { uiAdvanced.store (a); }
@@ -145,6 +150,7 @@ private:
     bool focusRunning = false;
     juce::SmoothedValue<float, juce::ValueSmoothingTypes::Multiplicative> trimGain;
     SetLevel setLevel;
+    std::atomic<bool> auditioning { false };
 
     // Level Match: slow power averages of the dry and processed signals.
     double matchDryPow = 0.0, matchFxPow = 0.0;

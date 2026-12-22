@@ -22,6 +22,11 @@ const std::vector<FactoryPreset>& getFactoryPresets();
     list. Frozen in v0.5.0: add categories only when nothing here fits. */
 const juce::StringArray& presetCategories();
 
+/** What a preset is for. Saved in user presets by name, so the order may change but the names may not. */
+enum class PresetPurpose { none, transform, character, fit, fix };
+juce::String purposeName (PresetPurpose); // "Transform"..., empty for none
+PresetPurpose purposeFromName (const juce::String&);
+
 /** Lists, loads and saves presets for one effect at a time.
 
     Loading a preset resets every parameter of its effect to the default, applies the
@@ -40,11 +45,20 @@ public:
         Kind kind = Kind::init;
         int factoryIndex = -1;
         juce::File file;
+        juce::String source; // a category from presetCategories(), or empty
+        PresetPurpose purpose = PresetPurpose::none;
+        bool favourite = false;
+
+        bool isStartHere() const { return source == "Start Here"; }
     };
 
+    /** Default, then Start Here, then the other factory presets by category, then the user's own. */
     std::vector<Entry> getEntries (EffectId) const;
     bool load (const Entry&);
-    bool saveUser (EffectId, const juce::String& name);
+    bool saveUser (EffectId, const juce::String& name, PresetPurpose = PresetPurpose::none, const juce::String& source = {});
+
+    /** Adds the preset to the favourites or takes it out. Shared by every instance. */
+    bool toggleFavourite (EffectId, const Entry&);
 
     juce::File getUserFolder (EffectId) const;
     void setUserRoot (const juce::File& root) { userRoot = root; }
@@ -57,6 +71,8 @@ public:
     static constexpr const char* defaultName = "Default";
 
 private:
+    juce::File getFavouritesFile() const { return userRoot.getChildFile ("Favourites.txt"); }
+
     using Values = std::vector<std::pair<juce::String, float>>; // full parameter ID -> plain value
     void apply (EffectId, const Values&, const juce::String& name);
 

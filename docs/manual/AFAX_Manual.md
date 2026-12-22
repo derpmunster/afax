@@ -102,9 +102,23 @@ The window is laid out like a rink, top to bottom: **header**, **title strip**, 
 | Element | What it does |
 |---|---|
 | **Name (Type)** | Nameplate, e.g. "Kaivo (Reverb)". |
-| **‹ Preset box ›** | Lists *Default*, the factory presets for this effect, then your own. The arrows step to the previous/next preset. Loading a preset is one undo step. |
-| **Save** | Saves your settings as a user preset (`.afaxpreset`) in `Documents/AfAX/Presets/<effect>/`. |
+| **‹ Preset box ›** | Shows the loaded preset. Click it to open the preset browser (below). The arrows step to the previous/next preset, and stay inside the filters you set in the browser. Loading a preset is one undo step. |
+| **Save** | Saves your settings as a user preset (`.afaxpreset`) in `Documents/AfAX/Presets/<effect>/`. Give it a Purpose and a Source, and the browser's filters find it too. |
 | **Simple / Advanced** | Simple shows the 5–7 main controls. Advanced shows every control, in rows "grouped like line changes". The view is saved with your project. |
+
+### Preset browser
+
+Click the preset name to open the list over the controls. The track keeps playing, and one click (or the up and down arrows) loads a preset.
+
+| Element | What it does |
+|---|---|
+| **Search** | Finds words in the name, source or purpose, in any order: "vocal hall", "lo-fi drums". |
+| **All / Transform / Character / Fit / Fix** | What you want the preset to do: turn the sound into something else, add colour, help it sit in the mix, or repair a problem. |
+| **Sources** | One instrument, genre or job. |
+| **Star, Favourites** | Click a star to keep a preset, and Favourites to see only those. Favourites are shared by all your projects. |
+| **Done** (or Esc, Enter) | Closes the list and keeps the loaded preset. |
+
+*Start Here* presets come first. **Level Match works while the list is open**, so a preset can't win by being louder. It goes back to how you had it when you close the list, and it never affects a bounce.
 
 ### Ice surface (the effect's own controls)
 
@@ -118,13 +132,28 @@ The window is laid out like a rink, top to bottom: **header**, **title strip**, 
 |---|---|---|---|---|---|
 | **IN meter** | — | Input peak level. | Peak per block, both channels. | — | If it's pinned, lower the track before ÄfÄX. |
 | **Input** | `in_gain` | How hard you hit the effect. | Smoothed gain on the wet path only; dry is untouched. | −24 to +24 dB / 0 dB | On Räyhääjä, +6 dB Input = more drive without touching Drive. |
-| **Line change 1–4** | — (saved in project) | Four snapshots of your settings for A/B/C/D. | A line stores the effect choice, its parameters, Input, Mix and Output. Bypass, Delta and Level Match stay as they are. | 4 lines | Dial a sound on line 1, click 2, change it, flip between them. |
+| **Line change 1–4** | — (saved in project) | Four snapshots of your settings for A/B/C/D. | A line stores the effect choice, its parameters, Input, Mix and Output. Focus is stored too. Bypass, Delta, Level Match and Set Level stay as they are. | 4 lines | Dial a sound on line 1, click 2, change it, flip between them. |
+| **Set Level** | `trim` | Brings the track to the level the presets are made for, so compressors and drives react as intended. Play the track and click it. After four seconds of sound it sets itself. Right-click to go back to 0 dB. Not on Maisteri and Kuri-Kalle. | Measures RMS while something plays (silence is skipped), trims to −18 dBFS RMS going into the effect, and takes the same amount back out after it. | −24 to +24 dB / 0 dB | Click it once on every new track, before you try presets. |
+| **Focus** | `focus` | The effect works on only a part of the sound. Opens a row of controls above the effect's own. Not on Maisteri and Kuri-Kalle. | See Focus below. | Off/On / Off | Distort just the mids of a bass and keep the sub clean. |
 | **Delta** | `delta` | Hear only what the effect adds or removes. | Outputs `blend − dry`. Turns off while bypassed. | Off/On / Off | On a de-esser, Delta = you hear only the "s" sounds being removed. |
 | **Mix** | `mix` | Dry/wet blend. | Linear blend after latency alignment. | 0–100 % / 100 % | 30 % of a heavy preset often beats 100 % of a light one. |
 | **Level Match** | `gain_match` | Keeps the effect as loud as the input, so comparisons are fair. The readout under it shows the correction in dB. | RMS of dry vs. processed over ~1.5 s, correction clamped to ±24 dB, holds through silence. | Off/On / Off | Turn it on before judging any preset. Louder always sounds "better". |
 | **Undo / Redo** | — | Undo/redo edits, preset loads and line changes. | One step per knob gesture. | — | Ctrl+Z (Cmd+Z), Ctrl+Shift+Z or Ctrl+Y. |
 | **Output** | `out_gain` | Final volume. | Applied after the blend. | −24 to +24 dB / 0 dB | Use it to level-match by ear when Level Match is off. |
 | **OUT meter** | — | Output peak level. | — | — | — |
+
+### Focus
+
+| Control | Param ID | What it does |
+|---|---|---|
+| **From / To** | `focus_low`, `focus_high` | The frequency range the effect gets. Everything outside it passes untouched. |
+| **Channels** | `focus_part` | Stereo, only the middle (Mid) or only the sides (Side). |
+| **On** | `focus_when` | Everything, only the Hits, or only the Sustain between them. |
+| **Listen** | `focus_listen` | Plays only the part the effect will get, so you can find it by ear. |
+
+The untouched part is delayed to match the effect, so nothing smears. The split bends the phase slightly at its edges, like any crossover, so turn Focus off when you don't need it. Presets never change Focus.
+
+> **Try This:** Räyhääjä on a bass, Focus on, From 200 Hz. The growl grows and the low end stays put. Or Kaivo on drums with On set to Sustain: the reverb blooms between the hits, and the hits stay dry.
 
 ### Working with knobs
 
@@ -461,7 +490,8 @@ Advanced: *Routing* **Routing** (Single / Serial / Parallel / Stereo A-left B-ri
 
 ### How presets behave (from the code)
 - Names follow **Category: Job**, so the bit before the colon tells you where it goes. Since v0.5.0 every effect uses one fixed list of categories: *Start Here*, *Basic*, *Classic*, *Mix Bus*, *Master*, *Send* (for an aux/return track), *Sidechain* (needs a key input), *Fix*, *FX*, *Rhythmic*, *Space*, sources (*Drums*, *Kick*, *Snare*, *Hats*, *Vocal*, *Bass*, *Guitar*, *Keys*, *Synth* …), gear (*Pedal*, *Amp*, *Sampler*, *Console*) and genres (*Pop*, *Hip-Hop*, *Metal*, *Techno*, *Lo-Fi* …). The list is frozen, so names you learn now stay. A few v0.4 names moved into it (e.g. *Streaming: Balanced* is now *Master: Streaming, Balanced*); the settings are unchanged.
-- Loading a preset **resets every control of that effect to default**, applies the preset, and sets **Mix to 100 %** unless the preset has its own Mix (67 presets do, e.g. *Send: Crushed Parallel* = 25 %). **Input and Output are kept.**
+- Loading a preset **resets every control of that effect to default**, applies the preset, and sets **Mix to 100 %** unless the preset has its own Mix (67 presets do, e.g. *Send: Crushed Parallel* = 25 %). **Input, Output, Set Level and Focus are kept.**
+- Every preset has a purpose (Transform, Character, Fit or Fix) and a source, which the preset browser filters by.
 - *Default* at the top of the list = all controls at default.
 - One preset load = one undo step. Ctrl+Z gets your old settings back.
 - **Send:** presets turn on Kill Dry (or set a low Mix) and are meant for a return track. On an insert they'll sound wrong: too wet, or nearly dry.
@@ -555,7 +585,7 @@ Each recipe uses only factory presets. Values in brackets are the preset's own v
 ## 7. Troubleshooting + FAQ
 
 **It's too quiet or too loud.**
-Input only feeds the effect, and Output sets the final level. Effects with **Auto Gain** (PaineKompura, MultiKompro, Räyhääjä, Nakkimuki, Löyly, Suodatin) compensate automatically, so if it's still loud, check Auto Gain is on. Maisteri and Kuri-Kalle are *meant* to be louder (Loudness/Gain). Delay and reverb add their echo on top of the dry signal, so Echo/Reverb Level adds volume. Quick fix: turn on **Level Match**.
+Input only feeds the effect, and Output sets the final level. Effects with **Auto Gain** (PaineKompura, MultiKompro, Räyhääjä, Nakkimuki, Löyly, Suodatin) compensate automatically, so if it's still loud, check Auto Gain is on. Maisteri and Kuri-Kalle are *meant* to be louder (Loudness/Gain). Delay and reverb add their echo on top of the dry signal, so Echo/Reverb Level adds volume. Quick fix: turn on **Level Match**. If a compressor or drive preset does nearly nothing, or far too much, your track is quieter or louder than the preset expects: click **Set Level** while it plays.
 
 **It sounds too harsh.**
 First, you probably loaded the wrong preset family: check the name before the colon matches your source (a *Drums:* preset on a vocal, an *FX:* preset on a bus). Then turn down, in this order: Mix → Drive/Grease/Bits/Resonance (the effect's "danger" knob) → Input. On Suodatin, the check-engine lamp means Drive or Resonance is near the edge.
@@ -589,7 +619,7 @@ Only the selected effect runs, and unused effects free their memory. At 48 kHz w
 "Sidechain:" presets need a key signal routed into ÄfÄX's sidechain input. The ones marked *(needs key input)* on Kaikuu, Kaivo and Shhh! do nothing until a key arrives. Effects with a key input: PaineKompura, Suodatin, MultiKompro, Shhh!, Kaikuu and Kaivo (Duck Source).
 
 **Where are my presets?**
-`Documents/AfAX/Presets/<effect key>/*.afaxpreset`, e.g. `Documents/AfAX/Presets/diilei/` for Kaikuu.
+`Documents/AfAX/Presets/<effect key>/*.afaxpreset`, e.g. `Documents/AfAX/Presets/diilei/` for Kaikuu. Your stars are in `Documents/AfAX/Presets/Favourites.txt`.
 
 > **Try This:** Hear something weird? Click **Delta**. If what you hear in Delta is the problem (fizz, hiss, pumping), it's the effect. If not, it's upstream.
 

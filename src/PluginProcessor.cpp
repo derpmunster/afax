@@ -419,7 +419,7 @@ void AfaxProcessor::updateLevelMatch (const juce::AudioBuffer<float>& fx, int nu
     matchDryPow += a * (dryPow / count - matchDryPow);
     matchFxPow += a * (fxPow / count - matchFxPow);
 
-    if (! gainMatchParam->get())
+    if (! isLevelMatching())
         matchGain.setTargetValue (1.0f);
     else if (matchDryPow > 1.0e-8 && matchFxPow > 1.0e-10) // hold the last value through silence
         matchGain.setTargetValue ((float) juce::jlimit (1.0 / 16.0, 16.0, std::sqrt (matchDryPow / matchFxPow)));

@@ -1,5 +1,7 @@
 // v0.6.0: reliability fixes from the audit (A3, A4, A6, A7, A8, B5, B6, C6).
 #include "TestRig.h"
+#include "PluginEditor.h"
+#include "PresetTags.h"
 #include "effects/ControlHelp.h"
 #include "effects/Masteri.h"
 #include "ui/KnobSlider.h"
@@ -556,4 +558,116 @@ TEST_CASE ("Set Level makes a compressor react the same to quiet and loud tracks
     r.run (silence (48000 * 6));
     CHECK (r.p.getSetLevel().isRunning());
     CHECK (r.get (ParamIDs::trim) == Approx (0.0f).margin (0.01));
+}
+
+//==============================================================================
+namespace
+{
+    std::vector<juce::String> namesOf (const std::vector<PresetManager::Entry>& all, const PresetFilter& f)
+    {
+        std::vector<juce::String> names;
+        for (int i : f.apply (all))
+            names.push_back (all[(size_t) i].name);
+        return names;
+    }
+} // namespace
+
+TEST_CASE ("Every factory preset has a purpose and a source, and Start Here comes first", "[v060][browser]")
+{
+    juce::ScopedJuceInitialiser_GUI init;
+    AfaxProcessor p;
+    for (const auto& info : getAllEffects())
+    {
+        const auto all = p.getPresets().getEntries (info.id);
+        REQUIRE (all.front().kind == PresetManager::Entry::Kind::init);
+        bool pastStart = false;
+        for (size_t i = 1; i < all.size(); ++i)
+        {
+            const auto& e = all[i];
+            if (e.kind != PresetManager::Entry::Kind::factory)
+                continue;
+            INFO (e.name);
+            CHECK (e.purpose != PresetPurpose::none);
+            CHECK (presetCategories().contains (e.source));
+            CHECK (e.name.startsWith (e.source + ": "));
+            CHECK_FALSE ((pastStart && e.isStartHere()));
+            pastStart = pastStart || ! e.isStartHere();
+        }
+    }
+}
+
+TEST_CASE ("The preset browser finds presets by words, purpose, source and favourites", "[v060][browser]")
+{
+    juce::ScopedJuceInitialiser_GUI init;
+    AfaxProcessor p;
+    const auto dir = juce::File::createTempFile ("afaxbrowser");
+    p.getPresets().setUserRoot (dir);
+    auto entries = p.getPresets().getEntries (EffectId::riiverbi);
+
+    PresetFilter f;
+    CHECK (f.apply (entries).size() == entries.size());
+
+    f.search = "hall  VOCAL"; // any order, any case
+    const auto halls = namesOf (entries, f);
+    REQUIRE_FALSE (halls.empty());
+    for (const auto& n : halls)
+        CHECK ((n.containsIgnoreCase ("hall") && n.containsIgnoreCase ("vocal")));
+
+    f = {};
+    f.source = "Drums";
+    f.purpose = PresetPurpose::character;
+    for (int i : f.apply (entries))
+    {
+        CHECK (entries[(size_t) i].source == "Drums");
+        CHECK (entries[(size_t) i].purpose == PresetPurpose::character);
+    }
+
+    // Favourites live in one file, so another instance sees them.
+    f = {};
+    f.favouritesOnly = true;
+    CHECK (f.apply (entries).empty());
+    REQUIRE (p.getPresets().toggleFavourite (EffectId::riiverbi, entries[5]));
+    AfaxProcessor other;
+    other.getPresets().setUserRoot (dir);
+    CHECK (namesOf (other.getPresets().getEntries (EffectId::riiverbi), f) == std::vector<juce::String> { entries[5].name });
+    REQUIRE (other.getPresets().toggleFavourite (EffectId::riiverbi, entries[5]));
+    CHECK (f.apply (p.getPresets().getEntries (EffectId::riiverbi)).empty());
+
+    // Your own presets keep the tags you gave them, and still load without any.
+    REQUIRE (p.getPresets().saveUser (EffectId::riiverbi, "My Cloud", PresetPurpose::transform, "Vocal"));
+    REQUIRE (p.getPresets().saveUser (EffectId::riiverbi, "Untagged"));
+    f = {};
+    f.search = "cloud";
+    f.purpose = PresetPurpose::transform;
+    f.source = "Vocal";
+    CHECK (namesOf (p.getPresets().getEntries (EffectId::riiverbi), f) == std::vector<juce::String> { "My Cloud" });
+    f = {};
+    f.search = "untagged";
+    CHECK (namesOf (p.getPresets().getEntries (EffectId::riiverbi), f) == std::vector<juce::String> { "Untagged" });
+    dir.deleteRecursively();
+}
+
+TEST_CASE ("Level Match runs while the preset browser is open, without touching its switch", "[v060][browser]")
+{
+    Rig r (EffectId::presoori);
+    const auto in = noise (48000.0, 8.0, 0.1f, 3);
+    r.set ("presoori.automakeup", 0.0f);
+    r.set ("presoori.threshold", -40.0f);
+    auto level = [&] { const auto out = r.run (in); return (float) (rmsDb (out, 48000 * 6) - rmsDb (in, 48000 * 6)); };
+    const float plain = level();
+    CHECK (plain < -3.0f);
+    std::unique_ptr<juce::AudioProcessorEditor> editor (r.p.createEditor());
+    auto* view = dynamic_cast<EditorView*> (editor->getChildComponent (0));
+    REQUIRE (view != nullptr);
+    view->showPresetBrowser (true);
+    REQUIRE (view->getPresetBrowser() != nullptr);
+    CHECK (view->getPresetBrowser()->getNumShown() > 30);
+    CHECK (level() == Approx (0.0f).margin (0.5));
+    CHECK (r.get (ParamIDs::gainMatch) < 0.5f);
+    r.p.setNonRealtime (true); // a bounce with the list left open must not change level
+    CHECK_FALSE (r.p.isLevelMatching());
+    r.p.setNonRealtime (false);
+    view->showPresetBrowser (false);
+    CHECK_FALSE (r.p.isLevelMatching());
+    CHECK (level() == Approx (plain).margin (0.3));
 }

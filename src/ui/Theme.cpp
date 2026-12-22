@@ -37,6 +37,12 @@ void Theme::setEffect (EffectId id)
     setColour (juce::TextButton::buttonOnColourId, primary);
     setColour (juce::TextButton::textColourOffId, text);
     setColour (juce::TextButton::textColourOnId, bg);
+    setColour (juce::TextEditor::backgroundColourId, juce::Colour (0xff060606));
+    setColour (juce::TextEditor::textColourId, juce::Colour (ledAmber));
+    setColour (juce::TextEditor::outlineColourId, primary.withAlpha (0.9f));
+    setColour (juce::TextEditor::focusedOutlineColourId, primary);
+    setColour (juce::TextEditor::highlightColourId, primary.withAlpha (0.5f));
+    setColour (juce::CaretComponent::caretColourId, juce::Colour (ledAmber));
     setColour (juce::ScrollBar::thumbColourId, primary.withAlpha (0.6f));
     setColour (juce::TooltipWindow::backgroundColourId, panel);
     setColour (juce::TooltipWindow::textColourId, text);

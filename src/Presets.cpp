@@ -1,4 +1,5 @@
 #include "Presets.h"
+#include "PresetTags.h"
 #include "PluginProcessor.h"
 
 namespace afax
@@ -2058,26 +2059,75 @@ void PresetManager::setCurrentName (const juce::String& n)
     currentName = n;
 }
 
+juce::String purposeName (PresetPurpose p)
+{
+    switch (p)
+    {
+        case PresetPurpose::transform: return "Transform";
+        case PresetPurpose::character: return "Character";
+        case PresetPurpose::fit:       return "Fit";
+        case PresetPurpose::fix:       return "Fix";
+        case PresetPurpose::none:      break;
+    }
+    return {};
+}
+
+PresetPurpose purposeFromName (const juce::String& name)
+{
+    for (auto p : { PresetPurpose::transform, PresetPurpose::character, PresetPurpose::fit, PresetPurpose::fix })
+        if (purposeName (p) == name)
+            return p;
+    return PresetPurpose::none;
+}
+
 std::vector<PresetManager::Entry> PresetManager::getEntries (EffectId id) const
 {
     std::vector<Entry> entries;
-    entries.push_back ({ defaultName, Entry::Kind::init, -1, {} });
+    Entry init;
+    init.name = defaultName;
+    entries.push_back (init);
 
     const auto& factory = getFactoryPresets();
     for (int i = 0; i < (int) factory.size(); ++i)
         if (factory[(size_t) i].effect == id)
-            entries.push_back ({ juce::String::fromUTF8 (factory[(size_t) i].name), Entry::Kind::factory, i, {} });
+        {
+            Entry e;
+            e.name = juce::String::fromUTF8 (factory[(size_t) i].name);
+            e.kind = Entry::Kind::factory;
+            e.factoryIndex = i;
+            e.source = e.name.upToFirstOccurrenceOf (": ", false, false);
+            e.purpose = factoryPurpose (id, e.name);
+            entries.push_back (std::move (e));
+        }
+    std::stable_sort (entries.begin() + 1, entries.end(), [] (const Entry& a, const Entry& b)
+                      { return presetCategories().indexOf (a.source) < presetCategories().indexOf (b.source); });
 
     auto files = getUserFolder (id).findChildFiles (juce::File::findFiles, false, juce::String ("*") + fileExtension);
     files.sort();
     for (const auto& f : files)
     {
-        juce::String name = f.getFileNameWithoutExtension();
+        Entry e;
+        e.name = f.getFileNameWithoutExtension();
+        e.kind = Entry::Kind::user;
+        e.file = f;
         if (auto xml = juce::XmlDocument::parse (f))
-            name = xml->getStringAttribute ("name", name);
-        entries.push_back ({ name, Entry::Kind::user, -1, f });
+        {
+            e.name = xml->getStringAttribute ("name", e.name);
+            e.source = xml->getStringAttribute ("source");
+            e.purpose = purposeFromName (xml->getStringAttribute ("purpose"));
+        }
+        entries.push_back (std::move (e));
     }
+
+    const PresetFavourites favourites (getFavouritesFile());
+    for (auto& e : entries)
+        e.favourite = favourites.contains (id, e);
     return entries;
+}
+
+bool PresetManager::toggleFavourite (EffectId id, const Entry& e)
+{
+    return PresetFavourites (getFavouritesFile()).toggle (id, e);
 }
 
 bool PresetManager::load (const Entry& e)
@@ -2152,7 +2202,7 @@ void PresetManager::apply (EffectId id, const Values& values, const juce::String
     setCurrentName (name);
 }
 
-bool PresetManager::saveUser (EffectId id, const juce::String& rawName)
+bool PresetManager::saveUser (EffectId id, const juce::String& rawName, PresetPurpose purpose, const juce::String& source)
 {
     const auto name = rawName.trim();
     if (name.isEmpty())
@@ -2162,6 +2212,10 @@ bool PresetManager::saveUser (EffectId id, const juce::String& rawName)
     xml.setAttribute ("version", 1);
     xml.setAttribute ("effect", keyOf (id));
     xml.setAttribute ("name", name);
+    if (purpose != PresetPurpose::none)
+        xml.setAttribute ("purpose", purposeName (purpose));
+    if (source.isNotEmpty())
+        xml.setAttribute ("source", source);
 
     const auto prefix = keyOf (id) + ".";
     for (auto* p : state.processor.getParameters())
