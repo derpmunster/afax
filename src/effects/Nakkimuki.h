@@ -48,8 +48,8 @@ public:
         oversampler = std::make_unique<juce::dsp::Oversampling<float>> (
             2, 1, juce::dsp::Oversampling<float>::filterHalfBandPolyphaseIIR, true, true);
         oversampler->initProcessing (spec.maximumBlockSize);
-        cores[0].prepare (sr, spec.maximumBlockSize);
-        cores[1].prepare (sr * 2.0, spec.maximumBlockSize * 2);
+        cores[0].prepare (sr, spec.maximumBlockSize, false);
+        cores[1].prepare (sr * 2.0, spec.maximumBlockSize * 2, true);
         ag.prepare (sr);
     }
 
@@ -61,7 +61,6 @@ public:
             k.reset();
         if (oversampler != nullptr)
             oversampler->reset();
-        clip.reset();
         lastGain = 1.0f;
     }
 
@@ -184,41 +183,45 @@ public:
             }
         };
 
+        // Loudness match first, then the ceiling, so the clip guards the real output
+        // and Lard's lifted hits are not shaved off before Auto Gain brings them down.
+        auto finish = [&] (Core& k, float* const* data, int num)
+        {
+            const float outRms = dsp::blockRms (juce::AudioBuffer<float> (data, nch, num), num);
+            const float gStart = lastGain;
+            const float gEnd = (pb (autoGain) ? ag.update (inRms, outRms, n) : 1.0f) * dsp::dbToGain (p (level));
+            lastGain = gEnd;
+            for (int ch = 0; ch < nch; ++ch)
+                for (int i = 0; i < num; ++i)
+                {
+                    float out = data[ch][i] * (gStart + (gEnd - gStart) * (float) (i + 1) / (float) num);
+                    if (clipOn)
+                        out = 0.98f * k.clip.process (out / 1.47f, ch); // unity gain below the knee, 0.98 at most (v0.5.0: was +3.5 dB)
+                    data[ch][i] = out;
+                }
+        };
+
         const bool useHigh = pi (quality) == 1 && oversampler != nullptr;
         if (useHigh != lastHigh)
         {
             cores[useHigh ? 0 : 1].reset(); // the idle core starts clean next time
             lastHigh = useHigh;
         }
-        if (useHigh)
-        {
-            juce::dsp::AudioBlock<float> block (b.getArrayOfWritePointers(), (size_t) nch, (size_t) n);
-            auto up = oversampler->processSamplesUp (block);
-            float* ptrs[2] { up.getChannelPointer (0), up.getChannelPointer (nch > 1 ? 1 : 0) };
-            runCore (cores[1], ptrs, (int) up.getNumSamples(), sr * 2.0);
-            oversampler->processSamplesDown (block);
-        }
-        else
+        if (! useHigh)
         {
             runCore (cores[0], b.getArrayOfWritePointers(), n, sr);
+            finish (cores[0], b.getArrayOfWritePointers(), n);
+            return;
         }
-
-        // Loudness match first, then the ceiling, so the clip guards the real output
-        // and Lard's lifted hits are not shaved off before Auto Gain brings them down.
-        const float gStart = lastGain;
-        const float gEnd = (pb (autoGain) ? ag.update (inRms, dsp::blockRms (b, n), n) : 1.0f) * dsp::dbToGain (p (level));
-        lastGain = gEnd;
-        for (int ch = 0; ch < nch; ++ch)
-        {
-            auto* d = b.getWritePointer (ch);
-            for (int i = 0; i < n; ++i)
-            {
-                float out = d[i] * (gStart + (gEnd - gStart) * (float) (i + 1) / (float) n);
-                if (clipOn)
-                    out = 0.98f * clip.process (out / 1.47f, ch); // unity gain below the knee, 0.98 at most (v0.5.0: was +3.5 dB)
-                d[i] = out;
-            }
-        }
+        juce::dsp::AudioBlock<float> block (b.getArrayOfWritePointers(), (size_t) nch, (size_t) n);
+        auto up = oversampler->processSamplesUp (block);
+        float* ptrs[2] { up.getChannelPointer (0), up.getChannelPointer (nch > 1 ? 1 : 0) };
+        runCore (cores[1], ptrs, (int) up.getNumSamples(), sr * 2.0);
+        finish (cores[1], ptrs, (int) up.getNumSamples());
+        oversampler->processSamplesDown (block);
+        if (clipOn) // the filter on the way down can swing a clipped edge a little over
+            for (int ch = 0; ch < nch; ++ch)
+                juce::FloatVectorOperations::clip (b.getWritePointer (ch), b.getReadPointer (ch), -1.0f, 1.0f, n);
     }
 
     int getLatencySamples() const override
@@ -245,12 +248,17 @@ private:
         dsp::Adaa<dsp::shapers::Tanh> lowSat, midSat;
         dsp::Adaa<dsp::shapers::Atan> highSat;
         dsp::Adaa<dsp::shapers::Tanh> lardSat;
+        dsp::Adaa<dsp::shapers::Cubic> clip;
         dsp::OnePole subLp, subHp;
         dsp::Compressor squashComp, lardComp;
         dsp::EnvelopeFollower punchFast, punchSlow;
 
-        void prepare (double rate, juce::uint32 maxBlock)
+        void prepare (double rate, juce::uint32 maxBlock, bool oversampled)
         {
+            for (auto* sat : { &lowSat, &midSat, &lardSat })
+                sat->stepInEarly (true); // each works on part of the sound, or beside it
+            highSat.stepInEarly (true);
+            clip.stepInEarly (oversampled);
             const juce::dsp::ProcessSpec s2 { rate, maxBlock, 2 };
             for (auto* f : { &x1, &x2, &ap2 })
                 f->prepare (s2);
@@ -262,7 +270,7 @@ private:
         {
             for (auto* f : { &x1, &x2, &ap2 })
                 f->reset();
-            lowSat.reset(); midSat.reset(); highSat.reset(); lardSat.reset();
+            lowSat.reset(); midSat.reset(); highSat.reset(); lardSat.reset(); clip.reset();
             subLp.reset(); subHp.reset();
             squashComp.reset(); lardComp.reset();
             punchFast.reset(); punchSlow.reset();
@@ -271,7 +279,6 @@ private:
     std::array<Core, 2> cores;
     std::unique_ptr<juce::dsp::Oversampling<float>> oversampler;
     bool lastHigh = false;
-    dsp::Adaa<dsp::shapers::Cubic> clip;
     dsp::AutoGain ag;
     float lastGain = 1.0f;
 };

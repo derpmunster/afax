@@ -73,6 +73,7 @@ public:
             2, 1, juce::dsp::Oversampling<float>::filterHalfBandPolyphaseIIR, true, true);
         oversampler->initProcessing (spec.maximumBlockSize);
         input.setSize (2, (int) spec.maximumBlockSize);
+        analog[1].prepare (true);
         reset();
     }
 
@@ -316,6 +317,7 @@ private:
         dsp::Adaa<dsp::shapers::Cubic> soft;
         dsp::Svf preEmph, deEmph;
         dsp::OnePole splitLp;
+        void prepare (bool oversampled) { sat.stepInEarly (oversampled); soft.stepInEarly (oversampled); }
         void reset()
         {
             sat.reset(); soft.reset(); preEmph.reset(); deEmph.reset(); splitLp.reset();

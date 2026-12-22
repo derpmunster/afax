@@ -702,6 +702,7 @@ private:
             return;
         const int band = pi (warmBand);
         const float drive = 1.0f + 2.0f * warmAmt;
+        warm.stepInEarly (high);
 
         auto run = [&] (float* const* data, int channels, int num, double rate)
         {

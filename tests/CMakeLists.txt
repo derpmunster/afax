@@ -16,6 +16,7 @@ add_executable(afax_tests
     V060Tests.cpp
     V070MovementTests.cpp
     V070FeatureTests.cpp
+    V080Tests.cpp
     V060SpaceTests.cpp
     V060MixTests.cpp
     V060PresetTests.cpp

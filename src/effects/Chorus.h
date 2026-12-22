@@ -300,13 +300,13 @@ private:
     {
         switch (st)
         {
-            case ensemble:   return 7500.0f;
-            case tape:       return 9500.0f;
+            case ensemble:   return 6550.0f;
+            case tape:       return 8150.0f;
             case poly60I:
             case poly60II:
-            case poly60Both: return 8000.0f;
-            case poly8:      return 10000.0f;
-            case bluePedal:  return 6500.0f;
+            case poly60Both: return 6950.0f;
+            case poly8:      return 8500.0f;
+            case bluePedal:  return 5750.0f;
             default:         return 20000.0f;
         }
     }

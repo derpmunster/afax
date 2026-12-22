@@ -16,6 +16,13 @@ inline juce::AudioBuffer<float> silence (int samples)
     return b;
 }
 
+/** The part of a parameter ID before the dot. */
+inline juce::String key (EffectId id)
+{
+    const auto k = getEffectInfo (id).key;
+    return juce::String (k.data(), k.size());
+}
+
 struct Rig
 {
     juce::ScopedJuceInitialiser_GUI init;
