@@ -446,7 +446,7 @@ TEST_CASE ("PaineKompura records a history of level and gain reduction", "[v060]
 }
 
 //==============================================================================
-TEST_CASE ("Räyhääjä Clean Low keeps the bass as it was under heavy drive", "[v060][mix][dissari]")
+TEST_CASE ("Rayhaaja Clean Low keeps the bass as it was under heavy drive", "[v060][mix][dissari]")
 {
     for (int quality : { 0, 1 })
         for (int character : { 0, 3, 11 })
@@ -483,7 +483,7 @@ TEST_CASE ("Räyhääjä Clean Low keeps the bass as it was under heavy drive", 
     }
 }
 
-TEST_CASE ("Räyhääjä plays through a cabinet file, saves it, and copes when it is gone", "[v060][mix][dissari]")
+TEST_CASE ("Rayhaaja plays through a cabinet file, saves it, and copes when it is gone", "[v060][mix][dissari]")
 {
     juce::TemporaryFile temp (".wav");
     {
