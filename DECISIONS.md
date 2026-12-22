@@ -106,3 +106,7 @@ Hats and claps have peaks 20 dB or more over their average. Bringing the average
 
 ## D35: What the preset test asks (2026-12-22)
 `afax_preset_check <folder of dry loops>` plays every preset on the sources its name is made for, at the level Set Level gives: loudness within 1.5 dB (LUFS), peaks at or below 0 dBFS for input peaking at -6 dBFS, no more than 3 dB lost in mono, a measurable change, and no near-copies. Exceptions need a reason in `tools/PresetExceptions.inc`. It is a tool, not a CI step, because the vocal loop needs a speech synthesiser to make. De-essers were not weakened to pass: they may be quieter.
+
+## D36: One instrument, sixteen faceplates (Eetu, 2026-12-22)
+Eetu gave twelve effects new themes and asked for a professional look that avoids the habits of AI-made design. The brief is `docs/prompts/DESIGN.md`, the result is described in `docs/themes.md`. It replaces D8: no hockey is left in the plugin. Löyly and Suodatin keep their themes and were redrawn in the same system. The earlier look gave each effect glows, gradients, pills and a faded picture behind its controls; now the plate is flat, the controls never move between effects, and the theme sits in one object that shows a real value. "Line change" was a hockey word, so the four snapshots are called versions 1 to 4. They work as before, and saved projects keep them.
+Automatic checks (`tests/LookTests.cpp`) cover contrast, cut-off text and overlapping controls, because those are the faults a person stops seeing after the tenth screen.

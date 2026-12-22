@@ -7,9 +7,6 @@ namespace afax
 FocusBar::FocusBar (AfaxProcessor& processor)
 {
     auto& state = processor.getState();
-    title.setText ("Focus");
-    addAndMakeVisible (title);
-
     auto describe = [] (juce::Component& c, const char* id, const char* name)
     {
         c.getProperties().set (paramIdProperty, id);
@@ -19,7 +16,8 @@ FocusBar::FocusBar (AfaxProcessor& processor)
     {
         describe (k.slider, id, name);
         k.slider.setTooltip (controlHelp (id));
-        k.slider.setTextBoxStyle (juce::Slider::TextBoxRight, false, 62, 18);
+        k.slider.setTextBoxStyle (juce::Slider::TextBoxRight, false, 66, 20);
+        k.slider.getProperties().set (Theme::knobSize, 34.0f);
         addAndMakeVisible (k.slider);
         k.attachment = std::make_unique<State::SliderAttachment> (state, id, k.slider);
     };
@@ -47,10 +45,12 @@ FocusBar::FocusBar (AfaxProcessor& processor)
 
 void FocusBar::paint (juce::Graphics& g)
 {
-    g.setColour (findColour (juce::TextButton::buttonColourId).withAlpha (0.55f));
-    g.fillRoundedRectangle (getLocalBounds().toFloat(), 8.0f);
-    g.setColour (findColour (juce::Label::textColourId).withAlpha (0.85f));
-    g.setFont (juce::FontOptions (12.0f, juce::Font::bold));
+    g.fillAll (findColour (Theme::fieldId));
+    g.setColour (findColour (Theme::inkId));
+    g.setFont (type::semibold (type::label));
+    g.drawText ("Focus", titleArea, juce::Justification::centredLeft);
+    g.setColour (findColour (Theme::quietId));
+    g.setFont (type::medium (type::label));
     g.drawText ("From", low.caption, juce::Justification::centredRight);
     g.drawText ("To", high.caption, juce::Justification::centredRight);
     g.drawText ("Channels", part.caption, juce::Justification::centredRight);
@@ -59,19 +59,20 @@ void FocusBar::paint (juce::Graphics& g)
 
 void FocusBar::resized()
 {
-    auto r = getLocalBounds().reduced (10, 2);
-    title.setBounds (r.removeFromLeft (70).withSizeKeepingCentre (70, 20));
+    auto r = getLocalBounds().reduced (12, 0);
+    titleArea = r.removeFromLeft (58);
     auto place = [&r] (juce::Component& c, juce::Rectangle<int>& caption, int captionWidth, int width, int h)
     {
         caption = r.removeFromLeft (captionWidth);
-        r.removeFromLeft (5);
+        r.removeFromLeft (8);
         c.setBounds (r.removeFromLeft (width).withSizeKeepingCentre (width, h));
+        r.removeFromLeft (10);
     };
-    place (low.slider, low.caption, 42, 108, r.getHeight());
-    place (high.slider, high.caption, 28, 108, r.getHeight());
-    place (part.box, part.caption, 70, 92, 26);
-    place (when.box, when.caption, 30, 112, 26);
-    listen.setBounds (r.removeFromRight (88).withSizeKeepingCentre (88, 26));
+    place (low.slider, low.caption, 32, 108, 38);
+    place (high.slider, high.caption, 18, 108, 38);
+    place (part.box, part.caption, 56, 104, 28);
+    place (when.box, when.caption, 20, 118, 28);
+    listen.setBounds (r.removeFromRight (74).withSizeKeepingCentre (74, 28));
 }
 
 } // namespace afax

@@ -40,8 +40,8 @@ namespace
 
         void paint (juce::Graphics& g) override
         {
-            g.setColour (findColour (juce::Label::textColourId));
-            g.setFont (juce::FontOptions (14.0f, juce::Font::bold));
+            g.setColour (findColour (Theme::inkId));
+            g.setFont (type::semibold (type::value));
             g.drawText ("The Assistant suggests (untick what you don't want):", getLocalBounds().reduced (12, 8).removeFromTop (22),
                         juce::Justification::left);
         }
@@ -135,11 +135,9 @@ void MaisteriStrip::showSuggestions()
 void MaisteriStrip::timerCallback()
 {
     const auto m = maisteri.getMeters();
-    meterLine = "I " + lufs (m.integrated) + "   S " + lufs (m.shortTerm) + "   M " + lufs (m.momentary) + " LUFS"
-                + "   LRA " + (m.haveLra ? juce::String (m.lra, 1) : juce::String ("--"))
-                + "   TP " + (m.truePeak > -99.0f ? juce::String (m.truePeak, 1) : juce::String ("--"))
-                + "   PLR " + (m.plr > 0.0f ? juce::String (m.plr, 1) : juce::String ("--"))
-                + "   Corr " + juce::String (m.correlation, 2);
+    figures = { lufs (m.integrated), lufs (m.shortTerm), lufs (m.momentary), m.haveLra ? juce::String (m.lra, 1) : juce::String ("--"),
+                m.truePeak > -99.0f ? juce::String (m.truePeak, 1) : juce::String ("--"),
+                m.plr > 0.0f ? juce::String (m.plr, 1) : juce::String ("--"), juce::String (m.correlation, 2) };
     const auto warn = maisteri.codecWarning();
     warning = warn.isNotEmpty();
     noteLine = warning ? warn : maisteri.playbackNote();
@@ -161,36 +159,43 @@ void MaisteriStrip::timerCallback()
 
 void MaisteriStrip::resized()
 {
-    auto r = getLocalBounds().reduced (4, 2);
-    auto left = r.removeFromLeft (juce::jmin (430, r.getWidth() / 2));
-    auto top = left.removeFromTop (left.getHeight() / 2 + 2);
-    loadButton.setBounds (top.removeFromLeft (120).reduced (0, 1));
+    auto r = getLocalBounds();
+    auto left = r.removeFromLeft (328);
+    auto top = left.removeFromTop (26);
+    loadButton.setBounds (top.removeFromLeft (108));
     top.removeFromLeft (4);
-    clearButton.setBounds (top.removeFromLeft (24).reduced (0, 1));
-    top.removeFromLeft (4);
-    suggestButton.setBounds (top.removeFromRight (170).reduced (0, 1));
+    clearButton.setBounds (top.removeFromLeft (50));
+    top.removeFromLeft (12);
+    suggestButton.setBounds (top);
     refArea = left;
-    r.removeFromLeft (10);
+    r.removeFromLeft (20);
     meterArea = r;
 }
 
 void MaisteriStrip::paint (juce::Graphics& g)
 {
-    const auto text = findColour (juce::Label::textColourId);
-    g.setColour (juce::Colours::black.withAlpha (0.3f));
-    g.fillRoundedRectangle (getLocalBounds().toFloat(), 6.0f);
+    const auto ink = findColour (Theme::inkId), quiet = findColour (Theme::quietId);
+    g.setColour (quiet);
+    g.setFont (type::regular (type::label));
+    g.drawFittedText ("Reference: " + refText, refArea, juce::Justification::centredLeft, 1, 0.9f);
 
-    g.setColour (text.withAlpha (0.75f));
-    g.setFont (juce::FontOptions (12.0f));
-    g.drawFittedText ("Reference: " + refText, refArea.reduced (4, 0), juce::Justification::centredLeft, 1);
-
-    auto r = meterArea.reduced (4, 2);
-    g.setColour (text.withAlpha (0.9f));
-    g.setFont (juce::FontOptions (12.5f, juce::Font::bold));
-    g.drawFittedText (meterLine, r.removeFromTop (r.getHeight() / 2), juce::Justification::centredLeft, 1, 0.8f);
-    g.setColour (warning ? juce::Colour (0xffff7a45) : text.withAlpha (0.65f));
-    g.setFont (juce::FontOptions (12.0f));
-    g.drawFittedText (noteLine, r, juce::Justification::centredLeft, 1, 0.8f);
+    // Seven figures in seven columns, each under its name.
+    static const std::array<const char*, 7> names { "Integrated", "Short term", "Momentary", "Range", "True peak", "Peak/loud.", "Correlation" };
+    auto r = meterArea;
+    auto nameRow = r.removeFromTop (13), figureRow = r.removeFromTop (18);
+    const int w = meterArea.getWidth() / (int) names.size();
+    for (size_t k = 0; k < names.size(); ++k)
+    {
+        g.setColour (quiet);
+        g.setFont (type::regular (type::small));
+        g.drawText (names[k], nameRow.removeFromLeft (w), juce::Justification::centredLeft);
+        g.setColour (ink);
+        g.setFont (type::medium (type::value));
+        g.drawText (figures[(int) k], figureRow.removeFromLeft (w), juce::Justification::centredLeft);
+    }
+    g.setColour (warning ? ink : quiet);
+    g.setFont (warning ? type::semibold (type::label) : type::regular (type::label));
+    g.drawFittedText (noteLine, r, juce::Justification::centredLeft, 1, 0.9f);
 }
 
 void MaisteriStrip::mouseDown (const juce::MouseEvent& e)

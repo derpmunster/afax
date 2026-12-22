@@ -243,11 +243,11 @@ public:
     juce::String getStatusText() const override
     {
         // The sauna thermometer: Warmth 0-100 % reads 60-110 degrees.
-        auto text = characterNames()[juce::jlimit (0, numCharacters - 1, pi (character))].toUpperCase() + ", "
+        auto text = characterNames()[juce::jlimit (0, numCharacters - 1, pi (character))] + ", "
                     + juce::String (60 + juce::roundToInt (p (warmth) * 0.5f)) + juce::String::fromUTF8 (" \xc2\xb0" "C")
-                    + ", GRAIN " + juce::String (juce::roundToInt (p (grain))) + " %";
+                    + ", grain " + juce::String (juce::roundToInt (p (grain))) + " %";
         if (p (wobble) > 0.5f)
-            text << ", WOBBLE " << juce::roundToInt (p (wobble)) << " %";
+            text << ", wobble " << juce::roundToInt (p (wobble)) << " %";
         return text;
     }
 

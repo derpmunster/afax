@@ -34,16 +34,17 @@ enum class EffectId : int
 
 inline constexpr int numEffects = static_cast<int> (EffectId::count);
 
-/** ARGB colours. Starting palettes only: verify against each club's official
-    colours before final release (see docs/themes.md). */
+/** An effect's faceplate, as ARGB colours. Everything on screen is mixed from these. */
 struct Palette
 {
-    std::uint32_t background;
-    std::uint32_t panel;
-    std::uint32_t primary;
-    std::uint32_t secondary;
-    std::uint32_t accent;
-    std::uint32_t text;
+    std::uint32_t plate;     // the faceplate itself
+    std::uint32_t header;    // the band along the top
+    std::uint32_t headerInk; // text and icon on that band
+    std::uint32_t ink;       // text on the plate
+    std::uint32_t signal;    // values, and anything that is on
+    std::uint32_t second;    // two more colours for the instrument's drawing
+    std::uint32_t third;
+    std::uint32_t knob;      // the caps of the knobs
 };
 
 struct EffectInfo
@@ -52,7 +53,7 @@ struct EffectInfo
     std::string_view key;         // stable parameter-ID prefix, ASCII only
     std::string_view displayName; // UTF-8 Finglish name
     std::string_view category;    // plain-English description
-    std::string_view inspiration; // what the look is inspired by (a hockey club, or the sauna for Löyly)
+    std::string_view theme;       // what the faceplate is made of
     Palette palette;
 };
 

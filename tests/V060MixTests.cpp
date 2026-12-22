@@ -83,7 +83,7 @@ TEST_CASE ("Iikuu Make Room dips only where the key plays", "[v060][mix][iikuu]"
     none.set ("iikuu.makeroom", 100.0f);
     const auto out = none.run (track);
     CHECK (toneDb (out, 900.0) == Approx (-20.0).margin (0.1));
-    CHECK (none.p.getEffectHost().get ((int) EffectId::iikuu).getStatusText().contains ("NO KEY"));
+    CHECK (none.p.getEffectHost().get ((int) EffectId::iikuu).getStatusText().contains ("no key"));
 }
 
 TEST_CASE ("Iikuu Tame turns down the frequency that sticks out, and only that", "[v060][mix][iikuu]")
@@ -424,7 +424,7 @@ TEST_CASE ("PaineKompura Sidechain Listen plays what the detector hears", "[v060
         CHECK (toneDb (out, 60.0) < -40.0);
         CHECK (toneDb (out, 3000.0) < -80.0);
     }
-    CHECK (r.p.getEffectHost().get ((int) EffectId::presoori).getStatusText().contains ("LISTENING"));
+    CHECK (r.p.getEffectHost().get ((int) EffectId::presoori).getStatusText().contains ("Listening"));
 }
 
 TEST_CASE ("PaineKompura records a history of level and gain reduction", "[v060][mix][presoori]")

@@ -183,8 +183,8 @@ public:
     juce::String getStatusText() const override
     {
         if (keyWatch.isMissing())
-            return "NO KEY: ROUTE A SIDECHAIN IN";
-        return pb (scListen) ? juce::String ("LISTENING TO THE SIDECHAIN") : "GR -" + juce::String (grNow.load(), 1) + " dB";
+            return "No key: route a sidechain in";
+        return pb (scListen) ? juce::String ("Listening to the sidechain") : "GR -" + juce::String (grNow.load(), 1) + " dB";
     }
     bool isWarning() const override { return keyWatch.isMissing(); }
     bool hasGainHistory() const override { return true; }

@@ -2,34 +2,34 @@
 
 One plugin, sixteen effects. Pick an effect from the selector and the sound engine and the whole look switch to it. Every effect is deep under the hood but opens in a simple view.
 
-| Effect | What it is | Look inspired by |
+| Effect | What it is | Faceplate |
 |---|---|---|
-| Iikuu | Parametric EQ | HIFK |
-| MultiKompro | Multiband compressor | Kärpät |
-| Maisteri | Mastering suite | Leijonat |
-| PaineKompura | Single-band compressor | Ässät |
-| Kaikuu | Delay | TPS |
-| Kaivo | Reverb | Lukko |
-| Väpättäjä | Retro flanger | Jokerit (90s) |
-| Piu-Pau | Phaser | Pelicans |
-| Räyhääjä | Distortion with amp and cabinet models | JYP |
-| Murskaaja | Bitcrusher with Sampler, Console and Broken Digital models | KooKoo |
-| Nakkimuki | Fattener with Lard punch | KalPa |
-| Kuri-Kalle | Hard limiter | SaiPa |
-| Shhh! | De-esser | Vaasan Sport |
-| Monistaja | Chorus with vintage poly-synth and pedal models | Jukurit |
-| Löyly | Analog warmth and grain: Tube, Tape, Console, Transformer and Vinyl | A wooden Finnish sauna |
-| Suodatin | Filter: 18 filter types, two filters with five routings, envelope follower, LFO and step sequencer | A car mechanic's garage |
+| Iikuu | Parametric EQ | IQ test |
+| MultiKompro | Multiband compressor | Recycling centre |
+| Maisteri | Mastering suite | University |
+| PaineKompura | Single-band compressor | Tyre compressor |
+| Kaikuu | Delay | Submarine |
+| Kaivo | Reverb | A well |
+| Väpättäjä | Retro flanger | Propeller cap |
+| Piu-Pau | Phaser | Retro laser gun |
+| Räyhääjä | Distortion with amp and cabinet models | Suomirock |
+| Murskaaja | Bitcrusher with Sampler, Console and Broken Digital models | Construction site |
+| Nakkimuki | Fattener with Lard punch | The nakkimuki itself |
+| Kuri-Kalle | Hard limiter | Accountant |
+| Shhh! | De-esser | Isolation room |
+| Monistaja | Chorus with vintage poly-synth and pedal models | Office |
+| Löyly | Analog warmth and grain: Tube, Tape, Console, Transformer and Vinyl | Smoke sauna |
+| Suodatin | Filter: 18 filter types, two filters with five routings, envelope follower, LFO and step sequencer | Car garage |
 
 Formats: **VST3** (Windows, macOS), a **native FL Studio plugin** (Windows), plus CLAP, AU (macOS) and Standalone.
 
-> Visual themes are inspired by Finnish hockey culture. ÄfÄX is not affiliated with or endorsed by any club, Liiga or the Finnish Ice Hockey Association.
+The controls sit in the same places on every effect; the faceplate and its working instrument change. How the look is built: [docs/themes.md](docs/themes.md).
 
 ## Status
 
-All 16 effects have working DSP (first versions), a Simple and an Advanced view, and over 850 factory presets sorted by genre and instrument, plus user presets, A/B line changes, Level Match and undo/redo. See [PLAN.md](PLAN.md), [PROGRESS.md](PROGRESS.md) and [KNOWN_ISSUES.md](KNOWN_ISSUES.md).
+All 16 effects have working DSP (first versions), a Simple and an Advanced view, and 1,270 factory presets sorted by purpose and source, plus user presets, four versions to compare, Level Match and undo/redo. See [PLAN.md](PLAN.md), [PROGRESS.md](PROGRESS.md) and [KNOWN_ISSUES.md](KNOWN_ISSUES.md).
 
-Screenshots of every effect are in [docs/gallery](docs/gallery). A demo reel (every effect off, on, then with its knobs turned, about 3.6 minutes) is rendered by `tools/DemoReel.cpp`: build the `afax_demo_reel` target and run `xvfb-run -a build/afax_demo_reel <folder>` on Linux (needs ffmpeg). The music is synthesized by the tool, so it needs no samples. It also writes the chapter timings for a website: `timings.json` (start of each effect and of its off, on and tweak parts), `chapters.vtt` (WebVTT chapters for an HTML5 video) and `timings.txt` (a plain list that also works as YouTube chapters); the MP4 carries the same chapters.
+Screenshots of every effect are in [docs/gallery](docs/gallery). The demo reel (about 3 minutes, attached to every numbered release) is rendered by `tools/DemoReel.cpp`: build the `afax_demo_reel` target and run `xvfb-run -a build/afax_demo_reel <folder> --loops <folder of dry loops>` on Linux (needs ffmpeg). It also writes the chapter timings for a website: `timings.json` (start of each effect and of its off, on and tweak parts), `chapters.vtt` (WebVTT chapters for an HTML5 video) and `timings.txt` (a plain list that also works as YouTube chapters); the MP4 carries the same chapters.
 
 ## Downloads
 

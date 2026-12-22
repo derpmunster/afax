@@ -2,6 +2,7 @@
 
 #include "PluginProcessor.h"
 #include "PresetTags.h"
+#include "ui/Theme.h"
 
 namespace afax
 {

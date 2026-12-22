@@ -139,12 +139,15 @@ public:
     {
         const int st = pi (style);
         if (isPoly60 (st))
-            return juce::String (st == poly60I ? "MODE I" : (st == poly60II ? "MODE II" : "MODE I+II"))
-                 + ", " + juce::String (poly60Rate (st), 2) + " HZ, FIXED LIKE THE ORIGINAL";
+            return juce::String (st == poly60I ? "Mode I" : (st == poly60II ? "Mode II" : "Mode I+II"))
+                 + ", " + juce::String (poly60Rate (st), 2) + " Hz, fixed like the original";
         const int count = activeVoices (st);
-        return juce::String (count) + (count == 1 ? " VOICE, " : " VOICES, ")
-             + juce::String (juce::roundToInt (maxCents * p (depth) / 100.0f)) + " CENTS";
+        return juce::String (count) + (count == 1 ? " voice, " : " voices, ")
+             + juce::String (juce::roundToInt (maxCents * p (depth) / 100.0f)) + " cents";
     }
+
+    /** Voices in use, out of eight: the copies coming out of the machine. */
+    float getGaugePosition() const override { return (float) activeVoices (pi (style)) / (float) maxVoices; }
 
 private:
     static constexpr int controlStep = 16;

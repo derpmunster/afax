@@ -2,6 +2,7 @@
 
 #include "PluginProcessor.h"
 #include "effects/Dissari.h"
+#include "ui/Theme.h"
 
 namespace afax
 {
@@ -27,7 +28,7 @@ private:
 
     AfaxProcessor& processor;
     Dissari& effect;
-    juce::TextButton loadButton { "Load cabinet" }, clearButton { "x" };
+    juce::TextButton loadButton { "Load cabinet" }, clearButton { "Clear" };
     std::unique_ptr<juce::FileChooser> chooser;
     juce::String shown;
     juce::Rectangle<int> textArea;

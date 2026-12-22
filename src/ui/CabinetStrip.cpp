@@ -67,20 +67,18 @@ void CabinetStrip::timerCallback()
 
 void CabinetStrip::resized()
 {
-    auto r = getLocalBounds().reduced (4, 3);
-    loadButton.setBounds (r.removeFromLeft (120));
+    auto r = getLocalBounds();
+    loadButton.setBounds (r.removeFromLeft (104));
     r.removeFromLeft (4);
-    clearButton.setBounds (r.removeFromLeft (24));
+    clearButton.setBounds (r.removeFromLeft (52));
     r.removeFromLeft (10);
     textArea = r;
 }
 
 void CabinetStrip::paint (juce::Graphics& g)
 {
-    g.setColour (juce::Colours::black.withAlpha (0.3f));
-    g.fillRoundedRectangle (getLocalBounds().toFloat(), 6.0f);
-    g.setColour (findColour (juce::Label::textColourId).withAlpha (0.8f));
-    g.setFont (juce::FontOptions (12.5f));
+    g.setColour (findColour (Theme::quietId));
+    g.setFont (type::regular (type::label));
     g.drawFittedText (shown, textArea, juce::Justification::centredLeft, 1);
 }
 

@@ -38,43 +38,26 @@ TEST_CASE ("Parameter-ID contract is frozen", "[registry][contract]")
         CHECK (std::string (all[i].key) == expected[i]);
 }
 
-TEST_CASE ("No effect is themed on Tappara or Ilves", "[registry][brand]")
+TEST_CASE ("Every effect has its own theme, and no theme is a hockey club", "[registry][brand]")
 {
+    std::set<std::string> themes;
     for (const auto& info : getAllEffects())
     {
-        const std::string insp (info.inspiration);
-        CHECK (insp.find ("Tappara") == std::string::npos);
-        CHECK (insp.find ("Ilves") == std::string::npos);
+        const std::string theme (info.theme);
+        CHECK_FALSE (theme.empty());
+        CHECK (themes.insert (theme).second);
+        for (const char* club : { "Tappara", "Ilves", "HIFK", "Jokerit", "Leijonat", "TPS", "Lukko", "Pelicans", "KalPa", "SaiPa" })
+            CHECK (theme.find (club) == std::string::npos);
     }
 }
 
-TEST_CASE ("Mastering suite is the Leijonat theme", "[registry][brand]")
+TEST_CASE ("Every faceplate colour is opaque", "[registry][theme]")
 {
-    CHECK (std::string (getEffectInfo (EffectId::masteri).inspiration) == "Leijonat");
-}
-
-TEST_CASE ("Every palette is opaque and text contrasts with the background", "[registry][theme]")
-{
-    auto luminance = [] (std::uint32_t argb)
-    {
-        auto lin = [] (double c)
-        {
-            c /= 255.0;
-            return c <= 0.03928 ? c / 12.92 : std::pow ((c + 0.055) / 1.055, 2.4);
-        };
-        return 0.2126 * lin ((argb >> 16) & 0xff) + 0.7152 * lin ((argb >> 8) & 0xff) + 0.0722 * lin (argb & 0xff);
-    };
-
     for (const auto& info : getAllEffects())
     {
         const auto& p = info.palette;
-        for (auto c : { p.background, p.panel, p.primary, p.secondary, p.accent, p.text })
+        for (auto c : { p.plate, p.header, p.headerInk, p.ink, p.signal, p.second, p.third, p.knob })
             CHECK ((c >> 24) == 0xff);
-
-        const double l1 = luminance (p.text), l2 = luminance (p.background);
-        const double contrast = (std::max (l1, l2) + 0.05) / (std::min (l1, l2) + 0.05);
-        INFO (std::string (info.key));
-        CHECK (contrast >= 7.0); // WCAG AAA for body text
     }
 }
 

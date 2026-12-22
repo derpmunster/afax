@@ -266,17 +266,17 @@ public:
 
     juce::String getStatusText() const override
     {
-        static const char* cabs[] = { "", "1X12", "2X12", "4X12", "4X10 BASS", "RADIO" };
-        const auto names = juce::StringArray { "WARM TUBE", "TAPE", "CRUNCH", "FUZZ", "RECTIFY", "FOLD", "GREEN OD",
-                                               "RODENT", "GERMANIUM", "TRIANGLE FUZZ", "PLEXI", "BRITISH STACK", "US CLEAN" };
-        auto text = names[juce::jlimit (0, names.size() - 1, pi (character))] + ", " + juce::String (p (drive), 1) + " DB";
+        static const char* cabs[] = { "", "1x12", "2x12", "4x12", "4x10 Bass", "Radio" };
+        const auto names = juce::StringArray { "Warm Tube", "Tape", "Crunch", "Fuzz", "Rectify", "Fold", "Green OD",
+                                               "Rodent", "Germanium", "Triangle Fuzz", "Plexi", "British Stack", "US Clean" };
+        auto text = names[juce::jlimit (0, names.size() - 1, pi (character))] + ", " + juce::String (p (drive), 1) + " dB";
         const int cab = pi (cabinet);
         if (isWarning())
-            return "NO CABINET FILE LOADED";
+            return "No cabinet file loaded";
         if (pb (ownCab))
-            text << " INTO OWN CAB";
+            text << " into own cabinet";
         else if (cab > 0 && cab < 6)
-            text << " INTO " << cabs[cab];
+            text << " into " << cabs[cab];
         return text;
     }
 

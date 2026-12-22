@@ -303,16 +303,16 @@ public:
     juce::String getStatusText() const override
     {
         if (listening)
-            return "LISTENING... " + juce::String (activeTicks / 20) + " S";
+            return "Listening, " + juce::String (activeTicks / 20) + " s";
         if (trimming)
-            return "CHECKING LOUDNESS...";
+            return "Checking loudness";
         if (! suggestions.empty())
-            return "ASSISTANT: " + juce::String ((int) suggestions.size()) + " SUGGESTIONS";
+            return "Assistant: " + juce::String ((int) suggestions.size()) + " suggestions";
         if (assistantNote.isNotEmpty())
             return assistantNote;
         juce::String s = lufsText (shortTerm.load()) + " LUFS";
         if (tpMax.load() > -99.0f)
-            s << "  TP " << juce::String (tpMax.load(), 1);
+            s << ", true peak " << juce::String (tpMax.load(), 1) << " dB";
         return s;
     }
 
@@ -439,7 +439,7 @@ public:
         trimTicks = 0;
         trimming = true;
         meterReset = true;
-        assistantNote = "CHECKING LOUDNESS...";
+        assistantNote = "Checking loudness";
     }
     bool isTrimming() const { return trimming; }
     void clearSuggestions()
@@ -1129,7 +1129,7 @@ private:
             if (activeTicks >= 60)
                 propose();
             else
-                assistantNote = "NEED MORE AUDIO";
+                assistantNote = "Need more audio";
             return;
         }
         wasOn = on;
@@ -1215,7 +1215,7 @@ private:
         ++suggestionRevision;
         if (listenFrames < 10)
         {
-            assistantNote = "NEED MORE AUDIO";
+            assistantNote = "Need more audio";
             return;
         }
         const float scale = p (intensity) / 100.0f; // honest 0..100 %

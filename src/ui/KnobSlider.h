@@ -11,7 +11,7 @@ namespace afax
 class KnobSlider final : public juce::Slider
 {
 public:
-    KnobSlider() : juce::Slider (juce::Slider::RotaryHorizontalVerticalDrag, juce::Slider::TextBoxBelow) {}
+    KnobSlider() : juce::Slider (juce::Slider::RotaryHorizontalVerticalDrag, juce::Slider::TextBoxBelow) { setRepaintsOnMouseActivity (true); }
 
     static constexpr double pixelsForFullTurn = 250.0, fineFactor = 0.1, wheelStep = 0.01;
 

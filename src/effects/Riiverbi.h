@@ -144,7 +144,7 @@ public:
                                           { 1.0f, 0.6f, 0.75f, 1.0f },   // Hall
                                           { 0.7f, 0.0f, 0.9f, 1.4f },    // Plate
                                           { 0.65f, 0.9f, 0.7f, 0.9f },   // Chamber
-                                          { 1.8f, 1.2f, 0.6f, 0.9f } };  // Arena: big, with a slap off the boards
+                                          { 1.8f, 1.2f, 0.6f, 0.9f } };  // Arena: big, with a slap off the far wall
         const auto& sp = spaces[juce::jlimit (0, 4, pi (mode))];
         const float wantedScale = sp.scale * (0.5f + p (size) / 100.0f);
         if (scaleNext <= 0.0f)
@@ -418,8 +418,8 @@ public:
     juce::String getStatusText() const override
     {
         if (shapeShown.load() > 0)
-            return (shapeShown.load() == 1 ? "GATED " : "REVERSE ") + juce::String (juce::roundToInt (lengthShown.load())) + " ms";
-        return rtShown.load() > 1000.0f ? juce::String ("FROZEN") : "RT60 " + juce::String (rtShown.load(), 1) + " s";
+            return (shapeShown.load() == 1 ? "Gated, " : "Reverse, ") + juce::String (juce::roundToInt (lengthShown.load())) + " ms";
+        return rtShown.load() > 1000.0f ? juce::String ("Frozen") : "Fades in " + juce::String (rtShown.load(), 1) + " s";
     }
 
     /** 1/16 to a whole bar. */

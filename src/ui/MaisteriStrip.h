@@ -2,6 +2,7 @@
 
 #include "PluginProcessor.h"
 #include "effects/Masteri.h"
+#include "ui/Theme.h"
 
 namespace afax
 {
@@ -29,10 +30,11 @@ private:
 
     AfaxProcessor& processor;
     Masteri& maisteri;
-    juce::TextButton loadButton { "Load reference" }, clearButton { "x" }, suggestButton { "Assistant" };
+    juce::TextButton loadButton { "Load reference" }, clearButton { "Clear" }, suggestButton { "Assistant" };
     std::unique_ptr<juce::FileChooser> chooser;
     juce::Rectangle<int> meterArea, refArea;
-    juce::String refText, meterLine, noteLine;
+    juce::String refText, noteLine;
+    juce::StringArray figures;
     bool warning = false;
     int shownRevision = -1;
 };

@@ -259,15 +259,15 @@ public:
     juce::String getStatusText() const override
     {
         if (keyWatch.isMissing())
-            return "MAKE ROOM: NO KEY, ROUTE A SIDECHAIN IN";
+            return "Make Room has no key: route a sidechain in";
         const int solo = pi (listen);
         if (solo > 0)
-            return "LISTENING TO BAND " + juce::String (solo);
+            return "Listening to band " + juce::String (solo);
         juce::String t;
         if (roomShown.load())
-            t << "ROOM -" << juce::String (room.deepestDb(), 1) << " dB";
+            t << "Room -" << juce::String (room.deepestDb(), 1) << " dB";
         if (tameShown.load())
-            t << (t.isEmpty() ? "" : "  ") << "TAME -" << juce::String (harsh.deepestDb(), 1) << " dB";
+            t << (t.isEmpty() ? "Tame -" : ", tame -") << juce::String (harsh.deepestDb(), 1) << " dB";
         return t;
     }
 

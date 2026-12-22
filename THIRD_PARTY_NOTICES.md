@@ -1,9 +1,9 @@
 # Third-party notices
 
 ÄfÄX itself is freeware (see [LICENSE.txt](LICENSE.txt)). It is built with the
-components below, each under its own licence. Nothing here is stored in this
-repository: CMake downloads each one at a pinned version when you configure
-the build.
+components below, each under its own licence. Only the typeface is stored in
+this repository (`assets/fonts`, with its licence): CMake downloads the rest at
+pinned versions when you configure the build.
 
 ## Shipped inside the plugins and the app
 
@@ -16,6 +16,7 @@ the build.
 | SheenBidi, bundled with JUCE | Text direction | Apache 2.0 |
 | zlib, libpng and the IJG JPEG library, bundled with JUCE | Compression and images | zlib licence, zlib/libpng licence, Independent JPEG Group licence |
 | FLAC and Ogg Vorbis, bundled with JUCE | Audio file reading in the standalone app | BSD-style licences |
+| [IBM Plex Sans Condensed](https://github.com/IBM/plex) | All text in the window | SIL Open Font License 1.1, © 2017 IBM Corp. with Reserved Font Name "Plex". Included unmodified. |
 | [CLAP](https://github.com/free-audio/clap) and [clap-juce-extensions](https://github.com/free-audio/clap-juce-extensions) | CLAP plugin format | MIT |
 | FL Studio plugin SDK, from the [fpsdk](https://crates.io/crates/fpsdk) 1.0.3 package | Native FL Studio plugin (Windows) | Package: MIT, © Tonika. The SDK's C++ files are © Image-Line Software and are used as published for FL Studio plugin developers. |
 

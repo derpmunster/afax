@@ -9,6 +9,7 @@
 #include "ui/MaisteriStrip.h"
 #include "ui/GainHistoryView.h"
 #include "ui/CabinetStrip.h"
+#include "ui/Look.h"
 #include "ui/Theme.h"
 #include <juce_audio_processors/juce_audio_processors.h>
 
@@ -27,7 +28,7 @@ public:
     void resized() override;
     bool keyPressed (const juce::KeyPress&) override;
 
-    /** Runs one UI refresh now (meters, scoreboard, analyser); for tools and tests. */
+    /** Runs one UI refresh now (meters, instrument, analyser); for tools and tests. */
     void pollNow();
 
     /** Opens or closes the preset list over the effect's controls. */
@@ -36,16 +37,24 @@ public:
 
     static constexpr int baseWidth = 900;
     static constexpr int baseHeight = 600;
+    static constexpr int margin = 24; // everything starts and ends on this line
+
+    /** For pictures and films: instruments move by this clock instead of the computer's. */
+    void setClock (double seconds) { fixedClock = seconds; }
 
 private:
     void timerCallback() override;
     void applyEffect (EffectId id);
+    void setFaceplate();
     void rebuildControls();
     void layoutBody();
     void setAdvanced (bool);
     bool isBypassed() const;
-    bool updateStatus(); // true when the scoreboard text or lamp changed
+    bool updateStatus(); // true when the status line changed
     void drawMeter (juce::Graphics&, juce::Rectangle<int>, const float* levelsDb, const juce::String& label);
+    void drawInstrument (juce::Graphics&);
+    void readScope();
+    bool hasInstrument() const { return ! areas.object.isEmpty(); }
     void drawGainReduction (juce::Graphics&, juce::Rectangle<int>);
     void refreshPresetList();
     void stepPreset (int delta);
@@ -66,7 +75,7 @@ private:
         }
     };
 
-    /** A button with a right-click: a line change offers "copy here", Set Level goes back to zero. */
+    /** A button with a right-click: a Compare slot offers "copy here", Set Level goes back to zero. */
     struct LineButton final : public juce::TextButton
     {
         std::function<void()> onRightClick;
@@ -82,7 +91,7 @@ private:
     struct Knob
     {
         KnobSlider slider;
-        Nameplate label;
+        ControlLabel label;
         std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> attachment;
     };
     void setupKnob (Knob&, const juce::String& paramId, const juce::String& text);
@@ -93,8 +102,8 @@ private:
     bool shownBypassed = false;
     bool advanced = false;
     juce::String shownStatus;
-    float shownGauge = -1.0f;
     bool shownWarning = false;
+    float shownGauge = -1.0f;
 
     juce::ComboBox effectSelector;
     std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> effectAttachment;
@@ -109,16 +118,18 @@ private:
     PresetNameBox presetBox;
     PresetFilter presetFilter;
     std::unique_ptr<PresetBrowser> browser;
+    juce::Component::SafePointer<juce::AlertWindow> saveDialog;
     std::vector<PresetManager::Entry> presetEntries;
     juce::String shownPresetName;
 
-    // Line changes (A/B/C/D), Level Match, Undo/Redo on the boards.
-    Nameplate linesLabel;
+    // Tools in the footer: Compare (four sets of settings), Undo and Redo, level, and what to hear.
+    ControlLabel compareLabel, levelLabel, listenLabel;
     std::array<LineButton, Lines::numLines> lineButtons;
     ParamButton matchButton { "Level Match" };
     std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> matchAttachment;
     juce::TextButton undoButton { "Undo" }, redoButton { "Redo" };
     juce::Rectangle<int> matchInfoArea;
+    double fixedClock = -1.0;
     float shownMatchDb = 0.0f;
     bool shownMatching = false;
 
@@ -142,12 +153,16 @@ private:
     std::vector<float> bandGrShownDb; // one bar per band, for effects that work in bands
     bool showGr = false;
 
-    juce::Rectangle<int> headerArea, titleArea, bodyArea, iceArea, footerArea;
-    juce::Rectangle<int> inMeterArea, outMeterArea, grArea, jumboArea, statusArea;
-    juce::Rectangle<float> lampArea, logoArea;
+    juce::Rectangle<int> headerArea, stripArea, bodyArea, footerArea;
+    juce::Rectangle<int> iconArea, statusArea, brandArea, inMeterArea, outMeterArea, grArea;
+    Look::Areas areas;
 
-    juce::Image backdropCache; // Löyly's wood or Suodatin's garage, drawn once
-    float backdropCacheScale = 0.0f;
+    juce::Image plateCache; // the faceplate, drawn once
+    float plateCacheScale = 0.0f;
+
+    LevelHistory history;
+    std::vector<float> scope;
+    double startedAt = juce::Time::getMillisecondCounterHiRes();
 
     juce::TooltipWindow tooltips { this, 600 };
 };

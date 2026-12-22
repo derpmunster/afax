@@ -3,20 +3,15 @@
 ```
 AfaxProcessor (juce::AudioProcessor)
 ├── AudioProcessorValueTreeState  ← all params of all effects, registered once
-├── effects[14]  (afax::Effect)   ← one instance per EffectId; only the selected one runs
+├── effects[16]  (afax::Effect)   ← one instance per EffectId; only the selected one runs
 ├── dry / fade scratch buffers    ← allocated in prepareToPlay only
 └── AfaxEditor                    ← scales EditorView as one unit (AffineTransform)
-    ├── Theme (LookAndFeel_V4)    ← re-skins from the selected effect's Palette
+    ├── Theme (LookAndFeel_V4)    ← every control, drawn in the selected effect's Inks
     └── EditorView (900x600 base)
-        ├── header: logo, scoreboard (live status), effect selector, goal lamp, Bypass
-        ├── title strip: Name (Type), preset bar (< name > Save), Simple / Advanced
-        ├── ice surface: ResponseCurve (EQ) + ParamPanel in a Viewport + GR meter
-        └── boards: IN meter, Input, Line change 1-4, Delta, Mix, Level Match, Undo/Redo, Output, OUT meter
-
-Processor-side helpers (message thread):
-- UndoHistory: records one step per edit gesture via AudioProcessorParameter::Listener.
-- Lines: four snapshots; PresetManager: factory + user presets. Both apply values as gestures inside an UndoHistory::ScopedGroup.
-- Saved state = APVTS tree + an EXTRAS child (uiAdvanced, preset name, LINES).
+        ├── header: Pictogram, effect name (menu), ‹ preset › Save, Bypass
+        ├── strip: Simple / Advanced, status line, ÄfÄX and version
+        ├── body: Look (plate, object, graph) or ResponseCurve / GainHistoryView, ParamPanel in a Viewport, GR meter
+        └── footer: In, Input, Mix, Output, Out · versions 1-4, Undo/Redo · Set Level, Level Match · Delta, Focus
 ```
 
 ## Signal flow (per block)
@@ -32,9 +27,10 @@ Each effect is a header in `src/effects/` deriving from `EffectBase` (which deri
 1. Register parameters in `addParameters()` with `addFloat / addChoice / addBool`, in the order of the effect's `P` enum. IDs are `"<key>.<param>"`, `ParameterID { id, 1 }`. The `simple` flag puts a control in the Simple view; `setGroup()` makes Advanced-view rows.
 2. `attach()` caches the raw parameter pointers; read them with `p(i)`, `pi(i)`, `pb(i)`.
 3. Allocate only in `prepare()`, free in `release()`. Construction must stay cheap.
-4. Optional: `getStatusText()` (scoreboard), `hasGainReductionMeter()`, `hasResponseCurve()`, `messageThreadTick()` (assistants, Learn), `getLatencySamples()`, `getTailSeconds()`.
+4. Optional: `getStatusText()` (status line), `isWarning()` (the mark in front of it), `hasGainReductionMeter()`, `hasResponseCurve()`, `messageThreadTick()` (assistants, Learn), `getLatencySamples()`, `getTailSeconds()`.
 5. `createAllEffects()` in `EffectFactory.cpp` builds them in `EffectId` order.
-6. Shared DSP lives in `src/dsp/` (`DspCore.h`, `Dynamics.h`). Tests go in `tests/EffectDspTests.cpp`.
+6. Its faceplate is a `Look` in `src/ui/faceplates/`, returned by `getLook()`; the rules are in [themes.md](themes.md).
+7. Shared DSP lives in `src/dsp/` (`DspCore.h`, `Dynamics.h`). Tests go in `tests/EffectDspTests.cpp`.
 
 ## Contracts that must never break
 - `EffectId` order and `EffectInfo::key` strings (tested).

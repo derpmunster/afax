@@ -176,17 +176,17 @@ public:
 
     juce::String getStatusText() const override
     {
-        juce::String s = "I " + lufsText (integrated.load()) + "  S " + lufsText (shortTerm.load()) + " LUFS";
+        juce::String s = lufsText (integrated.load()) + " LUFS integrated, " + lufsText (shortTerm.load()) + " short term";
         const int t = pi (target);
         if (pb (learn))
-            return "LEARNING...  " + s;
+            return "Learning: " + s;
         if (t > 0 && integrated.load() > -60.0f)
         {
             const float diff = integrated.load() - targetLufs (t);
-            s << "  " << (diff >= 0 ? "+" : "") << juce::String (diff, 1) << " vs " << juce::String (targetLufs (t), 0);
+            s << ", " << (diff >= 0 ? "+" : "") << juce::String (diff, 1) << " from the target";
         }
         if (codecRisk())
-            s << "  CEILING -1 FOR STREAMING";
+            s << ". Set Ceiling to -1 dB for streaming";
         return s;
     }
 

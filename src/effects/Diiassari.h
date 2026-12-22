@@ -150,7 +150,7 @@ public:
     float getGainReductionDb() const override { return grNow.load(); }
     juce::String getStatusText() const override
     {
-        return "GR -" + juce::String (grNow.load(), 1) + " dB  @ " + juce::String (freqNow.load() / 1000.0f, 1) + " kHz";
+        return "GR -" + juce::String (grNow.load(), 1) + " dB at " + juce::String (freqNow.load() / 1000.0f, 1) + " kHz";
     }
 
 private:

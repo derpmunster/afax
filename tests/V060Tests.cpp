@@ -125,7 +125,7 @@ TEST_CASE ("PaineKompura: External with no key says NO KEY and leaves the sound 
         const auto out = r.run (in);
         auto& fx = r.p.getEffectHost().get ((int) EffectId::presoori);
         CHECK (fx.getGainReductionDb() < 0.1f);
-        CHECK (fx.getStatusText().startsWith ("NO KEY"));
+        CHECK (fx.getStatusText().startsWith ("No key"));
         CHECK (rmsDb (out, 0) == Approx (rmsDb (in, 0)).margin (0.1));
         r.set ("presoori.scsource", 0.0f);
         r.run (in);
@@ -142,7 +142,7 @@ TEST_CASE ("PaineKompura: External with no key says NO KEY and leaves the sound 
     CHECK (fx.getStatusText().startsWith ("GR"));
     const auto quiet = silence (48000 * 5);
     r.run (quiet, &quiet); // the input exists but nothing is routed to it
-    CHECK (fx.getStatusText().startsWith ("NO KEY"));
+    CHECK (fx.getStatusText().startsWith ("No key"));
 }
 
 //==============================================================================

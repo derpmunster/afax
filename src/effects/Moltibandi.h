@@ -291,13 +291,13 @@ public:
     juce::String getStatusText() const override
     {
         if (keyWatch.isMissing())
-            return "NO KEY: ROUTE A SIDECHAIN IN";
+            return "No key: route a sidechain in";
         auto change = [this] (int k) // upward compression lifts a band, so the sign can go both ways
         {
             const float db = -bandGr[(size_t) k].load();
             return std::abs (db) < 0.05f ? juce::String ("0.0") : (db > 0.0f ? "+" : "") + juce::String (db, 1);
         };
-        return "L " + change (0) + "  M " + change (1) + "  H " + change (2) + " dB";
+        return "Low " + change (0) + ", mid " + change (1) + ", high " + change (2) + " dB";
     }
 
 private:

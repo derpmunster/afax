@@ -7,7 +7,7 @@ read from the real processor). Writes to <out dir>:
   AFAX_Manual.md / .html, AFAX_Preset_Reference.md / .html, AFAX_QuickStart.html
 Render the .html files to PDF with pdf.js. Needs the "markdown" package.
 """
-import json, os, re, sys
+import json, os, re, sys, pathlib
 import markdown
 
 KEYS = ['iikuu', 'moltibandi', 'masteri', 'presoori', 'diilei', 'riiverbi', 'flainsari', 'feisseri', 'dissari',
@@ -101,6 +101,12 @@ for i, k in enumerate(KEYS):
 
 CSS = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'manual.css'), encoding='utf-8').read()
 
+# The plugin's own typeface and pictures, straight from the repository.
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+FONTS = ''.join(f"@font-face {{ font-family:'IBM Plex Sans Condensed'; font-weight:{weight}; src:url('{(ROOT / 'assets/fonts' / f'IBMPlexSansCondensed-{name}.ttf').as_uri()}'); }}\n"
+                for name, weight in (('Regular', 400), ('Medium', 500), ('SemiBold', 600)))
+CSS = FONTS + CSS
+
 def to_html(md_text, title, extra_class):
     body = markdown.markdown(md_text, extensions=['tables', 'fenced_code', 'sane_lists'])
     body = body.replace('<blockquote>', '<blockquote class="try">')
@@ -115,7 +121,8 @@ files = {
     'AFAX_Manual.html': to_html(manual_md, 'ÄfÄX User Manual', 'manual'),
     'AFAX_Preset_Reference.md': ref_md,
     'AFAX_Preset_Reference.html': to_html(ref_md, 'ÄfÄX Factory Preset Reference', 'ref'),
-    'AFAX_QuickStart.html': fill(open(os.path.join(docs, 'AFAX_QuickStart.html'), encoding='utf-8').read()),
+    'AFAX_QuickStart.html': fill(open(os.path.join(docs, 'AFAX_QuickStart.html'), encoding='utf-8').read())
+        .replace('/*FONTS*/', FONTS).replace('{{GALLERY}}', (ROOT / 'docs/gallery').as_uri()),
 }
 for name, text in files.items():
     with open(os.path.join(out, name), 'w', encoding='utf-8') as f:

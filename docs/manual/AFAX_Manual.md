@@ -14,11 +14,11 @@
 ### Quick Start in 30 seconds
 
 1. **Load ÄfÄX on a drum loop** (insert slot on the drum channel).
-2. **Pick an effect, then a preset.** Open the effect menu at the top and choose **#11 Nakkimuki (Fattener)**. In the preset box, choose **Drums: Thick Kit**.
+2. **Pick an effect, then a preset.** Open the effect menu at the top and choose **Nakkimuki (Fattener)**. In the preset box, choose **Drums: Thick Kit**.
 3. **Turn Mix to 50 %.** The Mix knob is the middle knob along the bottom. Do this *after* loading the preset, because loading a preset sets Mix back to 100 % (or to the preset's own Mix value).
-4. Done. Hit **Bypass** (top right) to hear before and after. Turn on **Level Match** (bottom right) first, so the comparison is about the sound and not about loudness.
+4. Done. Hit **Bypass** (top right) to hear before and after. Turn on **Level Match** (bottom row) first, so the comparison is about the sound and not about loudness.
 
-> **Try This:** With the drum loop playing, click **Delta** (bottom centre). Now you only hear what Nakkimuki *adds*. That's the fat. Click it off again.
+> **Try This:** With the drum loop playing, click **Delta** (bottom right). Now you only hear what Nakkimuki *adds*. That's the fat. Click it off again.
 
 ### Installation
 
@@ -50,9 +50,9 @@ Download the zip for your system from the Releases page: **AfAX-Windows-x64.zip*
 
 ### The 2am explanation
 
-Think of ÄfÄX as a hockey team's bench. There are 16 players, but only one is on the ice at a time. You put one ÄfÄX on a channel and send out the player for the job. Need an EQ? Iikuu. Need grit? Räyhääjä. Want another effect after it? Put a second ÄfÄX after the first and pick a different player. There's no chain *inside* one instance on purpose: one effect per slot keeps CPU low and keeps your routing obvious.
+Think of ÄfÄX as a rack with one slot and 16 units to put in it. Only the unit in the slot runs. Need an EQ? Iikuu. Need grit? Räyhääjä. Want another effect after it? Put a second ÄfÄX after the first and pick something else. There's no chain *inside* one instance on purpose: one effect per slot keeps CPU low and keeps your routing obvious.
 
-The "advanced but simple" bit comes from the two views. **Simple** shows the 5 to 7 controls you'll touch 90 % of the time. **Advanced** shows every control, grouped in rows. Each effect has its own colour scheme: effects 1–14 wear Finnish hockey club colours, Löyly (15) is a wooden smoke sauna and Suodatin (16) is a car mechanic's garage.
+The "advanced but simple" bit comes from the two views. **Simple** shows the 5 to 7 controls you'll touch 90 % of the time. **Advanced** shows every control, grouped in rows. The controls always sit in the same places, and every effect has its own faceplate, so you can tell at a glance which one is open: Monistaja is an office copier, Kaikuu a submarine's sonar, Kaivo a well, Maisteri a university book, and so on.
 
 ### What happens to your audio (all effects)
 
@@ -71,7 +71,7 @@ Input ───┤                                                  ▼
 | 5. Blend | `out = dry + mix × (wet − dry)`. Delta outputs only the difference. Bypass ramps the wet path to zero. | `processChunk()` |
 | 6. Output Gain | Sets the final level of the whole blend. | `processChunk()` |
 
-Stereo handling: ÄfÄX runs in mono or stereo (input layout = output layout). Most effects process left and right with linked settings, and many have their own stereo controls (Width, Stereo Phase, Stereo Link, per-band Mid/Side/Left/Right routing). An optional stereo **Sidechain** input feeds PaineKompura, Suodatin, MultiKompro and Shhh!, Iikuu's Make Room, and the Duck of Kaikuu and Kaivo. With Sidechain (or Duck Source) set to External and no key routed, those effects don't react at all, so nothing moves by surprise. PaineKompura, MultiKompro and Iikuu also show **NO KEY** on the scoreboard, so you know why.
+Stereo handling: ÄfÄX runs in mono or stereo (input layout = output layout). Most effects process left and right with linked settings, and many have their own stereo controls (Width, Stereo Phase, Stereo Link, per-band Mid/Side/Left/Right routing). An optional stereo **Sidechain** input feeds PaineKompura, Suodatin, MultiKompro and Shhh!, Iikuu's Make Room, and the Duck of Kaikuu and Kaivo. With Sidechain (or Duck Source) set to External and no key routed, those effects don't react at all, so nothing moves by surprise. PaineKompura, MultiKompro and Iikuu also say **No key** in the status line, so you know why.
 
 ### Why would a producer want this?
 
@@ -85,26 +85,23 @@ Stereo handling: ÄfÄX runs in mono or stereo (input layout = output layout). M
 
 ## 3. UI Tour
 
-The window is laid out like a rink, top to bottom: **header**, **title strip**, **ice surface** (the effect's controls) and the **boards** (the controls every effect shares). Drag the corner to resize from 75 % to 200 %. The layout keeps its shape.
+From top to bottom the window has a **header**, a **status line**, the **effect's own controls** and the **bottom row**, which is the same for every effect. Drag the corner to resize from 75 % to 200 %. The layout keeps its shape.
 
-### Header (top row, left to right)
+### Header (left to right)
 
 | Element | What it does | Technical | Try This |
 |---|---|---|---|
-| **ÄfÄX logo** | Decoration. | None | — |
-| **Scoreboard** (sauna thermometer for Löyly, dashboard for Suodatin) | Shows the effect's live status: e.g. "GR -3.2 dB" for compressors, "-14.1 LUFS" for Maisteri, "375 ms" for Kaikuu, "LEARNING..." while Kuri-Kalle learns. When bypassed it says "IN THE PENALTY BOX". | Text from each effect's `getStatusText()`, refreshed 30× a second. Suodatin's needle follows the live cutoff from 20 Hz to 20 kHz. | Watch it while you move a knob. It tells you the number that matters. |
-| **Effect menu** (`effect`) | Picks which of the 16 effects runs. Items read "#07 Väpättäjä (Retro Flanger)". | Choice 0–15, default Iikuu. Only the chosen effect allocates memory. 30 ms crossfade on switch. | Automate it for a drop: EQ in the verse, Räyhääjä in the chorus. |
-| **Goal lamp** (sauna stones / check-engine lamp) | Lit while the effect is active. Suodatin's check-engine lamp lights when Drive or Resonance is close to the edge. | `isWarning()` on Suodatin. | If the check-engine lamp is on and it sounds harsh, back off Resonance first. |
-| **Bypass** (`bypass`) | Sends the effect to the penalty box: you hear the dry input. | Ramps the wet amount to 0, delay-compensated. Default Off. | Use with Level Match on for honest A/B. |
+| **Effect name** (`effect`) | It's a menu: click the name to pick another of the 16 effects. | Choice 0–15, default Iikuu. Only the chosen effect allocates memory. 30 ms crossfade on switch. | Automate it for a drop: EQ in the verse, Räyhääjä in the chorus. |
+| **‹ Preset box ›** | Shows the loaded preset. Click it to open the preset browser (below). The arrows step to the previous/next preset, and stay inside the filters you set in the browser. | Loading a preset is one undo step. | Step through *Start Here* with the arrows while the track plays. |
+| **Save** | Saves your settings as a user preset. Give it a Purpose and a Source, and the browser's filters find it too. | `.afaxpreset` files in `Documents/AfAX/Presets/<effect>/`. | — |
+| **Bypass** (`bypass`) | You hear the dry input. The faceplate loses its signal colour, so you can see it from across the room. | Ramps the wet amount to 0, delay-compensated. Default Off. | Use with Level Match on for honest A/B. |
 
-### Title strip
+### Status line
 
 | Element | What it does |
 |---|---|
-| **Name (Type)** | Nameplate, e.g. "Kaivo (Reverb)". |
-| **‹ Preset box ›** | Shows the loaded preset. Click it to open the preset browser (below). The arrows step to the previous/next preset, and stay inside the filters you set in the browser. Loading a preset is one undo step. |
-| **Save** | Saves your settings as a user preset (`.afaxpreset`) in `Documents/AfAX/Presets/<effect>/`. Give it a Purpose and a Source, and the browser's filters find it too. |
-| **Simple / Advanced** | Simple shows the 5–7 main controls. Advanced shows every control, in rows "grouped like line changes". The view is saved with your project. |
+| **Simple / Advanced** | Simple shows the main controls and the effect's instrument. Advanced shows every control, in named rows. The view is saved with your project. |
+| **Status** | The number that matters right now: "GR -3.2 dB" for compressors, "-14.1 LUFS" for Maisteri, "375 ms" for Kaikuu, "Learning" while Kuri-Kalle learns. A small square in front of it means something needs you: a sidechain with no key, a cabinet file that is missing, a peak that a lossy format would clip, or Suodatin's Drive or Resonance close to the edge. |
 
 ### Preset browser
 
@@ -120,27 +117,28 @@ Click the preset name to open the list over the controls. The track keeps playin
 
 *Start Here* presets come first. **Level Match works while the list is open**, so a preset can't win by being louder. It goes back to how you had it when you close the list, and it never affects a bounce.
 
-### Ice surface (the effect's own controls)
+### The effect's own controls
 
-- **Knobs and menus** for the selected effect (see Section 4). Hold the pointer over any of them for a one-sentence explanation.
-- **Response curve** (Iikuu and Suodatin): shows the filter shape. On Iikuu it also shows a live spectrum analyser. On **Iikuu**, drag a dot to move a band's frequency and gain, use the **mouse wheel** on a dot to change Q, and **double-click** a dot to switch the band on or off.
-- **Gain reduction meter** (MultiKompro, Maisteri, PaineKompura, Kuri-Kalle, Shhh!): a scoreboard readout "GR dB" over an amber bar marked 3/6/12/18/24 dB. Watch it: if it lives below 6 dB on a mix bus, you're squashing. MultiKompro shows one bar per band (L, M, H).
+- **Knobs and menus** for the selected effect (see Section 4). Hold the pointer over any of them for a one-sentence explanation. The largest knob is the one to try first.
+- **The instrument** (Simple): an object that shows what the effect is doing, beside a graph of the real sound or setting. Kaivo's bucket hangs deeper as Decay grows, Nakkimuki's cup fills with Fat, PaineKompura's dial and MultiKompro's press show the gain reduction. It moves only when the sound or a setting does.
+- **Response curve** (Iikuu, Maisteri and Suodatin): shows the filter shape over a live spectrum. On **Iikuu** and **Maisteri**, drag a dot to move a band's frequency and gain, use the **mouse wheel** on a dot to change Q, and **double-click** a dot to switch the band on or off.
+- **Gain reduction meter** (Advanced view of MultiKompro, PaineKompura, Kuri-Kalle and Shhh!, both views of Maisteri): a bar marked 3/6/12/18/24 dB with the figure above it. Watch it: if it lives below 6 dB on a mix bus, you're squashing. MultiKompro shows one bar per band (L, M, H).
 
-### Boards (bottom row, left to right)
+### Bottom row (left to right)
 
 | Name (UI) | Param ID | Plain English | Technical | Range / default | Try This |
 |---|---|---|---|---|---|
-| **IN meter** | — | Input peak level. | Peak per block, both channels. | — | If it's pinned, lower the track before ÄfÄX. |
+| **In** | — | Input peak level. | Peak per block, both channels. | — | If it's pinned, lower the track before ÄfÄX. |
 | **Input** | `in_gain` | How hard you hit the effect. | Smoothed gain on the wet path only; dry is untouched. | −24 to +24 dB / 0 dB | On Räyhääjä, +6 dB Input = more drive without touching Drive. |
-| **Line change 1–4** | — (saved in project) | Four snapshots of your settings for A/B/C/D. | A line stores the effect choice, its parameters, Input, Mix and Output. Focus is stored too. Bypass, Delta, Level Match and Set Level stay as they are. | 4 lines | Dial a sound on line 1, click 2, change it, flip between them. |
-| **Set Level** | `trim` | Brings the track to the level the presets are made for, so compressors and drives react as intended. Play the track and click it. After four seconds of sound it sets itself, and never lifts peaks above −3 dBFS. Right-click to go back to 0 dB. Not on Maisteri and Kuri-Kalle. | Measures RMS while something plays (silence is skipped), trims to −18 dBFS RMS going into the effect, and takes the same amount back out after it. | −24 to +24 dB / 0 dB | Click it once on every new track, before you try presets. |
-| **Focus** | `focus` | The effect works on only a part of the sound. Opens a row of controls above the effect's own. Not on Maisteri and Kuri-Kalle. | See Focus below. | Off/On / Off | Distort just the mids of a bass and keep the sub clean. |
-| **Delta** | `delta` | Hear only what the effect adds or removes. | Outputs `blend − dry`. Turns off while bypassed. | Off/On / Off | On a de-esser, Delta = you hear only the "s" sounds being removed. |
 | **Mix** | `mix` | Dry/wet blend. | Linear blend after latency alignment. | 0–100 % / 100 % | 30 % of a heavy preset often beats 100 % of a light one. |
-| **Level Match** | `gain_match` | Keeps the effect as loud as the input, so comparisons are fair. The readout under it shows the correction in dB. | RMS of dry vs. processed over ~1.5 s, correction clamped to ±24 dB, holds through silence. | Off/On / Off | Turn it on before judging any preset. Louder always sounds "better". |
-| **Undo / Redo** | — | Undo/redo edits, preset loads and line changes. | One step per knob gesture. | — | Ctrl+Z (Cmd+Z), Ctrl+Shift+Z or Ctrl+Y. |
 | **Output** | `out_gain` | Final volume. | Applied after the blend. | −24 to +24 dB / 0 dB | Use it to level-match by ear when Level Match is off. |
-| **OUT meter** | — | Output peak level. | — | — | — |
+| **Out** | — | Output peak level. | — | — | — |
+| **Compare versions 1–4** | — (saved in project) | Four sets of settings to switch between. | Each stores the effect choice, its parameters, Input, Mix, Output and Focus. Bypass, Delta, Level Match and Set Level stay as they are. | 4 versions | Dial a sound on 1, click 2, change it, flip between them. |
+| **Undo / Redo** | — | Undo/redo edits, preset loads and switching versions. | One step per knob gesture. | — | Ctrl+Z (Cmd+Z), Ctrl+Shift+Z or Ctrl+Y. |
+| **Set Level** | `trim` | Brings the track to the level the presets are made for, so compressors and drives react as intended. Play the track and click it. After four seconds of sound it sets itself, and never lifts peaks above −3 dBFS. Right-click to go back to 0 dB. Not on Maisteri and Kuri-Kalle. | Measures RMS while something plays (silence is skipped), trims to −18 dBFS RMS going into the effect, and takes the same amount back out after it. | −24 to +24 dB / 0 dB | Click it once on every new track, before you try presets. |
+| **Level Match** | `gain_match` | Keeps the effect as loud as the input, so comparisons are fair. The figure beside it shows the correction in dB. | RMS of dry vs. processed over ~1.5 s, correction clamped to ±24 dB, holds through silence. | Off/On / Off | Turn it on before judging any preset. Louder always sounds "better". |
+| **Delta** | `delta` | Hear only what the effect adds or removes. | Outputs `blend − dry`. Turns off while bypassed. | Off/On / Off | On a de-esser, Delta = you hear only the "s" sounds being removed. |
+| **Focus** | `focus` | The effect works on only a part of the sound. Opens a row of controls above the effect's own. Not on Maisteri and Kuri-Kalle. | See Focus below. | Off/On / Off | Distort just the mids of a bass and keep the sub clean. |
 
 ### Focus
 
@@ -165,11 +163,11 @@ The untouched part is delayed to match the effect, so nothing smears. The split 
 ### Hidden tricks
 
 - **Right-click any control** (knob, menu, button) to open your DAW's own menu for that parameter: automation, MIDI learn, etc. (where the host offers it).
-- **Right-click a Line button** to copy the current line into it.
+- **Right-click a version button** (1–4) to copy the current settings into it.
 - **Keyboard:** Ctrl/Cmd+Z undo, Ctrl/Cmd+Shift+Z or Ctrl+Y redo.
 - **Every** parameter is visible in the UI (Simple or Advanced). There are no hidden parameters in v{{VERSION}}.
 
-> **Try This:** Load any preset. Click Line 2 (it copies line 1). Load a different preset on line 2. Now click 1, 2, 1, 2 with Level Match on. That's the fastest way to choose between two presets.
+> **Try This:** Load any preset. Click version 2 (it starts as a copy of 1). Load a different preset there. Now click 1, 2, 1, 2 with Level Match on. That's the fastest way to choose between two presets.
 
 <div class="page-break"></div>
 
@@ -191,7 +189,7 @@ Each table lists the **Simple-view** controls with exact ranges and defaults fro
 
 ---
 
-#### #01 Iikuu (Parametric EQ) · key `iikuu`
+#### Iikuu (Parametric EQ) · key `iikuu`
 Six bands (Low Cut, Low shelf, Low Mid, High Mid, High shelf, High Cut), plus two spare bands for detail work. Each band can be Bell, Low/High Shelf, Low/High Cut, Notch or Band Pass, run on Stereo, Mid, Side, Left or Right, and be made **dynamic**. The analyser shows the sound after the EQ as a filled shape and before it as a dashed line. **Best on:** everything.
 
 | Control | ID | Range (default) | Low → Mid → High |
@@ -215,13 +213,13 @@ New in v0.6.0, all off until you use them:
 | Listen | `iikuu.listen` | Off / Band 1–8 (Off) | Plays only what one band works on. On a cut you hear what it takes away. Turn it off again when you're done |
 | Auto Gain | `iikuu.autogain` | Off/On (Off) | Keeps the loudness steady while you boost and cut, so you judge the tone, not the volume |
 
-**Fit a synth under a vocal:** put Iikuu on the synth, route the vocal to the sidechain input, and raise Make Room until the words are clear. If the scoreboard says **NO KEY**, the vocal isn't arriving.
+**Fit a synth under a vocal:** put Iikuu on the synth, route the vocal to the sidechain input, and raise Make Room until the words are clear. If the status line says **No key**, the vocal isn't arriving.
 **Automate:** High Cut from 2 kHz to 22 kHz = the classic "filter opens into the drop".
 **Don't:** boost more than +6 dB with a narrow Q on a vocal. Make it dynamic instead (see the "(Dynamic)" presets).
 
 ---
 
-#### #02 MultiKompro (Multiband Compressor) · key `moltibandi`
+#### MultiKompro (Multiband Compressor) · key `moltibandi`
 Three bands on phase-coherent Linkwitz-Riley crossovers, compressing down **and** up. **Best on:** buses, vocals, bass.
 
 | Control | ID | Range (default) | Low → Mid → High |
@@ -248,7 +246,7 @@ Auto Gain now keeps the level at any setting. Before v0.6.0 the heaviest setting
 
 ---
 
-#### #03 Maisteri (Mastering Suite) · key `masteri`
+#### Maisteri (Mastering Suite) · key `masteri`
 A full mastering chain in a fixed order: clean-up (DC and sub filter) → 4-band EQ (Natural or Linear phase) → 2 dynamic EQ bands → glue compressor (single or 3-band) → warmth → imager with mono bass → maximizer (true-peak limiter) → dither. On top of that: loudness meters, a tonal-balance view against genre targets, a **reference track** slot, a level-matched **Compare**, and an **Assistant** that listens and *proposes* changes you can review. **Best on:** the master bus, finished stems.
 
 | Control | ID | Range (default) | Low → Mid → High |
@@ -285,7 +283,7 @@ A full mastering chain in a fixed order: clean-up (DC and sub filter) → 4-band
 
 ---
 
-#### #04 PaineKompura (Compressor) · key `presoori`
+#### PaineKompura (Compressor) · key `presoori`
 A single-band compressor with five characters and an external sidechain. **Best on:** vocals, drums, bass, buses.
 
 | Control | ID | Range (default) | Low → Mid → High |
@@ -305,12 +303,12 @@ New in v0.6.0, all off until you use them:
 | Punch | `presoori.punch` | −100 to +100 % (0) | Shapes the start of each hit, apart from the compression. −50: a drum steps back, a pick gets softer → +50: more snap. It follows the hit, not the level, so quiet and loud hits change alike |
 | Sidechain Listen | `presoori.sclisten` | Off/On (Off) | Plays what the compressor reacts to. Turn SC High-Pass until only the part you want triggers it, then switch it off |
 
-**The history graph** above the controls shows the last five seconds: the level the compressor hears rises from the bottom, and the gain reduction hangs from the top in red (the full height is 24 dB). Drag the gold line to set the Threshold right where the loud parts start.
-**Don't:** use a "Sidechain: … (needs key input)" preset without routing a sidechain into ÄfÄX. Without a key it does nothing and the scoreboard says **NO KEY**. (Before v0.6.0 it compressed on its own input instead.)
+**The history graph** above the controls shows the last five seconds: the level the compressor hears rises from the bottom, and the gain reduction hangs from the top in yellow (the full height is 24 dB). Drag the pale line to set the Threshold right where the loud parts start.
+**Don't:** use a "Sidechain: … (needs key input)" preset without routing a sidechain into ÄfÄX. Without a key it does nothing and the status line says **No key**. (Before v0.6.0 it compressed on its own input instead.)
 
 ---
 
-#### #05 Kaikuu (Delay) · key `diilei`
+#### Kaikuu (Delay) · key `diilei`
 Stereo delay with tempo sync, ping-pong, ducking and Digital / Tape / BBD characters in the feedback loop. Echoes keep their pitch when the time changes (50 ms crossfade) unless you turn on Repitch. **Best on:** vocals, leads, guitars, on a send.
 
 | Control | ID | Range (default) | Low → Mid → High |
@@ -340,7 +338,7 @@ Nothing in the loop adds gain, so Feedback alone decides how long the echoes liv
 
 ---
 
-#### #06 Kaivo (Reverb) · key `riiverbi`
+#### Kaivo (Reverb) · key `riiverbi`
 Algorithmic reverb: early reflections, diffusion and an 8-line modulated feedback delay network with separate bass decay. **Best on:** sends, vocals, drums, pads.
 
 | Control | ID | Range (default) | Low → Mid → High |
@@ -367,7 +365,7 @@ New in v0.6.0, all off until you use them:
 
 ---
 
-#### #07 Väpättäjä (Retro Flanger) · key `flainsari`
+#### Väpättäjä (Retro Flanger) · key `flainsari`
 Jet, tape, 70s studio and through-zero flanging. **Best on:** guitars, drums, synths, transitions.
 
 | Control | ID | Range (default) | Low → Mid → High |
@@ -383,7 +381,7 @@ Advanced: **Sync**, **Note** (default 1/1), **Stereo Phase** (0–180, 90), **LF
 
 ---
 
-#### #08 Piu-Pau (Phaser) · key `feisseri`
+#### Piu-Pau (Phaser) · key `feisseri`
 2 to 24 allpass stages, OTA-style feedback and an Endless (barber-pole) mode. **Best on:** keys, guitars, pads, hats.
 
 | Control | ID | Range (default) | Low → Mid → High |
@@ -400,7 +398,7 @@ Advanced: **Sync**, **Note** (1/1), **Stereo Phase** (0–180, 90), **Auto Gain*
 
 ---
 
-#### #09 Räyhääjä (Distortion) · key `dissari`
+#### Räyhääjä (Distortion) · key `dissari`
 Anti-aliased distortion (ADAA plus 2× or 4× oversampling): six shapers plus seven pedal/amp voicings, and a speaker cabinet. **Best on:** guitars, bass, drums, synths, vocals for character.
 
 | Control | ID | Range (default) | Low → Mid → High |
@@ -427,7 +425,7 @@ With Clean Low, keep **Mix** at 100 %: the split turns the phase around its freq
 
 ---
 
-#### #10 Murskaaja (Bitcrusher) · key `bittikrassari`
+#### Murskaaja (Bitcrusher) · key `bittikrassari`
 Bit depth and sample-rate reduction, wobble, noise, and four converter models (Free, Sampler, Console, Broken Digital). **Best on:** drums, synths, vocals for FX.
 
 | Control | ID | Range (default) | Low → Mid → High |
@@ -444,7 +442,7 @@ Advanced: **Wobble Rate** (0.05–20 Hz, 2), **Quantizer** (Linear / Mu-law / So
 
 ---
 
-#### #11 Nakkimuki (Fattener) · key `nakkimuki`
+#### Nakkimuki (Fattener) · key `nakkimuki`
 "Make it greasier." Two macros drive multiband saturation, psychoacoustic bass, parallel squash and an exciter, all loudness-matched. **Lard** adds punch: a transient shaper, a squashed parallel layer and low-end weight. **Best on:** drums, bass, kicks, snares, vocals.
 
 | Control | ID | Range (default) | Low → Mid → High |
@@ -462,7 +460,7 @@ Since v0.5.0 Ceiling Clip no longer adds about 3 dB to everything, so Nakkimuki 
 
 ---
 
-#### #12 Kuri-Kalle (Hard Limiter) · key `limitteri`
+#### Kuri-Kalle (Hard Limiter) · key `limitteri`
 Lookahead true-peak limiter with loudness targets and Learn Gain. **Best on:** the master, last in the chain.
 
 | Control | ID | Range (default) | Low → Mid → High |
@@ -479,7 +477,7 @@ Advanced: **Lookahead** (0.5–10 ms, 2; = latency), **True Peak** (On), **Dithe
 
 ---
 
-#### #13 Shhh! (De-Esser) · key `diiassari`
+#### Shhh! (De-Esser) · key `diiassari`
 De-esser with a level-independent (Relative) detector, split-band or wideband reduction and Auto-Track that follows the "s". **Best on:** vocals, also cymbals and acoustic guitar squeak.
 
 | Control | ID | Range (default) | Low → Mid → High |
@@ -495,7 +493,7 @@ Advanced: **Auto-Track** (On), **Detection** (Relative/Absolute), **Attack** (0.
 
 ---
 
-#### #14 Monistaja (Chorus) · key `chorus`
+#### Monistaja (Chorus) · key `chorus`
 Up to 8 voices, plus models of classic hardware: Poly 60 I/II/I+II, Poly 8, Blue Pedal. Depth is detune in cents, so a faster Rate doesn't also go more out of tune. **Best on:** synths, keys, clean guitars, backing vocals.
 
 | Control | ID | Range (default) | Low → Mid → High |
@@ -512,7 +510,7 @@ Advanced: **Delay** (2–30 ms, 10), **Feedback** (−80 to +80 %, 0), **Tone** 
 
 ---
 
-#### #15 Löyly (Analog Warmth & Grain) · key `loyly`
+#### Löyly (Analog Warmth & Grain) · key `loyly`
 Analog stages (Tube, Tape, Console, Transformer, Vinyl), music-following grain, wow and flutter. Loudness-matched. The thermometer shows the "sauna temperature" (60 °C + Warmth/2). **Best on:** everything that sounds too clean.
 
 | Control | ID | Range (default) | Low → Mid → High |
@@ -529,7 +527,7 @@ Advanced, *Colour*: **Even Harmonics** (0–100 %, 35), **Body** (0–100 %, 30)
 
 ---
 
-#### #16 Suodatin (Filter) · key `suodatin`
+#### Suodatin (Filter) · key `suodatin`
 Two filters (A, and B tuned relative to A) in five routings. 18 types: Poly, Ladder, Grit, State, Comb, Vowel (the eight Finnish vowels U O A Ä E Ö Y I). Three modulators: envelope follower, LFO, 8-step sequencer. Resonance is capped below self-oscillation. **Best on:** synths, drums, basses, transitions.
 
 | Control | ID | Range (default) | Low → Mid → High |
@@ -591,7 +589,7 @@ Advanced: *Routing* **Routing** (Single / Serial / Parallel / Stereo A-left B-ri
 | Master, streaming | Maisteri › **Master: Streaming, Balanced** or Kuri-Kalle › **Master: Streaming Safe -1 dBTP** | Kuri-Kalle › Master: Club, Hard and Loud (aims for −8 LUFS) |
 | Master, final 16-bit file | Kuri-Kalle › **Master: CD (16-bit Dither)** | Kuri-Kalle › Master: 24-bit Final (24-bit dither) |
 | Podcast voice | PaineKompura › **Vocal: Podcast and Voice-Over**, then Kuri-Kalle › **Voice: Podcast Broadcast Safe** | Maisteri › Master: Club, Loud and Wide |
-| Ducking under a kick | PaineKompura › **Sidechain: Ducking (needs key input)** + a routed sidechain | the same preset with no key routed (does nothing, shows NO KEY) |
+| Ducking under a kick | PaineKompura › **Sidechain: Ducking (needs key input)** + a routed sidechain | the same preset with no key routed (does nothing, shows "No key") |
 | Guitar, classic jet | Väpättäjä › **Classic: Jet** | Väpättäjä › FX: Goal Siren (an FX, not a guitar sound) |
 | Keys, slow swirl | Piu-Pau › **Keys: Slow Swirl** | Piu-Pau › FX: Endless Rise (barber-pole riser) |
 | Synth, wider | Monistaja › **Synth: Supersaw Spread** | Monistaja › FX: Seasick Tape (Kill Dry on, full pitch wobble) |
@@ -712,7 +710,7 @@ Only the selected effect runs, and unused effects free their memory. At 48 kHz w
 | **Latency** | 0 for most effects. See the table in Section 7 |
 | **Effect switching** | 30 ms crossfade. Only the selected effect allocates memory |
 | **GUI** | 900×600 base, resizable 75–200 % |
-| **State** | Parameters, Simple/Advanced view, preset name and Line change 1–4 are saved with your project |
+| **State** | Parameters, Simple/Advanced view, preset name and versions 1–4 are saved with your project |
 | **Built with** | JUCE 8 (C++20); CLAP via clap-juce-extensions |
 | **Licence** | Freeware: free for personal and commercial use. You may share the unmodified official zips. No selling, repackaging or rebranding. Source published for reference, not open source. See LICENSE.txt |
 | **Code signing** | Not signed yet (see Installation) |
@@ -721,4 +719,4 @@ Only the selected effect runs, and unused effects free their memory. At 48 kHz w
 
 {{CONTROLS}}
 
-> **Try This:** Load ÄfÄX, pick #16 Suodatin, load **FX: Oil Change**. You've reached the end of the manual. Go make something greasy.
+> **Try This:** Load ÄfÄX, pick Suodatin, load **FX: Oil Change**. You've reached the end of the manual. Go make something greasy.
