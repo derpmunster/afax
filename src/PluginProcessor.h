@@ -156,6 +156,12 @@ private:
 
     juce::AudioBuffer<float> dryBuffer, fadeBuffer;
     dsp::DelayLine dryDelay; // keeps the dry path aligned with effects that have latency
+
+    // Effects with crossovers turn the phase of the sound. For Mix and Delta the dry signal turns too.
+    void turnDry (bool focusing, int numSamples, int numChannels) noexcept;
+    std::array<juce::dsp::LinkwitzRileyFilter<float>, Effect::maxCrossovers> dryTurn;
+    juce::SmoothedValue<float> turnAmount;
+    int turnEffect = -1, turnCount = 0; // whose crossovers it has now
     MeterLevels meters;
     ScopeTap scope;
 
@@ -175,8 +181,8 @@ private:
     std::atomic<float> levelMatchDb { 0.0f };
 
     UndoHistory undo { *this };
-    Lines lines { state, undo };
-    PresetManager presets { state, undo };
+    Lines lines { state, undo, host.all() };
+    PresetManager presets { state, undo, host.all() };
     std::atomic<bool> uiAdvanced { false };
 };
 

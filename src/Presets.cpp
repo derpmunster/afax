@@ -2054,9 +2054,10 @@ const std::vector<FactoryPreset>& getFactoryPresets()
 }
 
 //==============================================================================
-PresetManager::PresetManager (juce::AudioProcessorValueTreeState& s, UndoHistory& u)
+PresetManager::PresetManager (juce::AudioProcessorValueTreeState& s, UndoHistory& u, std::vector<std::unique_ptr<Effect>>& e)
     : state (s),
       undo (u),
+      effects (e),
       userRoot (juce::File::getSpecialLocation (juce::File::userDocumentsDirectory).getChildFile ("AfAX").getChildFile ("Presets"))
 {
 }
@@ -2154,6 +2155,7 @@ bool PresetManager::load (const Entry& e)
     auto* effectParam = dynamic_cast<juce::AudioParameterChoice*> (state.getParameter (ParamIDs::effect));
     EffectId id = static_cast<EffectId> (effectParam->getIndex());
     Values values;
+    bool oldSound = false;
 
     if (e.kind == Entry::Kind::factory)
     {
@@ -2185,15 +2187,16 @@ bool PresetManager::load (const Entry& e)
             values.push_back ({ p->getStringAttribute ("id"), (float) p->getDoubleAttribute ("value") });
         for (const auto& old : legacyDefaults) // only counts where the preset has no value of its own: the first one wins
             values.push_back ({ old.id, old.value });
+        oldSound = xml->getIntAttribute ("sound", 1) < 2; // presets saved before v1.0.0 don't say
         if (xml->hasAttribute ("cabinetFile"))
             state.state.setProperty (CabinetFile::pathProperty, xml->getStringAttribute ("cabinetFile"), nullptr);
     }
 
-    apply (id, values, e.name);
+    apply (id, values, e.name, oldSound);
     return true;
 }
 
-void PresetManager::apply (EffectId id, const Values& values, const juce::String& name)
+void PresetManager::apply (EffectId id, const Values& values, const juce::String& name, bool oldSound)
 {
     const UndoHistory::ScopedGroup group (undo, "Preset: " + name);
     auto set = [] (juce::AudioProcessorParameter& p, float normalised)
@@ -2204,6 +2207,8 @@ void PresetManager::apply (EffectId id, const Values& values, const juce::String
 
     auto* effectParam = state.getParameter (ParamIDs::effect);
     set (*effectParam, effectParam->convertTo0to1 ((float) id));
+    if (auto& effect = *effects[(size_t) id]; effect.hasOldSound())
+        UndoHistory::changeOldSound (undo, effect, oldSound);
 
     const auto prefix = keyOf (id) + ".";
     auto plainFor = [&values] (const juce::String& pid, juce::RangedAudioParameter& p)
@@ -2232,6 +2237,7 @@ bool PresetManager::saveUser (EffectId id, const juce::String& rawName, PresetPu
     xml.setAttribute ("version", 1);
     xml.setAttribute ("effect", keyOf (id));
     xml.setAttribute ("name", name);
+    xml.setAttribute ("sound", effects[(size_t) id]->isOldSound() ? 1 : 2);
     if (purpose != PresetPurpose::none)
         xml.setAttribute ("purpose", purposeName (purpose));
     if (source.isNotEmpty())

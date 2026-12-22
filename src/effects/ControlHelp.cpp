@@ -60,7 +60,7 @@ namespace
             { "focus_part", "Work on both channels, only the middle, or only the sides." },
             { "focus_when", "Work on everything, only the hits, or only what rings on between them." },
             { "focus_listen", "Hear only the part the effect will get." },
-            { "amount", "How much of the current sound's effect you get: 0 % is subtle, 100 % is as set, 150 % is extreme." },
+            { "amount", "How much of the current sound's effect you get: 0 % is subtle, 100 % is as set, 150 % turns up every control that still has room." },
             { "motion", "Motion: moves one control for you, in time with the song or with the level of a sound." },
             { "motion_source", "What moves the control: a shape in time with the song, the level of this track, or the level of the sidechain." },
             { "motion_target", "Which control moves. Its knob shows where it is right now." },

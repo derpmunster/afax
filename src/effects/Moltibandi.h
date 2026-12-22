@@ -282,6 +282,15 @@ public:
     }
 
     bool usesSidechain() const override { return true; }
+    bool hasOldSound() const noexcept override { return true; }
+    int getCrossovers (float* hz) const noexcept override
+    {
+        if (isOldSound())
+            return 0;
+        hz[0] = p (lowX);
+        hz[1] = std::max (p (highX), hz[0] * 1.5f);
+        return 2;
+    }
     bool hasGainReductionMeter() const override { return true; }
     float getGainReductionDb() const override { return grNow.load(); }
     int getNumGainReductionBands() const override { return numBands; }

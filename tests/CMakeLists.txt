@@ -17,6 +17,7 @@ add_executable(afax_tests
     V070MovementTests.cpp
     V070FeatureTests.cpp
     V080Tests.cpp
+    V100Tests.cpp
     PeikkoTests.cpp
     V060SpaceTests.cpp
     V060MixTests.cpp

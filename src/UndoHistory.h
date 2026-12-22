@@ -1,5 +1,6 @@
 #pragma once
 
+#include "effects/Effect.h"
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <juce_data_structures/juce_data_structures.h>
 #include <unordered_map>
@@ -38,6 +39,10 @@ public:
         JUCE_DECLARE_NON_COPYABLE (ScopedGroup)
     };
 
+    /** Switches an effect between its old and its new sound (Effect::setOldSound), as part of the
+        step that is being recorded. */
+    static void changeOldSound (UndoHistory&, Effect&, bool old);
+
     /** Sets a parameter as one complete edit gesture, so the history records it. */
     static void setAsGesture (juce::AudioProcessorParameter&, float normalisedValue);
 
@@ -46,6 +51,7 @@ private:
     void parameterGestureChanged (int parameterIndex, bool gestureIsStarting) override;
 
     class Action;
+    class SoundAction;
 
     juce::AudioProcessor& processor;
     juce::UndoManager manager { 30000, 50 };

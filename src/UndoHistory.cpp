@@ -41,6 +41,24 @@ private:
     bool alreadyApplied = true;
 };
 
+class UndoHistory::SoundAction final : public juce::UndoableAction
+{
+public:
+    SoundAction (Effect& e, bool o) : effect (e), old (o) {}
+    bool perform() override { effect.setOldSound (old); return true; }
+    bool undo() override { effect.setOldSound (! old); return true; }
+
+private:
+    Effect& effect;
+    bool old;
+};
+
+void UndoHistory::changeOldSound (UndoHistory& history, Effect& effect, bool old)
+{
+    if (effect.isOldSound() != old)
+        history.manager.perform (new SoundAction (effect, old));
+}
+
 UndoHistory::UndoHistory (juce::AudioProcessor& p) : processor (p)
 {
     for (auto* param : processor.getParameters())

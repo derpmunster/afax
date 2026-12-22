@@ -51,7 +51,7 @@ inline constexpr LegacyDefault legacyDefaults[] { { "moltibandi.autogain", 0.0f 
 class PresetManager
 {
 public:
-    PresetManager (juce::AudioProcessorValueTreeState&, UndoHistory&);
+    PresetManager (juce::AudioProcessorValueTreeState&, UndoHistory&, std::vector<std::unique_ptr<Effect>>&);
 
     struct Entry
     {
@@ -89,10 +89,11 @@ private:
     juce::File getFavouritesFile() const { return userRoot.getChildFile ("Favourites.txt"); }
 
     using Values = std::vector<std::pair<juce::String, float>>; // full parameter ID -> plain value
-    void apply (EffectId, const Values&, const juce::String& name);
+    void apply (EffectId, const Values&, const juce::String& name, bool oldSound);
 
     juce::AudioProcessorValueTreeState& state;
     UndoHistory& undo;
+    std::vector<std::unique_ptr<Effect>>& effects;
     juce::File userRoot;
     juce::CriticalSection nameLock;
     juce::String currentName { defaultName };

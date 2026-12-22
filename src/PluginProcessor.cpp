@@ -7,7 +7,13 @@ namespace afax
 
 namespace
 {
-    const juce::Identifier extrasType { "EXTRAS" };
+    const juce::Identifier extrasType { "EXTRAS" }, oldSoundProp { "oldSound" };
+
+    juce::String keyOf (EffectId id)
+    {
+        const auto key = getEffectInfo (id).key;
+        return { key.data(), key.size() };
+    }
 
     juce::String utf8 (const std::string& s) { return juce::String::fromUTF8 (s.data(), (int) s.size()); }
 
@@ -172,6 +178,15 @@ void AfaxProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     dryBuffer.setSize (mainChannels, samplesPerBlock, false, false, true);
     dryDelay.setMaxSamples ((int) std::ceil (sampleRate * 0.05) + 64, juce::jmax (1, mainChannels));
     fadeBuffer.setSize (mainChannels, samplesPerBlock, false, false, true);
+    for (auto& f : dryTurn)
+    {
+        f.prepare (spec);
+        f.setType (juce::dsp::LinkwitzRileyFilterType::allpass);
+    }
+    turnAmount.reset (sampleRate, 0.02);
+    turnAmount.setCurrentAndTargetValue (0.0f);
+    turnEffect = -1;
+    turnCount = 0;
 
     restBuffer.setSize (mainChannels, samplesPerBlock, false, false, true);
     restDelay.setMaxSamples ((int) std::ceil (sampleRate * 0.05) + 64, juce::jmax (1, mainChannels));
@@ -366,15 +381,17 @@ void AfaxProcessor::processChunk (juce::AudioBuffer<float>& buffer, const juce::
             restDelay.advance();
         }
 
+    turnDry (focusing, numSamples, numChannels);
     updateLevelMatch (buffer, numSamples, numChannels);
 
+    // In Bypass and at Mix 0 % the dry signal passes as it came; Bypass also leaves Output out.
     // blend = dry + wet·(fx·match − dry);  delta = blend − dry;  out = (delta mode ? delta : blend) · outGain.
     // Output gain applies after the blend, so it sets the level of the whole signal.
     for (int i = 0; i < numSamples; ++i)
     {
-        const float wet = mix.getNextValue() * wetAmount.getNextValue();
+        const float on = wetAmount.getNextValue(), wet = mix.getNextValue() * on;
         const float d = deltaAmount.getNextValue();
-        const float og = outGain.getNextValue() * blendGain.getNextValue();
+        const float og = 1.0f + on * (outGain.getNextValue() * blendGain.getNextValue() - 1.0f);
         const float mg = matchGain.getNextValue();
         const float listen = listenAmount.getNextValue();
         for (int ch = 0; ch < numChannels; ++ch)
@@ -399,6 +416,45 @@ void AfaxProcessor::processChunk (juce::AudioBuffer<float>& buffer, const juce::
         for (int i = 0; i < numSamples; ++i, ++at)
             scope.samples[at % ScopeTap::size].store (0.5f * (l[i] + r[i]), std::memory_order_relaxed);
         scope.written.store (at, std::memory_order_release);
+    }
+}
+
+/** Gives the dry signal the same phase as the sound that went through the effect's crossovers.
+    Without that, the two cancel around the crossover frequencies when Mix blends them. */
+void AfaxProcessor::turnDry (bool focusing, int numSamples, int numChannels) noexcept
+{
+    float hz[Effect::maxCrossovers] {};
+    const int effect = host.getActiveIndex(), count = host.get (effect).getCrossovers (hz);
+    const bool same = effect == turnEffect && count == turnCount;
+    if (! same && turnAmount.getCurrentValue() <= 0.0f)
+    {
+        turnEffect = effect;
+        turnCount = count;
+        for (auto& f : dryTurn)
+            f.reset();
+    }
+    const bool mine = effect == turnEffect && count == turnCount && count > 0;
+    turnAmount.setTargetValue (mine && ! bypassParam->get() && mix.getTargetValue() > 0.0f ? 1.0f : 0.0f);
+    if (turnCount == 0)
+        return;
+
+    if (mine)
+        for (int k = 0; k < turnCount; ++k)
+            dryTurn[(size_t) k].setCutoffFrequency (juce::jlimit (10.0f, 0.49f * (float) getSampleRate(), hz[k]));
+
+    // With Focus on, only the part that went into the effect turns.
+    for (int i = 0; i < numSamples; ++i)
+    {
+        const float amount = turnAmount.getNextValue();
+        for (int ch = 0; ch < numChannels; ++ch)
+        {
+            const float rest = focusing ? restBuffer.getReadPointer (ch)[i] : 0.0f;
+            const float dry = dryBuffer.getReadPointer (ch)[i], x = dry - rest;
+            float y = x;
+            for (int k = 0; k < turnCount; ++k)
+                y = dryTurn[(size_t) k].processSample (ch, y);
+            dryBuffer.getWritePointer (ch)[i] = dry + amount * (y - x);
+        }
     }
 }
 
@@ -490,6 +546,13 @@ void AfaxProcessor::getStateInformation (juce::MemoryBlock& destData)
     tree.setProperty ("stateVersion", stateVersion, nullptr);
     tree.setProperty ("pluginVersion", AFAX_VERSION_STRING, nullptr);
 
+    // Effects that keep their sound from before v1.0.0. Older projects don't have this property.
+    juce::StringArray old;
+    for (const auto& e : host.all())
+        if (e->isOldSound())
+            old.add (keyOf (e->getId()));
+    tree.setProperty (oldSoundProp, old.joinIntoString (" "), nullptr);
+
     // Editor-side settings that are not parameters.
     juce::ValueTree extras (extrasType);
     extras.setProperty ("uiAdvanced", uiAdvanced.load(), nullptr);
@@ -508,6 +571,11 @@ void AfaxProcessor::setStateInformation (const void* data, int sizeInBytes)
         auto tree = juce::ValueTree::fromXml (*xml);
         if (tree.hasType (state.state.getType()))
         {
+            const auto old = juce::StringArray::fromTokens (tree.getProperty (oldSoundProp).toString(), false);
+            for (auto& e : host.all())
+                e->setOldSound (! tree.hasProperty (oldSoundProp) || old.contains (keyOf (e->getId())));
+            tree.removeProperty (oldSoundProp, nullptr);
+
             for (const auto& ld : legacyDefaults)
                 if (! tree.getChildWithProperty ("id", ld.id).isValid())
                 {

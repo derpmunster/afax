@@ -1,7 +1,7 @@
 #pragma once
 
 #include "UndoHistory.h"
-#include "effects/EffectRegistry.h"
+#include "effects/Effect.h"
 #include <juce_audio_processors/juce_audio_processors.h>
 
 namespace afax
@@ -19,7 +19,7 @@ class Lines
 public:
     static constexpr int numLines = 4;
 
-    Lines (juce::AudioProcessorValueTreeState&, UndoHistory&);
+    Lines (juce::AudioProcessorValueTreeState&, UndoHistory&, std::vector<std::unique_ptr<Effect>>&);
 
     int getActive() const;
     bool isStored (int line) const;
@@ -43,6 +43,7 @@ private:
 
     juce::AudioProcessorValueTreeState& state;
     UndoHistory& undo;
+    std::vector<std::unique_ptr<Effect>>& effects;
     juce::CriticalSection lock;
     std::array<Snapshot, numLines> lines;
     int active = 0;
