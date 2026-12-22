@@ -172,11 +172,11 @@ public:
             float erOut[2] {};
             for (int t = 0; t < numTaps; ++t)
             {
-                const float d = erTime[(size_t) t] * (float) sr;
+                const float d = erTime[(size_t) t];
                 const int ch = t & 1;
-                float v = er.read (ch, d * scales[1]);
+                float v = er.read (ch, d * scales[1] * (float) sr);
                 if (fading)
-                    v = blend (er.read (ch, d * scales[0]), v);
+                    v = blend (er.read (ch, d * scales[0] * (float) sr), v);
                 erOut[ch] += erGain[(size_t) t] * v;
             }
             er.advance();
@@ -185,10 +185,10 @@ public:
             for (int k = 0; k < numDiff; ++k)
                 for (int ch = 0; ch < 2; ++ch)
                 {
-                    const float d = diffLen[k] * fsScale * (ch == 1 ? 1.07f : 1.0f);
-                    float delayed = diffusers[(size_t) k].read (ch, d * std::max (0.3f, scales[1]));
+                    const float d = diffLen[k] * fsScale, side = ch == 1 ? 1.07f : 1.0f;
+                    float delayed = diffusers[(size_t) k].read (ch, d * std::max (0.3f, scales[1]) * side);
                     if (fading)
-                        delayed = blend (diffusers[(size_t) k].read (ch, d * std::max (0.3f, scales[0])), delayed);
+                        delayed = blend (diffusers[(size_t) k].read (ch, d * std::max (0.3f, scales[0]) * side), delayed);
                     const float v = x[ch] + diffG * delayed;
                     diffusers[(size_t) k].push (ch, v);
                     x[ch] = delayed - diffG * v;
