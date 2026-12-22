@@ -43,7 +43,9 @@ TEST_CASE ("Nakkimuki and MultiKompro keep the level with Auto Gain, on every pr
             // Heavy presets pump, and Auto Gain follows the song rather than each hit, so a
             // little level difference remains (before v0.5.0: up to 12 dB on MultiKompro).
             INFO (key (id) << " preset " << e.name);
-            CHECK (rmsDb (r.run (sig), 48000 * 2) - inDb == Catch::Approx (0.0).margin (2.5));
+            // A preset's own Level comes on top: it is set for the sound the preset is made for.
+            const double wanted = id == EffectId::nakkimuki ? r.get ("nakkimuki.level") : 0.0;
+            CHECK (rmsDb (r.run (sig), 48000 * 2) - inDb == Catch::Approx (wanted).margin (2.5));
         }
     }
 }

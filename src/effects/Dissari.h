@@ -24,7 +24,7 @@ public:
     Dissari() : EffectBase (EffectId::dissari) {}
 
     enum P { drive, character, tone, autoGain, bias, dynamics, preHp, postLp, quality, cabinet,
-             cleanLow, ownCab, // v0.6.0
+             cleanLow, ownCab, level, // v0.6.0
              numParams };
     enum Character { warmTube, tape, crunch, fuzz, rectify, fold,
                      greenOverdrive, rodent, germanium, triangleFuzz, plexi, britishStack, usClean };
@@ -58,6 +58,8 @@ public:
         addFloat (g, "cleanlow", "Clean Low", 20.0f, 500.0f, 20.0f, Unit::HzOrOff, true, 120.0f);
         setGroup ("Cabinet");
         addBool (g, "owncab", "Own Cabinet", false, false);
+        setGroup ("Distortion");
+        addFloat (g, "level", "Level", -24.0f, 12.0f, 0.0f, Unit::dB, true);
         orderUiGroups ({ "Distortion", "Tone", "Cabinet" });
     }
 
@@ -98,6 +100,7 @@ public:
         clearLowBand();
         ownCabinet.reset();
         fresh = true;
+        outLevel.reset();
     }
 
     void process (const ProcessContext& c) override
@@ -251,6 +254,7 @@ public:
         }
         if (cleaning)
             returnLowBand (b, n, nch);
+        outLevel.apply (b, n, nch, p (level));
     }
 
     void messageThreadTick (juce::AudioProcessorValueTreeState& state) override { ownCabinet.tick (state); }
@@ -374,6 +378,7 @@ private:
     juce::AudioBuffer<float> lowBand;
     dsp::Glide cleanNow;
     bool fresh = true, wasCleaning = false;
+    dsp::OutLevel outLevel;
     CabinetFile ownCabinet;
     std::unique_ptr<juce::dsp::Oversampling<float>> os2, os4;
     dsp::Adaa<dsp::shapers::Tanh> tanhS;

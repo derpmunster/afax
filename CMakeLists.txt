@@ -52,6 +52,7 @@ target_sources(AFAX PRIVATE
     src/UndoHistory.cpp
     src/Lines.cpp
     src/Presets.cpp
+    src/StartHerePresets.cpp
     src/PresetTags.cpp
     src/PluginProcessor.cpp
     src/PluginEditor.cpp
@@ -128,3 +129,9 @@ add_executable(afax_audit EXCLUDE_FROM_ALL tools/Audit.cpp)
 target_link_libraries(afax_audit PRIVATE AFAX)
 target_include_directories(afax_audit PRIVATE $<TARGET_PROPERTY:AFAX,INCLUDE_DIRECTORIES>)
 target_compile_definitions(afax_audit PRIVATE $<TARGET_PROPERTY:AFAX,COMPILE_DEFINITIONS>)
+
+# The preset test (docs/ROADMAP.md): every factory preset on dry sources. Not part of a normal build.
+add_executable(afax_preset_check EXCLUDE_FROM_ALL tools/PresetCheck.cpp)
+target_link_libraries(afax_preset_check PRIVATE AFAX)
+target_include_directories(afax_preset_check PRIVATE $<TARGET_PROPERTY:AFAX,INCLUDE_DIRECTORIES>)
+target_compile_definitions(afax_preset_check PRIVATE $<TARGET_PROPERTY:AFAX,COMPILE_DEFINITIONS>)

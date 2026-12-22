@@ -9,13 +9,14 @@ namespace afax
 {
 
 /** Listens to a track and works out the trim that brings it to the level the presets are
-    made for. The audio thread measures 100 ms windows and skips silence; the message thread
+    made for, without lifting its peaks above -3 dBFS (hats and claps get there first). The audio thread measures 100 ms windows and skips silence; the message thread
     turns them into one number. Pauses and quiet tails don't count, so a sparse vocal and a
     constant pad end up equally loud while they play. */
 class SetLevel
 {
 public:
     static constexpr float referenceDb = -18.0f; // dBFS RMS
+    static constexpr float highestPeakDb = -3.0f;
     static constexpr float maxTrimDb = 24.0f;
 
     void prepare (double sampleRate) noexcept { windowSamples = std::max (1, (int) (sampleRate * 0.1)); }
@@ -43,11 +44,15 @@ public:
         {
             sum = 0.0;
             count = 0;
+            loudest = 0.0f;
         }
         for (int i = 0; i < numSamples; ++i)
         {
             for (int ch = 0; ch < numChannels; ++ch)
+            {
                 sum += (double) data[ch][i] * data[ch][i];
+                loudest = std::max (loudest, std::abs (data[ch][i]));
+            }
             if (++count < windowSamples)
                 continue;
             const float power = (float) (sum / ((double) count * numChannels));
@@ -57,6 +62,7 @@ public:
             if (power > 1.0e-5f && k < numWindows) // above -50 dBFS
             {
                 windows[(size_t) k].store (power, std::memory_order_relaxed);
+                peak.store (loudest, std::memory_order_relaxed);
                 filled.store (k + 1, std::memory_order_release);
             }
         }
@@ -74,7 +80,8 @@ public:
         if (k < numWindows && ! (k >= 5 && idleTicks > 30))
             return false;
         running.store (false);
-        trimDb = juce::jlimit (-maxTrimDb, maxTrimDb, referenceDb - gatedDb (k));
+        const float peakDb = 20.0f * std::log10 (std::max (1.0e-6f, peak.load()));
+        trimDb = juce::jlimit (-maxTrimDb, maxTrimDb, std::min (referenceDb - gatedDb (k), highestPeakDb - peakDb));
         return true;
     }
 
@@ -99,11 +106,13 @@ private:
     static constexpr int numWindows = 40;
     std::array<std::atomic<float>, (size_t) numWindows> windows {};
     std::atomic<int> filled { 0 };
+    std::atomic<float> peak { 0.0f };
     std::atomic<bool> running { false }, restart { false };
     int windowSamples = 4800;
     // Audio thread.
     double sum = 0.0;
     int count = 0;
+    float loudest = 0.0f;
     // Message thread.
     int idleTicks = 0, lastFilled = 0;
 };

@@ -133,7 +133,7 @@ Click the preset name to open the list over the controls. The track keeps playin
 | **IN meter** | — | Input peak level. | Peak per block, both channels. | — | If it's pinned, lower the track before ÄfÄX. |
 | **Input** | `in_gain` | How hard you hit the effect. | Smoothed gain on the wet path only; dry is untouched. | −24 to +24 dB / 0 dB | On Räyhääjä, +6 dB Input = more drive without touching Drive. |
 | **Line change 1–4** | — (saved in project) | Four snapshots of your settings for A/B/C/D. | A line stores the effect choice, its parameters, Input, Mix and Output. Focus is stored too. Bypass, Delta, Level Match and Set Level stay as they are. | 4 lines | Dial a sound on line 1, click 2, change it, flip between them. |
-| **Set Level** | `trim` | Brings the track to the level the presets are made for, so compressors and drives react as intended. Play the track and click it. After four seconds of sound it sets itself. Right-click to go back to 0 dB. Not on Maisteri and Kuri-Kalle. | Measures RMS while something plays (silence is skipped), trims to −18 dBFS RMS going into the effect, and takes the same amount back out after it. | −24 to +24 dB / 0 dB | Click it once on every new track, before you try presets. |
+| **Set Level** | `trim` | Brings the track to the level the presets are made for, so compressors and drives react as intended. Play the track and click it. After four seconds of sound it sets itself, and never lifts peaks above −3 dBFS. Right-click to go back to 0 dB. Not on Maisteri and Kuri-Kalle. | Measures RMS while something plays (silence is skipped), trims to −18 dBFS RMS going into the effect, and takes the same amount back out after it. | −24 to +24 dB / 0 dB | Click it once on every new track, before you try presets. |
 | **Focus** | `focus` | The effect works on only a part of the sound. Opens a row of controls above the effect's own. Not on Maisteri and Kuri-Kalle. | See Focus below. | Off/On / Off | Distort just the mids of a bass and keep the sub clean. |
 | **Delta** | `delta` | Hear only what the effect adds or removes. | Outputs `blend − dry`. Turns off while bypassed. | Off/On / Off | On a de-esser, Delta = you hear only the "s" sounds being removed. |
 | **Mix** | `mix` | Dry/wet blend. | Linear blend after latency alignment. | 0–100 % / 100 % | 30 % of a heavy preset often beats 100 % of a light one. |
@@ -378,7 +378,7 @@ Jet, tape, 70s studio and through-zero flanging. **Best on:** guitars, drums, sy
 | Manual | `flainsari.manual` | 0.2–10 ms (2.5) | 0.2: high, zingy → 2.5 → 10: low, chorus-like |
 | Style | `flainsari.style` | Jet / Tape / Studio 70s / Through-Zero (Jet) | Jet: bright, classic · Tape: two-machine flange, softer feedback · Studio 70s: dark BBD with Age noise · Through-Zero: the sweep passes "through" the dry signal (adds latency = Manual) |
 
-Advanced: **Sync**, **Note** (default 1/1), **Stereo Phase** (0–180, 90), **LFO Shape** (Sine/Triangle/Random), **Age** (0–100 %, 20; darkens, adds noise in Studio 70s).
+Advanced: **Sync**, **Note** (default 1/1), **Stereo Phase** (0–180, 90), **LFO Shape** (Sine/Triangle/Random), **Age** (0–100 %, 20; darkens, adds noise in Studio 70s), **Auto Gain** (On; Off in projects saved before v0.6.0) keeps a deep sweep as loud as the input.
 **Don't:** use Feedback near ±95 % on full mixes. It whistles. Keep it under 60 % on buses.
 
 ---
@@ -395,7 +395,7 @@ Advanced: **Sync**, **Note** (default 1/1), **Stereo Phase** (0–180, 90), **LF
 | Centre | `feisseri.centre` | 100 Hz–5 kHz (800) | where the sweep sits: low = throaty, high = airy |
 | Style | `feisseri.style` | Vintage / Modern / Endless (Vintage) | Vintage: warm pedal · Modern: clean · Endless: rises forever |
 
-Advanced: **Sync**, **Note** (1/1), **Stereo Phase** (0–180, 90).
+Advanced: **Sync**, **Note** (1/1), **Stereo Phase** (0–180, 90), **Auto Gain** (On; Off in projects saved before v0.6.0).
 **Don't:** use 24 stages with heavy feedback on bass. It eats the fundamental.
 
 ---
@@ -418,6 +418,9 @@ New in v0.6.0, all off until you use them:
 |---|---|---|---|
 | Clean Low | `dissari.cleanlow` | Off, 20–500 Hz (Off) | Everything below this frequency skips the distortion and comes back untouched. 100–150 Hz: a bass keeps its weight while the top growls → 300 Hz+: only the edge is dirty |
 | Own Cabinet | `dissari.owncab` | Off/On (Off) | Uses the cabinet file you loaded instead of the built-in cabinets |
+| Level | `dissari.level` | −24 to +12 dB (0) | Volume after the distortion and cabinet |
+
+With Clean Low, keep **Mix** at 100 %: the split turns the phase around its frequency, so blending the dry sound back in thins the bass.
 
 **Your own cabinet:** press **Load cabinet** at the bottom, or drop a file on the strip. It takes speaker recordings (impulse responses) as WAV, AIFF or FLAC; the first half second is used and the level is evened out for you. The file's path is saved with the project and with your own presets, so keep the file where it is. If it is missing, the strip says so and the built-in Cabinet plays instead.
 **Don't:** put Fuzz or Rectify at full Drive on a lead vocal at 100 % Mix. Intelligibility goes first. Use Mix 30–45 %.
@@ -434,6 +437,7 @@ Bit depth and sample-rate reduction, wobble, noise, and four converter models (F
 | Noise | `bittikrassari.noise` | 0–100 % (0) | hiss under the signal |
 | Wobble | `bittikrassari.wobble` | 0–100 % (0) | modulates the rate: 0 → 30 warble → 100 seasick sweep |
 | Model | `bittikrassari.model` | Free / Sampler / Console / Broken Digital (Free) | Sampler: 80s drum sampler · Console: 8-bit game console · Broken Digital: failing codec, freezes and dropouts |
+| Level | `bittikrassari.level` | −24 to +12 dB (0) | Volume after crushing |
 
 Advanced: **Wobble Rate** (0.05–20 Hz, 2), **Quantizer** (Linear / Mu-law / Soft Input), **Anti-Alias** (Off), **Smooth Output** (Off), **Jitter** (0–100 %, 0), **Glitch** (0–100 %, 30; how often Broken Digital breaks).
 **Don't:** go below 6 bits on a vocal at 100 % Mix unless you want a robot. Keep it at 10–12 bits, or use Mix 50–70 %.
@@ -450,6 +454,7 @@ Advanced: **Wobble Rate** (0.05–20 Hz, 2), **Quantizer** (Linear / Mu-law / So
 | Lard | `nakkimuki.lard` | 0–100 % (0) | punch: 0 → 40 every hit jumps → 100 smashed, huge |
 | Source | `nakkimuki.source` | Drums / Bass / Vocal / Synth / Mix Bus / Kick / Snare / Hat / Cymbals (Drums) | Re-maps the crossovers and how hard each region is pushed. **Set this to what you're processing.** |
 | Auto Gain | `nakkimuki.autogain` | Off/On (On) | On: fatter, not louder |
+| Level | `nakkimuki.level` | −24 to +12 dB (0) | Extra volume before Ceiling Clip. Short hits (hats, snares) can come out quieter than a steady sound; this makes up for it |
 
 Advanced: **Low Drive, Mid Drive, Exciter, Sub Weight, Squash** (each 0–200 %, 100), **Ceiling Clip** (On), **Mono Bass** (On), **Quality** (Eco / High 2x: oversampled saturation, less harshness on bright sources, a few samples of latency).
 Since v0.5.0 Ceiling Clip no longer adds about 3 dB to everything, so Nakkimuki at its default is as loud as the input. Older projects get the corrected level too.
@@ -550,8 +555,11 @@ Advanced: *Routing* **Routing** (Single / Serial / Parallel / Stereo A-left B-ri
 
 ### How presets behave (from the code)
 - Names follow **Category: Job**, so the bit before the colon tells you where it goes. Since v0.5.0 every effect uses one fixed list of categories: *Start Here*, *Basic*, *Classic*, *Mix Bus*, *Master*, *Send* (for an aux/return track), *Sidechain* (needs a key input), *Fix*, *FX*, *Rhythmic*, *Space*, sources (*Drums*, *Kick*, *Snare*, *Hats*, *Vocal*, *Bass*, *Guitar*, *Keys*, *Synth* …), gear (*Pedal*, *Amp*, *Sampler*, *Console*) and genres (*Pop*, *Hip-Hop*, *Metal*, *Techno*, *Lo-Fi* …). The list is frozen, so names you learn now stay. A few v0.4 names moved into it (e.g. *Streaming: Balanced* is now *Master: Streaming, Balanced*); the settings are unchanged.
-- Loading a preset **resets every control of that effect to default**, applies the preset, and sets **Mix to 100 %** unless the preset has its own Mix (67 presets do, e.g. *Send: Crushed Parallel* = 25 %). **Input, Output, Set Level and Focus are kept.**
+- Loading a preset **resets every control of that effect to default**, applies the preset, and sets **Mix to 100 %** unless the preset has its own Mix (86 presets do, e.g. *Send: Crushed Parallel* = 25 %). **Input, Output, Set Level and Focus are kept.**
 - Every preset has a purpose (Transform, Character, Fit or Fix) and a source, which the preset browser filters by.
+- **Start Here:** 10 to 12 presets per effect (Maisteri has one per loudness target, Kuri-Kalle has genres). The name says what they are for, e.g. *Start Here: Vocal, Clear in a Busy Mix*.
+- **Ethereal:** search the browser for "ethereal" in Kaivo and Kaikuu for 28 long, spacious presets: vocals, pads, guitars, piano and transitions.
+- Presets are levelled on dry test sounds: on the source they are made for, they stay within 1.5 dB of the input. Send, Sidechain and FX presets, limiters, de-essers and plain filters can differ more, because that is their job. Click **Set Level** first so your track arrives at the level they expect.
 - *Default* at the top of the list = all controls at default.
 - One preset load = one undo step. Ctrl+Z gets your old settings back.
 - **Send:** presets turn on Kill Dry (or set a low Mix) and are meant for a return track. On an insert they'll sound wrong: too wet, or nearly dry.
@@ -574,7 +582,7 @@ Advanced: *Routing* **Routing** (Single / Serial / Parallel / Stereo A-left B-ri
 | Vocal delay on a send | Kaikuu › **Send: Vocal Delay, Echo Only** | Kaikuu › Vocal: Slapback on a send (dry not killed, doubles the vocal) |
 | Vocal reverb on a send | Kaivo › **Send: Vocal Plate, Reverb Only** | Kaivo › Space: Cathedral (huge, washes out a vocal) |
 | Bass, thicker | Nakkimuki › **Bass: Sausage Fat** | Nakkimuki › Drums: Thick Kit (Drums source maps the bands wrong) |
-| Bass, grit under the mix | Räyhääjä › **Bass: Grit Under the Mix** (Mix 50 %) | Räyhääjä › Bass: Fuzz Bass (full Germanium fuzz through a bass cab, not subtle grit) |
+| Bass, grit under the mix | Räyhääjä › **Bass: Grit Under the Mix** (Clean Low 180 Hz) | Räyhääjä › Bass: Fuzz Bass (full Germanium fuzz through a bass cab, not subtle grit) |
 | 808, audible on phones | Iikuu › **Bass: 808 Audible on Phones** | Iikuu › Bass: Sub Only (removes what phones can play) |
 | Pad, nostalgic | Löyly › **Synth: Pad Cassette** | Löyly › FX: Broken Tape Machine (too broken for a bed) |
 | Pad, endless space | Kaivo › **Synth: Pad, Endless** | Kaivo › Drums: Tight Room (short, drum room) |
@@ -650,7 +658,7 @@ Recipes 1 to 8 use only factory presets. Values in brackets are the preset's own
 ## 7. Troubleshooting + FAQ
 
 **It's too quiet or too loud.**
-Input only feeds the effect, and Output sets the final level. Effects with **Auto Gain** (PaineKompura, MultiKompro, Räyhääjä, Nakkimuki, Löyly, Suodatin) compensate automatically, so if it's still loud, check Auto Gain is on. Maisteri and Kuri-Kalle are *meant* to be louder (Loudness/Gain). Delay and reverb add their echo on top of the dry signal, so Echo/Reverb Level adds volume. Quick fix: turn on **Level Match**. If a compressor or drive preset does nearly nothing, or far too much, your track is quieter or louder than the preset expects: click **Set Level** while it plays.
+Input only feeds the effect, and Output sets the final level. Effects with **Auto Gain** (PaineKompura, MultiKompro, Räyhääjä, Nakkimuki, Löyly, Suodatin, Väpättäjä, Piu-Pau) compensate automatically, so if it's still loud, check Auto Gain is on. Maisteri and Kuri-Kalle are *meant* to be louder (Loudness/Gain). Delay and reverb add their echo on top of the dry signal, so Echo/Reverb Level adds volume. Quick fix: turn on **Level Match**. If a compressor or drive preset does nearly nothing, or far too much, your track is quieter or louder than the preset expects: click **Set Level** while it plays.
 
 **It sounds too harsh.**
 First, you probably loaded the wrong preset family: check the name before the colon matches your source (a *Drums:* preset on a vocal, an *FX:* preset on a bus). Then turn down, in this order: Mix → Drive/Grease/Bits/Resonance (the effect's "danger" knob) → Input. On Suodatin, the check-engine lamp means Drive or Resonance is near the edge.

@@ -7,6 +7,9 @@
 namespace afax
 {
 
+/** What a preset is for. Saved in user presets by name, so the order may change but the names may not. */
+enum class PresetPurpose { none, transform, character, fit, fix };
+
 /** A built-in starting point. Values are plain (display) units, keyed by the parameter
     name inside the effect ("threshold", "b3gain"), or "mix" for the global Mix. */
 struct FactoryPreset
@@ -14,16 +17,16 @@ struct FactoryPreset
     EffectId effect;
     const char* name;
     std::vector<std::pair<const char*, float>> values;
+    PresetPurpose purpose = PresetPurpose::none; // none: worked out from the name
 };
 
 const std::vector<FactoryPreset>& getFactoryPresets();
+const std::vector<FactoryPreset>& getStartHerePresets(); // part of the list above
 
 /** Every factory preset is named "<Category>: <name>", with the category from this
     list. Frozen in v0.5.0: add categories only when nothing here fits. */
 const juce::StringArray& presetCategories();
 
-/** What a preset is for. Saved in user presets by name, so the order may change but the names may not. */
-enum class PresetPurpose { none, transform, character, fit, fix };
 juce::String purposeName (PresetPurpose); // "Transform"..., empty for none
 PresetPurpose purposeFromName (const juce::String&);
 
