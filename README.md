@@ -21,7 +21,7 @@ One plugin, eighteen effects, up to eight of them in a chain. Pick an effect fro
 | Löyly | Analog warmth and grain: Tube, Tape, Console, Transformer and Vinyl | Smoke sauna |
 | Suodatin | Filter: 21 types including ring modulation and frequency shift, two filters with five routings, envelope follower, LFO and step sequencer | Car garage |
 | Peikko | Pitch and formant, each without the other, for voices, drums and chords; grains and freeze | A troll in the forest |
-| Takakontti | Bass booster: lift, overtones for small speakers, even notes | A subwoofer in the boot of an old car |
+| Takakontti | Bass booster: lift, overtones for small speakers, even notes | A subwoofer in the boot of a green saloon |
 
 Formats: **VST3** (Windows, macOS), a **native FL Studio plugin** (Windows), plus CLAP and AU (macOS).
 

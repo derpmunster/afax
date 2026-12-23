@@ -37,7 +37,7 @@ Screenshots of every effect are in [docs/gallery](gallery). To make them again o
 | Löyly | Smoke sauna | A stove with stones and a thermometer | Warmth heats it from 60 to 110 °C; Grain makes the steam rise | The waveform, warmed | The edge of the bench |
 | Suodatin | Car garage | Steel and tread plate | The curve is the instrument | Filter response and spectrum | Hazard tape |
 | Peikko | Troll in the forest | A troll among the trees at night | It grows from goblin to giant with Formant, and Freeze brings the morning that turns it to stone | The note that comes in and the one that goes out; in Drums and Texture, the pieces and where they were taken from | Moss |
-| Takakontti | Boot of an old car | A car from behind with a subwoofer in its boot | The lid stands higher the more Boost asks for and shakes with the bass, the cone moves with it, and the number plate says Frequency | How much the lows are lifted, and the level of the bass and its overtones | A chrome bumper |
+| Takakontti | Boot of a green car | Eetu's emerald saloon from behind, with a subwoofer in its boot and a Finnish number plate | The lid stands higher the more Boost asks for and shakes with the bass, and the cone moves with it | How much the lows are lifted, and the level of the bass and its overtones | A chrome bumper |
 
 Each one is a file in `src/ui/faceplates/`. Icons are in `src/ui/Pictograms.cpp`, all drawn on the same 48-unit grid.
 
