@@ -224,7 +224,7 @@ Brief: `docs/prompts/INSTALLER_1_0.md` (approved by Eetu, 2026-12-22). From here
 | Manual first, all files on every release | done |
 | Icon, pictures, manual, release notes, `docs/RELEASING.md` | done |
 | Demo reel v13 (Eetu, 2026-12-23): real guitarists for Piu-Pau and Räyhääjä, a piano in a hall for Löyly and a gentler opening (D66), no more Peikko on the drums (D67), Väpättäjä as a rotary speaker on an organ and as a classic pedal on a guitar (D68), Nakkimuki on the drums, Maisteri saving a bad mix (D69), and Kaikuu's brighter echoes at 1:54 | made, with everything Eetu asked for |
-| Tried by hand by Eetu on Windows | waiting for the test version |
+| Tried by hand by Eetu on Windows | the test version is on the dev page |
 | Tried by hand on a Mac | nobody yet |
 
 ### 3. New in Väpättäjä
