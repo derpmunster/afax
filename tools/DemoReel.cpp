@@ -42,7 +42,7 @@ constexpr int videoW = 1920, videoH = 1080;
 const juce::String afaxName = juce::String::fromUTF8 ("\xc3\x84" "f" "\xc3\x84" "X");
 const juce::String siteUrl = "eetusalin.fi/projects/afax/";
 
-constexpr const char* loopNames[] { "drums", "bass", "keys", "pad", "synth", "strums", "riff", "piano", "vocal", "vocalchop", "sibilant" };
+constexpr const char* loopNames[] { "drums", "bass", "keys", "pad", "synth", "organ", "strums", "riff", "piano", "vocal", "vocalchop", "sibilant" };
 
 /** Other people's recordings in the film. Their licence asks for these names wherever it is shown. */
 struct Credit
@@ -91,6 +91,7 @@ struct Move
     std::vector<std::pair<float, float>> at;
     bool jumps = false; // from value to value instead of gliding
     int plugin = 0;     // 1 = the second plugin of a pair
+    bool steady = false; // at one speed in the control's own unit, without a gentle start and stop
 };
 
 /** What a scene sounded like. */
@@ -135,6 +136,8 @@ float moveValue (const Move& m, const juce::RangedAudioParameter& p, float bars)
             if (m.jumps)
                 return p.convertTo0to1 (k[i - 1].second);
             const float t = (bars - k[i - 1].first) / std::max (1.0e-6f, k[i].first - k[i - 1].first);
+            if (m.steady)
+                return p.convertTo0to1 (juce::jmap (t, k[i - 1].second, k[i].second));
             return juce::jmap (0.5f - 0.5f * std::cos (juce::MathConstants<float>::pi * t), p.convertTo0to1 (k[i - 1].second), p.convertTo0to1 (k[i].second));
         }
     return p.convertTo0to1 (k.back().second);
@@ -306,35 +309,17 @@ public:
                .picture = K::spectrum, .show = { "cutoff", "resonance", "drive", "type" },
                .notes = { "By hand, then Motion moves it in steps,", "then the filter sings vowels" } });
 
-        add ({ .section = "Transform", .title = "The jet takes off", .source = "synth chords", .audio = loop ("synth"),
-               .fx = { E::flainsari, {}, { { "style", 0 }, { "rate", 0.02f }, { "depth", 0 }, { "feedback", 10 }, { "manual", 9 }, { "stereo", 60 }, { "length", 0 } } },
-               .moves = { { "manual", { { 0, 9 }, { 0.95f, 0.35f }, { 1.4f, 1.6f } } },
-                          { "feedback", { { 0, 10 }, { 0.8f, 86 } } },
-                          { "depth", { { 0.95f, 0 }, { 1.3f, 95 } } },
-                          { "rate", { { 1, 0.15f }, { 1.95f, 0.9f } } },
-                          { "sweep", { { 0, 0 }, { 1, 1 }, { 2, 4 } }, true },
-                          { "start", { { 0, 0 }, { 2, 1 } }, true } },
-               .picture = K::spectrum, .show = { "manual", "feedback", "rate", "sweep" },
-               .notes = { "Swept by hand, then rising without end,", "then one dive that lands on the bar" } });
-
-        add ({ .section = "Transform", .title = "A new beat from an old one", .source = "drums", .audio = loop ("drums"),
-               .fx = { E::peikko, {}, { { "mode", 1 } } },
-               .moves = { { "pitch", { { 0, 0 }, { 0.7f, -5 }, { 1.0f, -5 }, { 1.1f, 0 }, { 2.35f, 0 }, { 2.95f, 7 } } },
-                          { "scatter", { { 0.9f, 0 }, { 1.2f, 50 } } },
-                          { "freeze", { { 0, 0 }, { 2.27f, 1 } }, true }, // right after a snare, which rolls in 16ths, 32nds and 64ths
-                          { "grain", { { 0, 10 }, { 2.27f, 125 }, { 2.625f, 62.5f }, { 2.8125f, 31.25f } }, true } },
-               .picture = K::waveform, .show = { "pitch", "scatter", "grain", "freeze" },
-               .notes = { "The kit grows, then its hits change places,", "still in time. Then one snare rolls on" } });
-
-        add ({ .section = "Transform", .title = "Liquid, then a ray gun", .source = "strummed guitar", .audio = loop ("strums"),
-               .fx = { E::feisseri, {}, { { "style", 1 }, { "stages", 2 }, { "rate", 0.25f }, { "depth", 95 }, { "feedback", 30 }, { "centre", 500 }, { "stereo", 120 } } },
-               .moves = { { "feedback", { { 0, 30 }, { 0.8f, 85 } } },
-                          { "rate", { { 0, 0.25f }, { 1.0f, 0.4f }, { 1.9f, 6 }, { 2.2f, 0.3f } } },
-                          { "stages", { { 0, 2 }, { 1, 4 }, { 2, 5 } }, true },
-                          { "centre", { { 1.9f, 500 }, { 2.9f, 3200 } } },
-                          { "sharp", { { 1.9f, 0 }, { 2.3f, 90 } } } },
-               .picture = K::spectrum, .show = { "rate", "feedback", "centre", "sharp" },
-               .notes = { "Up to 24 stages. Rate speeds up,", "then Sharp turns the notches into teeth" } });
+        // The delay runs straight to nothing and back, like a jet's own echo from the ground, so the teeth
+        // of the comb rush upwards into every second downbeat. A phaser has too few of them to do that.
+        add ({ .section = "Transform", .title = "The jet flies over", .source = "rock organ", .audio = loop ("organ"),
+               .fx = { E::flainsari, {}, { { "style", 0 }, { "manual", 10 }, { "feedback", 30 }, { "depth", 30 }, { "rate", 0.02f }, { "shape", 0 }, { "stereo", 0 }, { "age", 0 } } },
+               .dryBars = 2, .wetBars = 4, .bars = { 0, 1, 0, 1, 2, 3 },
+               .moves = { { .param = "manual", .at = { { 0, 10 }, { 1, 0.25f }, { 2, 10 }, { 3, 0.25f }, { 4, 10 } }, .steady = true },
+                          { "feedback", { { 0, 30 }, { 0.9f, 85 }, { 2, 85 }, { 2.8f, 92 }, { 3.2f, 92 }, { 4, 40 } } },
+                          { "stereo", { { 1.5f, 0 }, { 2.6f, 90 } } }, // the first one stays in the middle
+                          { "depth", { { 1.5f, 30 }, { 2.6f, 60 } } } },
+               .picture = K::spectrum, .show = { "manual", "feedback", "depth", "stereo" },
+               .notes = { "One slow hand on Manual. The jet is overhead", "right on the beat, and the next one is wider" } });
 
         add ({ .section = "Transform", .title = "From cable to full roar", .source = "electric guitar, straight from the cable", .audio = loop ("riff"),
                .fx = { E::dissari, {}, { { "character", 11 }, { "cabinet", 3 }, { "drive", 2 }, { "cleanlow", 80 } } },
@@ -356,6 +341,16 @@ public:
                           { "character", { { 0, 1 }, { 3, 4 } }, true } },
                .picture = K::spectrum, .show = { "warmth", "worn", "wobble", "grain" },
                .notes = { "Warm tape, then a worn-out cassette,", "then a dusty record" } });
+
+        add ({ .section = "Transform", .title = "Liquid, then a ray gun", .source = "strummed guitar", .audio = loop ("strums"),
+               .fx = { E::feisseri, {}, { { "style", 1 }, { "stages", 2 }, { "rate", 0.25f }, { "depth", 95 }, { "feedback", 30 }, { "centre", 500 }, { "stereo", 120 } } },
+               .moves = { { "feedback", { { 0, 30 }, { 0.8f, 85 } } },
+                          { "rate", { { 0, 0.25f }, { 1.0f, 0.4f }, { 1.9f, 6 }, { 2.2f, 0.3f } } },
+                          { "stages", { { 0, 2 }, { 1, 4 }, { 2, 5 } }, true },
+                          { "centre", { { 1.9f, 500 }, { 2.9f, 3200 } } },
+                          { "sharp", { { 1.9f, 0 }, { 2.3f, 90 } } } },
+               .picture = K::spectrum, .show = { "rate", "feedback", "centre", "sharp" },
+               .notes = { "Up to 24 stages. Rate speeds up,", "then Sharp turns the notches into teeth" } });
 
         add ({ .section = "Transform", .title = "One singer becomes a choir", .source = "one dry voice", .audio = loop ("vocal"),
                .fx = { E::chorus, {}, { { "style", 9 }, { "voices", 0 }, { "level", 0 }, { "width", 0 }, { "depth", 25 }, { "rate", 0.8f }, { "timing", 45 }, { "lowcut", 150 }, { "delay", 18 } } },

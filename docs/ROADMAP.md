@@ -223,7 +223,7 @@ Brief: `docs/prompts/INSTALLER_1_0.md` (approved by Eetu, 2026-12-22). From here
 | Mac installer with its tests | in progress |
 | Manual first, signing when the secrets exist, all files on every release | in progress |
 | Icon, pictures, manual, release notes, `docs/RELEASING.md` | in progress |
-| Demo reel v11: real guitarists for Piu-Pau and Räyhääjä, a piano in a hall for Löyly and a gentler opening (Eetu, 2026-12-23; D66), and Kaikuu's brighter echoes at 1:50 | made, waits for Eetu |
+| Demo reel v12: real guitarists for Piu-Pau and Räyhääjä, a piano in a hall for Löyly and a gentler opening (Eetu, 2026-12-23; D66), a rock organ for Väpättäjä and no more Peikko on the drums (D67), and Kaikuu's brighter echoes at 1:46 | made, with everything Eetu asked for |
 | Tried by hand by Eetu on Windows | waiting for the test version |
 | Tried by hand on a Mac | nobody yet |
 
