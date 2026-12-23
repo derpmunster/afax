@@ -50,6 +50,8 @@ public:
 
     /** True while something changes within a block, so it has to be processed in short steps. */
     bool isMoving() const noexcept;
+    /** Motion follows the sidechain. */
+    bool listensToKey() const noexcept { return onParam->load (std::memory_order_relaxed) > 0.5f && juce::roundToInt (sourceParam->load (std::memory_order_relaxed)) == sidechain; }
     static constexpr int stepSamples = 64;
 
     /** Moves the controls of `effect` for the audio in `block`, just before the effect gets it. Audio thread. */

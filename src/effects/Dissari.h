@@ -71,6 +71,7 @@ public:
         os4 = std::make_unique<OS> (spec.numChannels, 2, OS::filterHalfBandPolyphaseIIR, true, true);
         os2->initProcessing (spec.maximumBlockSize);
         os4->initProcessing (spec.maximumBlockSize);
+        latency.store (juce::roundToInt ((pi (quality) == 1 ? *os4 : *os2).getLatencyInSamples())); // right before the first block
         autoGainState.prepare (sr);
         split.prepare ({ sr, spec.maximumBlockSize, 2 });
         lowDelay.setMaxSamples (256, 2);

@@ -144,9 +144,13 @@ void Movement::addParameters (juce::AudioProcessorValueTreeState::ParameterLayou
     {
         String name ("Usual control");
         for (const auto& e : all)
+        {
+            if (e == nullptr)
+                continue;
             for (const auto& spec : e->getUiParams())
                 if (spec.id == id)
                     name = String::fromUTF8 (e->getInfo().displayName.data(), (int) e->getInfo().displayName.size()) + " " + spec.label;
+        }
         names.add (name);
     }
 
@@ -182,6 +186,11 @@ Movement::Movement (juce::AudioProcessorValueTreeState& state, std::vector<std::
     for (auto& e : all)
     {
         Controls fx;
+        if (e == nullptr) // an added effect in the chain has only its own
+        {
+            effects.push_back (std::move (fx));
+            continue;
+        }
         fx.effect = e.get();
         const auto prefix = juce::String (e->getInfo().key.data(), e->getInfo().key.size()) + ".";
         auto find = [&e, &prefix] (const char* name)

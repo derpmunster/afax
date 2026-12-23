@@ -46,13 +46,14 @@ namespace
             { "iikuu.autogain", "Keeps the loudness the same while you boost and cut." },
 
             // Shared controls
-            { "effect", "Pick the effect for this instance. Only the selected effect uses CPU and memory." },
+            { "effect", "Pick another effect for this place in the chain. Only effects in the chain use CPU and memory." },
             { "in_gain", "Level into the effect (the dry signal is not affected)." },
             { "out_gain", "Final level after the mix." },
             { "mix", "Blend between the dry and processed signal." },
-            { "bypass", "Bypass: the sound passes through untouched." },
-            { "delta", "Delta: hear only what the effect adds or removes." },
-            { "gain_match", "Level Match: keeps the effect as loud as the input, so you compare the sound, not the volume." },
+            { "bypass", "Bypass: the sound passes through the whole chain untouched." },
+            { "main_on", "Switches the main effect on or off. The rest of the chain plays on." },
+            { "delta", "Delta: hear only what the whole chain adds or removes." },
+            { "gain_match", "Level Match: keeps the whole chain as loud as the input, so you compare the sound, not the volume." },
             { "trim", "Set Level: brings the track to the level the presets are made for, and takes it back out after the effect." },
             { "focus", "Focus: the effect works on only a part of the sound and leaves the rest alone." },
             { "focus_low", "The effect leaves everything below this frequency alone." },
@@ -429,6 +430,8 @@ juce::String controlHelp (const juce::String& id)
 {
     if (auto text = find (table(), id); text.isNotEmpty())
         return text;
+    if (id.startsWith ("stack_control_"))
+        return "Automates a control of an added effect: right-click that control and choose Automate this control.";
     if (id.startsWith ("suodatin.step"))
         return "Cutoff position on step " + id.getLastCharacters (1) + " of the pattern.";
     for (auto [prefix, bands] : { std::pair { "iikuu.b", &iikuuBand() }, { "masteri.b", &masteriBand() } })

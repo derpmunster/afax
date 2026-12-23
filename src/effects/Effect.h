@@ -176,4 +176,8 @@ private:
 /** Builds one (unprepared) instance of each effect, in EffectId order. */
 std::vector<std::unique_ptr<Effect>> createAllEffects();
 
+/** The same list with only one effect in it and nothing in the other places, for an added
+    effect in the chain (see Stack.h). */
+std::vector<std::unique_ptr<Effect>> createOneEffect (EffectId);
+
 } // namespace afax

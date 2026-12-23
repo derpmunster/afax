@@ -16,16 +16,24 @@ namespace afax
 class UndoHistory final : private juce::AudioProcessorParameter::Listener
 {
 public:
-    explicit UndoHistory (juce::AudioProcessor&);
+    /** With `shared`, the steps go into that history: every effect in a chain uses the main one's. */
+    explicit UndoHistory (juce::AudioProcessor&, UndoHistory* shared = nullptr);
     ~UndoHistory() override;
 
     bool undo();
     bool redo();
-    bool canUndo() const { return manager.canUndo(); }
-    bool canRedo() const { return manager.canRedo(); }
-    juce::String getUndoDescription() const { return manager.getUndoDescription(); }
-    juce::String getRedoDescription() const { return manager.getRedoDescription(); }
-    void clear() { manager.clearUndoHistory(); }
+    bool canUndo() const { return root.manager.canUndo(); }
+    bool canRedo() const { return root.manager.canRedo(); }
+    juce::String getUndoDescription() const { return root.manager.getUndoDescription(); }
+    juce::String getRedoDescription() const { return root.manager.getRedoDescription(); }
+    void clear() { root.manager.clearUndoHistory(); }
+
+    /** Adds a step of another kind to the one being recorded. */
+    void perform (juce::UndoableAction* action) { root.manager.perform (action); }
+
+    /** Steps hold on to this for as long as they can be undone, so that the parameters of an
+        effect that was taken out of the chain are still there when it comes back. */
+    void setOwner (std::weak_ptr<void> o) { owner = std::move (o); }
 
     /** Every parameter edit until this goes out of scope becomes one undo step. */
     class ScopedGroup
@@ -37,6 +45,17 @@ public:
     private:
         UndoHistory& history;
         JUCE_DECLARE_NON_COPYABLE (ScopedGroup)
+    };
+
+    /** Edits until this goes out of scope are not recorded. */
+    class ScopedMute
+    {
+    public:
+        explicit ScopedMute (UndoHistory& h) : guard (h.root.applying, true) {}
+
+    private:
+        juce::ScopedValueSetter<bool> guard;
+        JUCE_DECLARE_NON_COPYABLE (ScopedMute)
     };
 
     /** Switches an effect between its old and its new sound (Effect::setOldSound), as part of the
@@ -54,6 +73,8 @@ private:
     class SoundAction;
 
     juce::AudioProcessor& processor;
+    UndoHistory& root; // where the steps are kept: this one, or the main effect's
+    std::weak_ptr<void> owner;
     juce::UndoManager manager { 30000, 50 };
     std::unordered_map<int, float> gestureStart;
     int groupDepth = 0;

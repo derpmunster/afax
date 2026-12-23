@@ -70,6 +70,8 @@ public:
     /** Default, then Start Here, then the other factory presets by category, then the user's own. */
     std::vector<Entry> getEntries (EffectId) const;
     bool load (const Entry&);
+    bool loadFactory (EffectId, const juce::String& name); // false when there is none of that name
+    void loadDefault (EffectId);
     bool saveUser (EffectId, const juce::String& name, PresetPurpose = PresetPurpose::none, const juce::String& source = {});
 
     /** Adds the preset to the favourites or takes it out. Shared by every instance. */

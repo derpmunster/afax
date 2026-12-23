@@ -78,6 +78,7 @@ public:
         hornTop.setCutoff (sr, beam);
         line.setMaxSamples ((int) std::ceil (0.036 * sr), 2);
         dryLine.setMaxSamples ((int) std::ceil (0.012 * sr), 2);
+        latency.store (pi (style) == 3 ? juce::roundToInt (std::max (1.0f, set (manual) * 0.001f * (float) sr)) : 0); // right before the first block
     }
 
     void release() override { line.release(); dryLine.release(); }

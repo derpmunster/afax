@@ -72,6 +72,12 @@ void EffectHost::service (int target)
     }
 }
 
+void EffectHost::resetActive() noexcept
+{
+    if (const int active = activeIndex.load(); isPrepared (active))
+        effects[(size_t) active]->reset();
+}
+
 int EffectHost::getNumPrepared() const noexcept
 {
     int n = 0;

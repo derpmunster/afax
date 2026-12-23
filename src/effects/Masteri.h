@@ -130,6 +130,7 @@ public:
         for (auto& c : bandComp)
             c.prepare (sr);
         limiter.prepare (sr, 5.0f, nch);
+        setLimiter(); // so that the latency is right before the first block
         meter.prepare (sr);
         inLoud.prepare (sr);
         msBuffer.setSize (2, maxBlock);
@@ -716,11 +717,9 @@ private:
         }
     }
 
-    void maximizer (juce::AudioBuffer<float>& b, int n) noexcept
+    /** Hands the controls to the limiter. */
+    void setLimiter() noexcept
     {
-        const float g = dsp::dbToGain (p (loudness));
-        b.applyGainRamp (0, n, lastLoudness < 0.0f ? g : lastLoudness, g); // ramped, so automation has no steps
-        lastLoudness = g;
         const int st = pi (limStyle);
         float rel = p (releaseMs), ceil = p (ceiling), la = p (lookahead);
         if (st == 1) { rel *= 0.6f; la = std::max (la, 1.0f); }
@@ -728,6 +727,14 @@ private:
         if (st == 3) { rel *= 1.6f; ceil -= 0.3f; la = std::max (la, 3.0f); }
         limiter.setLookahead (la);
         limiter.setParams (ceil - 0.1f, rel, true); // 0.1 dB safety for meters that read inter-sample peaks differently
+    }
+
+    void maximizer (juce::AudioBuffer<float>& b, int n) noexcept
+    {
+        const float g = dsp::dbToGain (p (loudness));
+        b.applyGainRamp (0, n, lastLoudness < 0.0f ? g : lastLoudness, g); // ramped, so automation has no steps
+        lastLoudness = g;
+        setLimiter();
         limiter.process (b, n);
         grNow.store (std::max (limiter.takeGainReduction(), 0.0f));
     }

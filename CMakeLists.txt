@@ -61,6 +61,8 @@ target_sources(AFAX PRIVATE
     src/effects/ControlHelp.cpp
     src/EffectHost.cpp
     src/UndoHistory.cpp
+    src/Stack.cpp
+    src/StackPresets.cpp
     src/Lines.cpp
     src/Movement.cpp
     src/Presets.cpp

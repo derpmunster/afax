@@ -105,7 +105,7 @@ public:
             case FPD_Flush:
             {
                 const juce::ScopedLock lock (processor.getCallbackLock());
-                processor.getEffectHost().get ((int) processor.getActiveEffect()).reset();
+                processor.getStack().flush();
                 break;
             }
 

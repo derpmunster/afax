@@ -1,4 +1,5 @@
 #include "UndoHistory.h"
+#include "Stack.h"
 
 namespace afax
 {
@@ -7,7 +8,7 @@ class UndoHistory::Action final : public juce::UndoableAction
 {
 public:
     Action (UndoHistory& h, juce::AudioProcessorParameter& p, float fromValue, float toValue)
-        : history (h), param (p), from (fromValue), to (toValue)
+        : history (h), owner (h.owner.lock()), param (p), from (fromValue), to (toValue)
     {
     }
 
@@ -31,11 +32,12 @@ public:
 private:
     void apply (float v)
     {
-        const juce::ScopedValueSetter<bool> guard (history.applying, true);
+        const juce::ScopedValueSetter<bool> guard (history.root.applying, true);
         setAsGesture (param, v);
     }
 
     UndoHistory& history;
+    std::shared_ptr<void> owner; // keeps the parameter alive
     juce::AudioProcessorParameter& param;
     float from, to;
     bool alreadyApplied = true;
@@ -44,11 +46,12 @@ private:
 class UndoHistory::SoundAction final : public juce::UndoableAction
 {
 public:
-    SoundAction (Effect& e, bool o) : effect (e), old (o) {}
+    SoundAction (std::shared_ptr<void> keep, Effect& e, bool o) : owner (std::move (keep)), effect (e), old (o) {}
     bool perform() override { effect.setOldSound (old); return true; }
     bool undo() override { effect.setOldSound (! old); return true; }
 
 private:
+    std::shared_ptr<void> owner;
     Effect& effect;
     bool old;
 };
@@ -56,10 +59,10 @@ private:
 void UndoHistory::changeOldSound (UndoHistory& history, Effect& effect, bool old)
 {
     if (effect.isOldSound() != old)
-        history.manager.perform (new SoundAction (effect, old));
+        history.perform (new SoundAction (history.owner.lock(), effect, old));
 }
 
-UndoHistory::UndoHistory (juce::AudioProcessor& p) : processor (p)
+UndoHistory::UndoHistory (juce::AudioProcessor& p, UndoHistory* shared) : processor (p), root (shared != nullptr ? shared->root : *this)
 {
     for (auto* param : processor.getParameters())
         param->addListener (this);
@@ -80,19 +83,17 @@ void UndoHistory::setAsGesture (juce::AudioProcessorParameter& param, float v)
 
 bool UndoHistory::undo()
 {
-    const bool ok = manager.undo();
-    return ok;
+    return root.manager.undo();
 }
 
 bool UndoHistory::redo()
 {
-    const bool ok = manager.redo();
-    return ok;
+    return root.manager.redo();
 }
 
 void UndoHistory::parameterGestureChanged (int index, bool starting)
 {
-    if (applying)
+    if (root.applying)
         return;
     // Gestures come from our own editor on the message thread; ignore anything else.
     if (auto* mm = juce::MessageManager::getInstanceWithoutCreating(); mm == nullptr || ! mm->isThisTheMessageThread())
@@ -101,12 +102,14 @@ void UndoHistory::parameterGestureChanged (int index, bool starting)
     auto* param = processor.getParameters()[index];
     if (param == nullptr)
         return;
+    if (dynamic_cast<StackControl*> (param) != nullptr)
+        return; // it only passes on what it moves, and that is recorded there
 
     if (starting)
     {
         gestureStart[index] = param->getValue();
-        if (groupDepth == 0)
-            manager.beginNewTransaction (param->getName (64));
+        if (root.groupDepth == 0)
+            root.manager.beginNewTransaction (param->getName (64));
         return;
     }
 
@@ -119,10 +122,10 @@ void UndoHistory::parameterGestureChanged (int index, bool starting)
     if (std::abs (to - from) < 1.0e-6f)
         return;
 
-    manager.perform (new Action (*this, *param, from, to));
+    perform (new Action (*this, *param, from, to));
 }
 
-UndoHistory::ScopedGroup::ScopedGroup (UndoHistory& h, const juce::String& name) : history (h)
+UndoHistory::ScopedGroup::ScopedGroup (UndoHistory& h, const juce::String& name) : history (h.root)
 {
     if (history.groupDepth++ == 0)
         history.manager.beginNewTransaction (name);

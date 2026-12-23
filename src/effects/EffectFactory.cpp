@@ -18,34 +18,47 @@
 namespace afax
 {
 
-std::vector<std::unique_ptr<Effect>> createAllEffects()
+namespace
 {
-    std::vector<std::unique_ptr<Effect>> result;
-    result.reserve (numEffects);
+    template <typename Fx>
+    void add (std::vector<std::unique_ptr<Effect>>& list, int only)
+    {
+        const bool wanted = only < 0 || only == (int) list.size();
+        list.push_back (wanted ? std::unique_ptr<Effect> (std::make_unique<Fx>()) : nullptr);
+    }
 
-    // Must match EffectId order.
-    result.push_back (std::make_unique<Iikuu>());
-    result.push_back (std::make_unique<Moltibandi>());
-    result.push_back (std::make_unique<Masteri>());
-    result.push_back (std::make_unique<Presoori>());
-    result.push_back (std::make_unique<Diilei>());
-    result.push_back (std::make_unique<Riiverbi>());
-    result.push_back (std::make_unique<Flainsari>());
-    result.push_back (std::make_unique<Feisseri>());
-    result.push_back (std::make_unique<Dissari>());
-    result.push_back (std::make_unique<Bittikrassari>());
-    result.push_back (std::make_unique<Nakkimuki>());
-    result.push_back (std::make_unique<Limitteri>());
-    result.push_back (std::make_unique<Diiassari>());
-    result.push_back (std::make_unique<Chorus>());
-    result.push_back (std::make_unique<Loyly>());
-    result.push_back (std::make_unique<Suodatin>());
-    result.push_back (std::make_unique<Peikko>());
+    std::vector<std::unique_ptr<Effect>> create (int only)
+    {
+        std::vector<std::unique_ptr<Effect>> result;
+        result.reserve (numEffects);
 
-    for (size_t i = 0; i < result.size(); ++i)
-        jassert ((size_t) result[i]->getId() == i);
+        // Must match EffectId order.
+        add<Iikuu> (result, only);
+        add<Moltibandi> (result, only);
+        add<Masteri> (result, only);
+        add<Presoori> (result, only);
+        add<Diilei> (result, only);
+        add<Riiverbi> (result, only);
+        add<Flainsari> (result, only);
+        add<Feisseri> (result, only);
+        add<Dissari> (result, only);
+        add<Bittikrassari> (result, only);
+        add<Nakkimuki> (result, only);
+        add<Limitteri> (result, only);
+        add<Diiassari> (result, only);
+        add<Chorus> (result, only);
+        add<Loyly> (result, only);
+        add<Suodatin> (result, only);
+        add<Peikko> (result, only);
 
-    return result;
-}
+        for (size_t i = 0; i < result.size(); ++i)
+            jassert (result[i] == nullptr || (size_t) result[i]->getId() == i);
+
+        return result;
+    }
+} // namespace
+
+std::vector<std::unique_ptr<Effect>> createAllEffects() { return create (-1); }
+std::vector<std::unique_ptr<Effect>> createOneEffect (EffectId id) { return create ((int) id); }
 
 } // namespace afax

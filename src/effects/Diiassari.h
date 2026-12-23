@@ -58,6 +58,7 @@ public:
         sr = spec.sampleRate;
         trackedFreq = 6500.0f;
         early.setMaxSamples ((int) std::ceil (0.006 * sr), 2);
+        latency.store (juce::roundToInt (set (lookahead) * 0.001 * sr)); // right before the first block
     }
 
     void release() override { early.release(); }

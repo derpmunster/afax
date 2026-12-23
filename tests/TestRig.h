@@ -39,6 +39,7 @@ struct Rig
             auto layout = p.getBusesLayout();
             layout.inputBuses.getReference (1) = juce::AudioChannelSet::stereo();
             REQUIRE (p.setBusesLayout (layout));
+            p.setRateAndBufferSizeDetails (sr, block); // as a host does; the song's position needs it
         }
         else
         {

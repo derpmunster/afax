@@ -32,6 +32,9 @@ public:
     void prepareToPlay (const juce::dsp::ProcessSpec& spec, int selected);
     void releaseAll();
 
+    /** Audio thread: silence what the active effect still remembers (tails, filters). */
+    void resetActive() noexcept;
+
     /** Prepare `target` if needed and release every effect that is not in use. */
     void service (int target);
 

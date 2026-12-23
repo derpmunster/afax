@@ -61,6 +61,7 @@ public:
         history.prepare (sr);
         punchNow.prepare (sr, 20.0f);
         listenNow.prepare (sr, 10.0f);
+        latency.store ((int) std::round (p (lookahead) * 0.001 * sr)); // right before the first block
     }
 
     void release() override { lookaheadLine.release(); }

@@ -2181,7 +2181,7 @@ bool PresetManager::load (const Entry& e)
                 id = info.id;
                 found = true;
             }
-        if (! found)
+        if (! found || effects[(size_t) id] == nullptr) // an added effect in the chain can only be itself
             return false;
         for (auto* p : xml->getChildWithTagNameIterator ("Param"))
             values.push_back ({ p->getStringAttribute ("id"), (float) p->getDoubleAttribute ("value") });
@@ -2195,6 +2195,23 @@ bool PresetManager::load (const Entry& e)
     apply (id, values, e.name, oldSound);
     return true;
 }
+
+bool PresetManager::loadFactory (EffectId id, const juce::String& name)
+{
+    const auto& factory = getFactoryPresets();
+    for (int i = 0; i < (int) factory.size(); ++i)
+        if (factory[(size_t) i].effect == id && name == juce::String::fromUTF8 (factory[(size_t) i].name))
+        {
+            Entry e;
+            e.name = name;
+            e.kind = Entry::Kind::factory;
+            e.factoryIndex = i;
+            return load (e);
+        }
+    return false;
+}
+
+void PresetManager::loadDefault (EffectId id) { apply (id, {}, defaultName, false); }
 
 void PresetManager::apply (EffectId id, const Values& values, const juce::String& name, bool oldSound)
 {
