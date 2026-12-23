@@ -25,7 +25,7 @@ const std::vector<FactoryPreset>& getTakakonttiPresets()
         { e, "Drum and Bass: Sub With an Edge", { { "boost", 5.0f }, { "presence", 70.0f }, { "frequency", 55.0f }, { "even", 45.0f }, { "monobass", 1.0f }, { "level", -1.5f } }, P::character },
         { e, "Dubstep: Bass That Shakes the Lid", { { "boost", 10.0f }, { "presence", 65.0f }, { "frequency", 45.0f }, { "even", 25.0f }, { "monobass", 1.0f }, { "level", -4.6f } }, P::transform },
         { e, "Rock: Bass Guitar With Body", { { "boost", 4.0f }, { "presence", 45.0f }, { "frequency", 95.0f }, { "even", 55.0f }, { "level", -2.1f } }, P::fit },
-        { e, "Metal: Kick Under the Guitars", { { "boost", 5.0f }, { "presence", 50.0f }, { "frequency", 70.0f }, { "level", -3.0f } }, P::fit },
+        { e, "Metal: Kick Under the Guitars", { { "boost", 5.0f }, { "presence", 50.0f }, { "frequency", 70.0f }, { "level", -3.7f } }, P::fit },
         { e, "Reggae: Bass Carries the Song", { { "boost", 8.0f }, { "presence", 5.0f }, { "frequency", 58.0f }, { "even", 65.0f }, { "level", -4.2f } }, P::character },
     };
     return presets;
