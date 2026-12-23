@@ -36,8 +36,16 @@ TEST_CASE ("Every sound effect opens with 9 to 12 Start Here presets for all thr
             CHECK (list[i].source != "Start Here");
         if (id == EffectId::masteri || id == EffectId::limitteri)
             continue; // loudness targets and genres instead
-        CHECK (start >= 9);
-        CHECK (start <= 12);
+        if (id == EffectId::takakontti)
+        {
+            CHECK (start == 6); // Eetu wants 16 presets there at most
+            CHECK (list.size() <= 16);
+        }
+        else
+        {
+            CHECK (start >= 9);
+            CHECK (start <= 12);
+        }
         CHECK (jobs[(int) PresetPurpose::transform] >= 2);
         CHECK (jobs[(int) PresetPurpose::character] >= 2);
         CHECK (jobs[(int) PresetPurpose::fit] >= 2);

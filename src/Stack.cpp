@@ -28,6 +28,7 @@ namespace
             case EffectId::dissari:
             case EffectId::nakkimuki:
             case EffectId::diiassari:
+            case EffectId::takakontti:
                 return true;
             case EffectId::masteri:
             case EffectId::flainsari:

@@ -69,6 +69,7 @@ target_sources(AFAX PRIVATE
     src/StartHerePresets.cpp
     src/FinishPresets.cpp
     src/PeikkoPresets.cpp
+    src/TakakonttiPresets.cpp
     src/MovementPresets.cpp
     src/PresetTags.cpp
     src/PluginProcessor.cpp
@@ -79,6 +80,7 @@ target_sources(AFAX PRIVATE
     src/ui/Instrument.cpp
     src/ui/Look.cpp
     src/ui/faceplates/Book.cpp
+    src/ui/faceplates/Boot.cpp
     src/ui/faceplates/Cup.cpp
     src/ui/faceplates/Denim.cpp
     src/ui/faceplates/Exam.cpp

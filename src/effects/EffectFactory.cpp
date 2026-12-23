@@ -14,6 +14,7 @@
 #include "Presoori.h"
 #include "Riiverbi.h"
 #include "Suodatin.h"
+#include "Takakontti.h"
 
 namespace afax
 {
@@ -50,6 +51,7 @@ namespace
         add<Loyly> (result, only);
         add<Suodatin> (result, only);
         add<Peikko> (result, only);
+        add<Takakontti> (result, only);
 
         for (size_t i = 0; i < result.size(); ++i)
             jassert (result[i] == nullptr || (size_t) result[i]->getId() == i);

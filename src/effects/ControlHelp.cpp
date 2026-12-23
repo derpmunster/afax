@@ -415,6 +415,15 @@ namespace
             { "peikko.melody", "Voice only. Own keeps the melody, Nearest Note tunes it, and One Note sings it all on one note." },
             { "peikko.note", "The note that One Note sings. C4 is middle C, which FL Studio calls C5." },
             { "peikko.glide", "How slowly the voice slides to its new note. Short is a robot, long is a lazy singer." },
+
+            // Takakontti
+            { "takakontti.boost", "How much deeper it gets: lifts the lows around Frequency." },
+            { "takakontti.presence", "Adds overtones of the bass note, so you hear it on a phone or a laptop too." },
+            { "takakontti.frequency", "Where the bass is lifted. About 50 for a kick or an 808, 80 for a bass guitar." },
+            { "takakontti.even", "Lifts weak bass notes and holds back the booming ones, so all of them carry the song." },
+            { "takakontti.level", "Volume after the boost. Turn it down if the bass goes into the red." },
+            { "takakontti.original", "Off takes the deep lows out and leaves the overtones: for small speakers, or to make room." },
+            { "takakontti.monobass", "Puts the lowest notes in the middle, where clubs and vinyl need them." },
         };
         return t;
     }

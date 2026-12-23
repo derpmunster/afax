@@ -30,6 +30,7 @@ enum class EffectId : int
     loyly,           // Analog warmth and grain, shown as Löyly
     suodatin,        // Filter, shown as Suodatin
     peikko,          // Pitch and formant, shown as Peikko
+    takakontti,      // Bass booster
     count
 };
 

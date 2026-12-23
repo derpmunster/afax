@@ -69,6 +69,8 @@ juce::StringArray sourcesFor (EffectId id, const juce::String& name)
                 return { source };
         return { "fullmix" };
     }
+    if (id == EffectId::takakontti && category != "Start Here") // every one is for the lows, whatever the genre
+        return { has ({ "Kick" }) ? "kick" : "bass" };
     if (category == "Kick" || (category == "Drums" && has ({ "Kick" }) && ! has ({ "Room for Kick", "Make Room" })))
         return { "kick" };
     if (category == "Snare" || (category == "Drums" && has ({ "Snare", "Clap" })))
@@ -282,7 +284,7 @@ void writeAudio (const juce::File& folder, std::map<juce::String, Buffer>& loops
             continue;
         for (const auto& entry : lister.getPresets().getEntries (id))
         {
-            if (entry.kind != PresetManager::Entry::Kind::factory || entry.factoryIndex >= (int) (getStartHerePresets().size() + getFinishPresets().size() + getPeikkoPresets().size()))
+            if (entry.kind != PresetManager::Entry::Kind::factory || entry.factoryIndex >= (int) (getStartHerePresets().size() + getFinishPresets().size() + getPeikkoPresets().size() + getTakakonttiPresets().size()))
                 continue;
             const bool tail = id == EffectId::riiverbi || id == EffectId::diilei;
             const auto source = sourcesFor (id, entry.name)[0];

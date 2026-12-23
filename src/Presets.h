@@ -26,6 +26,7 @@ const std::vector<FactoryPreset>& getStartHerePresets(); // part of the list abo
 const std::vector<FactoryPreset>& getMovementPresets();  // so is this
 const std::vector<FactoryPreset>& getFinishPresets();    // and this
 const std::vector<FactoryPreset>& getPeikkoPresets();    // and this
+const std::vector<FactoryPreset>& getTakakonttiPresets(); // and this
 
 /** Every factory preset is named "<Category>: <name>", with the category from this
     list. Frozen in v0.5.0: add categories only when nothing here fits. */
