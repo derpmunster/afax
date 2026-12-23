@@ -1,6 +1,6 @@
 # ÄfÄX demo reel prompt: show the whole family
 
-2026-12-22. Asked for by Eetu; the living copy is [this Claude Doc](https://claude.ai/artifact/75ZzPGjhDCB47PCCNyMcks). It made reel v8 for v0.7.0 and, with Peikko added, reel v10 for v0.8.0 (v9 with smoother reverb tails). v11 for v1.0.0 has real guitarists at 0:46 and 0:54, a piano in a hall at 1:06 (Eetu, 2026-12-23: "a guitar part that sounds better and more like natural playing", "a piano bit with reverb"; D65) and brighter Kaikuu echoes at 1:50 (D58). `tools/DemoReel.cpp` carries it out.
+2026-12-22. Asked for by Eetu; the living copy is [this Claude Doc](https://claude.ai/artifact/75ZzPGjhDCB47PCCNyMcks). It made reel v8 for v0.7.0 and, with Peikko added, reel v10 for v0.8.0 (v9 with smoother reverb tails). v11 for v1.0.0 has real guitarists at 0:46 and 0:54, a piano in a hall at 1:06 (Eetu, 2026-12-23: "a guitar part that sounds better and more like natural playing", "a piano bit with reverb"; D66), a gentler opening ("The effects at the start of the reel distort the sound maybe a bit too much") and brighter Kaikuu echoes at 1:50 (D58). `tools/DemoReel.cpp` carries it out.
 
 ## The brief
 
@@ -22,6 +22,7 @@ It ends with one song that uses all 17 at once, so that people hear the family w
 - Cut on bar lines only. A scene lasts eight seconds or more.
 - Long, bright reverb every time: on its own, with echoes inside it, and after a delay. The music stops and the tail rings out.
 - The music uses chord tones only. No clicks, and nothing that could pass for a pitch fault.
+- The opening keeps the music whole. Cut-ups fill the ends of the bars, crushing stops at 8 bits, voices change size by 6 semitones at most, and an octave joins the voice instead of replacing it. Heavier settings come later in the film.
 - Guitars and piano sound like someone playing them: recordings of real players or real notes, with natural timing. Only recordings that are free to use, with their players named on the end card where the licence asks for it.
 
 ## Rules for the picture
@@ -42,11 +43,11 @@ Twenty-one scenes and one song, 128 bars at 120 BPM, 4 minutes 16 seconds. Each 
 
 | Start | Effect | Plays | What moves | What it shows |
 | --- | --- | --- | --- | --- |
-| 0:00 | Murskaaja | Drums and vocal chops | Beat glitch from Stutter to Reverse, Gate and Tape Stop; Bits and Rate fall | The hook: cut up in time with the song |
-| 0:08 | Peikko | One voice, then silence | Formant up and down, then Pitch an octave down and up; Freeze, Spread and Formant on the held note | A goblin and a giant sing the same tune, then turn to stone |
-| 0:22 | Suodatin | Drums, bass, synth | Cutoff 18 kHz to 130 Hz, Resonance, Drive; Motion takes over; then the Vowel type | One filter, three ways to move |
+| 0:00 | Murskaaja | Drums and vocal chops | Beat glitch from Stutter to Reverse, Gate and Tape Stop; Bits fall to 8 and Rate to 12 kHz | The hook: cut up in time with the song |
+| 0:08 | Peikko | One voice, then silence | Formant 6 up and 6 down, then Pitch an octave down and up beside the voice; Freeze, Spread and Formant on the held note | A gnome and a troll sing the same tune, then turn to stone |
+| 0:22 | Suodatin | Drums, bass, synth | Cutoff 18 kHz to 220 Hz, Resonance, Drive; Motion takes over; then the Vowel type | One filter, three ways to move |
 | 0:30 | Väpättäjä | Synth chords | Manual, Feedback, Rate; Sweep to Endless Up, then One-Shot Down | A jet that rises without end, then dives |
-| 0:38 | Peikko | Drums | Pitch down an octave, Scatter, Freeze; Grain from 125 to 31 ms | The kit grows, its hits change places, then one snare rolls on |
+| 0:38 | Peikko | Drums | Pitch down 5 semitones, Scatter 50 %, Freeze; Grain from 125 to 31 ms | The kit grows, half of its hits change places, then one snare rolls on |
 | 0:46 | Piu-Pau | A strummed guitar | Feedback, Rate up to 6 Hz, Centre, Sharp | Liquid first, then a ray gun |
 | 0:54 | Räyhääjä | A blues riff, straight from the cable | Drive 2 to 44 dB, Tone, Clean Low; three characters | A dry cable becomes a full roar |
 | 1:06 | Löyly | A piano in Kaivo's hall | Warmth, Worn, Wobble, Grain; Tape, then Vinyl | Warm tape, a worn cassette, a dusty record |
