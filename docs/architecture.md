@@ -34,7 +34,7 @@ Blocks larger than the size given to `prepareToPlay` are split into chunks, so n
 - **State.** Effects, order and Stack Controls are in `EXTRAS > STACK`, only when there is more than the main effect. Damaged or unknown entries are skipped.
 - **Undo.** All effects write into the main effect's history. A `LayoutAction` holds the chain before and after an edit, so a removed effect comes back with its settings.
 - **Automation.** `StackControl` is a host parameter that stands in for a control of an added effect.
-- **Ready-made stacks** are in `src/StackPresets.cpp`, made of factory presets. `afax_preset_check <loops> --stacks` checks their levels, and `afax_audit stack` measures what chains cost.
+- **Ready-made stacks** are in `src/StackPresets.cpp`, made of factory presets. `afax_preset_check <loops> --stacks` checks their levels, `afax_preset_check <wide loops> --wide` plays each one on many recordings of its kind at three levels, and `afax_audit stack` measures what chains cost.
 
 ## Amount and Motion
 `Movement` sits between the parameters and the effect. `p(i)`, `pi(i)` and `pb(i)` return the value it holds for a control, or the parameter itself when it holds none. It never writes to a parameter, so host automation and undo don't notice it. Faceplates read the same value through `Reading::value()`.

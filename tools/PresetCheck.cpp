@@ -5,6 +5,7 @@
 //   afax_preset_check loops [--all] [--jobs i/n] [--amount 50] [effect key ...]
 //   afax_preset_check loops --stacks [--all]            (the ready-made stacks instead; they need the loops of
 //                                                         tools/reel/make_drum_loops.py too)
+//   afax_preset_check wide --wide [--all] [--jobs i/n] ["Kick" ...]   (every stack on every loop of its kind)
 //
 // Rules (docs/prompts/LONG_RUN.md): loudness within 1.5 dB of the input, peaks never above
 // 0 dBFS when the input peaks at -6 dBFS, no more than 3 dB lost in mono, an audible change,
@@ -19,6 +20,7 @@
 #include "effects/EffectRegistry.h"
 #include <juce_audio_formats/juce_audio_formats.h>
 #include <iostream>
+#include <juce_dsp/juce_dsp.h>
 #include <map>
 #include <set>
 
@@ -371,6 +373,109 @@ int checkStacks (std::map<juce::String, Buffer>& loops, bool all, const juce::Fi
     std::cout << getStackPresets().size() << " stacks, " << broken << " broken\n";
     return broken > 0 ? 1 : 0;
 }
+
+/** How much more of the sound sits in one third of an octave than before, in dB: a stack that howls or rings puts
+    nearly everything into one tone. Below 150 Hz one tone is what a kick or a bass is made of. */
+double ringing (const Buffer& out, const Buffer& dry, double& hz)
+{
+    constexpr int order = 17, size = 1 << order; // 2.7 seconds
+    juce::dsp::FFT fft (order);
+    auto loudestBand = [&] (const Buffer& b)
+    {
+        std::vector<float> data ((size_t) size * 2, 0.0f);
+        for (int i = 0; i < juce::jmin (size, b.getNumSamples()); ++i)
+            data[(size_t) i] = 0.5f * (b.getSample (0, i) + b.getSample (1, i)) * (0.5f - 0.5f * std::cos (juce::MathConstants<float>::twoPi * (float) i / (float) size));
+        fft.performFrequencyOnlyForwardTransform (data.data(), true);
+        double whole = 1.0e-12, most = 0.0, at = 0.0;
+        for (double f = 20.0; f < 18000.0; f *= std::cbrt (2.0))
+        {
+            double sum = 0.0;
+            for (int k = (int) (f * size / sr); k < (int) (f * std::cbrt (2.0) * size / sr); ++k)
+                sum += (double) data[(size_t) k] * data[(size_t) k];
+            whole += sum;
+            if (f >= 150.0 && sum > most)
+            {
+                most = sum;
+                at = f * std::pow (2.0, 1.0 / 6.0);
+            }
+        }
+        return std::pair { toDb (most / whole), at };
+    };
+    const auto [share, at] = loudestBand (out);
+    hz = at;
+    return share > -3.0 ? share - loudestBand (dry).first : 0.0; // less than half of the sound is not a howl
+}
+
+/** Every stack on every loop of its kind in the folder (tools/reel/make_wide_loops.py), at the level Set Level
+    gives, hot (peaks at -1 dBFS) and quiet (peaks at -18 dBFS). The limits are wider than for the sound it was
+    made for: here a stack only has to stay usable. A compressor gives a quiet sound more and a hot one less, by as
+    much as its ratio says, so those two may move further. */
+int checkWide (const juce::File& folder, juce::AudioFormatManager& formats, bool all, int job, int jobs, const juce::StringArray& wanted)
+{
+    std::map<juce::String, std::vector<std::pair<juce::String, Buffer>>> kinds;
+    auto files = folder.findChildFiles (juce::File::findFiles, false, "*.wav");
+    files.sort();
+    for (const auto& f : files)
+        if (std::unique_ptr<juce::AudioFormatReader> reader (formats.createReaderFor (f)); reader != nullptr && reader->lengthInSamples > 4800 && reader->lengthInSamples < 60 * 192000)
+        {
+            Buffer raw (2, (int) reader->lengthInSamples);
+            reader->read (&raw, 0, raw.getNumSamples(), 0, true, true);
+            const double ratio = reader->sampleRate / sr;
+            Buffer b (2, (int) (raw.getNumSamples() / ratio));
+            for (int ch = 0; ch < 2; ++ch)
+                juce::LagrangeInterpolator().process (ratio, raw.getReadPointer (ch), b.getWritePointer (ch), b.getNumSamples(), raw.getNumSamples(), 0);
+            const auto name = f.getFileNameWithoutExtension();
+            kinds[name.upToFirstOccurrenceOf ("_", false, false)].push_back ({ name, std::move (b) });
+        }
+
+    int broken = 0, checks = 0, index = 0;
+    std::cout << "stack\tloop\tinput\tlevel\tpeak\tmono\tlows\tring\tat Hz\tverdict\n" << std::fixed;
+    std::cout.precision (1);
+    for (const auto& stack : getStackPresets())
+    {
+        const juce::String name (juce::CharPointer_UTF8 (stack.name));
+        if (index++ % jobs != job || (! wanted.isEmpty() && std::none_of (wanted.begin(), wanted.end(), [&] (const juce::String& w) { return name.startsWithIgnoreCase (w); })))
+            continue;
+        Player player (stack);
+        for (const auto& [loopName, loop] : kinds[juce::String (stack.source).upToFirstOccurrenceOf ("_", false, false)])
+        {
+            const float top = juce::jmax (1.0e-6f, loop.getMagnitude (0, loop.getNumSamples()));
+            for (const auto& [input, gain] : { std::pair { "set", setLevelGain (loop) }, std::pair { "hot", 0.891f / top }, std::pair { "quiet", 0.126f / top } })
+            {
+                const auto in = slice (loop, 0, warm + measured, gain);
+                const auto whole = player.play (in, in);
+                const auto out = part (whole, warm, measured), dry = part (in, warm, measured);
+                const double level = loudness (out) - loudness (dry);
+                const double peak = juce::Decibels::gainToDecibels (whole.getMagnitude (0, whole.getNumSamples()), -100.0f);
+                const double mono = (toDb (power (dry, true)) - toDb (power (dry, false))) - (toDb (power (out, true)) - toDb (power (out, false)));
+                const double lows = toDb (power (lowEnd (out), false)) - toDb (power (lowEnd (dry), false));
+                double hz = 0.0;
+                const double ring = ringing (out, dry, hz);
+
+                juce::StringArray faults;
+                const juce::String kind (input);
+                const double least = kind == "hot" ? -10.0 : -5.0, most = kind == "quiet" ? 15.0 : 5.0;
+                if (stack.freeLevel == nullptr && ! (level >= least && level <= most))
+                    faults.add ("LEVEL");
+                if (! (peak <= (kind == "hot" ? 6.0 : 3.0)))
+                    faults.add ("PEAK");
+                if (! (mono <= 5.0))
+                    faults.add ("MONO");
+                if (name.startsWith ("Kick: ") && lows - level < -5.0 && lows < -5.0)
+                    faults.add ("LOWS");
+                if (! (ring <= 6.0))
+                    faults.add ("RING");
+                ++checks;
+                broken += faults.isEmpty() ? 0 : 1;
+                if (all || ! faults.isEmpty())
+                    std::cout << name << "\t" << loopName << "\t" << input << "\t" << level << "\t" << peak << "\t" << mono << "\t" << lows << "\t" << ring << "\t"
+                              << juce::roundToInt (hz) << "\t" << (faults.isEmpty() ? juce::String ("ok") : faults.joinIntoString (" ")) << "\n";
+            }
+        }
+    }
+    std::cout << checks << " checks, " << broken << " broken\n";
+    return broken > 0 ? 1 : 0;
+}
 } // namespace
 
 int main (int argc, char** argv)
@@ -382,7 +487,7 @@ int main (int argc, char** argv)
         return 1;
     }
     const auto folder = juce::File::getCurrentWorkingDirectory().getChildFile (argv[1]);
-    bool all = false, stacks = false;
+    bool all = false, stacks = false, wide = false;
     int job = 0, jobs = 1;
     juce::StringArray wanted;
     juce::String wavFolder;
@@ -393,6 +498,8 @@ int main (int argc, char** argv)
             all = true;
         else if (a == "--stacks")
             stacks = true;
+        else if (a == "--wide")
+            wide = true;
         else if (a == "--wav" && k + 1 < argc)
             wavFolder = argv[++k];
         else if (a == "--amount" && k + 1 < argc)
@@ -414,6 +521,8 @@ int main (int argc, char** argv)
 
     juce::AudioFormatManager formats;
     formats.registerBasicFormats();
+    if (wide)
+        return checkWide (folder, formats, all, job % jobs, jobs, wanted);
     std::map<juce::String, Buffer> loops;
     std::set<juce::String> needed { "drums", "kick", "snare", "hats", "bass", "vocal", "guitar", "keys", "pad", "fullmix" };
     if (stacks)

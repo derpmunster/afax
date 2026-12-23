@@ -12,7 +12,7 @@ const std::vector<StackPreset>& getStackPresets()
         { "Vocal: Quick Polish", "vocal",
           {
             { E::iikuu, "Vocal: Warm and Close" },
-            { E::presoori, "Vocal: Leveler" } } },
+            { E::presoori, "Vocal: Leveler", { { "out_gain", 0.4f } } } } },
         { "Vocal: Clean and Upfront", "vocal",
           {
             { E::iikuu, "Vocal: Clean and Present" },
@@ -24,81 +24,81 @@ const std::vector<StackPreset>& getStackPresets()
           {
             { E::iikuu, "Vocal: Backing, Sit Behind" },
             { E::chorus, "Vocal: Backing Stack" },
-            { E::riiverbi, "Vocal: Backing Choir" } } },
+            { E::riiverbi, "Vocal: Backing Choir", { { "out_gain", -0.6f } } } } },
         { "Vocal: Ethereal Halo", "vocal",
           {
             { E::diiassari, "Vocal: Breathy Pop, Soft Touch" },
             { E::diilei, "Vocal: Ethereal, Octave Angels" },
-            { E::riiverbi, "Vocal: Ethereal, Echoes Into Heaven", { { "out_gain", 0.7f } } } } },
+            { E::riiverbi, "Vocal: Ethereal, Echoes Into Heaven", { { "out_gain", -0.5f } } } } },
         { "Vocal: Telephone Call", "vocal",
           {
             { E::iikuu, "FX: Telephone" },
-            { E::dissari, "Vocal: Telephone Fuzz", { { "out_gain", -0.6f } } } } },
+            { E::dissari, "Vocal: Telephone Fuzz", { { "out_gain", -1.4f } } } } },
         { "Voice: Podcast, Ready to Publish", "vocal",
           {
             { E::iikuu, "Vocal: Podcast Voice" },
             { E::diiassari, "Voice: Podcast Clean" },
             { E::presoori, "Vocal: Podcast and Voice-Over" },
-            { E::limitteri, "Voice: Podcast Broadcast Safe", { { "out_gain", -2.1f } } } } },
+            { E::limitteri, "Voice: Podcast Broadcast Safe", { { "out_gain", -1.2f } } } } },
         { "Voice: Monster in a Cavern", "vocal",
           {
             { E::peikko, "Voice: Monster in the Radio Play" },
             { E::dissari, "Vocal: Warm Tube Edge" },
-            { E::riiverbi, "Cinematic: Dark Cavern" } } },
+            { E::riiverbi, "Cinematic: Dark Cavern", { { "out_gain", -0.8f } } } } },
         { "Drums: Punch and Glue", "drums",
           {
             { E::iikuu, "Drums: Bus Polish" },
             { E::presoori, "Drums: Bus Glue" },
             { E::nakkimuki, "Drums: Thick Kit" },
-            { E::limitteri, "Drums: Bus Peak Shaver", { { "out_gain", -4.2f } } } } },
+            { E::limitteri, "Drums: Bus Peak Shaver", { { "out_gain", -3.9f } } } } },
         { "Drums: Crushed Beside the Kit", "drums",
           {
             { E::moltibandi, "Drums: Parallel Crush" },
-            { E::loyly, "Drums: Tape Bus Glue", { { "out_gain", -1.1f } } } } },
+            { E::loyly, "Drums: Tape Bus Glue", { { "out_gain", 0.1f } } } } },
         { "Drums: Dusty Break", "drums",
           {
             { E::bittikrassari, "Sampler: Dusty Breaks" },
             { E::loyly, "Drums: Break From a Tired Record" },
-            { E::presoori, "Drums: Break, Crunchy" } } },
+            { E::presoori, "Drums: Break, Crunchy", { { "out_gain", 1.1f } } } } },
         { "Kick: Chest and Click", "kick",
           {
             { E::iikuu, "Drums: Kick, Click and Thump" },
-            { E::nakkimuki, "Kick: Thin Sample, Real Chest", { { "out_gain", -1.6f } } } } },
+            { E::nakkimuki, "Kick: Thin Sample, Real Chest", { { "out_gain", -1.0f } } } } },
         { "Snare: Crack Into a Plate", "snare",
           {
             { E::presoori, "Drums: Snare Crack" },
             { E::nakkimuki, "Snare: Fat Backbeat" },
-            { E::riiverbi, "Drums: Snare Plate", { { "out_gain", -0.6f } } } } },
+            { E::riiverbi, "Drums: Snare Plate", { { "out_gain", -1.6f } } } } },
         { "Bass: Solid on Every Speaker", "bass",
           {
             { E::iikuu, "Start Here: Bass, Solid on Every Speaker" },
             { E::presoori, "Bass: Even Notes" },
-            { E::dissari, "Start Here: Bass, Heard on a Phone", { { "out_gain", -0.6f } } } } },
+            { E::dissari, "Start Here: Bass, Heard on a Phone", { { "out_gain", 0.6f } } } } },
         { "Bass: 808, Big and Safe", "bass",
           {
             { E::nakkimuki, "Kick: 808 Sausage" },
             { E::dissari, "Bass: 808, Edge Without Losing the Sub" },
-            { E::limitteri, "Bass: 808 Ceiling", { { "out_gain", -4.8f } } } } },
+            { E::limitteri, "Bass: 808 Ceiling", { { "out_gain", -3.9f } } } } },
         { "Guitar: Eighties Clean", "guitar",
           {
             { E::presoori, "Guitar: Clean Funk Snap" },
             { E::chorus, "Guitar: Clean 80s Arpeggio" },
             { E::diilei, "Guitar: Analog Ping-Pong" },
-            { E::riiverbi, "Guitar: Clean Electric, Plate Glow", { { "out_gain", -1.0f } } } } },
+            { E::riiverbi, "Guitar: Clean Electric, Plate Glow", { { "out_gain", 0.2f } } } } },
         { "Guitar: Lead in the Arena", "guitar",
           {
             { E::dissari, "Amp: British Stack, Lead" },
             { E::diilei, "Rock: Arena Guitar" },
-            { E::riiverbi, "Guitar: Solo in the Arena" } } },
+            { E::riiverbi, "Guitar: Solo in the Arena", { { "out_gain", 0.9f } } } } },
         { "Guitar: Into the Mist", "guitar",
           {
             { E::diilei, "Guitar: Ethereal, Dotted Glow" },
-            { E::riiverbi, "Guitar: Ethereal, Volume Swell Sky", { { "out_gain", -2.0f } } } } },
+            { E::riiverbi, "Guitar: Ethereal, Volume Swell Sky", { { "out_gain", -1.7f } } } } },
         { "Acoustic: Singer and Guitar", "guitar",
           {
             { E::iikuu, "Guitar: Acoustic, Strum Sparkle" },
             { E::presoori, "Guitar: Acoustic, Smooth Strum" },
-            { E::riiverbi, "Folk: Wooden Cabin", { { "out_gain", -0.8f } } } } },
+            { E::riiverbi, "Folk: Wooden Cabin", { { "out_gain", 0.4f } } } } },
         { "Keys: Warm Electric Piano", "keys",
           {
             { E::feisseri, "Keys: Electric Piano Classic" },
@@ -108,13 +108,13 @@ const std::vector<StackPreset>& getStackPresets()
           {
             { E::iikuu, "Keys: Piano, Clear" },
             { E::diilei, "Keys: Ethereal, Piano Ripples" },
-            { E::riiverbi, "Keys: Ethereal, Piano in the Clouds" } } },
+            { E::riiverbi, "Keys: Ethereal, Piano in the Clouds", { { "out_gain", -0.8f } } } } },
         { "Synth: Supersaw, Wide and Finished", "pad",
           {
             { E::iikuu, "Synth: Supersaw, De-Fizz" },
             { E::chorus, "Synth: Supersaw Spread" },
             { E::moltibandi, "Synth: Supersaw, Dense" },
-            { E::riiverbi, "Electronic: Trance Lead Space" } } },
+            { E::riiverbi, "Electronic: Trance Lead Space", { { "out_gain", -0.9f } } } } },
         { "Synth: Pad Without an End", "pad",
           {
             { E::chorus, "Synth: Pad, Slow Ocean" },
@@ -137,7 +137,7 @@ const std::vector<StackPreset>& getStackPresets()
           {
             { E::iikuu, "Mix Bus: Gentle Smile" },
             { E::presoori, "Mix Bus: Vari-Mu Warmth" },
-            { E::loyly, "Mix Bus: Tape Machine", { { "out_gain", -1.8f } } } } },
+            { E::loyly, "Mix Bus: Tape Machine", { { "out_gain", -1.1f } } } } },
         { "Master: Streaming", "fullmix",
           {
             { E::iikuu, "Master: Final Air" },
@@ -158,9 +158,9 @@ const std::vector<StackPreset>& getStackPresets()
             { E::riiverbi, "FX: Ethereal, Transition Into Nothing", { { "out_gain", -2.8f } } } } },
         { "FX: Old Radio in the Next Room", "fullmix",
           {
-            { E::iikuu, "FX: Old Radio" },
+            { E::iikuu, "FX: Old Radio", { { "autogain", 1.0f } } },
             { E::loyly, "FX: Gramophone" },
-            { E::riiverbi, "Basic: Small Room", { { "out_gain", 6.8f } } } } },
+            { E::riiverbi, "Basic: Small Room", { { "out_gain", 3.1f } } } }, "a radio has no lows, so a mix that lives on its lows gets quieter and a light one louder" },
         { "Pop: Radio Vocal, Full Chain", "vocal",
           {
             { E::iikuu, "Vocal: Tame Mud (Dynamic)" },
@@ -176,7 +176,7 @@ const std::vector<StackPreset>& getStackPresets()
             { E::iikuu, "Vocal: Rap Upfront" },
             { E::diiassari, "Vocal: Male Rap" },
             { E::presoori, "Vocal: Rap, Locked In" },
-            { E::riiverbi, "Vocal: Rap, Barely There", { { "out_gain", 0.5f } } } } },
+            { E::riiverbi, "Vocal: Rap, Barely There", { { "out_gain", 0.2f } } } } },
         { "Hip-Hop: Trap Vocal", "vocal",
           {
             { E::presoori, "Vocal: Rap, Locked In" },
@@ -187,7 +187,7 @@ const std::vector<StackPreset>& getStackPresets()
           {
             { E::bittikrassari, "Hip-Hop: Boom Bap Sampler Glue" },
             { E::presoori, "Hip-Hop: Boom Bap Knock" },
-            { E::loyly, "Drums: Boom Bap Dust", { { "out_gain", -2.9f } } } } },
+            { E::loyly, "Drums: Boom Bap Dust", { { "out_gain", -2.1f } } } } },
         { "R&B: Silky Lead", "vocal",
           {
             { E::presoori, "Vocal: R&B Silky" },
@@ -198,7 +198,7 @@ const std::vector<StackPreset>& getStackPresets()
           {
             { E::loyly, "Vocal: Soul Record" },
             { E::diilei, "Vocal: Soul Tape Echo" },
-            { E::riiverbi, "Vocal: Soul Chamber" } } },
+            { E::riiverbi, "Vocal: Soul Chamber", { { "out_gain", -0.5f } } } } },
         { "Funk: Clavinet in the Pocket", "keys",
           {
             { E::feisseri, "Funk: Clavinet Chatter" },
@@ -206,33 +206,33 @@ const std::vector<StackPreset>& getStackPresets()
         { "Rock: Drum Room", "drums",
           {
             { E::presoori, "Rock: Drum Room Attitude" },
-            { E::riiverbi, "Rock: Garage", { { "out_gain", -0.5f } } } } },
+            { E::riiverbi, "Rock: Garage", { { "out_gain", 0.2f } } } } },
         { "Rock: Wall of Guitars", "guitar",
           {
             { E::dissari, "Amp: British Stack, Rhythm" },
             { E::chorus, "Guitar: Hard Left, Hard Right" },
-            { E::presoori, "Rock: Wall of Guitars" } } },
+            { E::presoori, "Rock: Wall of Guitars", { { "out_gain", 0.9f } } } } },
         { "Metal: Tight Rhythm", "guitar",
           {
             { E::dissari, "Metal: Tight Rhythm" },
             { E::moltibandi, "Guitar: Palm Mute Control" },
-            { E::iikuu, "Guitar: Heavy, Tight Rhythm", { { "out_gain", 1.4f } } } } },
+            { E::iikuu, "Guitar: Heavy, Tight Rhythm", { { "out_gain", 2.6f } } } } },
         { "Country: Telecaster Twang", "guitar",
           {
             { E::presoori, "Guitar: Clean Funk Snap" },
             { E::diilei, "Country: Telecaster Twang" },
-            { E::riiverbi, "Guitar: Spring-Style Plate", { { "out_gain", -1.3f } } } } },
+            { E::riiverbi, "Guitar: Spring-Style Plate", { { "out_gain", -0.1f } } } } },
         { "Shoegaze: Wall of Blur", "guitar",
           {
             { E::dissari, "Indie: Fuzz Jangle" },
             { E::chorus, "Shoegaze: Swimming" },
             { E::diilei, "Shoegaze: Blurred Wall" },
-            { E::riiverbi, "Shoegaze: Wash", { { "out_gain", -3.9f } } } } },
+            { E::riiverbi, "Shoegaze: Wash", { { "out_gain", -2.7f } } } } },
         { "Psychedelic: Melting Tape", "guitar",
           {
             { E::flainsari, "Psychedelic: Melting Tape" },
             { E::feisseri, "Psychedelic: 60s Studio Sweep" },
-            { E::riiverbi, "Basic: Warm Chamber" } } },
+            { E::riiverbi, "Basic: Warm Chamber", { { "out_gain", 0.3f } } } } },
         { "Jazz: Late Club", "keys",
           {
             { E::loyly, "Jazz: Club Record" },
@@ -246,7 +246,7 @@ const std::vector<StackPreset>& getStackPresets()
           {
             { E::diilei, "Reggae: Classic Dub Throw" },
             { E::feisseri, "Reggae: Dub Skank" },
-            { E::riiverbi, "Reggae: Dub Chamber", { { "out_gain", -0.4f } } } } },
+            { E::riiverbi, "Reggae: Dub Chamber", { { "out_gain", -0.9f } } } } },
         { "Electronic: Synthwave Poly", "pad",
           {
             { E::chorus, "Electronic: Synthwave Poly" },
@@ -256,27 +256,27 @@ const std::vector<StackPreset>& getStackPresets()
           {
             { E::chorus, "Electronic: Deep House Chords" },
             { E::diilei, "Electronic: Deep House Chords" },
-            { E::riiverbi, "Electronic: Deep House Chords" } } },
+            { E::riiverbi, "Electronic: Deep House Chords", { { "out_gain", -0.3f } } } } },
         { "House: Pumping Loop", "fullmix",
           {
             { E::suodatin, "House: Pump Without a Compressor" },
-            { E::presoori, "Electronic: House Groove", { { "out_gain", -0.3f } } } } },
+            { E::presoori, "Electronic: House Groove", { { "out_gain", 0.5f } } } } },
         { "Techno: Rumble From a Kick", "kick",
           {
             { E::riiverbi, "Electronic: Techno Warehouse" },
             { E::dissari, "Electronic: Techno Rumble Drive" },
             { E::suodatin, "Techno: Rumble Carver" },
-            { E::presoori, "Electronic: Techno Rumble", { { "out_gain", -1.2f } } } } },
+            { E::presoori, "Electronic: Techno Rumble", { { "out_gain", -2.4f } } } } },
         { "Techno: Acid Line", "bass",
           {
             { E::suodatin, "Techno: Acid Squelch" },
             { E::dissari, "Synth: Acid Squelch" },
-            { E::diilei, "Electronic: Techno Stab", { { "out_gain", -2.0f } } } } },
+            { E::diilei, "Electronic: Techno Stab", { { "out_gain", -1.5f } } } } },
         { "Trance: Lead to the Horizon", "pad",
           {
             { E::iikuu, "Trance: Lead Air" },
             { E::diilei, "Electronic: Trance Lead" },
-            { E::riiverbi, "Electronic: Trance Breakdown" } } },
+            { E::riiverbi, "Electronic: Trance Breakdown", { { "out_gain", -0.4f } } } } },
         { "Trance: Gated Pad", "pad",
           {
             { E::suodatin, "Trance: Ready-Made Gate" },
@@ -285,7 +285,7 @@ const std::vector<StackPreset>& getStackPresets()
           {
             { E::chorus, "Electronic: Drum and Bass Reese" },
             { E::dissari, "Synth: Reese, Solid Sub and Teeth" },
-            { E::suodatin, "Drum and Bass: Reese Growl", { { "out_gain", 0.6f } } } } },
+            { E::suodatin, "Drum and Bass: Reese Growl", { { "out_gain", 1.0f } } } } },
         { "Dubstep: Wobble With Teeth", "bass",
           {
             { E::suodatin, "Dubstep: Wobble 1/8" },
@@ -295,7 +295,7 @@ const std::vector<StackPreset>& getStackPresets()
           {
             { E::loyly, "Synth: Pad Cassette" },
             { E::diilei, "Ambient: Frozen Lake" },
-            { E::riiverbi, "Ambient: Ethereal, Four Times the Distance", { { "out_gain", -1.1f } } } } },
+            { E::riiverbi, "Ambient: Ethereal, Four Times the Distance", { { "out_gain", -1.4f } } } } },
         { "Lo-Fi: Study Beat", "fullmix",
           {
             { E::bittikrassari, "Lo-Fi: Hip-Hop Tape and Bits" },
@@ -305,12 +305,12 @@ const std::vector<StackPreset>& getStackPresets()
           {
             { E::iikuu, "Drums: Kick Punch" },
             { E::presoori, "Drums: Kick, More Click" },
-            { E::nakkimuki, "Kick: Four-on-the-Floor Punch", { { "out_gain", -2.3f } } } } },
+            { E::nakkimuki, "Kick: Four-on-the-Floor Punch", { { "out_gain", -1.8f } } } } },
         { "Kick: Hip-Hop, Boom Bap Knock", "kick_machine",
           {
             { E::bittikrassari, "Sampler: 12-Bit Drum Machine" },
             { E::iikuu, "Drums: Kick Punch" },
-            { E::nakkimuki, "Drums: Hip-Hop Knock", { { "out_gain", -1.5f } } } } },
+            { E::nakkimuki, "Drums: Hip-Hop Knock", { { "out_gain", -0.3f } } } } },
         { "Kick: Trap, 808 That Fills the Room", "kick_machine",
           {
             { E::nakkimuki, "Kick: 808 Sausage" },
@@ -321,41 +321,41 @@ const std::vector<StackPreset>& getStackPresets()
             { E::iikuu, "Drums: Kick, Click and Thump" },
             { E::presoori, "Drums: Kick, More Click" },
             { E::nakkimuki, "Kick: Rock Beater Click" },
-            { E::riiverbi, "Drums: Kick, Short Thump Room", { { "out_gain", -3.3f } } } } },
+            { E::riiverbi, "Drums: Kick, Short Thump Room", { { "out_gain", -2.3f } } } } },
         { "Kick: Metal, Every Double Hit Counts", "kick_live",
           {
             { E::iikuu, "Drums: Kick, Metal Click" },
             { E::nakkimuki, "Kick: Metal Double Kick" },
-            { E::limitteri, "Drums: Spikes Off, Body Stays", { { "out_gain", -6.7f } } } } },
+            { E::limitteri, "Drums: Spikes Off, Body Stays", { { "out_gain", -6.1f } } } } },
         { "Kick: Funk, Dry and Tight", "kick_live",
           {
             { E::presoori, "Funk: Pocket" },
-            { E::loyly, "Drums: Transformer Thump", { { "out_gain", -4.8f } } } } },
+            { E::loyly, "Drums: Transformer Thump", { { "out_gain", -3.6f } } } } },
         { "Kick: Jazz, Soft and Open", "kick_live",
           {
             { E::presoori, "Jazz: Barely There" },
             { E::loyly, "Drums: Console Punch" },
-            { E::riiverbi, "Drums: Brush Kit Jazz Room", { { "out_gain", -2.2f } } } } },
+            { E::riiverbi, "Drums: Brush Kit Jazz Room", { { "out_gain", -1.8f } } } } },
         { "Kick: Reggae, Deep and Round", "kick_live",
           {
             { E::iikuu, "Drums: Kick, Deep 808" },
             { E::presoori, "Reggae: Riddim Bounce" },
-            { E::loyly, "Drums: Transformer Thump", { { "out_gain", -3.4f } } } } },
+            { E::loyly, "Drums: Transformer Thump", { { "out_gain", -2.9f } } } } },
         { "Kick: House, Four to the Floor", "kick_machine",
           {
             { E::suodatin, "Drums: Kick Tightener" },
             { E::nakkimuki, "Kick: Four-on-the-Floor Punch" },
-            { E::presoori, "Electronic: House Groove", { { "out_gain", -1.1f } } } } },
+            { E::presoori, "Electronic: House Groove", { { "out_gain", -1.5f } } } } },
         { "Kick: Techno, Dirty and Heavy", "kick_machine",
           {
             { E::dissari, "Techno: Distorted Kick" },
             { E::nakkimuki, "Drums: Techno Loop Weight" },
-            { E::limitteri, "Drums: Spikes Off, Body Stays", { { "out_gain", -6.6f } } } } },
+            { E::limitteri, "Drums: Spikes Off, Body Stays", { { "out_gain", -5.8f } } } } },
         { "Kick: Drum and Bass, Short and Hard", "kick_machine",
           {
             { E::suodatin, "Drums: Kick Tightener" },
             { E::presoori, "Electronic: Drum and Bass Snap" },
-            { E::dissari, "Drums: Kick Saturation", { { "out_gain", -2.2f } } } } },
+            { E::dissari, "Drums: Kick Saturation", { { "out_gain", -1.1f } } } } },
         { "Kick: Lo-Fi, Soft Thud", "kick_machine",
           {
             { E::nakkimuki, "Kick: Lo-Fi Soft Thud" },
@@ -370,17 +370,17 @@ const std::vector<StackPreset>& getStackPresets()
           {
             { E::bittikrassari, "Drums: Crunchy Snare" },
             { E::presoori, "Hip-Hop: Boom Bap Knock" },
-            { E::riiverbi, "Hip-Hop: Boom Bap Snare Room", { { "out_gain", -1.3f } } } } },
+            { E::riiverbi, "Hip-Hop: Boom Bap Snare Room", { { "out_gain", -2.3f } } } } },
         { "Snare: Trap, Clap Snap", "snare_machine",
           {
             { E::nakkimuki, "Snare: Trap Clap Snap" },
             { E::chorus, "Drums: Clap Crowd" },
-            { E::riiverbi, "Hip-Hop: Dark Trap Hall", { { "out_gain", 0.9f } } } } },
+            { E::riiverbi, "Hip-Hop: Dark Trap Hall", { { "out_gain", -0.2f } } } } },
         { "Snare: Rock, Fat and Loud", "snare_live",
           {
             { E::presoori, "Drums: Snare, Fat Tail" },
             { E::nakkimuki, "Snare: Fat Backbeat" },
-            { E::riiverbi, "Drums: Live Kit Room", { { "out_gain", 0.7f } } } } },
+            { E::riiverbi, "Drums: Live Kit Room", { { "out_gain", -0.5f } } } } },
         { "Snare: Metal, Cuts Through the Wall", "snare_live",
           {
             { E::iikuu, "Drums: Snare, Remove Ring" },
@@ -391,12 +391,13 @@ const std::vector<StackPreset>& getStackPresets()
           {
             { E::iikuu, "Drums: Snare, Body and Crack" },
             { E::nakkimuki, "Snare: Vintage Funk Fat" },
-            { E::loyly, "Drums: Console Punch", { { "out_gain", -2.0f } } } } },
+            { E::loyly, "Drums: Console Punch" },
+            { E::limitteri, "Basic: Peak Catcher", { { "out_gain", -2.0f } } } } },
         { "Snare: Jazz, Brushes in the Room", "snare_live",
           {
             { E::presoori, "Jazz: Barely There" },
             { E::loyly, "Drums: Tape Bus Glue" },
-            { E::riiverbi, "Drums: Brush Kit Jazz Room", { { "out_gain", -2.7f } } } } },
+            { E::riiverbi, "Drums: Brush Kit Jazz Room", { { "out_gain", -2.1f } } } } },
         { "Snare: Reggae, Rimshot in Dub", "snare_live",
           {
             { E::nakkimuki, "Snare: Rimshot Bite" },
@@ -406,17 +407,17 @@ const std::vector<StackPreset>& getStackPresets()
           {
             { E::iikuu, "Drums: Snare, Body and Crack" },
             { E::chorus, "Drums: Clap Crowd" },
-            { E::riiverbi, "Electronic: House Clap Room", { { "out_gain", -1.0f } } } } },
+            { E::riiverbi, "Electronic: House Clap Room", { { "out_gain", -0.4f } } } } },
         { "Snare: Techno, Warehouse Crack", "snare_machine",
           {
             { E::dissari, "Drums: Snare Crack" },
             { E::suodatin, "Drums: Snare Crack" },
-            { E::riiverbi, "Electronic: Techno Warehouse", { { "out_gain", -1.4f } } } } },
+            { E::riiverbi, "Electronic: Techno Warehouse", { { "out_gain", -1.0f } } } } },
         { "Snare: Drum and Bass, High and Tight", "snare_machine",
           {
             { E::peikko, "Snare: Tuned Up to Cut Through" },
             { E::presoori, "Electronic: Drum and Bass Snap" },
-            { E::riiverbi, "Electronic: Drum and Bass Air", { { "out_gain", 3.1f } } } } },
+            { E::riiverbi, "Electronic: Drum and Bass Air", { { "out_gain", 1.9f } } } } },
         { "Snare: Lo-Fi, Worn and Fat", "snare_machine",
           {
             { E::iikuu, "Drums: Snare, Fat Lo-Fi" },
@@ -425,38 +426,38 @@ const std::vector<StackPreset>& getStackPresets()
         { "Hats: Pop, Clean Sparkle", "hats_live",
           {
             { E::iikuu, "Drums: Hi-Hats, Clean Sparkle" },
-            { E::presoori, "Drums: Hi-Hats, Even", { { "out_gain", 1.3f } } } } },
+            { E::presoori, "Drums: Hi-Hats, Even", { { "out_gain", 0.1f } } } } },
         { "Hats: Hip-Hop, Old Sampler Shuffle", "hats_machine",
           {
             { E::bittikrassari, "Start Here: Hats, Softer and Older" },
-            { E::diilei, "Drums: Hi-Hat Shuffle", { { "out_gain", -0.2f } } } } },
+            { E::diilei, "Drums: Hi-Hat Shuffle", { { "out_gain", -0.7f } } } } },
         { "Hats: Trap, Rolls That Cut", "hats_machine",
           {
             { E::bittikrassari, "Drums: Trap Hats Aliasing" },
-            { E::nakkimuki, "Hats: Trap Roll Punch", { { "out_gain", -0.5f } } } } },
+            { E::nakkimuki, "Hats: Trap Roll Punch", { { "out_gain", 0.2f } } } } },
         { "Hats: Rock, Tamed and Solid", "hats_live",
           {
             { E::diiassari, "Hats: Tamer" },
             { E::presoori, "Drums: Hi-Hats, Even" },
-            { E::riiverbi, "Drums: Tight Room", { { "out_gain", 0.9f } } } } },
+            { E::riiverbi, "Drums: Tight Room", { { "out_gain", -0.2f } } } } },
         { "Hats: Metal, Tight Tick", "hats_live",
           {
             { E::nakkimuki, "Hats: Tight Tick" },
-            { E::diiassari, "Hats: Tamer", { { "out_gain", -1.2f } } } } },
+            { E::diiassari, "Hats: Tamer", { { "out_gain", -0.1f } } } } },
         { "Hats: Funk, Sixteenths That Move", "hats_live",
           {
             { E::flainsari, "Electronic: Disco Hi-Hat Swirl" },
-            { E::presoori, "Drums: Hi-Hats, Even", { { "out_gain", 1.8f } } } } },
+            { E::presoori, "Drums: Hi-Hats, Even", { { "out_gain", 0.6f } } } } },
         { "Hats: Jazz, Soft Pedal", "hats_live",
           {
             { E::iikuu, "Drums: Overheads, Smooth" },
             { E::presoori, "Jazz: Barely There" },
-            { E::riiverbi, "Drums: Brush Kit Jazz Room", { { "out_gain", -0.5f } } } } },
+            { E::riiverbi, "Drums: Brush Kit Jazz Room", { { "out_gain", -1.5f } } } } },
         { "Hats: Reggae, Into the Dub Echo", "hats_live",
           {
             { E::suodatin, "Drums: Hat Filter Dance" },
             { E::diilei, "Reggae: Classic Dub Throw" },
-            { E::riiverbi, "Reggae: Dub Chamber", { { "out_gain", -1.1f } } } } },
+            { E::riiverbi, "Reggae: Dub Chamber", { { "out_gain", 0.1f } } } } },
         { "Hats: House, Off-Beat Shine", "hats_machine",
           {
             { E::flainsari, "Electronic: House Hat Flange" },
@@ -471,12 +472,12 @@ const std::vector<StackPreset>& getStackPresets()
           {
             { E::iikuu, "Drums: Hi-Hats, Clean Sparkle" },
             { E::feisseri, "Drums: Hats, Synced Eighth" },
-            { E::riiverbi, "Electronic: Drum and Bass Air", { { "out_gain", 0.1f } } } } },
+            { E::riiverbi, "Electronic: Drum and Bass Air", { { "out_gain", 0.4f } } } } },
         { "Hats: Lo-Fi, Dusty and Dark", "hats_machine",
           {
             { E::nakkimuki, "Hats: Dusty Lo-Fi Hats" },
             { E::bittikrassari, "Start Here: Hats, Softer and Older" },
-            { E::loyly, "Drums: Tape Bus Glue", { { "out_gain", -0.9f } } } } },
+            { E::loyly, "Drums: Tape Bus Glue", { { "out_gain", -1.2f } } } } },
         { "Cymbals: Pop, Smooth Overheads", "cymbals_live",
           {
             { E::iikuu, "Drums: Overheads, Smooth" },
@@ -493,21 +494,21 @@ const std::vector<StackPreset>& getStackPresets()
         { "Cymbals: Rock, Thick Wash", "cymbals_live",
           {
             { E::nakkimuki, "Cymbals: Thick Wash" },
-            { E::moltibandi, "Drums: Overheads, Smooth Crash", { { "out_gain", -0.4f } } } } },
+            { E::moltibandi, "Drums: Overheads, Smooth Crash", { { "out_gain", 0.2f } } } } },
         { "Cymbals: Metal, Chaos Under Control", "cymbals_live",
           {
             { E::diiassari, "Cymbals: Tamer" },
             { E::moltibandi, "Drums: Tame Cymbals" },
-            { E::nakkimuki, "Cymbals: Ride Ping", { { "out_gain", -1.5f } } } } },
+            { E::nakkimuki, "Cymbals: Ride Ping", { { "out_gain", -0.4f } } } } },
         { "Cymbals: Funk, Crisp Ride", "cymbals_live",
           {
             { E::nakkimuki, "Cymbals: Ride Ping" },
-            { E::presoori, "Drums: Overheads, Gentle", { { "out_gain", -0.1f } } } } },
+            { E::presoori, "Drums: Overheads, Gentle", { { "out_gain", 0.5f } } } } },
         { "Cymbals: Jazz, Ride in a Small Club", "cymbals_live",
           {
             { E::presoori, "Jazz: Barely There" },
             { E::loyly, "Drums: Tape Bus Glue" },
-            { E::riiverbi, "Jazz: Small Club", { { "out_gain", -0.7f } } } } },
+            { E::riiverbi, "Jazz: Small Club", { { "out_gain", -1.4f } } } } },
         { "Cymbals: Reggae, Splash Into Dub", "cymbals_live",
           {
             { E::diilei, "Reggae: Classic Dub Throw" },
@@ -530,30 +531,30 @@ const std::vector<StackPreset>& getStackPresets()
         { "Cymbals: Lo-Fi, Worn Tape", "cymbals_machine",
           {
             { E::bittikrassari, "Lo-Fi: Hip-Hop Tape and Bits" },
-            { E::loyly, "Drums: Lo-Fi Loop Wobble", { { "out_gain", 1.7f } } } } },
+            { E::loyly, "Drums: Lo-Fi Loop Wobble", { { "out_gain", 1.3f } } } } },
         { "Cymbals: Ambient, Endless Shimmer", "cymbals_machine",
           {
             { E::diilei, "Ambient: Ethereal, Scattered Stars" },
-            { E::riiverbi, "Drums: Hi-Hat Shimmer Tail", { { "out_gain", 0.1f } } } } },
+            { E::riiverbi, "Drums: Hi-Hat Shimmer Tail", { { "out_gain", -0.2f } } } } },
         { "Percussion: Pop, Shine and Width", "perc_live",
           {
-            { E::iikuu, "Drums: Percussion Shine" },
+            { E::iikuu, "Drums: Percussion Shine", { { "b1freq", 70.0f } } },
             { E::chorus, "Percussion: Two Players" },
             { E::riiverbi, "Drums: Percussion, Wooden Room", { { "out_gain", 0.1f } } } } },
         { "Percussion: Hip-Hop, Sampled and Chunky", "perc_machine",
           {
             { E::bittikrassari, "Hip-Hop: Boom Bap Sampler Glue" },
-            { E::presoori, "Hip-Hop: Boom Bap Knock", { { "out_gain", -1.1f } } } } },
+            { E::presoori, "Hip-Hop: Boom Bap Knock", { { "out_gain", -1.5f } } } } },
         { "Percussion: Trap, Dark Pops", "perc_machine",
           {
             { E::peikko, "Percussion: Hand Drums Become Toms" },
             { E::diilei, "Percussion: Wide Bounce" },
-            { E::riiverbi, "Hip-Hop: Dark Trap Hall", { { "out_gain", -0.8f } } } } },
+            { E::riiverbi, "Hip-Hop: Dark Trap Hall", { { "out_gain", -0.5f } } } } },
         { "Percussion: Rock, Tambourine Up Front", "perc_live",
           {
-            { E::iikuu, "Drums: Percussion Shine" },
+            { E::iikuu, "Drums: Percussion Shine", { { "b1freq", 70.0f } } },
             { E::presoori, "Rock: Drum Room Attitude" },
-            { E::riiverbi, "Drums: Live Kit Room", { { "out_gain", 0.8f } } } } },
+            { E::riiverbi, "Drums: Live Kit Room", { { "out_gain", 0.5f } } } } },
         { "Percussion: Metal, War Drums", "perc_live",
           {
             { E::peikko, "Percussion: Hand Drums Become Toms" },
@@ -561,42 +562,306 @@ const std::vector<StackPreset>& getStackPresets()
             { E::riiverbi, "Drums: Toms, Thunder" } } },
         { "Percussion: Funk, Congas in the Pocket", "perc_live",
           {
-            { E::iikuu, "Drums: Percussion Shine" },
+            { E::iikuu, "Drums: Percussion Shine", { { "b1freq", 70.0f } } },
             { E::presoori, "Funk: Pocket" },
-            { E::loyly, "Drums: Console Punch", { { "out_gain", -3.3f } } } } },
+            { E::loyly, "Drums: Console Punch" },
+            { E::limitteri, "Basic: Peak Catcher", { { "out_gain", -2.7f } } } } },
         { "Percussion: Jazz, Hands in the Room", "perc_live",
           {
             { E::presoori, "Jazz: Barely There" },
             { E::loyly, "Drums: Tape Bus Glue" },
-            { E::riiverbi, "Drums: Percussion, Wooden Room", { { "out_gain", -1.8f } } } } },
+            { E::riiverbi, "Drums: Percussion, Wooden Room", { { "out_gain", -1.5f } } } } },
         { "Percussion: Reggae, Dub Bongos", "perc_live",
           {
             { E::diilei, "Percussion: Wide Bounce" },
             { E::feisseri, "Reggae: Dub Skank" },
-            { E::riiverbi, "Reggae: Dub Chamber", { { "out_gain", -0.9f } } } } },
+            { E::riiverbi, "Reggae: Dub Chamber" } } },
         { "Percussion: House, Tribal Loop", "perc_machine",
           {
             { E::iikuu, "Drums: Loop, Make Room for Kick" },
             { E::diilei, "Start Here: Drums, Sixteenth Groove" },
-            { E::presoori, "Electronic: House Groove", { { "out_gain", 1.9f } } } } },
+            { E::presoori, "Electronic: House Groove", { { "out_gain", 0.8f } } } } },
         { "Percussion: Techno, Hypnotic Loop", "perc_machine",
           {
-            { E::suodatin, "Drums: Envelope Snap" },
+            { E::suodatin, "Drums: Envelope Snap", { { "cutoff", 1200.0f }, { "envamount", 50.0f }, { "envsens", 6.0f } } },
             { E::diilei, "Electronic: Dub Techno Haze" },
-            { E::riiverbi, "Electronic: Techno Warehouse", { { "out_gain", -2.2f } } } } },
+            { E::riiverbi, "Electronic: Techno Warehouse" },
+            { E::limitteri, "Basic: Peak Catcher", { { "out_gain", -0.6f } } } } },
         { "Percussion: Drum and Bass, Jungle Shuffle", "perc_machine",
           {
             { E::bittikrassari, "Sampler: Dusty Breaks" },
             { E::diilei, "Drums: Hi-Hat Shuffle" },
-            { E::presoori, "Electronic: Drum and Bass Snap", { { "out_gain", 0.4f } } } } },
+            { E::presoori, "Electronic: Drum and Bass Snap", { { "out_gain", 0.7f } } } } },
         { "Percussion: Lo-Fi, Found on a Tape", "perc_machine",
           {
             { E::bittikrassari, "Drums: Lo-Fi Break" },
-            { E::loyly, "Drums: Lo-Fi Loop Wobble", { { "out_gain", -0.8f } } } } },
+            { E::loyly, "Drums: Lo-Fi Loop Wobble", { { "out_gain", -0.5f } } } } },
         { "Percussion: Ambient, Rain on the Lake", "perc_live",
           {
             { E::diilei, "Ambient: Ethereal, Weather Over Water" },
-            { E::riiverbi, "Ambient: Ethereal, Four Times the Distance", { { "out_gain", -2.6f } } } } },
+            { E::riiverbi, "Ambient: Ethereal, Four Times the Distance", { { "out_gain", -1.4f } } } } },
+        { "Kick: Drum Room Attitude", "kick_live",
+          {
+            { E::presoori, "Rock: Drum Room Attitude" },
+            { E::riiverbi, "Rock: Garage", { { "out_gain", 1.9f } } } } },
+        { "Kick: Big Mic Across the Room", "kick_live",
+          {
+            { E::nakkimuki, "Kick: Rock Beater Click" },
+            { E::presoori, "Drums: Room Pump" },
+            { E::riiverbi, "Drums: Live Kit Room", { { "out_gain", 2.8f } } } } },
+        { "Kick: Heard on a Phone", "kick_machine",
+          {
+            { E::nakkimuki, "Start Here: Kick, Thump and Click" },
+            { E::takakontti, "Metal: Kick Under the Guitars", { { "out_gain", -0.6f } } } } },
+        { "Kick: Boot Full of Bass", "kick_machine",
+          {
+            { E::moltibandi, "Drums: Kick, Tight Sub" },
+            { E::takakontti, "Start Here: Bass, Boot Full of Subs" },
+            { E::limitteri, "Drums: Spikes Off, Body Stays", { { "out_gain", -6.9f } } } } },
+        { "Kick: Tape Pushed Hard", "kick_live",
+          {
+            { E::presoori, "Drums: Kick, More Click" },
+            { E::loyly, "Start Here: Drums, Tape Weight", { { "out_gain", -2.2f } } } } },
+        { "Kick: Bigger Drum, Same Beat", "kick_live",
+          {
+            { E::peikko, "Drums: Same Pitch, Deeper Shells" },
+            { E::iikuu, "Drums: Kick Punch" },
+            { E::presoori, "Start Here: Drums, Snap and Weight", { { "out_gain", -2.1f } } } } },
+        { "Kick: Two Steps Deeper", "kick_machine",
+          {
+            { E::peikko, "Kick: Two Steps Deeper" },
+            { E::nakkimuki, "Kick: Big Lard Thump", { { "out_gain", -0.9f } } } } },
+        { "Kick: Long Tail Under the Bar", "kick_machine",
+          {
+            { E::nakkimuki, "Kick: Long Low Tail" },
+            { E::dissari, "Hip-Hop: 808 Tube Heat" },
+            { E::limitteri, "Drums: Spikes Off, Body Stays", { { "out_gain", -5.9f } } } } },
+        { "Kick: Crunchy Old Sampler", "kick_machine",
+          {
+            { E::bittikrassari, "Drums: Kick Grit" },
+            { E::loyly, "Drums: Transformer Thump", { { "out_gain", -1.6f } } } } },
+        { "Kick: Clean Kick, Filthy Room", "kick_live",
+          {
+            { E::iikuu, "Drums: Kick, Click and Thump" },
+            { E::dissari, "Drums: Clean Kick, Filthy Room" },
+            { E::riiverbi, "Drums: Ambience Only", { { "out_gain", -0.6f } } } } },
+        { "Kick: Festival Hardstyle", "kick_machine",
+          {
+            { E::dissari, "Electronic: Hardstyle Kick Drive", { { "mix", 45.0f } } },
+            { E::presoori, "Electronic: Hardstyle Punch", { { "mix", 60.0f } } },
+            { E::limitteri, "Drums: Spikes Off, Body Stays", { { "out_gain", -5.6f } } } } },
+        { "Kick: Out of the Bass's Way", "kick_live",
+          {
+            { E::suodatin, "Drums: Kick Tightener" },
+            { E::presoori, "Drums: Kick, More Click", { { "out_gain", -1.8f } } } } },
+        { "Kick: Slow Hit in a Hall", "kick_machine",
+          {
+            { E::nakkimuki, "Kick: Big Lard Thump" },
+            { E::riiverbi, "Cinematic: Trailer Hit Hall", { { "out_gain", -0.3f } } } } },
+        { "Kick: Deep and Simple", "kick_live",
+          {
+            { E::takakontti, "Start Here: Kick, More Weight" },
+            { E::presoori, "Drums: Kick, More Click", { { "out_gain", -1.5f } } } } },
+        { "Kick: From the Next Room", "kick_machine",
+          {
+            { E::takakontti, "Techno: Kick From the Next Room" },
+            { E::suodatin, "Hip-Hop: Muffled Next Room" },
+            { E::riiverbi, "Drums: Tight Room" } } },
+        { "Snare: Drum Room Attitude", "snare_live",
+          {
+            { E::presoori, "Rock: Drum Room Attitude" },
+            { E::riiverbi, "Rock: Garage", { { "out_gain", 1.1f } } } } },
+        { "Snare: Slammed Room Behind It", "snare_live",
+          {
+            { E::nakkimuki, "Snare: Weight Under the Crack" },
+            { E::presoori, "Drums: Room Pump", { { "mix", 70.0f } } },
+            { E::riiverbi, "Drums: Tight Room" },
+            { E::limitteri, "Basic: Peak Catcher", { { "gain", 4.0f }, { "out_gain", 0.2f } } } } },
+        { "Snare: Big Gated Eighties", "snare_live",
+          {
+            { E::iikuu, "Drums: Snare, Body and Crack" },
+            { E::presoori, "Drums: Snare Crack" },
+            { E::riiverbi, "Start Here: Drums, Big Gated Eighties", { { "out_gain", -0.5f } } } } },
+        { "Snare: Eighties Ballad", "snare_live",
+          {
+            { E::nakkimuki, "Snare: Crack and Ring" },
+            { E::riiverbi, "Drums: 80s Big Snare" } } },
+        { "Snare: Fat Twin Below", "snare_live",
+          {
+            { E::peikko, "Snare: Fat Twin Below" },
+            { E::presoori, "Drums: Snare, Fat Tail", { { "out_gain", 1.4f } } } } },
+        { "Snare: Ring Out, Body In", "snare_live",
+          {
+            { E::iikuu, "Drums: Snare, Remove Ring" },
+            { E::moltibandi, "Drums: Snare, More Body" },
+            { E::limitteri, "Basic: Peak Catcher", { { "out_gain", 0.9f } } } } },
+        { "Snare: Through a Hot Console", "snare_live",
+          {
+            { E::loyly, "Drums: Console Punch" },
+            { E::presoori, "Drums: Snare Crack" },
+            { E::dissari, "Drums: Tape Crush", { { "out_gain", -1.8f } } } } },
+        { "Snare: Deep Tiled Chamber", "snare_live",
+          {
+            { E::nakkimuki, "Start Here: Snare, Thick Crack" },
+            { E::riiverbi, "Drums: Snare Chamber", { { "out_gain", -0.4f } } } } },
+        { "Snare: Echo on Every Hit", "snare_live",
+          {
+            { E::presoori, "Drums: Snare Crack" },
+            { E::diilei, "Drums: Snare Dub Hit" },
+            { E::riiverbi, "Drums: Snare Plate", { { "out_gain", 0.5f } } } } },
+        { "Snare: Blown Little Speaker", "snare_machine",
+          {
+            { E::dissari, "Lo-Fi: Cheap Speaker" },
+            { E::riiverbi, "Drums: Tight Room", { { "out_gain", -1.1f } } } } },
+        { "Snare: Clap Splash", "snare_machine",
+          {
+            { E::nakkimuki, "Snare: Trap Clap Snap" },
+            { E::riiverbi, "Drums: Claps, Bright Splash", { { "out_gain", -0.7f } } } } },
+        { "Snare: Sucked Backwards", "snare_machine",
+          {
+            { E::presoori, "Start Here: Drums, Reverse-Like Suck", { { "mix", 60.0f } } },
+            { E::riiverbi, "Start Here: Snare, Reversed Rush" },
+            { E::limitteri, "Basic: Peak Catcher", { { "gain", 4.0f }, { "out_gain", 0.4f } } } } },
+        { "Snare: Slow Hit in a Cathedral", "snare_machine",
+          {
+            { E::nakkimuki, "Snare: Weight Under the Crack" },
+            { E::riiverbi, "Cinematic: Trailer Hit Hall", { { "out_gain", 0.8f } } } } },
+        { "Hats: Drum Room Attitude", "hats_live",
+          {
+            { E::presoori, "Rock: Drum Room Attitude" },
+            { E::riiverbi, "Rock: Garage" } } },
+        { "Hats: Sizzle Without the Stick", "hats_live",
+          {
+            { E::iikuu, "Drums: Hi-Hats, Sizzle" },
+            { E::presoori, "Drums: Hi-Hats, Even", { { "out_gain", 1.2f } } } } },
+        { "Hats: Sizzle in the Air", "hats_live",
+          {
+            { E::iikuu, "Drums: Hi-Hats, Sizzle", { { "b4gain", -3.0f }, { "b3gain", -5.0f } } },
+            { E::riiverbi, "Drums: Hi-Hat Shimmer Tail", { { "out_gain", 0.2f } } } } },
+        { "Hats: Pushed Back in the Mix", "hats_live",
+          {
+            { E::diiassari, "Start Here: Hats, Pushed Way Back" },
+            { E::riiverbi, "Drums: Tight Room", { { "out_gain", 3.8f } } } } },
+        { "Hats: Clear Tick, No Harshness", "hats_live",
+          {
+            { E::diiassari, "Hats: Tamer" },
+            { E::nakkimuki, "Start Here: Hats, Clear Tick", { { "out_gain", 0.3f } } } } },
+        { "Hats: Tape Machine Top", "hats_live",
+          {
+            { E::presoori, "Drums: Hi-Hats, Even" },
+            { E::loyly, "Start Here: Drums, Tape Weight" } } },
+        { "Hats: Wider Than the Kit", "hats_live",
+          {
+            { E::iikuu, "Drums: Hi-Hats, Clean Sparkle" },
+            { E::chorus, "Drums: Overheads, Wider", { { "out_gain", 0.6f } } } } },
+        { "Hats: Moving Shine", "hats_machine",
+          {
+            { E::flainsari, "Start Here: Hats, A Little Air" },
+            { E::feisseri, "Start Here: Hats, Moving Shine", { { "out_gain", 1.4f } } } } },
+        { "Hats: Smaller and Sharper", "hats_machine",
+          {
+            { E::peikko, "Hats: Smaller and Sharper" },
+            { E::nakkimuki, "Hats: Tight Tick", { { "out_gain", -1.2f } } } } },
+        { "Hats: Gritty Sizzle", "hats_machine",
+          {
+            { E::bittikrassari, "Drums: Hi-Hat Sizzle" },
+            { E::diiassari, "Hats: Tamer", { { "out_gain", 0.5f } } } } },
+        { "Hats: Sixteenths From Eighths", "hats_machine",
+          {
+            { E::diilei, "Start Here: Drums, Sixteenth Groove" },
+            { E::iikuu, "Drums: Hi-Hats, Clean Sparkle" },
+            { E::riiverbi, "Electronic: Short Club Room", { { "out_gain", 0.3f } } } } },
+        { "Hats: Dug-Up Record", "hats_machine",
+          {
+            { E::iikuu, "Drums: Hi-Hats, Clean Sparkle" },
+            { E::loyly, "Start Here: Drums, Dug-Up Record", { { "out_gain", 1.1f } } } } },
+        { "Cymbals: Drum Room Attitude", "cymbals_live",
+          {
+            { E::presoori, "Rock: Drum Room Attitude" },
+            { E::riiverbi, "Rock: Garage", { { "out_gain", 0.8f } } } } },
+        { "Cymbals: Sizzle Under Control", "cymbals_live",
+          {
+            { E::diiassari, "Drums: Overheads Sizzle Control" },
+            { E::presoori, "Drums: Overheads, Gentle", { { "out_gain", 1.6f } } } } },
+        { "Cymbals: Crash That Never Hurts", "cymbals_live",
+          {
+            { E::diiassari, "Cymbals: Tamer" },
+            { E::moltibandi, "Drums: Overheads, Smooth Crash", { { "out_gain", 0.6f } } } } },
+        { "Cymbals: Overheads on Tape", "cymbals_live",
+          {
+            { E::iikuu, "Drums: Overheads, Smooth" },
+            { E::loyly, "Drums: Tape Bus Glue", { { "out_gain", 1.3f } } } } },
+        { "Cymbals: Shimmer to the Rafters", "cymbals_live",
+          {
+            { E::nakkimuki, "Cymbals: Shimmer Lift" },
+            { E::riiverbi, "Drums: Hi-Hat Shimmer Tail" } } },
+        { "Cymbals: Ride With a Clear Bell", "cymbals_live",
+          {
+            { E::nakkimuki, "Cymbals: Ride Ping" },
+            { E::moltibandi, "Drums: Tame Cymbals" },
+            { E::riiverbi, "Drums: Tight Room", { { "out_gain", -0.9f } } } } },
+        { "Cymbals: Airplane Overhead", "cymbals_live",
+          {
+            { E::flainsari, "Drums: Overhead Airplane" },
+            { E::riiverbi, "Drums: Kit in a Hall" } } },
+        { "Cymbals: Slow Phase Wash", "cymbals_live",
+          {
+            { E::presoori, "Drums: Overheads, Gentle" },
+            { E::feisseri, "Drums: Overhead Wash" },
+            { E::chorus, "Drums: Overheads, Wider", { { "out_gain", 1.7f } } } } },
+        { "Cymbals: Trash Can Lid", "cymbals_machine",
+          {
+            { E::nakkimuki, "Cymbals: Trashy Crash" },
+            { E::dissari, "Drums: Room Mic Grit" } } },
+        { "Cymbals: Swell Into the Chorus", "cymbals_machine",
+          {
+            { E::presoori, "Start Here: Drums, Reverse-Like Suck", { { "mix", 70.0f } } },
+            { E::riiverbi, "Drums: Kit in a Hall" },
+            { E::limitteri, "Basic: Peak Catcher", { { "out_gain", 0.8f } } } } },
+        { "Cymbals: Frozen Crash", "cymbals_machine",
+          {
+            { E::iikuu, "Drums: Overheads, Smooth" },
+            { E::riiverbi, "Start Here: Keys, Frozen Lake", { { "out_gain", 0.9f } } } } },
+        { "Percussion: Drum Room Attitude", "perc_live",
+          {
+            { E::presoori, "Rock: Drum Room Attitude" },
+            { E::riiverbi, "Rock: Garage", { { "out_gain", 1.4f } } } } },
+        { "Percussion: Toms Like Thunder", "perc_live",
+          {
+            { E::iikuu, "Drums: Toms, Big and Clear" },
+            { E::presoori, "Drums: Toms, Big Boom" },
+            { E::riiverbi, "Drums: Toms, Thunder", { { "out_gain", 0.7f } } } } },
+        { "Percussion: Shaker in the Pocket", "perc_live",
+          {
+            { E::diiassari, "Hats: Tamer" },
+            { E::presoori, "Funk: Pocket" },
+            { E::chorus, "Percussion: Two Players", { { "out_gain", -1.1f } } } } },
+        { "Percussion: Tambourine Sparkle", "perc_live",
+          {
+            { E::flainsari, "Drums: Tambourine Sparkle" },
+            { E::riiverbi, "Drums: Percussion, Wooden Room" } } },
+        { "Drums: Loop, Garage Band Attitude", "drums",
+          {
+            { E::bittikrassari, "Sampler: 40k Hip-Hop Classic" },
+            { E::presoori, "Rock: Drum Room Attitude" },
+            { E::riiverbi, "Rock: Garage", { { "out_gain", 0.3f } } } } },
+        { "Drums: Loop, One Tight Room", "drums",
+          {
+            { E::moltibandi, "Drums: Glue, Keep the Snap" },
+            { E::riiverbi, "Start Here: Drums, One Tight Room" } } },
+        { "Drums: Loop, Room Explosion", "drums",
+          {
+            { E::moltibandi, "Drums: Room Explosion" },
+            { E::loyly, "Drums: Console Punch" } } },
+        { "Drums: Loop, Greasy Breakbeat", "drums",
+          {
+            { E::nakkimuki, "Drums: Breakbeat Grease" },
+            { E::presoori, "Drums: Break, Crunchy" } } },
+        { "Drums: Loop, Hand Drums on Tape", "drums",
+          {
+            { E::presoori, "Funk: Pocket" },
+            { E::loyly, "Drums: Tape Bus Glue" },
+            { E::riiverbi, "Drums: Percussion, Wooden Room", { { "out_gain", -3.5f } } } } },
     };
     return presets;
 }

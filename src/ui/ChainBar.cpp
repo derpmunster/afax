@@ -22,7 +22,7 @@ namespace
         { nullptr, "Drums and bass", "Drums|Bass" },
         { nullptr, "Guitars, keys and synths", "Guitar|Acoustic|Keys|Synth|Strings" },
         { nullptr, "Mix, master and effects", "Mix Bus|Master|Send|Fix|FX" },
-        { "One drum, by genre", "Kick", "Kick" },
+        { "One drum", "Kick", "Kick" },
         { nullptr, "Snare and clap", "Snare" },
         { nullptr, "Hats", "Hats" },
         { nullptr, "Cymbals", "Cymbals" },

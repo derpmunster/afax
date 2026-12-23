@@ -258,3 +258,11 @@ Eetu asked for "a simple bass presence, and low end boosting plugin", as simple 
 
 ## D80: Takakontti is Eetu's own car (Eetu, 2026-12-23)
 Eetu asked for it to resemble his car, an emerald metallic green saloon from 2000, with the plate LOW-3455 "in Finnish EUR plate style". The car has no badge and no model name, because no theme uses a logo. Metallic paint is three flat greens, since the look has no gradients. The plate used to show Frequency; the line above the graph says it now.
+
+## D90: Most new stacks are for one drum (Eetu, 2026-12-23)
+"My preference is to process hats, cymbals, snares, and kicks separately so I won't be utilizing many full drumkit stacks, but these are useful for loops." So 55 of the 60 stacks added after 1.0 are for one kind of drum, and the five for whole kits say Loop in their name. Eetu "really liked the Rock Drum Room Attitude stack": its pair of effects (a squashed room, then a garage) is now there for each kind of drum. The stacks of 1.0 are one per genre; the new ones are named after what they do. The menu header says "One drum" instead of "One drum, by genre".
+
+## D91: A stack has to work on more than the loop it was made with (Eetu, 2026-12-23)
+"We need to test the stacks more universally when there are more presets." `tools/reel/make_wide_loops.py` makes 79 loops from free recordings: acoustic and electronic kits, breaks, bongos, shakers, basses, guitars, keys, pads and voices. `afax_preset_check wide --wide` plays every stack on every loop of its kind, as loud as Set Level makes it, hot (peaks at -1 dBFS) and quiet (peaks at -18 dBFS). The limits are wider than for the loop a stack was made with, and a compressor may give a quiet sound more and a hot one less.
+
+It found about 15 stacks of 1.0 that were too loud, too quiet or peaked on some material. They are corrected, and the level of each stack is now set by the middle of all recordings instead of one loop, while its own loop stays within 1.5 dB. Old projects keep the settings they were saved with. Two cases are left, both with very quiet input: "Percussion: Techno, Hypnotic Loop" stays 8 dB down on a shaker, because its filter opens with the sound, and "Ambient: Frozen Lake" loses 5.4 dB in mono on one pad. "FX: Old Radio in the Next Room" may change the level, because a radio has no lows.
