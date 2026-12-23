@@ -86,7 +86,7 @@ Stereo handling: ÄfÄX runs in mono or stereo (input layout = output layout). M
 
 - **Lo-fi character:** Murskaaja (bitcrusher), Löyly (tape, vinyl, grain, wobble) and Räyhääjä's Radio Speaker cabinet turn clean sounds into dusty, crunchy, nostalgic ones.
 - **Vocal telephone and radio effects:** Iikuu **FX: Telephone**, Suodatin **Basic: Band-Pass Telephone**, Murskaaja **FX: Phone Line** and Räyhääjä **Vocal: Megaphone** give you four flavours of "voice through a bad speaker".
-- **Experimental sound design:** Suodatin's step sequencer and Vowel filter, Väpättäjä's Through-Zero flanger, Piu-Pau's endless phaser and Kaikuu/Kaivo's Freeze turn any source into motion and texture.
+- **Experimental sound design:** Suodatin's step sequencer and Vowel filter, Väpättäjä's Through-Zero flanger and rotary speaker, Piu-Pau's endless phaser and Kaikuu/Kaivo's Freeze turn any source into motion and texture.
 
 > **Try This:** Put ÄfÄX on a vocal, choose Iikuu and load **FX: Telephone**. Then switch the effect menu to Suodatin and load **Basic: Band-Pass Telephone**. Same job, two different phones.
 
@@ -405,20 +405,22 @@ New in v0.6.0, all off until you use them:
 ---
 
 #### Väpättäjä (Retro Flanger) · key `flainsari`
-Jet, tape, 70s studio and through-zero flanging, sweeps that rise or fall without end, and one-shot risers in time with the song. **Best on:** guitars, drums, synths, transitions.
+Jet, tape, 70s studio and through-zero flanging, a rotary speaker, a pedal with a wide sweep, sweeps that rise or fall without end, and one-shot risers in time with the song. **Best on:** guitars, organs, drums, synths, transitions.
 
 | Control | ID | Range (default) | Low → Mid → High |
 |---|---|---|---|
-| Rate | `flainsari.rate` | 0.02–10 Hz (0.25) | 0.05: slow jet plane → 0.25 → 5+: wobbly, vibrato-like |
+| Rate | `flainsari.rate` | 0.02–10 Hz (0.25) | 0.05: slow jet plane → 0.25 → 5+: wobbly, vibrato-like. Rotary follows it only with Rotor As Rate |
 | Depth | `flainsari.depth` | 0–100 % (70) | 0: static comb → 70 → 100: full sweep |
 | Feedback | `flainsari.feedback` | −95 to +95 % (50) | negative: hollow, nasal · 0: soft · +80: metallic, screaming jet |
 | Manual | `flainsari.manual` | 0.2–10 ms (2.5) | 0.2: high, zingy → 2.5 → 10: low, chorus-like |
-| Style | `flainsari.style` | Jet / Tape / Studio 70s / Through-Zero (Jet) | Jet: bright, classic · Tape: two-machine flange, softer feedback · Studio 70s: dark BBD with Age noise · Through-Zero: the sweep passes "through" the dry signal (adds latency = Manual) |
+| Style | `flainsari.style` | Jet / Tape / Studio 70s / Through-Zero / Rotary / Stompbox (Jet) | Jet: bright, classic · Tape: two-machine flange, softer feedback · Studio 70s: dark BBD with Age noise · Through-Zero: the sweep passes "through" the dry signal (adds latency = Manual) · Rotary: a spinning organ speaker · Stompbox: a pedal's sweep, up to 4.5 octaves wide where the first three move by less than one |
 | Sweep | `flainsari.sweep` | Back and Forth / Endless Up / Endless Down / One-Shot Up / One-Shot Down (Back and Forth) | Endless: seems to rise or fall forever, at Rate · One-Shot: silent until you press Start, then one long sweep |
 | Length | `flainsari.length` | 1 / 2 / 4 / 8 / 16 bars (4) | how long a one-shot takes, in the song's tempo |
 | Start | `flainsari.start` | Off/On (Off) | plays the one-shot. Off and on again plays it once more |
+| Rotor | `flainsari.rotor` | Slow / Fast / Brake / As Rate (Slow) | for Rotary: 0.8 or 6.7 turns a second, stopped, or as fast as Rate |
 
 Advanced: **Sync**, **Note** (default 1/1), **Stereo Phase** (0–180, 45; it was 90 before v0.7.0, but in mono 45 keeps far more of the sweep), **LFO Shape** (Sine/Triangle/Random; for Back and Forth), **Age** (0–100 %, 20; darkens, adds noise in Studio 70s), **Auto Gain** (On; Off in projects saved before v0.6.0) keeps a deep sweep as loud as the input.
+**The rotary speaker:** set Style to Rotary and play the Rotor switch, or automate it: Slow under the verse, Fast on the last chord. A horn turns for the highs and a drum for the lows. The horn takes about a second to change speed and the drum about four, as in the heavy wooden cabinets behind electric organs. Depth is how strongly it swings, Stereo Phase the angle between the two microphones, and Feedback at 0 % the purest sound. Sweep and LFO Shape rest in this style, because a rotor only goes round. There is no dry sound in it, so blend with Mix if you want some.
 **A riser that ends on the drop:** Sweep One-Shot Up, Length 4 bars, and automate Start to switch on exactly four bars before the drop. The dry sound is back on the downbeat.
 **Don't:** use Feedback near ±95 % on full mixes. It whistles. Keep it under 60 % on buses.
 

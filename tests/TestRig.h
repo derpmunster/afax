@@ -121,6 +121,25 @@ inline juce::AudioBuffer<float> noise (double sr, double seconds, float amp, int
     return b;
 }
 
+/** What is left above 6 kHz: clicks, when the input is a low tone. */
+inline double loudestClickDb (const juce::AudioBuffer<float>& b, int start, double sr = 48000.0)
+{
+    const auto hp = juce::dsp::IIR::Coefficients<float>::makeHighPass (sr, 6000.0f);
+    juce::dsp::IIR::Filter<float> f[3];
+    for (auto& x : f)
+        x.coefficients = hp;
+    float peak = 0.0f;
+    for (int i = 0; i < b.getNumSamples(); ++i)
+    {
+        float v = b.getSample (0, i);
+        for (auto& x : f)
+            v = x.processSample (v);
+        if (i >= start)
+            peak = std::max (peak, std::abs (v));
+    }
+    return juce::Decibels::gainToDecibels ((double) peak, -200.0);
+}
+
 /** Energy that is not a harmonic of `f`, relative to the harmonics (dB): aliasing. */
 inline double aliasDb (const juce::AudioBuffer<float>& out, double sr, double f)
 {

@@ -227,6 +227,15 @@ Brief: `docs/prompts/INSTALLER_1_0.md` (approved by Eetu, 2026-12-22). From here
 | Tried by hand by Eetu on Windows | waiting for the test version |
 | Tried by hand on a Mac | nobody yet |
 
+### 3. New in Väpättäjä
+
+| Item | Status |
+| --- | --- |
+| Rotary: a rotary speaker with a Slow, Fast and Brake switch (Eetu, 2026-12-23) | done (D68) |
+| Stompbox: a flanger pedal with a sweep of up to 4.5 octaves | done (D68) |
+| 15 presets for them, 1,467 in total | done, each one within the preset rules |
+| Everything that was there before | sounds bit for bit the same: all 1,452 older presets and 17 defaults were compared |
+
 ## Later
 
 Nothing is planned yet.

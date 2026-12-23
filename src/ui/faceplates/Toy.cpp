@@ -5,7 +5,7 @@
 namespace afax
 {
 
-/** Väpättäjä: a propeller cap. The propeller turns once per sweep. */
+/** Väpättäjä: a propeller cap. The propeller turns once per sweep, and with the horn of the rotary speaker. */
 const Look toyLook {
     "Spinning",
     "Toys put away (bypassed)",
@@ -72,11 +72,13 @@ const Look toyLook {
         // The comb of notches at this point of the sweep.
         const auto& flanger = r.as<Flainsari>();
         const int sweep = juce::roundToInt (r.value ("sweep"));
-        const auto where = sweep == Flainsari::endlessUp ? juce::String ("Always rising")
+        const bool rotary = juce::roundToInt (r.value ("style")) == Flainsari::rotary;
+        const auto where = rotary ? "Turning " + juce::String (flanger.turnsNow(), 1) + " times a second"
+                         : sweep == Flainsari::endlessUp ? juce::String ("Always rising")
                          : sweep == Flainsari::endlessDown ? juce::String ("Always falling")
                          : sweep == Flainsari::backAndForth || flanger.isSweeping() ? "Delay " + juce::String (flanger.delayNow(), 2) + " ms"
                          : r.value ("start") > 0.5f ? juce::String ("Sweep done") : juce::String ("Waiting for Start");
-        instrument::caption (g, a.graph, inks, "Notches right now", where);
+        instrument::caption (g, a.graph, inks, rotary ? "Loudness right now" : "Notches right now", where);
         instrument::frequencyAxis (g, a.graph, inks);
         instrument::response (g, a.graph, inks, inks.signal, [&] (float hz) { return flanger.responseNow (hz); });
     }

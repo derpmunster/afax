@@ -226,7 +226,7 @@ namespace
             { "flainsari.depth", "How far the sweep travels." },
             { "flainsari.feedback", "Makes the sweep ring. Below zero sounds hollow, above zero metallic." },
             { "flainsari.manual", "Centre of the sweep: short delays sound sharp, long ones chorus-like." },
-            { "flainsari.style", "The type of flanger, from jet plane to tape reels passing each other." },
+            { "flainsari.style", "The type of flanger, from jet plane to tape reels. Rotary is a spinning organ speaker, Stompbox a pedal with a wide sweep." },
             { "flainsari.sync", "Locks the sweep to the song's tempo." },
             { "flainsari.note", "Length of one sweep, when Sync is on." },
             { "flainsari.stereo", "Offsets the right side's sweep from the left, for a wider sound." },
@@ -236,6 +236,7 @@ namespace
             { "flainsari.sweep", "How the sweep moves: back and forth, rising or falling without end, or once through as a riser." },
             { "flainsari.length", "How many bars a one-shot sweep takes." },
             { "flainsari.start", "Plays the one-shot sweep. Switch it off and on to play it again, or automate it so the sweep ends on the drop." },
+            { "flainsari.rotor", "The switch of the Rotary style's speaker: slow, fast, stopped, or as fast as Rate. It takes a moment to get there." },
 
             // Piu-Pau
             { "feisseri.rate", "Speed of the sweep." },

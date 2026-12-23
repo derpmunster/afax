@@ -433,3 +433,4 @@
 "peikko.melody",
 "peikko.note",
 "peikko.glide",
+"flainsari.rotor",

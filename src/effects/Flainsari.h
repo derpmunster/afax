@@ -7,7 +7,8 @@
 namespace afax
 {
 
-/** Väpättäjä — retro flanger: jet, tape, 70s studio (BBD) and through-zero styles.
+/** Väpättäjä — retro flanger: jet, tape, 70s studio (BBD) and through-zero styles, a rotary
+    speaker and a pedal with a wide sweep.
 
     Sweep (v0.7.0) says where the comb goes:
     - Back and Forth: the classic LFO.
@@ -15,7 +16,16 @@ namespace afax
       out at the ends, so the sound seems to rise or fall for ever.
     - One-Shot Up / Down: silent until Start is switched on; then one long sweep over Length, in
       the song's tempo, and back to the dry sound: a riser that ends on the drop, or a fall
-      after it. Off and on again plays it once more. */
+      after it. Off and on again plays it once more.
+
+    v1.0.0 adds two styles:
+    - Rotary: a cabinet with a horn for the highs and a drum for the lows, turning in front of two
+      microphones. What turns towards you comes sooner, louder and brighter, so every turn bends
+      the note once and pulses once. It is heard without the dry sound, which would make a comb of
+      it. Rotor is the switch every organ player knows; the rotors are heavy and take a moment to
+      follow it.
+    - Stompbox: the sweep of a flanger pedal, up to four and a half octaves wide. The older styles
+      move by less than one, except Through-Zero. */
 class Flainsari final : public EffectBase
 {
 public:
@@ -23,8 +33,11 @@ public:
 
     enum P { rate, depth, feedback, manual, style, sync, note, stereo, shape, age, autoGain,
              sweep, length, startSweep, // v0.7.0
+             rotor,                     // v1.0.0
              numParams };
+    enum Style { jet, tape, studio70s, throughZero, rotary, stompbox };
     enum Sweep { backAndForth, endlessUp, endlessDown, shotUp, shotDown };
+    enum RotorSpeed { slow, fast, brake, asRate };
 
     void addParameters (juce::AudioProcessorParameterGroup& g) override
     {
@@ -32,7 +45,7 @@ public:
         addFloat (g, "depth", "Depth", 0.0f, 100.0f, 70.0f, Unit::percent, true);
         addFloat (g, "feedback", "Feedback", -95.0f, 95.0f, 50.0f, Unit::percent, true);
         addFloat (g, "manual", "Manual", 0.2f, 10.0f, 2.5f, Unit::ms, true, 2.0f);
-        addChoice (g, "style", "Style", { "Jet", "Tape", "Studio 70s", "Through-Zero" }, 0, true);
+        addChoice (g, "style", "Style", { "Jet", "Tape", "Studio 70s", "Through-Zero", "Rotary", "Stompbox" }, 0, true, 4); // four before v1.0.0
         addBool (g, "sync", "Sync", false, false);
         addChoice (g, "note", "Note", noteDivisionNames(), 14, false); // 1 bar
         addFloat (g, "stereo", "Stereo Phase", 0.0f, 180.0f, 45.0f, Unit::degrees, false); // 90 before v0.7.0: in mono, 45 keeps far more of the sweep
@@ -46,12 +59,23 @@ public:
         addChoice (g, "sweep", "Sweep", { "Back and Forth", "Endless Up", "Endless Down", "One-Shot Up", "One-Shot Down" }, 0, true);
         addChoice (g, "length", "Length", { "1 bar", "2 bars", "4 bars", "8 bars", "16 bars" }, 2, true);
         addBool (g, "start", "Start", false, true);
+        // v1.0.0 (appended).
+        setVersionHint (5);
+        addChoice (g, "rotor", "Rotor", { "Slow", "Fast", "Brake", "As Rate" }, 0, true);
     }
 
     void prepare (const juce::dsp::ProcessSpec& spec) override
     {
         sr = spec.sampleRate;
         level.prepare (sr, (int) spec.maximumBlockSize, 1.5f);
+        drumSplit.setType (juce::dsp::LinkwitzRileyFilterType::lowpass);
+        hornSplit.setType (juce::dsp::LinkwitzRileyFilterType::highpass);
+        for (auto* f : { &drumSplit, &hornSplit })
+        {
+            f->prepare ({ sr, spec.maximumBlockSize, 2 });
+            f->setCutoffFrequency (split);
+        }
+        hornTop.setCutoff (sr, beam);
         line.setMaxSamples ((int) std::ceil (0.036 * sr), 2);
         dryLine.setMaxSamples ((int) std::ceil (0.012 * sr), 2);
     }
@@ -63,6 +87,8 @@ public:
         line.clear(); dryLine.clear();
         lfo[0].reset (0.0f); lfo[1].reset (0.0f);
         bbd.reset(); fb = {};
+        drumSplit.reset(); hornSplit.reset(); hornTop.reset();
+        horn = drum = {};
         level.reset();
         travel = 0.0f;
         shotAt = 1.0;
@@ -78,13 +104,14 @@ public:
         const int nch = std::min (2, b.getNumChannels());
         level.before (b, n);
 
-        const int st = pi (style), way = pi (sweep);
+        const int st = pi (style), way = st == rotary ? (int) backAndForth : pi (sweep); // a rotor only goes round
         const float hz = pb (sync) ? (float) (c.bpm / 60.0 / noteDivisionBeats (pi (note))) : p (rate);
         const float phaseOff = p (stereo) / 360.0f;
         const auto shp = pi (shape) == 0 ? dsp::Lfo::Shape::sine : (pi (shape) == 1 ? dsp::Lfo::Shape::triangle : dsp::Lfo::Shape::random);
         const float ageAmt = p (age) / 100.0f;
         const bool tz = st == 3;
-        const float darkHz = st == 2 ? 9000.0f - 6000.0f * ageAmt : (st == 1 ? 12000.0f - 5000.0f * ageAmt : 18000.0f - 8000.0f * ageAmt);
+        const float darkHz = st == 2 ? 9000.0f - 6000.0f * ageAmt : (st == 1 ? 12000.0f - 5000.0f * ageAmt
+                           : st == rotary ? 11000.0f - 7000.0f * ageAmt : (st == stompbox ? 14000.0f - 8000.0f * ageAmt : 18000.0f - 8000.0f * ageAmt));
         bbd.setCutoff (sr, darkHz);
 
         // Ramps from block to block, so nothing steps when these are automated.
@@ -99,12 +126,18 @@ public:
         {
             polarity = st == 0 && lastFeedback < 0.0f ? -1.0f : 1.0f;
             wasStarted = pb (startSweep); // a project saved with Start on doesn't open with a sweep
+            horn.hz = hornSpeed (hz);
+            drum.hz = drumGear * horn.hz;
         }
         fresh = false;
         shown.dry.store (tz ? dryDelay / (float) sr : 0.0f, std::memory_order_relaxed);
         shown.dark.store (darkHz, std::memory_order_relaxed);
 
-        if (way != backAndForth)
+        if (st == rotary)
+        {
+            turning (b, n, nch, hz, phaseOff, dep, fbAmt, centre);
+        }
+        else if (way != backAndForth)
         {
             travelling (c, n, nch, way, hz, phaseOff, ageAmt, st, tz ? dryDelay : 0.0f, dep, fbAmt, centre);
         }
@@ -121,7 +154,9 @@ public:
                     const float l = lfo[(size_t) ch].process (sr, hz, shp, ch == 1 ? phaseOff : 0.0f);
                     // Through-zero: wet sweeps 0..2×centre while the dry path sits at centre,
                     // so the two cross and the notches pass through zero delay.
-                    const float d = tz ? c0 * (1.0f + d0 * l) : c0 * (1.0f + d0 * 0.95f * (0.5f * l + 0.5f)) * 0.5f + 0.2f;
+                    const float d = tz ? c0 * (1.0f + d0 * l)
+                                  : st == stompbox ? std::min (c0 * std::exp2 (wideOctaves * d0 * l), 0.022f * (float) sr)
+                                                   : c0 * (1.0f + d0 * 0.95f * (0.5f * l + 0.5f)) * 0.5f + 0.2f;
                     at[ch] = std::max (1.0f, d);
                     float wet = line.read (ch, at[ch]);
                     wet = bbd.lowPass (wet, ch);
@@ -156,11 +191,23 @@ public:
     float responseNow (float hz) const
     {
         const auto late = [hz] (float seconds) { return std::polar (1.0f, -dsp::twoPi * hz * seconds); };
+        const auto bend = [this] (float f) { return std::tan (dsp::pi * std::min (0.49f, f / (float) sr)); }; // as digital filters do near the top
+        const auto below = [&] (float corner) { return 1.0f / std::complex<float> (1.0f, bend (hz) / bend (corner)); };
+        const float dark = shown.dark.load (std::memory_order_relaxed);
+        if (shown.rotary.load (std::memory_order_relaxed))
+        {
+            Side s;
+            for (size_t k = 0; k < s.size(); ++k)
+                s[k] = shown.side[k].load (std::memory_order_relaxed);
+            const std::complex<float> w (0.0f, bend (hz) / bend (split)), steep = 1.0f / (1.0f + w * (juce::MathConstants<float>::sqrt2 + w));
+            const auto fromDrum = steep * steep * late (s[drumLate]), fromHorn = w * w * w * w * steep * steep * below (dark) * late (s[hornLate]), dull = below (beam) * fromHorn;
+            const auto loop = shown.feedback.load (std::memory_order_relaxed) * late (1.0f / (float) sr) * (fromDrum + fromHorn);
+            return dsp::gainToDb (std::abs ((s[low] * fromDrum + s[mid] * dull + s[top] * (fromHorn - dull)) / (1.0f - loop)));
+        }
         std::complex<float> wet = 0.0f;
         for (const auto& c : shown.combs)
             wet += c.gain.load (std::memory_order_relaxed) * late (c.seconds.load (std::memory_order_relaxed));
-        const auto bend = [this] (float f) { return std::tan (dsp::pi * std::min (0.49f, f / (float) sr)); }; // as digital filters do near the top
-        wet /= std::complex<float> (1.0f, bend (hz) / bend (shown.dark.load (std::memory_order_relaxed)));
+        wet *= below (dark);
         wet /= 1.0f - shown.feedback.load (std::memory_order_relaxed) * late (1.0f / (float) sr) * wet; // the loop is a sample longer
         const auto dry = late (shown.dry.load (std::memory_order_relaxed));
         return dsp::gainToDb (std::abs (dry + 0.5f * shown.loud.load (std::memory_order_relaxed) * (shown.polarity.load (std::memory_order_relaxed) * wet - dry)));
@@ -169,13 +216,16 @@ public:
     /** How far apart the two copies of the sound are right now, in ms. */
     float delayNow() const { return 1000.0f * std::abs (shown.combs[0].seconds.load (std::memory_order_relaxed) - shown.dry.load (std::memory_order_relaxed)); }
 
+    /** Rotary: how many times a second the horn goes round. */
+    float turnsNow() const { return shown.turns.load (std::memory_order_relaxed); }
+
     /** One-shot sweeps are silent until Start. */
     bool isSweeping() const { return shown.loud.load (std::memory_order_relaxed) > 0.0f; }
 
     juce::String getStatusText() const override
     {
         const int way = pi (sweep);
-        if (way != shotUp && way != shotDown)
+        if ((way != shotUp && way != shotDown) || pi (style) == rotary)
             return {};
         const float at = shotShown.load (std::memory_order_relaxed);
         if (at < 1.0f)
@@ -224,9 +274,96 @@ private:
             shown.combs[k].seconds.store (combs[k].first / (float) sr, std::memory_order_relaxed);
             shown.combs[k].gain.store (combs[k].second, std::memory_order_relaxed);
         }
+        shown.rotary.store (false, std::memory_order_relaxed);
         shown.loud.store (loud, std::memory_order_relaxed);
         shown.feedback.store (loopGain, std::memory_order_relaxed);
         shown.polarity.store (polarity, std::memory_order_relaxed);
+    }
+
+    /** What one microphone gets from the cabinet at one moment: how late, and how loud. */
+    enum { hornLate, drumLate, low, mid, top };
+    using Side = std::array<float, 5>;
+
+    /** One of the cabinet's two rotors: where it points (in turns, 0 at the left microphone) and how fast it turns. */
+    struct Rotor
+    {
+        float at = 0.0f, hz = 0.0f;
+
+        /** `follow`: how much of the way to a new speed one sample takes, on the way up and on the way down. */
+        void turn (float to, bool stop, std::pair<float, float> follow, float seconds) noexcept
+        {
+            if (stop && hz <= 0.0f)
+                return;
+            const float aim = stop ? crawl : to; // the brake lets it roll on until it points at the microphone
+            hz += (aim - hz) * (aim > hz ? follow.first : follow.second);
+            at += hz * seconds;
+            if (at < 1.0f)
+                return;
+            at -= std::floor (at);
+            if (stop && hz < 1.2f * crawl)
+                at = hz = 0.0f;
+        }
+        static constexpr float crawl = 0.2f;
+    };
+
+    float hornSpeed (float rateHz) const noexcept
+    {
+        switch (pi (rotor))
+        {
+            case slow:  return 0.8f; // turns a second, as in the cabinets of the sixties
+            case fast:  return 6.7f;
+            case brake: return 0.0f;
+            default:    return rateHz;
+        }
+    }
+
+    /** Rotary: a horn for the highs and a drum for the lows, turning the opposite way and a little slower. */
+    void turning (juce::AudioBuffer<float>& b, int n, int nch, float hz, float phaseOff, const Ramp& dep, const Ramp& fbAmt, const Ramp& centre) noexcept
+    {
+        const float seconds = 1.0f / (float) sr, hornHz = hornSpeed (hz);
+        const bool stop = pi (rotor) == brake;
+        const auto weight = [seconds] (float up, float down) { return std::pair { 1.0f - std::exp (-seconds / up), 1.0f - std::exp (-seconds / down) }; };
+        const auto light = weight (0.4f, 0.6f), heavy = weight (1.7f, 2.0f);
+        Side now {};
+        for (int i = 0; i < n; ++i)
+        {
+            const float turn = dep.at (i), ring = 0.5f * fbAmt.at (i), c0 = centre.at (i);
+            horn.turn (hornHz, stop, light, seconds);
+            drum.turn (drumGear * hornHz, stop, heavy, seconds);
+            // The way to the microphone gets longer and shorter by the size of the rotor.
+            const float hornReach = std::min (0.0008f * turn * (float) sr, 0.9f * c0), drumReach = std::min (0.0005f * turn * (float) sr, 0.9f * c0);
+            for (int ch = 0; ch < nch; ++ch)
+            {
+                auto* x = b.getWritePointer (ch);
+                const float side = ch == 1 ? phaseOff : 0.0f;
+                const float facing = std::cos (dsp::twoPi * (horn.at - side)), below = std::cos (dsp::twoPi * (drum.at + side)); // 1: at this microphone, -1: away from it
+                const float away = 0.5f - 0.5f * facing;
+                Side s;
+                s[hornLate] = std::max (1.0f, c0 - hornReach * facing);
+                s[drumLate] = std::max (1.0f, c0 - drumReach * below);
+                s[low] = 1.0f - 0.5f * turn * (0.5f - 0.5f * below);
+                s[mid] = 1.0f - 0.5f * turn * away;
+                s[top] = 1.0f - std::min (0.95f, 1.25f * turn) * away; // a horn beams its top end
+
+                const float fromDrum = drumSplit.processSample (ch, line.read (ch, s[drumLate]));
+                const float fromHorn = hornSplit.processSample (ch, bbd.lowPass (line.read (ch, s[hornLate]), ch));
+                const float dull = hornTop.lowPass (fromHorn, ch);
+                line.push (ch, x[i] + std::tanh (ring * fb[(size_t) ch]));
+                fb[(size_t) ch] = fromDrum + fromHorn;
+                x[i] = s[low] * fromDrum + s[mid] * dull + s[top] * (fromHorn - dull);
+                if (ch == 0)
+                    now = s;
+            }
+            line.advance();
+        }
+        liveSweep.store (horn.at, std::memory_order_relaxed);
+        now[hornLate] *= seconds;
+        now[drumLate] *= seconds;
+        for (size_t k = 0; k < now.size(); ++k)
+            shown.side[k].store (now[k], std::memory_order_relaxed);
+        shown.feedback.store (0.5f * lastFeedback, std::memory_order_relaxed);
+        shown.turns.store (horn.hz, std::memory_order_relaxed);
+        shown.rotary.store (true, std::memory_order_relaxed);
     }
 
     /** Endless and one-shot sweeps: combs that only ever go one way. */
@@ -326,6 +463,10 @@ private:
         show (combs, shot ? shotWet : 1.0f, lastFeedback * (shot ? 0.4f + 0.6f * shotWet : 1.0f / 1.2f));
     }
 
+    static constexpr float wideOctaves = 2.25f; // Stompbox: this far to each side of Manual with Depth at 100 %
+    static constexpr float drumGear = 0.85f;    // Rotary: the drum's speed against the horn's
+    static constexpr float split = 800.0f, beam = 3500.0f; // Hz: the horn takes over at the first, and points like a torch above the second
+
     double sr = 44100.0;
     dsp::LevelKeeper level;
     dsp::DelayLine line, dryLine;
@@ -345,7 +486,14 @@ private:
         struct Comb { std::atomic<float> seconds { 0.001f }, gain { 0.0f }; };
         std::array<Comb, 3> combs;
         std::atomic<float> dry { 0.0f }, dark { 18000.0f }, loud { 0.0f }, feedback { 0.0f }, polarity { 1.0f };
+        std::atomic<bool> rotary { false }; // then these count instead of the combs
+        std::array<std::atomic<float>, 5> side {};
+        std::atomic<float> turns { 0.0f };
     } shown;
+    // v1.0.0
+    Rotor horn, drum;
+    juce::dsp::LinkwitzRileyFilter<float> drumSplit, hornSplit;
+    dsp::OnePole hornTop;
 };
 
 /** Feisseri — phaser with 2–24 virtual-analog allpass stages, OTA-style feedback
