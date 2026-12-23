@@ -103,12 +103,12 @@ The dark strip along the top shows the effects in the order the sound goes throu
 |---|---|
 | **Add an effect** | Click **+ Add effect** and choose. It goes to the end. Up to eight fit in one chain, and the same effect may be there more than once. |
 | **See its controls** | Click its tile. |
-| **Change the order** | Drag the tile. A white line shows where it will land. |
+| **Change the order** | Click the arrows at the bottom of the tile. Keep clicking and the same effect moves on, place by place. Or drag the tile onto another one to take its place; a white line shows where it will land. |
 | **Switch it off and on** | Click the square on the tile. The timing stays the same, so nothing shifts against the other tracks. |
 | **Replace, duplicate, remove, add in front** | Right-click the tile. Replace also works from the effect's name in the header. |
 | **Load a ready-made chain** | Click **Stacks** (see below). |
 
-The line at the bottom of each tile is the level it sends on, so you can see where a chain gets too loud or goes quiet. Every change fades over a few milliseconds, so you can rebuild the chain while the song plays, and **Undo** brings back whatever you removed with all its settings.
+The line under each name is the level it sends on, so you can see where a chain gets too loud or goes quiet. Every change fades over a few milliseconds, so you can rebuild the chain while the song plays, and **Undo** brings back whatever you removed with all its settings.
 
 **With the keyboard:** click a tile first. Left and right choose the next one, Ctrl/Cmd+left and right move it, Space switches it off and on, and Delete removes it.
 
@@ -118,7 +118,7 @@ The line at the bottom of each tile is the level it sends on, so you can see whe
 
 ### Stacks
 
-**Stacks** holds {{STACKS}} ready-made chains, sorted by job (vocals, drums and bass, guitars, mix and master) and by genre. Some have only two effects, some all eight; the menu tells you how many. Loading one replaces the chain in a single step, so one Undo brings yours back. They are as loud as the dry sound, except the two masters and the send, which say so by their job.
+**Stacks** holds {{STACKS}} ready-made chains, sorted by job (vocals, drums and bass, guitars, mix and master), by single drum (kick, snare and clap, hats, cymbals, percussion, each for twelve genres from pop to drum and bass) and by genre. Some have only two effects, some all eight; the menu tells you how many. Loading one replaces the chain in a single step, so one Undo brings yours back. They are as loud as the dry sound, except the two masters and the send, which say so by their job.
 
 **Save this chain as a stack** keeps your own, and you find it under **My stacks** in every project. The files are in `Documents/AfAX/Stacks/` and can be shared.
 
@@ -872,7 +872,7 @@ Latencies add up along the chain, and ÄfÄX reports the sum to your DAW, which 
 | **Sample rates** | Any rate the host runs. The pitch tests run at 44.1, 48 and 96 kHz |
 | **Latency** | 0 for most effects, added up along the chain. See the table in Section 7 |
 | **Effect switching** | 30 ms crossfade; changes to the chain fade out and in over 8 ms each. Only effects in the chain allocate audio memory |
-| **GUI** | 900×656 base, resizable 75–200 % |
+| **GUI** | 900×684 base, resizable 75–200 % |
 | **State** | Parameters, Simple/Advanced view, preset name and versions 1–4 of every effect in the chain are saved with your project |
 | **Built with** | JUCE 8 (C++20); CLAP via clap-juce-extensions |
 | **Licence** | Freeware: free for personal and commercial use. You may share the unmodified official downloads. No selling, repackaging or rebranding. Source published for reference, not open source. See LICENSE.txt |

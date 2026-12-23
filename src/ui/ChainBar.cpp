@@ -19,9 +19,14 @@ namespace
     struct StackGroup { const char *header, *name, *categories; };
     constexpr StackGroup stackGroups[] {
         { "For a job", "Vocals", "Vocal|Voice" },
-        { nullptr, "Drums and bass", "Drums|Kick|Snare|Bass" },
+        { nullptr, "Drums and bass", "Drums|Bass" },
         { nullptr, "Guitars, keys and synths", "Guitar|Acoustic|Keys|Synth|Strings" },
         { nullptr, "Mix, master and effects", "Mix Bus|Master|Send|Fix|FX" },
+        { "One drum, by genre", "Kick", "Kick" },
+        { nullptr, "Snare and clap", "Snare" },
+        { nullptr, "Hats", "Hats" },
+        { nullptr, "Cymbals", "Cymbals" },
+        { nullptr, "Percussion", "Percussion" },
         { "For a genre", "Pop, hip-hop, R&B and funk", "Pop|Hip-Hop|R&B|Soul|Funk" },
         { nullptr, "Rock, metal and country", "Rock|Metal|Country|Shoegaze|Psychedelic" },
         { nullptr, "Electronic", "Electronic|House|Techno|Trance|Drum and Bass|Dubstep" },
@@ -46,9 +51,47 @@ namespace
 /** One effect of the chain. */
 class ChainBar::Tile final : public juce::Component, public juce::SettableTooltipClient
 {
+    /** Moves the effect one place, for whom dragging is fiddly. */
+    class Arrow final : public juce::Button
+    {
+    public:
+        Arrow (Tile& t, int s) : juce::Button ({}), tile (t), step (s)
+        {
+            setWantsKeyboardFocus (false); // the tile has keys for it
+            setMouseClickGrabsKeyboardFocus (false);
+            onClick = [this] { tile.bar.arrowClicked (tile.index, step); };
+        }
+
+        void paintButton (juce::Graphics& g, bool over, bool down) override
+        {
+            const auto [ground, ink] = tile.colours();
+            const auto r = getLocalBounds().toFloat();
+            if (isEnabled())
+                g.fillAll (ground.interpolatedWith (ink, over || down ? 0.3f : 0.14f));
+            const float x = r.getCentreX(), y = r.getCentreY(), w = 3.5f * (float) step;
+            juce::Path p;
+            p.addTriangle (x - w, y - 6.0f, x - w, y + 6.0f, x + w, y);
+            g.setColour (isEnabled() ? ink : ground.interpolatedWith (ink, 0.3f));
+            g.fillPath (p);
+        }
+
+        void mouseExit (const juce::MouseEvent& e) override
+        {
+            if (! e.source.isTouch()) // a finger leaves after every tap
+                tile.bar.arrowLeft();
+            juce::Button::mouseExit (e);
+        }
+
+    private:
+        Tile& tile;
+        const int step;
+    };
+
 public:
     Tile (ChainBar& b, int i) : bar (b), index (i)
     {
+        addChildComponent (earlier);
+        addChildComponent (later);
         setWantsKeyboardFocus (true);
         setMouseClickGrabsKeyboardFocus (true);
         setRepaintsOnMouseActivity (true);
@@ -67,7 +110,11 @@ public:
             state = now;
             const auto name = utf8 (getEffectInfo (now.effect).displayName);
             setTitle (name + ", effect " + juce::String (index + 1) + " of " + juce::String (layout.size()) + (now.on ? "" : ", off"));
-            setTooltip (utf8 (getFullDisplayName (now.effect)) + ". Click to see its controls, drag it to change the order, "
+            earlier.setTitle ("Move " + name + " earlier");
+            later.setTitle ("Move " + name + " later");
+            earlier.setTooltip ("Move " + name + " one place earlier. Keep clicking to move it further.");
+            later.setTooltip ("Move " + name + " one place later. Keep clicking to move it further.");
+            setTooltip (utf8 (getFullDisplayName (now.effect)) + ". Click to see its controls, use the arrows or drag it to change the order, "
                         "click the square to switch it on or off. Right-click for more.");
             repaint();
         }
@@ -78,9 +125,32 @@ public:
         if (length != shownLength)
         {
             shownLength = length;
-            repaint (getLocalBounds().removeFromBottom (5));
+            repaint (levelArea());
         }
         return true;
+    }
+
+    /** With one effect there is nothing to move, and the tile is lower. */
+    void setMovable (int numTiles)
+    {
+        for (auto* a : { &earlier, &later })
+            a->setVisible (numTiles > 1);
+        earlier.setEnabled (index > 0);
+        later.setEnabled (index < numTiles - 1);
+    }
+
+    void resized() override
+    {
+        earlier.setBounds (5, 46, 39, 23);
+        later.setBounds (getWidth() - 44, 46, 39, 23);
+    }
+
+    /** What the tile is painted with now: ground and ink. */
+    std::pair<juce::Colour, juce::Colour> colours() const
+    {
+        const Inks inks (getEffectInfo (state.effect).palette);
+        const bool lit = state.on && ! state.bypassed;
+        return { lit ? inks.header : Colours::off, lit ? inks.headerInk : Colours::quiet };
     }
 
     void paint (juce::Graphics& g) override
@@ -88,7 +158,7 @@ public:
         const auto& palette = getEffectInfo (state.effect).palette;
         const Inks inks (palette);
         const bool lit = state.on && ! state.bypassed;
-        const auto ground = lit ? inks.header : Colours::off, ink = lit ? inks.headerInk : Colours::quiet;
+        const auto [ground, ink] = colours();
         auto r = getLocalBounds().toFloat();
 
         // The one whose controls are below has a frame.
@@ -119,12 +189,13 @@ public:
         g.drawText (utf8 (getEffectInfo (state.effect).displayName), nameArea(), juce::Justification::centredLeft, false);
 
         g.setColour (ink);
-        g.fillRect (6, getHeight() - 5, shownLength, 2);
+        g.fillRect (levelArea().withWidth (shownLength));
         if (hasKeyboardFocus (false))
             g.drawRect (r, 1.0f);
     }
 
-    juce::Rectangle<int> nameArea() const { return { 7, 24, getWidth() - 9, 15 }; }
+    juce::Rectangle<int> nameArea() const { return { 7, 25, getWidth() - 9, 15 }; }
+    juce::Rectangle<int> levelArea() const { return { 6, 42, getWidth() - 12, 2 }; }
     juce::Rectangle<int> lampArea() const { return { getWidth() - 26, 3, 23, 23 }; }
 
     void mouseDown (const juce::MouseEvent& e) override
@@ -141,7 +212,7 @@ public:
             return;
         dragging = true;
         setMouseCursor (juce::MouseCursor::DraggingHandCursor);
-        const int gap = bar.gapAt (e.getEventRelativeTo (&bar).x);
+        const int place = bar.placeAt (e.getEventRelativeTo (&bar).x), gap = place == index ? -1 : place > index ? place + 1 : place;
         if (gap != bar.dropGap)
         {
             bar.dropGap = gap;
@@ -154,14 +225,14 @@ public:
         if (e.mods.isPopupMenu())
             return;
         setMouseCursor (juce::MouseCursor::NormalCursor);
-        const int gap = std::exchange (bar.dropGap, -1);
+        bar.dropGap = -1;
         const bool dragged = std::exchange (dragging, false);
         bar.repaint();
         auto& b = bar; // the tile may be gone after an edit
         if (dragged)
         {
             b.stack.select (index);
-            b.stack.move (index, gap > index ? gap - 1 : gap);
+            b.stack.move (index, b.placeAt (e.getEventRelativeTo (&b).x));
         }
         else if (onLamp)
         {
@@ -221,6 +292,7 @@ private:
     float levelDb = -100.0f;
     int shownLength = 0;
     bool dragging = false, onLamp = false;
+    Arrow earlier { *this, -1 }, later { *this, 1 };
 };
 
 /** "+ Add effect" and "Stacks". */
@@ -317,13 +389,18 @@ void ChainBar::resized()
     r.removeFromRight (8);
     r.setX (r.getX() - 3); // the first tile's colour starts on the margin
     for (auto& t : tiles)
-        t->setBounds (r.removeFromLeft (tileWidth));
+    {
+        const auto place = r.removeFromLeft (tileWidth);
+        t->setBounds (numberOfTiles() > 1 ? place : place.withSizeKeepingCentre (tileWidth, 44));
+        t->setMovable (numberOfTiles());
+    }
     r.removeFromLeft (5);
     const bool roomy = r.getWidth() >= 110;
     addKey->setButtonText (roomy ? "+ Add effect" : "+");
     addKey->setTitle ("Add effect");
-    addKey->setBounds (r.removeFromLeft (roomy ? 104 : juce::jmin (34, r.getWidth())).reduced (0, 3));
-    stacksKey->setBounds (stacksKey->getBounds().reduced (0, 3));
+    const int addWidth = roomy ? 104 : juce::jmin (34, r.getWidth());
+    addKey->setBounds (r.removeFromLeft (addWidth).withSizeKeepingCentre (addWidth, 38));
+    stacksKey->setBounds (stacksKey->getBounds().withSizeKeepingCentre (72, 38));
 }
 
 void ChainBar::paint (juce::Graphics& g)
@@ -336,7 +413,19 @@ void ChainBar::paint (juce::Graphics& g)
     }
 }
 
-int ChainBar::gapAt (int x) const { return juce::jlimit (0, numberOfTiles(), juce::roundToInt ((float) (x - 21) / (float) tileWidth)); }
+int ChainBar::placeAt (int x) const { return juce::jlimit (0, juce::jmax (0, numberOfTiles() - 1), (int) std::floor ((float) (x - 21) / (float) tileWidth)); }
+
+void ChainBar::arrowClicked (int index, int step)
+{
+    const bool goesOn = run.tile == index && run.step == step && run.version == stack.getVersion();
+    const int from = goesOn ? run.effect : index, to = from + step;
+    if (to < 0 || to >= stack.size())
+        return;
+    stack.select (from);
+    stack.move (from, to);
+    changed();
+    run = { index, step, to, stack.getVersion() };
+}
 
 bool ChainBar::keyPressed (const juce::KeyPress& key)
 {

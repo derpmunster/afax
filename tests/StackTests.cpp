@@ -655,6 +655,9 @@ TEST_CASE ("Every ready-made stack loads, plays and is saved", "[stack]")
         CHECK (isFinite (out));
     }
     CHECK (names.size() >= 50);
+    for (auto* drum : { "Kick", "Snare", "Hats", "Cymbals", "Percussion" })
+        for (auto* genre : { "Pop", "Hip-Hop", "Trap", "Rock", "Metal", "Funk", "Jazz", "Reggae", "House", "Techno", "Drum and Bass", "Lo-Fi" })
+            CHECK (std::count_if (names.begin(), names.end(), [&] (const juce::String& n) { return n.startsWith (juce::String (drum) + ": " + genre + ", "); }) == 1);
 
     const auto effects = effectsOf (stack);
     const auto unit = stack.getLayout().back();
@@ -743,6 +746,9 @@ TEST_CASE ("The chain's strip selects, moves and switches effects", "[stack][loo
     CHECK (stack.getSelected() == 2); // the one that was moved stays chosen
     w.drag (2, -1.0f * ChainBar::tileWidth);
     CHECK (effectsOf (stack) == std::vector<E> { E::dissari, E::iikuu, E::riiverbi });
+    w.drag (1, 0.8f * ChainBar::tileWidth); // onto its neighbour is enough
+    CHECK (effectsOf (stack) == std::vector<E> { E::dissari, E::riiverbi, E::iikuu });
+    w.drag (2, -0.8f * ChainBar::tileWidth);
     w.drag (1, 8.0f); // hardly moved: it stays
     CHECK (effectsOf (stack) == std::vector<E> { E::dissari, E::iikuu, E::riiverbi });
 
@@ -751,6 +757,38 @@ TEST_CASE ("The chain's strip selects, moves and switches effects", "[stack][loo
     CHECK (stack.getSelected() == 1);
     w.click (0, { (float) ChainBar::tileWidth - 12.0f, 12.0f });
     CHECK (stack.isOn (0));
+
+    // The arrows at the bottom of every tile.
+    auto arrow = [&] (int i, int which) -> juce::Button&
+    {
+        auto* b = dynamic_cast<juce::Button*> (w.tile (i).getChildComponent (which));
+        REQUIRE (b != nullptr);
+        CHECK (b->isVisible());
+        CHECK (w.tile (i).getLocalBounds().contains (b->getBounds()));
+        CHECK (juce::jmin (b->getWidth(), b->getHeight()) >= 23); // big enough to hit
+        return *b;
+    };
+    CHECK (! arrow (0, 0).isEnabled());
+    CHECK (arrow (0, 1).isEnabled());
+    CHECK (arrow (2, 0).isEnabled());
+    CHECK (! arrow (2, 1).isEnabled());
+    arrow (0, 1).onClick();
+    CHECK (effectsOf (stack) == std::vector<E> { E::iikuu, E::dissari, E::riiverbi });
+    CHECK (stack.getSelected() == 1);
+    arrow (0, 1).onClick(); // still on the same arrow: the same effect goes on
+    CHECK (effectsOf (stack) == std::vector<E> { E::iikuu, E::riiverbi, E::dissari });
+    CHECK (stack.getSelected() == 2);
+    arrow (0, 1).onClick(); // it is at the end
+    CHECK (effectsOf (stack) == std::vector<E> { E::iikuu, E::riiverbi, E::dissari });
+    w.bar.arrowLeft(); // the mouse was elsewhere: now it is the one under the arrow
+    arrow (0, 1).onClick();
+    CHECK (effectsOf (stack) == std::vector<E> { E::riiverbi, E::iikuu, E::dissari });
+    arrow (2, 0).onClick();
+    arrow (2, 0).onClick();
+    CHECK (effectsOf (stack) == std::vector<E> { E::dissari, E::riiverbi, E::iikuu });
+    w.bar.arrowLeft();
+    arrow (2, 0).onClick();
+    CHECK (effectsOf (stack) == std::vector<E> { E::dissari, E::iikuu, E::riiverbi });
 
     auto& tile = w.tile (1);
     const juce::ModifierKeys command (juce::ModifierKeys::commandModifier);
