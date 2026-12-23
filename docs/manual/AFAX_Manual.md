@@ -9,7 +9,7 @@
 
 ### What is ÄfÄX?
 
-ÄfÄX (say it "ef-ax", like a Finn saying "FX") is one plugin that holds 17 separate audio effects: EQ, compressors, a mastering chain, delay, reverb, flanger, phaser, distortion, bitcrusher, a fattener, a limiter, a de-esser, chorus, analog warmth, a filter and a pitch and voice changer. You pick one effect per instance from the menu at the top, and only that effect uses CPU and memory. Every effect has a short Simple view, a full Advanced view and its own folder of factory presets named after the job they do.
+ÄfÄX (say it "ef-ax", like a Finn saying "FX") is one plugin that holds 17 audio effects, up to eight of them in a chain: EQ, compressors, a mastering chain, delay, reverb, flanger, phaser, distortion, bitcrusher, a fattener, a limiter, a de-esser, chorus, analog warmth, a filter and a pitch and voice changer. You pick an effect from the menu at the top, add more with **+ Add effect**, or load a ready-made **stack**. Only the effects in the chain use CPU and memory. Every effect has a short Simple view, a full Advanced view and its own folder of factory presets named after the job they do.
 
 ### Quick Start in 30 seconds
 
@@ -58,11 +58,11 @@ Close your DAW first, click through the pages, and open the DAW again. Everythin
 
 ### The 2am explanation
 
-Think of ÄfÄX as a rack with one slot and 17 units to put in it. Only the unit in the slot runs. Need an EQ? Iikuu. Need grit? Räyhääjä. Want another effect after it? Put a second ÄfÄX after the first and pick something else. There's no chain *inside* one instance on purpose: one effect per slot keeps CPU low and keeps your routing obvious.
+Think of ÄfÄX as a rack with 17 units to choose from and room for eight of them. It opens with one. Need an EQ? Iikuu. Need grit? Räyhääjä. Want another effect after it? Click **+ Add effect**, and the sound goes through both, from left to right. Only the effects in the chain use CPU and memory, and one that has nothing to do goes to sleep.
 
 The "advanced but simple" bit comes from the two views. **Simple** shows the 5 to 7 controls you'll touch 90 % of the time. **Advanced** shows every control, grouped in rows. The controls always sit in the same places, and every effect has its own faceplate, so you can tell at a glance which one is open: Monistaja is an office copier, Kaikuu a submarine's sonar, Kaivo a well, Maisteri a university book, Peikko a troll in the forest, and so on.
 
-### What happens to your audio (all effects)
+### What happens to your audio (every effect in the chain)
 
 ```
          ┌─► dry copy ─► 3 delay to match latency ──────────┐
@@ -72,12 +72,12 @@ Input ───┤                                                  ▼
 
 | Stage | What happens | Where in the code |
 |---|---|---|
-| 1. Input Gain | Turns the signal up or down *into the effect only*. The dry copy is taken before this, so Mix 0 % is always your untouched input. | `src/PluginProcessor.cpp`, `processChunk()` |
+| 1. Input Gain | Turns the signal up or down *into the effect only*. The dry copy is taken before this, so Mix 0 % is always your untouched input. | `src/PluginProcessor.cpp`, `processUnit()` |
 | 2. Selected effect | The effect from the menu processes the audio. When you switch effects, the old and new run side by side and crossfade over 30 ms, so there's no click. | `src/EffectHost.cpp` (`fadeSeconds = 0.03`), `src/effects/*.h` |
-| 3. Dry alignment | If the effect has latency (lookahead or oversampling), the dry copy is delayed by the same amount, so Mix, Delta and Bypass never comb-filter. For MultiKompro and Räyhääjä's Clean Low, the part that Mix blends in also gets the turn that their crossovers give the sound, so a half-way Mix stays as full as either end. | `processChunk()`, `dryDelay` |
+| 3. Dry alignment | If the effect has latency (lookahead or oversampling), the dry copy is delayed by the same amount, so Mix, Delta and Bypass never comb-filter. For MultiKompro and Räyhääjä's Clean Low, the part that Mix blends in also gets the turn that their crossovers give the sound, so a half-way Mix stays as full as either end. | `processUnit()`, `dryDelay` |
 | 4. Level Match | When on, measures the dry and processed loudness over about 1.5 s and evens them out (up to ±24 dB). | `updateLevelMatch()` |
-| 5. Blend | `out = dry + mix × (wet − dry)`. Peikko turns the blend up by what the two lose when they are different notes, so a harmony at 50 % is as loud as either alone. Delta outputs only the difference. Bypass ramps the wet path to zero. | `processChunk()` |
-| 6. Output Gain | Sets the final level of the whole blend. It rests while Bypass is on, so you hear exactly what came in. | `processChunk()` |
+| 5. Blend | `out = dry + mix × (wet − dry)`. Peikko turns the blend up by what the two lose when they are different notes, so a harmony at 50 % is as loud as either alone. Delta outputs only the difference. Bypass ramps the wet path to zero. | `processUnit()` |
+| 6. Output Gain | Sets the final level of the whole blend. It rests while Bypass is on, so you hear exactly what came in. | `processUnit()` |
 
 Stereo handling: ÄfÄX runs in mono or stereo (input layout = output layout). Most effects process left and right with linked settings, and many have their own stereo controls (Width, Stereo Phase, Stereo Link, per-band Mid/Side/Left/Right routing). An optional stereo **Sidechain** input feeds PaineKompura, Suodatin, MultiKompro and Shhh!, Iikuu's Make Room, the Duck of Kaikuu and Kaivo, and Motion on every effect. With Sidechain (or Duck Source) set to External and no key routed, those effects don't react at all, so nothing moves by surprise. PaineKompura, MultiKompro and Iikuu also say **No key** in the status line, so you know why.
 
@@ -87,22 +87,53 @@ Stereo handling: ÄfÄX runs in mono or stereo (input layout = output layout). M
 - **Vocal telephone and radio effects:** Iikuu **FX: Telephone**, Suodatin **Basic: Band-Pass Telephone**, Murskaaja **FX: Phone Line** and Räyhääjä **Vocal: Megaphone** give you four flavours of "voice through a bad speaker".
 - **Experimental sound design:** Suodatin's step sequencer and Vowel filter, Väpättäjä's Through-Zero flanger and rotary speaker, Piu-Pau's endless phaser and Kaikuu/Kaivo's Freeze turn any source into motion and texture.
 
-> **Try This:** Put ÄfÄX on a vocal, choose Iikuu and load **FX: Telephone**. Then switch the effect menu to Suodatin and load **Basic: Band-Pass Telephone**. Same job, two different phones.
+> **Try This:** Put ÄfÄX on a vocal, choose Iikuu and load **FX: Telephone**. Then switch the effect menu to Suodatin and load **Basic: Band-Pass Telephone**. Same job, two different phones. For the whole trick, open **Stacks** and load **Vocal: Telephone Call**.
 
 
 
 ## 3. UI Tour
 
-From top to bottom the window has a **header**, a **status line**, the **effect's own controls** and the **bottom row**, which is the same for every effect. Drag the corner to resize from 75 % to 200 %. The layout keeps its shape.
+From top to bottom the window has the **chain**, a **header**, a **status line**, the **effect's own controls** and the **bottom row**, which is the same for every effect. Drag the corner to resize from 75 % to 200 %. The layout keeps its shape.
+
+### The chain
+
+The dark strip along the top shows the effects in the order the sound goes through them. The one with the white frame is the one whose controls you see below.
+
+| To do this | Do this |
+|---|---|
+| **Add an effect** | Click **+ Add effect** and choose. It goes to the end. Up to eight fit in one chain, and the same effect may be there more than once. |
+| **See its controls** | Click its tile. |
+| **Change the order** | Drag the tile. A white line shows where it will land. |
+| **Switch it off and on** | Click the square on the tile. The timing stays the same, so nothing shifts against the other tracks. |
+| **Replace, duplicate, remove, add in front** | Right-click the tile. Replace also works from the effect's name in the header. |
+| **Load a ready-made chain** | Click **Stacks** (see below). |
+
+The line at the bottom of each tile is the level it sends on, so you can see where a chain gets too loud or goes quiet. Every change fades over a few milliseconds, so you can rebuild the chain while the song plays, and **Undo** brings back whatever you removed with all its settings.
+
+**With the keyboard:** click a tile first. Left and right choose the next one, Ctrl/Cmd+left and right move it, Space switches it off and on, and Delete removes it.
+
+**What belongs to one effect and what to the whole chain?** Presets, versions 1–4, Amount, Input, Mix, Output, Set Level, Focus and Motion belong to the effect you see. **Bypass**, **Delta** and **Level Match** work on the whole chain.
+
+> **Try This:** Put Kaikuu in front of Kaivo, then drag Kaivo in front of Kaikuu. Echoes that dissolve into a hall turn into a hall that echoes.
+
+### Stacks
+
+**Stacks** holds {{STACKS}} ready-made chains, sorted by job (vocals, drums and bass, guitars, mix and master) and by genre. Some have only two effects, some all eight; the menu tells you how many. Loading one replaces the chain in a single step, so one Undo brings yours back. They are as loud as the dry sound, except the two masters and the send, which say so by their job.
+
+**Save this chain as a stack** keeps your own, and you find it under **My stacks** in every project. The files are in `Documents/AfAX/Stacks/` and can be shared.
+
+### Automating a chain
+
+The **first effect you loaded** has all its controls in your DAW's list, as before. The controls of **added effects** are not there, because a host can't get new parameters while it runs. Instead, right-click the control and choose **Automate this control**. It then appears in the DAW as one of 32 **Stack Controls**, for example "Stack Control 1: Kaivo Decay", and the knob and the automation follow each other. The automation belongs to the effect, so it follows when you move it. Right-click again and choose **Stop automating** to free it.
 
 ### Header (left to right)
 
 | Element | What it does | Technical | Try This |
 |---|---|---|---|
-| **Effect name** (`effect`) | It's a menu: click the name to pick another of the 17 effects. | Choice 0–16, default Iikuu. Only the chosen effect allocates memory. 30 ms crossfade on switch. | Automate it for a drop: EQ in the verse, Räyhääjä in the chorus. |
+| **Effect name** (`effect`) | It's a menu: click the name to put another of the 17 effects in this place. | Choice 0–16, default Iikuu. Only the chosen effect allocates memory. 30 ms crossfade on switch. | Automate it for a drop: EQ in the verse, Räyhääjä in the chorus. |
 | **‹ Preset box ›** | Shows the loaded preset. Click it to open the preset browser (below). The arrows step to the previous/next preset, and stay inside the filters you set in the browser. | Loading a preset is one undo step. | Step through *Start Here* with the arrows while the track plays. |
 | **Save** | Saves your settings as a user preset. Give it a Purpose and a Source, and the browser's filters find it too. | `.afaxpreset` files in `Documents/AfAX/Presets/<effect>/`. | — |
-| **Bypass** (`bypass`) | You hear the dry input. The faceplate loses its signal colour, so you can see it from across the room. | Ramps the wet amount to 0, delay-compensated. Default Off. | Use with Level Match on for honest A/B. |
+| **Bypass** (`bypass`) | You hear the dry input: the whole chain is out. The faceplate loses its signal colour, so you can see it from across the room. | Ramps the wet amount to 0, delay-compensated. Default Off. | Use with Level Match on for honest A/B. |
 
 ### Status line
 
@@ -200,10 +231,10 @@ The bead on the knob shows where the control is right now. The knob itself, and 
 
 ### Hidden tricks
 
-- **Right-click any control** (knob, menu, button) to open your DAW's own menu for that parameter: automation, MIDI learn, etc. (where the host offers it).
+- **Right-click any control** (knob, menu, button) to open your DAW's own menu for that parameter: automation, MIDI learn, etc. (where the host offers it). On an added effect, right-click offers a Stack Control first (see Automating a chain).
 - **Right-click a version button** (1–4) to copy the current settings into it.
 - **Keyboard:** Ctrl/Cmd+Z undo, Ctrl/Cmd+Shift+Z or Ctrl+Y redo.
-- **Every** parameter is visible in the UI (Simple or Advanced). There are no hidden parameters in v{{VERSION}}.
+- **Every** parameter is visible in the UI (Simple or Advanced). The only others in your DAW's list are the 32 Stack Controls and Main Effect On, which is the square on the first effect's tile.
 
 > **Try This:** Load any preset. Click version 2 (it starts as a copy of 1). Load a different preset there. Now click 1, 2, 1, 2 with Level Match on. That's the fastest way to choose between two presets.
 
@@ -807,7 +838,7 @@ The DSP is identical in every host. Two real differences: FL shows effect names 
 Both work: mono in = mono out, stereo in = stereo out. On mono, Width, Stereo Phase and Stereo Drift have nothing to widen, and Suodatin's Stereo and Mid/Side routings fall back to Single. Widening controls: Maisteri Width and Low/Mid/High Width (keeps bass mono below Mono Bass), Kaikuu Width/Ping-Pong/L/R Offset, Kaivo Width, Monistaja Width, Peikko Spread, Löyly Stereo Drift, Iikuu per-band Mid/Side/Left/Right. Shhh! can work on the middle or the sides only (Part). Nakkimuki's Mono Bass (on by default) keeps its low end centred.
 
 **How heavy is it on CPU?**
-Only the selected effect runs, and unused effects free their memory. At 48 kHz with 64-sample buffers, every effect's default settings measured under 2 % of one core on our test machine. The heavier ones are Kaivo (8-line reverb network), Maisteri (a full mastering chain, more with Linear EQ Phase), Peikko (more with Spread up), Räyhääjä at **Best (4×)** quality, Suodatin in Serial/Parallel routings with non-linear types (runs at 2× internally), and Monistaja with 8 voices. To reduce: Räyhääjä Quality → Good (2×), Nakkimuki and Löyly Quality → Eco, fewer Monistaja Voices, Suodatin Routing → Single, and put reverb on one send instead of on every track.
+Only the effects in the chain run, and the others hold no audio memory. Eight effects in one ÄfÄX need less CPU than eight ÄfÄX with one effect each, and an added effect takes about a quarter of the memory of another instance. Most effects go to sleep after five seconds of silence, once their tail has ended. At 48 kHz with 64-sample buffers, every effect's default settings measured under 2 % of one core on our test machine. The heavier ones are Kaivo (8-line reverb network), Maisteri (a full mastering chain, more with Linear EQ Phase), Peikko (more with Spread up), Räyhääjä at **Best (4×)** quality, Suodatin in Serial/Parallel routings with non-linear types (runs at 2× internally), and Monistaja with 8 voices. To reduce: Räyhääjä Quality → Good (2×), Nakkimuki and Löyly Quality → Eco, fewer Monistaja Voices, Suodatin Routing → Single, and put reverb on one send instead of on every track.
 
 **My one-shot sweep does nothing.**
 It waits for **Start**. Switch it on (or automate it) while the song plays. A project that was saved with Start on doesn't play the sweep when it opens: switch it off and on.
@@ -818,8 +849,11 @@ Amount is away from 100 %, or Motion is on. The mark on the knob shows the value
 **My sidechain preset does nothing special.**
 "Sidechain:" presets need a key signal routed into ÄfÄX's sidechain input. The ones marked *(needs key input)* on Kaikuu, Kaivo and Shhh! do nothing until a key arrives. Effects with a key input: Iikuu (Make Room), PaineKompura, Suodatin, MultiKompro, Shhh!, Kaikuu and Kaivo (Duck Source), and every effect while Motion's With is set to Sidechain.
 
+**The latency grew when I added an effect.**
+Latencies add up along the chain, and ÄfÄX reports the sum to your DAW, which lines up the other tracks. An effect that is switched off keeps its latency. Remove it to get rid of it.
+
 **Where are my presets?**
-`Documents/AfAX/Presets/<effect key>/*.afaxpreset`, e.g. `Documents/AfAX/Presets/diilei/` for Kaikuu. Your stars are in `Documents/AfAX/Presets/Favourites.txt`.
+`Documents/AfAX/Presets/<effect key>/*.afaxpreset`, e.g. `Documents/AfAX/Presets/diilei/` for Kaikuu. Your stars are in `Documents/AfAX/Presets/Favourites.txt`, and your own stacks in `Documents/AfAX/Stacks/`.
 
 > **Try This:** Hear something weird? Click **Delta**. If what you hear in Delta is the problem (fizz, hiss, pumping), it's the effect. If not, it's upstream.
 
@@ -830,16 +864,16 @@ Amount is away from 100 %, or Motion is on. The mark on the knob shows the value
 | | |
 |---|---|
 | **Product** | ÄfÄX (file name AfAX), version {{VERSION}} |
-| **Effects** | 17, one active per instance |
+| **Effects** | 17, up to eight at a time in one chain |
 | **Parameters** | {{PARAMS}} ({{GLOBAL_PARAMS}} global + {{EFFECT_PARAMS}} effect), all automatable |
-| **Factory presets** | {{PRESETS}} |
+| **Factory presets** | {{PRESETS}}, and {{STACKS}} stacks |
 | **Formats** | Windows x64: VST3, CLAP, FL Studio native · macOS (Universal: Apple Silicon + Intel, macOS 11+): VST3, AU, CLAP |
 | **Channels** | Mono or stereo (in = out), plus an optional mono/stereo sidechain input |
 | **Sample rates** | Any rate the host runs. The pitch tests run at 44.1, 48 and 96 kHz |
-| **Latency** | 0 for most effects. See the table in Section 7 |
-| **Effect switching** | 30 ms crossfade. Only the selected effect allocates memory |
-| **GUI** | 900×600 base, resizable 75–200 % |
-| **State** | Parameters, Simple/Advanced view, preset name and versions 1–4 are saved with your project |
+| **Latency** | 0 for most effects, added up along the chain. See the table in Section 7 |
+| **Effect switching** | 30 ms crossfade; changes to the chain fade out and in over 8 ms each. Only effects in the chain allocate audio memory |
+| **GUI** | 900×656 base, resizable 75–200 % |
+| **State** | Parameters, Simple/Advanced view, preset name and versions 1–4 of every effect in the chain are saved with your project |
 | **Built with** | JUCE 8 (C++20); CLAP via clap-juce-extensions |
 | **Licence** | Freeware: free for personal and commercial use. You may share the unmodified official downloads. No selling, repackaging or rebranding. Source published for reference, not open source. See LICENSE.txt |
 | **Code signing** | The installers are not signed with a paid certificate (see Installation) |

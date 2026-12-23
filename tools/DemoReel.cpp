@@ -992,6 +992,13 @@ private:
         SoundPicture::Colours lane() const { return { ground.interpolatedWith (ink, 0.07f), ground.interpolatedWith (ink, 0.45f), ink, accent }; }
     };
 
+    // The film shows one effect at a time, so it leaves out the strip with the chain.
+    static EditorView* viewOf (juce::AudioProcessorEditor& editor)
+    {
+        auto* whole = dynamic_cast<AfaxEditor*> (&editor);
+        return whole != nullptr ? &whole->getView() : nullptr;
+    }
+
     static juce::Component* findControl (juce::Component& root, const juce::String& id)
     {
         for (auto* child : root.getChildren())
@@ -1031,7 +1038,7 @@ private:
             for (auto& p : chain)
             {
                 editors.emplace_back (p->createEditor());
-                editors.back()->setSize (EditorView::baseWidth, EditorView::baseHeight);
+                editors.back()->setSize (AfaxEditor::baseWidth, AfaxEditor::baseHeight);
             }
             picture = std::make_unique<SoundPicture> (s.picture, take.before, take.after, take.on, laneWidth, laneHeight, page.lane(), s.pictureRange);
             if (s.fact != nullptr)
@@ -1046,7 +1053,7 @@ private:
             if (reel.mode == Mode::audioOnly)
                 return;
             for (auto& e : editors)
-                if (auto* view = dynamic_cast<EditorView*> (e->getChildComponent (0)))
+                if (auto* view = viewOf (*e))
                 {
                     view->setClock ((double) (now.frame + barFrames) / fps); // instruments follow the film's clock
                     view->pollNow();
@@ -1102,7 +1109,7 @@ private:
 
         void drawWindow (juce::Graphics& g, size_t plugin, juce::Point<int> at, float scale) const
         {
-            auto& editor = *editors[plugin];
+            auto& editor = *viewOf (*editors[plugin]);
             g.drawImageAt (editor.createComponentSnapshot (editor.getLocalBounds(), true, scale), at.x, at.y);
             // A frame around every control that moves right now, with its name.
             const auto effect = chain[plugin]->getSelectedEffect();
@@ -1525,7 +1532,7 @@ private:
                 if (mode != Mode::audioOnly)
                 {
                     players.back().editor.reset (players.back().chain[0]->createEditor());
-                    players.back().editor->setSize (EditorView::baseWidth, EditorView::baseHeight);
+                    players.back().editor->setSize (AfaxEditor::baseWidth, AfaxEditor::baseHeight);
                 }
             }
         Take take { Stereo (frames * frameSamples), Stereo (frames * frameSamples), std::vector<char> ((size_t) frames, 1) };
@@ -1597,7 +1604,7 @@ private:
         {
             if (p.now.on && p.since < 0)
                 p.since = f;
-            if (auto* view = dynamic_cast<EditorView*> (p.editor->getChildComponent (0)))
+            if (auto* view = viewOf (*p.editor))
             {
                 view->setClock ((double) (f + barFrames) / fps);
                 view->pollNow();
@@ -1651,7 +1658,7 @@ private:
         // Of the window, the part with the instrument and the controls.
         const float scale = (float) r.getWidth() / (float) EditorView::baseWidth;
         const juce::Rectangle<int> middle (0, 96, EditorView::baseWidth, juce::roundToInt ((float) r.getHeight() / scale));
-        g.drawImageAt (p.editor->createComponentSnapshot (middle, true, scale), r.getX(), r.getY());
+        g.drawImageAt (viewOf (*p.editor)->createComponentSnapshot (middle, true, scale), r.getX(), r.getY());
         if (p.since >= 0 && f - p.since < barFrames / 2)
         {
             g.setColour (inks.headerInk);

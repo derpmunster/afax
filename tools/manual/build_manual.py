@@ -49,6 +49,7 @@ values = {
     'CONTROLS': controls(),
     'VERSION': version,
     'PRESETS': str(len(d['presets'])),
+    'STACKS': str(len(d['stacks'])),
     'PARAMS': str(len(d['params'])),
     'EFFECT_PARAMS': str(len(d['ui'])),
     'GLOBAL_PARAMS': str(len(d['params']) - len(d['ui'])),
@@ -103,7 +104,7 @@ ref = ["# ÄfÄX Factory Preset Reference", "",
        "Preset names follow the pattern **Source: Job**, so the part before the colon tells you what to put it on.", "",
        "## Contents", ""]
 ref += [f"{i + 1}. {fxnames[i]} ({counts[i]} presets)" for i in range(len(KEYS))]
-ref.append("")
+ref += [f"{len(KEYS) + 1}. Stacks ({len(d['stacks'])} chains)", ""]
 for i, k in enumerate(KEYS):
     ref += [f"## {i + 1}. {fxnames[i]}", "", f"{counts[i]} presets. Key `{k}`.", ""]
     for x in d['presets']:
@@ -111,6 +112,12 @@ for i, k in enumerate(KEYS):
             vals = "; ".join(fmt(k, n, v) for n, v in x['v']) or "all defaults"
             ref.append(f"- **{x['name']}**: {vals}")
     ref.append("")
+
+ref += [f"## {len(KEYS) + 1}. Stacks", "",
+        "Ready-made chains, in the **Stacks** menu. Each is a row of the presets above, in the order the sound goes through them. The last effect's Output is set so that the chain is about as loud as the dry sound.", ""]
+for x in d['stacks']:
+    ref.append(f"- **{x['name']}**: " + " → ".join(f"{fxnames[KEYS.index(k)].split(' (')[0]} › {n}" for k, n in x['steps']))
+ref.append("")
 
 CSS = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'manual.css'), encoding='utf-8').read()
 

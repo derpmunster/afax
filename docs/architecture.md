@@ -1,14 +1,16 @@
 # Architecture
 
 ```
-AfaxProcessor (juce::AudioProcessor)
+AfaxProcessor (juce::AudioProcessor)  ← the main effect: what the host sees
+├── Stack                         ← the chain: up to eight effects, the main one among them (see Stack)
 ├── AudioProcessorValueTreeState  ← all params of all effects, registered once
 ├── effects[17]  (afax::Effect)   ← one instance per EffectId; only the selected one runs
 ├── Movement                      ← Amount and Motion: what each control's value really is, per block
 ├── dry / fade scratch buffers    ← allocated in prepareToPlay only
 └── AfaxEditor                    ← scales EditorView as one unit (AffineTransform)
     ├── Theme (LookAndFeel_V4)    ← every control, drawn in the selected effect's Inks
-    └── EditorView (900x600 base)
+    ├── ChainBar (900x56)         ← the chain as tiles, "+ Add effect", Stacks
+    └── EditorView (900x600 base) ← the controls of the chosen effect; made anew when another is chosen
         ├── header: Pictogram, effect name (menu), ‹ preset › Save, Bypass
         ├── strip: Simple / Advanced, status line, ÄfÄX and version
         ├── rows above the body, when switched on: Focus, Motion (MotionBar)
@@ -23,6 +25,16 @@ AfaxProcessor (juce::AudioProcessor)
 4. Blend: `out = dry + mix·wetAmount·(wet·outGain − dry)`, where `wetAmount` ramps to 0 when bypassed.
 
 Blocks larger than the size given to `prepareToPlay` are split into chunks, so nothing is ever allocated on the audio thread.
+
+## Stack
+`Stack` (`src/Stack.h`) owns the order. The main effect is the processor that the host knows. Every added effect is an `AfaxProcessor` made with the second constructor: one effect, its own parameters, presets, versions, Focus and Motion, and no host. Both run through `processUnit()`.
+- **Threads.** The message thread builds a `Chain`, prepares its effects and stores it in `pending`. The audio thread takes it at a block edge, fades from the first place that changes, and leaves the old one in `retired`. Nothing is allocated, freed or locked on the audio thread; tests count it.
+- **One effect alone** goes straight through `processUnit (…, alone = true)`, which also does Bypass, Delta and Level Match as before. In a chain, `Stack::processPart()` does those three around everything.
+- **Time.** Later effects hear the song late by the latency of those before them, so the key and the song position are delayed by the same.
+- **State.** Effects, order and Stack Controls are in `EXTRAS > STACK`, only when there is more than the main effect. Damaged or unknown entries are skipped.
+- **Undo.** All effects write into the main effect's history. A `LayoutAction` holds the chain before and after an edit, so a removed effect comes back with its settings.
+- **Automation.** `StackControl` is a host parameter that stands in for a control of an added effect.
+- **Ready-made stacks** are in `src/StackPresets.cpp`, made of factory presets. `afax_preset_check <loops> --stacks` checks their levels, and `afax_audit stack` measures what chains cost.
 
 ## Amount and Motion
 `Movement` sits between the parameters and the effect. `p(i)`, `pi(i)` and `pb(i)` return the value it holds for a control, or the parameter itself when it holds none. It never writes to a parameter, so host automation and undo don't notice it. Faceplates read the same value through `Reading::value()`.

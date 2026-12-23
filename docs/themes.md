@@ -10,9 +10,10 @@ Screenshots of every effect are in [docs/gallery](gallery). To make them again o
 - **Flat.** No glows, gradients, drop shadows, pills, faded pictures behind the controls, or decoration that means nothing. A texture may carry the theme only where text stays readable.
 - **One main control** per effect is larger than the rest (`mainControlOf` in `src/ui/Look.cpp`).
 - **A knob shows what you set; a bead on its ring shows what it does.** While Amount or Motion hold a control somewhere else, the bead travels there and the pointer stays.
+- **The chain along the top is neutral.** The strip is near black on every effect (`ChainBar::Colours`), and each tile wears its own effect's header colour. The chosen one has a white frame, one that is off is grey with an empty square.
 - **Instruments tell the truth.** An object from the theme shows one real value, beside a graph of the real sound or setting. Nothing moves by itself.
 - **Humour lives in the words and the object**, never in the controls: "Pencils down (bypassed)", "Out for coffee (bypassed)".
-- Everything lines up on a 24 px margin at 900 × 600, and scales as one drawing from 75 % to 200 %.
+- Everything lines up on a 24 px margin at 900 × 656 (56 for the chain, 600 for the effect), and scales as one drawing from 75 % to 200 %.
 
 `tests/LookTests.cpp` checks contrast (7:1 for text, 4.5:1 for quiet text, 3:1 for signals), that no label or menu entry is cut off, and that no two controls overlap, for every effect in both views.
 

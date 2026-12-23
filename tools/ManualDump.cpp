@@ -2,6 +2,7 @@
 // tools/manual/build_manual.py turns it into the manual and the Preset Reference.
 #include "PluginProcessor.h"
 #include "Presets.h"
+#include "StackPresets.h"
 #include "effects/EffectRegistry.h"
 #include "../fl/FlParamOrder.h"
 #include <iostream>
@@ -46,6 +47,21 @@ int main()
     {
         std::cout << (first ? "" : ",") << js (id);
         first = false;
+    }
+    std::cout << "],\n\"stacks\":[";
+    first = true;
+    for (auto& stack : getStackPresets())
+    {
+        std::cout << (first ? "" : ",\n") << "{\"name\":" << js (juce::String::fromUTF8 (stack.name)) << ",\"steps\":[";
+        first = false;
+        bool f2 = true;
+        for (auto& step : stack.steps)
+        {
+            auto key = getEffectInfo (step.effect).key;
+            std::cout << (f2 ? "" : ",") << "[\"" << std::string (key) << "\"," << js (juce::String::fromUTF8 (step.preset)) << "]";
+            f2 = false;
+        }
+        std::cout << "]}";
     }
     std::cout << "],\n\"presets\":[";
     first = true;

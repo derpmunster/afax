@@ -1,6 +1,6 @@
 # ÄfÄX
 
-One plugin, seventeen effects. Pick an effect from the selector and the sound engine and the whole look switch to it. Every effect is deep under the hood but opens in a simple view.
+One plugin, seventeen effects, up to eight of them in a chain. Pick an effect from the selector and the sound engine and the whole look switch to it. Add more with one click, drag them into order, or load one of 58 ready-made stacks. Every effect is deep under the hood but opens in a simple view.
 
 | Effect | What it is | Faceplate |
 |---|---|---|

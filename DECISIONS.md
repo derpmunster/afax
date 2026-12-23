@@ -10,6 +10,8 @@ FL Studio loads VST3 natively on Windows and macOS. CLAP and AU are cheap extras
 Hosts need a fixed parameter list for automation. Every effect registers namespaced IDs (`<key>.<param>`), and the `effect` choice parameter selects which one runs. Effect keys are ASCII and frozen (tested in `RegistryTests`). Append-only.
 
 ## D4: One effect per instance; only the selected effect uses CPU or memory
+**Changed by D71: from 1.0 on, up to eight effects fit in one instance. What it says about memory and switching still holds.**
+
 Eetu (2026-12-19): effects run separately with low resource usage; multiple effects never run in the same instance. So there is no chain mode. Unselected effects hold no DSP memory. A switch is prepared on the message thread (or inline when rendering offline), then crossfaded over 30 ms; the outgoing effect is released on the message thread after the fade. A lock-free claim/prepared handshake keeps the audio thread from ever touching an effect that is being prepared or released.
 
 ## D5: Input gain drives the effect only; Output gain applies after the blend
@@ -220,3 +222,22 @@ In the same round Nakkimuki went back to the drums at his wish, with more Sub We
 
 ## D70: ÄfÄX is a plugin only (Eetu, 2026-12-23)
 The standalone app is out of the build, the installers and the zips from 1.0 on. "Synths have a novelty in that they can be played via a controller or keyboard, the effects platform much less so." An app somebody copied from an older zip stays where they put it.
+
+## D71: Up to eight effects in a chain (Eetu, 2026-12-23)
+Eetu asked for "up to 8 sequenced plugins in one instance", light on CPU and RAM, without any loss of sound quality, and chose to have it in 1.0. This replaces the "no chain mode" of D4. The full brief is `docs/prompts/STACKING.md`.
+
+**Every added effect is a small processor of its own** (`AfaxProcessor` with one effect in it), and runs the same code as the first. So a chain sounds the same as separate instances by construction, and a test compares the two. With one effect in the chain the sound takes the same path as before; all 1,467 presets and 17 defaults were compared with the version before and are bit for bit the same.
+
+**The audio thread never waits, allocates or frees.** The window builds the next chain, prepares its effects and leaves it to be picked up. The audio thread fades out what changes (8 ms), switches in silence and fades in. Only the message thread frees the old one.
+
+## D72: Added effects reach the host through 32 Stack Controls (2026-12-23)
+Hosts want a fixed list of parameters. All controls of eight effects would be about 3,400 of them, which makes projects heavy and lists useless, and "Slot 3, Threshold" would mean another control as soon as the order changes. So the first effect keeps its full list, which keeps old projects and automation working, and any control of an added effect can be given one of 32 parameters with a right-click. It belongs to the effect and follows it through the chain.
+
+## D73: Bypass, Delta and Level Match work on the whole chain (2026-12-23)
+They answer "is this better than what came in", and that question is about the chain. Each effect has its own switch on its tile. Switched off, it keeps its latency, so comparing never shifts the track in time.
+
+## D74: Effects rest in silence (2026-12-23)
+Eight effects on every track would use CPU between the parts too. An effect that has heard nothing for five seconds, whose tail has ended and whose output is silent, stops until sound comes back. Effects with a sweep, a rotor, noise or a meter that measures the whole song never rest, because there one would hear or see it. An effect that is alone in its instance doesn't rest either, so 1.0 behaves there exactly as before.
+
+## D75: Latency is right before the first block (2026-12-23)
+Six effects (PaineKompura, Shhh!, Kuri-Kalle, Maisteri, Väpättäjä, Räyhääjä) worked out their latency while playing, so for the first moment the host heard an old figure. They now work it out when they are prepared. In a chain that would have meant a second change right after adding an effect.
