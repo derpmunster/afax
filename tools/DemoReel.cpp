@@ -11,9 +11,9 @@
 // (ITU-R BS.1770, K-weighted). Only the limiter's scene gets louder, and says by how much.
 //
 // Usage: afax_demo_reel <output-dir> --loops <folder> [--audio-only | --stills] [--only 3,7]
-//   <folder> holds the loops that loopNames lists, as .wav at 120 BPM in A minor, cut on bar lines
-//   (any rate or format ffmpeg reads). tools/reel/make_standin_loops.py writes stand-ins until real
-//   recordings replace them.
+//   <folder> holds the loops that loopNames lists, as .wav at 120 BPM in A, cut on bar lines
+//   (any rate or format ffmpeg reads). tools/reel/make_recorded_loops.py writes the guitars and the
+//   piano from recordings, tools/reel/make_standin_loops.py stand-ins for the rest.
 //   Writes afax-demo-reel.mp4 (with chapters), afax-demo-reel.wav, afax-demo-reel-audio.mp3,
 //   timings.json, chapters.vtt, timings.txt, cue-sheet.md, a presets/ folder with one .afaxpreset
 //   file per plugin in a scene, and a few stills. Needs ffmpeg on the PATH.
@@ -42,7 +42,20 @@ constexpr int videoW = 1920, videoH = 1080;
 const juce::String afaxName = juce::String::fromUTF8 ("\xc3\x84" "f" "\xc3\x84" "X");
 const juce::String siteUrl = "eetusalin.fi/projects/afax/";
 
-constexpr const char* loopNames[] { "drums", "bass", "keys", "pad", "synth", "guitar", "riff", "vocal", "vocalchop", "sibilant" };
+constexpr const char* loopNames[] { "drums", "bass", "keys", "pad", "synth", "strums", "riff", "piano", "vocal", "vocalchop", "sibilant" };
+
+/** Other people's recordings in the film. Their licence asks for these names wherever it is shown. */
+struct Credit
+{
+    const char *heard, *work, *shortName, *people, *source, *changes;
+};
+constexpr Credit credits[] {
+    { "strummed guitar", "GuitarSet", "Qingyang Xi et al.", "Qingyang Xi, Rachel M. Bittner, Johan Pauwels, Xuzhou Ye, Juan P. Bello",
+      "https://zenodo.org/records/3371780", "shortened, retimed and retuned" },
+    { "electric guitar riff", "Guitar-TECHS", "Hegel Pedroza et al.", "Hegel Emmanuel Pedroza Villalobos, Termeh Taheri, Wallace Abreu, Ryan Corey, Iran R. Roman",
+      "https://zenodo.org/records/14963133", "shortened, retimed, retuned and brightened" },
+};
+constexpr const char *creditLicence = "CC BY 4.0", *creditLicenceUrl = "https://creativecommons.org/licenses/by/4.0/";
 
 //==============================================================================
 /** The song position, so that whatever follows the song lands on its bars. Every scene starts on
@@ -242,6 +255,7 @@ public:
         melody = mix ({ { l ("keys"), 0.8f }, { l ("vocalchop"), 0.7f }, { l ("pad"), 0.5f } });
         rawMix = mix ({ { l ("drums"), 0.8f }, { l ("bass"), 0.35f }, { l ("keys"), 0.5f }, { l ("synth"), 0.8f }, { l ("pad"), 0.5f }, { l ("vocalchop"), 0.7f } });
         thinBass = withoutLows (loops["bass"], 150.0f);
+        pianoInHall = recordedThrough (loops["piano"], { EffectId::riiverbi, "Keys: Grand Piano Hall", { { "decay", 3.6f }, { "level", 34 }, { "damping", 11000 } } });
     }
 
     juce::StringArray missing;
@@ -311,7 +325,7 @@ public:
                .picture = K::waveform, .show = { "pitch", "scatter", "grain", "freeze" },
                .notes = { "The kit grows, then its hits change places,", "still in time. Then one snare rolls on" } });
 
-        add ({ .section = "Transform", .title = "Liquid, then a ray gun", .source = "guitar", .audio = loop ("guitar"),
+        add ({ .section = "Transform", .title = "Liquid, then a ray gun", .source = "strummed guitar", .audio = loop ("strums"),
                .fx = { E::feisseri, {}, { { "style", 1 }, { "stages", 2 }, { "rate", 0.25f }, { "depth", 95 }, { "feedback", 30 }, { "centre", 500 }, { "stereo", 120 } } },
                .moves = { { "feedback", { { 0, 30 }, { 0.8f, 85 } } },
                           { "rate", { { 0, 0.25f }, { 1.0f, 0.4f }, { 1.9f, 6 }, { 2.2f, 0.3f } } },
@@ -321,22 +335,24 @@ public:
                .picture = K::spectrum, .show = { "rate", "feedback", "centre", "sharp" },
                .notes = { "Up to 24 stages. Rate speeds up,", "then Sharp turns the notches into teeth" } });
 
-        add ({ .section = "Transform", .title = "From cable to wall of sound", .source = "electric guitar, straight from the cable", .audio = loop ("riff"),
+        add ({ .section = "Transform", .title = "From cable to full roar", .source = "electric guitar, straight from the cable", .audio = loop ("riff"),
                .fx = { E::dissari, {}, { { "character", 11 }, { "cabinet", 3 }, { "drive", 2 }, { "cleanlow", 80 } } },
-               .moves = { { "drive", { { 0, 2 }, { 1.2f, 30 }, { 2, 30 }, { 2.6f, 44 } } },
-                          { "tone", { { 0.9f, 0 }, { 1.7f, 45 }, { 2.2f, -15 } } },
-                          { "character", { { 0, 11 }, { 1, 7 }, { 2, 5 } }, true },
-                          { "cleanlow", { { 2, 80 }, { 2.8f, 240 } } } },
+               .dryBars = 2, .wetBars = 4, .bars = { 0, 1, 0, 1, 2, 3 },
+               .moves = { { "drive", { { 0, 2 }, { 1.6f, 30 }, { 3, 30 }, { 3.6f, 44 } } },
+                          { "tone", { { 1.2f, 0 }, { 2.4f, 45 }, { 3.2f, -15 } } },
+                          { "character", { { 0, 11 }, { 2, 7 }, { 3, 5 } }, true },
+                          { "cleanlow", { { 3, 80 }, { 3.7f, 240 } } } },
                .picture = K::spectrum, .show = { "drive", "tone", "character", "cleanlow" },
                .notes = { "13 characters and five cabinets,", "or a cabinet file of your own" } });
 
-        add ({ .section = "Transform", .title = "Forty years in the attic", .source = "drums, keys and vocal chops", .audio = of (beatLoop),
+        add ({ .section = "Transform", .title = "Forty years in the attic", .source = "a piano in Kaivo's Grand Piano Hall", .audio = of (pianoInHall),
                .fx = { E::loyly, {}, { { "character", 1 }, { "warmth", 10 }, { "grain", 5 }, { "worn", 0 }, { "wobble", 0 }, { "flutter", 55 }, { "age", 70 } } },
-               .moves = { { "warmth", { { 0, 10 }, { 0.9f, 85 } } },
-                          { "worn", { { 0.9f, 0 }, { 1.8f, 95 } } },
-                          { "wobble", { { 1.0f, 0 }, { 1.9f, 65 } } },
-                          { "grain", { { 1.9f, 5 }, { 2.8f, 85 } } },
-                          { "character", { { 0, 1 }, { 2, 4 } }, true } },
+               .dryBars = 2, .wetBars = 4, .bars = { 0, 1, 0, 1, 2, 3 },
+               .moves = { { "warmth", { { 0, 10 }, { 1.0f, 85 } } },
+                          { "worn", { { 1.0f, 0 }, { 2.2f, 95 } } },
+                          { "wobble", { { 1.1f, 0 }, { 2.0f, 90 } } },
+                          { "grain", { { 2.8f, 5 }, { 3.6f, 60 } } },
+                          { "character", { { 0, 1 }, { 3, 4 } }, true } },
                .picture = K::spectrum, .show = { "warmth", "worn", "wobble", "grain" },
                .notes = { "Warm tape, then a worn-out cassette,", "then a dusty record" } });
 
@@ -833,6 +849,25 @@ private:
         return p;
     }
 
+    /** A loop with a plugin already on it, as it might come from the studio. It goes round once before
+        it counts, so the reverb of the last bar rings into the first. */
+    static Stereo recordedThrough (const Stereo& loop, const Setting& s)
+    {
+        auto p = makeProcessor (s);
+        Stereo out (loop.size());
+        juce::AudioBuffer<float> buf (2, frameSamples);
+        juce::MidiBuffer midi;
+        for (int round = 0; round < 2; ++round)
+            for (int at = 0; at + frameSamples <= loop.size(); at += frameSamples)
+            {
+                readFrame (loop, at, buf);
+                p->processBlock (buf, midi);
+                std::copy_n (buf.getReadPointer (0), frameSamples, out.l.begin() + at);
+                std::copy_n (buf.getReadPointer (1), frameSamples, out.r.begin() + at);
+            }
+        return out;
+    }
+
     static Chain makeChain (const Scene& s)
     {
         Chain chain;
@@ -1270,6 +1305,10 @@ private:
         text (g, juce::String (numEffects) + " effects and " + presetCount() + " presets, free", { margin + 8, 284, laneWidth, 74 }, type::regular (60.0f), page.ink);
         text (g, "Download at " + siteUrl, { margin + 8, 362, laneWidth, 74 }, type::semibold (60.0f), page.ink);
         text (g, "VST3, CLAP, AU and FL Studio, for Windows and Mac", { margin + 8, 448, laneWidth, 50 }, type::regular (36.0f), page.quiet);
+        juce::StringArray players;
+        for (const auto& c : credits)
+            players.add (juce::String (c.work) + " (" + c.shortName + ")");
+        text (g, "Guitars: " + players.joinIntoString (" and ") + ", " + creditLicence + ", shortened and retimed", { margin + 8, 520, laneWidth, 40 }, type::regular (24.0f), page.quiet);
         constexpr int columns = 6, rows = (numEffects + columns - 1) / columns, gap = 12, w = (laneWidth - (columns - 1) * gap) / columns, h = 140;
         for (const auto& info : getAllEffects())
         {
@@ -1714,6 +1753,10 @@ public:
                 vtt << " into " << c.effect2;
             vtt << "\n\n";
         }
+        json << "  ],\n  \"credits\": [\n";
+        for (const auto& c : credits)
+            json << "    { \"heard\": \"" << c.heard << "\", \"work\": \"" << c.work << "\", \"by\": \"" << c.people << "\", \"source\": \"" << c.source << "\", \"licence\": \"" << creditLicence
+                 << "\", \"licenceUrl\": \"" << creditLicenceUrl << "\", \"changes\": \"" << c.changes << "\" }" << (&c != std::end (credits) - 1 ? "," : "") << "\n";
         json << "  ]\n}\n";
         for (auto& s : sections)
             meta << "[CHAPTER]\nTIMEBASE=1/1000\nSTART=" << juce::roundToInt (secs (s.start) * 1000.0) << "\nEND="
@@ -1766,6 +1809,9 @@ public:
         if (finale.end > 0)
             md << "| " << clock (finale.start, false) << " | 1.5 raw, 8.5 with two more plugins in each, 4 with all | One song, all " << numEffects << " | The raw mix, then two more plugins in every bar | drums, bass, vocal chops, vocal, synth, keys | all " << numEffects << " | "
                << finale.settings.joinIntoString ("<br>") << " | each matched by itself | " << juce::String (finale.levelGap, 1) << " LU |\n";
+        md << "\n## Credits\n\n";
+        for (const auto& c : credits)
+            md << "- The " << c.heard << ": [" << c.work << "](" << c.source << ") by " << c.people << ", [" << creditLicence << "](" << creditLicenceUrl << "), " << c.changes << ".\n";
         outDir.getChildFile ("cue-sheet.md").replaceWithText (md, false, false, "\n");
     }
 
@@ -1816,7 +1862,7 @@ private:
     Mode mode;
     std::set<int> only;
     std::map<juce::String, Stereo> loops;
-    Stereo hook, beatLoop, club, melody, rawMix, thinBass;
+    Stereo hook, beatLoop, club, melody, rawMix, thinBass, pianoInHall;
     FILE* video = nullptr;
     int framesWritten = 0;
     std::vector<Log> logs;

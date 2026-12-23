@@ -194,3 +194,6 @@ A rack of 17 plates in the colours of the 17 effects, drawn from the palettes in
 
 ## D64: The same C++ runtime inside every Windows file (2026-12-22)
 The files needed Microsoft's runtime, which a new PC may not have. It is now part of each of them, and every build checks that none asks for it.
+
+## D65: Real players in the demo reel, with their names on it (2026-12-23)
+Eetu asked for a guitar that sounds like someone playing it, and for a piano with reverb in Löyly's scene. The guitars are recordings now: strumming from GuitarSet and a blues riff from Guitar-TECHS. Their licence (CC BY 4.0) allows any use as long as the players are named, so the names are on the end card, in `timings.json`, in the cue sheet and in the release notes. To reach 120 BPM, every struck note starts in time and keeps its own speed, and nothing is stretched. The piano is a phrase written for the reel, played with single notes of the University of Iowa's Steinway, which are free for any use. The recordings stay out of the repository; `tools/reel/make_recorded_loops.py` fetches them.

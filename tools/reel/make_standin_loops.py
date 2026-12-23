@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""Stand-in source loops for the ÄfÄX demo reel, until real recordings replace them.
+"""Stand-in source loops for the ÄfÄX demo reel, until real recordings replace them. The reel's
+guitars and piano are recordings already: make_recorded_loops.py adds them to the same folder.
 
-Writes drums.wav, vocal.wav, vocalchop.wav, sibilant.wav, pad.wav, keys.wav, bass.wav, synth.wav,
-riff.wav and fullmix.wav, plus kick.wav, snare.wav, hats.wav and guitar.wav for the preset test
-(48 kHz, 32-bit float, stereo) at 120 BPM in A minor (Am7, Fmaj7, Cmaj7, G6) into the folder given
-on the command line. Every pitched note is a chord tone of its bar.
+Writes drums.wav, vocal.wav, vocalchop.wav, sibilant.wav, pad.wav, keys.wav, bass.wav, synth.wav
+and fullmix.wav, plus kick.wav, snare.wav, hats.wav and guitar.wav for the preset test (48 kHz,
+32-bit float, stereo) at 120 BPM in A minor (Am7, Fmaj7, Cmaj7, G6) into the folder given on the
+command line. Every pitched note is a chord tone of its bar.
 
 Needs numpy and scipy. The vocal uses Festival's text2wave with the cmu_us_slt_arctic_hts
 voice (apt: festival festvox-us-slt-hts); without it the vocal loops are skipped.
@@ -215,36 +216,6 @@ def synth(bars=4):
     buf = signal.sosfilt(signal.butter(1, 7000, 'lowpass', fs=SR, output='sos'), buf, axis=0)
     return normalise(buf[:n(bars * BAR)])
 
-def riff(bars=4):
-    """An electric guitar straight from its cable: palm-muted eighths and open power chords (root and
-    fifth, which every chord of the progression has)."""
-    noise = np.random.default_rng(5)
-
-    def pluck(midi, length, muted):
-        loss, here = (0.93, 0.6) if muted else (0.998, 0.5)                  # what each round trip keeps, and how much it dulls
-        size = int(round(SR / hz(midi) + 1 - here))
-        line = signal.lfilter([0.55, 0.45], [1.0], noise.uniform(-1, 1, size))
-        line -= line.mean()
-        out = np.empty((int(np.ceil(n(length) / size)), size))
-        for r in range(len(out)):
-            out[r] = line
-            line = loss * (here * line + (1 - here) * np.roll(line, -1))
-        x = out.ravel()[: n(length)]
-        # The pickup hears the string at one point, an eighth of its length from the bridge.
-        d = max(1, size // 8)
-        x = x - 0.9 * np.concatenate([np.zeros(d), x[:-d]])
-        return x * np.minimum(1, (len(x) - np.arange(len(x))) / n(0.02))
-
-    buf = stereo(bars * BAR + 1)
-    for b in range(bars):
-        root = CHORDS[b % 4][0]
-        for pos, length, muted, gain in ((0, 0.95, False, 1.0), (1.0, 0.45, True, 0.9), (1.5, 0.45, True, 0.75), (2.0, 0.45, True, 0.9),
-                                         (2.5, 0.95, False, 0.95), (3.5, 0.45, True, 0.8)):
-            for j, m in enumerate((root, root + 7, root + 12)):
-                add(buf, b * BAR + pos * BEAT + j * 0.004, pluck(m, length * BEAT, muted), 0.0, gain * (1.0, 0.8, 0.6)[j])
-    body = signal.sosfilt(signal.butter(1, [70, 5500], 'bandpass', fs=SR, output='sos'), buf, axis=0)
-    return normalise(body[:n(bars * BAR)])
-
 def hold_peaks(buf, by_db):
     """What a compressor on the way in does: the loudest moments come out `by_db` lower, the rest stays."""
     level = np.abs(buf).max(axis=1)
@@ -264,7 +235,7 @@ def sibilant(bars=2):
 def main():
     out = sys.argv[1] if len(sys.argv) > 1 else "reel-loops"
     os.makedirs(out, exist_ok=True)
-    loops = {"drums": drums(), "bass": bass(), "keys": keys(), "pad": pad(), "synth": synth(), "riff": riff()}
+    loops = {"drums": drums(), "bass": bass(), "keys": keys(), "pad": pad(), "synth": synth()}
     try:
         loops["vocal"], line = vocal()
         loops["vocalchop"] = vocal_chop(line)
