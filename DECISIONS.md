@@ -195,5 +195,5 @@ A rack of 17 plates in the colours of the 17 effects, drawn from the palettes in
 ## D64: The same C++ runtime inside every Windows file (2026-12-22)
 The files needed Microsoft's runtime, which a new PC may not have. It is now part of each of them, and every build checks that none asks for it.
 
-## D65: 1.0 is not signed (Eetu, 2026-12-23)
-Apple's membership costs 99 USD a year, and Eetu called it off. Both installers go out unsigned, and the manual, the website snippet and the release notes say what to click when the system warns. The pipeline still signs by itself if the secrets are ever added.
+## D65: No signing (Eetu, 2026-12-23)
+"We are not making money with this project, so for all synths and effects, no signing." A signature costs 99 USD a year from Apple and more for Windows. The installers go out unsigned, and the manual, the website snippet and the release notes say what to click when the system warns.

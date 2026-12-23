@@ -23,7 +23,7 @@ The `AppId` in `installer/windows/AfAX.iss`, the package identifiers in `install
 
 ## Signing
 
-Without secrets the installers are unsigned, and the systems warn about them. The build signs by itself once these are in the GitHub environment **release** (*Settings › Environments*; allow only the `main` branch there). Pull requests never get them.
+The installers are not signed, because nobody earns money with ÄfÄX (D65). The systems warn about them, and the manual says what to click. Should that ever change, the build signs by itself once these are in the GitHub environment **release** (*Settings › Environments*; allow only the `main` branch there). Pull requests never get them.
 
 | Secret | What it is | Runs out |
 | --- | --- | --- |

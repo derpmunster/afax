@@ -229,4 +229,4 @@ Brief: `docs/prompts/INSTALLER_1_0.md` (approved by Eetu, 2026-12-22). From here
 
 ## Later
 
-- Signed installers. Eetu decided against paying for them for now (2026-12-23); the pipeline signs by itself once the secrets are there (`docs/RELEASING.md`).
+Nothing is planned yet.
