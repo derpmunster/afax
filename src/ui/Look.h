@@ -38,7 +38,7 @@ juce::String mainControlOf (EffectId);
 void drawPlainPlate (juce::Graphics&, const Look::Areas&, const Inks&);
 
 // One file each in ui/faceplates.
-extern const Look bookLook, cupLook, denimLook, examLook, forestLook, garageLook, ledgerLook, officeLook, quietLook, rayGunLook,
+extern const Look bookLook, bootLook, cupLook, denimLook, examLook, forestLook, garageLook, ledgerLook, officeLook, quietLook, rayGunLook,
                   recyclingLook, saunaLook, siteLook, sonarLook, tankLook, toyLook, wellLook;
 
 } // namespace afax

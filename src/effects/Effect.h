@@ -4,6 +4,7 @@
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <juce_dsp/juce_dsp.h>
 #include <array>
+#include <atomic>
 #include <cmath>
 
 namespace afax
@@ -151,14 +152,32 @@ public:
     virtual bool getMovedValue (int /*control*/, float& /*plainValue*/) const noexcept { return false; }
 
     virtual bool usesSidechain() const { return false; }
+
+    /** Crossovers inside the effect turn the phase of everything that goes through them. This gives
+        their frequencies, so that the dry signal can turn the same way and Mix doesn't thin the
+        sound. Returns how many there are. Audio thread. */
+    static constexpr int maxCrossovers = 2;
+    virtual int getCrossovers (float* /*hz*/) const noexcept { return 0; }
+
+    /** Fixes in v1.0.0 that would change how a project sounds are left out of projects, versions
+        and presets saved before it. Loading a factory preset brings them in. */
+    virtual bool hasOldSound() const noexcept { return false; }
+    void setOldSound (bool old) noexcept { oldSound.store (old && hasOldSound()); }
+    bool isOldSound() const noexcept { return oldSound.load (std::memory_order_relaxed); }
+
     virtual int getLatencySamples() const { return 0; }
     virtual double getTailSeconds() const { return 0.0; }
 
 private:
     EffectId id;
+    std::atomic<bool> oldSound { false };
 };
 
 /** Builds one (unprepared) instance of each effect, in EffectId order. */
 std::vector<std::unique_ptr<Effect>> createAllEffects();
+
+/** The same list with only one effect in it and nothing in the other places, for an added
+    effect in the chain (see Stack.h). */
+std::vector<std::unique_ptr<Effect>> createOneEffect (EffectId);
 
 } // namespace afax

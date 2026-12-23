@@ -46,13 +46,14 @@ namespace
             { "iikuu.autogain", "Keeps the loudness the same while you boost and cut." },
 
             // Shared controls
-            { "effect", "Pick the effect for this instance. Only the selected effect uses CPU and memory." },
+            { "effect", "Pick another effect for this place in the chain. Only effects in the chain use CPU and memory." },
             { "in_gain", "Level into the effect (the dry signal is not affected)." },
             { "out_gain", "Final level after the mix." },
             { "mix", "Blend between the dry and processed signal." },
-            { "bypass", "Bypass: the sound passes through untouched." },
-            { "delta", "Delta: hear only what the effect adds or removes." },
-            { "gain_match", "Level Match: keeps the effect as loud as the input, so you compare the sound, not the volume." },
+            { "bypass", "Bypass: the sound passes through the whole chain untouched." },
+            { "main_on", "Switches the main effect on or off. The rest of the chain plays on." },
+            { "delta", "Delta: hear only what the whole chain adds or removes." },
+            { "gain_match", "Level Match: keeps the whole chain as loud as the input, so you compare the sound, not the volume." },
             { "trim", "Set Level: brings the track to the level the presets are made for, and takes it back out after the effect." },
             { "focus", "Focus: the effect works on only a part of the sound and leaves the rest alone." },
             { "focus_low", "The effect leaves everything below this frequency alone." },
@@ -60,7 +61,7 @@ namespace
             { "focus_part", "Work on both channels, only the middle, or only the sides." },
             { "focus_when", "Work on everything, only the hits, or only what rings on between them." },
             { "focus_listen", "Hear only the part the effect will get." },
-            { "amount", "How much of the current sound's effect you get: 0 % is subtle, 100 % is as set, 150 % is extreme." },
+            { "amount", "How much of the current sound's effect you get: 0 % is subtle, 100 % is as set, 150 % turns up every control that still has room." },
             { "motion", "Motion: moves one control for you, in time with the song or with the level of a sound." },
             { "motion_source", "What moves the control: a shape in time with the song, the level of this track, or the level of the sidechain." },
             { "motion_target", "Which control moves. Its knob shows where it is right now." },
@@ -226,7 +227,7 @@ namespace
             { "flainsari.depth", "How far the sweep travels." },
             { "flainsari.feedback", "Makes the sweep ring. Below zero sounds hollow, above zero metallic." },
             { "flainsari.manual", "Centre of the sweep: short delays sound sharp, long ones chorus-like." },
-            { "flainsari.style", "The type of flanger, from jet plane to tape reels passing each other." },
+            { "flainsari.style", "The type of flanger, from jet plane to tape reels. Rotary is a spinning organ speaker, Stompbox a pedal with a wide sweep." },
             { "flainsari.sync", "Locks the sweep to the song's tempo." },
             { "flainsari.note", "Length of one sweep, when Sync is on." },
             { "flainsari.stereo", "Offsets the right side's sweep from the left, for a wider sound." },
@@ -236,6 +237,7 @@ namespace
             { "flainsari.sweep", "How the sweep moves: back and forth, rising or falling without end, or once through as a riser." },
             { "flainsari.length", "How many bars a one-shot sweep takes." },
             { "flainsari.start", "Plays the one-shot sweep. Switch it off and on to play it again, or automate it so the sweep ends on the drop." },
+            { "flainsari.rotor", "The switch of the Rotary style's speaker: slow, fast, stopped, or as fast as Rate. It takes a moment to get there." },
 
             // Piu-Pau
             { "feisseri.rate", "Speed of the sweep." },
@@ -362,7 +364,7 @@ namespace
             { "loyly.bias", "More even harmonics: rounder and more tube-like." },
             { "loyly.body", "Thickens the low mids." },
             { "loyly.age", "Wears the gear down: duller, noisier and less steady." },
-            { "loyly.crackle", "Adds the clicks and pops of a dusty record." },
+            { "loyly.crackle", "Adds a soft crackle, like embers in a stove or a dusty record." },
             { "loyly.graintone", "How bright the grain is." },
             { "loyly.flutter", "Fast, shallow pitch shake on top of Wobble." },
             { "loyly.drift", "Lets left and right move apart a little, for a wider, looser sound." },
@@ -413,6 +415,15 @@ namespace
             { "peikko.melody", "Voice only. Own keeps the melody, Nearest Note tunes it, and One Note sings it all on one note." },
             { "peikko.note", "The note that One Note sings. C4 is middle C, which FL Studio calls C5." },
             { "peikko.glide", "How slowly the voice slides to its new note. Short is a robot, long is a lazy singer." },
+
+            // Takakontti
+            { "takakontti.boost", "How much deeper it gets: lifts the lows around Frequency." },
+            { "takakontti.presence", "Adds overtones of the bass note, so you hear it on a phone or a laptop too." },
+            { "takakontti.frequency", "Where the bass is lifted. About 50 for a kick or an 808, 80 for a bass guitar." },
+            { "takakontti.even", "Lifts weak bass notes and holds back the booming ones, so all of them carry the song." },
+            { "takakontti.level", "Volume after the boost. Turn it down if the bass goes into the red." },
+            { "takakontti.original", "Off takes the deep lows out and leaves the overtones: for small speakers, or to make room." },
+            { "takakontti.monobass", "Puts the lowest notes in the middle, where clubs and vinyl need them." },
         };
         return t;
     }
@@ -428,6 +439,8 @@ juce::String controlHelp (const juce::String& id)
 {
     if (auto text = find (table(), id); text.isNotEmpty())
         return text;
+    if (id.startsWith ("stack_control_"))
+        return "Automates a control of an added effect: right-click that control and choose Automate this control.";
     if (id.startsWith ("suodatin.step"))
         return "Cutoff position on step " + id.getLastCharacters (1) + " of the pattern.";
     for (auto [prefix, bands] : { std::pair { "iikuu.b", &iikuuBand() }, { "masteri.b", &masteriBand() } })

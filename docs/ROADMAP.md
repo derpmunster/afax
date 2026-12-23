@@ -201,11 +201,63 @@ The [report](https://claude.ai/artifact/K37fh8EUX3Gmx75u6Q6dgR) uses the same to
 | Manual, Preset Reference, Quick Start, release notes, version 0.8.0 | done |
 | Demo reel with Peikko and 17 signs (Eetu, 2026-12-22: "reel approved", no separate round) | done: reel v10, 4:08 (brief in `docs/prompts/DEMO_REEL.md`) |
 
+## v1.0.0: installers
+
+Brief: `docs/prompts/INSTALLER_1_0.md` (approved by Eetu, 2026-12-22). From here on, every release has an installer for Windows and one for Mac.
+
+### 1. Findings of the v0.8.0 audit
+
+| Finding | Status | Old projects |
+| --- | --- | --- |
+| Kaikuu: Resonance turned the echoes down with an Echo Filter on | done (D58) | keep the old sound |
+| MultiKompro and Räyhääjä with Clean Low: Mix below 100 % thinned the sound | done (D59) | keep the old sound |
+| Output worked after Bypass | done (D60) | change here too |
+| Amount above 100 % has nothing left to turn up in some presets | the tooltip says so | no change |
+| Kaivo: the tail drops where Bloom ends | no fault: the demo reel's level matching caused it | no change |
+
+### 2. Installers
+
+| Item | Status |
+| --- | --- |
+| Windows installer with its tests | done, every check passes on GitHub |
+| Mac installer with its tests | installs, updates and removes on GitHub |
+| Manual first, all files on every release | done |
+| Icon, pictures, manual, release notes, `docs/RELEASING.md` | done |
+| Demo reel v13 (Eetu, 2026-12-23): real guitarists for Piu-Pau and Räyhääjä, a piano in a hall for Löyly and a gentler opening (D66), no more Peikko on the drums (D67), Väpättäjä as a rotary speaker on an organ and as a classic pedal on a guitar (D68), Nakkimuki on the drums, Maisteri saving a bad mix (D69), and Kaikuu's brighter echoes at 1:54 | made, with everything Eetu asked for |
+| Tried by hand by Eetu on Windows | the test version is on the dev page |
+| Tried by hand on a Mac | nobody yet |
+
+### 3. New in Väpättäjä
+
+| Item | Status |
+| --- | --- |
+| Rotary: a rotary speaker with a Slow, Fast and Brake switch (Eetu, 2026-12-23) | done (D68) |
+| Stompbox: a flanger pedal with a sweep of up to 4.5 octaves | done (D68) |
+| 15 presets for them, 1,468 in total with a hi-hat preset for Iikuu | done, each one within the preset rules |
+| Everything that was there before | sounds bit for bit the same: all 1,452 older presets and 17 defaults were compared |
+
+### 4. Up to eight effects in a chain (D71 to D75)
+
+| Item | Status |
+| --- | --- |
+| Engine: same sound as separate instances, fades, latency, sidechain, resting | done |
+| Saving, undo, Stack Controls for automation | done |
+| The chain along the top of the window | done |
+| 120 ready-made stacks by job and genre | done, levels set by measurement |
+| Manual, Quick Start, Preset Reference | done |
+| Tried by hand by Eetu together with the effects | waiting |
+
+### 5. Takakontti, the 18th effect (D79)
+
+| Item | Status |
+| --- | --- |
+| Boost, Presence, Even Out, Original Bass, Mono Bass | done, no latency |
+| 16 presets, 1,484 in total | done, each one within the preset rules |
+| The car boot, its icon, manual, Quick Start, installer pictures | done |
+| A scene in the demo reel | not made: reel v13 still shows 17 effects |
+| Heard by Eetu | waiting |
+
 ## Later
 
-From the v0.8.0 audit. The first four would change how old projects sound, so they wait for Eetu.
-
-- Kaikuu: with an Echo Filter on, Resonance turns the rest of the echo down, so even 107 % Feedback dies away.
-- Amount above 100 % has nothing left to turn up in MultiKompro presets that are already at their maximum.
-- Output works after Bypass, so with a large Output the untouched sound jumps for a moment when Bypass is pressed.
-- MultiKompro and Räyhääjä with Clean Low: with Mix below 100 % the crossover's phase thins the sound.
+- Two chains side by side (parallel), and one Mix for the whole chain.
+- Comparing whole chains with versions 1-4.

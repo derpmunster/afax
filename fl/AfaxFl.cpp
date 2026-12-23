@@ -105,7 +105,7 @@ public:
             case FPD_Flush:
             {
                 const juce::ScopedLock lock (processor.getCallbackLock());
-                processor.getEffectHost().get ((int) processor.getActiveEffect()).reset();
+                processor.getStack().flush();
                 break;
             }
 
@@ -270,7 +270,9 @@ private:
 
     void audioProcessorChanged (juce::AudioProcessor*, const ChangeDetails& details) override
     {
-        if (details.latencyChanged)
+        if (details.parameterInfoChanged) // a Stack Control has taken another control's name
+            namesChanged = true;
+        if (details.latencyChanged || details.parameterInfoChanged)
             triggerAsyncUpdate();
     }
 
@@ -279,6 +281,8 @@ private:
         for (size_t i = 0; i < changed.size(); ++i)
             if (changed[i].exchange (false))
                 reportChange ((int) i);
+        if (namesChanged.exchange (false))
+            tell (FHD_NamesChanged, 0, FPN_Param);
 
         const int latency = processor.getLatencySamples();
         if (latency != reportedLatency)
@@ -435,6 +439,7 @@ private:
     std::vector<juce::AudioProcessorParameter*> params; // in FL order
     std::vector<int> flIndexOf;                         // JUCE parameter index -> FL index
     std::vector<std::atomic<bool>> changed;             // set off the message thread, reported on it
+    std::atomic<bool> namesChanged { false };
     static thread_local bool fromHost;                  // FL is the source of the current change
 
     double sampleRate = 44100.0;

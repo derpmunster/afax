@@ -261,6 +261,7 @@ public:
         {
             lookahead = l;
             reset();
+            publishLatency();
         }
     }
 
@@ -268,15 +269,19 @@ public:
     {
         ceiling = dbToGain (ceilingDb);
         relC = msToCoeff (std::max (releaseMs, 1.0f), sr);
-        truePeak = truePeakOn;
+        if (truePeak != truePeakOn)
+        {
+            truePeak = truePeakOn;
+            publishLatency();
+        }
     }
 
     /** How much a peak on one side turns the other side down as well: 1 = just as much, 0 = not at all. */
     void setLink (float amount) noexcept { link = amount; }
 
     /** The audio is delayed by the lookahead plus, with true peak on, the detector's own
-        delay, so the gain is fully down when the peak it found is played. */
-    int getLatency() const noexcept { return lookahead + (truePeak ? TruePeakDetector::latency : 0); }
+        delay, so the gain is fully down when the peak it found is played. Any thread may ask. */
+    int getLatency() const noexcept { return latency.load (std::memory_order_relaxed); }
 
     void process (juce::AudioBuffer<float>& buffer, int numSamples) noexcept
     {
@@ -342,6 +347,8 @@ public:
     }
 
 private:
+    void publishLatency() noexcept { latency.store (lookahead + (truePeak ? TruePeakDetector::latency : 0), std::memory_order_relaxed); }
+
     class GainPath
     {
     public:
@@ -401,6 +408,7 @@ private:
     double sr = 44100.0;
     int numChannels = 2;
     int maxLookahead = 8, lookahead = 1;
+    std::atomic<int> latency { 1 }; // for the thread that tells the host
     float ceiling = 1.0f, relC = 0.99f, link = 1.0f;
     bool truePeak = true;
 

@@ -5,6 +5,7 @@
 #include "Movement.h"
 #include "Presets.h"
 #include "SetLevel.h"
+#include "Stack.h"
 #include "UndoHistory.h"
 #include "dsp/DspCore.h"
 #include "dsp/Focus.h"
@@ -32,6 +33,8 @@ namespace ParamIDs
     inline constexpr const char* focusPart   = "focus_part";
     inline constexpr const char* focusWhen   = "focus_when";
     inline constexpr const char* focusListen = "focus_listen";
+    // v1.0.0, appended after the movement tools, with the Stack Controls behind it.
+    inline constexpr const char* mainOn      = "main_on";
 } // namespace ParamIDs
 
 /** Version of the saved-state format; bump when a migration is needed. */
@@ -42,6 +45,7 @@ struct MeterLevels
 {
     std::atomic<float> inPeak[2] { 0.0f, 0.0f };
     std::atomic<float> outPeak[2] { 0.0f, 0.0f };
+    std::atomic<float> chainPeak { 0.0f }; // the output once more, for its tile in the chain
 };
 
 /** The newest output samples (mono) for the editor's waveform. The audio thread writes only while
@@ -58,6 +62,11 @@ class AfaxProcessor final : public juce::AudioProcessor, private juce::Timer
 {
 public:
     AfaxProcessor();
+
+    /** An added effect in the chain of `mainEffect`: the same engine with one effect in it. The host
+        never sees it. Its Bypass is its own switch; Bypass, Delta and Level Match for all of the
+        chain, and the undo history, are the main effect's. */
+    AfaxProcessor (EffectId only, AfaxProcessor& mainEffect);
     ~AfaxProcessor() override;
 
     // AudioProcessor
@@ -99,6 +108,50 @@ public:
     Lines& getLines() noexcept { return lines; }
     PresetManager& getPresets() noexcept { return presets; }
 
+    //==============================================================================
+    // The chain (see Stack.h)
+    bool isAddedEffect() const noexcept { return parent != nullptr; }
+    AfaxProcessor& getMain() noexcept { return parent != nullptr ? *parent : *this; }
+    Stack& getStack() noexcept { return *getMain().stack; }
+
+    static constexpr double maxLatencySeconds = 0.05; // of one effect
+
+    void prepareUnit (double sampleRate, int blockSize, int channels);
+    void releaseUnit();
+    void serviceUnit();
+    bool isUnitReady() const noexcept { return unitReady; }
+    void updateLatency();
+    int getUnitLatency() const noexcept { return host.get (host.getActiveIndex()).getLatencySamples(); }
+    double getUnitTail() const { return host.get (host.getActiveIndex()).getTailSeconds(); }
+
+    /** The switch on the effect's tile. */
+    juce::AudioParameterBool& getOnParam() const noexcept { return parent != nullptr ? *bypassParam : *mainOnParam; } // an added effect's is upside down
+    bool isUnitOn() const noexcept { return getOnParam().get() != (parent != nullptr); }
+    void setUnitOnQuietly (bool on) { getOnParam().setValueNotifyingHost (on == (parent != nullptr) ? 0.0f : 1.0f); }
+
+    /** One effect with everything that belongs to its sound, for projects, stacks and copies. */
+    static inline const juce::Identifier soundType { "SOUND" };
+    static EffectId effectOfSound (const juce::ValueTree&); // EffectId::count when it isn't a known one
+    juce::ValueTree toSound() const;
+    bool fromSound (const juce::ValueTree&, bool undoable);
+    /** Its versions 1-4 and its view. */
+    juce::ValueTree toEditorTree() const;
+    void fromEditorTree (const juce::ValueTree& parentOfIt);
+
+    // Audio thread.
+    void processUnit (juce::AudioBuffer<float>&, const juce::AudioBuffer<float>* sidechain, double bpm, double beats, bool alone) noexcept;
+    bool hearsKey() const noexcept;
+    bool isMoving() const noexcept { return movement.isMoving(); }
+    void enterChain() noexcept;
+    void flushUnit() noexcept;
+    void settleControls() noexcept;
+    struct Rest
+    {
+        int quietFor = 0;
+        std::atomic<bool> resting { false };
+    } idle;
+    void stopResting() noexcept { idle.quietFor = 0; idle.resting.store (false); }
+
     /** Set Level: listens to the track, then sets the Trim parameter. Message thread. */
     SetLevel& getSetLevel() noexcept { return setLevel; }
 
@@ -108,6 +161,7 @@ public:
     /** While the preset browser is open, Level Match runs whatever its switch says, so louder
         presets don't win. The parameter itself, and offline bounces, are left alone. */
     void setAuditioning (bool a) noexcept { auditioning.store (a); }
+    bool isAuditioning() const noexcept { return auditioning.load(); }
     bool isLevelMatching() const noexcept { return gainMatchParam->get() || (auditioning.load() && ! isNonRealtime()); }
 
     /** Editor view mode (Simple / Advanced), saved with the session. */
@@ -122,14 +176,18 @@ public:
     void serviceEffects();
 
     static juce::AudioProcessorValueTreeState::ParameterLayout createLayout (
-        std::vector<std::unique_ptr<Effect>>& effects);
+        std::vector<std::unique_ptr<Effect>>& effects, bool forHost = true);
 
 private:
     void timerCallback() override { serviceEffects(); }
-    void processChunk (juce::AudioBuffer<float>& main, const juce::AudioBuffer<float>* sidechain, double bpm, double beats);
+    void findParameters();
+    bool updateSwitch (int numSamples) noexcept;
     void processEffect (const ProcessContext&) noexcept;
     void splitFocus (juce::AudioBuffer<float>& main, int numSamples, int numChannels) noexcept;
     void updateLevelMatch (const juce::AudioBuffer<float>& fx, int numSamples, int numChannels);
+
+    AfaxProcessor* const parent = nullptr; // the main effect, for an added one
+    const EffectId only = EffectId::count; // the one effect an added one has
 
     EffectHost host;
     juce::AudioProcessorValueTreeState state;
@@ -141,6 +199,7 @@ private:
     juce::AudioParameterFloat* outGainParam = nullptr;
     juce::AudioParameterFloat* mixParam = nullptr;
     juce::AudioParameterBool* bypassParam = nullptr;
+    juce::AudioParameterBool* mainOnParam = nullptr;
     juce::AudioParameterBool* deltaParam = nullptr;
     juce::AudioParameterBool* gainMatchParam = nullptr;
     juce::AudioParameterFloat* trimParam = nullptr;
@@ -156,6 +215,12 @@ private:
 
     juce::AudioBuffer<float> dryBuffer, fadeBuffer;
     dsp::DelayLine dryDelay; // keeps the dry path aligned with effects that have latency
+
+    // Effects with crossovers turn the phase of the sound. For Mix and Delta the dry signal turns too.
+    void turnDry (bool focusing, int numSamples, int numChannels) noexcept;
+    std::array<juce::dsp::LinkwitzRileyFilter<float>, Effect::maxCrossovers> dryTurn;
+    juce::SmoothedValue<float> turnAmount;
+    int turnEffect = -1, turnCount = 0; // whose crossovers it has now
     MeterLevels meters;
     ScopeTap scope;
 
@@ -175,9 +240,17 @@ private:
     std::atomic<float> levelMatchDb { 0.0f };
 
     UndoHistory undo { *this };
-    Lines lines { state, undo };
-    PresetManager presets { state, undo };
+    Lines lines { state, undo, host.all() };
+    PresetManager presets { state, undo, host.all() };
     std::atomic<bool> uiAdvanced { false };
+
+    bool unitReady = false; // guarded by the stack's lock
+    // Audio thread. An effect that is switched off stops working; switched on again, it starts afresh and
+    // is heard once its latency has passed.
+    bool alone = true, hasPlayed = false, stopped = false;
+    int offFor = 0, warmUp = 0;
+
+    std::unique_ptr<Stack> stack; // last: its effects use the undo history above
 };
 
 } // namespace afax

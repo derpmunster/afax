@@ -327,20 +327,23 @@ TEST_CASE ("Kaikuu's echo pitch climbs with every repeat and stays in time", "[v
 
 TEST_CASE ("Kaikuu's resonant filter never makes the echo grow", "[v060][space][diilei]")
 {
-    for (int type = 1; type <= 3; ++type)
-    {
-        auto r = kaikuu (95.0f);
-        r->set ("diilei.filter", (float) type);
-        r->set ("diilei.filterfreq", 800.0f);
-        r->set ("diilei.filterreso", 100.0f);
-        const auto out = r->run (hit (12.0));
-        INFO ("type " << type << ": " << level (out, 0.5, 1.0) << " " << level (out, 6.0, 6.5) << " " << level (out, 11.0, 11.5));
-        CHECK (level (out, 6.0, 6.5) < level (out, 0.5, 1.0) - 3.0);
-        CHECK (level (out, 11.0, 11.5) < level (out, 6.0, 6.5) - 2.0);
-        // It rings at its own frequency.
-        CHECK (bandDb (out, 6.0, 800.0, 0.1) > bandDb (out, 6.0, 1600.0, 0.1) + 20.0);
-        CHECK (bandDb (out, 6.0, 800.0, 0.1) > bandDb (out, 6.0, 400.0, 0.1) + 20.0);
-    }
+    for (bool old : { false, true }) // projects from before v1.0.0 keep the narrower loop
+        for (int type = 1; type <= 3; ++type)
+        {
+            auto r = kaikuu (95.0f);
+            r->p.getEffectHost().get ((int) EffectId::diilei).setOldSound (old);
+            r->set ("diilei.filter", (float) type);
+            r->set ("diilei.filterfreq", 800.0f);
+            r->set ("diilei.filterreso", 100.0f);
+            const auto out = r->run (hit (12.0));
+            INFO ("type " << type << (old ? ", old" : "") << ": " << level (out, 0.5, 1.0) << " " << level (out, 6.0, 6.5) << " " << level (out, 11.0, 11.5));
+            CHECK (level (out, 6.0, 6.5) < level (out, 0.5, 1.0) - 3.0);
+            CHECK (level (out, 11.0, 11.5) < level (out, 6.0, 6.5) - 2.0);
+            // It rings at its own frequency.
+            const double above = old || type == 2 ? 20.0 : 6.0;
+            CHECK (bandDb (out, 6.0, 800.0, 0.1) > bandDb (out, 6.0, 1600.0, 0.1) + above);
+            CHECK (bandDb (out, 6.0, 800.0, 0.1) > bandDb (out, 6.0, 400.0, 0.1) + above);
+        }
 }
 
 TEST_CASE ("Kaikuu Patterns add echoes in rhythm at the same loudness", "[v060][space][diilei]")

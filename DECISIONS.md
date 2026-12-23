@@ -10,6 +10,8 @@ FL Studio loads VST3 natively on Windows and macOS. CLAP and AU are cheap extras
 Hosts need a fixed parameter list for automation. Every effect registers namespaced IDs (`<key>.<param>`), and the `effect` choice parameter selects which one runs. Effect keys are ASCII and frozen (tested in `RegistryTests`). Append-only.
 
 ## D4: One effect per instance; only the selected effect uses CPU or memory
+**Changed by D71: from 1.0 on, up to eight effects fit in one instance. What it says about memory and switching still holds.**
+
 Eetu (2026-12-19): effects run separately with low resource usage; multiple effects never run in the same instance. So there is no chain mode. Unselected effects hold no DSP memory. A switch is prepared on the message thread (or inline when rendering offline), then crossfaded over 30 ms; the outgoing effect is released on the message thread after the fade. A lock-free claim/prepared handshake keeps the audio thread from ever touching an effect that is being prepared or released.
 
 ## D5: Input gain drives the effect only; Output gain applies after the blend
@@ -173,3 +175,86 @@ Formant and Pitch change how loud a held moment is, by up to 14 dB, so a frozen 
 
 ## D57: Factory presets are checked on real recordings too (2026-12-22)
 Until now every preset was set and checked on generated loops. On real voices, basses, drums, guitars and whole songs, 82 older ones were too loud or too quiet, so they are set again under the same names (Eetu allowed that when he approved the long-run prompt). Projects keep the sound they were saved with, because a preset only acts when it is loaded. The recordings come from free sample libraries and stay out of the repository.
+
+## D58: Kaikuu's resonance is for the ear, the loop gets a plain filter (2026-12-22)
+The resonant filter sat in the loop. To keep it from growing without end it had to be turned down by its own peak, so everything away from the peak died after a few repeats, even at 107 % Feedback. With Low-Pass and High-Pass, a plain filter now goes round the loop and the resonant one only colours what you hear. Band-Pass still rings in the loop, because there the note is the point. Projects and user presets saved before v1.0.0 keep the old sound: a mark in the saved state says which one they were made with. Loading a factory preset brings the new one.
+
+## D59: The dry sound turns with the crossover (2026-12-22)
+MultiKompro and Räyhääjä's Clean Low split the sound, and a split turns its phase. Blended with an untouched copy, parts of it cancelled at half Mix. The copy that Mix blends in now goes through the same turn, and at Mix 0 % or in Bypass it is the untouched sound as before. Old projects keep the old blend, with the mark from D58.
+
+## D60: Output rests in Bypass, in old projects too (2026-12-22)
+Bypass is for comparing with the sound that came in. With Output at -12 dB the comparison was off by 12 dB. This is the one audit fix that changes old projects, and only while Bypass is on.
+
+## D61: Installers put the plugins where everybody's go (2026-12-22)
+On the Mac the old zips said `~/Library`; the installer uses `/Library`, as other makers do, and needs a password. Both at once would show ÄfÄX twice, so old copies in `~/Library` are moved to the Trash after a check of their bundle ID. They are moved, never deleted.
+
+## D62: The Windows installer looks before it touches anything (2026-12-22)
+A plugin that is open in a DAW can't be replaced, and half an update is worse than none. Setup first checks that every file it will replace is free, and stops with nothing changed if one isn't. It finds FL Studio by looking in Program Files and at the folder that FL Studio notes for its user; any other folder can be picked by hand.
+
+## D63: The installer's pictures are the plugin's faceplates (2026-12-22)
+A rack of plates in the colours of all effects, drawn from the palettes in the code by `installer/art/make_art.js`. The icon is an A with two amber dots, so it still reads at 16 pixels.
+
+## D64: The same C++ runtime inside every Windows file (2026-12-22)
+The files needed Microsoft's runtime, which a new PC may not have. It is now part of each of them, and every build checks that none asks for it.
+
+## D65: No signing (Eetu, 2026-12-23)
+"We are not making money with this project, so for all synths and effects, no signing." A signature costs 99 USD a year from Apple and more for Windows. The installers go out unsigned, and the manual, the website snippet and the release notes say what to click when the system warns.
+
+## D66: Real players in the demo reel, with their names on it (2026-12-23)
+Eetu asked for a guitar that sounds like someone playing it, and for a piano with reverb in Löyly's scene. The guitars are recordings now: strumming from GuitarSet and a blues riff from Guitar-TECHS. Their licence (CC BY 4.0) allows any use as long as the players are named, so the names are on the end card, in `timings.json`, in the cue sheet and in the release notes. To reach 120 BPM, every struck note starts in time and keeps its own speed, and nothing is stretched. The piano is a phrase written for the reel, played with single notes of the University of Iowa's Steinway, which are free for any use. The recordings stay out of the repository; `tools/reel/make_recorded_loops.py` fetches them.
+
+## D67: The demo reel only shows what a song can use (2026-12-23)
+Eetu heard Peikko's scene on the drums as off the beat, and Väpättäjä as too much like Piu-Pau. On the drums every hit had still landed on its 1/16, but Scatter had put a kick on beat 2 and a snare on beat 3, and then one long roll took the place of the last two beats. A bar without its snare in the right place has no beat. That scene is gone; Peikko keeps the voice scene and its part in the song. Väpättäjä plays over a rock organ now, which `tools/reel/make_standin_loops.py` makes. Its delay runs to 0.25 ms and back at a steady speed, so some thirty evenly spaced notches rush upwards into the first beat of a bar and back down again. A phaser has a few broad ones. Before, the delay slowed down where it was shortest, and there a flanger has only a few broad ones too. Piu-Pau comes after Löyly, so the two are no longer side by side.
+
+## D68: Väpättäjä gets a rotary speaker and a pedal (Eetu, 2026-12-23)
+Eetu wanted Väpättäjä to sound "more like a leslie/classic flanger than a phaser" and chose to have both in 1.0. No setting of the older styles could do either. Half of what they play is the dry sound, so with a fast sweep every note drops out several times per turn, where a rotary speaker bends and pulses it once. And Jet, Tape and Studio 70s sweep by less than an octave, where a pedal covers four or more. Changing those styles would have changed old projects, so there are two new ones at the end of the list, where `GrownChoice` keeps old automation in place.
+
+**Rotary** is worked out from the cabinet itself: a horn and a drum of the real size, split at 800 Hz, 48 and 400 turns a minute for the horn and 15 % fewer for the drum, a top end that points like a torch, and the weight that makes the drum slower to follow than the horn. Away from the crossover, a steady note through it swings in level and pitch as in a model of the cabinet, within half a decibel and three cents. It has a switch of its own, because Rate starts at 0.25 Hz, which is far too slow for a speaker, and because organ players know that switch. The brake lets the rotors roll on until they face the microphone, so a stopped speaker always sounds the same. The panel says Rotary: the well-known name is a trademark.
+
+**Stompbox** moves the delay by the same number of octaves a second all the way, up to 2.25 to each side of Manual, as the clock of a pedal does.
+
+## D69: Maisteri saves a bad mix in the demo reel (Eetu, 2026-12-23)
+Eetu asked for "a badly mixed track" that shows "how the plugin makes it sound better". The reel makes one from its own loops: 6 dB too much around 270 Hz, the highs 7 dB down, and a third of the width. Maisteri takes the mud out, opens the highs and brings the sides back, one after the other, and then goes off and on once more, equally loud. The settings are strong, 11 dB out at 240 Hz among them, because the mix is that bad. They stay inside what the window's own graph can show.
+
+The picture under the window is new: the mix from low to high against the range that Maisteri itself draws for finished pop songs, red wherever it lies outside. Each third of an octave is taken together with its two neighbours, so one long bass note doesn't count as boom. The bad mix fits in 3 of 25 places and the repaired one in all of them. The reel also runs the plugin's own timer now, so the balance line in Maisteri's window moves as it does in a DAW.
+
+In the same round Nakkimuki went back to the drums at his wish, with more Sub Weight and less Mid Drive than in reel v8, so more of the new body lies where the kick is.
+
+## D70: ÄfÄX is a plugin only (Eetu, 2026-12-23)
+The standalone app is out of the build, the installers and the zips from 1.0 on. "Synths have a novelty in that they can be played via a controller or keyboard, the effects platform much less so." An app somebody copied from an older zip stays where they put it.
+
+## D71: Up to eight effects in a chain (Eetu, 2026-12-23)
+Eetu asked for "up to 8 sequenced plugins in one instance", light on CPU and RAM, without any loss of sound quality, and chose to have it in 1.0. This replaces the "no chain mode" of D4. The full brief is `docs/prompts/STACKING.md`.
+
+**Every added effect is a small processor of its own** (`AfaxProcessor` with one effect in it), and runs the same code as the first. So a chain sounds the same as separate instances by construction, and a test compares the two. With one effect in the chain the sound takes the same path as before; all 1,467 presets and 17 defaults were compared with the version before and are bit for bit the same.
+
+**The audio thread never waits, allocates or frees.** The window builds the next chain, prepares its effects and leaves it to be picked up. The audio thread fades out what changes (8 ms), switches in silence and fades in. Only the message thread frees the old one.
+
+## D72: Added effects reach the host through 32 Stack Controls (2026-12-23)
+Hosts want a fixed list of parameters. All controls of eight effects would be about 3,400 of them, which makes projects heavy and lists useless, and "Slot 3, Threshold" would mean another control as soon as the order changes. So the first effect keeps its full list, which keeps old projects and automation working, and any control of an added effect can be given one of 32 parameters with a right-click. It belongs to the effect and follows it through the chain.
+
+## D73: Bypass, Delta and Level Match work on the whole chain (2026-12-23)
+They answer "is this better than what came in", and that question is about the chain. Each effect has its own switch on its tile. Switched off, it keeps its latency, so comparing never shifts the track in time.
+
+## D74: Effects rest in silence (2026-12-23)
+Eight effects on every track would use CPU between the parts too. An effect that has heard nothing for five seconds, whose tail has ended and whose output is silent, stops until sound comes back. Effects with a sweep, a rotor, noise or a meter that measures the whole song never rest, because there one would hear or see it. An effect that is alone in its instance doesn't rest either, so 1.0 behaves there exactly as before.
+
+## D75: Latency is right before the first block (2026-12-23)
+Six effects (PaineKompura, Shhh!, Kuri-Kalle, Maisteri, Väpättäjä, Räyhääjä) worked out their latency while playing, so for the first moment the host heard an old figure. They now work it out when they are prepared. In a chain that would have meant a second change right after adding an effect.
+
+## D76: Löyly crackles like a stove, not like static (Eetu, 2026-12-23)
+"The effect is too clicky. Let's try to remove a lot of the abrupt static click sounds and spikes from the ambience, especially at lower thresholds." Each tick was a bare spike of up to half of full scale, and in a quiet part hardly any quieter: up to 20 dB louder than the music under it. Low settings only made the spikes rarer, so each one stood out more. A tick is now rounded off instead of a bare edge, follows the music's level, and gets quieter as well as rarer at low settings. Crackle at 100 % ticks 30 times a second instead of 40, and Vinyl's own dust less than half as often as before. Projects saved before v1.0.0 keep the old clicks, with the mark from D58; loading a factory preset brings the new ones.
+
+## D77: Nothing that isn't sound gets in (2026-12-23)
+One sample that is not a number, from a fault in another plugin, stayed in the filters and echoes of eleven effects and silenced them until they were loaded again. Such samples, and any beyond +120 dBFS, become silence at the door. Crossovers stay below half the sample rate, where their filters blow up. Both were found with random sessions (`tests/StressTests.cpp`), which run with the other tests; a long search is one environment variable away.
+
+## D78: Murskaaja never goes over full scale with Mu-law (Eetu, 2026-12-23)
+With Mu-law or Broken Digital, high Noise and three Bits or fewer, a step above full scale was raised to a power and came out up to 61 dB too loud, which can hurt ears and speakers. Steps now end at full scale, in old projects too: only samples that went over it change. Eetu had the fix put into 1.0.
+
+## D79: Takakontti is a bass booster with three knobs (Eetu, 2026-12-23)
+Eetu asked for "a simple bass presence, and low end boosting plugin", as simple as Waves' RBass or FL Studio's Low Lifter, with "a few generic, and genre specific presets, not more than 16", and chose the name and the subwoofer in a car boot.
+
+**Presence** divides the lows by their own level, bends them with Chebyshev polynomials and puts the level back. A quiet note gets the same overtones as a loud one, and nothing above the fourth can appear, so it needs no oversampling and has no latency. **Even Out** moves the lift itself instead of compressing the bass, so the attack of a note stays, and pauses don't count towards the usual level. **There is no Auto Gain:** meters hardly hear the deepest notes, so it would either do nothing or take away what Boost gave. The presets carry their own Level instead. It has six Start Here presets where other effects have nine or more, because sixteen is all Eetu wants there.
+
+## D80: Takakontti is Eetu's own car (Eetu, 2026-12-23)
+Eetu asked for it to resemble his car, an emerald metallic green saloon from 2000, with the plate LOW-3455 "in Finnish EUR plate style". The car has no badge and no model name, because no theme uses a logo. Metallic paint is three flat greens, since the look has no gradients. The plate used to show Frequency; the line above the graph says it now.

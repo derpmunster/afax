@@ -39,25 +39,6 @@ namespace
         return 20.0 * std::log10 (2.0 * std::abs (sum) / weight + 1.0e-10);
     }
 
-    /** What is left above 6 kHz: clicks, when the input is a low tone. */
-    double loudestClickDb (const juce::AudioBuffer<float>& b, int start)
-    {
-        const auto hp = juce::dsp::IIR::Coefficients<float>::makeHighPass (rate, 6000.0f);
-        juce::dsp::IIR::Filter<float> f[3];
-        for (auto& x : f)
-            x.coefficients = hp;
-        float peak = 0.0f;
-        for (int i = 0; i < b.getNumSamples(); ++i)
-        {
-            float v = b.getSample (0, i);
-            for (auto& x : f)
-                v = x.processSample (v);
-            if (i >= start)
-                peak = std::max (peak, std::abs (v));
-        }
-        return juce::Decibels::gainToDecibels ((double) peak, -200.0);
-    }
-
     juce::AudioBuffer<float> difference (const juce::AudioBuffer<float>& a, const juce::AudioBuffer<float>& b)
     {
         juce::AudioBuffer<float> d (a);
@@ -158,7 +139,7 @@ TEST_CASE ("Flanger: every sweep, and starting or stopping one, is free of click
     const juce::String k ("flainsari.");
     r.set (k + "age", 0.0f);
     const auto in = tone (1.0, 200.0, 0.25f);
-    for (int style = 0; style < 4; ++style)
+    for (int style = 0; style <= Flainsari::stompbox; ++style)
         for (int way = 0; way < 5; ++way)
         {
             INFO ("style " << style << ", sweep " << way);
@@ -758,7 +739,7 @@ TEST_CASE ("The flanger's picture is what the flanger does", "[v070][look][flang
     r.set (k + "length", 4.0f);
     for (float depth : { 0.0f, 80.0f })
         for (float feedback : { 30.0f, -30.0f })
-            for (int style : { 0, 1, 3 })
+            for (int style : { 0, 1, 3, 5 })
                 for (int sweep : { (int) Flainsari::backAndForth, (int) Flainsari::endlessUp, (int) Flainsari::endlessDown, (int) Flainsari::shotUp, (int) Flainsari::shotDown })
                 {
                     INFO ("style " << style << ", sweep " << sweep << ", feedback " << feedback << ", depth " << depth);
@@ -777,6 +758,20 @@ TEST_CASE ("The flanger's picture is what the flanger does", "[v070][look][flang
                     r.run (silence (4 * 48000));
                     CHECK (pictureErrorDb (r, fx, depth > 0.0f ? 1200.0 : 8000.0) < 1.5);
                 }
+
+    // The rotary speaker, caught at four points of its turn.
+    r.set (k + "style", (float) Flainsari::rotary);
+    r.set (k + "rotor", (float) Flainsari::asRate);
+    r.set (k + "rate", 0.1f);
+    r.set (k + "depth", 80.0f);
+    for (float feedback : { 60.0f, 0.0f, -60.0f })
+        for (int quarter = 0; quarter < 4; ++quarter)
+        {
+            INFO ("rotary, feedback " << feedback << ", quarter " << quarter);
+            r.set (k + "feedback", feedback);
+            r.run (silence ((int) (2.5 * 48000)));
+            CHECK (pictureErrorDb (r, fx, 8000.0) < 1.5);
+        }
 }
 
 TEST_CASE ("The phaser's picture is what the phaser does", "[v070][look][phaser]")

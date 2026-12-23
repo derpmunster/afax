@@ -390,6 +390,22 @@ void drawPictogram (juce::Graphics& g, juce::Rectangle<float> area, EffectId id,
             p.rect (20.0f, 26.0f, 8.0f, 10.0f, 4.0f);
             break;
         }
+        case EffectId::takakontti: // a car from behind with its boot open and a subwoofer in it
+        {
+            p.poly ({ { 9.0f, 3.0f }, { 39.0f, 3.0f }, { 36.0f, 13.0f }, { 12.0f, 13.0f } });
+            p.rect (3.0f, 16.0f, 42.0f, 22.0f, 3.0f);
+            p.rect (6.0f, 37.0f, 8.0f, 8.0f, 1.5f);
+            p.rect (34.0f, 37.0f, 8.0f, 8.0f, 1.5f);
+            p.colour (accent);
+            p.rect (5.5f, 21.0f, 5.0f, 8.0f);
+            p.rect (37.5f, 21.0f, 5.0f, 8.0f);
+            p.colour (ground);
+            p.disc (24.0f, 26.5f, 10.5f);
+            p.colour (accent);
+            p.ring (24.0f, 26.5f, 7.0f, 2.4f);
+            p.disc (24.0f, 26.5f, 2.8f);
+            break;
+        }
         case EffectId::count:
             break;
     }

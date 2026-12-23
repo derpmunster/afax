@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""Stand-in source loops for the ÄfÄX demo reel, until real recordings replace them.
+"""Stand-in source loops for the ÄfÄX demo reel, until real recordings replace them. The reel's
+guitars and piano are recordings already: make_recorded_loops.py adds them to the same folder.
 
 Writes drums.wav, vocal.wav, vocalchop.wav, sibilant.wav, pad.wav, keys.wav, bass.wav, synth.wav,
-riff.wav and fullmix.wav, plus kick.wav, snare.wav, hats.wav and guitar.wav for the preset test
-(48 kHz, 32-bit float, stereo) at 120 BPM in A minor (Am7, Fmaj7, Cmaj7, G6) into the folder given
-on the command line. Every pitched note is a chord tone of its bar.
+organ.wav and fullmix.wav, plus kick.wav, snare.wav, hats.wav and guitar.wav for the preset test (48 kHz,
+32-bit float, stereo) at 120 BPM in A minor (Am7, Fmaj7, Cmaj7, G6) into the folder given on the
+command line. Every pitched note is a chord tone of its bar.
 
 Needs numpy and scipy. The vocal uses Festival's text2wave with the cmu_us_slt_arctic_hts
 voice (apt: festival festvox-us-slt-hts); without it the vocal loops are skipped.
@@ -126,6 +127,67 @@ def pad(bars=4):
     buf = signal.sosfilt(sos, buf, axis=0)
     return normalise(buf[:n(bars * BAR)])
 
+# ---------------------------------------------------------------- organ
+# A tonewheel organ: one shaft turns 20 times a second and drives twelve pairs of gears, C to B.
+GEARS = [85/104, 71/82, 67/73, 105/108, 103/100, 84/77, 74/64, 98/80, 96/74, 88/64, 67/46, 108/70]
+DRAWBARS = (-12, 7, 0, 12, 19, 24, 28, 31, 36)                                # semitones away from the key
+UPPER, LOWER = (8, 8, 8, 7, 6, 6, 5, 5, 6), (8, 8, 6, 3, 0, 0, 0, 0, 0)       # how far each one is pulled out
+
+# For every bar: the left hand's fifth, then what the right hand plays and when (beat, length).
+LONG, RUN = ((0, 1.36), (1.5, 1.3), (3, 0.88)), ((0, 1.36), (1.5, 0.88), (2.5, 0.42), (3, 0.42), (3.5, 0.42))
+COMPING = [((45, 52), LONG, ((60, 64, 69), (60, 64, 67), (60, 64, 69))),
+           ((41, 48), RUN, ((60, 65, 69), (60, 64, 69), (60, 65, 69), (60, 64, 69), (60, 65, 69))),
+           ((48, 55), LONG, ((60, 64, 67), (59, 64, 67), (60, 64, 67))),
+           ((43, 50), RUN, ((59, 62, 67), (59, 64, 67), (59, 62, 67), (59, 64, 67), (59, 62, 67)))]
+
+def organ(bars=4):
+    """A rock organ through a small valve amplifier that growls: the left hand holds, the right hand
+    plays the rhythm. It has overtones close together up to 8 kHz, so a flanger has something to cut."""
+    hand = np.random.default_rng(5)
+    rate = 4 * SR                                                              # so that the amplifier doesn't alias
+    size = int((bars * BAR + 1) * rate)
+    wheels = {}                                                                # by midi number: how loud, over time
+
+    def press(midi, start, end, pulled):
+        for step, out in zip(DRAWBARS, pulled):
+            wheel = midi + step
+            while wheel > 114:                                                 # there are no smaller wheels: an octave lower
+                wheel -= 12
+            # A key closes nine contacts, one after another within 2 ms: that is the click.
+            a, b = (int(max(0, x + hand.uniform(0, 0.002)) * rate) for x in (start, end))
+            if out:
+                wheels.setdefault(wheel, np.zeros(size))[a:b] += 10 ** (-3 * (8 - out) / 20)
+
+    for b in range(bars):
+        left, rhythm, chords = COMPING[b % 4]
+        for m in left:
+            press(m, b * BAR + hand.uniform(0, 0.005), (b + 1) * BAR - 0.05 + hand.uniform(-0.015, 0.015), LOWER)
+        for (pos, length), chord in zip(rhythm, chords):
+            at = b * BAR + pos * BEAT + hand.normal(0, 0.002)
+            for m in chord:
+                press(m, at + hand.uniform(0, 0.005), at + length * BEAT + hand.uniform(-0.012, 0.012), UPPER)
+
+    t = np.arange(size) / rate
+    x = np.zeros(size)
+    k = np.exp(-1 / (0.0004 * rate))
+    for m, loud in wheels.items():
+        x += signal.lfilter([1 - k], [1, -k], loud) * np.sin(2 * np.pi * (20 * GEARS[m % 12] * 2.0 ** (m // 12 - 1) * t + hand.uniform()))
+    x /= np.sqrt(np.mean(x[: int(bars * BAR * rate)] ** 2))
+
+    def one_pole(kind, f, x): return signal.sosfilt(signal.butter(1, f, kind, fs=rate, output='sos'), x)
+    x = np.tanh(1.5 * one_pole('highpass', 90, x) + 0.25) - np.tanh(0.25)     # not the same up and down, as valves do
+    x = one_pole('lowpass', 12000, one_pole('highpass', 60, x))
+    x = signal.resample_poly(x + 0.8 * one_pole('highpass', 3000, x), 1, 4)   # a bright loudspeaker
+
+    # The room around it, not the same on both sides.
+    decay = np.exp(-np.arange(n(0.5)) / SR / 0.09)[:, None]
+    room = np.random.default_rng(9).standard_normal((n(0.5), 2)) * decay
+    room = signal.sosfilt(signal.butter(1, [200, 5000], 'bandpass', fs=SR, output='sos'), room, axis=0)
+    room *= 0.3 / np.sqrt((room ** 2).sum(axis=0))
+    room = np.concatenate([np.zeros((n(0.009), 2)), room])
+    room[0] = 1.0
+    return normalise(signal.fftconvolve(x[:, None], room, axes=0)[: n(bars * BAR)])
+
 # ---------------------------------------------------------------- vocal
 def tts(text):
     with tempfile.TemporaryDirectory() as d:
@@ -192,8 +254,8 @@ def guitar(bars=4):
     return normalise(body[:n(bars * BAR)])
 
 def synth(bars=4):
-    """A bright, wide saw chord that breathes in eighths: enough overtones for a filter, a flanger
-    or a phaser to show what it does. Made at four times the rate, so that the saws don't alias."""
+    """A bright, wide saw chord that breathes in eighths, with enough overtones for a filter to show
+    what it does. Made at four times the rate, so that the saws don't alias."""
     phases = np.random.default_rng(21)
     buf = stereo(bars * BAR + 1)
     for b in range(bars):
@@ -215,36 +277,6 @@ def synth(bars=4):
     buf = signal.sosfilt(signal.butter(1, 7000, 'lowpass', fs=SR, output='sos'), buf, axis=0)
     return normalise(buf[:n(bars * BAR)])
 
-def riff(bars=4):
-    """An electric guitar straight from its cable: palm-muted eighths and open power chords (root and
-    fifth, which every chord of the progression has)."""
-    noise = np.random.default_rng(5)
-
-    def pluck(midi, length, muted):
-        loss, here = (0.93, 0.6) if muted else (0.998, 0.5)                  # what each round trip keeps, and how much it dulls
-        size = int(round(SR / hz(midi) + 1 - here))
-        line = signal.lfilter([0.55, 0.45], [1.0], noise.uniform(-1, 1, size))
-        line -= line.mean()
-        out = np.empty((int(np.ceil(n(length) / size)), size))
-        for r in range(len(out)):
-            out[r] = line
-            line = loss * (here * line + (1 - here) * np.roll(line, -1))
-        x = out.ravel()[: n(length)]
-        # The pickup hears the string at one point, an eighth of its length from the bridge.
-        d = max(1, size // 8)
-        x = x - 0.9 * np.concatenate([np.zeros(d), x[:-d]])
-        return x * np.minimum(1, (len(x) - np.arange(len(x))) / n(0.02))
-
-    buf = stereo(bars * BAR + 1)
-    for b in range(bars):
-        root = CHORDS[b % 4][0]
-        for pos, length, muted, gain in ((0, 0.95, False, 1.0), (1.0, 0.45, True, 0.9), (1.5, 0.45, True, 0.75), (2.0, 0.45, True, 0.9),
-                                         (2.5, 0.95, False, 0.95), (3.5, 0.45, True, 0.8)):
-            for j, m in enumerate((root, root + 7, root + 12)):
-                add(buf, b * BAR + pos * BEAT + j * 0.004, pluck(m, length * BEAT, muted), 0.0, gain * (1.0, 0.8, 0.6)[j])
-    body = signal.sosfilt(signal.butter(1, [70, 5500], 'bandpass', fs=SR, output='sos'), buf, axis=0)
-    return normalise(body[:n(bars * BAR)])
-
 def hold_peaks(buf, by_db):
     """What a compressor on the way in does: the loudest moments come out `by_db` lower, the rest stays."""
     level = np.abs(buf).max(axis=1)
@@ -264,7 +296,7 @@ def sibilant(bars=2):
 def main():
     out = sys.argv[1] if len(sys.argv) > 1 else "reel-loops"
     os.makedirs(out, exist_ok=True)
-    loops = {"drums": drums(), "bass": bass(), "keys": keys(), "pad": pad(), "synth": synth(), "riff": riff()}
+    loops = {"drums": drums(), "bass": bass(), "keys": keys(), "pad": pad(), "synth": synth(), "organ": organ()}
     try:
         loops["vocal"], line = vocal()
         loops["vocalchop"] = vocal_chop(line)

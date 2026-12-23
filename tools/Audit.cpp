@@ -1,5 +1,6 @@
 // Measures every effect and every factory preset. Not part of a normal build:
 //   cmake --build build --target afax_audit
+//   afax_audit [--loop mix.wav] stack                          chains against separate instances: CPU, resting, memory
 //   afax_audit [--loop mix.wav] fx [key or name=value ...]      CPU, level, latency, aliasing, zipper noise, mono, tail; of some
 //                                                               effects only, or with other settings than the defaults
 //   afax_audit [--loop mix.wav] rates                           how much an effect's sound differs at 44.1 and 96 kHz from 48 kHz
@@ -12,6 +13,11 @@
 #include "Presets.h"
 #include "effects/EffectRegistry.h"
 #include <chrono>
+#include <ctime>
+#include <functional>
+#if defined(__GLIBC__)
+ #include <malloc.h>
+#endif
 #include <cmath>
 #include <iostream>
 #include <map>
@@ -342,6 +348,67 @@ int main (int argc, char** argv)
         runCase (id, vals);
     }
     // wav <effect> <out.wav> <seconds> [name=value ...]: the loop through one setting, for a closer look.
+    if (mode == "stack")
+    {
+        // What chains cost against separate instances: processor time in % of one core, blocks of 64 at 48 kHz.
+        auto cost = [&] (const std::function<void()>& playBlock)
+        {
+            const std::clock_t t = std::clock();
+            for (int i = 0; i < 48000 * 10 / 64; ++i)
+                playBlock();
+            return 100.0 * (double) (std::clock() - t) / CLOCKS_PER_SEC / 10.0;
+        };
+        const auto memory = [] () -> long // in use on the heap; only Linux says it this simply
+        {
+           #if defined(__GLIBC__)
+            const auto m = mallinfo2();
+            return (long) (m.uordblks + m.hblkhd);
+           #else
+            return 0;
+           #endif
+        };
+        juce::MidiBuffer midi;
+        auto player = [&] (AfaxProcessor& p, bool silent)
+        {
+            return [&p, &midi, &mixLoop, silent, at = 0, b = juce::AudioBuffer<float> (2, 64)] () mutable
+            {
+                for (int ch = 0; ch < 2; ++ch)
+                    b.copyFrom (ch, 0, mixLoop, ch, at, 64);
+                if (silent)
+                    b.clear();
+                at = (at + 64) % (mixLoop.getNumSamples() - 64);
+                p.processBlock (b, midi);
+            };
+        };
+        std::cout << "\nSTACK\teffects\tchain cpu%\tseparate cpu%\tresting cpu%\tresting\tadded KB each\n";
+        using E = EffectId;
+        for (const auto& effects : std::vector<std::vector<E>> { { E::iikuu, E::presoori },
+                                                                 { E::iikuu, E::diiassari, E::presoori, E::iikuu, E::presoori, E::nakkimuki, E::diilei, E::riiverbi },
+                                                                 { E::iikuu, E::iikuu, E::iikuu, E::iikuu, E::iikuu, E::iikuu, E::iikuu, E::iikuu } })
+        {
+            double separate = 0.0;
+            for (const auto id : effects)
+            {
+                Rig one (48000, 64);
+                one.select (id);
+                separate += cost (player (one.p, false));
+            }
+            Rig r (48000, 64);
+            r.select (effects[0]);
+            r.p.releaseResources(); // without audio memory
+            const long before = memory();
+            for (size_t k = 1; k < effects.size(); ++k)
+                r.p.getStack().add (effects[k]);
+            const long each = (memory() - before) / (long) (effects.size() - 1) / 1024;
+            r.p.prepareToPlay (48000.0, 64);
+            const double chain = cost (player (r.p, false));
+            cost (player (r.p, true)); // ten seconds of silence, and the reverb's tail
+            cost (player (r.p, true));
+            const double resting = cost (player (r.p, true));
+            std::cout << "\t" << effects.size() << "\t" << juce::String (chain, 2) << "\t" << juce::String (separate, 2) << "\t" << juce::String (resting, 3)
+                      << "\t" << r.p.getStack().getNumResting() << "\t" << each << std::endl;
+        }
+    }
     if (mode == "wav")
     {
         Rig r (48000, 512);
@@ -353,6 +420,11 @@ int main (int argc, char** argv)
         for (int k = 5; k < argc; ++k)
         {
             const juce::String setting (argv[k]), name = setting.upToFirstOccurrenceOf ("=", false, false);
+            if (name == "old_sound") // as in a project from before v1.0.0
+            {
+                r.p.getEffectHost().get ((int) id).setOldSound (setting.endsWith ("=1"));
+                continue;
+            }
             setP (r.p, r.p.getState().getParameter (name) != nullptr ? name : key (id) + "." + name, setting.fromFirstOccurrenceOf ("=", false, false).getFloatValue());
         }
         r.p.prepareToPlay (48000, 512);

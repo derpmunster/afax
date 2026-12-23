@@ -17,11 +17,15 @@ add_executable(afax_tests
     V070MovementTests.cpp
     V070FeatureTests.cpp
     V080Tests.cpp
+    V100Tests.cpp
     PeikkoTests.cpp
+    TakakonttiTests.cpp
     V060SpaceTests.cpp
     V060MixTests.cpp
     V060PresetTests.cpp
-    LookTests.cpp)
+    LookTests.cpp
+    StackTests.cpp
+    StressTests.cpp)
 target_link_libraries(afax_tests PRIVATE AFAX Catch2::Catch2WithMain)
 target_compile_definitions(afax_tests PRIVATE JUCE_MODAL_LOOPS_PERMITTED=1)
 

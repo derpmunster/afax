@@ -9,9 +9,10 @@ namespace
 {
     const juce::Identifier linesType { "LINES" }, lineType { "LINE" }, valueType { "P" };
     const juce::Identifier activeProp { "active" }, idProp { "id" }, valueProp { "v" };
+    constexpr const char* oldSoundId = "old_sound"; // not a parameter: see Effect::setOldSound
 } // namespace
 
-Lines::Lines (juce::AudioProcessorValueTreeState& s, UndoHistory& u) : state (s), undo (u) {}
+Lines::Lines (juce::AudioProcessorValueTreeState& s, UndoHistory& u, std::vector<std::unique_ptr<Effect>>& e) : state (s), undo (u), effects (e) {}
 
 int Lines::getActive() const
 {
@@ -41,6 +42,8 @@ Lines::Snapshot Lines::capture() const
         if (auto* ranged = dynamic_cast<juce::RangedAudioParameter*> (p))
             if (ranged->getParameterID().startsWith (prefix))
                 snap.push_back ({ ranged->getParameterID(), ranged->getValue() });
+    if (const auto& effect = *effects[(size_t) effectParam->getIndex()]; effect.hasOldSound())
+        snap.push_back ({ oldSoundId, effect.isOldSound() ? 1.0f : 0.0f });
     return snap;
 }
 
@@ -56,9 +59,17 @@ void Lines::recall (const Snapshot& snap, const juce::String& undoName)
     for (const auto& v : snap) // the effect choice comes first, then its parameters
         set (v.id, v.normalised);
 
+    // The effect is the stored one by now. Versions stored before v1.0.0 say nothing, and are old.
+    auto* effectParam = dynamic_cast<juce::AudioParameterChoice*> (state.getParameter (ParamIDs::effect));
+    if (auto& effect = *effects[(size_t) effectParam->getIndex()]; effect.hasOldSound())
+    {
+        const auto it = std::find_if (snap.begin(), snap.end(), [] (const Value& s) { return s.id == oldSoundId; });
+        UndoHistory::changeOldSound (undo, effect, it == snap.end() || it->normalised > 0.5f);
+    }
+
     // Settings from after the version was stored, by an older ÄfÄX: as it sounded then.
     for (const auto& v : capture())
-        if (std::none_of (snap.begin(), snap.end(), [&v] (const Value& s) { return s.id == v.id; }))
+        if (v.id != oldSoundId && std::none_of (snap.begin(), snap.end(), [&v] (const Value& s) { return s.id == v.id; }))
         {
             auto normalised = state.getParameter (v.id)->getDefaultValue();
             for (const auto& old : legacyDefaults)

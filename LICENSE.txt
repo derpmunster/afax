@@ -11,9 +11,9 @@ repository.
    with ÄfÄX is yours: there are no royalties and no credit is required.
 
 2. Sharing
-   You may share the unmodified zip files from the official release page
-   (github.com/derpmunster/afax/releases), free of charge and with this
-   licence included.
+   You may share the unmodified installers and zip files from the official
+   release page (github.com/derpmunster/afax/releases), free of charge and
+   with this licence included.
 
 3. You may not
    - sell ÄfÄX, or bundle it with anything you sell, without written

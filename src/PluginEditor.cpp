@@ -1,6 +1,7 @@
 #include "PluginEditor.h"
 #include "effects/ControlHelp.h"
 #include "ui/Pictograms.h"
+#include "ui/UndoKeys.h"
 
 namespace afax
 {
@@ -11,11 +12,12 @@ namespace
 } // namespace
 
 //==============================================================================
-EditorView::EditorView (AfaxProcessor& p, Theme& t) : processor (p), theme (t)
+EditorView::EditorView (AfaxProcessor& p, Theme& t) : processor (p), theme (t), shownEffect (p.getSelectedEffect())
 {
     setOpaque (true);
     setLookAndFeel (&theme); // children created later pick up the theme even before parenting
     auto& state = processor.getState();
+    auto& mainState = processor.getMain().getState(); // Bypass, Delta and Level Match work on the whole chain
 
     int itemId = 1;
     for (const auto& info : getAllEffects())
@@ -30,17 +32,39 @@ EditorView::EditorView (AfaxProcessor& p, Theme& t) : processor (p), theme (t)
     deltaButton.getProperties().set (paramIdProperty, ParamIDs::delta);
     matchButton.getProperties().set (paramIdProperty, ParamIDs::gainMatch);
     addAndMakeVisible (effectSelector);
-    effectAttachment = std::make_unique<ChoiceAttachment> (*state.getParameter (ParamIDs::effect), effectSelector, state.undoManager);
+    if (processor.isAddedEffect())
+    {
+        effectSelector.setSelectedItemIndex ((int) processor.getSelectedEffect(), juce::dontSendNotification);
+        effectSelector.onChange = [this]
+        {
+            // Later, because the window for the new effect takes this one's place.
+            const auto id = static_cast<EffectId> (effectSelector.getSelectedItemIndex());
+            juce::Component::SafePointer<EditorView> safe (this);
+            juce::MessageManager::callAsync ([safe, id]
+            {
+                if (safe == nullptr)
+                    return;
+                const auto layout = safe->processor.getStack().getLayout();
+                for (int i = 0; i < (int) layout.size(); ++i)
+                    if (layout[(size_t) i].get() == &safe->processor)
+                        safe->processor.getStack().replace (i, id);
+            });
+        };
+    }
+    else
+    {
+        effectAttachment = std::make_unique<ChoiceAttachment> (*state.getParameter (ParamIDs::effect), effectSelector, state.undoManager);
+    }
 
     bypassButton.setClickingTogglesState (true);
     bypassButton.setTooltip (controlHelp (ParamIDs::bypass));
     addAndMakeVisible (bypassButton);
-    bypassAttachment = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment> (state, ParamIDs::bypass, bypassButton);
+    bypassAttachment = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment> (mainState, ParamIDs::bypass, bypassButton);
 
     deltaButton.setClickingTogglesState (true);
     deltaButton.setTooltip (controlHelp (ParamIDs::delta));
     addAndMakeVisible (deltaButton);
-    deltaAttachment = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment> (state, ParamIDs::delta, deltaButton);
+    deltaAttachment = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment> (mainState, ParamIDs::delta, deltaButton);
 
     for (auto* b : { &simpleButton, &advancedButton })
     {
@@ -139,7 +163,7 @@ EditorView::EditorView (AfaxProcessor& p, Theme& t) : processor (p), theme (t)
     matchButton.setClickingTogglesState (true);
     matchButton.setTooltip (controlHelp (ParamIDs::gainMatch));
     addAndMakeVisible (matchButton);
-    matchAttachment = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment> (state, ParamIDs::gainMatch, matchButton);
+    matchAttachment = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment> (mainState, ParamIDs::gainMatch, matchButton);
 
     undoButton.onClick = [this] { processor.getUndo().undo(); refreshWorkflowButtons(); };
     redoButton.onClick = [this] { processor.getUndo().redo(); refreshWorkflowButtons(); };
@@ -199,7 +223,17 @@ void EditorView::setupKnob (Knob& k, const juce::String& paramId, const juce::St
 
 bool EditorView::isBypassed() const
 {
-    return processor.getState().getRawParameterValue (ParamIDs::bypass)->load() > 0.5f;
+    return ! processor.isUnitOn() || processor.getMain().getState().getRawParameterValue (ParamIDs::bypass)->load() > 0.5f;
+}
+
+/** Whether Level Match is at work, and what it does: to this effect while presets are tried out, else to the whole chain. */
+std::pair<bool, float> EditorView::getLevelMatch() const
+{
+    auto& mainEffect = processor.getMain();
+    const bool forChain = mainEffect.getState().getRawParameterValue (ParamIDs::gainMatch)->load() > 0.5f;
+    if (processor.isAuditioning() || (forChain && processor.getStack().isOnlyMain()))
+        return { processor.isLevelMatching(), processor.isLevelMatching() ? processor.getLevelMatchDb() : 0.0f };
+    return { forChain, forChain ? processor.getStack().getLevelMatchDb() : 0.0f };
 }
 
 void EditorView::setAdvanced (bool a)
@@ -424,8 +458,7 @@ void EditorView::timerCallback()
         if (browser != nullptr)
             browser->showCurrent();
     }
-    const bool matching = processor.isLevelMatching();
-    const float matchDb = matching ? processor.getLevelMatchDb() : 0.0f;
+    const auto [matching, matchDb] = getLevelMatch();
     if (matching != shownMatching || std::abs (matchDb - shownMatchDb) > 0.05f)
     {
         shownMatching = matching;
@@ -578,23 +611,10 @@ void EditorView::showSaveDialog()
 
 bool EditorView::keyPressed (const juce::KeyPress& key)
 {
-    const auto mods = key.getModifiers();
-    if (mods.isCommandDown() && key.getKeyCode() == 'Z')
-    {
-        if (mods.isShiftDown())
-            processor.getUndo().redo();
-        else
-            processor.getUndo().undo();
-        refreshWorkflowButtons();
-        return true;
-    }
-    if (mods.isCommandDown() && key.getKeyCode() == 'Y')
-    {
-        processor.getUndo().redo();
-        refreshWorkflowButtons();
-        return true;
-    }
-    return false;
+    if (! handleUndoKey (processor.getUndo(), key))
+        return false;
+    refreshWorkflowButtons();
+    return true;
 }
 
 //==============================================================================
@@ -642,7 +662,7 @@ void EditorView::paint (juce::Graphics& g)
         g.drawText (brand, brandArea.withTrimmedRight (w + 6), juce::Justification::centredRight);
     }
 
-    if (processor.isLevelMatching())
+    if (shownMatching)
     {
         g.setColour (inks.quiet);
         g.setFont (type::regular (type::label));
@@ -937,9 +957,10 @@ void EditorView::layoutBody()
 AfaxEditor::AfaxEditor (AfaxProcessor& p) : AudioProcessorEditor (p), afaxProcessor (p)
 {
     setLookAndFeel (&theme);
-    view = std::make_unique<EditorView> (p, theme);
-    addAndMakeVisible (*view);
-    view->addMouseListener (this, true);
+    chainBar = std::make_unique<ChainBar> (p, theme);
+    addAndMakeVisible (*chainBar);
+    showSelectedEffect();
+    chainBar->onChange = [this] { showSelectedEffect(); };
 
     setResizable (true, true);
     setResizeLimits (baseWidth * 3 / 4, baseHeight * 3 / 4, baseWidth * 2, baseHeight * 2);
@@ -950,33 +971,98 @@ AfaxEditor::AfaxEditor (AfaxProcessor& p) : AudioProcessorEditor (p), afaxProces
 
 AfaxEditor::~AfaxEditor()
 {
+    chainBar->onChange = nullptr;
     view->removeMouseListener (this);
     view.reset();
+    chainBar.reset();
     setLookAndFeel (nullptr);
+}
+
+void AfaxEditor::showSelectedEffect()
+{
+    auto& stack = afaxProcessor.getStack();
+    const auto layout = stack.getLayout();
+    const auto unit = layout[(size_t) juce::jlimit (0, (int) layout.size() - 1, stack.getSelected())];
+    if (unit == shown && view != nullptr)
+        return;
+    if (view != nullptr)
+        view->removeMouseListener (this);
+    view.reset();
+    shown = unit; // kept alive for as long as its controls are on screen
+    view = std::make_unique<EditorView> (*unit, theme);
+    addAndMakeVisible (*view, 0);
+    view->addMouseListener (this, true);
+    resized();
 }
 
 void AfaxEditor::mouseUp (const juce::MouseEvent& e)
 {
-    if (! e.mods.isPopupMenu() || e.mouseWasDraggedSinceMouseDown() || getHostContext() == nullptr)
+    if (! e.mods.isPopupMenu() || e.mouseWasDraggedSinceMouseDown())
         return;
     for (auto* c = e.eventComponent; c != nullptr && c != this; c = c->getParentComponent())
     {
         const auto id = c->getProperties()[paramIdProperty].toString();
         if (id.isEmpty())
             continue;
-        if (auto menu = getHostContext()->getContextMenuForParameter (afaxProcessor.getState().getParameter (id)))
-            menu->showNativeMenu (getMouseXYRelative());
+        const bool ofChain = id == ParamIDs::bypass || id == ParamIDs::delta || id == ParamIDs::gainMatch;
+        if (! shown->isAddedEffect() || ofChain)
+            showHostMenu (afaxProcessor.getState().getParameter (id));
+        else if (id != ParamIDs::effect)
+            showAutomationMenu (id);
         return;
     }
+}
+
+void AfaxEditor::showHostMenu (juce::RangedAudioParameter* parameter)
+{
+    if (getHostContext() != nullptr && parameter != nullptr)
+        if (auto menu = getHostContext()->getContextMenuForParameter (parameter))
+            menu->showNativeMenu (getMouseXYRelative());
+}
+
+/** The host doesn't know the controls of an added effect. A Stack Control stands in for the ones to automate. */
+void AfaxEditor::showAutomationMenu (const juce::String& id)
+{
+    auto& stack = afaxProcessor.getStack();
+    const int control = stack.controlFor (*shown, id), next = stack.getFreeControl();
+    juce::PopupMenu m;
+    m.setLookAndFeel (&theme);
+    if (control >= 0)
+    {
+        m.addSectionHeader ("Automated as Stack Control " + juce::String (control + 1));
+        if (getHostContext() != nullptr)
+            m.addItem (2, "The host's menu for it");
+        m.addItem (3, "Stop automating");
+    }
+    else if (next >= 0)
+        m.addItem (1, "Automate this control (as Stack Control " + juce::String (next + 1) + ")");
+    else
+        m.addItem (4, "All " + juce::String (Stack::numControls) + " Stack Controls are in use", false);
+
+    juce::Component::SafePointer<AfaxEditor> safe (this);
+    m.showMenuAsync (juce::PopupMenu::Options(), [safe, unit = shown, id, control] (int result)
+    {
+        if (safe == nullptr)
+            return;
+        auto& s = safe->afaxProcessor.getStack();
+        if (result == 1)
+            s.automate (unit, id);
+        else if (result == 2)
+            safe->showHostMenu (&s.getControl (control));
+        else if (result == 3)
+            s.stopAutomating (control);
+    });
 }
 
 void AfaxEditor::resized()
 {
     if (view == nullptr)
         return;
-    view->setBounds (0, 0, baseWidth, baseHeight);
-    view->setTransform (juce::AffineTransform::scale ((float) getWidth() / (float) baseWidth,
-                                                      (float) getHeight() / (float) baseHeight));
+    const auto scale = juce::AffineTransform::scale ((float) getWidth() / (float) baseWidth, (float) getHeight() / (float) baseHeight);
+    chainBar->setBounds (0, 0, baseWidth, ChainBar::height);
+    chainBar->setTransform (scale);
+    view->setBounds (0, ChainBar::height, EditorView::baseWidth, EditorView::baseHeight);
+    view->setTransform (scale);
 }
 
 } // namespace afax

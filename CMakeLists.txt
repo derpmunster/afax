@@ -1,12 +1,16 @@
 cmake_minimum_required(VERSION 3.25)
 
 # Single source of truth for the version.
-project(AFAX VERSION 0.8.0 LANGUAGES C CXX)
+project(AFAX VERSION 1.0.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_OSX_DEPLOYMENT_TARGET "11.0" CACHE STRING "Minimum macOS version")
 set_property(GLOBAL PROPERTY USE_FOLDERS ON)
+
+# Windows: the C++ runtime goes inside every file, so nothing else has to be installed first.
+set(CMAKE_POLICY_DEFAULT_CMP0091 NEW) # for the libraries that ask for an old CMake
+set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
 
 option(AFAX_BUILD_TESTS "Build unit tests" ON)
 option(AFAX_BUILD_CLAP "Build the CLAP format" ON)
@@ -21,9 +25,15 @@ FetchContent_Declare(JUCE
     GIT_SHALLOW TRUE)
 FetchContent_MakeAvailable(JUCE)
 
-set(AFAX_FORMATS VST3 Standalone)
+set(AFAX_FORMATS VST3)
 if(APPLE)
     list(APPEND AFAX_FORMATS AU)
+endif()
+
+# The Mac's icons have air around them, the ones for Windows fill the square.
+set(AFAX_ICON "${CMAKE_CURRENT_SOURCE_DIR}/installer/art/icon-win.png")
+if(APPLE)
+    set(AFAX_ICON "${CMAKE_CURRENT_SOURCE_DIR}/installer/art/icon-mac.png")
 endif()
 
 juce_add_plugin(AFAX
@@ -39,23 +49,27 @@ juce_add_plugin(AFAX
     IS_MIDI_EFFECT FALSE
     EDITOR_WANTS_KEYBOARD_FOCUS FALSE
     COPY_PLUGIN_AFTER_BUILD FALSE
+    ICON_BIG "${AFAX_ICON}"
     VST3_CATEGORIES Fx
     AU_MAIN_TYPE kAudioUnitType_Effect)
 
 # The AFAX target is JUCE's "shared code" static library; format wrappers
-# (VST3, AU, CLAP, Standalone) link to it, and so do the unit tests.
+# (VST3, AU, CLAP) link to it, and so do the unit tests.
 target_sources(AFAX PRIVATE
     src/effects/EffectRegistry.cpp
     src/effects/EffectFactory.cpp
     src/effects/ControlHelp.cpp
     src/EffectHost.cpp
     src/UndoHistory.cpp
+    src/Stack.cpp
+    src/StackPresets.cpp
     src/Lines.cpp
     src/Movement.cpp
     src/Presets.cpp
     src/StartHerePresets.cpp
     src/FinishPresets.cpp
     src/PeikkoPresets.cpp
+    src/TakakonttiPresets.cpp
     src/MovementPresets.cpp
     src/PresetTags.cpp
     src/PluginProcessor.cpp
@@ -66,6 +80,7 @@ target_sources(AFAX PRIVATE
     src/ui/Instrument.cpp
     src/ui/Look.cpp
     src/ui/faceplates/Book.cpp
+    src/ui/faceplates/Boot.cpp
     src/ui/faceplates/Cup.cpp
     src/ui/faceplates/Denim.cpp
     src/ui/faceplates/Exam.cpp
@@ -83,6 +98,7 @@ target_sources(AFAX PRIVATE
     src/ui/faceplates/Toy.cpp
     src/ui/faceplates/Well.cpp
     src/ui/ParamPanel.cpp
+    src/ui/ChainBar.cpp
     src/ui/FocusBar.cpp
     src/ui/MotionBar.cpp
     src/ui/PresetBrowser.cpp

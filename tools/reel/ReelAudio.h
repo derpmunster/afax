@@ -62,20 +62,20 @@ inline Stereo mix (std::initializer_list<std::pair<const Stereo*, float>> parts)
     return out;
 }
 
-/** A loop as a small speaker or a cheap microphone hears it: nothing below `hz`. It goes round once
-    before it counts, so it still repeats without a seam. */
-inline Stereo withoutLows (const Stereo& in, float hz)
+/** A loop through filters. It goes round once before it counts, so it still repeats without a seam. */
+inline Stereo filtered (const Stereo& in, const std::vector<juce::dsp::IIR::Coefficients<float>::Ptr>& filters)
 {
-    Stereo out (in.size());
-    for (auto [from, to] : { std::pair { &in.l, &out.l }, { &in.r, &out.r } })
-    {
-        juce::dsp::IIR::Filter<float> steep[2];
-        for (auto& f : steep)
-            f.coefficients = juce::dsp::IIR::Coefficients<float>::makeHighPass (sr, hz);
-        for (int round = 0; round < 2; ++round)
-            for (size_t i = 0; i < from->size(); ++i)
-                (*to)[i] = steep[1].processSample (steep[0].processSample ((*from)[i]));
-    }
+    Stereo out (in);
+    for (auto* channel : { &out.l, &out.r })
+        for (const auto& coefficients : filters)
+        {
+            juce::dsp::IIR::Filter<float> f;
+            f.coefficients = coefficients;
+            for (auto v : *channel)
+                f.processSample (v);
+            for (auto& v : *channel)
+                v = f.processSample (v);
+        }
     return out;
 }
 

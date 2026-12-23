@@ -53,6 +53,7 @@ public:
         clipper.prepare (sr);
         limiter.prepare (sr, 10.0f, (int) spec.numChannels);
         meter.prepare (sr);
+        setLimiter(); // so that the latency is right before the first block
     }
 
     void reset() override
@@ -73,25 +74,14 @@ public:
             return;
         const float inPeak = b.getMagnitude (0, n);
 
-        const int st = pi (style);
-        float rel = p (releaseTime);
-        float ceil = p (ceiling);
-        float la = p (lookaheadMs);
-        if (st == 1) { rel *= 0.6f; la = std::max (la, 1.0f); }
-        if (st == 2) rel *= 0.5f;
-        if (st == 3) { rel *= 1.6f; ceil -= 0.3f; la = std::max (la, 3.0f); }
-
-        limiter.setLookahead (la);
-        limiter.setParams (ceil, rel, pb (truePeak));
-        limiter.setLink (p (stereoLink) / 100.0f);
-        latency.store (dsp::PeakClip::latency + limiter.getLatency()); // Clip is always in the path, so moving it doesn't move the latency
+        const float ceil = setLimiter();
 
         const float g = dsp::dbToGain (p (gain)), gFrom = lastGain < 0.0f ? g : lastGain; // ramped, so automation has no steps
         lastGain = g;
         for (int ch = 0; ch < nch; ++ch)
         {
             b.applyGainRamp (ch, 0, n, gFrom, g);
-            if (st == 2) // Loud: soft-clip the top 2 dB before the limiter to keep peaks short
+            if (pi (style) == 2) // Loud: soft-clip the top 2 dB before the limiter to keep peaks short
             {
                 auto* x = b.getWritePointer (ch);
                 const float k = dsp::dbToGain (ceil + 2.0f);
@@ -172,6 +162,24 @@ public:
     }
 
 private:
+    /** Hands the controls to the limiter; returns the ceiling to keep, in dB. */
+    float setLimiter() noexcept
+    {
+        const int st = pi (style);
+        float rel = p (releaseTime);
+        float ceil = p (ceiling);
+        float la = p (lookaheadMs);
+        if (st == 1) { rel *= 0.6f; la = std::max (la, 1.0f); }
+        if (st == 2) rel *= 0.5f;
+        if (st == 3) { rel *= 1.6f; ceil -= 0.3f; la = std::max (la, 3.0f); }
+
+        limiter.setLookahead (la);
+        limiter.setParams (ceil, rel, pb (truePeak));
+        limiter.setLink (p (stereoLink) / 100.0f);
+        latency.store (dsp::PeakClip::latency + limiter.getLatency()); // Clip is always in the path, so moving it doesn't move the latency
+        return ceil;
+    }
+
     int getTarget() const override { return pi (target); }
 
     double sr = 44100.0;

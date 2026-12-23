@@ -1,6 +1,8 @@
 #pragma once
 
 #include "PluginProcessor.h"
+#include "Stack.h"
+#include "ui/ChainBar.h"
 #include "ui/FocusBar.h"
 #include "ui/KnobSlider.h"
 #include "ui/MotionBar.h"
@@ -17,7 +19,7 @@
 namespace afax
 {
 
-/** The whole UI, laid out at the 900x600 base size. AfaxEditor scales it as a unit,
+/** One effect's controls, laid out at the 900x600 base size. AfaxEditor scales it as a unit,
     so every control, font and drawing stays in proportion at any window size. */
 class EditorView final : public juce::Component, private juce::Timer
 {
@@ -31,6 +33,27 @@ public:
 
     /** Runs one UI refresh now (meters, instrument, analyser); for tools and tests. */
     void pollNow();
+
+    /** Shows the loaded preset's name; clicking it opens the preset browser, and clicking again closes it. */
+    struct PresetNameBox final : public juce::ComboBox
+    {
+        std::function<void()> onOpen;
+        void showPopup() override
+        {
+            hidePopup();
+            if (onOpen != nullptr)
+                onOpen();
+        }
+        // One click, one call. A ComboBox opens when the button goes down and, because its own menu
+        // isn't there by the time it comes up, once more then: a slow click closed the browser again.
+        void mouseDown (const juce::MouseEvent& e) override
+        {
+            if (isEnabled() && ! e.mods.isPopupMenu())
+                showPopup();
+        }
+        void mouseDrag (const juce::MouseEvent&) override {}
+        void mouseUp (const juce::MouseEvent&) override {}
+    };
 
     /** Opens or closes the preset list over the effect's controls. */
     void showPresetBrowser (bool shouldShow);
@@ -51,6 +74,7 @@ private:
     void layoutBody();
     void setAdvanced (bool);
     bool isBypassed() const;
+    std::pair<bool, float> getLevelMatch() const;
     bool updateStatus(); // true when the status line changed
     void drawMeter (juce::Graphics&, juce::Rectangle<int>, const float* levelsDb, const juce::String& label);
     void drawInstrument (juce::Graphics&);
@@ -63,18 +87,6 @@ private:
     void refreshWorkflowButtons();
 
     void refreshTools();
-
-    /** Shows the loaded preset's name; clicking it opens the preset browser. */
-    struct PresetNameBox final : public juce::ComboBox
-    {
-        std::function<void()> onOpen;
-        void showPopup() override
-        {
-            hidePopup();
-            if (onOpen != nullptr)
-                onOpen();
-        }
-    };
 
     /** A button with a right-click: a Compare slot offers "copy here", Set Level goes back to zero. */
     struct LineButton final : public juce::TextButton
@@ -99,7 +111,7 @@ private:
 
     AfaxProcessor& processor;
     Theme& theme;
-    EffectId shownEffect = EffectId::iikuu;
+    EffectId shownEffect;
     bool shownBypassed = false;
     bool advanced = false;
     juce::String shownStatus;
@@ -175,6 +187,7 @@ private:
     juce::TooltipWindow tooltips { this, 600 };
 };
 
+/** The plugin's window: the chain along the top, and the controls of the chosen effect below it. */
 class AfaxEditor final : public juce::AudioProcessorEditor
 {
 public:
@@ -187,12 +200,21 @@ public:
     /** Right-click on a control: the host's menu for that parameter (automation, MIDI link...). */
     void mouseUp (const juce::MouseEvent&) override;
 
+    EditorView& getView() { return *view; }
+    ChainBar& getChainBar() { return *chainBar; }
+
     static constexpr int baseWidth = EditorView::baseWidth;
-    static constexpr int baseHeight = EditorView::baseHeight;
+    static constexpr int baseHeight = EditorView::baseHeight + ChainBar::height;
 
 private:
+    void showSelectedEffect();
+    void showHostMenu (juce::RangedAudioParameter*);
+    void showAutomationMenu (const juce::String& paramId);
+
     AfaxProcessor& afaxProcessor;
     Theme theme;
+    Stack::Unit shown; // the effect that `view` controls
+    std::unique_ptr<ChainBar> chainBar;
     std::unique_ptr<EditorView> view;
 };
 

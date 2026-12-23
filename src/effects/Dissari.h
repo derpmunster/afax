@@ -71,6 +71,7 @@ public:
         os4 = std::make_unique<OS> (spec.numChannels, 2, OS::filterHalfBandPolyphaseIIR, true, true);
         os2->initProcessing (spec.maximumBlockSize);
         os4->initProcessing (spec.maximumBlockSize);
+        latency.store (juce::roundToInt ((pi (quality) == 1 ? *os4 : *os2).getLatencyInSamples())); // right before the first block
         autoGainState.prepare (sr);
         split.prepare ({ sr, spec.maximumBlockSize, 2 });
         lowDelay.setMaxSamples (256, 2);
@@ -265,6 +266,12 @@ public:
     bool isWarning() const override { return pb (ownCab) && ! ownCabinet.isLoaded(); }
 
     int getLatencySamples() const override { return latency.load(); }
+    bool hasOldSound() const noexcept override { return true; }
+    int getCrossovers (float* hz) const noexcept override
+    {
+        hz[0] = p (cleanLow);
+        return ! isOldSound() && hz[0] > 20.05f ? 1 : 0;
+    }
 
     juce::String getStatusText() const override
     {

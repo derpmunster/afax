@@ -4,7 +4,8 @@
 namespace afax
 {
 
-/** New in v0.7.0: presets for the sweeps, doubles, glitches and wear, and for Motion. */
+/** New in v0.7.0: presets for the sweeps, doubles, glitches and wear, and for Motion. Väpättäjä's
+    rotary speaker and stompbox came in v1.0.0. */
 const std::vector<FactoryPreset>& getMovementPresets()
 {
     using E = EffectId;
@@ -37,6 +38,37 @@ const std::vector<FactoryPreset>& getMovementPresets()
         { E::flainsari, "Rhythmic: Feedback on the Off-Beat",
           { { "rate", 0.1f }, { "depth", 50.0f }, { "feedback", 45.0f }, { "manual", 1.4f }, { "motion", 1.0f }, { "motion_target", to ("flainsari.feedback") },
             { "motion_depth", -22.0f }, { "motion_note", 9.0f }, { "motion_shape", 0.0f } }, P::transform },
+        // Style 4 is Rotary, with Rotor 0 slow, 1 fast, 3 as Rate says; 5 is Stompbox.
+        { E::flainsari, "Start Here: Keys, Spinning Organ Speaker",
+          { { "style", 4.0f }, { "rotor", 0.0f }, { "depth", 70.0f }, { "feedback", 0.0f }, { "stereo", 90.0f } }, P::character },
+        { E::flainsari, "Classic: Organ Speaker at Full Speed",
+          { { "style", 4.0f }, { "rotor", 1.0f }, { "depth", 75.0f }, { "feedback", 0.0f }, { "stereo", 110.0f } }, P::transform },
+        { E::flainsari, "Keys: Electric Piano on the Organ Speaker",
+          { { "style", 4.0f }, { "rotor", 0.0f }, { "depth", 85.0f }, { "feedback", 15.0f }, { "manual", 1.6f }, { "stereo", 140.0f }, { "age", 55.0f } }, P::character },
+        { E::flainsari, "Guitar: Arpeggio on a Slow Rotor",
+          { { "style", 4.0f }, { "rotor", 0.0f }, { "depth", 100.0f }, { "feedback", 35.0f }, { "manual", 3.5f }, { "stereo", 60.0f }, { "age", 30.0f } }, P::character },
+        { E::flainsari, "Guitar: Solo in a Spinning Cabinet",
+          { { "style", 4.0f }, { "rotor", 1.0f }, { "depth", 50.0f }, { "feedback", 0.0f }, { "manual", 1.2f }, { "stereo", 70.0f }, { "age", 35.0f } }, P::character },
+        { E::flainsari, "Vocal: Sung Into a Turning Horn",
+          { { "style", 4.0f }, { "rotor", 1.0f }, { "depth", 95.0f }, { "feedback", 25.0f }, { "manual", 1.0f }, { "stereo", 40.0f }, { "age", 80.0f } }, P::transform },
+        { E::flainsari, "Rhythmic: Rotor on the Eighths",
+          { { "style", 4.0f }, { "rotor", 3.0f }, { "sync", 1.0f }, { "note", 6.0f }, { "depth", 100.0f }, { "feedback", 0.0f }, { "stereo", 180.0f }, { "age", 0.0f } }, P::transform },
+        { E::flainsari, "Ambient: Pad on a Carousel",
+          { { "style", 4.0f }, { "rotor", 3.0f }, { "rate", 0.15f }, { "depth", 100.0f }, { "feedback", 70.0f }, { "manual", 6.0f }, { "stereo", 120.0f } }, P::transform },
+        { E::flainsari, "Pedal: The Big Whoosh",
+          { { "style", 5.0f }, { "rate", 0.12f }, { "depth", 100.0f }, { "feedback", 75.0f }, { "manual", 2.0f }, { "stereo", 30.0f } }, P::transform },
+        { E::flainsari, "Pedal: Bright Eighties Clean",
+          { { "style", 5.0f }, { "rate", 0.4f }, { "depth", 35.0f }, { "feedback", 30.0f }, { "manual", 3.0f }, { "shape", 0.0f }, { "stereo", 110.0f } }, P::character },
+        { E::flainsari, "Guitar: Riff in the Slipstream",
+          { { "style", 5.0f }, { "sync", 1.0f }, { "note", 15.0f }, { "depth", 90.0f }, { "feedback", 65.0f }, { "manual", 1.5f }, { "stereo", 60.0f }, { "age", 0.0f } }, P::transform },
+        { E::flainsari, "Bass: Cold Rubber Pedal",
+          { { "style", 5.0f }, { "rate", 0.2f }, { "depth", 55.0f }, { "feedback", 45.0f }, { "manual", 3.5f }, { "stereo", 0.0f }, { "age", 35.0f }, { "mix", 60.0f } }, P::character },
+        { E::flainsari, "Drums: Kit Down the Runway",
+          { { "style", 5.0f }, { "sync", 1.0f }, { "note", 16.0f }, { "depth", 100.0f }, { "feedback", 60.0f }, { "manual", 1.6f }, { "stereo", 40.0f } }, P::transform },
+        { E::flainsari, "Synth: Strings to the Ceiling and Back",
+          { { "style", 5.0f }, { "rate", 0.07f }, { "depth", 95.0f }, { "feedback", 60.0f }, { "manual", 2.6f }, { "stereo", 120.0f }, { "age", 10.0f } }, P::transform },
+        { E::flainsari, "Vocal: Choir Overhead",
+          { { "style", 5.0f }, { "rate", 0.15f }, { "depth", 70.0f }, { "feedback", 35.0f }, { "manual", 2.2f }, { "stereo", 100.0f }, { "mix", 70.0f } }, P::character },
 
         // Piu-Pau
         { E::feisseri, "Guitar: Talking Pick",

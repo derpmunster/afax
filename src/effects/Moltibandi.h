@@ -110,7 +110,7 @@ public:
         const float inRms = dsp::blockRms (b, n);
 
         const float f1 = p (lowX);
-        const float f2 = std::max (p (highX), f1 * 1.5f);
+        const float f2 = dsp::belowNyquist (std::max (p (highX), f1 * 1.5f), sr);
         x1.setCutoffFrequency (f1);
         x2.setCutoffFrequency (f2);
         ap2.setCutoffFrequency (f2);
@@ -282,6 +282,15 @@ public:
     }
 
     bool usesSidechain() const override { return true; }
+    bool hasOldSound() const noexcept override { return true; }
+    int getCrossovers (float* hz) const noexcept override
+    {
+        if (isOldSound())
+            return 0;
+        hz[0] = p (lowX);
+        hz[1] = dsp::belowNyquist (std::max (p (highX), hz[0] * 1.5f), sr);
+        return 2;
+    }
     bool hasGainReductionMeter() const override { return true; }
     float getGainReductionDb() const override { return grNow.load(); }
     int getNumGainReductionBands() const override { return numBands; }

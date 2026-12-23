@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<installer-gui-script minSpecVersion="2">
+  <title>ÄfÄX @VERSION@</title>
+  <product id="com.afaxaudio.afax" version="@VERSION@"/>
+  <options customize="always" require-scripts="false" hostArchitectures="arm64,x86_64"/>
+  <domains enable_anywhere="false" enable_currentUserHome="false" enable_localSystem="true"/>
+  <volume-check><allowed-os-versions><os-version min="11.0"/></allowed-os-versions></volume-check>
+  <background file="mac-background.png" mime-type="image/png" alignment="bottomleft" scaling="none"/>
+  <background-darkAqua file="mac-background.png" mime-type="image/png" alignment="bottomleft" scaling="none"/>
+  <welcome file="welcome.html" mime-type="text/html"/>
+  <license file="license.txt" mime-type="text/plain"/>
+  <conclusion file="conclusion.html" mime-type="text/html"/>
+  <choices-outline>
+    <line choice="vst3"/>
+    <line choice="au"/>
+    <line choice="clap"/>
+    <line choice="manual"/>
+  </choices-outline>
+  <choice id="vst3" title="VST3 plugin" description="For FL Studio, Ableton Live, Cubase, Reaper and nearly every other music program."><pkg-ref id="com.afaxaudio.afax.pkg.vst3"/></choice>
+  <choice id="au" title="Audio Unit" description="For Logic Pro and GarageBand."><pkg-ref id="com.afaxaudio.afax.pkg.au"/></choice>
+  <choice id="clap" title="CLAP plugin" description="For Bitwig Studio, Reaper and others."><pkg-ref id="com.afaxaudio.afax.pkg.clap"/></choice>
+  <choice id="manual" title="Manual and uninstaller" description="The manual, the Quick Start, the Preset Reference and a way to remove ÄfÄX." enabled="false"><pkg-ref id="com.afaxaudio.afax.pkg.manual"/></choice>
+  <pkg-ref id="com.afaxaudio.afax.pkg.vst3" version="@VERSION@">vst3.pkg</pkg-ref>
+  <pkg-ref id="com.afaxaudio.afax.pkg.au" version="@VERSION@">au.pkg</pkg-ref>
+  <pkg-ref id="com.afaxaudio.afax.pkg.clap" version="@VERSION@">clap.pkg</pkg-ref>
+  <pkg-ref id="com.afaxaudio.afax.pkg.manual" version="@VERSION@">manual.pkg</pkg-ref>
+</installer-gui-script>

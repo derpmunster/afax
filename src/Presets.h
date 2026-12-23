@@ -26,6 +26,7 @@ const std::vector<FactoryPreset>& getStartHerePresets(); // part of the list abo
 const std::vector<FactoryPreset>& getMovementPresets();  // so is this
 const std::vector<FactoryPreset>& getFinishPresets();    // and this
 const std::vector<FactoryPreset>& getPeikkoPresets();    // and this
+const std::vector<FactoryPreset>& getTakakonttiPresets(); // and this
 
 /** Every factory preset is named "<Category>: <name>", with the category from this
     list. Frozen in v0.5.0: add categories only when nothing here fits. */
@@ -51,7 +52,7 @@ inline constexpr LegacyDefault legacyDefaults[] { { "moltibandi.autogain", 0.0f 
 class PresetManager
 {
 public:
-    PresetManager (juce::AudioProcessorValueTreeState&, UndoHistory&);
+    PresetManager (juce::AudioProcessorValueTreeState&, UndoHistory&, std::vector<std::unique_ptr<Effect>>&);
 
     struct Entry
     {
@@ -70,6 +71,8 @@ public:
     /** Default, then Start Here, then the other factory presets by category, then the user's own. */
     std::vector<Entry> getEntries (EffectId) const;
     bool load (const Entry&);
+    bool loadFactory (EffectId, const juce::String& name); // false when there is none of that name
+    void loadDefault (EffectId);
     bool saveUser (EffectId, const juce::String& name, PresetPurpose = PresetPurpose::none, const juce::String& source = {});
 
     /** Adds the preset to the favourites or takes it out. Shared by every instance. */
@@ -89,10 +92,11 @@ private:
     juce::File getFavouritesFile() const { return userRoot.getChildFile ("Favourites.txt"); }
 
     using Values = std::vector<std::pair<juce::String, float>>; // full parameter ID -> plain value
-    void apply (EffectId, const Values&, const juce::String& name);
+    void apply (EffectId, const Values&, const juce::String& name, bool oldSound);
 
     juce::AudioProcessorValueTreeState& state;
     UndoHistory& undo;
+    std::vector<std::unique_ptr<Effect>>& effects;
     juce::File userRoot;
     juce::CriticalSection nameLock;
     juce::String currentName { defaultName };
