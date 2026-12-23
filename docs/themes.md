@@ -1,6 +1,6 @@
 # Look and feel
 
-ÄfÄX is **one instrument with seventeen faceplates**. The controls sit in the same places on every effect; the plate, its colours and one working instrument change. The full brief is [docs/prompts/DESIGN.md](prompts/DESIGN.md).
+ÄfÄX is **one instrument with eighteen faceplates**. The controls sit in the same places on every effect; the plate, its colours and one working instrument change. The full brief is [docs/prompts/DESIGN.md](prompts/DESIGN.md).
 
 Screenshots of every effect are in [docs/gallery](gallery). To make them again on Linux: `xvfb-run -a build/afax_screenshots docs/gallery`.
 
@@ -17,7 +17,7 @@ Screenshots of every effect are in [docs/gallery](gallery). To make them again o
 
 `tests/LookTests.cpp` checks contrast (7:1 for text, 4.5:1 for quiet text, 3:1 for signals), that no label or menu entry is cut off, and that no two controls overlap, for every effect in both views.
 
-## The seventeen
+## The eighteen
 | Effect | Theme | Object | What it shows | Graph | Header edge |
 |---|---|---|---|---|---|
 | Monistaja | Office | An office copier | One sheet in the tray for every voice; the scanning light follows the chorus | Pitch of each voice | The printer's colour bar |
@@ -37,6 +37,7 @@ Screenshots of every effect are in [docs/gallery](gallery). To make them again o
 | Löyly | Smoke sauna | A stove with stones and a thermometer | Warmth heats it from 60 to 110 °C; Grain makes the steam rise | The waveform, warmed | The edge of the bench |
 | Suodatin | Car garage | Steel and tread plate | The curve is the instrument | Filter response and spectrum | Hazard tape |
 | Peikko | Troll in the forest | A troll among the trees at night | It grows from goblin to giant with Formant, and Freeze brings the morning that turns it to stone | The note that comes in and the one that goes out; in Drums and Texture, the pieces and where they were taken from | Moss |
+| Takakontti | Boot of an old car | A car from behind with a subwoofer in its boot | The lid stands higher the more Boost asks for and shakes with the bass, the cone moves with it, and the number plate says Frequency | How much the lows are lifted, and the level of the bass and its overtones | A chrome bumper |
 
 Each one is a file in `src/ui/faceplates/`. Icons are in `src/ui/Pictograms.cpp`, all drawn on the same 48-unit grid.
 

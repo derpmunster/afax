@@ -241,3 +241,8 @@ Eight effects on every track would use CPU between the parts too. An effect that
 
 ## D75: Latency is right before the first block (2026-12-23)
 Six effects (PaineKompura, Shhh!, Kuri-Kalle, Maisteri, Väpättäjä, Räyhääjä) worked out their latency while playing, so for the first moment the host heard an old figure. They now work it out when they are prepared. In a chain that would have meant a second change right after adding an effect.
+
+## D76: Takakontti is a bass booster with three knobs (Eetu, 2026-12-23)
+Eetu asked for "a simple bass presence, and low end boosting plugin", as simple as Waves' RBass or FL Studio's Low Lifter, with "a few generic, and genre specific presets, not more than 16", and chose the name and the subwoofer in a car boot.
+
+**Presence** divides the lows by their own level, bends them with Chebyshev polynomials and puts the level back. A quiet note gets the same overtones as a loud one, and nothing above the fourth can appear, so it needs no oversampling and has no latency. **Even Out** moves the lift itself instead of compressing the bass, so the attack of a note stays, and pauses don't count towards the usual level. **There is no Auto Gain:** meters hardly hear the deepest notes, so it would either do nothing or take away what Boost gave. The presets carry their own Level instead. It has six Start Here presets where other effects have nine or more, because sixteen is all Eetu wants there.

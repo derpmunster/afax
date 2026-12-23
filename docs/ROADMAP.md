@@ -247,6 +247,16 @@ Brief: `docs/prompts/INSTALLER_1_0.md` (approved by Eetu, 2026-12-22). From here
 | Manual, Quick Start, Preset Reference | done |
 | Tried by hand by Eetu together with the effects | waiting |
 
+### 5. Takakontti, the 18th effect (D76)
+
+| Item | Status |
+| --- | --- |
+| Boost, Presence, Even Out, Original Bass, Mono Bass | done, no latency |
+| 16 presets, 1,483 in total | done, each one within the preset rules |
+| The car boot, its icon, manual, Quick Start, installer pictures | done |
+| A scene in the demo reel | not made: reel v13 still shows 17 effects |
+| Heard by Eetu | waiting |
+
 ## Later
 
 - Two chains side by side (parallel), and one Mix for the whole chain.

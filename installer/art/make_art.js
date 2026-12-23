@@ -16,7 +16,7 @@ const effects = [...registry.matchAll(/^\s*\{ EffectId::\w+,.*\{ (0xff[^}]*) \} 
   const c = m[1].split(',').map(x => '#' + x.trim().slice(4));
   return { plate: c[0], header: c[1], signal: c[4] };
 });
-if (effects.length < 17) throw new Error('found only ' + effects.length + ' effects in the registry');
+if (effects.length < 18) throw new Error('found only ' + effects.length + ' effects in the registry');
 
 const plate = '#392a52', dark = '#110b1a', ink = '#f5f0e6', signal = '#ffb84d'; // Peikko's plate
 const style = `<style>@font-face{font-family:Plex;src:url(data:font/ttf;base64,${font})}*{margin:0}body{background:transparent}text{font-family:Plex}</style>`;
@@ -33,7 +33,7 @@ const icon = (size, inset, radius) => {
     ${mark(inset + s * 0.03, inset + s * 0.02, s * 0.94)}</svg>`;
 };
 
-// Seventeen faceplates in a rack: header strip, plate, one lamp each.
+// Eighteen faceplates in a rack: header strip, plate, one lamp each.
 const rack = (x, y, w, h) => {
   const gap = h * 0.007, unit = (h - gap * (effects.length - 1)) / effects.length;
   return effects.map((e, k) => {

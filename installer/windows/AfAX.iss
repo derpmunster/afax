@@ -62,7 +62,7 @@ SignedUninstaller=yes
 [Messages]
 SetupWindowTitle=ÄfÄX {#AppVersion}
 WelcomeLabel1=ÄfÄX {#AppVersion}
-WelcomeLabel2=One plugin with seventeen effects, free to use.%n%nThis puts it where FL Studio and your other music programs look for plugins. If you have an older ÄfÄX, it is replaced. Your own presets and your projects stay as they are.%n%nClose your music program before you go on.
+WelcomeLabel2=One plugin with eighteen effects, free to use.%n%nThis puts it where FL Studio and your other music programs look for plugins. If you have an older ÄfÄX, it is replaced. Your own presets and your projects stay as they are.%n%nClose your music program before you go on.
 FinishedHeadingLabel=ÄfÄX is ready
 FinishedLabelNoIcons=FL Studio: open Options, Manage plugins, and click Find installed plugins. ÄfÄX is then among the effects.%n%nOther programs: start them again. If ÄfÄX doesn't show up, let them scan for new plugins.
 FinishedLabel=FL Studio: open Options, Manage plugins, and click Find installed plugins. ÄfÄX is then among the effects.%n%nOther programs: start them again. If ÄfÄX doesn't show up, let them scan for new plugins.

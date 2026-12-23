@@ -9,7 +9,7 @@
 
 ### What is ÄfÄX?
 
-ÄfÄX (say it "ef-ax", like a Finn saying "FX") is one plugin that holds 17 audio effects, up to eight of them in a chain: EQ, compressors, a mastering chain, delay, reverb, flanger, phaser, distortion, bitcrusher, a fattener, a limiter, a de-esser, chorus, analog warmth, a filter and a pitch and voice changer. You pick an effect from the menu at the top, add more with **+ Add effect**, or load a ready-made **stack**. Only the effects in the chain use CPU and memory. Every effect has a short Simple view, a full Advanced view and its own folder of factory presets named after the job they do.
+ÄfÄX (say it "ef-ax", like a Finn saying "FX") is one plugin that holds 18 audio effects, up to eight of them in a chain: EQ, compressors, a mastering chain, delay, reverb, flanger, phaser, distortion, bitcrusher, a fattener, a limiter, a de-esser, chorus, analog warmth, a filter and a pitch and voice changer. You pick an effect from the menu at the top, add more with **+ Add effect**, or load a ready-made **stack**. Only the effects in the chain use CPU and memory. Every effect has a short Simple view, a full Advanced view and its own folder of factory presets named after the job they do.
 
 ### Quick Start in 30 seconds
 
@@ -58,9 +58,9 @@ Close your DAW first, click through the pages, and open the DAW again. Everythin
 
 ### The 2am explanation
 
-Think of ÄfÄX as a rack with 17 units to choose from and room for eight of them. It opens with one. Need an EQ? Iikuu. Need grit? Räyhääjä. Want another effect after it? Click **+ Add effect**, and the sound goes through both, from left to right. Only the effects in the chain use CPU and memory, and one that has nothing to do goes to sleep.
+Think of ÄfÄX as a rack with 18 units to choose from and room for eight of them. It opens with one. Need an EQ? Iikuu. Need grit? Räyhääjä. Want another effect after it? Click **+ Add effect**, and the sound goes through both, from left to right. Only the effects in the chain use CPU and memory, and one that has nothing to do goes to sleep.
 
-The "advanced but simple" bit comes from the two views. **Simple** shows the 5 to 7 controls you'll touch 90 % of the time. **Advanced** shows every control, grouped in rows. The controls always sit in the same places, and every effect has its own faceplate, so you can tell at a glance which one is open: Monistaja is an office copier, Kaikuu a submarine's sonar, Kaivo a well, Maisteri a university book, Peikko a troll in the forest, and so on.
+The "advanced but simple" bit comes from the two views. **Simple** shows the 5 to 7 controls you'll touch 90 % of the time. **Advanced** shows every control, grouped in rows. The controls always sit in the same places, and every effect has its own faceplate, so you can tell at a glance which one is open: Monistaja is an office copier, Kaikuu a submarine's sonar, Kaivo a well, Maisteri a university book, Peikko a troll in the forest, Takakontti a subwoofer in a car boot, and so on.
 
 ### What happens to your audio (every effect in the chain)
 
@@ -130,7 +130,7 @@ The **first effect you loaded** has all its controls in your DAW's list, as befo
 
 | Element | What it does | Technical | Try This |
 |---|---|---|---|
-| **Effect name** (`effect`) | It's a menu: click the name to put another of the 17 effects in this place. | Choice 0–16, default Iikuu. Only the chosen effect allocates memory. 30 ms crossfade on switch. | Automate it for a drop: EQ in the verse, Räyhääjä in the chorus. |
+| **Effect name** (`effect`) | It's a menu: click the name to put another of the 18 effects in this place. | Choice 0–17, default Iikuu. Only the chosen effect allocates memory. 30 ms crossfade on switch. | Automate it for a drop: EQ in the verse, Räyhääjä in the chorus. |
 | **‹ Preset box ›** | Shows the loaded preset. Click it to open the preset browser (below). The arrows step to the previous/next preset, and stay inside the filters you set in the browser. | Loading a preset is one undo step. | Step through *Start Here* with the arrows while the track plays. |
 | **Save** | Saves your settings as a user preset. Give it a Purpose and a Source, and the browser's filters find it too. | `.afaxpreset` files in `Documents/AfAX/Presets/<effect>/`. | — |
 | **Bypass** (`bypass`) | You hear the dry input: the whole chain is out. The faceplate loses its signal colour, so you can see it from across the room. | Ramps the wet amount to 0, delay-compensated. Default Off. | Use with Level Match on for honest A/B. |
@@ -252,7 +252,7 @@ The bead on the knob shows where the control is right now. The knob itself, and 
 | **Delta** | — | — | — | Checking what an EQ cut, de-esser or compressor removes | — | Leave it on and bounce. You'll print only the difference. |
 | **Level Match** | — | — | — | A/B, preset shopping | — | Leave it on while you set a limiter's loudness: it will undo the loudness you just added. |
 
-### 4.2 The 17 effects
+### 4.2 The 18 effects
 
 Each table lists the **Simple-view** controls with exact ranges and defaults from the code, and what they sound like low → mid → high. The other controls are named under each table; full ranges are in the Preset Reference appendix and `inventory.md`.
 
@@ -660,6 +660,24 @@ Advanced: **Fine** (−100 to +100 cents, 0). For Voice only: **Melody** (Own ke
 Peikko is always as loud as what goes in, and always 40 ms late. The DAW evens that out, but don't sing through it live.
 **Don't:** play chords into Voice. It listens for one note, and a chord makes it stumble. That's what Texture is for.
 
+---
+
+#### Takakontti (Bass Booster) · key `takakontti`
+More bass with three knobs. *Takakontti* is Finnish for a car's boot, and that's where the subwoofer goes. **Boost** makes the lows deeper, **Presence** makes them audible on speakers that have no lows, and **Even Out** makes every note carry. **Best on:** basses, 808s, kicks, drum loops, a thin mix.
+
+| Control | ID | Range (default) | Low → Mid → High |
+|---|---|---|---|
+| Boost | `takakontti.boost` | 0–15 dB (5) | lifts about two octaves around Frequency: 2 a little warmer → 6 clearly deeper → 12+ the boot lid rattles |
+| Presence | `takakontti.presence` | 0–100 % (25) | adds overtones of the bass note, equally for quiet and loud notes: 20 fuller → 50 you hear the bass on a laptop → 80+ the overtones lead |
+| Frequency | `takakontti.frequency` | 30–160 Hz (65) | where the lift is: 45 deep 808s → 55 kicks → 80 bass guitars → 120 the warmth of a small speaker |
+| Even Out | `takakontti.even` | 0–100 % (0) | lifts weak notes and holds back booming ones, by up to 9 dB: 40 steadier → 70 every note carries → 100 all the same |
+| Level | `takakontti.level` | −24 to +12 dB (0) | volume after the boost |
+
+Advanced: **Original Bass** (On): off takes out the deep lows and leaves the overtones, for a phone or to make room for a kick. **Mono Bass** (Off): puts the lowest notes in the middle.
+**Finding Frequency:** turn Boost up high, sweep Frequency until the bass blooms, then turn Boost back down.
+**Which one, Takakontti or Nakkimuki?** Takakontti lifts the bass and leaves the rest of the sound alone. Nakkimuki thickens and saturates all of it, and its Sub Note can play a low note that isn't there.
+**Don't:** boost and forget the meter. 6 dB more bass needs up to 6 dB more room, so turn Level down when Out goes into the red.
+
 > **Try This (whole section):** On any effect, set Mix to 0 %, then slowly bring it up while watching Level Match's readout. The point where it starts to sound "different" rather than "louder" is usually your Mix setting.
 
 
@@ -698,6 +716,7 @@ Peikko is always as loud as what goes in, and always 40 ms late. The DAW evens t
 | Vocal reverb on a send | Kaivo › **Send: Vocal Plate, Reverb Only** | Kaivo › Space: Cathedral (huge, washes out a vocal) |
 | Bass, thicker | Nakkimuki › **Bass: Sausage Fat** | Nakkimuki › Drums: Thick Kit (Drums source maps the bands wrong) |
 | Bass, grit under the mix | Räyhääjä › **Bass: Grit Under the Mix** (Clean Low 180 Hz) | Räyhääjä › Bass: Fuzz Bass (full Germanium fuzz through a bass cab, not subtle grit) |
+| Bass, deeper and steadier | Takakontti › **Start Here: Bass, Deeper and Even** | Takakontti › Start Here: Bass, Boot Full of Subs (an effect, not a repair) |
 | 808, audible on phones | Iikuu › **Bass: 808 Audible on Phones** | Iikuu › Bass: Sub Only (removes what phones can play) |
 | Pad, nostalgic | Löyly › **Synth: Pad Cassette** | Löyly › FX: Broken Tape Machine (too broken for a bed) |
 | Pad, endless space | Kaivo › **Synth: Pad, Endless** | Kaivo › Drums: Tight Room (short, drum room) |
@@ -808,7 +827,7 @@ All recipes except 9 start from a factory preset. Values in brackets are the pre
 ## 7. Troubleshooting + FAQ
 
 **It's too quiet or too loud.**
-Input only feeds the effect, and Output sets the final level. Effects with **Auto Gain** (PaineKompura, MultiKompro, Räyhääjä, Nakkimuki, Löyly, Suodatin, Väpättäjä, Piu-Pau) compensate automatically, so if it's still loud, check Auto Gain is on. Peikko always does. Maisteri and Kuri-Kalle are *meant* to be louder (Loudness/Gain). Delay and reverb add their echo on top of the dry signal, so Echo/Reverb Level adds volume. Quick fix: turn on **Level Match**. If a compressor or drive preset does nearly nothing, or far too much, your track is quieter or louder than the preset expects: click **Set Level** while it plays.
+Input only feeds the effect, and Output sets the final level. Effects with **Auto Gain** (PaineKompura, MultiKompro, Räyhääjä, Nakkimuki, Löyly, Suodatin, Väpättäjä, Piu-Pau) compensate automatically, so if it's still loud, check Auto Gain is on. Peikko always does. Maisteri and Kuri-Kalle are *meant* to be louder (Loudness/Gain). Takakontti adds bass on purpose: its presets are set to about the loudness that went in, and Level does the rest. Delay and reverb add their echo on top of the dry signal, so Echo/Reverb Level adds volume. Quick fix: turn on **Level Match**. If a compressor or drive preset does nearly nothing, or far too much, your track is quieter or louder than the preset expects: click **Set Level** while it plays.
 
 **It sounds too harsh.**
 First, you probably loaded the wrong preset family: check the name before the colon matches your source (a *Drums:* preset on a vocal, an *FX:* preset on a bus). Then turn down, in this order: Mix → Drive/Grease/Bits/Resonance (the effect's "danger" knob) → Input. On Suodatin, the check-engine lamp means Drive or Resonance is near the edge.
@@ -835,7 +854,7 @@ If you play live through ÄfÄX, avoid those settings on the record-armed track.
 The DSP is identical in every host. Two real differences: FL shows effect names without umlauts, and the FL native plugin and the VST3 are separate plugins (a project keeps the one it was made with). Tempo-synced controls (Kaikuu Note, Sync on Väpättäjä/Piu-Pau/Monistaja/Suodatin) follow the host tempo. Motion's shapes, Murskaaja's Beat Glitch and its synced Wobble also follow the song position, so they repeat exactly. If a host reports none, ÄfÄX uses 120 BPM and counts from when it started.
 
 **Mono or stereo? What happens to the stereo image?**
-Both work: mono in = mono out, stereo in = stereo out. On mono, Width, Stereo Phase and Stereo Drift have nothing to widen, and Suodatin's Stereo and Mid/Side routings fall back to Single. Widening controls: Maisteri Width and Low/Mid/High Width (keeps bass mono below Mono Bass), Kaikuu Width/Ping-Pong/L/R Offset, Kaivo Width, Monistaja Width, Peikko Spread, Löyly Stereo Drift, Iikuu per-band Mid/Side/Left/Right. Shhh! can work on the middle or the sides only (Part). Nakkimuki's Mono Bass (on by default) keeps its low end centred.
+Both work: mono in = mono out, stereo in = stereo out. On mono, Width, Stereo Phase and Stereo Drift have nothing to widen, and Suodatin's Stereo and Mid/Side routings fall back to Single. Widening controls: Maisteri Width and Low/Mid/High Width (keeps bass mono below Mono Bass), Kaikuu Width/Ping-Pong/L/R Offset, Kaivo Width, Monistaja Width, Peikko Spread, Löyly Stereo Drift, Iikuu per-band Mid/Side/Left/Right. Shhh! can work on the middle or the sides only (Part). Nakkimuki's Mono Bass (on by default) keeps its low end centred, and Takakontti has a Mono Bass switch too (off by default).
 
 **How heavy is it on CPU?**
 Only the effects in the chain run, and the others hold no audio memory. Eight effects in one ÄfÄX need less CPU than eight ÄfÄX with one effect each, and an added effect takes about a quarter of the memory of another instance. Most effects go to sleep after five seconds of silence, once their tail has ended. At 48 kHz with 64-sample buffers, every effect's default settings measured under 2 % of one core on our test machine. The heavier ones are Kaivo (8-line reverb network), Maisteri (a full mastering chain, more with Linear EQ Phase), Peikko (more with Spread up), Räyhääjä at **Best (4×)** quality, Suodatin in Serial/Parallel routings with non-linear types (runs at 2× internally), and Monistaja with 8 voices. To reduce: Räyhääjä Quality → Good (2×), Nakkimuki and Löyly Quality → Eco, fewer Monistaja Voices, Suodatin Routing → Single, and put reverb on one send instead of on every track.
@@ -864,7 +883,7 @@ Latencies add up along the chain, and ÄfÄX reports the sum to your DAW, which 
 | | |
 |---|---|
 | **Product** | ÄfÄX (file name AfAX), version {{VERSION}} |
-| **Effects** | 17, up to eight at a time in one chain |
+| **Effects** | 18, up to eight at a time in one chain |
 | **Parameters** | {{PARAMS}} ({{GLOBAL_PARAMS}} global + {{EFFECT_PARAMS}} effect), all automatable |
 | **Factory presets** | {{PRESETS}}, and {{STACKS}} stacks |
 | **Formats** | Windows x64: VST3, CLAP, FL Studio native · macOS (Universal: Apple Silicon + Intel, macOS 11+): VST3, AU, CLAP |
