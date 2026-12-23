@@ -253,7 +253,7 @@ public:
             }
             else if (crackleRate > 0.0f || std::abs (ember[1]) > 1.0e-9f)
             {
-                // Two gentle low-passes in a row round each tick off, so it swells and dies away within a few milliseconds.
+                // Two gentle low-passes in a row round each tick off: it swells and dies away within a millisecond.
                 ember[0] += emberSpeed * (click.amp * emberGain * env - ember[0]);
                 ember[1] += emberSpeed * (ember[0] - ember[1]);
                 click.amp = 0.0f;

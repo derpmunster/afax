@@ -196,7 +196,7 @@ TEST_CASE ("Projects from before v1.0.0 keep their sound until a preset is loade
     Rig r (EffectId::moltibandi);
     auto& e = effectOf (r, EffectId::moltibandi);
     r.p.setStateInformation (before.getData(), (int) before.getSize());
-    for (auto id : { EffectId::moltibandi, EffectId::dissari, EffectId::diilei })
+    for (auto id : { EffectId::moltibandi, EffectId::dissari, EffectId::diilei, EffectId::loyly })
         CHECK (effectOf (r, id).isOldSound());
     CHECK_FALSE (effectOf (r, EffectId::iikuu).isOldSound()); // nothing changed there
 
@@ -483,4 +483,23 @@ TEST_CASE ("Loyly crackles softly, and stays below quiet music", "[v100][loyly]"
                 CHECK (now < -45.0);
         }
     CHECK (clicks (0.5f, 50.0f, 40.0f, false, 1500.0) > clicks (0.5f, 50.0f, 0.0f, false, 1500.0) + 6.0); // it still crackles
+}
+
+TEST_CASE ("Murskaaja stays within full scale with Mu-law, much Noise and few Bits", "[v100][bittikrassari]")
+{
+    // Mu-law steps are far apart at the top. A step above full scale used to come out up to 60 dB louder than full scale.
+    const auto in = noise (sr, 0.5, 1.0f, 5);
+    for (const bool broken : { false, true })
+        for (const float bits : { 1.0f, 1.4f, 2.0f, 3.0f, 6.0f })
+        {
+            Rig r (EffectId::bittikrassari);
+            r.set ("bittikrassari.model", broken ? 3.0f : 0.0f);
+            r.set ("bittikrassari.quantizer", 1.0f);
+            r.set ("bittikrassari.bits", bits);
+            r.set ("bittikrassari.noise", 100.0f);
+            const auto out = r.run (in);
+            INFO ((broken ? "Broken Digital, " : "Mu-law, ") << bits << " bits");
+            CHECK (out.getMagnitude (0, out.getNumSamples()) <= 1.0001f);
+            CHECK (out.getMagnitude (0, out.getNumSamples()) > 0.1f);
+        }
 }

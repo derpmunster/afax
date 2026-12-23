@@ -233,7 +233,7 @@ Brief: `docs/prompts/INSTALLER_1_0.md` (approved by Eetu, 2026-12-22). From here
 | --- | --- |
 | Rotary: a rotary speaker with a Slow, Fast and Brake switch (Eetu, 2026-12-23) | done (D68) |
 | Stompbox: a flanger pedal with a sweep of up to 4.5 octaves | done (D68) |
-| 15 presets for them, 1,467 in total | done, each one within the preset rules |
+| 15 presets for them, 1,468 in total with a hi-hat preset for Iikuu | done, each one within the preset rules |
 | Everything that was there before | sounds bit for bit the same: all 1,452 older presets and 17 defaults were compared |
 
 ### 4. Up to eight effects in a chain (D71 to D75)
