@@ -564,17 +564,17 @@ int main (int argc, char** argv)
         GetClientRect (w, &r);
         const double scale = r.right / 900.0;
         std::printf ("      window %ld x %ld\n", r.right, r.bottom);
-        check (r.right >= 600 && std::abs (r.right * 2.0 / 3.0 - r.bottom) < 3, "at its normal shape");
+        check (r.right >= 600 && std::abs (r.right * 656.0 / 900.0 - r.bottom) < 3, "at its normal shape");
         pump (300);
 
         auto at = [scale] (int v) { return (int) std::lround (v * scale); };
-        // Bypass is the button at the right end of the header.
+        // Bypass is the button at the right end of the header, below the chain (56 high).
         const int was = a.get (bypass), before = host.changes;
-        check (clickUntil (w, WM_LBUTTONDOWN, WM_LBUTTONUP, at (836), at (26), [&] { return a.get (bypass) != was; }) && host.changes > before && host.lastChanged == bypass && host.lastHint.find ("Bypass") == 0,
+        check (clickUntil (w, WM_LBUTTONDOWN, WM_LBUTTONUP, at (836), at (56 + 26), [&] { return a.get (bypass) != was; }) && host.changes > before && host.lastChanged == bypass && host.lastHint.find ("Bypass") == 0,
                "clicking Bypass tells FL, so it can be recorded as automation");
-        check (clickUntil (w, WM_LBUTTONDOWN, WM_LBUTTONUP, at (836), at (26), [&] { return a.get (bypass) == was; }), "and clicking again brings the effect back");
+        check (clickUntil (w, WM_LBUTTONDOWN, WM_LBUTTONUP, at (836), at (56 + 26), [&] { return a.get (bypass) == was; }), "and clicking again brings the effect back");
 
-        check (clickUntil (w, WM_RBUTTONDOWN, WM_RBUTTONUP, at (836), at (26), [&] { return host.menuParam == bypass; }) && a.get (bypass) == was, "right-clicking a button opens FL's menu for it without switching it");
+        check (clickUntil (w, WM_RBUTTONDOWN, WM_RBUTTONUP, at (836), at (56 + 26), [&] { return host.menuParam == bypass; }) && a.get (bypass) == was, "right-clicking a button opens FL's menu for it without switching it");
         pump (50);
 
         watch();
