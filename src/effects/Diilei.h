@@ -277,8 +277,8 @@ public:
                     // tone Resonance picks out lasts as long as the rest. So Resonance neither turns the
                     // echoes down nor starts a howl. Until v1.0.0 the whole filter went round, turned down
                     // until its peak sat at 0 dB, and a high Resonance ended the echo at any Feedback.
-                    plain = ! oldLoop && shownFilter != 2;
-                    if (plain)
+                    plainLoop = ! oldLoop && shownFilter != 2;
+                    if (plainLoop)
                         plainFilter.setup (shownFilter == 1 ? dsp::Svf::Type::lowPass : dsp::Svf::Type::highPass, sr,
                                            shownFilter == 1 ? std::min (0.45f * (float) sr, 1.6f * freqGlide.now) : freqGlide.now / 1.6f, 0.707f);
                     peak = shownFilter == 2 ? 1.0f : std::max (1.0f, q / std::sqrt (std::max (0.01f, 1.0f - 0.25f / (q * q))));
@@ -288,7 +288,7 @@ public:
                 {
                     const float x = wet[ch];
                     wet[ch] += a * (loopFilter.process (x, ch) / peak - x);
-                    back[ch] = plain ? x + a * (plainFilter.process (x, ch) - x) : wet[ch];
+                    back[ch] = plainLoop ? x + a * (plainFilter.process (x, ch) - x) : wet[ch];
                 }
                 ring = 1.0f + a * (std::pow (peak, 0.7f) - 1.0f); // what you hear gets most of it back
             }
@@ -434,7 +434,7 @@ private:
     dsp::Glide smearAmt, reverseAmt, filterAmt, pitchMix, freqGlide, resoGlide;
     int reversePos = 0, reverseLen = 0, filterWait = 0, shownFilter = 1, patternNow = 0, patternOld = 0;
     float speed = 2.0f, peak = 1.0f, wetGuard = 1.0f;
-    bool fresh = true, wasSmearing = false, plain = false;
+    bool fresh = true, wasSmearing = false, plainLoop = false;
 };
 
 } // namespace afax
