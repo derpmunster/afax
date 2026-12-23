@@ -1,6 +1,8 @@
 #pragma once
 
 #include "PluginProcessor.h"
+#include "Stack.h"
+#include "ui/ChainBar.h"
 #include "ui/FocusBar.h"
 #include "ui/KnobSlider.h"
 #include "ui/MotionBar.h"
@@ -17,7 +19,7 @@
 namespace afax
 {
 
-/** The whole UI, laid out at the 900x600 base size. AfaxEditor scales it as a unit,
+/** One effect's controls, laid out at the 900x600 base size. AfaxEditor scales it as a unit,
     so every control, font and drawing stays in proportion at any window size. */
 class EditorView final : public juce::Component, private juce::Timer
 {
@@ -72,6 +74,7 @@ private:
     void layoutBody();
     void setAdvanced (bool);
     bool isBypassed() const;
+    std::pair<bool, float> getLevelMatch() const;
     bool updateStatus(); // true when the status line changed
     void drawMeter (juce::Graphics&, juce::Rectangle<int>, const float* levelsDb, const juce::String& label);
     void drawInstrument (juce::Graphics&);
@@ -108,7 +111,7 @@ private:
 
     AfaxProcessor& processor;
     Theme& theme;
-    EffectId shownEffect = EffectId::iikuu;
+    EffectId shownEffect;
     bool shownBypassed = false;
     bool advanced = false;
     juce::String shownStatus;
@@ -184,6 +187,7 @@ private:
     juce::TooltipWindow tooltips { this, 600 };
 };
 
+/** The plugin's window: the chain along the top, and the controls of the chosen effect below it. */
 class AfaxEditor final : public juce::AudioProcessorEditor
 {
 public:
@@ -196,12 +200,21 @@ public:
     /** Right-click on a control: the host's menu for that parameter (automation, MIDI link...). */
     void mouseUp (const juce::MouseEvent&) override;
 
+    EditorView& getView() { return *view; }
+    ChainBar& getChainBar() { return *chainBar; }
+
     static constexpr int baseWidth = EditorView::baseWidth;
-    static constexpr int baseHeight = EditorView::baseHeight;
+    static constexpr int baseHeight = EditorView::baseHeight + ChainBar::height;
 
 private:
+    void showSelectedEffect();
+    void showHostMenu (juce::RangedAudioParameter*);
+    void showAutomationMenu (const juce::String& paramId);
+
     AfaxProcessor& afaxProcessor;
     Theme theme;
+    Stack::Unit shown; // the effect that `view` controls
+    std::unique_ptr<ChainBar> chainBar;
     std::unique_ptr<EditorView> view;
 };
 

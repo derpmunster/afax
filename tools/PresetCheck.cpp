@@ -3,6 +3,7 @@
 //   python3 tools/reel/make_standin_loops.py loops      (or a folder with your own recordings)
 //   cmake --build build --target afax_preset_check
 //   afax_preset_check loops [--all] [--jobs i/n] [--amount 50] [effect key ...]
+//   afax_preset_check loops --stacks [--all]            (the ready-made stacks instead)
 //
 // Rules (docs/prompts/LONG_RUN.md): loudness within 1.5 dB of the input, peaks never above
 // 0 dBFS when the input peaks at -6 dBFS, no more than 3 dB lost in mono, an audible change,
@@ -13,6 +14,7 @@
 #include "PresetTags.h"
 #include "Presets.h"
 #include "SetLevel.h"
+#include "StackPresets.h"
 #include "effects/EffectRegistry.h"
 #include <juce_audio_formats/juce_audio_formats.h>
 #include <iostream>
@@ -210,6 +212,16 @@ struct Player
         p.prepareToPlay (sr, block); // now with everything the preset asked for in place
     }
 
+    explicit Player (const StackPreset& stack) : keyed (false)
+    {
+        p.setPlayConfigDetails (2, 2, sr, block);
+        p.getStack().load (stack);
+        p.prepareToPlay (sr, block);
+        for (int k = 0; k < 4; ++k)
+            p.serviceEffects();
+        p.prepareToPlay (sr, block);
+    }
+
     void set (const juce::String& id, float plain)
     {
         auto* prm = p.getState().getParameter (id);
@@ -292,6 +304,45 @@ void writeAudio (const juce::File& folder, std::map<juce::String, Buffer>& loops
         }
     }
 }
+
+/** The same rules for the ready-made stacks, each on the source it is made for. A stack that says why
+    its level is free only has to stay below 0 dBFS. */
+int checkStacks (std::map<juce::String, Buffer>& loops, bool all)
+{
+    int broken = 0;
+    std::cout << "stack\tsource\tlevel\tpeak\tmono\tchange\tverdict\n" << std::fixed;
+    std::cout.precision (2);
+    for (const auto& stack : getStackPresets())
+    {
+        Player player (stack);
+        const auto& loop = loops[stack.source];
+        constexpr int settle = 1125 * block; // six seconds: long echoes and reverbs build up slowly
+        const auto in = slice (loop, 0, settle + measured, setLevelGain (loop));
+        const auto out = part (player.play (in, in), settle, measured);
+        const auto dry = part (in, settle, measured);
+        const double level = loudness (out) - loudness (dry);
+        const double mono = (toDb (power (dry, true)) - toDb (power (dry, false))) - (toDb (power (out, true)) - toDb (power (out, false)));
+        const double change = residue (out, part (in, settle - player.p.getLatencySamples(), measured));
+        const auto hot = player.play (slice (loop, 0, warm + measured, 0.5012f / loop.getMagnitude (0, loop.getNumSamples())), in);
+        const double peak = juce::Decibels::gainToDecibels (hot.getMagnitude (0, hot.getNumSamples()), -100.0f);
+
+        juce::StringArray faults;
+        if (stack.freeLevel == nullptr && ! (std::abs (level) <= levelLimit))
+            faults.add ("LEVEL");
+        if (! (peak <= peakLimit))
+            faults.add ("PEAK");
+        if (! (mono <= monoLimit))
+            faults.add ("MONO");
+        if (! (change >= changeLimit))
+            faults.add ("CHANGE");
+        broken += faults.isEmpty() ? 0 : 1;
+        if (all || ! faults.isEmpty())
+            std::cout << stack.name << "\t" << stack.source << "\t" << level << "\t" << peak << "\t" << mono << "\t" << change << "\t"
+                      << (faults.isEmpty() ? juce::String (stack.freeLevel != nullptr ? stack.freeLevel : "ok") : faults.joinIntoString (" ")) << "\n";
+    }
+    std::cout << getStackPresets().size() << " stacks, " << broken << " broken\n";
+    return broken > 0 ? 1 : 0;
+}
 } // namespace
 
 int main (int argc, char** argv)
@@ -303,7 +354,7 @@ int main (int argc, char** argv)
         return 1;
     }
     const auto folder = juce::File::getCurrentWorkingDirectory().getChildFile (argv[1]);
-    bool all = false;
+    bool all = false, stacks = false;
     int job = 0, jobs = 1;
     juce::StringArray wanted;
     juce::String wavFolder;
@@ -312,6 +363,8 @@ int main (int argc, char** argv)
         const juce::String a (argv[k]);
         if (a == "--all")
             all = true;
+        else if (a == "--stacks")
+            stacks = true;
         else if (a == "--wav" && k + 1 < argc)
             wavFolder = argv[++k];
         else if (a == "--amount" && k + 1 < argc)
@@ -351,6 +404,8 @@ int main (int argc, char** argv)
         writeAudio (juce::File::getCurrentWorkingDirectory().getChildFile (wavFolder), loops, wanted);
         return 0;
     }
+    if (stacks)
+        return checkStacks (loops, all);
     const Buffer key = slice (loops["kick"], 0, 8 * 48000, 1.0f);
     const Buffer& mix = loops["fullmix"];
 

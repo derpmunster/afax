@@ -6,6 +6,12 @@ namespace afax
 EffectHost::EffectHost (std::vector<std::unique_ptr<Effect>> effectsIn) : effects (std::move (effectsIn))
 {
     jassert ((int) effects.size() == numEffects && numEffects <= 32);
+    for (int i = 0; i < (int) effects.size(); ++i) // an added effect has only one, which is always the active one
+        if (effects[(size_t) i] != nullptr)
+        {
+            activeIndex.store (i);
+            break;
+        }
 }
 
 void EffectHost::prepareToPlay (const juce::dsp::ProcessSpec& newSpec, int selected)

@@ -505,7 +505,11 @@ void AfaxProcessor::processUnit (juce::AudioBuffer<float>& buffer, const juce::A
     }
 
     for (int ch = 0; ch < juce::jmin (2, numChannels); ++ch)
-        storeMax (meters.outPeak[ch], blockPeak (buffer, ch, numSamples));
+    {
+        const float peak = blockPeak (buffer, ch, numSamples);
+        storeMax (meters.outPeak[ch], peak);
+        storeMax (meters.chainPeak, peak);
+    }
 
     if (scope.wanted.load (std::memory_order_relaxed) && numChannels > 0)
     {

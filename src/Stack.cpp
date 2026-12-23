@@ -499,22 +499,28 @@ int Stack::automate (const Unit& unit, const juce::String& paramId)
 {
     if (const int already = controlFor (*unit, paramId); already >= 0)
         return already;
+    const int i = getFreeControl();
+    if (i < 0)
+        return -1;
+    controls[(size_t) i]->assign (unit, paramId, true);
+    {
+        const juce::ScopedLock sl (lock);
+        publish();
+    }
+    mainEffect.updateHostDisplay (juce::AudioProcessorListener::ChangeDetails().withParameterInfoChanged (true).withNonParameterStateChanged (true));
+    return i;
+}
+
+int Stack::getFreeControl() const
+{
+    // One that nothing uses; else one whose effect has been taken out of the chain.
     const auto l = getLayout();
-    // A free one; else one whose effect has been taken out of the chain.
     for (const bool alsoLeft : { false, true })
         for (int i = 0; i < numControls; ++i)
         {
-            auto& c = *controls[(size_t) i];
-            const auto its = c.getUnit();
-            if (its != nullptr && (! alsoLeft || contains (l, its.get())))
-                continue;
-            c.assign (unit, paramId, true);
-            {
-                const juce::ScopedLock sl (lock);
-                publish();
-            }
-            mainEffect.updateHostDisplay (juce::AudioProcessorListener::ChangeDetails().withParameterInfoChanged (true).withNonParameterStateChanged (true));
-            return i;
+            const auto its = controls[(size_t) i]->getUnit();
+            if (its == nullptr || (alsoLeft && ! contains (l, its.get())))
+                return i;
         }
     return -1;
 }

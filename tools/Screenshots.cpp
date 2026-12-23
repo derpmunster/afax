@@ -1,8 +1,9 @@
 // Renders the editor for every effect to PNG files (docs gallery, visual review).
 // Plays a short test signal first so meters, instruments and the EQ analyser show live values.
-// Usage: afax_screenshots <output-dir> [scale] [focus|motion|browser|windows]   (Focus on, Motion and Amount on, the preset list, or the menus and the save window)
+// Usage: afax_screenshots <output-dir> [scale] [focus|motion|browser|windows|stack]   (Focus on, Motion and Amount on, the preset list, the menus and the save window, or chains of effects)
 #include "PluginEditor.h"
 #include "PluginProcessor.h"
+#include "StackPresets.h"
 #include <juce_gui_basics/juce_gui_basics.h>
 #include <array>
 #include <functional>
@@ -112,6 +113,51 @@ namespace
     }
 } // namespace
 
+namespace
+{
+    /** Chains of two, five and eight effects, and the menus of the strip along the top. */
+    void drawStacks (afax::AfaxProcessor& processor, const juce::File& outDir, float scale)
+    {
+        auto& stack = processor.getStack();
+        auto shoot = [&] (const juce::String& name, int shown)
+        {
+            stack.select (shown);
+            processor.serviceEffects();
+            afax::AfaxEditor editor (processor);
+            editor.setSize (juce::roundToInt (afax::AfaxEditor::baseWidth * scale), juce::roundToInt (afax::AfaxEditor::baseHeight * scale));
+            renderTestSignal (processor, &editor.getView(), 4.0, false);
+            editor.getChainBar().refresh();
+            save (editor.createComponentSnapshot (editor.getLocalBounds(), true, 1.0f), outDir.getChildFile (name + ".png"));
+            return 0;
+        };
+        const auto& all = afax::getStackPresets();
+        for (size_t wanted : { (size_t) 2, (size_t) 5, (size_t) 8 })
+            for (const auto& preset : all)
+                if (preset.steps.size() == wanted)
+                {
+                    stack.load (preset);
+                    shoot ("stack_" + juce::String (wanted), (int) wanted / 2);
+                    break;
+                }
+        while (stack.size() < afax::Stack::maxUnits)
+            stack.add (static_cast<afax::EffectId> (stack.size() * 2 + 1));
+        stack.setOn (2, false);
+        shoot ("stack_full", 3);
+
+        afax::AfaxEditor editor (processor);
+        editor.addToDesktop (0);
+        editor.setVisible (true);
+        auto& bar = editor.getChainBar();
+        for (auto& [name, menu] : { std::pair { "stack_menu_tile", bar.makeTileMenu (4) }, std::pair { "stack_menu_stacks", bar.makeStacksMenu() } })
+        {
+            auto m = menu;
+            m.setLookAndFeel (&editor.getLookAndFeel());
+            saveWindow (outDir.getChildFile (juce::String (name) + ".png"), [&] { m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (bar)); });
+            juce::PopupMenu::dismissAllActiveMenus();
+        }
+    }
+} // namespace
+
 int main (int argc, char** argv)
 {
     juce::ScopedJuceInitialiser_GUI init;
@@ -125,6 +171,12 @@ int main (int argc, char** argv)
     processor.setNonRealtime (true); // effect switches apply at once
     processor.setPlayConfigDetails (2, 2, 48000.0, 512);
     processor.prepareToPlay (48000.0, 512);
+
+    if (extra == "stack")
+    {
+        drawStacks (processor, outDir, scale);
+        return 0;
+    }
 
     // Any further arguments are settings, e.g. "riiverbi.tail=1": only those effects are drawn, with them.
     juce::StringArray wanted;
@@ -159,7 +211,7 @@ int main (int argc, char** argv)
 
             // A fresh editor themes itself from the selected effect.
             std::unique_ptr<juce::AudioProcessorEditor> editor (processor.createEditor());
-            editor->setSize (juce::roundToInt (900 * scale), juce::roundToInt (600 * scale));
+            editor->setSize (juce::roundToInt (afax::AfaxEditor::baseWidth * scale), juce::roundToInt (afax::AfaxEditor::baseHeight * scale));
             auto* view = dynamic_cast<afax::EditorView*> (editor->getChildComponent (0));
             if (extra == "browser")
                 view->showPresetBrowser (true);

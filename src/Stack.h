@@ -112,6 +112,7 @@ public:
     int controlFor (const AfaxProcessor& unit, const juce::String& paramId) const; // -1: none
     int automate (const Unit&, const juce::String& paramId);                       // -1: all in use
     void stopAutomating (int control);
+    int getFreeControl() const; // the one automate() would take; -1: all in use
     StackControl& getControl (int i) { return *controls[(size_t) i]; }
 
     //==============================================================================

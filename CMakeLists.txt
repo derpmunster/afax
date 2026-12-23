@@ -96,6 +96,7 @@ target_sources(AFAX PRIVATE
     src/ui/faceplates/Toy.cpp
     src/ui/faceplates/Well.cpp
     src/ui/ParamPanel.cpp
+    src/ui/ChainBar.cpp
     src/ui/FocusBar.cpp
     src/ui/MotionBar.cpp
     src/ui/PresetBrowser.cpp

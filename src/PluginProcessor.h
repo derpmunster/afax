@@ -45,6 +45,7 @@ struct MeterLevels
 {
     std::atomic<float> inPeak[2] { 0.0f, 0.0f };
     std::atomic<float> outPeak[2] { 0.0f, 0.0f };
+    std::atomic<float> chainPeak { 0.0f }; // the output once more, for its tile in the chain
 };
 
 /** The newest output samples (mono) for the editor's waveform. The audio thread writes only while
@@ -160,6 +161,7 @@ public:
     /** While the preset browser is open, Level Match runs whatever its switch says, so louder
         presets don't win. The parameter itself, and offline bounces, are left alone. */
     void setAuditioning (bool a) noexcept { auditioning.store (a); }
+    bool isAuditioning() const noexcept { return auditioning.load(); }
     bool isLevelMatching() const noexcept { return gainMatchParam->get() || (auditioning.load() && ! isNonRealtime()); }
 
     /** Editor view mode (Simple / Advanced), saved with the session. */

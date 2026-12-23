@@ -316,6 +316,32 @@ TEST_CASE ("The chain takes eight effects and no more", "[stack]")
     CHECK (stack.size() == 8);
 }
 
+TEST_CASE ("The chain can be set up before the host starts the audio", "[stack]")
+{
+    juce::ScopedJuceInitialiser_GUI init;
+    AfaxProcessor p;
+    auto& stack = p.getStack();
+    REQUIRE (stack.load (getStackPresets()[0]));
+    REQUIRE (stack.add (E::peikko));
+    p.serviceEffects();
+    CHECK (p.getTailLengthSeconds() >= 0.0);
+    {
+        AfaxEditor editor (p);
+        editor.getView().pollNow();
+    }
+    p.setPlayConfigDetails (2, 2, 48000.0, block);
+    p.prepareToPlay (48000.0, block);
+    CHECK (p.getLatencySamples() >= 1920);
+    Buffer b = music (block);
+    juce::MidiBuffer midi;
+    p.processBlock (b, midi);
+    CHECK (isFinite (b));
+    p.releaseResources();
+    REQUIRE (stack.remove (0));
+    REQUIRE (stack.add (E::masteri));
+    p.serviceEffects();
+}
+
 TEST_CASE ("Every edit of the chain can be undone, settings included", "[stack]")
 {
     Rig r (E::iikuu);
@@ -642,4 +668,169 @@ TEST_CASE ("Every ready-made stack loads, plays and is saved", "[stack]")
     CHECK (getUnit (*stack.getLayout().back(), "mix") == Catch::Approx (42.0).margin (0.1));
     CHECK (! stack.isOn (1));
     folder.deleteRecursively();
+}
+
+//==============================================================================
+namespace
+{
+    /** A window that nobody sees, and what the mouse does in its strip. */
+    struct Window
+    {
+        explicit Window (AfaxProcessor& p) : editor (p), bar (editor.getChainBar()) {}
+
+        juce::Component& tile (int i)
+        {
+            const auto at = juce::Point<int> (21 + i * ChainBar::tileWidth + ChainBar::tileWidth / 2, ChainBar::height / 2);
+            auto* c = bar.getComponentAt (at);
+            REQUIRE (c != nullptr);
+            REQUIRE (c != &bar);
+            return *c;
+        }
+
+        juce::MouseEvent event (juce::Component& c, juce::Point<float> at, juce::Point<float> from, bool dragged)
+        {
+            const auto now = juce::Time::getCurrentTime();
+            return { juce::Desktop::getInstance().getMainMouseSource(), at, juce::ModifierKeys::leftButtonModifier, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f,
+                     &c, &c, now, from, now, 1, dragged };
+        }
+
+        void click (int i, juce::Point<float> at = { 30.0f, 32.0f })
+        {
+            auto& t = tile (i);
+            t.mouseDown (event (t, at, at, false));
+            t.mouseUp (event (t, at, at, false));
+        }
+
+        void drag (int i, float by)
+        {
+            auto& t = tile (i);
+            const juce::Point<float> from { 30.0f, 32.0f }, to { 30.0f + by, 32.0f };
+            t.mouseDown (event (t, from, from, false));
+            t.mouseDrag (event (t, to, from, true));
+            t.mouseUp (event (t, to, from, true));
+        }
+
+        AfaxEditor editor;
+        ChainBar& bar;
+    };
+} // namespace
+
+TEST_CASE ("The chain's strip selects, moves and switches effects", "[stack][look]")
+{
+    Rig r (E::iikuu);
+    auto& stack = r.p.getStack();
+    Window w (r.p);
+    CHECK (w.editor.getChildComponent (0) == &w.editor.getView()); // tools and tests look for it there
+    w.bar.choose (100 + (int) E::dissari, 1); // "+ Add effect"
+    w.bar.choose (100 + (int) E::riiverbi, 2);
+    CHECK (effectsOf (stack) == std::vector<E> { E::iikuu, E::dissari, E::riiverbi });
+    CHECK (stack.getSelected() == 2);
+
+    auto shownEffect = [&]
+    {
+        for (auto* c : w.editor.getView().getChildren())
+            if (auto* box = dynamic_cast<juce::ComboBox*> (c); box != nullptr && box->getTitle() == "Effect")
+                return static_cast<E> (box->getSelectedItemIndex());
+        return E::count;
+    };
+    CHECK (shownEffect() == E::riiverbi);
+    w.click (0);
+    CHECK (stack.getSelected() == 0);
+    CHECK (shownEffect() == E::iikuu);
+
+    w.drag (0, 2.4f * ChainBar::tileWidth); // to the far edge of the last one
+    CHECK (effectsOf (stack) == std::vector<E> { E::dissari, E::riiverbi, E::iikuu });
+    CHECK (stack.getSelected() == 2); // the one that was moved stays chosen
+    w.drag (2, -1.0f * ChainBar::tileWidth);
+    CHECK (effectsOf (stack) == std::vector<E> { E::dissari, E::iikuu, E::riiverbi });
+    w.drag (1, 8.0f); // hardly moved: it stays
+    CHECK (effectsOf (stack) == std::vector<E> { E::dissari, E::iikuu, E::riiverbi });
+
+    w.click (0, { (float) ChainBar::tileWidth - 12.0f, 12.0f }); // its square
+    CHECK (! stack.isOn (0));
+    CHECK (stack.getSelected() == 1);
+    w.click (0, { (float) ChainBar::tileWidth - 12.0f, 12.0f });
+    CHECK (stack.isOn (0));
+
+    auto& tile = w.tile (1);
+    const juce::ModifierKeys command (juce::ModifierKeys::commandModifier);
+    CHECK (tile.keyPressed ({ juce::KeyPress::rightKey, command, 0 }));
+    CHECK (effectsOf (stack) == std::vector<E> { E::dissari, E::riiverbi, E::iikuu });
+    CHECK (w.bar.keyPressed ({ 'Z', command, 0 }));
+    CHECK (effectsOf (stack) == std::vector<E> { E::dissari, E::iikuu, E::riiverbi });
+    CHECK (w.tile (1).keyPressed (juce::KeyPress (juce::KeyPress::deleteKey)));
+    CHECK (effectsOf (stack) == std::vector<E> { E::dissari, E::riiverbi });
+    w.bar.choose (200 + (int) E::chorus, 1); // "Replace with"
+    CHECK (effectsOf (stack) == std::vector<E> { E::dissari, E::chorus });
+    CHECK (shownEffect() == E::chorus);
+    w.bar.choose (300 + (int) E::loyly, 1); // "Add in front of it"
+    CHECK (effectsOf (stack) == std::vector<E> { E::dissari, E::loyly, E::chorus });
+}
+
+TEST_CASE ("The effect on screen can leave the chain", "[stack][look]")
+{
+    Rig r (E::iikuu);
+    auto& stack = r.p.getStack();
+    REQUIRE (stack.add (E::masteri));
+    Window w (r.p);
+    for (int i = 0; i < 3; ++i)
+    {
+        w.editor.getView().pollNow();
+        REQUIRE (stack.remove (1)); // by undo in the host, or by loading a project
+        r.run (silence (4096));
+        r.p.serviceEffects();
+        w.editor.getView().pollNow(); // the old window is still there for a moment
+        w.bar.refresh();
+        w.editor.getView().pollNow();
+        r.p.getUndo().undo();
+        w.bar.refresh();
+    }
+    CHECK (stack.size() == 2);
+}
+
+TEST_CASE ("Every effect can be added, and its window fits", "[stack][look]")
+{
+    Rig r (E::iikuu);
+    auto& stack = r.p.getStack();
+    for (const auto& info : getAllEffects())
+    {
+        const auto name = juce::String::fromUTF8 (info.displayName.data(), (int) info.displayName.size());
+        INFO (name);
+        CHECK (type::width (type::medium (type::label), name) <= (float) (ChainBar::tileWidth - 10));
+        const Inks inks (info.palette);
+        CHECK (contrastRatio (inks.headerInk, inks.header) >= 4.5f);
+        REQUIRE (stack.add (info.id));
+        for (bool advanced : { false, true })
+        {
+            stack.getLayout()[1]->setUiAdvanced (advanced);
+            AfaxEditor editor (r.p);
+            editor.getView().pollNow();
+            CHECK (editor.createComponentSnapshot (editor.getLocalBounds(), true, 0.5f).isValid());
+        }
+        REQUIRE (stack.remove (1));
+    }
+    CHECK (contrastRatio (ChainBar::Colours::ink, ChainBar::Colours::back) >= 7.0f);
+    CHECK (contrastRatio (ChainBar::Colours::ink, ChainBar::Colours::key) >= 7.0f);
+    CHECK (contrastRatio (ChainBar::Colours::quiet, ChainBar::Colours::off) >= 4.5f);
+
+    // Every ready-made stack is in the menu once.
+    Window w (r.p);
+    std::map<int, int> seen;
+    const auto menu = w.bar.makeStacksMenu();
+    for (juce::PopupMenu::MenuItemIterator it (menu, true); it.next();)
+        if (const int id = it.getItem().itemID; id >= 1000 && id < 5000)
+            ++seen[id];
+    CHECK (seen.size() == getStackPresets().size());
+    for (const auto& [id, times] : seen)
+        CHECK (times == 1);
+
+    // Eight tiles and both keys fit next to each other.
+    while (stack.add (E::iikuu)) {}
+    w.bar.refresh();
+    for (auto* a : w.bar.getChildren())
+    {
+        CHECK (w.bar.getLocalBounds().contains (a->getBounds()));
+        for (auto* b : w.bar.getChildren())
+            CHECK ((a == b || ! a->getBounds().intersects (b->getBounds())));
+    }
 }
