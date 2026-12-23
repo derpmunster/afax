@@ -258,3 +258,12 @@ Eetu asked for "a simple bass presence, and low end boosting plugin", as simple 
 
 ## D80: Takakontti is Eetu's own car (Eetu, 2026-12-23)
 Eetu asked for it to resemble his car, an emerald metallic green saloon from 2000, with the plate LOW-3455 "in Finnish EUR plate style". The car has no badge and no model name, because no theme uses a logo. Metallic paint is three flat greens, since the look has no gradients. The plate used to show Frequency; the line above the graph says it now.
+
+## D100: Takakontti in the demo reel (Eetu, 2026-12-23)
+(D81 to D99 are kept for work on other branches.) Eetu said yes to a new reel with all 18 effects, and the scenes he had approved stay as they were. They are the same to the last sample, except Löyly's, which has the softer crackle of 1.0 (D76).
+
+**The scene** follows Löyly's piano, so the beat comes back there. It plays drums and a bass guitar with the lows turned down by 11 dB, the way a laptop plays them. On a loop that is already full, matching the loudness would take back most of what Boost adds, because the lift reaches over two octaves. Presence slides first, since it makes its overtones from the lows that go in, before Boost has touched them. Then Boost goes to 12 dB while Frequency goes down to 45 Hz: 8 dB more below 80 Hz at the same loudness. 15 dB would add only 1 dB of depth and push the drums back by 2 dB more.
+
+**The bass guitar** is new, because the reel's own bass has nothing below 87 Hz. `tools/reel/make_recorded_loops.py` plays a written line with the fingered bass of Frank Wen's FluidR3 soundfont (MIT licence). Its samples start up to 50 ms before the string sounds, so every note is cut where it sounds and then placed on the beat.
+
+**In the closing song** Takakontti plays on the drums. On that song's bass it changed next to nothing. On the drums the kick gets 5 dB deeper below 60 Hz, and the rest of the mix stays within 2.5 dB.
