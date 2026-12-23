@@ -1,6 +1,7 @@
 // v1.0.0: the audit's findings, fixed for new sounds and left alone in old projects, and
 // Väpättäjä's rotary speaker and stompbox.
 #include "TestRig.h"
+#include "PluginEditor.h"
 #include "effects/Flainsari.h"
 #include <catch2/catch_approx.hpp>
 #include <complex>
@@ -428,4 +429,30 @@ TEST_CASE ("Automation of the flanger's Style from before v1.0.0 plays the same 
         style->setValueNotifyingHost (style->convertTo0to1 ((float) i));
         CHECK (style->getIndex() == i);
     }
+}
+
+TEST_CASE ("One click on the preset name opens the list once", "[v100][browser]")
+{
+    juce::ScopedJuceInitialiser_GUI init;
+    EditorView::PresetNameBox box;
+    box.setSize (200, 32);
+    int calls = 0;
+    box.onOpen = [&] { ++calls; };
+    auto event = [&] (int mods)
+    {
+        const auto now = juce::Time::getCurrentTime();
+        return juce::MouseEvent (juce::Desktop::getInstance().getMainMouseSource(), { 190.0f, 16.0f }, juce::ModifierKeys (mods),
+                                 juce::MouseInputSource::defaultPressure, juce::MouseInputSource::defaultOrientation,
+                                 juce::MouseInputSource::defaultRotation, juce::MouseInputSource::defaultTiltX, juce::MouseInputSource::defaultTiltY,
+                                 &box, &box, now, { 190.0f, 16.0f }, now, 1, true);
+    };
+    // However long the button is held and however much the hand shakes. Each further call would close the list again.
+    box.mouseDown (event (juce::ModifierKeys::leftButtonModifier));
+    CHECK (calls == 1);
+    box.mouseDrag (event (juce::ModifierKeys::leftButtonModifier));
+    box.mouseUp (event (juce::ModifierKeys::leftButtonModifier));
+    CHECK (calls == 1);
+    box.mouseDown (event (juce::ModifierKeys::rightButtonModifier));
+    box.mouseUp (event (juce::ModifierKeys::rightButtonModifier));
+    CHECK (calls == 1);
 }

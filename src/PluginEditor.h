@@ -32,6 +32,27 @@ public:
     /** Runs one UI refresh now (meters, instrument, analyser); for tools and tests. */
     void pollNow();
 
+    /** Shows the loaded preset's name; clicking it opens the preset browser, and clicking again closes it. */
+    struct PresetNameBox final : public juce::ComboBox
+    {
+        std::function<void()> onOpen;
+        void showPopup() override
+        {
+            hidePopup();
+            if (onOpen != nullptr)
+                onOpen();
+        }
+        // One click, one call. A ComboBox opens when the button goes down and, because its own menu
+        // isn't there by the time it comes up, once more then: a slow click closed the browser again.
+        void mouseDown (const juce::MouseEvent& e) override
+        {
+            if (isEnabled() && ! e.mods.isPopupMenu())
+                showPopup();
+        }
+        void mouseDrag (const juce::MouseEvent&) override {}
+        void mouseUp (const juce::MouseEvent&) override {}
+    };
+
     /** Opens or closes the preset list over the effect's controls. */
     void showPresetBrowser (bool shouldShow);
     PresetBrowser* getPresetBrowser() const { return browser.get(); }
@@ -63,18 +84,6 @@ private:
     void refreshWorkflowButtons();
 
     void refreshTools();
-
-    /** Shows the loaded preset's name; clicking it opens the preset browser. */
-    struct PresetNameBox final : public juce::ComboBox
-    {
-        std::function<void()> onOpen;
-        void showPopup() override
-        {
-            hidePopup();
-            if (onOpen != nullptr)
-                onOpen();
-        }
-    };
 
     /** A button with a right-click: a Compare slot offers "copy here", Set Level goes back to zero. */
     struct LineButton final : public juce::TextButton
