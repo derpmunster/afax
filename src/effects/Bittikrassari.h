@@ -194,7 +194,7 @@ private:
             constexpr float mu = 255.0f;
             const float s = x < 0.0f ? -1.0f : 1.0f;
             float yv = s * std::log1p (mu * std::min (1.0f, std::abs (x))) / std::log1p (mu);
-            yv = std::round ((yv + dith) * levels) / levels;
+            yv = juce::jlimit (-1.0f, 1.0f, std::round ((yv + dith) * levels) / levels); // more than 1 would be raised to the 256th power
             return (yv < 0.0f ? -1.0f : 1.0f) * (std::pow (1.0f + mu, std::abs (yv)) - 1.0f) / mu;
         }
         if (mode == 2) // console: soft input stage, then quantise

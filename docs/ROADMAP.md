@@ -233,7 +233,7 @@ Brief: `docs/prompts/INSTALLER_1_0.md` (approved by Eetu, 2026-12-22). From here
 | --- | --- |
 | Rotary: a rotary speaker with a Slow, Fast and Brake switch (Eetu, 2026-12-23) | done (D68) |
 | Stompbox: a flanger pedal with a sweep of up to 4.5 octaves | done (D68) |
-| 15 presets for them, 1,467 in total | done, each one within the preset rules |
+| 15 presets for them, 1,468 in total with a hi-hat preset for Iikuu | done, each one within the preset rules |
 | Everything that was there before | sounds bit for bit the same: all 1,452 older presets and 17 defaults were compared |
 
 ### 4. Up to eight effects in a chain (D71 to D75)
@@ -247,12 +247,12 @@ Brief: `docs/prompts/INSTALLER_1_0.md` (approved by Eetu, 2026-12-22). From here
 | Manual, Quick Start, Preset Reference | done |
 | Tried by hand by Eetu together with the effects | waiting |
 
-### 5. Takakontti, the 18th effect (D76)
+### 5. Takakontti, the 18th effect (D79)
 
 | Item | Status |
 | --- | --- |
 | Boost, Presence, Even Out, Original Bass, Mono Bass | done, no latency |
-| 16 presets, 1,483 in total | done, each one within the preset rules |
+| 16 presets, 1,484 in total | done, each one within the preset rules |
 | The car boot, its icon, manual, Quick Start, installer pictures | done |
 | A scene in the demo reel | not made: reel v13 still shows 17 effects |
 | Heard by Eetu | waiting |

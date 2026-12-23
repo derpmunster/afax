@@ -306,9 +306,31 @@ double AfaxProcessor::getTailLengthSeconds() const
     return stack->getTailSeconds();
 }
 
+/** Samples that are not a number, or louder than anything can be, come from a fault in another plugin.
+    One of them would stay in a filter or an echo for good and leave the track silent, so they become
+    silence. Everything else passes through as it is. */
+static void dropBrokenSamples (juce::AudioBuffer<float>& b) noexcept
+{
+    constexpr float limit = 1.0e6f; // +120 dBFS
+    for (int ch = 0; ch < b.getNumChannels(); ++ch)
+    {
+        const auto* x = b.getReadPointer (ch);
+        int broken = 0;
+        for (int i = 0; i < b.getNumSamples(); ++i)
+            broken |= std::abs (x[i]) <= limit ? 0 : 1; // false for NaN, too
+        if (broken == 0)
+            continue;
+        auto* w = b.getWritePointer (ch);
+        for (int i = 0; i < b.getNumSamples(); ++i)
+            if (! (std::abs (w[i]) <= limit))
+                w[i] = 0.0f;
+    }
+}
+
 void AfaxProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer&)
 {
     juce::ScopedNoDenormals noDenormals;
+    dropBrokenSamples (buffer);
 
     auto main = getBusBuffer (buffer, true, 0);
     juce::AudioBuffer<float> sidechainStorage;

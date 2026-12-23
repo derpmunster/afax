@@ -604,7 +604,7 @@ private:
         // so the bands sum back flat.
         for (auto& c : bandComp)
             c.setSettings (cs);
-        const float xl = p (xLow), xh = std::max (p (xHigh), xl * 2.0f);
+        const float xl = p (xLow), xh = dsp::belowNyquist (std::max (p (xHigh), xl * 2.0f), sr);
         if (std::abs (xl - lastXl) > 0.01f) { split1.setCutoffFrequency (xl); lastXl = xl; }
         if (std::abs (xh - lastXh) > 0.01f) { split2.setCutoffFrequency (xh); splitAp.setCutoffFrequency (xh); lastXh = xh; }
         for (int i = 0; i < n; ++i)

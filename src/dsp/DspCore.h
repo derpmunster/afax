@@ -19,6 +19,10 @@ constexpr float twoPi = juce::MathConstants<float>::twoPi;
 inline float dbToGain (float db) noexcept { return std::exp (db * 0.11512925464970229f); }
 inline float gainToDb (float g) noexcept { return 20.0f * std::log10 (std::max (g, 1.0e-9f)); }
 
+/** The highest frequency a crossover may be set to. At or above half the sample rate its filter blows up,
+    which a project at 22.05 kHz can ask for. */
+inline float belowNyquist (float hz, double sampleRate) noexcept { return std::min (hz, 0.499f * (float) sampleRate); }
+
 /** Time constant -> one-pole coefficient (reaches ~63 % in `ms`). */
 inline float msToCoeff (float ms, double sampleRate) noexcept
 {

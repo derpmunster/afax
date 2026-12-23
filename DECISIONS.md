@@ -192,7 +192,7 @@ On the Mac the old zips said `~/Library`; the installer uses `/Library`, as othe
 A plugin that is open in a DAW can't be replaced, and half an update is worse than none. Setup first checks that every file it will replace is free, and stops with nothing changed if one isn't. It finds FL Studio by looking in Program Files and at the folder that FL Studio notes for its user; any other folder can be picked by hand.
 
 ## D63: The installer's pictures are the plugin's faceplates (2026-12-22)
-A rack of 17 plates in the colours of the 17 effects, drawn from the palettes in the code by `installer/art/make_art.js`. The icon is an A with two amber dots, so it still reads at 16 pixels.
+A rack of plates in the colours of all effects, drawn from the palettes in the code by `installer/art/make_art.js`. The icon is an A with two amber dots, so it still reads at 16 pixels.
 
 ## D64: The same C++ runtime inside every Windows file (2026-12-22)
 The files needed Microsoft's runtime, which a new PC may not have. It is now part of each of them, and every build checks that none asks for it.
@@ -242,7 +242,16 @@ Eight effects on every track would use CPU between the parts too. An effect that
 ## D75: Latency is right before the first block (2026-12-23)
 Six effects (PaineKompura, Shhh!, Kuri-Kalle, Maisteri, Väpättäjä, Räyhääjä) worked out their latency while playing, so for the first moment the host heard an old figure. They now work it out when they are prepared. In a chain that would have meant a second change right after adding an effect.
 
-## D76: Takakontti is a bass booster with three knobs (Eetu, 2026-12-23)
+## D76: Löyly crackles like a stove, not like static (Eetu, 2026-12-23)
+"The effect is too clicky. Let's try to remove a lot of the abrupt static click sounds and spikes from the ambience, especially at lower thresholds." Each tick was a bare spike of up to half of full scale, and in a quiet part hardly any quieter: up to 20 dB louder than the music under it. Low settings only made the spikes rarer, so each one stood out more. A tick is now rounded off instead of a bare edge, follows the music's level, and gets quieter as well as rarer at low settings. Crackle at 100 % ticks 30 times a second instead of 40, and Vinyl's own dust less than half as often as before. Projects saved before v1.0.0 keep the old clicks, with the mark from D58; loading a factory preset brings the new ones.
+
+## D77: Nothing that isn't sound gets in (2026-12-23)
+One sample that is not a number, from a fault in another plugin, stayed in the filters and echoes of eleven effects and silenced them until they were loaded again. Such samples, and any beyond +120 dBFS, become silence at the door. Crossovers stay below half the sample rate, where their filters blow up. Both were found with random sessions (`tests/StressTests.cpp`), which run with the other tests; a long search is one environment variable away.
+
+## D78: Murskaaja never goes over full scale with Mu-law (Eetu, 2026-12-23)
+With Mu-law or Broken Digital, high Noise and three Bits or fewer, a step above full scale was raised to a power and came out up to 61 dB too loud, which can hurt ears and speakers. Steps now end at full scale, in old projects too: only samples that went over it change. Eetu had the fix put into 1.0.
+
+## D79: Takakontti is a bass booster with three knobs (Eetu, 2026-12-23)
 Eetu asked for "a simple bass presence, and low end boosting plugin", as simple as Waves' RBass or FL Studio's Low Lifter, with "a few generic, and genre specific presets, not more than 16", and chose the name and the subwoofer in a car boot.
 
 **Presence** divides the lows by their own level, bends them with Chebyshev polynomials and puts the level back. A quiet note gets the same overtones as a loud one, and nothing above the fourth can appear, so it needs no oversampling and has no latency. **Even Out** moves the lift itself instead of compressing the bass, so the attack of a note stays, and pauses don't count towards the usual level. **There is no Auto Gain:** meters hardly hear the deepest notes, so it would either do nothing or take away what Boost gave. The presets carry their own Level instead. It has six Start Here presets where other effects have nine or more, because sixteen is all Eetu wants there.

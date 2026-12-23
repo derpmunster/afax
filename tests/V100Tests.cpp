@@ -196,7 +196,7 @@ TEST_CASE ("Projects from before v1.0.0 keep their sound until a preset is loade
     Rig r (EffectId::moltibandi);
     auto& e = effectOf (r, EffectId::moltibandi);
     r.p.setStateInformation (before.getData(), (int) before.getSize());
-    for (auto id : { EffectId::moltibandi, EffectId::dissari, EffectId::diilei })
+    for (auto id : { EffectId::moltibandi, EffectId::dissari, EffectId::diilei, EffectId::loyly })
         CHECK (effectOf (r, id).isOldSound());
     CHECK_FALSE (effectOf (r, EffectId::iikuu).isOldSound()); // nothing changed there
 
@@ -455,4 +455,51 @@ TEST_CASE ("One click on the preset name opens the list once", "[v100][browser]"
     box.mouseDown (event (juce::ModifierKeys::rightButtonModifier));
     box.mouseUp (event (juce::ModifierKeys::rightButtonModifier));
     CHECK (calls == 1);
+}
+
+TEST_CASE ("Loyly crackles softly, and stays below quiet music", "[v100][loyly]")
+{
+    // What a low tone gets on top of it above 6 kHz, next to how loud the tone is. Grain Tone keeps the hiss out of the way.
+    auto clicks = [] (float level, float grain, float crackle, bool old, double aboveHz = 6000.0)
+    {
+        Rig r (EffectId::loyly);
+        r.set ("loyly.character", 4.0f);
+        r.set ("loyly.warmth", 0.0f);
+        r.set ("loyly.graintone", 1000.0f);
+        r.set ("loyly.grain", grain);
+        r.set ("loyly.crackle", crackle);
+        r.p.getEffectHost().get ((int) EffectId::loyly).setOldSound (old);
+        // The helper listens above an eighth of the rate it is told.
+        return loudestClickDb (r.run (tone (6.0, 100.0, level)), 48000, 48000.0 * 6000.0 / aboveHz) - juce::Decibels::gainToDecibels ((double) level);
+    };
+    for (const float level : { 0.5f, 0.01f })
+        for (const auto& [grain, crackle] : std::vector<std::pair<float, float>> { { 15.0f, 0.0f }, { 25.0f, 15.0f }, { 50.0f, 40.0f }, { 100.0f, 100.0f } })
+        {
+            const double before = clicks (level, grain, crackle, true), now = clicks (level, grain, crackle, false);
+            INFO ("level " << level << ", Grain " << grain << ", Crackle " << crackle << ": " << before << " dB before, " << now << " dB now");
+            CHECK (now < -20.0);
+            CHECK (now < before - 12.0);
+            if (grain < 30.0f)
+                CHECK (now < -45.0);
+        }
+    CHECK (clicks (0.5f, 50.0f, 40.0f, false, 1500.0) > clicks (0.5f, 50.0f, 0.0f, false, 1500.0) + 6.0); // it still crackles
+}
+
+TEST_CASE ("Murskaaja stays within full scale with Mu-law, much Noise and few Bits", "[v100][bittikrassari]")
+{
+    // Mu-law steps are far apart at the top. A step above full scale used to come out up to 60 dB louder than full scale.
+    const auto in = noise (sr, 0.5, 1.0f, 5);
+    for (const bool broken : { false, true })
+        for (const float bits : { 1.0f, 1.4f, 2.0f, 3.0f, 6.0f })
+        {
+            Rig r (EffectId::bittikrassari);
+            r.set ("bittikrassari.model", broken ? 3.0f : 0.0f);
+            r.set ("bittikrassari.quantizer", 1.0f);
+            r.set ("bittikrassari.bits", bits);
+            r.set ("bittikrassari.noise", 100.0f);
+            const auto out = r.run (in);
+            INFO ((broken ? "Broken Digital, " : "Mu-law, ") << bits << " bits");
+            CHECK (out.getMagnitude (0, out.getNumSamples()) <= 1.0001f);
+            CHECK (out.getMagnitude (0, out.getNumSamples()) > 0.1f);
+        }
 }
