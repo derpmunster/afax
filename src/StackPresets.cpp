@@ -395,7 +395,8 @@ const std::vector<StackPreset>& getStackPresets()
         { "Snare: Jazz, Brushes in the Room", "snare_live",
           {
             { E::presoori, "Jazz: Barely There" },
-            { E::riiverbi, "Drums: Brush Kit Jazz Room", { { "out_gain", -1.7f } } } } },
+            { E::loyly, "Drums: Tape Bus Glue" },
+            { E::riiverbi, "Drums: Brush Kit Jazz Room", { { "out_gain", -2.7f } } } } },
         { "Snare: Reggae, Rimshot in Dub", "snare_live",
           {
             { E::nakkimuki, "Snare: Rimshot Bite" },
@@ -428,7 +429,7 @@ const std::vector<StackPreset>& getStackPresets()
         { "Hats: Hip-Hop, Old Sampler Shuffle", "hats_machine",
           {
             { E::bittikrassari, "Start Here: Hats, Softer and Older" },
-            { E::diilei, "Drums: Hi-Hat Shuffle", { { "out_gain", -0.1f } } } } },
+            { E::diilei, "Drums: Hi-Hat Shuffle", { { "out_gain", -0.2f } } } } },
         { "Hats: Trap, Rolls That Cut", "hats_machine",
           {
             { E::bittikrassari, "Drums: Trap Hats Aliasing" },
@@ -566,7 +567,8 @@ const std::vector<StackPreset>& getStackPresets()
         { "Percussion: Jazz, Hands in the Room", "perc_live",
           {
             { E::presoori, "Jazz: Barely There" },
-            { E::riiverbi, "Drums: Percussion, Wooden Room", { { "out_gain", -1.4f } } } } },
+            { E::loyly, "Drums: Tape Bus Glue" },
+            { E::riiverbi, "Drums: Percussion, Wooden Room", { { "out_gain", -1.8f } } } } },
         { "Percussion: Reggae, Dub Bongos", "perc_live",
           {
             { E::diilei, "Percussion: Wide Bounce" },

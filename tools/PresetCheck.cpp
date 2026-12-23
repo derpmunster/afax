@@ -321,9 +321,11 @@ void writeAudio (const juce::File& folder, std::map<juce::String, Buffer>& loops
 }
 
 /** The same rules for the ready-made stacks, each on the source it is made for. A stack that says why
-    its level is free only has to stay below 0 dBFS. */
-int checkStacks (std::map<juce::String, Buffer>& loops, bool all)
+    its level is free only has to stay below 0 dBFS. With a folder it also writes them, and the dry loops, for listening. */
+int checkStacks (std::map<juce::String, Buffer>& loops, bool all, const juce::File& folder)
 {
+    if (folder != juce::File())
+        folder.createDirectory();
     int broken = 0;
     std::cout << "stack\tsource\tlevel\tpeak\tmono\tchange\tlows\tverdict\n" << std::fixed;
     std::cout.precision (2);
@@ -335,6 +337,11 @@ int checkStacks (std::map<juce::String, Buffer>& loops, bool all)
         const auto in = slice (loop, 0, settle + measured, setLevelGain (loop));
         const auto out = part (player.play (in, in), settle, measured);
         const auto dry = part (in, settle, measured);
+        if (folder != juce::File())
+        {
+            writeWav (folder.getChildFile (juce::File::createLegalFileName (juce::String::fromUTF8 (stack.name).replace (": ", " - ")) + ".wav"), out);
+            writeWav (folder.getChildFile ("dry-" + juce::String (stack.source) + ".wav"), dry);
+        }
         const double level = loudness (out) - loudness (dry);
         const double mono = (toDb (power (dry, true)) - toDb (power (dry, false))) - (toDb (power (out, true)) - toDb (power (out, false)));
         const double change = residue (out, part (in, settle - player.p.getLatencySamples(), measured));
@@ -425,13 +432,13 @@ int main (int argc, char** argv)
         reader->read (&b, 0, b.getNumSamples(), 0, true, true);
         loops[name] = std::move (b);
     }
+    if (stacks)
+        return checkStacks (loops, all, wavFolder.isNotEmpty() ? juce::File::getCurrentWorkingDirectory().getChildFile (wavFolder) : juce::File());
     if (wavFolder.isNotEmpty())
     {
         writeAudio (juce::File::getCurrentWorkingDirectory().getChildFile (wavFolder), loops, wanted);
         return 0;
     }
-    if (stacks)
-        return checkStacks (loops, all);
     const Buffer key = slice (loops["kick"], 0, 8 * 48000, 1.0f);
     const Buffer& mix = loops["fullmix"];
 
