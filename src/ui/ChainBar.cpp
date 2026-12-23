@@ -19,9 +19,14 @@ namespace
     struct StackGroup { const char *header, *name, *categories; };
     constexpr StackGroup stackGroups[] {
         { "For a job", "Vocals", "Vocal|Voice" },
-        { nullptr, "Drums and bass", "Drums|Kick|Snare|Bass" },
+        { nullptr, "Drums and bass", "Drums|Bass" },
         { nullptr, "Guitars, keys and synths", "Guitar|Acoustic|Keys|Synth|Strings" },
         { nullptr, "Mix, master and effects", "Mix Bus|Master|Send|Fix|FX" },
+        { "One drum, by genre", "Kick", "Kick" },
+        { nullptr, "Snare and clap", "Snare" },
+        { nullptr, "Hats", "Hats" },
+        { nullptr, "Cymbals", "Cymbals" },
+        { nullptr, "Percussion", "Percussion" },
         { "For a genre", "Pop, hip-hop, R&B and funk", "Pop|Hip-Hop|R&B|Soul|Funk" },
         { nullptr, "Rock, metal and country", "Rock|Metal|Country|Shoegaze|Psychedelic" },
         { nullptr, "Electronic", "Electronic|House|Techno|Trance|Drum and Bass|Dubstep" },

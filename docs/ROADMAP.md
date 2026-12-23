@@ -243,7 +243,7 @@ Brief: `docs/prompts/INSTALLER_1_0.md` (approved by Eetu, 2026-12-22). From here
 | Engine: same sound as separate instances, fades, latency, sidechain, resting | done |
 | Saving, undo, Stack Controls for automation | done |
 | The chain along the top of the window | done |
-| 58 ready-made stacks by job and genre | done, levels set by measurement |
+| 120 ready-made stacks by job and genre | done, levels set by measurement |
 | Manual, Quick Start, Preset Reference | done |
 | Tried by hand by Eetu together with the effects | waiting |
 
