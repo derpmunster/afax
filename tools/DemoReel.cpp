@@ -273,12 +273,12 @@ public:
 
         //----------------------------------------------------------------------
         add ({ .section = "Hook", .title = "Cut up on the beat", .source = "drums and vocal chops", .audio = of (hook),
-               .fx = { E::bittikrassari, {}, { { "bits", 16 }, { "rate", 48000 }, { "beatwhen", 3 }, { "beatslice", 3 }, { "gatepattern", 3 }, { "beat", 1 } } },
+               .fx = { E::bittikrassari, {}, { { "model", 1 }, { "bits", 16 }, { "rate", 48000 }, { "beatwhen", 2 }, { "beatslice", 3 }, { "gatepattern", 3 }, { "beat", 1 } } },
                .dryBars = 0, .wetBars = 4,
                .moves = { { "beat", { { 0, 1 }, { 1, 3 }, { 2, 4 }, { 3, 2 } }, true },
-                          { "beatwhen", { { 0, 3 }, { 2, 0 }, { 3, 3 } }, true },
-                          { "bits", { { 1, 16 }, { 1.9f, 5 }, { 2.5f, 3.5f }, { 2.98f, 3.5f }, { 3, 16 } } },
-                          { "rate", { { 1, 48000 }, { 1.95f, 6500 }, { 2.7f, 2600 }, { 2.98f, 2600 }, { 3, 48000 } } } },
+                          { "beatwhen", { { 0, 2 }, { 2, 1 }, { 3, 3 } }, true },
+                          { "bits", { { 1, 16 }, { 1.9f, 8 }, { 2.98f, 8 }, { 3, 16 } } },
+                          { "rate", { { 1, 48000 }, { 1.95f, 12000 }, { 2.98f, 12000 }, { 3, 48000 } } } },
                .picture = K::waveform, .show = { "bits", "rate", "beat", "beatwhen" },
                .notes = { "Stutter, Reverse, Gate and Tape Stop,", "in time with the song" } });
 
@@ -286,20 +286,21 @@ public:
         add ({ .section = "Transform", .title = "The same tune, any size", .source = "one dry voice", .audio = loop ("vocal"),
                .fx = { E::peikko, {}, { { "mode", 0 }, { "glide", 60 } } },
                .wetBars = 4, .tailBars = 2, .bars = { 0, 0, 1, 0, 1 },
-               .moves = { { "formant", { { 0, 0 }, { 0.6f, 10 }, { 1.0f, 10 }, { 1.3f, -10 }, { 1.95f, -10 }, { 2.0f, -4 }, { 2.45f, -4 }, { 2.55f, 5 }, { 3.0f, 5 }, { 3.1f, 0 }, { 3.6f, 0 }, { 5.2f, -12 } } },
+               .moves = { { "formant", { { 0, 0 }, { 0.6f, 6 }, { 1.0f, 6 }, { 1.3f, -6 }, { 1.95f, -6 }, { 2.0f, -3 }, { 2.45f, -3 }, { 2.55f, 3 }, { 3.0f, 3 }, { 3.1f, 0 }, { 3.6f, 0 }, { 5.2f, -6 } } },
                           { "pitch", { { 0, 0 }, { 2, -12 }, { 2.5f, 12 }, { 3, 0 } }, true },
+                          { "mix", { { 0, 100 }, { 1.9f, 100 }, { 2.0f, 50 }, { 3.0f, 50 }, { 3.1f, 100 } } }, // the octaves join the voice instead of replacing it
                           { "spread", { { 3.3f, 0 }, { 4.2f, 100 } } },
                           { "freeze", { { 0, 0 }, { 3.27f, 1 } }, true } },
-               .picture = K::spectrum, .show = { "formant", "pitch", "spread", "freeze" },
-               .notes = { "Goblin, giant, an octave down, an octave up.", "Then Freeze turns the voice to stone" },
+               .picture = K::spectrum, .show = { "formant", "pitch", "mix", "freeze" },
+               .notes = { "Gnome, troll, then an octave below and above.", "Then Freeze turns the voice to stone" },
                .heldFrom = 3.27f });
 
         add ({ .section = "Transform", .title = "From closed to talking", .source = "drums, bass and synth", .audio = of (club),
                .fx = { E::suodatin, {}, { { "type", 4 }, { "cutoff", 18000 }, { "resonance", 20 }, { "drive", 10 }, { "motion_target", target ("suodatin.cutoff") },
-                                          { "motion_note", 6 }, { "motion_shape", 5 }, { "motion_depth", 55 } } },
-               .moves = { { "cutoff", { { 0, 18000 }, { 0.85f, 130 }, { 1.0f, 130 }, { 1.2f, 1500 }, { 1.95f, 1500 }, { 2.05f, 160 }, { 2.95f, 7000 } } },
-                          { "resonance", { { 0, 15 }, { 0.85f, 70 }, { 1.9f, 60 }, { 2.1f, 72 } } },
-                          { "drive", { { 1, 10 }, { 1.8f, 60 } } },
+                                          { "motion_note", 6 }, { "motion_shape", 5 }, { "motion_depth", 42 } } },
+               .moves = { { "cutoff", { { 0, 18000 }, { 0.85f, 220 }, { 1.0f, 220 }, { 1.2f, 1800 }, { 1.95f, 1800 }, { 2.05f, 220 }, { 2.95f, 7000 } } },
+                          { "resonance", { { 0, 15 }, { 0.85f, 50 }, { 1.9f, 40 }, { 2.1f, 52 } } },
+                          { "drive", { { 1, 10 }, { 1.8f, 30 } } },
                           { "motion", { { 0, 0 }, { 1, 1 }, { 2, 0 } }, true },
                           { "type", { { 0, 4 }, { 2, 16 } }, true } },
                .picture = K::spectrum, .show = { "cutoff", "resonance", "drive", "type" },
@@ -318,8 +319,8 @@ public:
 
         add ({ .section = "Transform", .title = "A new beat from an old one", .source = "drums", .audio = loop ("drums"),
                .fx = { E::peikko, {}, { { "mode", 1 } } },
-               .moves = { { "pitch", { { 0, 0 }, { 0.7f, -12 }, { 1.0f, -12 }, { 1.1f, 0 }, { 2.35f, 0 }, { 2.95f, 12 } } },
-                          { "scatter", { { 0.9f, 0 }, { 1.2f, 100 } } },
+               .moves = { { "pitch", { { 0, 0 }, { 0.7f, -5 }, { 1.0f, -5 }, { 1.1f, 0 }, { 2.35f, 0 }, { 2.95f, 7 } } },
+                          { "scatter", { { 0.9f, 0 }, { 1.2f, 50 } } },
                           { "freeze", { { 0, 0 }, { 2.27f, 1 } }, true }, // right after a snare, which rolls in 16ths, 32nds and 64ths
                           { "grain", { { 0, 10 }, { 2.27f, 125 }, { 2.625f, 62.5f }, { 2.8125f, 31.25f } }, true } },
                .picture = K::waveform, .show = { "pitch", "scatter", "grain", "freeze" },
