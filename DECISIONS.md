@@ -210,3 +210,10 @@ Eetu wanted Väpättäjä to sound "more like a leslie/classic flanger than a ph
 **Rotary** is worked out from the cabinet itself: a horn and a drum of the real size, split at 800 Hz, 48 and 400 turns a minute for the horn and 15 % fewer for the drum, a top end that points like a torch, and the weight that makes the drum slower to follow than the horn. Away from the crossover, a steady note through it swings in level and pitch as in a model of the cabinet, within half a decibel and three cents. It has a switch of its own, because Rate starts at 0.25 Hz, which is far too slow for a speaker, and because organ players know that switch. The brake lets the rotors roll on until they face the microphone, so a stopped speaker always sounds the same. The panel says Rotary: the well-known name is a trademark.
 
 **Stompbox** moves the delay by the same number of octaves a second all the way, up to 2.25 to each side of Manual, as the clock of a pedal does.
+
+## D69: Maisteri saves a bad mix in the demo reel (Eetu, 2026-12-23)
+Eetu asked for "a badly mixed track" that shows "how the plugin makes it sound better". The reel makes one from its own loops: 6 dB too much around 270 Hz, the highs 7 dB down, and a third of the width. Maisteri takes the mud out, opens the highs and brings the sides back, one after the other, and then goes off and on once more, equally loud. The settings are strong, 11 dB out at 240 Hz among them, because the mix is that bad. They stay inside what the window's own graph can show.
+
+The picture under the window is new: the mix from low to high against the range that Maisteri itself draws for finished pop songs, red wherever it lies outside. Each third of an octave is taken together with its two neighbours, so one long bass note doesn't count as boom. The bad mix fits in 3 of 25 places and the repaired one in all of them. The reel also runs the plugin's own timer now, so the balance line in Maisteri's window moves as it does in a DAW.
+
+In the same round Nakkimuki went back to the drums at his wish, with more Sub Weight and less Mid Drive than in reel v8, so more of the new body lies where the kick is.

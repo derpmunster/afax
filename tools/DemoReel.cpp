@@ -91,7 +91,6 @@ struct Move
     std::vector<std::pair<float, float>> at;
     bool jumps = false; // from value to value instead of gliding
     int plugin = 0;     // 1 = the second plugin of a pair
-    bool steady = false; // at one speed in the control's own unit, without a gentle start and stop
 };
 
 /** What a scene sounded like. */
@@ -136,8 +135,6 @@ float moveValue (const Move& m, const juce::RangedAudioParameter& p, float bars)
             if (m.jumps)
                 return p.convertTo0to1 (k[i - 1].second);
             const float t = (bars - k[i - 1].first) / std::max (1.0e-6f, k[i].first - k[i - 1].first);
-            if (m.steady)
-                return p.convertTo0to1 (juce::jmap (t, k[i - 1].second, k[i].second));
             return juce::jmap (0.5f - 0.5f * std::cos (juce::MathConstants<float>::pi * t), p.convertTo0to1 (k[i - 1].second), p.convertTo0to1 (k[i].second));
         }
     return p.convertTo0to1 (k.back().second);
@@ -257,7 +254,18 @@ public:
         club = mix ({ { l ("drums"), 1.0f }, { l ("bass"), 0.6f }, { l ("synth"), 0.55f } });
         melody = mix ({ { l ("keys"), 0.8f }, { l ("vocalchop"), 0.7f }, { l ("pad"), 0.5f } });
         rawMix = mix ({ { l ("drums"), 0.8f }, { l ("bass"), 0.35f }, { l ("keys"), 0.5f }, { l ("synth"), 0.8f }, { l ("pad"), 0.5f }, { l ("vocalchop"), 0.7f } });
-        thinBass = withoutLows (loops["bass"], 150.0f);
+        // A song as a first mix can come out: the low mids pile up, a blanket lies over the highs
+        // and nearly everything sits in the middle.
+        using C = juce::dsp::IIR::Coefficients<float>;
+        badMix = filtered (mix ({ { l ("drums"), 0.7f }, { l ("bass"), 0.4f }, { l ("keys"), 0.5f }, { l ("synth"), 0.7f }, { l ("pad"), 0.7f }, { l ("vocalchop"), 0.6f } }),
+                           { C::makePeakFilter (sr, 270.0f, 0.8f, juce::Decibels::decibelsToGain (6.0f)), C::makeHighShelf (sr, 3500.0f, 0.7f, juce::Decibels::decibelsToGain (-7.0f)) });
+        for (size_t i = 0; i < badMix.l.size(); ++i)
+        {
+            const float middle = 0.5f * (badMix.l[i] + badMix.r[i]), side = 0.35f * 0.5f * (badMix.l[i] - badMix.r[i]);
+            badMix.l[i] = middle + side;
+            badMix.r[i] = middle - side;
+        }
+        ampedRiff = recordedThrough (loops["riff"], { EffectId::dissari, {}, { { "character", 7 }, { "cabinet", 3 }, { "drive", 30 }, { "tone", 30 }, { "cleanlow", 80 } } });
         pianoInHall = recordedThrough (loops["piano"], { EffectId::riiverbi, "Keys: Grand Piano Hall", { { "decay", 3.6f }, { "level", 34 }, { "damping", 11000 } } });
     }
 
@@ -309,17 +317,15 @@ public:
                .picture = K::spectrum, .show = { "cutoff", "resonance", "drive", "type" },
                .notes = { "By hand, then Motion moves it in steps,", "then the filter sings vowels" } });
 
-        // The delay runs straight to nothing and back, like a jet's own echo from the ground, so the teeth
-        // of the comb rush upwards into every second downbeat. A phaser has too few of them to do that.
-        add ({ .section = "Transform", .title = "The jet flies over", .source = "rock organ", .audio = loop ("organ"),
-               .fx = { E::flainsari, {}, { { "style", 0 }, { "manual", 10 }, { "feedback", 30 }, { "depth", 30 }, { "rate", 0.02f }, { "shape", 0 }, { "stereo", 0 }, { "age", 0 } } },
+        // The switch every organ player knows: the horn is light and gets there in a second, the drum below takes its time.
+        add ({ .section = "Transform", .title = "The speaker starts to spin", .source = "rock organ", .audio = loop ("organ"),
+               .fx = { E::flainsari, {}, { { "style", 4 }, { "rotor", 0 }, { "depth", 40 }, { "feedback", 0 }, { "manual", 2.5f }, { "stereo", 0 }, { "age", 0 } } },
                .dryBars = 2, .wetBars = 4, .bars = { 0, 1, 0, 1, 2, 3 },
-               .moves = { { .param = "manual", .at = { { 0, 10 }, { 1, 0.25f }, { 2, 10 }, { 3, 0.25f }, { 4, 10 } }, .steady = true },
-                          { "feedback", { { 0, 30 }, { 0.9f, 85 }, { 2, 85 }, { 2.8f, 92 }, { 3.2f, 92 }, { 4, 40 } } },
-                          { "stereo", { { 1.5f, 0 }, { 2.6f, 90 } } }, // the first one stays in the middle
-                          { "depth", { { 1.5f, 30 }, { 2.6f, 60 } } } },
-               .picture = K::spectrum, .show = { "manual", "feedback", "depth", "stereo" },
-               .notes = { "One slow hand on Manual. The jet is overhead", "right on the beat, and the next one is wider" } });
+               .moves = { { "rotor", { { 0, 0 }, { 1.25f, 1 }, { 3.25f, 0 } }, true },
+                          { "depth", { { 0, 40 }, { 0.9f, 75 }, { 1.6f, 75 }, { 2.6f, 95 } } },
+                          { "stereo", { { 0.1f, 0 }, { 1.1f, 120 } } } },
+               .picture = K::spectrum, .show = { "rotor", "depth", "stereo" },
+               .notes = { "A horn and a drum turn inside a cabinet.", "Slow, then fast, and it takes a moment" } });
 
         add ({ .section = "Transform", .title = "From cable to full roar", .source = "electric guitar, straight from the cable", .audio = loop ("riff"),
                .fx = { E::dissari, {}, { { "character", 11 }, { "cabinet", 3 }, { "drive", 2 }, { "cleanlow", 80 } } },
@@ -330,6 +336,13 @@ public:
                           { "cleanlow", { { 3, 80 }, { 3.7f, 240 } } } },
                .picture = K::spectrum, .show = { "drive", "tone", "character", "cleanlow" },
                .notes = { "13 characters and five cabinets,", "or a cabinet file of your own" } });
+
+        add ({ .section = "Transform", .title = "The jet flies over", .source = "the same guitar, through Räyhääjä", .audio = of (ampedRiff),
+               .fx = { E::flainsari, {}, { { "style", 5 }, { "sync", 1 }, { "note", 15 }, { "shape", 1 }, { "depth", 40 }, { "feedback", 20 }, { "manual", 2 }, { "stereo", 0 }, { "age", 0 } } },
+               .bars = { 0, 0, 1, 2 },
+               .moves = { { "depth", { { 0, 40 }, { 0.8f, 100 } } }, { "feedback", { { 0, 20 }, { 1.0f, 75 } } }, { "stereo", { { 1.4f, 0 }, { 2.4f, 90 } } } },
+               .picture = K::spectrum, .show = { "depth", "feedback", "stereo", "manual" },
+               .notes = { "The wide, slow sweep of an old pedal,", "over four octaves, up and back down" } });
 
         add ({ .section = "Transform", .title = "Forty years in the attic", .source = "a piano in Kaivo's Grand Piano Hall", .audio = of (pianoInHall),
                .fx = { E::loyly, {}, { { "character", 1 }, { "warmth", 10 }, { "grain", 5 }, { "worn", 0 }, { "wobble", 0 }, { "flutter", 55 }, { "age", 70 } } },
@@ -364,13 +377,12 @@ public:
                .notes = { "A second take, then eight of them,", "from the centre out to both sides" },
                .fact = [] (const Take& t) { return juce::String (juce::roundToInt (outsideCentre (t.after, t.settled))) + " % to the sides, from " + juce::String (juce::roundToInt (outsideCentre (t.before, t.settled))) + " %"; } });
 
-        add ({ .section = "Transform", .title = "Heavier with every turn", .source = "a thin bass", .audio = of (thinBass),
-               .fx = { E::nakkimuki, {}, { { "source", 1 }, { "fat", 0 }, { "grease", 0 }, { "lard", 0 } } },
-               .moves = { { "fat", { { 0, 0 }, { 0.9f, 95 } } }, { "grease", { { 0.9f, 0 }, { 1.5f, 75 } } }, { "lard", { { 1.4f, 0 }, { 2.0f, 95 } } }, { "subnote", { { 2.0f, 0 }, { 2.6f, 100 } } } },
-               .picture = K::change, .show = { "fat", "grease", "lard", "subnote" },
-               .notes = { "First Fat, then Grease, then Lard, then", "Sub Note: the bottom it never had" },
-               .fact = [] (const Take& t) { return signedDb (bandLevel (t.after, t.settled, 30, 80) - bandLevel (t.before, t.settled, 30, 80)) + " below 80 Hz, just as loud"; },
-               .pictureRange = 24.0f });
+        add ({ .section = "Transform", .title = "Heavier with every turn", .source = "drums", .audio = loop ("drums"),
+               .fx = { E::nakkimuki, {}, { { "source", 0 }, { "fat", 0 }, { "grease", 0 }, { "lard", 0 }, { "sub", 200 }, { "low", 120 }, { "mid", 50 } } },
+               .moves = { { "fat", { { 0, 0 }, { 0.9f, 95 } } }, { "grease", { { 1, 0 }, { 1.8f, 75 } } }, { "lard", { { 1.9f, 0 }, { 2.6f, 95 } } } },
+               .picture = K::change, .show = { "fat", "grease", "lard" },
+               .notes = { "First Fat, then Grease, then Lard" },
+               .fact = [] (const Take& t) { return signedDb (bandLevel (t.after, t.settled, 90, 700) - bandLevel (t.before, t.settled, 90, 700)) + " of body, just as loud"; } });
 
         add ({ .section = "Transform", .title = "Crush only what you choose", .source = "drums, keys and vocal chops", .audio = of (beatLoop),
                .fx = { E::bittikrassari, {}, { { "bits", 16 }, { "rate", 48000 }, { "focus", 1 }, { "focus_low", 1500 }, { "focus_high", 20000 } } },
@@ -462,16 +474,24 @@ public:
                .fact = [] (const Take& t) { return signedDb (bandLevel (t.after, t.settled, 2500, 12000) - bandLevel (t.before, t.settled, 2500, 12000)) + " of detail above 2.5 kHz"; }, .pictureRange = 18 });
 
         //----------------------------------------------------------------------
-        add ({ .section = "Finish", .title = "From rough mix to record", .source = "a raw mix", .audio = of (rawMix),
-               .fx = { E::masteri, "Start Here: Streaming -14", { { "intensity", 80 }, { "loudness", 4 }, { "b2freq", 280 }, { "b3freq", 3500 }, { "b4freq", 9000 }, { "warmth", 45 } } },
-               .wetBars = 5, .bars = { 0, 0, 1, 2, 2, 2 },
-               .moves = { { "tone", { { 0, 0 }, { 0.9f, 75 } } }, { "b2gain", { { 0.3f, 0 }, { 1.1f, -5 } } }, { "b4gain", { { 0.7f, 0 }, { 1.5f, 6 } } }, { "air", { { 1.0f, 0 }, { 1.8f, 4 } } },
-                          { "width", { { 1.4f, 100 }, { 2.3f, 200 } } }, { "glue", { { 1.8f, 25 }, { 2.6f, 60 } } }, { "loudness", { { 2.0f, 4 }, { 2.8f, 7 } } } },
-               .off = { { 3, 3.5f }, { 4, 4.5f } },
-               .picture = K::change, .show = { "tone", "air", "width", "glue" },
-               .notes = { "The whole mix, equally loud, so only the", "sound counts. Off, on, off, on" },
-               .fact = [] (const Take& t) { return signedDb (bandLevel (t.after, t.settled, 5000, 16000) - bandLevel (t.before, t.settled, 5000, 16000)) + " of highs, "
-                                                   + juce::String (juce::roundToInt (outsideCentre (t.after, t.settled) / std::max (0.1, outsideCentre (t.before, t.settled)))) + " times the width"; } });
+        add ({ .section = "Finish", .title = "Saving a bad mix", .source = "a badly mixed song", .audio = of (badMix),
+               .fx = { E::masteri, "Start Here: Streaming -14", { { "intensity", 80 }, { "loudness", 4 }, { "warmth", 45 }, { "b1freq", 62 }, { "b2freq", 240 }, { "b2q", 0.35f },
+                                                                  { "b3freq", 2500 }, { "b3q", 0.42f }, { "b4freq", 3500 } } },
+               .dryBars = 2, .wetBars = 6, .bars = { 0, 1, 0, 1, 2, 3, 0, 0 },
+               .moves = { { "b2gain", { { 0, 0 }, { 0.9f, -11 } } }, { "b1gain", { { 0.3f, 0 }, { 1.0f, 10 } } }, { "bass", { { 0.4f, 0 }, { 1.0f, 3 } } },
+                          { "tone", { { 0.8f, 0 }, { 1.7f, 100 } } }, { "b3gain", { { 0.9f, 0 }, { 1.6f, 4.9f } } }, { "b4gain", { { 1.0f, 0 }, { 1.8f, 3.6f } } }, { "air", { { 1.1f, 0 }, { 1.9f, 3 } } },
+                          { "width", { { 1.8f, 100 }, { 2.7f, 200 } } }, { "widthmid", { { 1.8f, 100 }, { 2.7f, 140 } } }, { "widthhigh", { { 1.8f, 100 }, { 2.7f, 170 } } },
+                          { "glue", { { 2.2f, 25 }, { 2.9f, 60 } } }, { "loudness", { { 2.2f, 4 }, { 2.9f, 7 } } } },
+               .off = { { 4, 5 } },
+               .picture = K::balance, .show = { "b2gain", "tone", "width", "glue" },
+               .notes = { "The mud goes, the highs open, the sides", "come out. Then off and on, equally loud" },
+               .fact = [] (const Take& t)
+               {
+                   const Balance balance (t.before, t.after, t.on);
+                   const int end = (int) std::distance (t.settled.begin(), std::find (t.settled.rbegin(), t.settled.rend(), 1).base()) - 1;
+                   return juce::String (Balance::fitting (balance.at (end))) + " of " + juce::String (Balance::bands) + " bands in balance, from " + juce::String (Balance::fitting (balance.source()));
+               },
+               .pictureRange = 16 });
 
         add ({ .section = "Finish", .title = "Louder, and never over", .source = "a raw mix", .audio = of (rawMix),
                .fx = { E::limitteri, {}, { { "gain", 0 }, { "ceiling", -1 }, { "style", 1 }, { "release", 60 } } },
@@ -1031,6 +1051,9 @@ private:
                     view->setClock ((double) (now.frame + barFrames) / fps); // instruments follow the film's clock
                     view->pollNow();
                 }
+            if (now.frame % 3 != 2) // twenty times a second, as the plugin's own timer does it: Maisteri's balance line listens then
+                for (auto& p : chain)
+                    p->serviceEffects();
             followMoves (now.frame);
             if (now.frame < 0 || (reel.mode == Mode::stills && now.frame % 30 != 20))
                 return;
@@ -1241,14 +1264,15 @@ private:
             const char* heading = scene.picture == K::waveform ? "The waveform, before and after"
                                   : scene.picture == K::spectrum ? "The sound over time, low notes at the bottom, highs at the top"
                                   : scene.picture == K::stereo ? "Where the sound sits: left at the top, right at the bottom"
+                                  : scene.picture == K::balance ? "The balance of the mix, from low to high"
                                   : "What the effect adds and takes away, from low to high";
             juce::Rectangle<int> line (margin, laneY - 36, laneWidth, 30);
             text (g, heading, line, type::regular (24.0f), page.quiet);
-            const bool takes = scene.picture == K::waveform || scene.picture == K::spectrum;
-            const std::vector<std::pair<juce::Colour, const char*>> legend = scene.picture == K::change
-                ? std::vector<std::pair<juce::Colour, const char*>> { { colours.accent, "Taken away" }, { colours.after, "Added" } }
-                : takes ? std::vector<std::pair<juce::Colour, const char*>> { { colours.accent, "Taken away" }, { colours.after, "After" }, { colours.before, "Before" } }
-                        : std::vector<std::pair<juce::Colour, const char*>> { { colours.after, "After" }, { colours.before, "Before" } };
+            using Legend = std::vector<std::pair<juce::Colour, const char*>>;
+            const auto legend = scene.picture == K::change ? Legend { { colours.accent, "Taken away" }, { colours.after, "Added" } }
+                                : scene.picture == K::balance ? Legend { { colours.accent, "Too much or too little" }, { colours.after, "The mix" }, { colours.pale(), "Where finished songs lie" } }
+                                : scene.picture == K::stereo ? Legend { { colours.after, "After" }, { colours.before, "Before" } }
+                                : Legend { { colours.accent, "Taken away" }, { colours.after, "After" }, { colours.before, "Before" } };
             for (auto& [colour, name] : legend)
             {
                 const auto font = type::regular (24.0f);
@@ -1858,7 +1882,7 @@ private:
     Mode mode;
     std::set<int> only;
     std::map<juce::String, Stereo> loops;
-    Stereo hook, beatLoop, club, melody, rawMix, thinBass, pianoInHall;
+    Stereo hook, beatLoop, club, melody, rawMix, badMix, ampedRiff, pianoInHall;
     FILE* video = nullptr;
     int framesWritten = 0;
     std::vector<Log> logs;
