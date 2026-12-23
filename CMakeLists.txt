@@ -25,7 +25,7 @@ FetchContent_Declare(JUCE
     GIT_SHALLOW TRUE)
 FetchContent_MakeAvailable(JUCE)
 
-set(AFAX_FORMATS VST3 Standalone)
+set(AFAX_FORMATS VST3)
 if(APPLE)
     list(APPEND AFAX_FORMATS AU)
 endif()
@@ -50,13 +50,11 @@ juce_add_plugin(AFAX
     EDITOR_WANTS_KEYBOARD_FOCUS FALSE
     COPY_PLUGIN_AFTER_BUILD FALSE
     ICON_BIG "${AFAX_ICON}"
-    MICROPHONE_PERMISSION_ENABLED TRUE
-    MICROPHONE_PERMISSION_TEXT "ÄfÄX plays your microphone or instrument through its effects."
     VST3_CATEGORIES Fx
     AU_MAIN_TYPE kAudioUnitType_Effect)
 
 # The AFAX target is JUCE's "shared code" static library; format wrappers
-# (VST3, AU, CLAP, Standalone) link to it, and so do the unit tests.
+# (VST3, AU, CLAP) link to it, and so do the unit tests.
 target_sources(AFAX PRIVATE
     src/effects/EffectRegistry.cpp
     src/effects/EffectFactory.cpp

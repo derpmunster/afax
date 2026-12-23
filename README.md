@@ -22,7 +22,7 @@ One plugin, seventeen effects. Pick an effect from the selector and the sound en
 | Suodatin | Filter: 21 types including ring modulation and frequency shift, two filters with five routings, envelope follower, LFO and step sequencer | Car garage |
 | Peikko | Pitch and formant, each without the other, for voices, drums and chords; grains and freeze | A troll in the forest |
 
-Formats: **VST3** (Windows, macOS), a **native FL Studio plugin** (Windows), plus CLAP, AU (macOS) and Standalone.
+Formats: **VST3** (Windows, macOS), a **native FL Studio plugin** (Windows), plus CLAP and AU (macOS).
 
 The controls sit in the same places on every effect; the faceplate and its working instrument change. How the look is built: [docs/themes.md](docs/themes.md).
 
@@ -36,8 +36,8 @@ Screenshots of every effect are in [docs/gallery](docs/gallery). The demo reel (
 
 Ready-made builds are on the [Releases page](https://github.com/derpmunster/afax/releases): numbered releases (the newest is marked Latest) and a "dev" pre-release that follows main. Each has an installer for either system:
 
-- **Windows:** [AfAX-Windows-x64-Setup.exe](https://github.com/derpmunster/afax/releases/latest/download/AfAX-Windows-x64-Setup.exe) puts in the VST3, the CLAP, the app and the native plugin for every FL Studio it finds.
-- **Mac:** [AfAX-macOS-Universal.pkg](https://github.com/derpmunster/afax/releases/latest/download/AfAX-macOS-Universal.pkg) puts in the VST3, the AU, the CLAP and the app, for Apple and Intel processors.
+- **Windows:** [AfAX-Windows-x64-Setup.exe](https://github.com/derpmunster/afax/releases/latest/download/AfAX-Windows-x64-Setup.exe) puts in the VST3, the CLAP and the native plugin for every FL Studio it finds.
+- **Mac:** [AfAX-macOS-Universal.pkg](https://github.com/derpmunster/afax/releases/latest/download/AfAX-macOS-Universal.pkg) puts in the VST3, the AU and the CLAP, for Apple and Intel processors.
 
 Run a newer installer to update. A new yearly FL Studio gets a folder of its own, so run the installer again after you install one. Your own presets, in `Documents/AfAX`, are never touched. What to do when Windows or macOS warns about the file, and how to remove ÄfÄX, is in the [manual](docs/manual/AFAX_Manual.md#installation).
 

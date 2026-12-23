@@ -8,7 +8,6 @@ https://github.com/derpmunster/afax/releases/latest
 - VST3: copy AfAX.vst3 to /Library/Audio/Plug-Ins/VST3
 - AU (Logic, GarageBand): copy AfAX.component to /Library/Audio/Plug-Ins/Components
 - CLAP: copy AfAX.clap to /Library/Audio/Plug-Ins/CLAP
-- AfAX.app runs on its own.
 - Manual/ has the user manual, a 1-page Quick Start and the Preset Reference (PDF).
 
 If you copied ÄfÄX into the Library of your own home folder before, remove it from there, or your

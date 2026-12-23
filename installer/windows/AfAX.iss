@@ -76,12 +76,14 @@ Name: "custom"; Description: "Only what I choose"; Flags: iscustom
 Name: "vst3"; Description: "VST3 plugin, for nearly every music program"; Types: full custom
 Name: "fl"; Description: "FL Studio plugin, in FL Studio's own format"; Types: full custom
 Name: "clap"; Description: "CLAP plugin, for Bitwig, Reaper and others"; Types: full custom
-Name: "app"; Description: "ÄfÄX as a program of its own"; Types: full custom
 
 [InstallDelete]
 ; The old plugin goes first, whether it is a folder or a single file copied there by hand.
 Type: filesandordirs; Name: "{commoncf64}\VST3\AfAX.vst3"; Components: vst3
 Type: filesandordirs; Name: "{commoncf64}\CLAP\AfAX.clap"; Components: clap
+; The first test versions of 1.0 had a program of their own beside the plugins.
+Type: files; Name: "{app}\AfAX.exe"
+Type: files; Name: "{group}\ÄfÄX.lnk"
 
 [Files]
 Source: "{#Files}\AfAX.vst3\*"; DestDir: "{commoncf64}\VST3\AfAX.vst3"; Components: vst3; Flags: ignoreversion recursesubdirs createallsubdirs
@@ -91,7 +93,6 @@ Source: "{#Files}\FL Studio\AfAX\*"; DestDir: "{code:FlTarget|{#Slot}}"; Compone
 #endsub
 #define Slot
 #for {Slot = 0; Slot < FlSlots; Slot++} FlFile
-Source: "{#Files}\AfAX.exe"; DestDir: "{app}"; Components: app; Flags: ignoreversion
 Source: "..\art\AfAX.ico"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#Manual}\*.pdf"; DestDir: "{app}\Manual"; Flags: ignoreversion
 Source: "..\..\LICENSE.txt"; DestDir: "{app}"; Flags: ignoreversion
@@ -105,7 +106,6 @@ Type: dirifempty; Name: "{code:FlTarget|{#Slot}}"; Components: fl; Check: UseFl(
 #for {Slot = 0; Slot < FlSlots; Slot++} FlFolder
 
 [Icons]
-Name: "{group}\ÄfÄX"; Filename: "{app}\AfAX.exe"; Components: app
 Name: "{group}\Quick Start"; Filename: "{app}\Manual\AFAX_QuickStart.pdf"
 Name: "{group}\Manual"; Filename: "{app}\Manual\AFAX_Manual.pdf"
 Name: "{group}\Preset Reference"; Filename: "{app}\Manual\AFAX_Preset_Reference.pdf"
@@ -272,7 +272,6 @@ begin
             and (InUse(ExpandConstant('{commoncf64}\VST3\AfAX.vst3\Contents\x86_64-win\AfAX.vst3'))
                  or InUse(ExpandConstant('{commoncf64}\VST3\AfAX.vst3')));
   Result := Result or (WizardIsComponentSelected('clap') and InUse(ExpandConstant('{commoncf64}\CLAP\AfAX.clap')));
-  Result := Result or (WizardIsComponentSelected('app') and InUse(ExpandConstant('{app}\AfAX.exe')));
   if WizardIsComponentSelected('fl') then
     for I := 0 to FlFolders.Count - 1 do
       Result := Result or (UseFl(I) and InUse(FlTarget(IntToStr(I)) + '\AfAX_x64.dll'));

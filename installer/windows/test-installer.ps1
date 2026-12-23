@@ -41,12 +41,12 @@ function Remove-Afax {
 }
 function Vst3Binary { "$vst3\Contents\x86_64-win\AfAX.vst3" }
 function CheckAll([string] $wanted) {
-    foreach ($f in @((Vst3Binary), $clap, "$app\AfAX.exe", "$app\LICENSE.txt", "$app\THIRD_PARTY_NOTICES.txt",
+    foreach ($f in @((Vst3Binary), $clap, "$app\LICENSE.txt", "$app\THIRD_PARTY_NOTICES.txt",
                      "$app\Manual\AFAX_Manual.pdf", "$app\Manual\AFAX_QuickStart.pdf", "$app\Manual\AFAX_Preset_Reference.pdf",
-                     "$menu\ÄfÄX.lnk", "$menu\Quick Start.lnk", "$menu\Manual.lnk", "$menu\Preset Reference.lnk") + $flPlugin) {
+                     "$menu\Quick Start.lnk", "$menu\Manual.lnk", "$menu\Preset Reference.lnk") + $flPlugin) {
         Check (Test-Path -LiteralPath $f -PathType Leaf) $f
     }
-    foreach ($f in @((Vst3Binary), "$app\AfAX.exe") + $flPlugin) {
+    foreach ($f in @(Vst3Binary) + $flPlugin) {
         $have = (Get-Item -LiteralPath $f).VersionInfo.ProductVersion
         Check ($have -like "$Version*") "version $have of $f"
     }
@@ -96,7 +96,9 @@ Write-Host '== Over an earlier installer, and over a VST3 that is a single file'
 Set-Content $vst3 'an old single-file plugin'
 Check ((Install $OldSetup) -eq 0) 'the earlier one installs'
 CheckAll '0.0.1'
+Set-Content "$app\AfAX.exe" 'the app of the first test versions'
 Check ((Install $Setup) -eq 0) 'the new one installs over it'
+Check (-not (Test-Path "$app\AfAX.exe")) 'the app of the first test versions is gone'
 CheckAll $Version
 $entries = @(Get-ChildItem 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall' | Where-Object { $_.GetValue('DisplayName') -like '*f*X' -and $_.GetValue('DisplayName') -eq 'ÄfÄX' })
 Check ($entries.Count -eq 1) "listed $($entries.Count) time in Windows"
@@ -115,7 +117,7 @@ CheckNothing
 Write-Host '== Only one format'
 Check ((Install $Setup @('/COMPONENTS="clap"')) -eq 0) 'installs'
 Check (Test-Path $clap) 'the CLAP plugin is there'
-foreach ($f in @($vst3, "$app\AfAX.exe") + $flPlugin) { Check (-not (Test-Path $f)) "not there: $f" }
+foreach ($f in @($vst3) + $flPlugin) { Check (-not (Test-Path $f)) "not there: $f" }
 Check ((Remove-Afax) -eq 0) 'removes itself'
 CheckNothing
 

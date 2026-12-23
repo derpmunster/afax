@@ -1,6 +1,6 @@
 #!/bin/bash
 # Builds the Mac installer from the finished plugins.
-#   build-pkg.sh <folder with AfAX.vst3, .component, .clap and .app> <folder with the PDFs> <version> <output.pkg>
+#   build-pkg.sh <folder with AfAX.vst3, .component and .clap> <folder with the PDFs> <version> <output.pkg>
 # The plugins are signed before (sign.sh). With INSTALLER_IDENTITY set (the name of a Developer ID
 # certificate in the keychain) the package is signed too, and with NOTARY_KEY, NOTARY_KEY_ID and
 # NOTARY_ISSUER Apple notarizes it. Without them it stays unsigned.
@@ -35,7 +35,6 @@ component() { # <name> <bundle> <folder it goes to>
 component vst3 AfAX.vst3 "/Library/Audio/Plug-Ins/VST3"
 component au AfAX.component "/Library/Audio/Plug-Ins/Components"
 component clap AfAX.clap "/Library/Audio/Plug-Ins/CLAP"
-component app AfAX.app "/Applications"
 
 papers="$work/papers"
 mkdir -p "$papers/Manual"

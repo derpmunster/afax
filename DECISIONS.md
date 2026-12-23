@@ -217,3 +217,6 @@ Eetu asked for "a badly mixed track" that shows "how the plugin makes it sound b
 The picture under the window is new: the mix from low to high against the range that Maisteri itself draws for finished pop songs, red wherever it lies outside. Each third of an octave is taken together with its two neighbours, so one long bass note doesn't count as boom. The bad mix fits in 3 of 25 places and the repaired one in all of them. The reel also runs the plugin's own timer now, so the balance line in Maisteri's window moves as it does in a DAW.
 
 In the same round Nakkimuki went back to the drums at his wish, with more Sub Weight and less Mid Drive than in reel v8, so more of the new body lies where the kick is.
+
+## D70: ÄfÄX is a plugin only (Eetu, 2026-12-23)
+The standalone app is out of the build, the installers and the zips from 1.0 on. "Synths have a novelty in that they can be played via a controller or keyboard, the effects platform much less so." An app somebody copied from an older zip stays where they put it.

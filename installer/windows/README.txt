@@ -10,7 +10,6 @@ https://github.com/derpmunster/afax/releases/latest
   so that you end up with ...\Effects\AfAX\AfAX_x64.dll
 - VST3: copy AfAX.vst3 to C:\Program Files\Common Files\VST3
 - CLAP: copy AfAX.clap to C:\Program Files\Common Files\CLAP
-- AfAX.exe runs on its own.
 - Manual\ has the user manual, a 1-page Quick Start and the Preset Reference (PDF).
 
 Windows may warn about an unknown publisher, because these files are not signed.

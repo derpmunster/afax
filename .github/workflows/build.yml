@@ -111,7 +111,7 @@ jobs:
       - name: Build the installer with stand-in files
         shell: pwsh
         run: |
-          foreach ($f in 'dist\AfAX.vst3\Contents\x86_64-win\AfAX.vst3', 'dist\AfAX.clap', 'dist\AfAX.exe', 'dist\FL Studio\AfAX\AfAX_x64.dll',
+          foreach ($f in 'dist\AfAX.vst3\Contents\x86_64-win\AfAX.vst3', 'dist\AfAX.clap', 'dist\FL Studio\AfAX\AfAX_x64.dll',
                          'manual\AFAX_Manual.pdf', 'manual\AFAX_QuickStart.pdf', 'manual\AFAX_Preset_Reference.pdf') {
             New-Item -Force $f -Value 'stand-in' | Out-Null
           }
@@ -229,10 +229,10 @@ jobs:
           cp -R "$OUT/VST3/AfAX.vst3" "$OUT/CLAP/AfAX.clap" LICENSE.txt THIRD_PARTY_NOTICES.md dist/
           cp manual/*.pdf dist/Manual/
           if [ "$RUNNER_OS" = "macOS" ]; then
-            cp -R "$OUT/AU/AfAX.component" "$OUT/Standalone/AfAX.app" installer/mac/README.txt dist/
+            cp -R "$OUT/AU/AfAX.component" installer/mac/README.txt dist/
           else
             mkdir -p "dist/FL Studio"
-            cp "$OUT/Standalone/AfAX.exe" installer/windows/README.txt dist/
+            cp installer/windows/README.txt dist/
             cp -R "$OUT/FL/AfAX" "dist/FL Studio/"
           fi
 
@@ -253,7 +253,7 @@ jobs:
         run: |
           $dumpbin = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -find '**\Hostx64\x64\dumpbin.exe' | Select-Object -First 1
           $bad = $false
-          foreach ($f in 'dist\AfAX.vst3\Contents\x86_64-win\AfAX.vst3', 'dist\AfAX.clap', 'dist\AfAX.exe', 'dist\FL Studio\AfAX\AfAX_x64.dll') {
+          foreach ($f in 'dist\AfAX.vst3\Contents\x86_64-win\AfAX.vst3', 'dist\AfAX.clap', 'dist\FL Studio\AfAX\AfAX_x64.dll') {
             $needs = & $dumpbin /nologo /dependents $f | Select-String '^\s+(\S+\.dll)$' | ForEach-Object { $_.Matches[0].Groups[1].Value }
             Write-Host "$f needs: $needs"
             if (-not $needs -or $needs -match '^(msvcp|vcruntime|concrt|vcomp|ucrtbase|api-ms-win-crt)') { Write-Host "::error::$f needs a C++ runtime"; $bad = $true }
@@ -269,7 +269,7 @@ jobs:
           $ErrorActionPreference = 'Stop'
           $sign = @()
           if ($env:SIGN) {
-            foreach ($f in 'dist\AfAX.vst3\Contents\x86_64-win\AfAX.vst3', 'dist\AfAX.clap', 'dist\AfAX.exe', 'dist\FL Studio\AfAX\AfAX_x64.dll') {
+            foreach ($f in 'dist\AfAX.vst3\Contents\x86_64-win\AfAX.vst3', 'dist\AfAX.clap', 'dist\FL Studio\AfAX\AfAX_x64.dll') {
               cmd /c $env:SIGN.Replace('$f', "`"$((Resolve-Path $f).Path)`"")
               if ($LASTEXITCODE) { exit 1 }
             }

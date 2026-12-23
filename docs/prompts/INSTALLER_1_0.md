@@ -12,7 +12,7 @@ This prompt takes ÄfÄX from v0.8.0 to v1.0.0: one installer for Windows, one f
 | Pay to sign the Windows installer? | **Not for 1.0.** Microsoft's own service accepts individuals only in the USA and Canada; in the EU it needs a registered business. Other certificates cost 150 to 300 USD a year, and new ones still show a warning at first. | With a registered business in the EU, Microsoft's service is the one to try. |
 | What about the findings in the [v0.8.0 audit](https://claude.ai/artifact/K37fh8EUX3Gmx75u6Q6dgR)? | **Do what the audit recommends, before 1.0.** Old projects keep their sound, except that Output no longer works in Bypass. | They stay as they are, and 1.0 is only about the installer. |
 
-After this was approved, Eetu called off the signing for the Mac (2026-12-23), so 1.0 has both installers unsigned.
+After this was approved, Eetu called off the signing for the Mac (2026-12-23), so 1.0 has both installers unsigned. The standalone app is out too: plugins only (Eetu, 2026-12-23).
 
 ## The job
 

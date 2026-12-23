@@ -1,6 +1,6 @@
 # ÄfÄX User Manual
 
-**Version {{VERSION}}** · Freeware · Windows & macOS · VST3 / AU / CLAP / FL Studio / Standalone
+**Version {{VERSION}}** · Freeware · Windows & macOS · VST3 / AU / CLAP / FL Studio
 [eetusalin.fi/projects/afax](https://eetusalin.fi/projects/afax/)
 
 ---
@@ -33,7 +33,6 @@ Close your DAW first, click through the pages, and open the DAW again. Everythin
 | CLAP | `C:\Program Files\Common Files\CLAP` | `/Library/Audio/Plug-Ins/CLAP` |
 | AU (Logic, GarageBand) | – | `/Library/Audio/Plug-Ins/Components` |
 | FL Studio's own format | `Plugins\Fruity\Effects\AfAX` in every FL Studio you have | – |
-| App | `C:\Program Files\AfAX`, and the Start menu | `/Applications` |
 | Manual, Quick Start, Preset Reference | `C:\Program Files\AfAX\Manual`, and the Start menu | `/Library/Application Support/AfAX/Manual` |
 
 **If the system warns you:** the installers aren't signed with a paid certificate, so Windows and macOS don't know who made them.
@@ -834,7 +833,7 @@ Amount is away from 100 %, or Motion is on. The mark on the knob shows the value
 | **Effects** | 17, one active per instance |
 | **Parameters** | {{PARAMS}} ({{GLOBAL_PARAMS}} global + {{EFFECT_PARAMS}} effect), all automatable |
 | **Factory presets** | {{PRESETS}} |
-| **Formats** | Windows x64: VST3, CLAP, FL Studio native, Standalone · macOS (Universal: Apple Silicon + Intel, macOS 11+): VST3, AU, CLAP, Standalone |
+| **Formats** | Windows x64: VST3, CLAP, FL Studio native · macOS (Universal: Apple Silicon + Intel, macOS 11+): VST3, AU, CLAP |
 | **Channels** | Mono or stereo (in = out), plus an optional mono/stereo sidechain input |
 | **Sample rates** | Any rate the host runs. The pitch tests run at 44.1, 48 and 96 kHz |
 | **Latency** | 0 for most effects. See the table in Section 7 |
