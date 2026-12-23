@@ -16,7 +16,7 @@ plist() { /usr/bin/defaults read "$1/Contents/Info" "$2" 2>/dev/null; }
 has_version() { [[ "$(plist "$1" CFBundleShortVersionString)" == "$version" ]]; }
 no_quarantine() { ! xattr -p com.apple.quarantine "$1"; }
 no_receipts() { ! pkgutil --pkgs | grep -q com.afaxaudio; }
-was_moved() { sudo find "$HOME/.Trash" "$papers/Older copies" -name mine-once | grep -q .; }
+was_moved() { [[ -n "$(sudo find "$HOME/.Trash" "$papers/Older copies" -name mine-once)" ]]; } # one of the two folders is there
 install_pkg() { sudo installer -pkg "$pkg" -target / "$@"; }
 remove_all() { bash "$papers/Uninstall AfAX.command" --yes; }
 
@@ -83,6 +83,7 @@ check_all
 check 'nothing of the old VST3 is left' absent "$vst3/Contents/left-over"
 for b in "$vst3" "$au" "$clap"; do check "the copy in my own Library is put away: ~$b" absent "$HOME$b"; done
 check 'it was moved, not deleted' was_moved
+grep -i 'older copy' /var/log/install.log | sed 's/.*preinstall: //'
 check 'other plugins are left alone' test -d "$HOME$plugins/VST3/Other.vst3"
 check 'the copy in Downloads is left alone' test "$(plist "$HOME/Downloads/AfAX.app" CFBundleShortVersionString)" = "$downloaded"
 
