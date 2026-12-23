@@ -100,6 +100,7 @@ public:
         flut[0].reset (0.0f); flut[1].reset (0.4f);
         wander[0].reset (0.0f); wander[1].reset (0.5f);
         click = {};
+        ember = {};
         lastGain = 1.0f;
         for (auto* f : { &toneLow, &toneMid, &toneTop })
             f->reset();
@@ -169,7 +170,14 @@ public:
         noiseHp.setCutoff (sr, 250.0f);
         crackleHp.setCutoff (sr, 900.0f);
         const float noiseAmt = G * G * 0.35f * v.noiseLevel;
-        const float crackleRate = (p (crackle) / 100.0f * 40.0f + G * v.crackleBase * 12.0f) / (float) sr;
+        // Crackle: embers in a stove, not static. Each tick is soft, and so much quieter than the music that none
+        // sticks out; low settings make them quieter as well as fewer. Before v1.0.0 a tick was a bare spike of
+        // up to half of full scale, hardly any quieter in a quiet part (D76).
+        const bool oldClicks = isOldSound();
+        const float crackling = p (crackle) / 100.0f, dust = std::min (1.0f, crackling + 0.25f * v.crackleBase * G);
+        const float crackleRate = (oldClicks ? crackling * 40.0f + G * v.crackleBase * 12.0f : crackling * 30.0f + G * v.crackleBase * 5.0f) / (float) sr;
+        const float emberSpeed = 1.0f - std::exp (-1.0f / (0.00012f * (float) sr));
+        const float emberGain = 0.30f * std::sqrt (G) * dust / (0.37f * emberSpeed); // the peak of a tick, next to the music
         const float spread = p (drift) / 100.0f;
 
         // Wobble: slow wow plus fast flutter on a short modulated delay.
@@ -234,11 +242,23 @@ public:
             if (crackleRate > 0.0f && rng.next() * 0.5f + 0.5f < crackleRate)
             {
                 const float u = 0.5f + 0.5f * rng.next();
-                click.amp = (rng.next() > 0.0f ? 1.0f : -1.0f) * u * u * u * 0.5f;
+                click.amp = (rng.next() > 0.0f ? 1.0f : -1.0f) * (oldClicks ? u * u * u * 0.5f : 0.3f + 0.7f * u * u);
                 click.pan = rng.next() * spread;
             }
-            const float clickOut = click.amp * std::min (1.0f, 6.0f * std::sqrt (env)) * G;
-            click.amp *= 0.86f; // ~0.15 ms decay at 48 kHz
+            float clickOut = 0.0f;
+            if (oldClicks)
+            {
+                clickOut = click.amp * std::min (1.0f, 6.0f * std::sqrt (env)) * G;
+                click.amp *= 0.86f; // ~0.15 ms decay at 48 kHz
+            }
+            else if (crackleRate > 0.0f || std::abs (ember[1]) > 1.0e-9f)
+            {
+                // Two gentle low-passes in a row round each tick off, so it swells and dies away within a few milliseconds.
+                ember[0] += emberSpeed * (click.amp * emberGain * env - ember[0]);
+                ember[1] += emberSpeed * (ember[0] - ember[1]);
+                click.amp = 0.0f;
+                clickOut = ember[1];
+            }
 
             float shared = rng.next();
             for (int ch = 0; ch < nch; ++ch)
@@ -302,6 +322,7 @@ public:
         const int os = pi (quality) == 1 && oversampler != nullptr ? (int) std::round (oversampler->getLatencyInSamples()) : 0;
         return latency.load() + os;
     }
+    bool hasOldSound() const noexcept override { return true; } // the clicks of before v1.0.0
     double getTailSeconds() const override { return 1.5; } // grain fades out over about 1.3 s
 
 private:
@@ -356,6 +377,7 @@ private:
     dsp::AutoGain ag;
     float lastGain = 1.0f;
     struct Click { float amp = 0.0f, pan = 0.0f; } click;
+    std::array<float, 2> ember {};
 };
 
 } // namespace afax

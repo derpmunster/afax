@@ -83,6 +83,10 @@ static const std::vector<FactoryPreset>& getEarlierPresets()
         { E::iikuu, "Drums: Hi-Hats, Clean Sparkle",
           { { "b1freq", 350.0f }, { "b1slope", 1.0f }, { "b3freq", 900.0f }, { "b3gain", -3.0f }, { "b4freq", 3500.0f },
             { "b4gain", -2.5f }, { "b5freq", 11000.0f }, { "b5gain", 1.5f } } },
+        { E::iikuu, "Drums: Hi-Hats, Sizzle", // the ring of the metal stands out because the stick steps back
+          { { "b1freq", 500.0f }, { "b1slope", 1.0f }, { "b3freq", 2000.0f }, { "b3gain", -7.0f }, { "b3q", 0.6f }, { "b4freq", 5000.0f },
+            { "b4gain", -8.0f }, { "b4q", 0.7f }, { "b5freq", 14000.0f }, { "b5gain", 1.0f }, { "b8on", 1.0f }, { "b8freq", 9500.0f },
+            { "b8gain", 4.5f }, { "b8q", 1.8f } } },
         { E::iikuu, "Drums: Overheads, Smooth",
           { { "b1freq", 200.0f }, { "b3freq", 500.0f }, { "b3gain", -2.0f }, { "b4freq", 4000.0f }, { "b4gain", -2.0f },
             { "b4q", 1.0f }, { "b5freq", 12000.0f }, { "b5gain", 2.0f } } },

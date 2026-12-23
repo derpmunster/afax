@@ -456,3 +456,31 @@ TEST_CASE ("One click on the preset name opens the list once", "[v100][browser]"
     box.mouseUp (event (juce::ModifierKeys::rightButtonModifier));
     CHECK (calls == 1);
 }
+
+TEST_CASE ("Loyly crackles softly, and stays below quiet music", "[v100][loyly]")
+{
+    // What a low tone gets on top of it above 6 kHz, next to how loud the tone is. Grain Tone keeps the hiss out of the way.
+    auto clicks = [] (float level, float grain, float crackle, bool old, double aboveHz = 6000.0)
+    {
+        Rig r (EffectId::loyly);
+        r.set ("loyly.character", 4.0f);
+        r.set ("loyly.warmth", 0.0f);
+        r.set ("loyly.graintone", 1000.0f);
+        r.set ("loyly.grain", grain);
+        r.set ("loyly.crackle", crackle);
+        r.p.getEffectHost().get ((int) EffectId::loyly).setOldSound (old);
+        // The helper listens above an eighth of the rate it is told.
+        return loudestClickDb (r.run (tone (6.0, 100.0, level)), 48000, 48000.0 * 6000.0 / aboveHz) - juce::Decibels::gainToDecibels ((double) level);
+    };
+    for (const float level : { 0.5f, 0.01f })
+        for (const auto& [grain, crackle] : std::vector<std::pair<float, float>> { { 15.0f, 0.0f }, { 25.0f, 15.0f }, { 50.0f, 40.0f }, { 100.0f, 100.0f } })
+        {
+            const double before = clicks (level, grain, crackle, true), now = clicks (level, grain, crackle, false);
+            INFO ("level " << level << ", Grain " << grain << ", Crackle " << crackle << ": " << before << " dB before, " << now << " dB now");
+            CHECK (now < -20.0);
+            CHECK (now < before - 12.0);
+            if (grain < 30.0f)
+                CHECK (now < -45.0);
+        }
+    CHECK (clicks (0.5f, 50.0f, 40.0f, false, 1500.0) > clicks (0.5f, 50.0f, 0.0f, false, 1500.0) + 6.0); // it still crackles
+}

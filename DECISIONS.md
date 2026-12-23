@@ -241,3 +241,9 @@ Eight effects on every track would use CPU between the parts too. An effect that
 
 ## D75: Latency is right before the first block (2026-12-23)
 Six effects (PaineKompura, Shhh!, Kuri-Kalle, Maisteri, Väpättäjä, Räyhääjä) worked out their latency while playing, so for the first moment the host heard an old figure. They now work it out when they are prepared. In a chain that would have meant a second change right after adding an effect.
+
+## D76: Löyly crackles like a stove, not like static (Eetu, 2026-12-23)
+"The effect is too clicky. Let's try to remove a lot of the abrupt static click sounds and spikes from the ambience, especially at lower thresholds." Each tick was a bare spike of up to half of full scale, and in a quiet part hardly any quieter: up to 20 dB louder than the music under it. Low settings only made the spikes rarer, so each one stood out more. A tick now swells and fades over a few milliseconds, follows the music's level, and gets quieter as well as rarer at low settings. Vinyl's own dust is down to a third. Projects saved before v1.0.0 keep the old clicks, with the mark from D58; loading a factory preset brings the new ones.
+
+## D77: Nothing that isn't sound gets in (2026-12-23)
+One sample that is not a number, from a fault in another plugin, stayed in the filters and echoes of eleven effects and silenced them until they were loaded again. Such samples, and any beyond +120 dBFS, become silence at the door. Crossovers stay below half the sample rate, where their filters blow up. Both were found with random sessions (`tests/StressTests.cpp`), which run with the other tests; a long search is one environment variable away.

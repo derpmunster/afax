@@ -616,7 +616,7 @@ Analog stages (Tube, Tape, Console, Transformer, Vinyl), music-following grain, 
 | Worn | `loyly.worn` | 0–100 % (0) | the state of the machine: 0 hi-fi → 25 a tired tape → 60 the tone sags and the sound drops out → 100 barely working |
 | Auto Gain | `loyly.autogain` | Off/On (On) | warmer ≠ louder |
 
-Advanced, *Colour*: **Even Harmonics** (0–100 %, 35), **Body** (0–100 %, 30), **Age** (0–100 %, 20), **Quality** (Eco / High 2x: the analog stages run oversampled, cleaner top end), **Character Depth** (0–100 %, 100; how much of the character's own tone comes through. Projects saved before v0.7.0 load with 0 %, which is how the characters sounded then). *Grain and wobble*: **Crackle** (0–100 %, 0), **Grain Tone** (1–16 kHz, 6 kHz), **Flutter** (0–100 %, 35), **Stereo Drift** (0–100 %, 30).
+Advanced, *Colour*: **Even Harmonics** (0–100 %, 35), **Body** (0–100 %, 30), **Age** (0–100 %, 20), **Quality** (Eco / High 2x: the analog stages run oversampled, cleaner top end), **Character Depth** (0–100 %, 100; how much of the character's own tone comes through. Projects saved before v0.7.0 load with 0 %, which is how the characters sounded then). *Grain and wobble*: **Crackle** (0–100 %, 0; soft ticks that stay below the music, fewer and quieter at low settings), **Grain Tone** (1–16 kHz, 6 kHz), **Flutter** (0–100 %, 35), **Stereo Drift** (0–100 %, 30).
 **Don't:** use Wobble or Worn on the master. Pitch drift on a whole mix sounds like a fault, not a vibe.
 
 ---

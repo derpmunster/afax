@@ -420,6 +420,11 @@ int main (int argc, char** argv)
         for (int k = 5; k < argc; ++k)
         {
             const juce::String setting (argv[k]), name = setting.upToFirstOccurrenceOf ("=", false, false);
+            if (name == "old_sound") // as in a project from before v1.0.0
+            {
+                r.p.getEffectHost().get ((int) id).setOldSound (setting.endsWith ("=1"));
+                continue;
+            }
             setP (r.p, r.p.getState().getParameter (name) != nullptr ? name : key (id) + "." + name, setting.fromFirstOccurrenceOf ("=", false, false).getFloatValue());
         }
         r.p.prepareToPlay (48000, 512);

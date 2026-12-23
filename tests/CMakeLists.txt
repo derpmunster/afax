@@ -23,7 +23,8 @@ add_executable(afax_tests
     V060MixTests.cpp
     V060PresetTests.cpp
     LookTests.cpp
-    StackTests.cpp)
+    StackTests.cpp
+    StressTests.cpp)
 target_link_libraries(afax_tests PRIVATE AFAX Catch2::Catch2WithMain)
 target_compile_definitions(afax_tests PRIVATE JUCE_MODAL_LOOPS_PERMITTED=1)
 

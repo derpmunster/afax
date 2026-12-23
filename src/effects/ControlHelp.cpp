@@ -364,7 +364,7 @@ namespace
             { "loyly.bias", "More even harmonics: rounder and more tube-like." },
             { "loyly.body", "Thickens the low mids." },
             { "loyly.age", "Wears the gear down: duller, noisier and less steady." },
-            { "loyly.crackle", "Adds the clicks and pops of a dusty record." },
+            { "loyly.crackle", "Adds a soft crackle, like embers in a stove or a dusty record." },
             { "loyly.graintone", "How bright the grain is." },
             { "loyly.flutter", "Fast, shallow pitch shake on top of Wobble." },
             { "loyly.drift", "Lets left and right move apart a little, for a wider, looser sound." },

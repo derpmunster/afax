@@ -43,6 +43,15 @@ public:
                 m[(size_t) i][(size_t) j] = gainToDb (bell.magnitude (sr, centre (i))) / 6.0;
             m[(size_t) j][(size_t) (bands + j)] = 1.0;
         }
+        // At a low sample rate several bands would lie on the same place, just below half of it. One of them does
+        // the work, and the table leaves the others out. With them it would have no solution.
+        int used = bands;
+        while (used > 1 && centre (used - 2) > 0.49f * (float) sr)
+            --used;
+        for (int i = 0; i < bands; ++i)
+            for (int j = 0; j < bands; ++j)
+                if (i >= used || j >= used)
+                    m[(size_t) i][(size_t) j] = i == j ? 1.0 : 0.0;
         for (size_t c = 0; c < bands; ++c)
         {
             const double one = 1.0 / m[c][c];
@@ -55,7 +64,7 @@ public:
         }
         for (size_t i = 0; i < bands; ++i)
             for (size_t j = 0; j < bands; ++j)
-                alone[i][j] = (float) m[i][(size_t) bands + j];
+                alone[i][j] = (int) i < used ? (float) m[i][(size_t) bands + j] : 0.0f;
 
         fall = 1.0f - std::exp (-(float) frame / (0.060f * (float) sr));
         glide = 1.0f - std::exp (-(float) frame / (0.003f * (float) sr));
