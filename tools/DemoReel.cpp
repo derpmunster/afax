@@ -1,19 +1,19 @@
-// Renders the ÄfÄX demo reel: about four minutes at 120 BPM, cut on bar lines, that plays real
+// Renders the ÄfÄX demo reel: about four and a half minutes at 120 BPM, cut on bar lines, that plays real
 // source loops through the real plugin code while the editor is filmed at 30 fps.
 //
-// The script follows docs/prompts/DEMO_REEL.md (Eetu, 2026-12-22): every one of the 17 effects gets
+// The script follows docs/prompts/DEMO_REEL.md (Eetu, 2026-12-22): every one of the 18 effects gets
 // a scene with sound, at least two controls slide in each, the changes are dramatic, and where one
 // is subtle the effect goes off and on and the picture under the window shows what it did. Every
 // reel shows long, ethereal reverb, also with delay, and lets it ring out after the music stops.
-// It ends with one song that uses all 17 at once.
+// It ends with one song that uses all 18 at once.
 //
 // While an effect is on, its scene is as loud as the untouched source in the same bars, within 1 LU
 // (ITU-R BS.1770, K-weighted). Only the limiter's scene gets louder, and says by how much.
 //
 // Usage: afax_demo_reel <output-dir> --loops <folder> [--audio-only | --stills] [--only 3,7]
 //   <folder> holds the loops that loopNames lists, as .wav at 120 BPM in A, cut on bar lines
-//   (any rate or format ffmpeg reads). tools/reel/make_recorded_loops.py writes the guitars and the
-//   piano from recordings, tools/reel/make_standin_loops.py stand-ins for the rest.
+//   (any rate or format ffmpeg reads). tools/reel/make_recorded_loops.py writes the guitars, the bass
+//   guitar and the piano from recordings, tools/reel/make_standin_loops.py stand-ins for the rest.
 //   Writes afax-demo-reel.mp4 (with chapters), afax-demo-reel.wav, afax-demo-reel-audio.mp3,
 //   timings.json, chapters.vtt, timings.txt, cue-sheet.md, a presets/ folder with one .afaxpreset
 //   file per plugin in a scene, and a few stills. Needs ffmpeg on the PATH.
@@ -42,7 +42,7 @@ constexpr int videoW = 1920, videoH = 1080;
 const juce::String afaxName = juce::String::fromUTF8 ("\xc3\x84" "f" "\xc3\x84" "X");
 const juce::String siteUrl = "eetusalin.fi/projects/afax/";
 
-constexpr const char* loopNames[] { "drums", "bass", "keys", "pad", "synth", "organ", "strums", "riff", "piano", "vocal", "vocalchop", "sibilant" };
+constexpr const char* loopNames[] { "drums", "bass", "keys", "pad", "synth", "organ", "strums", "riff", "bassguitar", "piano", "vocal", "vocalchop", "sibilant" };
 
 /** Other people's recordings in the film. Their licence asks for these names wherever it is shown. */
 struct Credit
@@ -265,6 +265,8 @@ public:
             badMix.l[i] = middle + side;
             badMix.r[i] = middle - side;
         }
+        // Drums and a bass guitar as a laptop plays them: the lows are there, but far down.
+        thinLoop = filtered (mix ({ { l ("drums"), 1.0f }, { l ("bassguitar"), 0.77f } }), { C::makeLowShelf (sr, 150.0f, 0.7071f, juce::Decibels::decibelsToGain (-11.0f)) });
         ampedRiff = recordedThrough (loops["riff"], { EffectId::dissari, {}, { { "character", 7 }, { "cabinet", 3 }, { "drive", 30 }, { "tone", 30 }, { "cleanlow", 80 } } });
         pianoInHall = recordedThrough (loops["piano"], { EffectId::riiverbi, "Keys: Grand Piano Hall", { { "decay", 3.6f }, { "level", 34 }, { "damping", 11000 } } });
     }
@@ -281,6 +283,7 @@ public:
         auto of = [] (const Stereo& s) { return [&s] () -> const Stereo& { return s; }; };
         auto target = [] (const char* control) { return (float) Movement::targetFor (control); };
         auto add = [this] (Scene s) { scenes.push_back (std::move (s)); };
+        const auto focusable = (int) std::count_if (getAllEffects().begin(), getAllEffects().end(), [] (auto& info) { return AfaxProcessor::canFocus (info.id); });
 
         //----------------------------------------------------------------------
         add ({ .section = "Hook", .title = "Cut up on the beat", .source = "drums and vocal chops", .audio = of (hook),
@@ -355,6 +358,16 @@ public:
                .picture = K::spectrum, .show = { "warmth", "worn", "wobble", "grain" },
                .notes = { "Warm tape, then a worn-out cassette,", "then a dusty record" } });
 
+        add ({ .section = "Transform", .title = "A subwoofer in the boot", .source = "a thin loop of drums and bass guitar", .audio = of (thinLoop),
+               .fx = { E::takakontti, {}, { { "boost", 0 }, { "presence", 0 }, { "frequency", 110 } } },
+               .dryBars = 2, .wetBars = 4, .bars = { 0, 1, 0, 1, 2, 3 },
+               .moves = { { "presence", { { 0, 0 }, { 0.9f, 100 } } }, { "boost", { { 1, 0 }, { 1.9f, 12 } } }, { "frequency", { { 1, 110 }, { 1.9f, 45 } } } },
+               .off = { { 2.5f, 3 } },
+               .picture = K::change, .show = { "presence", "boost", "frequency" },
+               .notes = { "First the overtones that a phone can play,", "then the lows. Off for two beats, and on again" },
+               .fact = [] (const Take& t) { return signedDb (bandLevel (t.after, t.settled, 30, 80) - bandLevel (t.before, t.settled, 30, 80)) + " below 80 Hz, just as loud"; },
+               .pictureRange = 24 });
+
         add ({ .section = "Transform", .title = "Liquid, then a ray gun", .source = "strummed guitar", .audio = loop ("strums"),
                .fx = { E::feisseri, {}, { { "style", 1 }, { "stages", 2 }, { "rate", 0.25f }, { "depth", 95 }, { "feedback", 30 }, { "centre", 500 }, { "stereo", 120 } } },
                .moves = { { "feedback", { { 0, 30 }, { 0.8f, 85 } } },
@@ -391,7 +404,7 @@ public:
                           { "focus_low", { { 1, 1500 }, { 1.9f, 20 } } },
                           { "focus_high", { { 2, 20000 }, { 2.8f, 500 } } } },
                .picture = K::spectrum, .show = { "bits", "rate", "focus_low", "focus_high" },
-               .notes = { "Focus, on 15 of the effects:", "only the highs, everything, only the lows" } });
+               .notes = { "Focus, on " + juce::String (focusable) + " of the effects:", "only the highs, everything, only the lows" } });
 
         //----------------------------------------------------------------------
         add ({ .section = "Ethereal space", .title = "Echoes that run away", .source = "vocal chops", .audio = loop ("vocalchop"),
@@ -1417,6 +1430,7 @@ private:
         t.push_back ({ "Drums", l ("drums"), 0.8f, { 0, 1, 2, 3 }, {} });
         t.back().players.push_back (plugin ({ E::nakkimuki, "Start Here: Drums, Fat and Greasy", { { "high", 170 } } }, 2, { { "amount", { { 2, 0 }, { 3, 100 } } } }));
         t.back().players.push_back (plugin ({ E::presoori, "Start Here: Drums, Snap and Weight" }, 2.5f, { { "amount", { { 2.5f, 0 }, { 3.5f, 110 } } } }));
+        t.back().players.push_back (plugin ({ E::takakontti, "Start Here: Kick, More Weight" }, 1, { { "boost", { { 1, 0 }, { 1.9f, 8 } } }, { "presence", { { 1, 0 }, { 1.9f, 30 } } } }));
         t.push_back ({ "Bass", l ("bass"), 0.4f, { 0, 1, 2, 3 }, {} });
         t.back().players.push_back (plugin ({ E::dissari, "Start Here: Bass, Growl With a Clean Bottom" }, 3, { { "amount", { { 3, 0 }, { 4, 110 } } } }));
         t.push_back ({ "Vocal chops", l ("vocalchop"), 0.6f, { 0, 1, -1, -1 }, {} });
@@ -1834,7 +1848,7 @@ public:
                << (s.getsLouder ? juce::String ("louder on purpose") : juce::String (l.levelGap, 1) + " LU") << " |\n";
         }
         if (finale.end > 0)
-            md << "| " << clock (finale.start, false) << " | 1.5 raw, 8.5 with two more plugins in each, 4 with all | One song, all " << numEffects << " | The raw mix, then two more plugins in every bar | drums, bass, vocal chops, vocal, synth, keys | all " << numEffects << " | "
+            md << "| " << clock (finale.start, false) << " | 1 raw, 9 with two more plugins in each, 4 with all | One song, all " << numEffects << " | The raw mix, then two more plugins in every bar | drums, bass, vocal chops, vocal, synth, keys | all " << numEffects << " | "
                << finale.settings.joinIntoString ("<br>") << " | each matched by itself | " << juce::String (finale.levelGap, 1) << " LU |\n";
         md << "\n## Credits\n\n";
         for (const auto& c : credits)
@@ -1889,7 +1903,7 @@ private:
     Mode mode;
     std::set<int> only;
     std::map<juce::String, Stereo> loops;
-    Stereo hook, beatLoop, club, melody, rawMix, badMix, ampedRiff, pianoInHall;
+    Stereo hook, beatLoop, club, melody, rawMix, badMix, thinLoop, ampedRiff, pianoInHall;
     FILE* video = nullptr;
     int framesWritten = 0;
     std::vector<Log> logs;

@@ -254,7 +254,7 @@ Brief: `docs/prompts/INSTALLER_1_0.md` (approved by Eetu, 2026-12-22). From here
 | Boost, Presence, Even Out, Original Bass, Mono Bass | done, no latency |
 | 16 presets, 1,484 in total | done, each one within the preset rules |
 | The car boot, its icon, manual, Quick Start, installer pictures | done |
-| A scene in the demo reel | not made: reel v13 still shows 17 effects |
+| A scene in the demo reel, and a place in its closing song (Eetu, 2026-12-23) | done: reel v14, 4:36 (D100), approved by Eetu on 2026-12-23 |
 | Heard by Eetu | waiting |
 
 ## Later
