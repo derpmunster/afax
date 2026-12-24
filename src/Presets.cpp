@@ -185,7 +185,7 @@ static const std::vector<FactoryPreset>& getEarlierPresets()
         { E::iikuu, "Drums: Kick, Metal Click", { { "b2freq", 60.0f }, { "b2gain", 3.0f }, { "b3freq", 350.0f }, { "b3gain", -6.0f }, { "b3q", 1.5f }, { "b4freq", 4000.0f }, { "b4gain", 5.0f }, { "b4q", 2.0f }, { "autogain", 1.0f } } },
         { E::iikuu, "Drums: Snare, Fat Lo-Fi", { { "b1freq", 80.0f }, { "b2freq", 200.0f }, { "b2gain", 3.0f }, { "b5gain", -4.0f }, { "b6freq", 9000.0f } } },
         { E::iikuu, "Drums: Room Mics, Big Boom", { { "b2freq", 120.0f }, { "b2gain", 4.0f }, { "b3freq", 600.0f }, { "b3gain", -3.0f }, { "b5gain", 2.0f } } },
-        { E::iikuu, "Drums: Percussion Shine", { { "b1freq", 200.0f }, { "b4freq", 5000.0f }, { "b4gain", 2.0f }, { "b5freq", 10000.0f }, { "b5gain", 3.0f } } },
+        { E::iikuu, "Drums: Percussion Shine", { { "b1freq", 70.0f }, { "b4freq", 5000.0f }, { "b4gain", 2.0f }, { "b5freq", 10000.0f }, { "b5gain", 3.0f } } },
         { E::iikuu, "Bass: Synth Growl", { { "b1freq", 30.0f }, { "b3freq", 700.0f }, { "b3gain", 3.0f }, { "b3q", 1.2f }, { "b4freq", 2000.0f }, { "b4gain", 2.0f } } },
         { E::iikuu, "Bass: Upright, Wood and Pluck", { { "b1freq", 40.0f }, { "b3freq", 250.0f }, { "b3gain", -2.0f }, { "b4freq", 1500.0f }, { "b4gain", 2.5f }, { "b5gain", -3.0f } } },
         { E::iikuu, "Guitar: Clean Funk Chop", { { "b1freq", 150.0f }, { "b3gain", -2.0f }, { "b4freq", 3000.0f }, { "b4gain", 3.0f }, { "b5gain", 2.0f }, { "autogain", 1.0f } } },
