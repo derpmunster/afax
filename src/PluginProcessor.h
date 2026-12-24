@@ -1,6 +1,7 @@
 #pragma once
 
 #include "EffectHost.h"
+#include "LastWindowSize.h"
 #include "Lines.h"
 #include "Movement.h"
 #include "Presets.h"
@@ -168,6 +169,11 @@ public:
     bool getUiAdvanced() const noexcept { return uiAdvanced.load(); }
     void setUiAdvanced (bool a) noexcept { uiAdvanced.store (a); }
 
+    /** How large somebody made the window: 1 is its normal size, 0 when nobody has resized it. Saved with the project. */
+    float getWindowScale() const noexcept { return windowScale.load(); }
+    void setWindowScale (float s) noexcept { windowScale.store (s); }
+    LastWindowSize& getLastWindowSize() noexcept { return lastWindowSize; }
+
     /** Current Level Match correction in dB (for the editor). */
     float getLevelMatchDb() const noexcept { return levelMatchDb.load (std::memory_order_relaxed); }
 
@@ -243,6 +249,8 @@ private:
     Lines lines { state, undo, host.all() };
     PresetManager presets { state, undo, host.all() };
     std::atomic<bool> uiAdvanced { false };
+    std::atomic<float> windowScale { 0.0f };
+    LastWindowSize lastWindowSize;
 
     bool unitReady = false; // guarded by the stack's lock
     // Audio thread. An effect that is switched off stops working; switched on again, it starts afresh and

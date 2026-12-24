@@ -966,11 +966,25 @@ AfaxEditor::AfaxEditor (AfaxProcessor& p) : AudioProcessorEditor (p), afaxProces
     setResizeLimits (baseWidth * 3 / 4, baseHeight * 3 / 4, baseWidth * 2, baseHeight * 2);
     if (auto* c = getConstrainer())
         c->setFixedAspectRatio ((double) baseWidth / (double) baseHeight);
-    setSize (baseWidth, baseHeight);
+    // It opens on the screen where the mouse has just clicked.
+    const auto* screen = juce::Desktop::getInstance().getDisplays().getDisplayForPoint (juce::Desktop::getInstance().getMainMouseSource().getScreenPosition());
+    const float scale = openingScale (p, screen != nullptr ? screen->userBounds : juce::Rectangle<float>());
+    setSize (juce::roundToInt (baseWidth * scale), juce::roundToInt (baseHeight * scale));
+    openedWidth = getWidth();
+}
+
+float AfaxEditor::openingScale (AfaxProcessor& p, juce::Rectangle<float> room)
+{
+    float scale = p.getWindowScale() > 0.0f ? p.getWindowScale() : (float) p.getLastWindowSize().get();
+    if (! room.isEmpty()) // the host has a frame around it, and a title
+        scale = juce::jmin (scale, (room.getWidth() - 16.0f) / (float) baseWidth, (room.getHeight() - 32.0f) / (float) baseHeight);
+    return juce::jlimit (0.75f, 2.0f, scale);
 }
 
 AfaxEditor::~AfaxEditor()
 {
+    if (wasResized)
+        afaxProcessor.getLastWindowSize().set (afaxProcessor.getWindowScale());
     chainBar->onChange = nullptr;
     view->removeMouseListener (this);
     view.reset();
@@ -1058,6 +1072,10 @@ void AfaxEditor::resized()
 {
     if (view == nullptr)
         return;
+    if (openedWidth > 0 && std::abs (getWidth() - openedWidth) > 4) // less than that is a host's rounding, not somebody's choice
+        wasResized = true;
+    if (wasResized)
+        afaxProcessor.setWindowScale ((float) getWidth() / (float) baseWidth);
     const auto scale = juce::AffineTransform::scale ((float) getWidth() / (float) baseWidth, (float) getHeight() / (float) baseHeight);
     chainBar->setBounds (0, 0, baseWidth, ChainBar::height);
     chainBar->setTransform (scale);

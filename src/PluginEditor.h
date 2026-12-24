@@ -206,6 +206,10 @@ public:
     static constexpr int baseWidth = EditorView::baseWidth;
     static constexpr int baseHeight = EditorView::baseHeight + ChainBar::height;
 
+    /** The scale of a new window: the one this project's window had, or the last one that somebody chose anywhere, as far as
+        it fits on a screen with this much room (none: any). */
+    static float openingScale (AfaxProcessor&, juce::Rectangle<float> room);
+
 private:
     void showSelectedEffect();
     void showHostMenu (juce::RangedAudioParameter*);
@@ -216,6 +220,8 @@ private:
     Stack::Unit shown; // the effect that `view` controls
     std::unique_ptr<ChainBar> chainBar;
     std::unique_ptr<EditorView> view;
+    int openedWidth = 0;
+    bool wasResized = false; // by somebody, since it opened
 };
 
 } // namespace afax

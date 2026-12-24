@@ -11,7 +11,7 @@ namespace
 {
     const juce::Identifier extrasType { "EXTRAS" };
     // The effects that keep an older sound (Effect::Sound). Projects don't have the first from before v1.0.0, and not the second from v1.0.0.
-    const juce::Identifier oldSoundProp { "oldSound" }, v1SoundProp { "v1Sound" };
+    const juce::Identifier oldSoundProp { "oldSound" }, v1SoundProp { "v1Sound" }, windowScaleProp { "windowScale" };
 
     juce::String keyOf (EffectId id)
     {
@@ -670,6 +670,8 @@ void AfaxProcessor::getStateInformation (juce::MemoryBlock& destData)
     // Editor-side settings that are not parameters.
     juce::ValueTree extras (extrasType);
     extras.setProperty ("uiAdvanced", uiAdvanced.load(), nullptr);
+    if (windowScale.load() > 0.0f)
+        extras.setProperty (windowScaleProp, windowScale.load(), nullptr);
     extras.setProperty ("preset", presets.getCurrentName(), nullptr);
     extras.appendChild (lines.toValueTree(), nullptr);
     if (! stack->isOnlyMain())
@@ -709,6 +711,8 @@ void AfaxProcessor::setStateInformation (const void* data, int sizeInBytes)
                 tree.removeChild (extras, nullptr);
             uiAdvanced.store ((bool) extras.getProperty ("uiAdvanced", tree.getProperty ("uiAdvanced", false)));
             tree.removeProperty ("uiAdvanced", nullptr);
+            if (getActiveEditor() == nullptr) // an open window stays as it is
+                windowScale.store ((float) extras.getProperty (windowScaleProp, 0.0f));
             presets.setCurrentName (extras.getProperty ("preset", PresetManager::defaultName).toString());
             lines.fromValueTree (extras.getChildWithName ("LINES"));
             state.replaceState (tree);
@@ -833,5 +837,7 @@ juce::AudioProcessorEditor* AfaxProcessor::createEditor()
 
 juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter()
 {
-    return new afax::AfaxProcessor();
+    auto* processor = new afax::AfaxProcessor();
+    processor->getLastWindowSize().setFile (afax::LastWindowSize::sharedFile());
+    return processor;
 }

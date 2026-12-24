@@ -93,7 +93,7 @@ Stereo handling: ÄfÄX runs in mono or stereo (input layout = output layout). M
 
 ## 3. UI Tour
 
-From top to bottom the window has the **chain**, a **header**, a **status line**, the **effect's own controls** and the **bottom row**, which is the same for every effect. Drag the corner to resize from 75 % to 200 %. The layout keeps its shape.
+From top to bottom the window has the **chain**, a **header**, a **status line**, the **effect's own controls** and the **bottom row**, which is the same for every effect. Drag the corner to resize from 75 % to 200 %. The layout keeps its shape. Your project remembers the size, and a new ÄfÄX opens at the size you last chose.
 
 ### The chain
 
