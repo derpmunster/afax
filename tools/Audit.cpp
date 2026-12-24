@@ -157,6 +157,11 @@ int main (int argc, char** argv)
     juce::AudioBuffer<float> mixLoop;
     if (auto r = std::unique_ptr<juce::AudioFormatReader> (fm.createReaderFor (juce::File::getCurrentWorkingDirectory().getChildFile (loop))))
     { mixLoop.setSize (2, (int) r->lengthInSamples); r->read (&mixLoop, 0, (int) r->lengthInSamples, 0, true, true); }
+    else if (mode != "all" && mode != "fx")
+    {
+        std::cerr << "No sound in " << loop << ": name a WAV file with --loop before the mode.\n";
+        return 1;
+    }
 
     if (mode == "all" || mode == "fx")
     {
