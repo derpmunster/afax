@@ -75,7 +75,6 @@ public:
             f->prepare ({ sr, spec.maximumBlockSize, 2 });
             f->setCutoffFrequency (split);
         }
-        hornTop.setCutoff (sr, beam);
         line.setMaxSamples ((int) std::ceil (0.036 * sr), 2);
         dryLine.setMaxSamples ((int) std::ceil (0.012 * sr), 2);
         latency.store (pi (style) == 3 ? juce::roundToInt (std::max (1.0f, set (manual) * 0.001f * (float) sr)) : 0); // right before the first block
@@ -87,8 +86,8 @@ public:
     {
         line.clear(); dryLine.clear();
         lfo[0].reset (0.0f); lfo[1].reset (0.0f);
-        bbd.reset(); fb = {};
-        drumSplit.reset(); hornSplit.reset(); hornTop.reset();
+        loops.reset();
+        drumSplit.reset(); hornSplit.reset();
         horn = drum = {};
         level.reset();
         travel = 0.0f;
@@ -113,7 +112,14 @@ public:
         const bool tz = st == 3;
         const float darkHz = st == 2 ? 9000.0f - 6000.0f * ageAmt : (st == 1 ? 12000.0f - 5000.0f * ageAmt
                            : st == rotary ? 11000.0f - 7000.0f * ageAmt : (st == stompbox ? 14000.0f - 8000.0f * ageAmt : 18000.0f - 8000.0f * ageAmt));
-        bbd.setCutoff (sr, darkHz);
+        loops.setCount (turnsAt (sr));
+        const double loopRate = sr / loops.getCount();
+        for (auto& l : loops)
+        {
+            l.dark.setCutoff (loopRate, darkHz);
+            l.beam.setCutoff (loopRate, beam);
+        }
+        shown.rate.store ((float) loopRate, std::memory_order_relaxed);
 
         // Ramps from block to block, so nothing steps when these are automated.
         Ramp dep, fbAmt, centre;
@@ -145,9 +151,12 @@ public:
         else
         {
             float at[2] {}; // each side's delay now
+            const int apart = loops.getCount();
+            const float least = (float) apart, extra = 0.2f * least, hiss = hissOf (st, ageAmt);
             for (int i = 0; i < n; ++i)
             {
                 const float d0 = dep.at (i), f0 = fbAmt.at (i), c0 = centre.at (i);
+                auto& loop = loops.now();
                 turnOver (st == 0 && f0 < 0.0f);
                 for (int ch = 0; ch < nch; ++ch)
                 {
@@ -157,24 +166,24 @@ public:
                     // so the two cross and the notches pass through zero delay.
                     const float d = tz ? c0 * (1.0f + d0 * l)
                                   : st == stompbox ? std::min (c0 * std::exp2 (wideOctaves * d0 * l), 0.022f * (float) sr)
-                                                   : c0 * (1.0f + d0 * 0.95f * (0.5f * l + 0.5f)) * 0.5f + 0.2f;
-                    at[ch] = std::max (1.0f, d);
-                    float wet = line.read (ch, at[ch]);
-                    wet = bbd.lowPass (wet, ch);
-                    if (st == 2 && ageAmt > 0.0f)
-                        wet += 0.0003f * ageAmt * noise.next();
+                                                   : c0 * (1.0f + d0 * 0.95f * (0.5f * l + 0.5f)) * 0.5f + extra;
+                    at[ch] = std::max (least, d);
+                    float wet = loop.dark.lowPass (line.read (ch, at[ch], apart), ch);
+                    if (hiss > 0.0f)
+                        wet += hiss * noise.next();
 
                     float dry = x[i];
                     if (tz)
                     {
                         dryLine.push (ch, x[i]);
-                        dry = dryLine.read (ch, dryDelay);
+                        dry = dryLine.read (ch, dryDelay, apart);
                     }
-                    line.push (ch, x[i] + std::tanh (f0 * fb[(size_t) ch]));
-                    fb[(size_t) ch] = wet;
+                    line.push (ch, x[i] + std::tanh (f0 * loop.back[(size_t) ch]));
+                    loop.back[(size_t) ch] = wet;
                     x[i] = 0.5f * (dry + polarity * wet);
                 }
                 line.advance();
+                loops.next();
                 if (tz)
                     dryLine.advance();
             }
@@ -185,14 +194,17 @@ public:
         latency.store (tz ? juce::roundToInt (dryDelay) : 0);
     }
 
+    bool changedSinceV1() const noexcept override { return true; } // D83
+
     /** Where the sweep is right now, for the propeller in the readout. */
     float getGaugePosition() const override { return liveSweep.load (std::memory_order_relaxed); }
 
     /** What the combs do to a frequency at this very moment, in dB: the left side, without Auto Gain. For the picture. */
     float responseNow (float hz) const
     {
+        const float loopRate = shown.rate.load (std::memory_order_relaxed);
         const auto late = [hz] (float seconds) { return std::polar (1.0f, -dsp::twoPi * hz * seconds); };
-        const auto bend = [this] (float f) { return std::tan (dsp::pi * std::min (0.49f, f / (float) sr)); }; // as digital filters do near the top
+        const auto bend = [loopRate] (float f) { return std::tan (dsp::pi * std::min (0.49f, f / loopRate)); }; // as digital filters do near the top
         const auto below = [&] (float corner) { return 1.0f / std::complex<float> (1.0f, bend (hz) / bend (corner)); };
         const float dark = shown.dark.load (std::memory_order_relaxed);
         if (shown.rotary.load (std::memory_order_relaxed))
@@ -202,14 +214,14 @@ public:
                 s[k] = shown.side[k].load (std::memory_order_relaxed);
             const std::complex<float> w (0.0f, bend (hz) / bend (split)), steep = 1.0f / (1.0f + w * (juce::MathConstants<float>::sqrt2 + w));
             const auto fromDrum = steep * steep * late (s[drumLate]), fromHorn = w * w * w * w * steep * steep * below (dark) * late (s[hornLate]), dull = below (beam) * fromHorn;
-            const auto loop = shown.feedback.load (std::memory_order_relaxed) * late (1.0f / (float) sr) * (fromDrum + fromHorn);
+            const auto loop = shown.feedback.load (std::memory_order_relaxed) * late (1.0f / loopRate) * (fromDrum + fromHorn);
             return dsp::gainToDb (std::abs ((s[low] * fromDrum + s[mid] * dull + s[top] * (fromHorn - dull)) / (1.0f - loop)));
         }
         std::complex<float> wet = 0.0f;
         for (const auto& c : shown.combs)
             wet += c.gain.load (std::memory_order_relaxed) * late (c.seconds.load (std::memory_order_relaxed));
         wet *= below (dark);
-        wet /= 1.0f - shown.feedback.load (std::memory_order_relaxed) * late (1.0f / (float) sr) * wet; // the loop is a sample longer
+        wet /= 1.0f - shown.feedback.load (std::memory_order_relaxed) * late (1.0f / loopRate) * wet; // the loop is a sample longer
         const auto dry = late (shown.dry.load (std::memory_order_relaxed));
         return dsp::gainToDb (std::abs (dry + 0.5f * shown.loud.load (std::memory_order_relaxed) * (shown.polarity.load (std::memory_order_relaxed) * wet - dry)));
     }
@@ -250,6 +262,9 @@ private:
         float at (int i) const noexcept { return from + step * (float) (i + 1); }
         float from = 0.0f, step = 0.0f;
     };
+
+    /** Studio 70s hisses. At higher sample rates more of it lies above what people hear. */
+    float hissOf (int st, float ageAmt) const noexcept { return st == studio70s ? 0.0003f * ageAmt * std::sqrt ((float) loops.getCount()) : 0.0f; }
 
     /** Jet turns the wet sound over when Feedback is below zero: in 10 ms, so crossing zero doesn't click. */
     void turnOver (bool negative) noexcept
@@ -326,8 +341,10 @@ private:
         const auto weight = [seconds] (float up, float down) { return std::pair { 1.0f - std::exp (-seconds / up), 1.0f - std::exp (-seconds / down) }; };
         const auto light = weight (0.4f, 0.6f), heavy = weight (1.7f, 2.0f);
         Side now {};
+        const int apart = loops.getCount();
         for (int i = 0; i < n; ++i)
         {
+            auto& loop = loops.now();
             const float turn = dep.at (i), ring = 0.5f * fbAmt.at (i), c0 = centre.at (i);
             horn.turn (hornHz, stop, light, seconds);
             drum.turn (drumGear * hornHz, stop, heavy, seconds);
@@ -340,22 +357,23 @@ private:
                 const float facing = std::cos (dsp::twoPi * (horn.at - side)), below = std::cos (dsp::twoPi * (drum.at + side)); // 1: at this microphone, -1: away from it
                 const float away = 0.5f - 0.5f * facing;
                 Side s;
-                s[hornLate] = std::max (1.0f, c0 - hornReach * facing);
-                s[drumLate] = std::max (1.0f, c0 - drumReach * below);
+                s[hornLate] = std::max ((float) apart, c0 - hornReach * facing);
+                s[drumLate] = std::max ((float) apart, c0 - drumReach * below);
                 s[low] = 1.0f - 0.5f * turn * (0.5f - 0.5f * below);
                 s[mid] = 1.0f - 0.5f * turn * away;
                 s[top] = 1.0f - std::min (0.95f, 1.25f * turn) * away; // a horn beams its top end
 
-                const float fromDrum = drumSplit.processSample (ch, line.read (ch, s[drumLate]));
-                const float fromHorn = hornSplit.processSample (ch, bbd.lowPass (line.read (ch, s[hornLate]), ch));
-                const float dull = hornTop.lowPass (fromHorn, ch);
-                line.push (ch, x[i] + std::tanh (ring * fb[(size_t) ch]));
-                fb[(size_t) ch] = fromDrum + fromHorn;
+                const float fromDrum = drumSplit.processSample (ch, line.read (ch, s[drumLate], apart));
+                const float fromHorn = hornSplit.processSample (ch, loop.dark.lowPass (line.read (ch, s[hornLate], apart), ch));
+                const float dull = loop.beam.lowPass (fromHorn, ch);
+                line.push (ch, x[i] + std::tanh (ring * loop.back[(size_t) ch]));
+                loop.back[(size_t) ch] = fromDrum + fromHorn;
                 x[i] = s[low] * fromDrum + s[mid] * dull + s[top] * (fromHorn - dull);
                 if (ch == 0)
                     now = s;
             }
             line.advance();
+            loops.next();
         }
         liveSweep.store (horn.at, std::memory_order_relaxed);
         now[hornLate] *= seconds;
@@ -383,6 +401,8 @@ private:
         const double shotStep = c.bpm / 60.0 / sr / (4.0 * bars[(size_t) juce::jlimit (0, 4, pi (length))]);
         const float shortest = 0.0001f * (float) sr, longest = 0.022f * (float) sr;
         const float edge = 1.0f / (0.01f * (float) sr); // a one-shot begins and ends within 10 ms
+        const int apart = loops.getCount();
+        const float hiss = hissOf (st, ageAmt);
 
         float ratio = 0.0f, dMax = 0.0f, dMin = 0.0f;
         for (int i = 0; i < n; ++i)
@@ -396,6 +416,7 @@ private:
                 ratio = std::log2 (dMin / dMax);
             }
             const float amount = fbAmt.at (i);
+            auto& loop = loops.now();
             turnOver (st == 0 && amount < 0.0f);
             float loud = 1.0f, grow = 1.0f;
             const float x01 = (float) std::min (1.0, shotAt);
@@ -420,7 +441,7 @@ private:
                 float wet = 0.0f;
                 auto comb = [&] (float at) // 0 is the longest delay (low), 1 the shortest
                 {
-                    return line.read (ch, std::max (1.0f, dryDelay + dMax * std::exp2 (ratio * at)));
+                    return line.read (ch, std::max ((float) apart, dryDelay + dMax * std::exp2 (ratio * at)), apart);
                 };
                 if (shot)
                 {
@@ -433,21 +454,22 @@ private:
                         const auto [at, gain] = endlessComb (travel + (ch == 1 ? phaseOff / 3.0f : 0.0f), v, up);
                         wet += gain * comb (at);
                     }
-                wet = bbd.lowPass (wet, ch);
-                if (st == 2 && ageAmt > 0.0f)
-                    wet += 0.0003f * ageAmt * noise.next();
+                wet = loop.dark.lowPass (wet, ch);
+                if (hiss > 0.0f)
+                    wet += hiss * noise.next();
 
                 float dry = x[i];
                 if (dryDelay > 0.0f)
                 {
                     dryLine.push (ch, x[i]);
-                    dry = dryLine.read (ch, dryDelay);
+                    dry = dryLine.read (ch, dryDelay, apart);
                 }
-                line.push (ch, x[i] + std::tanh (amount * grow * fb[(size_t) ch]));
-                fb[(size_t) ch] = shot ? wet : wet / 1.2f; // the three combs add up to 1.2 where they agree
+                line.push (ch, x[i] + std::tanh (amount * grow * loop.back[(size_t) ch]));
+                loop.back[(size_t) ch] = shot ? wet : wet / 1.2f; // the three combs add up to 1.2 where they agree
                 x[i] = dry + loud * 0.5f * (polarity * wet - dry);
             }
             line.advance();
+            loops.next();
             if (dryDelay > 0.0f)
                 dryLine.advance();
         }
@@ -459,7 +481,7 @@ private:
         {
             const float x01 = (float) std::min (1.0, shotAt);
             const auto [at, gain] = shot ? std::pair { up ? x01 : 1.0f - x01, v == 0 ? 1.0f : 0.0f } : endlessComb (travel, v, up);
-            combs[(size_t) v] = { std::max (1.0f, dryDelay + dMax * std::exp2 (ratio * at)), gain };
+            combs[(size_t) v] = { std::max ((float) apart, dryDelay + dMax * std::exp2 (ratio * at)), gain };
         }
         show (combs, shot ? shotWet : 1.0f, lastFeedback * (shot ? 0.4f + 0.6f * shotWet : 1.0f / 1.2f));
     }
@@ -472,9 +494,13 @@ private:
     dsp::LevelKeeper level;
     dsp::DelayLine line, dryLine;
     std::array<dsp::Lfo, 2> lfo;
-    dsp::OnePole bbd;
     dsp::Noise noise;
-    std::array<float, 2> fb {};
+    struct Loop // what goes round from one sample to the next
+    {
+        dsp::OnePole dark, beam;     // what the delay loses, and what a horn that points away does (Rotary)
+        std::array<float, 2> back {}; // the wet sound on its way back in
+    };
+    dsp::InTurns<Loop> loops;
     std::atomic<int> latency { 0 };
     std::atomic<float> liveSweep { 0.0f };
     // v0.7.0
@@ -487,6 +513,7 @@ private:
         struct Comb { std::atomic<float> seconds { 0.001f }, gain { 0.0f }; };
         std::array<Comb, 3> combs;
         std::atomic<float> dry { 0.0f }, dark { 18000.0f }, loud { 0.0f }, feedback { 0.0f }, polarity { 1.0f };
+        std::atomic<float> rate { 44100.0f }; // of one loop
         std::atomic<bool> rotary { false }; // then these count instead of the combs
         std::array<std::atomic<float>, 5> side {};
         std::atomic<float> turns { 0.0f };
@@ -494,7 +521,6 @@ private:
     // v1.0.0
     Rotor horn, drum;
     juce::dsp::LinkwitzRileyFilter<float> drumSplit, hornSplit;
-    dsp::OnePole hornTop;
 };
 
 /** Feisseri — phaser with 2–24 virtual-analog allpass stages, OTA-style feedback
@@ -539,13 +565,11 @@ public:
     {
         sr = spec.sampleRate;
         level.prepare (sr, (int) spec.maximumBlockSize, 1.5f);
-        takeTurns();
     }
 
     void reset() override
     {
-        chains = {};
-        turn = 0;
+        chains.reset();
         phase[0] = phase[1] = travel = 0.0f;
         sharpIn = 0.0f;
         playing.reset();
@@ -559,7 +583,8 @@ public:
         const int n = b.getNumSamples();
         const int nch = std::min (2, b.getNumChannels());
         level.before (b, n);
-        takeTurns();
+        chains.setCount (turnsAt (sr));
+        chainRate.store ((float) sr / (float) chains.getCount(), std::memory_order_relaxed);
 
         Settings now = settings();
         const float hz = pb (sync) ? (float) (c.bpm / 60.0 / noteDivisionBeats (pi (note))) : p (rate);
@@ -617,8 +642,8 @@ public:
                 const float t = (float) (now.endless ? k + 1 : k) * share;
                 fbNow += fbStep;
                 const Four in = sound[start + k], x = dsp::firstHalves (in, in);
-                auto& chain = chains[(size_t) turn];
-                turn = turn + 1 < stride ? turn + 1 : 0;
+                auto& chain = chains.now();
+                chains.next();
                 Four y;
                 if (plain)
                     y = runPlain (chain, x, from + t * (to - from), fbNow, now);
@@ -846,18 +871,6 @@ private:
         return chain.sharpFb = x;
     }
 
-    /** As many chains as the sample rate asks for, and as the sound of v1.0.0 allows. */
-    void takeTurns() noexcept
-    {
-        if (const int s = strideAt (sr); s != stride)
-        {
-            stride = s;
-            turn = 0;
-            chains = {};
-        }
-        chainRate.store ((float) sr / (float) stride, std::memory_order_relaxed);
-    }
-
     void clearSharp() noexcept
     {
         for (auto& c : chains)
@@ -870,10 +883,7 @@ private:
 
     double sr = 44100.0;
     dsp::LevelKeeper level;
-    // An all-pass turns the top octave less at 96 kHz than at 48 kHz, which puts the notches in other places. So at 96 kHz
-    // two chains take the samples in turns, each at 48 kHz: together they are the same phaser, and as late as one.
-    std::array<Chain, maxStride> chains {};
-    int stride = 1, turn = 0;
+    dsp::InTurns<Chain> chains;
     std::atomic<float> chainRate { 44100.0f };
     float phase[2] {}, travel = 0.0f;
     float lastFb = 0.0f, sharpIn = 0.0f;

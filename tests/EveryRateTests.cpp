@@ -111,10 +111,19 @@ TEST_CASE ("Piu-Pau has its notches in the same places at every sample rate", "[
         checkEveryRate (EffectId::feisseri, { { "stages", 4 }, { "centre", 4000 }, { "depth", 20 }, { "rate", 0.02f }, { "feedback", 60 }, { "style", 1 }, { "sharp", sharp } }, 0.3);
 }
 
+TEST_CASE ("Vapattaja rings at the same pitch at every sample rate", "[rates][flainsari]")
+{
+    for (const Settings& comb : { Settings { { "manual", 1.0f }, { "depth", 0 }, { "feedback", 90 } },
+                                  Settings { { "manual", 0.4f }, { "depth", 0 }, { "feedback", -90 }, { "style", 5 } },
+                                  Settings { { "manual", 0.5f }, { "depth", 0 }, { "feedback", 90 }, { "style", 4 }, { "rotor", 2 } } })
+        checkEveryRate (EffectId::flainsari, comb, 0.3);
+}
+
 TEST_CASE ("At 44.1 and 48 kHz the sound of v1.0.0 and the latest one are the same", "[rates]")
 {
     for (double sr : { 44100.0, 48000.0 })
-        for (const auto& [id, settings] : std::vector<std::pair<EffectId, Settings>> { { EffectId::feisseri, { { "feedback", 80 }, { "style", 0 } } } })
+        for (const auto& [id, settings] : std::vector<std::pair<EffectId, Settings>> { { EffectId::feisseri, { { "feedback", 80 }, { "style", 0 } } },
+                                                                                       { EffectId::flainsari, { { "feedback", 80 }, { "manual", 1 } } } })
         {
             Rig now (id, sr), then (id, sr);
             effectOf (then.p, id).setSound (Sound::v1);

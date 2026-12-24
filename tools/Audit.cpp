@@ -7,7 +7,8 @@
 //   afax_audit [--loop mix.wav] fx [key or name=value ...]      CPU, level, latency, aliasing, zipper noise, mono, tail; of some
 //                                                               effects only, or with other settings than the defaults
 //   afax_audit [--loop mix.wav] rates [key ...]                 how much an effect's sound differs at 44.1 and 96 kHz from 48 kHz;
-//                                                               with keys, for every preset of those effects
+//                                                               with keys, for every preset of those effects; part=1/4 is a
+//                                                               quarter of them, to run four at the same time
 //   afax_audit [--loop mix.wav] blocks [key ...]                the same for blocks of 32 and 1024 samples against 256
 //   afax_audit [--loop mix.wav] presets                         level and peak of every preset, exact duplicates
 //   afax_audit [--loop mix.wav] render <out.f32> [rate=96000] [seconds=4] [only=key]   every default and preset as raw floats,
@@ -356,6 +357,13 @@ int main (int argc, char** argv)
         {
             std::cout << "effect\tpreset\tsetting\t(level at the first setting, then the difference at the others, in dB in each third of an octave from 40 Hz)\n";
             Rig names (48000, 256);
+            int part = 0, parts = 1, count = 0;
+            for (int k = 2; k < argc; ++k)
+                if (const juce::String a (argv[k]); a.startsWith ("part="))
+                {
+                    part = a.fromFirstOccurrenceOf ("=", false, false).getIntValue() - 1;
+                    parts = std::max (1, a.fromFirstOccurrenceOf ("/", false, false).getIntValue());
+                }
             for (int k = 2; k < argc; ++k)
                 for (int e = 0; e < numEffects; ++e)
                     if (const auto id = (EffectId) e; key (id) == argv[k])
@@ -366,6 +374,8 @@ int main (int argc, char** argv)
                                 presets.add (entry.name);
                         for (const auto& preset : presets)
                         {
+                            if (count++ % parts != part)
+                                continue;
                             const auto same = bandsAt (id, preset, settings[0]);
                             for (size_t s = 0; s < settings.size(); ++s)
                             {

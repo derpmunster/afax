@@ -519,6 +519,15 @@ public:
         return cubic (x[3], x[2], x[1], x[0], delay - (float) d);
     }
 
+    /** The same from every `apart`-th sample only: for a part of InTurns. */
+    float read (int ch, float delay, int apart) const noexcept
+    {
+        const float steps = juce::jlimit (1.0f, (float) (mask / apart - 3), delay / (float) apart);
+        const int d = (int) steps;
+        const float* x = channel (ch) + ((write - (d + 2) * apart) & mask);
+        return cubic (x[3 * apart], x[2 * apart], x[apart], x[0], steps - (float) d);
+    }
+
     float readInt (int ch, int delay) const noexcept
     {
         return channel (ch)[(write - delay) & mask];
@@ -856,6 +865,44 @@ public:
 
 private:
     float last = -1.0f;
+};
+
+/** What an effect does from one sample to the next changes with the sample rate: at 96 kHz an all-pass puts the notches
+    elsewhere, and a loop that is a sample longer than its delay rings higher. So at 88.2 kHz and up there are several of
+    such a part, one for every 44.1 or 48 kHz of the sample rate, which take the samples in turns. Together they are what
+    a single one is at 48 kHz, for all that lies below 24 kHz, and no later (D83). Part has the memory of one. */
+template <typename Part>
+class InTurns
+{
+public:
+    static constexpr int most = 4;
+
+    /** How many take part. Another number than before makes them start afresh. */
+    void setCount (int n) noexcept
+    {
+        jassert (n >= 1 && n <= most);
+        if (n == count)
+            return;
+        count = n;
+        reset();
+    }
+    int getCount() const noexcept { return count; }
+    void reset() noexcept
+    {
+        parts = {};
+        turn = 0;
+    }
+
+    /** The one that this sample belongs to. */
+    Part& now() noexcept { return parts[(size_t) turn]; }
+    void next() noexcept { turn = turn + 1 < count ? turn + 1 : 0; }
+
+    auto begin() noexcept { return parts.begin(); }
+    auto end() noexcept { return parts.end(); }
+
+private:
+    std::array<Part, most> parts {};
+    int count = 1, turn = 0;
 };
 
 /** An Auto Gain switch for effects whose level moves on purpose: measures a block before and

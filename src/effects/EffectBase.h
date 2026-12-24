@@ -2,6 +2,7 @@
 
 #include "ControlHelp.h"
 #include "Effect.h"
+#include "dsp/DspCore.h"
 #include "GrownChoice.h"
 #include <algorithm>
 #include <atomic>
@@ -148,11 +149,10 @@ protected:
     int pi (int index) const noexcept { return juce::roundToInt (p (index)); }
     bool pb (int index) const noexcept { return p (index) > 0.5f; }
 
-    /** How many samples pass in the time of one at the rates the effects were tuned at: 1 at 44.1 and 48 kHz, 2 at
-        88.2 and 96 kHz, 4 at 176.4 and 192 kHz. What an effect does from one sample to the next, it does from one to
-        the one this many later, so that it sounds the same at every rate (D83). Projects from v1.0.0 keep what they had. */
-    int strideAt (double sampleRate) const noexcept { return isFromV1() ? 1 : juce::jlimit (1, maxStride, juce::roundToInt (sampleRate / 48000.0)); }
-    static constexpr int maxStride = 4;
+    /** How many parts take the samples in turns (dsp::InTurns), so that an effect sounds as it does at 48 kHz, where its
+        presets were made: 1 at 44.1 and 48 kHz, 2 at 88.2 and 96 kHz, 4 at 176.4 and 192 kHz. Always 1 in what v1.0.0
+        saved, which keeps its sound. */
+    int turnsAt (double sampleRate) const noexcept { return isFromV1() ? 1 : juce::jlimit (1, dsp::InTurns<int>::most, juce::roundToInt (sampleRate / 48000.0)); }
 
     /** `step`: a knob turned by hand moves in steps this large. Automation and Motion may go in between. */
     void addFloat (juce::AudioProcessorParameterGroup& g, const juce::String& name, const juce::String& label,
