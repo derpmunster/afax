@@ -6,6 +6,7 @@
 //   afax_preset_check loops --stacks [--all]            (the ready-made stacks instead; they need the loops of
 //                                                         tools/reel/make_drum_loops.py too)
 //   afax_preset_check wide --wide [--all] [--jobs i/n] ["Kick" ...]   (every stack on every loop of its kind)
+//   afax_preset_check wide --wide --presets [--all] [--jobs i/n] [effect key ...]   (every preset on every loop of its kind)
 //
 // Rules (docs/prompts/LONG_RUN.md): loudness within 1.5 dB of the input, peaks never above
 // 0 dBFS when the input peaks at -6 dBFS, no more than 3 dB lost in mono, an audible change,
@@ -19,6 +20,7 @@
 #include "StackPresets.h"
 #include "effects/EffectRegistry.h"
 #include <juce_audio_formats/juce_audio_formats.h>
+#include <functional>
 #include <iostream>
 #include <juce_dsp/juce_dsp.h>
 #include <map>
@@ -113,6 +115,17 @@ juce::StringArray sourcesFor (EffectId id, const juce::String& name)
     if (wholeMix)
         return { "fullmix" };
     return { "keys", "guitar" }; // genres, rhythms, spaces: something harmonic
+}
+
+/** The same for the wide test, which has cymbals and percussion too. */
+juce::StringArray wideKindsFor (EffectId id, const juce::String& name)
+{
+    auto kinds = sourcesFor (id, name);
+    if (kinds == juce::StringArray { "hats" } && (name.containsIgnoreCase ("Cymbal") || name.containsIgnoreCase ("Overhead")))
+        return { "cymbals" };
+    if (kinds == juce::StringArray { "drums" } && (name.contains ("Percussion") || name.contains ("Tom") || name.contains ("Conga")))
+        return { "perc" };
+    return kinds;
 }
 
 double power (const Buffer& b, bool mono)
@@ -406,13 +419,12 @@ double ringing (const Buffer& out, const Buffer& dry, double& hz)
     return share > -3.0 ? share - loudestBand (dry).first : 0.0; // less than half of the sound is not a howl
 }
 
-/** Every stack on every loop of its kind in the folder (tools/reel/make_wide_loops.py), at the level Set Level
-    gives, hot (peaks at -1 dBFS) and quiet (peaks at -18 dBFS). The limits are wider than for the sound it was
-    made for: here a stack only has to stay usable. A compressor gives a quiet sound more and a hot one less, by as
-    much as its ratio says, so those two may move further. */
-int checkWide (const juce::File& folder, juce::AudioFormatManager& formats, bool all, int job, int jobs, const juce::StringArray& wanted)
+using Loops = std::vector<std::pair<juce::String, Buffer>>;
+
+/** The loops of a folder by kind, the first word of the file's name: kick_808.wav is a kick. */
+std::map<juce::String, Loops> loopsByKind (const juce::File& folder, juce::AudioFormatManager& formats)
 {
-    std::map<juce::String, std::vector<std::pair<juce::String, Buffer>>> kinds;
+    std::map<juce::String, Loops> kinds;
     auto files = folder.findChildFiles (juce::File::findFiles, false, "*.wav");
     files.sort();
     for (const auto& f : files)
@@ -427,50 +439,86 @@ int checkWide (const juce::File& folder, juce::AudioFormatManager& formats, bool
             const auto name = f.getFileNameWithoutExtension();
             kinds[name.upToFirstOccurrenceOf ("_", false, false)].push_back ({ name, std::move (b) });
         }
+    return kinds;
+}
 
-    int broken = 0, checks = 0, index = 0;
-    std::cout << "stack\tloop\tinput\tlevel\tpeak\tmono\tlows\tring\tat Hz\tverdict\n" << std::fixed;
-    std::cout.precision (1);
-    for (const auto& stack : getStackPresets())
+/** One sound on one loop at the level Set Level gives, hot (peaks at -1 dBFS) and quiet (peaks at -18 dBFS). The
+    limits are wider than for the sound it was made for: here it only has to stay usable. A compressor gives a quiet
+    sound more and a hot one less, by as much as its ratio says, so those two may move further. `excused` says why a
+    fault is meant to be, or nothing. Counts the checks and those that broke. */
+void checkOn (Player& player, const juce::String& name, const juce::String& loopName, const Buffer& loop, bool all,
+              const std::function<const char* (const juce::String&)>& excused, int& checks, int& broken)
+{
+    const float top = juce::jmax (1.0e-6f, loop.getMagnitude (0, loop.getNumSamples()));
+    for (const auto& [input, gain] : { std::pair { "set", setLevelGain (loop) }, std::pair { "hot", 0.891f / top }, std::pair { "quiet", 0.126f / top } })
     {
-        const juce::String name (juce::CharPointer_UTF8 (stack.name));
-        if (index++ % jobs != job || (! wanted.isEmpty() && std::none_of (wanted.begin(), wanted.end(), [&] (const juce::String& w) { return name.startsWithIgnoreCase (w); })))
-            continue;
-        Player player (stack);
-        for (const auto& [loopName, loop] : kinds[juce::String (stack.source).upToFirstOccurrenceOf ("_", false, false)])
-        {
-            const float top = juce::jmax (1.0e-6f, loop.getMagnitude (0, loop.getNumSamples()));
-            for (const auto& [input, gain] : { std::pair { "set", setLevelGain (loop) }, std::pair { "hot", 0.891f / top }, std::pair { "quiet", 0.126f / top } })
-            {
-                const auto in = slice (loop, 0, warm + measured, gain);
-                const auto whole = player.play (in, in);
-                const auto out = part (whole, warm, measured), dry = part (in, warm, measured);
-                const double level = loudness (out) - loudness (dry);
-                const double peak = juce::Decibels::gainToDecibels (whole.getMagnitude (0, whole.getNumSamples()), -100.0f);
-                const double mono = (toDb (power (dry, true)) - toDb (power (dry, false))) - (toDb (power (out, true)) - toDb (power (out, false)));
-                const double lows = toDb (power (lowEnd (out), false)) - toDb (power (lowEnd (dry), false));
-                double hz = 0.0;
-                const double ring = ringing (out, dry, hz);
+        const auto in = slice (loop, 0, warm + measured, gain);
+        const auto whole = player.play (in, in);
+        const auto out = part (whole, warm, measured), dry = part (in, warm, measured);
+        const double level = loudness (out) - loudness (dry);
+        const double peak = juce::Decibels::gainToDecibels (whole.getMagnitude (0, whole.getNumSamples()), -100.0f);
+        const double mono = (toDb (power (dry, true)) - toDb (power (dry, false))) - (toDb (power (out, true)) - toDb (power (out, false)));
+        const double lows = toDb (power (lowEnd (out), false)) - toDb (power (lowEnd (dry), false));
+        double hz = 0.0;
+        const double ring = ringing (out, dry, hz);
 
-                juce::StringArray faults;
-                const juce::String kind (input);
-                const double least = kind == "hot" ? -10.0 : -5.0, most = kind == "quiet" ? 15.0 : 5.0;
-                if (stack.freeLevel == nullptr && ! (level >= least && level <= most))
-                    faults.add ("LEVEL");
-                if (! (peak <= (kind == "hot" ? 6.0 : 3.0)))
-                    faults.add ("PEAK");
-                if (! (mono <= 5.0))
-                    faults.add ("MONO");
-                if (name.startsWith ("Kick: ") && lows - level < -5.0 && lows < -5.0)
-                    faults.add ("LOWS");
-                if (! (ring <= 6.0))
-                    faults.add ("RING");
-                ++checks;
-                broken += faults.isEmpty() ? 0 : 1;
-                if (all || ! faults.isEmpty())
-                    std::cout << name << "\t" << loopName << "\t" << input << "\t" << level << "\t" << peak << "\t" << mono << "\t" << lows << "\t" << ring << "\t"
-                              << juce::roundToInt (hz) << "\t" << (faults.isEmpty() ? juce::String ("ok") : faults.joinIntoString (" ")) << "\n";
-            }
+        juce::StringArray faults;
+        int bad = 0;
+        auto check = [&] (bool wrong, const char* rule)
+        {
+            if (! wrong)
+                return;
+            const auto* why = excused (rule);
+            bad += why == nullptr ? 1 : 0;
+            faults.add (why == nullptr ? juce::String (rule).toUpperCase() : juce::String ("(") + rule + ": " + why + ")");
+        };
+        const juce::String kind (input);
+        const double least = kind == "hot" ? -10.0 : -5.0, most = kind == "quiet" ? 15.0 : 5.0;
+        check (! (level >= least && level <= most), "level");
+        check (! (peak <= (kind == "hot" ? 6.0 : 3.0)), "peak");
+        check (! (mono <= 5.0), "mono");
+        check (name.startsWith ("Kick: ") && lows - level < -5.0 && lows < -5.0, "lows");
+        check (! (ring <= 6.0), "ring");
+        ++checks;
+        broken += bad > 0 ? 1 : 0;
+        if (all || bad > 0)
+            std::cout << name << "\t" << loopName << "\t" << input << "\t" << level << "\t" << peak << "\t" << mono << "\t" << lows << "\t" << ring << "\t"
+                      << juce::roundToInt (hz) << "\t" << (faults.isEmpty() ? juce::String ("ok") : faults.joinIntoString (" ")) << "\n";
+    }
+}
+
+/** Every stack, or every preset, on every loop of its kind in the folder (tools/reel/make_wide_loops.py). */
+int checkWide (const juce::File& folder, juce::AudioFormatManager& formats, bool presets, bool all, int job, int jobs, const juce::StringArray& wanted)
+{
+    auto kinds = loopsByKind (folder, formats);
+    int broken = 0, checks = 0, index = 0;
+    std::cout << "sound\tloop\tinput\tlevel\tpeak\tmono\tlows\tring\tat Hz\tverdict\n" << std::fixed;
+    std::cout.precision (1);
+    if (! presets)
+        for (const auto& stack : getStackPresets())
+        {
+            const juce::String name (juce::CharPointer_UTF8 (stack.name));
+            if (index++ % jobs != job || (! wanted.isEmpty() && std::none_of (wanted.begin(), wanted.end(), [&] (const juce::String& w) { return name.startsWithIgnoreCase (w); })))
+                continue;
+            Player player (stack);
+            for (const auto& [loopName, loop] : kinds[juce::String (stack.source).upToFirstOccurrenceOf ("_", false, false)])
+                checkOn (player, name, loopName, loop, all, [&] (const juce::String& rule) { return rule == "level" ? stack.freeLevel : nullptr; }, checks, broken);
+        }
+    AfaxProcessor lister;
+    for (int e = 0; presets && e < numEffects; ++e)
+    {
+        const auto id = (EffectId) e;
+        if (! wanted.isEmpty() && ! wanted.contains (keyOf (id)))
+            continue;
+        for (const auto& entry : lister.getPresets().getEntries (id))
+        {
+            const auto name = entry.name;
+            if (entry.kind != PresetManager::Entry::Kind::factory || name.contains ("key input") || index++ % jobs != job)
+                continue;
+            Player player (id, entry, false);
+            for (const auto& kind : wideKindsFor (id, name))
+                for (const auto& [loopName, loop] : kinds[kind])
+                    checkOn (player, keyOf (id) + ": " + name, loopName, loop, all, [&] (const juce::String& rule) { return exceptionFor (id, name, rule.toRawUTF8()); }, checks, broken);
         }
     }
     std::cout << checks << " checks, " << broken << " broken\n";
@@ -487,7 +535,7 @@ int main (int argc, char** argv)
         return 1;
     }
     const auto folder = juce::File::getCurrentWorkingDirectory().getChildFile (argv[1]);
-    bool all = false, stacks = false, wide = false;
+    bool all = false, stacks = false, wide = false, presets = false;
     int job = 0, jobs = 1;
     juce::StringArray wanted;
     juce::String wavFolder;
@@ -500,6 +548,8 @@ int main (int argc, char** argv)
             stacks = true;
         else if (a == "--wide")
             wide = true;
+        else if (a == "--presets")
+            presets = true;
         else if (a == "--wav" && k + 1 < argc)
             wavFolder = argv[++k];
         else if (a == "--amount" && k + 1 < argc)
@@ -522,7 +572,7 @@ int main (int argc, char** argv)
     juce::AudioFormatManager formats;
     formats.registerBasicFormats();
     if (wide)
-        return checkWide (folder, formats, all, job % jobs, jobs, wanted);
+        return checkWide (folder, formats, presets, all, job % jobs, jobs, wanted);
     std::map<juce::String, Buffer> loops;
     std::set<juce::String> needed { "drums", "kick", "snare", "hats", "bass", "vocal", "guitar", "keys", "pad", "fullmix" };
     if (stacks)
