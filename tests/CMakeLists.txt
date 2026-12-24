@@ -19,6 +19,7 @@ add_executable(afax_tests
     V080Tests.cpp
     FourTests.cpp
     V100Tests.cpp
+    V110Tests.cpp
     EveryRateTests.cpp
     PeikkoTests.cpp
     TakakonttiTests.cpp

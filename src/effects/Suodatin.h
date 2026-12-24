@@ -138,6 +138,9 @@ public:
                 c.comb.assign ((size_t) combSize, 0.0f);
         envelope.setup (sr, p (envAttack), p (envRelease));
         ag.prepare (sr, 3.0f);
+        agByEar.prepare (sr, 3.0f);
+        earIn.prepare (sr);
+        earOut.prepare (sr);
         {
             const juce::SpinLock::ScopedLockType sl (analyserLock);
             if (analyser.empty())
@@ -178,6 +181,8 @@ public:
         outLevel.reset();
         dcIn = { 0.0f, 0.0f };
         dcOut = { 0.0f, 0.0f };
+        earIn.reset();
+        earOut.reset();
         controlCountdown = 0;
     }
 
@@ -186,7 +191,8 @@ public:
         auto& b = c.main;
         const int n = b.getNumSamples();
         const int nch = std::min (2, b.getNumChannels());
-        const float inRms = dsp::blockRms (b, n);
+        const bool earToo = pb (autoGain) && ! isFromV1();
+        const float inRms = dsp::blockRms (b, n), inByEar = earToo ? earIn.measure (b, n) : 0.0f;
         float* L = b.getWritePointer (0);
         float* R = nch > 1 ? b.getWritePointer (1) : nullptr;
 
@@ -318,10 +324,15 @@ public:
         // Another filter model can be 15 dB louder or quieter, so then it catches up at once.
         const int models = pi (type) + 64 * pi (typeB) + 4096 * pi (routing);
         if (models != lastModels && lastModels >= 0)
+        {
             ag.hurry();
+            agByEar.hurry();
+        }
         lastModels = models;
         const float gStart = lastGain;
-        const float gEnd = pb (autoGain) ? ag.update (inRms, dsp::blockRms (b, n), n) : 1.0f;
+        float gEnd = pb (autoGain) ? ag.update (inRms, dsp::blockRms (b, n), n) : 1.0f;
+        if (earToo) // neither bigger nor louder than it was: a kick has most of the power, but not of what the ear hears (D88)
+            gEnd = std::min (gEnd, agByEar.update (inByEar, earOut.measure (b, n), n));
         lastGain = gEnd;
         if (std::abs (gStart - 1.0f) > 1.0e-6f || std::abs (gEnd - 1.0f) > 1.0e-6f)
             for (int ch = 0; ch < nch; ++ch)
@@ -353,7 +364,7 @@ public:
     /** Drive or resonance close to the edge: the editor can point it out. */
     bool isWarning() const override { return p (resonance) > 85.0f || p (drive) > 70.0f; }
 
-    bool changedSinceV1() const noexcept override { return true; } // D83 and D85
+    bool changedSinceV1() const noexcept override { return true; } // D83, D85 and D88
     bool usesSidechain() const override { return true; }
     double getTailSeconds() const override { return 1.5; }
 
@@ -888,7 +899,8 @@ private:
     std::array<Coef, 2> coefA, coefB;
     dsp::EnvelopeFollower envelope;
     dsp::Noise rng;
-    dsp::AutoGain ag;
+    dsp::AutoGain ag, agByEar;
+    dsp::EarRms earIn, earOut;
     dsp::OutLevel outLevel;
     float lastGain = 1.0f;
     int lastModels = -1;

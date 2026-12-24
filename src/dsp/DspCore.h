@@ -965,6 +965,41 @@ inline float blockRms (const juce::AudioBuffer<float>& b, int numSamples) noexce
     return (float) std::sqrt (sum / std::max (1, numSamples * b.getNumChannels()));
 }
 
+/** The RMS of a sound as the ear weighs it: like a loudness meter, only with a little less of the deep bass, so that a
+    big kick counts for what is heard of it and not for its power. */
+class EarRms
+{
+public:
+    void prepare (double sampleRate) noexcept
+    {
+        highs.setup (Svf::Type::highShelf, sampleRate, 1500.0f, 0.707f, 4.0f);
+        rumble.setup (Svf::Type::highPass, sampleRate, 60.0f, 0.5f);
+        reset();
+    }
+    void reset() noexcept { states = {}; }
+
+    float measure (const juce::AudioBuffer<float>& b, int numSamples) noexcept
+    {
+        const Svf::Wide shelf (highs), cut (rumble);
+        auto [s0, s1, s2, s3] = states;
+        const float *left = b.getReadPointer (0), *right = b.getReadPointer (b.getNumChannels() > 1 ? 1 : 0);
+        Four sum = 0.0f;
+        for (int i = 0; i < numSamples; ++i)
+        {
+            const Four x = cut.process (shelf.process ({ left[i], right[i], 0.0f, 0.0f }, s0, s1), s2, s3);
+            sum += x * x;
+        }
+        states = { s0, s1, s2, s3 };
+        float both[4];
+        sum.store (both);
+        return std::sqrt ((both[0] + both[1]) / (float) std::max (1, 2 * numSamples));
+    }
+
+private:
+    Svf highs, rumble;
+    std::array<Four, 4> states {};
+};
+
 //==============================================================================
 /** A random number between -1 and 1 for each step, the same every time the song plays. */
 inline float randomAt (std::int64_t n) noexcept

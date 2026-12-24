@@ -324,6 +324,13 @@ The window drew its meters and its instrument 30 times a second for as long as i
 
 `tests/LookTests.cpp` counts what every effect's window draws in silence: nothing.
 
+## D88: Suodatin's Auto Gain goes by the ear (2026-12-24)
+Auto Gain kept the power of the sound the same. In a drum loop most of the power is in the kick, so a band-pass that takes the kick away was turned up until the hats alone had the power of the whole loop: "Drum and Bass: Amen Band-Pass" was up to 10 dB louder than the loop, with peaks 17 dB over full scale at the level that Set Level gives. Now it also measures how loud the sound is to the ear, with less weight on the bass, and takes the smaller of the two gains. The same preset now stays within 2.5 dB of all eight drum loops at that level, and its highest peak is 11 dB lower. A low-pass, which takes away what the ear hears best, is still judged by its power, or Auto Gain would push the bass.
+
+14 presets that had a Level to make up for the old gain have a new one, so they are as loud as they were meant to be. Projects from 1.0 keep their gain (D83), and it costs no measurable processor time.
+
+It is a change of its own and can be taken back on its own. **To be heard by Eetu:** `suodatin-auto-gain-before-after.mp3`.
+
 ## D90: Most new stacks are for one drum (Eetu, 2026-12-23)
 "My preference is to process hats, cymbals, snares, and kicks separately so I won't be utilizing many full drumkit stacks, but these are useful for loops." So 55 of the 60 stacks added after 1.0 are for one kind of drum, and the five for whole kits say Loop in their name. Eetu "really liked the Rock Drum Room Attitude stack": its pair of effects (a squashed room, then a garage) is now there for each kind of drum. The stacks of 1.0 are one per genre; the new ones are named after what they do. The menu header says "One drum" instead of "One drum, by genre".
 
