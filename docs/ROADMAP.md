@@ -276,6 +276,6 @@ Brief: `docs/prompts/INSTALLER_1_0.md` (approved by Eetu, 2026-12-22). From here
 | --- | --- |
 | 1. Random stacks: buffer sizes, sample rates, automation, saving, undo | done, in 1.0: four faults found and fixed (D77, D78) |
 | 2. Processor use of full stacks | done: a typical stack takes 1.0 % of a core instead of 2.7 %, with the same sound (D81, D82) |
-| 3. Presets in 96 kHz projects | next |
+| 3. Presets in 96 kHz projects | done: 154 presets were off by more than 1 % of the loudness, now 45, 36 of them in Peikko, which picks its cuts partly by chance; projects from 1.0 keep their sound (D83 to D85) |
 | 4. Factory presets that are too loud, too quiet or nearly alike | open |
 | 5. The window with eight effects at every size | open |

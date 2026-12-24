@@ -63,6 +63,17 @@ What waits for the sample before it (a filter, an envelope, feedback) doesn't ge
 
 **Is it still the same sound?** Make two builds with `-DCMAKE_CXX_FLAGS=-DAFAX_LIBRARY_CURVES=1`, before and after, and compare what `afax_audit render`, `renderstacks` and `wander` write. They have to be the same to the last bit, unless the order of the sums has changed; then the difference has to stay near -110 dB.
 
+**Is a new curve right?** One made of parts can be wrong for a handful of numbers and right for the other billions, and a wrong one is a click. After a change to a curve, run `afax_tests "[everynumber]"`, which tries every float there is (two minutes, not part of a normal run).
+
+### The same sound at every sample rate (D83)
+What an effect does from one sample to the next changes with the sample rate, unless it is told not to: an all-pass, a loop that is a sample longer than its delay, noise, a dice that is thrown for every sample.
+- **Taking turns.** `dsp::InTurns<Part>` holds one, two or four of such a part, one for every 44.1 or 48 kHz of the sample rate (`turnsAt (sr)`). They take the samples in turns, so each of them lives at 44.1 or 48 kHz. Give filters the rate `sr / getCount()`. What happens by chance or by a clock happens on the first one's turn (`isFirst()`), for all of them. Noise needs `sqrt (getCount())` more level to be as loud below 20 kHz.
+- **Nothing once a block.** What is worked out once a block depends on the buffer size, so work it out every so many samples instead (Shhh!, D84).
+- **Measure it**: `afax_audit rates <key>` and `afax_audit blocks <key>`.
+
+### Whose sound (D83)
+A fix that changes how something sounds must not change a song that is finished. `Effect::Sound` says from when the sound of an effect is: `beforeV1`, `v1` or `latest`. Projects, versions, presets and stacks keep the one they were saved with. Factory presets, factory stacks and new instances have the latest. An effect that has such a fix says so with `changedSinceV1()`, asks `isFromV1()` where the two differ, and undo takes the sound back along with the settings. Check with `afax_audit sound=1 render` against 1.0's own.
+
 ## Contracts that must never break
 - `EffectId` order and `EffectInfo::key` strings (tested).
 - Every parameter ID once released. Choice lists that must grow use `GrownChoice` (`addChoice` with `releasedChoices`), so old positions stay where they were.

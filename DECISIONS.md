@@ -288,6 +288,32 @@ The others were light and stayed so. Peikko's search for the next place to cut f
 ## D82: True peaks are only worked out where they matter (2026-12-24)
 Kuri-Kalle and Maisteri look for peaks between the samples with 384 taps, twice: in the limiter and in the loudness meter. That was more than two thirds of Kuri-Kalle's work. The 16 taps in the middle say nearly all, and the most that the others can add is known. So the others are only worked out where they could still take a peak over the ceiling, or over the highest peak so far. Nothing else can change the sound or the figures, and those are the same as before.
 
+## D83: Presets sound the same at every sample rate, and old projects keep their sound (2026-12-24)
+Every factory preset was played at 44.1, 48 and 96 kHz. Nine of ten sounded the same at 96 kHz as at 48 kHz, where they were made. The others didn't, because of what an effect does from one sample to the next: a phaser's all-passes turn the sound by less when the samples lie closer together, a flanger's loop is a sample longer than its delay, and a crusher that rolls a dice for every sample rolls it twice as often. 154 of 1,502 presets were off by more than 1 % of the loudness.
+
+| Effect | Worst preset at 96 kHz, 1.0 | Now |
+| --- | --- | --- |
+| Suodatin | 10.9 % (Psychedelic: Barber Pole Going Up, Vocal: Megaphone) | 0.9 % |
+| Murskaaja | 5.2 % (FX: Corrupted File) | 0.9 % |
+| Shhh! | 4.2 % (Vocal: Harsh Sibilance Fix, on a full mix) | 2.4 %, when Auto-Track has two bands to choose from |
+| Piu-Pau | 3.8 % (Drums: Ducking Notches), some notches 5 dB off | 1.3 % |
+| Väpättäjä | 3.1 % (Electronic: Electro Robot Comb) | 0.8 % |
+| Löyly | 2.7 % (FX: Broken Tape Machine) | 0.9 % |
+
+The numbers are the share of the loudness that moves, in third-octaves as the ear weighs them; 1 % is hard to hear even side by side. The other effects were within 1.4 % and stay as they are. Peikko is off by 1.6 % on average, but the same music started 3 ms later is off by 2.4 %: it cuts at places that it picks partly by chance.
+
+**How.** From 88.2 kHz up, two or four copies of such a part take the samples in turns, so each of them lives at 44.1 or 48 kHz (`dsp::InTurns`). Up to 24 kHz that is exactly the sound at 48 kHz, it costs next to nothing, and it adds no latency. Running the whole effect at 48 kHz inside would have cost latency and everything above 24 kHz.
+
+**Old projects.** A song that is finished shouldn't change with an update. So a project, a version, a preset or a stack that was saved with 1.0 plays these effects as 1.0 did, to the last bit in four of them and to within rounding in Piu-Pau and Löyly. Loading a factory preset or a factory stack, or adding an effect, brings the latest sound (`Effect::Sound`). The same rule already kept the old clicks of Löyly (D76) and the old sound of the fixes of 1.0.
+
+## D84: How hard Shhh! works no longer depends on the buffer size (2026-12-24)
+Auto-Track moved towards the S once per buffer, so with a buffer of 32 samples it was there eight times as soon as with 256. On a voice that made up to 2.7 dB in one band and 1.9 % of the loudness. Now it looks every 256 samples, or twice as many at 96 kHz, whatever the buffer. 256 samples at 48 kHz is what the presets were made with, so they sound as they were meant to. The bands it listens to are the same at every sample rate too. Projects from 1.0 keep theirs (D83).
+
+## D85: Suodatin keeps the treble that it lets through (2026-12-24)
+At 44.1 and 48 kHz most of Suodatin's filter types dulled the very top, even a clean high-pass: 0.55 dB at 5 kHz, 1.4 dB at 10 kHz and 3.6 dB at 16 kHz, twice as much with two filters in a row. It came from the middle of two samples that the filter takes for its distortion. Now the loss is given back after the filter, for all types but Comb, Vowel, Ring Mod and Shift, which didn't have it. What a low-pass takes away stays away, because the correction works on what the filter lets through. Projects from 1.0 keep their sound (D83).
+
+It is a change of its own (commit ea4d513) and can be taken back on its own. **To be heard by Eetu:** `suodatin-treble-before-after.mp3`.
+
 ## D90: Most new stacks are for one drum (Eetu, 2026-12-23)
 "My preference is to process hats, cymbals, snares, and kicks separately so I won't be utilizing many full drumkit stacks, but these are useful for loops." So 55 of the 60 stacks added after 1.0 are for one kind of drum, and the five for whole kits say Loop in their name. Eetu "really liked the Rock Drum Room Attitude stack": its pair of effects (a squashed room, then a garage) is now there for each kind of drum. The stacks of 1.0 are one per genre; the new ones are named after what they do. The menu header says "One drum" instead of "One drum, by genre".
 
