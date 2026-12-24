@@ -70,12 +70,9 @@ public:
     void reset() override
     {
         phase = 1.0f;
-        held = {};
-        preLp.reset();
-        postLp.reset();
+        sampling = false;
+        converters.reset();
         lfo.reset();
-        dcCut.reset();
-        rcTop.reset();
         glitchLeft = 0;
         glitchMute = false;
         gate = 1.0f;
@@ -98,14 +95,19 @@ public:
         const int quant = mdl == broken ? 1 : pi (quantizer);
         const bool aa = mdl == sampler || (mdl == free && pb (antiAlias));
         const bool sm = mdl == sampler || (mdl == free && pb (smooth));
-        if (aa)
-            preLp.setup (false, sr, baseRate * (mdl == sampler ? 0.5f : 0.45f), mdl == sampler ? 2 : 4); // the sampler's filter is gentle
-        if (sm)
-            postLp.setup (false, sr, baseRate * 0.45f, mdl == sampler ? 2 : 4);
-        if (mdl == console)
+        converters.setCount (turnsAt (sr));
+        const double stepRate = sr / converters.getCount(); // decisions a second: what to hold, and when to fail
+        for (auto& v : converters)
         {
-            dcCut.setCutoff (sr, 90.0f);
-            rcTop.setCutoff (sr, 14000.0f);
+            if (aa)
+                v.preLp.setup (false, stepRate, baseRate * (mdl == sampler ? 0.5f : 0.45f), mdl == sampler ? 2 : 4); // the sampler's filter is gentle
+            if (sm)
+                v.postLp.setup (false, stepRate, baseRate * 0.45f, mdl == sampler ? 2 : 4);
+            if (mdl == console)
+            {
+                v.dcCut.setCutoff (stepRate, 90.0f);
+                v.rcTop.setCutoff (stepRate, 14000.0f);
+            }
         }
         const float glitchPerSecond = mdl == broken ? 3.0f * p (glitch) / 100.0f : 0.0f;
         const float gateStep = 1.0f / (0.002f * (float) sr);
@@ -116,27 +118,36 @@ public:
 
         for (int i = 0; i < n; ++i)
         {
-            float r = baseRate;
-            if (wob > 0.0f)
-                r *= std::pow (2.0f, wob * 2.0f * (inTime ? dsp::driftAt (wobblePos + i * wobbleStep) : lfo.process (sr, p (wobbleRate), dsp::Lfo::Shape::random)));
-            if (jit > 0.0f)
-                r *= 1.0f + jit * 0.5f * rng.next();
-            phase += r / (float) sr;
-            bool sample = phase >= 1.0f;
-            if (sample)
-                phase -= std::floor (phase);
+            auto& converter = converters.now();
+            const bool deciding = converters.isFirst();
+            converters.next();
+            if (deciding)
+            {
+                float r = baseRate;
+                if (wob > 0.0f)
+                    r *= std::pow (2.0f, wob * 2.0f * (inTime ? dsp::driftAt (wobblePos + i * wobbleStep) : lfo.process (stepRate, p (wobbleRate), dsp::Lfo::Shape::random)));
+                if (jit > 0.0f)
+                    r *= 1.0f + jit * 0.5f * rng.next();
+                phase += r / (float) stepRate;
+                sampling = phase >= 1.0f;
+                if (sampling)
+                    phase -= std::floor (phase);
+            }
 
             if (glitchPerSecond > 0.0f)
             {
-                if (glitchLeft > 0)
-                    --glitchLeft;
-                else if (0.5f + 0.5f * rng.next() < glitchPerSecond / (float) sr) // a new freeze or dropout
+                if (deciding)
                 {
-                    glitchMute = rng.next() < 0.0f; // half are dropouts, half are freezes
-                    glitchLeft = (int) ((0.015f + 0.035f * (0.5f + 0.5f * rng.next())) * (float) sr);
+                    if (glitchLeft > 0)
+                        --glitchLeft;
+                    else if (0.5f + 0.5f * rng.next() < glitchPerSecond / (float) stepRate) // a new freeze or dropout
+                    {
+                        glitchMute = rng.next() < 0.0f; // half are dropouts, half are freezes
+                        glitchLeft = (int) ((0.015f + 0.035f * (0.5f + 0.5f * rng.next())) * (float) stepRate);
+                    }
+                    if (glitchLeft > 0 && ! glitchMute)
+                        sampling = false; // frozen: keep repeating the last value
                 }
-                if (glitchLeft > 0 && ! glitchMute)
-                    sample = false; // frozen: keep repeating the last value
                 const float target = (glitchLeft > 0 && glitchMute) ? 0.0f : 1.0f;
                 gate += juce::jlimit (-gateStep, gateStep, target - gate);
             }
@@ -144,21 +155,23 @@ public:
             for (int ch = 0; ch < nch; ++ch)
             {
                 auto* x = b.getWritePointer (ch);
-                float v = aa ? preLp.process (x[i], ch) : x[i];
+                float v = aa ? converter.preLp.process (x[i], ch) : x[i];
                 if (mdl == sampler)
                     v = std::tanh (1.3f * v) / std::tanh (1.3f); // the input stage runs out of headroom
-                if (sample)
+                if (sampling)
                 {
-                    float q = quantize (v, levels, quant, noise);
+                    if (deciding) // the same for those that follow, or half of the noise would lie above what people hear
+                        dither[(size_t) ch] = noise * (rng.next() + rng.next()) * 0.5f / levels * 2.0f;
+                    float q = quantize (v, levels, quant, dither[(size_t) ch]);
                     if (mdl == console) // uneven DAC steps: the louder steps are slightly bigger
                         q = (q < 0.0f ? -1.0f : 1.0f) * std::pow (std::abs (q), 0.92f);
-                    held[(size_t) ch] = q;
+                    converter.held[(size_t) ch] = q;
                 }
-                float y = held[(size_t) ch];
+                float y = converter.held[(size_t) ch];
                 if (sm)
-                    y = postLp.process (y, ch);
+                    y = converter.postLp.process (y, ch);
                 if (mdl == console)
-                    y = rcTop.lowPass (dcCut.highPass (y, ch), ch);
+                    y = converter.rcTop.lowPass (converter.dcCut.highPass (y, ch), ch);
                 if (glitchPerSecond > 0.0f)
                     y *= gate;
                 x[i] = y;
@@ -166,6 +179,8 @@ public:
         }
         outLevel.apply (b, n, nch, p (level));
     }
+
+    bool changedSinceV1() const noexcept override { return true; } // D83
 
     /** How hard the sound is crushed, by Bits or by Rate: swings the ball in the readout. */
     float getGaugePosition() const override
@@ -186,9 +201,8 @@ public:
 private:
     dsp::OutLevel outLevel;
     dsp::BeatGlitch beatGlitch;
-    float quantize (float x, float levels, int mode, float noise) noexcept
+    static float quantize (float x, float levels, int mode, float dith) noexcept
     {
-        const float dith = noise * (rng.next() + rng.next()) * 0.5f / levels * 2.0f;
         if (mode == 1) // mu-law: finer steps near zero, like telephone codecs
         {
             constexpr float mu = 255.0f;
@@ -204,9 +218,16 @@ private:
 
     double sr = 44100.0;
     float phase = 1.0f;
-    std::array<float, 2> held {};
-    dsp::CutFilter preLp, postLp;
-    dsp::OnePole dcCut, rcTop;
+    bool sampling = false;
+    std::array<float, 2> dither {};
+    // At higher sample rates several converters take the samples in turns. They hold on to them at the same moments.
+    struct Converter
+    {
+        std::array<float, 2> held {};
+        dsp::CutFilter preLp, postLp;
+        dsp::OnePole dcCut, rcTop;
+    };
+    dsp::InTurns<Converter> converters;
     int glitchLeft = 0;
     bool glitchMute = false;
     float gate = 1.0f;

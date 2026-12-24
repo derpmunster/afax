@@ -895,10 +895,13 @@ public:
 
     /** The one that this sample belongs to. */
     Part& now() noexcept { return parts[(size_t) turn]; }
+    /** Is it the first one's turn, as many times a second as at 44.1 or 48 kHz? */
+    bool isFirst() const noexcept { return turn == 0; }
     void next() noexcept { turn = turn + 1 < count ? turn + 1 : 0; }
 
+    // Those that take part.
     auto begin() noexcept { return parts.begin(); }
-    auto end() noexcept { return parts.end(); }
+    auto end() noexcept { return parts.begin() + count; }
 
 private:
     std::array<Part, most> parts {};

@@ -103,6 +103,41 @@ namespace
             CHECK (std::abs (then) > 2.0 * limit);
         }
     }
+    /** How loud a steady tone comes out, every 20 ms of six seconds. */
+    std::vector<double> levels (EffectId id, const Settings& settings, double sr, Sound sound)
+    {
+        Rig r (id, sr);
+        effectOf (r.p, id).setSound (sound);
+        for (const auto& [name, value] : settings)
+            r.set (key (id) + "." + name, value);
+        auto in = silence ((int) (6.0 * sr));
+        for (int i = 0; i < in.getNumSamples(); ++i)
+            for (int ch = 0; ch < 2; ++ch)
+                in.setSample (ch, i, 0.3f * (float) std::sin (juce::MathConstants<double>::twoPi * 500.0 * i / sr));
+        const auto out = r.run (in);
+        const int length = (int) (0.02 * sr);
+        std::vector<double> db;
+        for (int at = 0; at + length <= out.getNumSamples(); at += length)
+            db.push_back (juce::Decibels::gainToDecibels ((double) out.getRMSLevel (0, at, length), -40.0));
+        return db;
+    }
+
+    /** What an effect does by chance, such as dropouts, it does at 96 kHz when it does it at 48 kHz. */
+    void checkMoments (EffectId id, const Settings& settings)
+    {
+        auto apart = [&] (Sound sound)
+        {
+            const auto a = levels (id, settings, 48000.0, sound), b = levels (id, settings, 96000.0, sound);
+            double most = 0.0;
+            for (size_t k = 0; k < std::min (a.size(), b.size()); ++k)
+                most = std::max (most, std::abs (a[k] - b[k]));
+            return most;
+        };
+        const double now = apart (Sound::latest), then = apart (Sound::v1);
+        INFO (key (id) << ": " << now << " dB apart at most, in v1.0.0 " << then << " dB");
+        CHECK (now < 1.0);
+        CHECK (then > 6.0);
+    }
 } // namespace
 
 TEST_CASE ("Piu-Pau has its notches in the same places at every sample rate", "[rates][feisseri]")
@@ -126,6 +161,12 @@ TEST_CASE ("Suodatin bites as hard and rings as bright at every sample rate", "[
     checkEveryRate (EffectId::suodatin, { { "type", 6 }, { "cutoff", 2500 }, { "resonance", 80 }, { "drive", 60 }, { "autogain", 0 } }, 0.3);
     checkEveryRate (EffectId::suodatin, { { "type", 14 }, { "cutoff", 700 }, { "resonance", 90 }, { "autogain", 0 } }, 0.3);
     checkEveryRate (EffectId::suodatin, { { "type", 19 }, { "cutoff", 1000 }, { "resonance", 90 }, { "autogain", 0 } }, 0.3);
+}
+
+TEST_CASE ("Murskaaja crushes the same way at every sample rate", "[rates][bittikrassari]")
+{
+    checkEveryRate (EffectId::bittikrassari, { { "model", 1 }, { "bits", 9 }, { "rate", 30000 }, { "mix", 50 } }, 1.2); // a sampler next to the dry sound
+    checkMoments (EffectId::bittikrassari, { { "model", 3 }, { "glitch", 100 }, { "bits", 10 }, { "rate", 9000 } });
 }
 
 TEST_CASE ("Suodatin's filters keep the treble that they let through", "[rates][suodatin]")
@@ -185,35 +226,7 @@ TEST_CASE ("Loyly hisses as loud at every sample rate", "[rates][loyly]")
 
 TEST_CASE ("Loyly's worn machine fails at the same moments at every sample rate", "[rates][loyly]")
 {
-    auto levels = [] (double sr, Sound sound) // every 20 ms of six seconds
-    {
-        Rig r (EffectId::loyly, sr);
-        effectOf (r.p, EffectId::loyly).setSound (sound);
-        for (const auto& [name, value] : Settings { { "worn", 90 }, { "grain", 0 }, { "warmth", 0 }, { "autogain", 0 } })
-            r.set (juce::String ("loyly.") + name, value);
-        auto in = silence ((int) (6.0 * sr));
-        for (int i = 0; i < in.getNumSamples(); ++i)
-            for (int ch = 0; ch < 2; ++ch)
-                in.setSample (ch, i, 0.3f * (float) std::sin (juce::MathConstants<double>::twoPi * 500.0 * i / sr));
-        const auto out = r.run (in);
-        const int length = (int) (0.02 * sr);
-        std::vector<double> db;
-        for (int at = 0; at + length <= out.getNumSamples(); at += length)
-            db.push_back (juce::Decibels::gainToDecibels ((double) out.getRMSLevel (0, at, length)));
-        return db;
-    };
-    auto apart = [&] (Sound sound)
-    {
-        const auto a = levels (48000.0, sound), b = levels (96000.0, sound);
-        double most = 0.0;
-        for (size_t k = 0; k < std::min (a.size(), b.size()); ++k)
-            most = std::max (most, std::abs (a[k] - b[k]));
-        return most;
-    };
-    const double now = apart (Sound::latest), then = apart (Sound::v1);
-    INFO (now << " dB apart at most, in v1.0.0 " << then << " dB");
-    CHECK (now < 1.0);
-    CHECK (then > 6.0);
+    checkMoments (EffectId::loyly, { { "worn", 90 }, { "grain", 0 }, { "warmth", 0 }, { "autogain", 0 } });
 }
 
 TEST_CASE ("Shhh! works as hard with every buffer size and sample rate", "[rates][diiassari]")
@@ -295,6 +308,7 @@ TEST_CASE ("At 44.1 and 48 kHz the sound of v1.0.0 and the latest one are the sa
     for (double sr : { 44100.0, 48000.0 })
         for (const auto& [id, settings] : std::vector<std::pair<EffectId, Settings>> { { EffectId::feisseri, { { "feedback", 80 }, { "style", 0 } } },
                                                                                        { EffectId::flainsari, { { "feedback", 80 }, { "manual", 1 } } },
+                                                                                       { EffectId::bittikrassari, { { "bits", 5 }, { "rate", 9000 }, { "noise", 30 }, { "jitter", 30 }, { "wobble", 30 } } },
                                                                                        { EffectId::loyly, { { "grain", 60 }, { "worn", 60 }, { "wobble", 40 } } } })
         {
             Rig now (id, sr), then (id, sr);
