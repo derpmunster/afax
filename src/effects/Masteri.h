@@ -652,13 +652,13 @@ private:
             warmHp.setCutoff (rate, 3000.0f);
             if (warmAmt <= 0.001f)
                 return;
-            for (int ch = 0; ch < channels; ++ch)
-                for (int i = 0; i < num; ++i)
-                {
-                    const float x = data[ch][i];
-                    const float part = band == 1 ? warmLp.lowPass (x, ch) : (band == 2 ? warmHp.highPass (x, ch) : x);
-                    data[ch][i] = x + warmAmt * (warm.process (part * drive, ch) / drive - part);
-                }
+            const dsp::LeftRight sound (data, channels);
+            dsp::OnePole::Both lows (warmLp), highs (warmHp);
+            for (int i = 0; i < num; ++i)
+            {
+                const dsp::Four x = sound[i], part = band == 1 ? lows.lowPass (x) : (band == 2 ? highs.highPass (x) : x);
+                sound.set (i, x + warmAmt * (warm.process (part * drive) / drive - part));
+            }
         };
 
         if (! high)

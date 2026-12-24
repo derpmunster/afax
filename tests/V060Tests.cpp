@@ -191,7 +191,8 @@ TEST_CASE ("The fast true-peak detector matches the plain 8x sinc it replaces", 
 TEST_CASE ("Maisteri costs no more than a few reverbs' worth of CPU", "[v060][masteri]")
 {
     // Relative to Kaivo on the same machine, best of several runs, so a busy build server
-    // doesn't fail it. v0.5.0 was at about 2.5 times Kaivo; v0.6.0 is at about 1.
+    // doesn't fail it. v0.5.0 was at about 2.5 times Kaivo and v0.6.0 at about 1. After 1.0
+    // Kaivo became nearly four times lighter, so the same work is now about 5 times Kaivo.
     const auto in = noise (48000.0, 1.0, 0.3f, 2);
     auto best = [&in] (EffectId id)
     {
@@ -205,7 +206,7 @@ TEST_CASE ("Maisteri costs no more than a few reverbs' worth of CPU", "[v060][ma
         }
         return t;
     };
-    CHECK (best (EffectId::masteri) < 2.0 * best (EffectId::riiverbi));
+    CHECK (best (EffectId::masteri) < 8.0 * best (EffectId::riiverbi));
 }
 
 TEST_CASE ("Maisteri: an offline bounce has the Linear EQ right from its first sample", "[v060][masteri]")

@@ -28,20 +28,25 @@ public:
     {
         sr = (float) sampleRate;
         every = std::max (1, juce::roundToInt (sampleRate / 8000.0));
+        due.set (every);
         rate = sr / (float) every;
         soften.setup (false, sampleRate, 1400.0f, 6);
         rumble.setup (true, sampleRate, 30.0f, 2);
         hiss.setup (true, sampleRate, 4000.0f, 2);
         shortest = std::max (3, (int) (rate / highestHz));
         longest = std::min (maxShift, (int) std::ceil (rate / lowestHz));
+        piece.assign ((size_t) (every * (2 * maxShift + 20) + 64), 0.0f);
         reset();
     }
+
+    void release() { piece = {}; }
 
     void reset() noexcept
     {
         soften.reset();
         rumble.reset();
         hiss.reset();
+        due.reset();
         past = {};
         finds = {};
         marks = {};
@@ -59,7 +64,7 @@ public:
         const float low = soften.process (rumble.process (x, 0), 0), high = hiss.process (x, 0);
         sum += x * x;
         hissSum += high * high;
-        if (place % every != 0)
+        if (! due (place))
             return;
         head = (head + 1) % size;
         past[(size_t) head] = low;
@@ -108,24 +113,30 @@ private:
     /** The note in the sound so far. */
     void search (double place) noexcept
     {
-        std::array<float, size> s;
+        std::array<float, size + Slide::steps> s {};
         std::array<float, size + 1> energy;
         energy[0] = 0.0f;
         const int n = 2 * longest + 4;
-        for (int i = 0; i < n; ++i) // newest first
+        for (int i = 0, at = head; i < n; ++i) // newest first
         {
-            s[(size_t) i] = past[(size_t) ((head - i + size) % size)];
+            s[(size_t) i] = past[(size_t) at];
             energy[(size_t) i + 1] = energy[(size_t) i] + s[(size_t) i] * s[(size_t) i];
+            at = at == 0 ? size - 1 : at - 1;
         }
         std::array<float, maxShift + 3> match {};
-        const int least = juce::roundToInt (0.004f * rate); // compare at least 4 ms
-        for (int shift = shortest - 1; shift <= longest + 1; ++shift)
+        const int least = juce::roundToInt (0.004f * rate); // compare a whole wave, but at least 4 ms
+        for (int first = shortest - 1; first <= longest + 1; first += Slide::steps)
         {
-            const int w = std::min (std::max (shift, least), n - shift);
-            float cross = 0.0f;
-            for (int i = 0; i < w; ++i)
-                cross += s[(size_t) i] * s[(size_t) (i + shift)];
-            match[(size_t) shift] = 2.0f * cross / (energy[(size_t) w] + energy[(size_t) (w + shift)] - energy[(size_t) shift] + 1.0e-9f);
+            const int together = std::max (first, least);
+            const Slide slide (s.data(), s.data() + first, together);
+            for (int shift = first; shift < std::min (first + Slide::steps, longest + 2); ++shift)
+            {
+                const int w = std::max (shift, least);
+                float cross = slide.cross[(size_t) (shift - first)];
+                for (int i = together; i < w; ++i)
+                    cross += s[(size_t) i] * s[(size_t) (i + shift)];
+                match[(size_t) shift] = 2.0f * cross / (energy[(size_t) w] + energy[(size_t) (w + shift)] - energy[(size_t) shift] + 1.0e-9f);
+            }
         }
         auto peak = [&] (int k) { return match[(size_t) k] > 0.0f && match[(size_t) k] >= match[(size_t) k - 1] && match[(size_t) k] >= match[(size_t) k + 1]; };
         // Longer shifts match as well: they are whole multiples of the wave. The shortest good one is the
@@ -147,10 +158,9 @@ private:
         f.centre = place;
         if (chosen > 0)
         {
-            const float a = match[(size_t) chosen - 1], b = match[(size_t) chosen], c = match[(size_t) chosen + 1], bend = a - 2.0f * b + c;
-            const float shift = (float) chosen + (std::abs (bend) > 1.0e-9f ? juce::jlimit (-0.5f, 0.5f, 0.5f * (a - c) / bend) : 0.0f);
+            const float shift = (float) chosen + peakBetween (match[(size_t) chosen - 1], match[(size_t) chosen], match[(size_t) chosen + 1]);
             f.period = shift * (float) every;
-            f.clarity = b;
+            f.clarity = match[(size_t) chosen];
             f.centre = place - 0.5 * (double) ((float) std::max (chosen, least) + shift) * every;
         }
         lastPeriod = f.clarity > 0.6f ? f.period / (float) every : 0.0f;
@@ -218,44 +228,37 @@ private:
     }
 
     /** How much later the sound around `place` comes again, looking close to `guess`. */
-    float bestFit (const SoundMemory& sound, double place, float guess) const noexcept
+    float bestFit (const SoundMemory& sound, double place, float guess) noexcept
     {
         const int half = std::max (8, (int) (0.5f * guess)), stride = guess > 300.0f ? 2 : 1;
-        const int low = std::max (2, (int) (guess * 0.96f) - 1), high = (int) std::ceil (guess * 1.04f) + 1;
-        const auto centre = (std::int64_t) std::llround (place);
+        const int low = std::max (2, (int) (guess * 0.96f) - 1), high = (int) std::ceil (guess * 1.04f) + 1, n = 2 * half / stride;
+        float* wave = piece.data();
+        sound.mono ((std::int64_t) std::llround (place) - half, 2 * half + high, wave);
+        float one = 1.0e-9f;
+        for (int i = 0; i < n; ++i)
+            one += wave[i * stride] * wave[i * stride];
         std::array<float, 3> around {}; // the match before, at and after the best shift
         float before = 0.0f, best = -2.0f;
         int at = 0;
-        bool wantNext = false;
-        for (int shift = low; shift <= high; ++shift)
+        for (int first = low; first <= high; first += Slide::steps)
         {
-            float cross = 0.0f, one = 1.0e-9f, two = 1.0e-9f;
-            for (int i = -half; i < half; i += stride)
+            const Slide slide (wave, wave + first, n, stride);
+            for (int shift = first; shift < std::min (first + Slide::steps, high + 1); ++shift)
             {
-                const float a = sound.mono (centre + i), b = sound.mono (centre + i + shift);
-                cross += a * b;
-                one += a * a;
-                two += b * b;
+                const auto k = (size_t) (shift - first);
+                const float m = 2.0f * slide.cross[k] / (one + slide.own[k]);
+                if (m > best)
+                {
+                    best = m;
+                    at = shift;
+                    around = { before, m, m };
+                }
+                else if (shift == at + 1)
+                    around[2] = m;
+                before = m;
             }
-            const float m = 2.0f * cross / (one + two);
-            if (wantNext)
-            {
-                around[2] = m;
-                wantNext = false;
-            }
-            if (m > best)
-            {
-                best = m;
-                at = shift;
-                around = { before, m, m };
-                wantNext = true;
-            }
-            before = m;
         }
-        if (at == low || at == high)
-            return guess;
-        const float bend = around[0] - 2.0f * around[1] + around[2];
-        return (float) at + (std::abs (bend) > 1.0e-9f ? juce::jlimit (-0.5f, 0.5f, 0.5f * (around[0] - around[2]) / bend) : 0.0f);
+        return at == low || at == high ? guess : (float) at + peakBetween (around[0], around[1], around[2]);
     }
 
     /** How far the loudest part of a wave lies from `place`, going round and round one period. */
@@ -280,9 +283,11 @@ private:
     }
 
     float sr = 48000.0f, rate = 8000.0f;
+    Every due;
     int every = 6, shortest = 8, longest = 133;
     CutFilter soften, rumble, hiss;
     std::array<float, size> past {};
+    std::vector<float> piece; // for bestFit: the wave and the one after it
     int head = 0, untilSearch = 0;
     float sum = 0.0f, hissSum = 0.0f, lastPeriod = 0.0f;
     std::array<Find, 128> finds {};

@@ -78,8 +78,11 @@ public:
             level[1] = level[0];
 
         const float linked = std::max (level[0], level[1]);
+        // Fully linked, both sides go down together: one of them says it all.
+        const bool alike = set.link >= 1.0f && juce::exactlyEqual (fast[0], fast[1]) && juce::exactlyEqual (slow[0], slow[1]);
+        const int sides = alike ? 1 : numChannels;
         float gains[2];
-        for (int ch = 0; ch < numChannels; ++ch)
+        for (int ch = 0; ch < sides; ++ch)
         {
             const float lv = set.link * linked + (1.0f - set.link) * level[ch];
             const float db = gainToDb (lv);
@@ -104,8 +107,13 @@ public:
             gains[ch] = dbToGain (-gr);
             grDb = std::max (grDb, gr);
         }
+        if (alike)
+        {
+            fast[1] = fast[0];
+            slow[1] = slow[0];
+        }
         g0 = gains[0];
-        g1 = numChannels > 1 ? gains[1] : gains[0];
+        g1 = sides > 1 ? gains[1] : gains[0];
     }
 
     /** Peak gain reduction since the last call (dB, positive). */

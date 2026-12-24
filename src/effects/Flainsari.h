@@ -578,14 +578,15 @@ public:
         if (sharpTo > 0.0f && sharpIn <= 0.0f)
             clearSharp();
 
-        auto* left = b.getWritePointer (0);
-        auto* right = b.getWritePointer (nch - 1);
-        Lanes from, to, weightFrom, weightTo, hzNow;
+        const auto* left = b.getReadPointer (0);
+        const auto* right = b.getReadPointer (nch - 1);
+        const dsp::LeftRight sound (b, nch);
+        Four from, to, weightFrom, weightTo, hzNow;
         std::array<Section, maxSections> coeff;
         if (followAmt != 0.0f)
             now.centre *= std::exp2 (4.0f * followAmt * playing.now());
         frequencies (now, from, weightFrom);
-        plainCoefficients (from);
+        from = plainCoefficients (from);
         if (std::max (sharpIn, sharpTo) > 0.0f)
             sharpCoefficients (now, coeff);
 
@@ -605,37 +606,31 @@ public:
             }
             frequencies (now, to, weightTo);
             hzNow = to;
-            plainCoefficients (to);
+            to = plainCoefficients (to);
             const bool sharpening = sharpIn > 0.0f || sharpTo > 0.0f, plain = sharpIn < 1.0f || sharpTo < 1.0f;
             if (sharpening)
                 sharpTargets (now, hzNow, coeff, share);
 
             for (int k = 0; k < len; ++k)
             {
-                const int i = start + k;
                 const float t = (float) (now.endless ? k + 1 : k) * share;
                 fbNow += fbStep;
-                const float in[2] { left[i], right[i] };
-                Lanes g, w, x, y {};
-                for (int v = 0; v < 4; ++v)
-                {
-                    g[v] = from[v] + t * (to[v] - from[v]);
-                    w[v] = weightFrom[v] + t * (weightTo[v] - weightFrom[v]);
-                    x[v] = in[v & 1];
-                }
+                const Four in = sound[start + k], x = dsp::firstHalves (in, in);
+                Four y;
                 if (plain)
-                    y = runPlain (x, g, fbNow, now);
+                    y = runPlain (x, from + t * (to - from), fbNow, now);
                 if (sharpening)
                 {
-                    const Lanes s = runSharp (x, coeff, fbNow, now);
+                    const Four s = runSharp (x, coeff, fbNow, now);
                     sharpIn += juce::jlimit (-fadeStep, fadeStep, sharpTo - sharpIn);
-                    for (int v = 0; v < 4; ++v)
-                        y[v] = plain ? y[v] + sharpIn * (s[v] - y[v]) : s[v];
+                    y = plain ? y + sharpIn * (s - y) : s;
                 }
-                const float outL = now.endless ? w[0] * y[0] + w[2] * y[2] : y[0], outR = now.endless ? w[1] * y[1] + w[3] * y[3] : y[1];
-                left[i] = 0.5f * (in[0] + outL);
-                if (nch > 1)
-                    right[i] = 0.5f * (in[1] + outR);
+                if (now.endless)
+                {
+                    y *= weightFrom + t * (weightTo - weightFrom);
+                    y += dsp::lastHalves (y, y);
+                }
+                sound.set (start + k, 0.5f * (in + y));
             }
             from = to;
             weightFrom = weightTo;
@@ -643,10 +638,13 @@ public:
         fresh = false;
         level.after (b, n, nch, pb (autoGain));
         liveSweep.store (now.endless ? travel : phase[0], std::memory_order_relaxed);
+        float hzLast[4], gains[4];
+        hzNow.store (hzLast);
+        weightTo.store (gains);
         for (int k = 0; k < 2; ++k)
         {
-            shown.hz[k].store (hzNow[2 * k], std::memory_order_relaxed);
-            shown.gain[k].store (now.endless ? weightTo[2 * k] : (k == 0 ? 1.0f : 0.0f), std::memory_order_relaxed);
+            shown.hz[k].store (hzLast[2 * k], std::memory_order_relaxed);
+            shown.gain[k].store (now.endless ? gains[2 * k] : (k == 0 ? 1.0f : 0.0f), std::memory_order_relaxed);
         }
         shown.sharp.store (sharpIn, std::memory_order_relaxed);
     }
@@ -685,21 +683,14 @@ public:
     int numStages() const { return settings().stages; }
 
 private:
-    // Four signals side by side: left and right, twice for the two sweeps of Endless. The loops
-    // over them are short and plain, so compilers turn them into vector instructions.
-    struct alignas (16) Lanes
-    {
-        float v[4] {};
-        float& operator[] (int i) noexcept { return v[i]; }
-        float operator[] (int i) const noexcept { return v[i]; }
-    };
+    using Four = dsp::Four; // left and right, twice for the two sweeps of Endless
     struct Settings
     {
         int stages = 4;
         bool endless = false, vintage = true;
         float depth = 0.0f, centre = 0.0f, offset = 0.0f, sharp = 0.0f;
     };
-    struct Section { Lanes g, gStep; float damp = 2.0f, dampStep = 0.0f; };
+    struct Section { Four g, gStep; float damp = 2.0f, dampStep = 0.0f; };
     static constexpr int chunk = 8, maxSections = 12;
 
     Settings settings() const noexcept
@@ -733,8 +724,9 @@ private:
     }
 
     /** Where the stages are tuned for each lane, in Hz, and how loud each lane is (Endless). */
-    void frequencies (const Settings& s, Lanes& hz, Lanes& weight) const noexcept
+    void frequencies (const Settings& s, Four& hz, Four& weight) const noexcept
     {
+        float f[4], w[4] {};
         for (int v = 0; v < 4; ++v)
         {
             const float side = (v & 1) != 0 ? s.offset : 0.0f;
@@ -743,60 +735,57 @@ private:
                 // Two phasers swept upward on a saw, half a cycle apart, crossfaded.
                 float ph = travel + (v > 1 ? 0.5f : 0.0f) + side;
                 ph -= std::floor (ph);
-                hz[v] = s.centre * std::pow (2.0f, (ph - 0.5f) * 6.0f * std::max (0.2f, s.depth));
-                const float w = std::sin (dsp::pi * ph); // fades in and out at the ends of the sweep
-                weight[v] = w * w;
+                f[v] = s.centre * std::pow (2.0f, (ph - 0.5f) * 6.0f * std::max (0.2f, s.depth));
+                const float loud = std::sin (dsp::pi * ph); // fades in and out at the ends of the sweep
+                w[v] = loud * loud;
             }
             else
             {
                 float ph = phase[v & 1] + side;
                 ph -= std::floor (ph);
-                hz[v] = v < 2 ? s.centre * std::pow (2.0f, std::sin (dsp::twoPi * ph) * 2.5f * s.depth) : hz[v & 1];
+                f[v] = v < 2 ? s.centre * std::pow (2.0f, std::sin (dsp::twoPi * ph) * 2.5f * s.depth) : f[v & 1];
             }
         }
+        hz = Four::load (f);
+        weight = Four::load (w);
     }
 
     float warped (float hz) const noexcept { return std::tan (dsp::pi * juce::jlimit (20.0f, (float) sr * 0.45f, hz) / (float) sr); }
+    Four warped (Four hz) const noexcept { return dsp::oneByOne (hz, [this] (float f) { return warped (f); }); }
 
-    void plainCoefficients (Lanes& hz) const noexcept
+    Four plainCoefficients (Four hz) const noexcept
     {
-        for (int v = 0; v < 4; ++v)
-        {
-            const float g = warped (hz[v]);
-            hz[v] = g / (1.0f + g);
-        }
+        const Four g = warped (hz);
+        return g / (1.0f + g);
     }
 
-    /** Close to tanh to the last digits that matter, at a fraction of the price. */
-    static float softClip (float x) noexcept
+    /** tanh (drive * x) / drive, close to the last digits that matter and at a fraction of the price. Every stage has to
+        wait for the one before it, so both sums are put together from halves that are worked out at the same time. */
+    static Four softClip (Four x, float drive) noexcept
     {
-        x = std::min (6.0f, std::max (-6.0f, x));
-        const float x2 = x * x;
-        return x * (34459425.0f + x2 * (4729725.0f + x2 * (135135.0f + x2 * (990.0f + x2))))
-             / (34459425.0f + x2 * (16216200.0f + x2 * (945945.0f + x2 * (13860.0f + 45.0f * x2))));
+        const float k = drive * drive, most = 6.0f / drive;
+        x = dsp::min (most, dsp::max (-most, x));
+        const Four x2 = x * x, x4 = x2 * x2;
+        const Four above = (34459425.0f + x2 * (4729725.0f * k)) + x4 * ((135135.0f * k * k + x2 * (990.0f * k * k * k)) + x4 * (k * k * k * k));
+        const Four below = (34459425.0f + x2 * (16216200.0f * k)) + x4 * ((945945.0f * k * k + x2 * (13860.0f * k * k * k)) + x4 * (45.0f * k * k * k * k));
+        return x * above / below;
     }
 
-    Lanes runPlain (const Lanes& in, const Lanes& g, float fbAmt, const Settings& s) noexcept
+    Four runPlain (Four in, Four g, float fbAmt, const Settings& s) noexcept
     {
-        Lanes x;
-        for (int v = 0; v < 4; ++v)
-            x[v] = in[v] + fbAmt * (s.vintage ? softClip (1.5f * fb[v]) / 1.5f : fb[v]);
+        const Four twice = 2.0f * g;
+        Four x = in + fbAmt * (s.vintage ? softClip (fb, 1.5f) : fb);
         for (int k = 0; k < s.stages; ++k)
         {
-            // First-order TPT allpass: ap = 2·lp − x.
+            // First-order TPT allpass: 2·lp − x, with lp = state + (x − state)·g.
             auto& state = z[(size_t) k];
-            for (int v = 0; v < 4; ++v)
-            {
-                const float d = (x[v] - state[v]) * g[v], lp = d + state[v];
-                state[v] = lp + d;
-                x[v] = 2.0f * lp - x[v];
-            }
+            const Four apart = x - state, step = apart * twice;
+            x = step + (state - apart);
+            state += step;
             if (s.vintage) // gentle OTA non-linearity
-                for (int v = 0; v < 4; ++v)
-                    x[v] = softClip (x[v] * 0.9f) / 0.9f;
+                x = softClip (x, 0.9f);
         }
-        fb = x;
-        return x;
+        return fb = x;
     }
 
     //==============================================================================
@@ -805,63 +794,46 @@ private:
 
     /** Where section `k` is tuned: apart from the others, more so the sharper they are. */
     static float sectionRatio (const Settings& s, int k) noexcept { return std::exp2 (0.9f * s.sharp * ((float) k - 0.5f * (float) (s.stages / 2 - 1))); }
-    void tuneSection (const Settings& s, const Lanes& hz, int k, Lanes& g) const noexcept
-    {
-        const float ratio = sectionRatio (s, k);
-        for (int v = 0; v < 4; ++v)
-            g[v] = v < 2 || s.endless ? warped (hz[v] * ratio) : g[v & 1];
-    }
 
     void sharpCoefficients (const Settings& s, std::array<Section, maxSections>& c) const noexcept
     {
-        Lanes hz, weight;
+        Four hz, weight;
         frequencies (s, hz, weight);
         for (int k = 0; k < s.stages / 2; ++k)
         {
-            tuneSection (s, hz, k, c[(size_t) k].g);
+            c[(size_t) k].g = warped (hz * sectionRatio (s, k));
             c[(size_t) k].damp = dampingOf (s);
         }
     }
 
-    void sharpTargets (const Settings& s, const Lanes& hz, std::array<Section, maxSections>& c, float share) const noexcept
+    void sharpTargets (const Settings& s, Four hz, std::array<Section, maxSections>& c, float share) const noexcept
     {
         for (int k = 0; k < s.stages / 2; ++k)
         {
             auto& q = c[(size_t) k];
-            Lanes g;
-            tuneSection (s, hz, k, g);
-            for (int v = 0; v < 4; ++v)
-                q.gStep[v] = (g[v] - q.g[v]) * share;
+            q.gStep = (warped (hz * sectionRatio (s, k)) - q.g) * share;
             q.dampStep = (dampingOf (s) - q.damp) * share;
         }
     }
 
-    Lanes runSharp (const Lanes& in, std::array<Section, maxSections>& c, float fbAmt, const Settings& s) noexcept
+    Four runSharp (Four in, std::array<Section, maxSections>& c, float fbAmt, const Settings& s) noexcept
     {
-        Lanes x;
-        for (int v = 0; v < 4; ++v)
-            x[v] = in[v] + fbAmt * softClip (1.5f * sharpFb[v]) / 1.5f;
+        Four x = in + fbAmt * softClip (sharpFb, 1.5f);
         for (int k = 0; k < s.stages / 2; ++k)
         {
             auto& q = c[(size_t) k];
             auto& one = band[(size_t) k];
             auto& two = low[(size_t) k];
-            const float damp = q.damp += q.dampStep;
-            for (int v = 0; v < 4; ++v)
-            {
-                q.g[v] += q.gStep[v];
-                // The gain must match the tuning on every sample, or fast sweeps blow up.
-                const float bp = (one[v] + q.g[v] * (x[v] - two[v])) / (1.0f + q.g[v] * (q.g[v] + damp)), lp = two[v] + q.g[v] * bp;
-                one[v] = 2.0f * bp - one[v];
-                two[v] = 2.0f * lp - two[v];
-                x[v] -= 2.0f * damp * bp;
-            }
+            const Four damp = q.damp += q.dampStep, g = q.g += q.gStep;
+            // The gain must match the tuning on every sample, or fast sweeps blow up.
+            const Four bp = (one + g * (x - two)) / (1.0f + g * (g + damp)), lp = two + g * bp;
+            one = 2.0f * bp - one;
+            two = 2.0f * lp - two;
+            x -= 2.0f * damp * bp;
             if (s.vintage)
-                for (int v = 0; v < 4; ++v)
-                    x[v] = softClip (x[v] * 0.9f) / 0.9f;
+                x = softClip (x, 0.9f);
         }
-        sharpFb = x;
-        return x;
+        return sharpFb = x;
     }
 
     void clearSharp() noexcept
@@ -873,9 +845,9 @@ private:
 
     double sr = 44100.0;
     dsp::LevelKeeper level;
-    std::array<Lanes, 24> z {};
-    std::array<Lanes, maxSections> band {}, low {};
-    Lanes fb, sharpFb;
+    std::array<Four, 24> z {};
+    std::array<Four, maxSections> band {}, low {};
+    Four fb, sharpFb;
     float phase[2] {}, travel = 0.0f;
     float lastFb = 0.0f, sharpIn = 0.0f;
     dsp::PlayingLevel playing;

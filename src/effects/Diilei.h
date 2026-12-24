@@ -99,7 +99,7 @@ public:
     {
         line.clear();
         lp.reset(); hp.reset(); sat.reset(); wear.reset(); duckEnv.reset();
-        wow.reset (0.0f); flutter.reset (0.3f);
+        swings.reset ({ 0.0f, 0.3f });
         fb = {};
         curDelay = -1.0f;
         fadePos = 1.0f;
@@ -173,6 +173,10 @@ public:
         const bool guarded = fbAmt > 0.95f, oldLoop = isOldSound();
         const float guardBack = 1.0f - dsp::msToCoeff (150.0f, sr);
 
+        const float slow = (float) (0.6f / sr), fast = (float) (6.5f / sr);
+        const Four swingSteps (slow, fast);
+        dsp::CutFilter::Both top (lp), bottom (hp);
+        dsp::OnePole::Both worn (wear);
         for (int i = 0; i < n; ++i)
         {
             if (glideMode)
@@ -203,12 +207,19 @@ public:
                     duckIn = std::max (duckIn, std::abs (c.sidechain->getReadPointer (1)[i]));
             }
             const float d = duckEnv.process (duckIn, 0);
-            const float duckGain = 1.0f - duckAmt * juce::jlimit (0.0f, 1.0f, (dsp::gainToDb (d) + 40.0f) / 34.0f);
+            const float duckGain = duckAmt > 0.0f ? 1.0f - duckAmt * juce::jlimit (0.0f, 1.0f, (dsp::gainToDb (d) + 40.0f) / 34.0f) : 1.0f;
 
             // Wow (slow) and flutter (fast) for tape/BBD; tiny drift for digital.
             // Depth at 100 %: wow ±1.5 ms, flutter ±0.15 ms, about ±18 cents on each pass.
-            const float modS = modAmt * (0.0015f * (float) sr * wow.process (sr, 0.6f, dsp::Lfo::Shape::sine)
-                                         + 0.00015f * (float) sr * flutter.process (sr, 6.5f, dsp::Lfo::Shape::sine));
+            float modS = 0.0f;
+            if (modAmt > 0.0f)
+            {
+                float wow, flutter;
+                swings.process (swingSteps, 0.0f).store (wow, flutter);
+                modS = modAmt * (0.0015f * (float) sr * wow + 0.00015f * (float) sr * flutter);
+            }
+            else
+                swings.advance (swingSteps);
 
             float wet[2];
             for (int ch = 0; ch < 2; ++ch)
@@ -306,19 +317,20 @@ public:
                 send[1] = (frz ? 0.0f : inR) + (frz ? 1.0f : fbAmt) * fb[1];
             }
 
+            if (! frz)
+            {
+                Four s = bottom.process (top.process ({ send[0], send[1] }));
+                s = sat.process (s * drv) / drv; // keeps runaway feedback musical
+                if (m != 0)
+                    s = worn.lowPass (s);
+                s.store (send[0], send[1]);
+                if (m == 2)
+                    for (float& x : send)
+                        x += 0.0004f * noiseGen.next();
+            }
             for (int ch = 0; ch < 2; ++ch)
             {
-                float s = send[ch];
-                if (! frz)
-                {
-                    s = hp.process (lp.process (s, ch), ch);
-                    s = sat.process (s * drv, ch) / drv; // keeps runaway feedback musical
-                    if (m != 0)
-                        s = wear.lowPass (s, ch);
-                    if (m == 2)
-                        s += 0.0004f * noiseGen.next();
-                }
-                line.push (ch, s);
+                line.push (ch, send[ch]);
                 fb[(size_t) ch] = frz ? held[ch] : back[ch];
             }
             line.advance();
@@ -379,13 +391,14 @@ public:
     }
 
 private:
+    using Four = dsp::Four;
     double sr = 44100.0;
     dsp::DelayLine line;
     dsp::CutFilter lp, hp;
     dsp::Adaa<dsp::shapers::Tanh> sat;
     dsp::OnePole wear;
     dsp::EnvelopeFollower duckEnv;
-    dsp::Lfo wow, flutter;
+    dsp::SineLfos swings; // wow and flutter
     dsp::Noise noiseGen;
     std::array<float, 2> fb {};
     float curDelay = -1.0f, prevDelay = 0.0f; // samples; prevDelay is the time being faded out

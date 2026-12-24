@@ -96,8 +96,7 @@ public:
         ageLp.reset(); noiseLp.reset(); noiseHp.reset(); crackleHp.reset();
         dcBlock.reset();
         envelope.reset();
-        wow[0].reset (0.0f); wow[1].reset (0.25f);
-        flut[0].reset (0.0f); flut[1].reset (0.4f);
+        swings.reset ({ 0.0f, 0.25f, 0.0f, 0.4f });
         wander[0].reset (0.0f); wander[1].reset (0.5f);
         click = {};
         ember = {};
@@ -196,18 +195,16 @@ public:
             a.splitLp.setCutoff (rate, 220.0f);
             a.preEmph.setup (dsp::Svf::Type::highShelf, rate, 3000.0f, 0.7f, v.emphasisDb * W);
             a.deEmph.setup (dsp::Svf::Type::highShelf, rate, 3000.0f, 0.7f, -v.emphasisDb * W);
-            for (int ch = 0; ch < nch; ++ch)
+            const float still = std::tanh (biasAmt);
+            dsp::OnePole::Both splitLp (a.splitLp);
+            dsp::Svf::Both preEmph (a.preEmph), deEmph (a.deEmph);
+            const dsp::LeftRight sound (data, nch);
+            for (int i = 0; i < num; ++i)
             {
-                auto* x = data[ch];
-                for (int i = 0; i < num; ++i)
-                {
-                    float s = x[i];
-                    const float lo = a.splitLp.lowPass (s, ch);
-                    s = a.preEmph.process (s + lo * lowExtra, ch);
-                    const float y = model == console ? a.soft.process (s * drive * 0.5f, ch) * 2.0f
-                                                     : a.sat.process (s * drive + biasAmt, ch) - std::tanh (biasAmt);
-                    x[i] = a.deEmph.process (y * norm, ch);
-                }
+                Four s = sound[i];
+                s = preEmph.process (s + splitLp.lowPass (s) * lowExtra);
+                const Four y = model == console ? a.soft.process (s * drive * 0.5f) * 2.0f : a.sat.process (s * drive + biasAmt) - still;
+                sound.set (i, deEmph.process (y * norm));
             }
         };
         const bool useHigh = pi (quality) == 1 && oversampler != nullptr;
@@ -230,6 +227,12 @@ public:
         }
 
         // Pass 2: tone, grain and wobble at the plugin rate.
+        const dsp::LeftRight sound (b, nch);
+        dsp::OnePole::Both dc (dcBlock), hissTop (noiseLp), hissBottom (noiseHp), tickBottom (crackleHp);
+        dsp::Svf::Both bumpF (bump), lowF (lowShelf), highF (highShelf), low (toneLow), middle (toneMid), top (toneTop);
+        dsp::CutFilter::Both aged (ageLp);
+        const float wowStep = (float) (0.55f / sr), flutterStep = (float) (6.5f / sr), apart = spread * 0.35f;
+        const Four swingSteps (wowStep, wowStep, flutterStep, flutterStep), swingOffsets (0.0f, apart, 0.0f, apart);
         for (int i = 0; i < n; ++i)
         {
             float d = std::abs (input.getSample (0, i));
@@ -260,32 +263,39 @@ public:
                 clickOut = ember[1];
             }
 
-            float shared = rng.next();
+            Four y = sound[i] / (1.0f + 0.5f * lowExtra);
+            y = bumpF.process (dc.highPass (y));
+            y = highF.process (lowF.process (aged.process (y)));
+            if (shaping)
+                y = top.process (middle.process (low.process (y)));
+
+            // Grain on top, spread across the stereo field by Stereo Drift.
+            const float shared = (1.0f - spread) * rng.next(), own = spread * rng.next(), other = nch > 1 ? spread * rng.next() : own;
+            const Four hiss = hissBottom.highPass (hissTop.lowPass (Four (shared + own, shared + other)));
+            const Four pan (1.0f - std::max (0.0f, click.pan), 1.0f + std::min (0.0f, click.pan));
+            y += noiseGain * hiss + tickBottom.highPass (clickOut * pan);
+
+            // Wobble.
+            float out[2], mod[2] {};
+            y.store (out[0], out[1]);
+            if (wob > 0.0f)
+            {
+                float swing[4];
+                swings.process (swingSteps, swingOffsets).store (swing);
+                for (int ch = 0; ch < nch; ++ch)
+                    mod[ch] = wowDepth * (0.7f * swing[ch] + 0.3f * wander[(size_t) ch].process (sr, 0.3f, dsp::Lfo::Shape::random))
+                              + flutDepth * swing[2 + ch];
+            }
+            else
+            {
+                swings.advance (swingSteps);
+                for (int ch = 0; ch < nch; ++ch)
+                    wander[(size_t) ch].advance (sr, 0.3f);
+            }
             for (int ch = 0; ch < nch; ++ch)
             {
-                auto* x = b.getWritePointer (ch);
-                float y = x[i] / (1.0f + 0.5f * lowExtra);
-                y = dcBlock.highPass (y, ch);
-                y = bump.process (y, ch);
-                y = ageLp.process (y, ch);
-                y = highShelf.process (lowShelf.process (y, ch), ch);
-                if (shaping)
-                    y = toneTop.process (toneMid.process (toneLow.process (y, ch), ch), ch);
-
-                // Grain on top, spread across the stereo field by Stereo Drift.
-                const float own = rng.next();
-                float hiss = noiseLp.lowPass ((1.0f - spread) * shared + spread * own, ch);
-                hiss = noiseHp.highPass (hiss, ch);
-                const float pan = ch == 0 ? 1.0f - std::max (0.0f, click.pan) : 1.0f + std::min (0.0f, click.pan);
-                y += noiseGain * hiss + crackleHp.highPass (clickOut * pan, ch);
-
-                // Wobble.
-                line.push (ch, y);
-                const float off = ch == 0 ? 0.0f : spread * 0.35f;
-                const float mod = wowDepth * (0.7f * wow[(size_t) ch].process (sr, 0.55f, dsp::Lfo::Shape::sine, off)
-                                              + 0.3f * wander[(size_t) ch].process (sr, 0.3f, dsp::Lfo::Shape::random))
-                                  + flutDepth * flut[(size_t) ch].process (sr, 6.5f, dsp::Lfo::Shape::sine, off);
-                x[i] = line.read (ch, baseDelay + mod);
+                line.push (ch, out[ch]);
+                b.getWritePointer (ch)[i] = line.read (ch, baseDelay + mod[ch]);
             }
             line.advance();
         }
@@ -326,6 +336,7 @@ public:
     double getTailSeconds() const override { return 1.5; } // grain fades out over about 1.3 s
 
 private:
+    using Four = dsp::Four;
     static constexpr double baseDelayMs = 1.5;
     double sr = 44100.0;
     float baseDelay = 72.0f;
@@ -357,22 +368,23 @@ private:
         ear.setCutoff (sr, 200.0f);
         double sum = 0.0;
         const int nch = std::min (2, b.getNumChannels());
-        for (int ch = 0; ch < nch; ++ch)
+        const float *left = b.getReadPointer (0), *right = b.getReadPointer (nch - 1);
+        dsp::OnePole::Both above (ear);
+        for (int i = 0; i < n; ++i)
         {
-            const auto* x = b.getReadPointer (ch);
-            for (int i = 0; i < n; ++i)
-            {
-                const float y = ear.highPass (x[i], ch);
-                sum += y * y;
-            }
+            float l, r;
+            const Four y = above.highPass ({ left[i], right[i] });
+            (y * y).store (l, r);
+            sum += (double) l + r;
         }
-        return (float) std::sqrt (sum / std::max (1, n * nch));
+        return (float) std::sqrt (sum / std::max (1, n * 2));
     }
     dsp::CutFilter ageLp;
     dsp::OnePole noiseLp, noiseHp, crackleHp, dcBlock;
     dsp::EnvelopeFollower envelope;
     dsp::Noise rng;
-    dsp::Lfo wow[2], flut[2], wander[2];
+    dsp::SineLfos swings; // wow left and right, flutter left and right
+    dsp::Lfo wander[2];
     dsp::DelayLine line;
     dsp::AutoGain ag;
     float lastGain = 1.0f;

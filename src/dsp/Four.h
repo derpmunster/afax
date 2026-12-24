@@ -15,8 +15,9 @@ namespace afax::dsp
 {
 
 /** Four numbers that go through the same arithmetic at once, with the vector instructions every computer the
-    plugin runs on has. Each of them gets exactly what a float on its own would get, to the last bit, so a loop
-    can move from float to Four without changing the sound. A stereo sound sits in the first two. */
+    plugin runs on has. Each of them gets what a float on its own would get, so a loop can move from float to Four
+    without changing the sound: to the last bit on Intel, and within that bit on ARM, where compilers join a
+    multiplication and an addition of floats into one step. A stereo sound sits in the first two. */
 struct Four
 {
    #if JUCE_INTEL
@@ -33,11 +34,12 @@ struct Four
     Four (float a, float b, float c = 0.0f, float d = 0.0f) noexcept : v (_mm_setr_ps (a, b, c, d)) {}
     static Four load (const float* from) noexcept { return _mm_loadu_ps (from); }
     void store (float* to) const noexcept { _mm_storeu_ps (to, v); }
-    /** The first two only. */
+    float first() const noexcept { return _mm_cvtss_f32 (v); }
+    /** The first two only. If both are the same place, it keeps the first. */
     void store (float& a, float& b) const noexcept
     {
-        _mm_store_ss (&a, v);
         _mm_store_ss (&b, _mm_shuffle_ps (v, v, _MM_SHUFFLE (1, 1, 1, 1)));
+        _mm_store_ss (&a, v);
     }
    #else
     Four (float all) noexcept : v (vdupq_n_f32 (all)) {}
@@ -48,10 +50,11 @@ struct Four
     }
     static Four load (const float* from) noexcept { return vld1q_f32 (from); }
     void store (float* to) const noexcept { vst1q_f32 (to, v); }
+    float first() const noexcept { return vgetq_lane_f32 (v, 0); }
     void store (float& a, float& b) const noexcept
     {
-        vst1q_lane_f32 (&a, v, 0);
         vst1q_lane_f32 (&b, v, 1);
+        vst1q_lane_f32 (&a, v, 0);
     }
    #endif
 
@@ -103,11 +106,25 @@ inline Four toFour (FourInts a) noexcept { return _mm_cvtepi32_ps (a.v); }
 inline Four powerOfTwo (FourInts k) noexcept { return _mm_castsi128_ps (_mm_slli_epi32 (_mm_add_epi32 (k.v, _mm_set1_epi32 (127)), 23)); }
 /** Where one of the lowest bits is set: `bit` 0 for odd numbers. */
 inline Which hasBit (FourInts k, int bit) noexcept { return { _mm_castsi128_ps (_mm_srai_epi32 (_mm_slli_epi32 (k.v, 31 - bit), 31)) }; }
+/** A positive number is `rest` times 2 to the power of what comes back; `rest` is between 0.707 and 1.414. */
+inline Four takePowerOfTwo (Four a, Four& rest) noexcept
+{
+    const __m128i bits = _mm_castps_si128 (a.v), k = _mm_srai_epi32 (_mm_sub_epi32 (bits, _mm_set1_epi32 (0x3f3504f3)), 23);
+    rest = _mm_castsi128_ps (_mm_sub_epi32 (bits, _mm_slli_epi32 (k, 23)));
+    return _mm_cvtepi32_ps (k);
+}
 /** Rows become columns. */
 inline void transpose (Four& a, Four& b, Four& c, Four& d) noexcept { _MM_TRANSPOSE4_PS (a.v, b.v, c.v, d.v); }
+/** The first and the second change places. */
+inline Four swapped (Four a) noexcept { return _mm_shuffle_ps (a.v, a.v, _MM_SHUFFLE (3, 2, 0, 1)); }
 /** The first two of `a`, then the first two of `b`; and the last two of both. */
 inline Four firstHalves (Four a, Four b) noexcept { return _mm_movelh_ps (a.v, b.v); }
 inline Four lastHalves (Four a, Four b) noexcept { return _mm_movehl_ps (b.v, a.v); }
+/** What neighbours add up to: the two pairs of `a`, then the two of `b`. */
+inline Four pairSums (Four a, Four b) noexcept
+{
+    return _mm_add_ps (_mm_shuffle_ps (a.v, b.v, _MM_SHUFFLE (2, 0, 2, 0)), _mm_shuffle_ps (a.v, b.v, _MM_SHUFFLE (3, 1, 3, 1)));
+}
 #else
 inline Four operator+ (Four a, Four b) noexcept { return vaddq_f32 (a.v, b.v); }
 inline Four operator- (Four a, Four b) noexcept { return vsubq_f32 (a.v, b.v); }
@@ -127,6 +144,12 @@ inline FourInts nearest (Four a) noexcept { return { vcvtnq_s32_f32 (a.v) }; }
 inline Four toFour (FourInts a) noexcept { return vcvtq_f32_s32 (a.v); }
 inline Four powerOfTwo (FourInts k) noexcept { return vreinterpretq_f32_s32 (vshlq_n_s32 (vaddq_s32 (k.v, vdupq_n_s32 (127)), 23)); }
 inline Which hasBit (FourInts k, int bit) noexcept { return { vreinterpretq_f32_u32 (vtstq_s32 (k.v, vdupq_n_s32 (1 << bit))) }; }
+inline Four takePowerOfTwo (Four a, Four& rest) noexcept
+{
+    const int32x4_t bits = vreinterpretq_s32_f32 (a.v), k = vshrq_n_s32 (vsubq_s32 (bits, vdupq_n_s32 (0x3f3504f3)), 23);
+    rest = vreinterpretq_f32_s32 (vsubq_s32 (bits, vshlq_n_s32 (k, 23)));
+    return vcvtq_f32_s32 (k);
+}
 inline void transpose (Four& a, Four& b, Four& c, Four& d) noexcept
 {
     const auto ab = vtrnq_f32 (a.v, b.v), cd = vtrnq_f32 (c.v, d.v);
@@ -135,8 +158,10 @@ inline void transpose (Four& a, Four& b, Four& c, Four& d) noexcept
     c = vcombine_f32 (vget_high_f32 (ab.val[0]), vget_high_f32 (cd.val[0]));
     d = vcombine_f32 (vget_high_f32 (ab.val[1]), vget_high_f32 (cd.val[1]));
 }
+inline Four swapped (Four a) noexcept { return vcombine_f32 (vrev64_f32 (vget_low_f32 (a.v)), vget_high_f32 (a.v)); }
 inline Four firstHalves (Four a, Four b) noexcept { return vcombine_f32 (vget_low_f32 (a.v), vget_low_f32 (b.v)); }
 inline Four lastHalves (Four a, Four b) noexcept { return vcombine_f32 (vget_high_f32 (a.v), vget_high_f32 (b.v)); }
+inline Four pairSums (Four a, Four b) noexcept { return vpaddq_f32 (a.v, b.v); }
 #endif
 
 inline Four& Four::operator+= (Four b) noexcept { return *this = *this + b; }
@@ -157,6 +182,23 @@ Four oneByOne (Four x, Function&& f) noexcept
     return { f (a[0]), f (a[1]), f (a[2]), f (a[3]) };
 }
 
+namespace curves
+{
+    constexpr float ln2High = 0.693145752f, ln2Low = 1.42860677e-6f; // together the logarithm of 2
+
+    /** e to the power of r, less 1 + r, for r within half the logarithm of 2. */
+    inline Four expRest (Four r) noexcept
+    {
+        return r * r * (0.5f + r * (0.166666657f + r * (0.0416663475f + r * (0.00833339151f + r * (0.00139416521f + r * 0.000198459587f)))));
+    }
+    /** The logarithm of 1 + z, for z from -0.293 to 0.415. */
+    inline Four logNear1 (Four z) noexcept
+    {
+        const Four q = 0.333333105f + z * (-0.250000089f + z * (0.200022161f + z * (-0.166681871f + z * (0.142175451f + z * (-0.124005415f + z * (0.11898876f + z * (-0.117131136f + z * 0.0676855296f)))))));
+        return z + z * z * (z * q - 0.5f);
+    }
+}
+
 /** A sine that takes 1 for a full turn; `x` from -1000 to 1000. */
 inline Four sineOfTurns (Four x) noexcept
 {
@@ -172,6 +214,38 @@ inline Four sineOfTurns (Four x) noexcept
    #endif
 }
 
+/** Sine and cosine of an angle in radians, up to a thousand turns either way. */
+inline void sineAndCosine (Four x, Four& sine, Four& cosine) noexcept
+{
+   #if AFAX_LIBRARY_CURVES
+    sine = oneByOne (x, [] (float t) { return std::sin (t); });
+    cosine = oneByOne (x, [] (float t) { return std::cos (t); });
+   #else
+    const auto quarter = nearest (x * 0.636619772f);
+    const Four n = toFour (quarter);
+    const Four r = ((x - n * 1.5703125f) - n * 4.83751297e-4f) - n * 7.54978995e-8f, u = r * r; // a quarter of a turn in three parts
+    const Four s = r + r * u * (-0.166666552f + u * (0.00833215564f + u * -0.000195146320f));
+    const Four c = 1.0f + u * (-0.5f + u * (0.0416666456f + u * (-0.00138873619f + u * 2.44377297e-5f)));
+    const auto odd = hasBit (quarter, 0), half = hasBit (quarter, 1);
+    const Four a = choose (odd, c, s), b = choose (odd, s, c);
+    sine = choose (half, -a, a);
+    cosine = choose (hasBit (nearest (n + 1.0f), 1), -b, b);
+   #endif
+}
+
+/** e to the power of x, for x from -87 to 88: any gain there is. */
+inline Four expOf (Four x) noexcept
+{
+   #if AFAX_LIBRARY_CURVES
+    return oneByOne (x, [] (float t) { return std::exp (t); });
+   #else
+    x = min (max (x, -87.0f), 88.0f);
+    const auto k = nearest (x * 1.44269504f);
+    const Four n = toFour (k), r = (x - n * curves::ln2High) - n * curves::ln2Low;
+    return powerOfTwo (k) * (1.0f + (r + curves::expRest (r)));
+   #endif
+}
+
 /** e to the power of x, minus 1, for x from 0 down. Exact near 0 too. */
 inline Four expm1Below0 (Four x) noexcept
 {
@@ -180,10 +254,21 @@ inline Four expm1Below0 (Four x) noexcept
    #else
     x = max (x, -60.0f); // -1 from there on
     const auto k = nearest (x * 1.44269504f);
-    const Four n = toFour (k), r = (x - n * 0.693145752f) - n * 1.42860677e-6f;
-    const Four e = r + r * r * (0.5f + r * (0.166666657f + r * (0.0416663475f + r * (0.00833339151f + r * (0.00139416521f + r * 0.000198459587f)))));
+    const Four n = toFour (k), r = (x - n * curves::ln2High) - n * curves::ln2Low;
     const Four scale = powerOfTwo (k);
-    return scale * e + (scale - 1.0f);
+    return scale * (r + curves::expRest (r)) + (scale - 1.0f);
+   #endif
+}
+
+/** The natural logarithm of a positive number. */
+inline Four logOf (Four x) noexcept
+{
+   #if AFAX_LIBRARY_CURVES
+    return oneByOne (x, [] (float t) { return std::log (t); });
+   #else
+    Four m;
+    const Four k = takePowerOfTwo (x, m);
+    return k * curves::ln2High + (curves::logNear1 (m - 1.0f) + k * curves::ln2Low);
    #endif
 }
 
@@ -194,10 +279,48 @@ inline Four log1pNear0 (Four x) noexcept
     return oneByOne (x, [] (float t) { return std::log1p (t); });
    #else
     const auto twice = x < -0.292893219f; // there the logarithm of twice as much, less that of 2
-    const Four z = choose (twice, x + (x + 1.0f), x), z2 = z * z;
-    const Four q = 0.333333105f + z * (-0.250000089f + z * (0.200022161f + z * (-0.166681871f + z * (0.142175451f + z * (-0.124005415f + z * (0.11898876f + z * (-0.117131136f + z * 0.0676855296f)))))));
-    const Four y = z + z2 * (z * q - 0.5f);
+    const Four y = curves::logNear1 (choose (twice, x + (x + 1.0f), x));
     return choose (twice, y - 0.693147182f, y);
+   #endif
+}
+
+/** The natural logarithm of 1 + x, for x from 0 up. Exact near 0 too. */
+inline Four log1pAbove0 (Four x) noexcept
+{
+   #if AFAX_LIBRARY_CURVES
+    return oneByOne (x, [] (float t) { return std::log1p (t); });
+   #else
+    const Four u = 1.0f + x, lost = choose (x < 1.0f, x - (u - 1.0f), 1.0f - (u - x)); // what adding 1 rounded off
+    Four m;
+    const Four k = takePowerOfTwo (u, m);
+    const Four z = choose (x < 0.41421356f, x, (m - 1.0f) + lost * (m / u));
+    return k * curves::ln2High + (curves::logNear1 (z) + k * curves::ln2Low);
+   #endif
+}
+
+/** The hyperbolic tangent. */
+inline Four tanhOf (Four x) noexcept
+{
+   #if AFAX_LIBRARY_CURVES
+    return oneByOne (x, [] (float t) { return std::tanh (t); });
+   #else
+    const Four e = expm1Below0 (-2.0f * abs (x));
+    return copySign (-e / (2.0f + e), x);
+   #endif
+}
+
+/** The angle, in radians, that has this tangent. */
+inline Four atanOf (Four x) noexcept
+{
+   #if AFAX_LIBRARY_CURVES
+    return oneByOne (x, [] (float t) { return std::atan (t); });
+   #else
+    // Measured from 90, 45 or 0 degrees, whichever is nearest.
+    const Four a = abs (x);
+    const auto steep = a > 2.41421356f, flat = a < 0.414213562f;
+    const Four z = choose (steep, -1.0f, choose (flat, a, a - 1.0f)) / choose (steep, a, choose (flat, 1.0f, a + 1.0f)), u = z * z;
+    const Four y = z + z * u * (-0.333333164f + u * (0.19998461f + u * (-0.142433107f + u * (0.105920784f + u * -0.0607361197f))));
+    return copySign (choose (steep, 1.57079637f, choose (flat, 0.0f, 0.785398185f)) + y, x);
    #endif
 }
 

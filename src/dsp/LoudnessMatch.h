@@ -19,22 +19,15 @@ public:
     {
         sr = (float) sampleRate;
         slow = seconds;
-        for (auto& s : sounds)
-        {
-            s.highs.setup (Svf::Type::highShelf, sampleRate, 1500.0f, 0.707f, 4.0f);
-            s.rumble.setup (Svf::Type::highPass, sampleRate, 60.0f, 0.5f);
-        }
+        highs.setup (Svf::Type::highShelf, sampleRate, 1500.0f, 0.707f, 4.0f);
+        rumble.setup (Svf::Type::highPass, sampleRate, 60.0f, 0.5f);
         reset();
     }
 
     void reset() noexcept
     {
-        for (auto& s : sounds)
-        {
-            s.highs.reset();
-            s.rumble.reset();
-            s.sum = s.power = s.lately = 0.0f;
-        }
+        states = {};
+        sounds = {};
         product = together = heard = 0.0f;
         gain = 1.0f;
         past.fill (0.0f);
@@ -42,11 +35,23 @@ public:
         moment = heldPower = stretch = 0.0f;
     }
 
-    /** One sample of both sounds: how loud it should be, and how loud it is. */
-    void listen (float wantedLeft, float wantedRight, float left, float right) noexcept
+    /** `n` samples of both sounds: how loud it should be, and how loud it is. */
+    void listen (const float* wantedLeft, const float* wantedRight, const float* left, const float* right, int n) noexcept
     {
-        const auto a = weigh (sounds[0], wantedLeft, wantedRight), b = weigh (sounds[1], left, right);
-        product += a[0] * b[0] + a[1] * b[1];
+        const Svf::Wide shelf (highs), cut (rumble);
+        auto [a, b, c, d] = states;
+        Four sums (sounds[0].sum, product, 0.0f, sounds[1].sum);
+        for (int i = 0; i < n; ++i)
+        {
+            const Four x = cut.process (shelf.process ({ wantedLeft[i], wantedRight[i], left[i], right[i] }, a, b), c, d);
+            sums += pairSums (firstHalves (x, x) * x, lastHalves (x, x) * x);
+        }
+        states = { a, b, c, d };
+        float all[4];
+        sums.store (all);
+        sounds[0].sum = all[0];
+        product = all[1];
+        sounds[1].sum = all[3];
     }
 
     /** The second sound is a held moment from here on: the first one between `oldest` and `newest`, counted
@@ -109,18 +114,7 @@ public:
     }
 
 private:
-    struct Sound
-    {
-        Svf highs, rumble;
-        float sum = 0.0f, power = 0.0f, lately = 0.0f;
-    };
-
-    static std::array<float, 2> weigh (Sound& s, float left, float right) noexcept
-    {
-        const std::array<float, 2> heardAs { s.rumble.process (s.highs.process (left, 0), 0), s.rumble.process (s.highs.process (right, 1), 1) };
-        s.sum += heardAs[0] * heardAs[0] + heardAs[1] * heardAs[1];
-        return heardAs;
-    }
+    struct Sound { float sum = 0.0f, power = 0.0f, lately = 0.0f; };
 
     /** The gain that makes the second power the first one. */
     float toMatch (float first, float second) const noexcept
@@ -128,6 +122,8 @@ private:
         return first > 1.0e-8f && second > 1.0e-8f ? juce::jlimit (0.25f, 4.0f, std::sqrt (first / second)) : gain;
     }
 
+    Svf highs, rumble; // how ears weigh a sound; `states` are those of both sounds, left and right, in each of the two
+    std::array<Four, 4> states {};
     std::array<Sound, 2> sounds {};
     std::array<float, 4096> past {}; // how loud the first sound was, update by update
     unsigned updates = 0;

@@ -80,8 +80,10 @@ public:
         er.setMaxSamples ((int) (0.25 * sr), 2);
         for (auto& d : diffusers)
             d.setMaxSamples ((int) (700 * scale * 3.2f), 2);
-        for (auto& l : lines)
-            l.setMaxSamples ((int) (4000 * scale * 3.2f) + 64, 1);
+        lines.setMaxSamples ((int) (4000 * scale * 3.2f) + 64, numLines);
+        bassSplit = dsp::OnePole::coefficient (sr, 250.0f);
+        for (int k = 0; k < numLines; ++k)
+            swayStep[(size_t) k] = (float) ((0.15f + 0.035f * (float) k) / sr);
 
         // Velvet-noise early reflection taps: sparse, random sign, spread over ~80 ms.
         dsp::Noise rng;
@@ -108,7 +110,7 @@ public:
     {
         pre.release(); er.release();
         for (auto& d : diffusers) d.release();
-        for (auto& l : lines) l.release();
+        lines.release();
         echo.release(); bloomer.release(); shiftLine.release(); shaped.release();
     }
 
@@ -116,11 +118,10 @@ public:
     {
         pre.clear(); er.clear();
         for (auto& d : diffusers) d.clear();
-        for (auto& l : lines) l.clear();
-        for (auto& f : damp) f.reset();
-        for (auto& f : bassSplit) f.reset();
-        for (auto& o : lfos) o.reset();
-        for (int k = 0; k < numLines; ++k) lfos[(size_t) k].reset ((float) k / numLines);
+        lines.clear();
+        dampState = {};
+        bassState = {};
+        for (int k = 0; k < numLines; ++k) sway[(size_t) k] = (float) k / numLines;
         lowCutF.reset(); highCutF.reset(); duckEnv.reset();
         scaleNow = scaleNext = 0.0f;
         sizeFade = 1.0f;
@@ -168,16 +169,13 @@ public:
         const float bassRt = rt60 * p (bassMult);
         const float dampHz = std::min (20000.0f, p (damping) * sp.bright);
         for (int k = 0; k < numLines; ++k)
-        {
             for (size_t s = 0; s < 2; ++s)
             {
-                len[s][k] = std::min ((float) lines[(size_t) k].capacity() - 40.0f, baseLen[k] * fsScale * scales[s]);
+                len[s][k] = std::min ((float) lines.capacity() - 40.0f, baseLen[k] * fsScale * scales[s]);
                 gHigh[s][(size_t) k] = std::pow (10.0f, -3.0f * len[s][k] / (rt60 * (float) sr));
                 gLow[s][(size_t) k] = std::pow (10.0f, -3.0f * len[s][k] / (bassRt * (float) sr));
             }
-            damp[(size_t) k].setCutoff (sr, pb (freeze) ? 20000.0f : dampHz);
-            bassSplit[(size_t) k].setCutoff (sr, 250.0f);
-        }
+        damp = dsp::OnePole::coefficient (sr, pb (freeze) ? 20000.0f : dampHz);
         const float diffG = 0.75f * sp.diff * p (diffusion) / 100.0f;
         const float preWanted = std::max (1.0f, p (predelay) * 0.001f * (float) sr);
         if (fresh)
@@ -230,194 +228,242 @@ public:
         if (shapeTo > 0.0f)
             shaped.set (pi (tail) == 1 ? dsp::ShapedTail::gated : dsp::ShapedTail::reversed, p (tailLength) * 0.001f);
 
-        for (int i = 0; i < n; ++i)
+        // Everything is worked out in runs of a few samples, stage by stage: that is several times lighter
+        // than sample by sample. A run is never longer than the shortest way round in here.
+        float diffTime[2][numDiff][2];
+        float shortest = (float) std::min ({ longestRun, bloomer.shortest(), shaped.shortest() }) + 1.0f;
+        for (size_t s = 0; s < 2; ++s)
+            for (int k = 0; k < numDiff; ++k)
+                for (int ch = 0; ch < 2; ++ch)
+                {
+                    diffTime[s][k][ch] = diffLen[k] * fsScale * std::max (0.3f, scales[s]) * (ch == 1 ? 1.07f : 1.0f);
+                    shortest = std::min (shortest, diffTime[s][k][ch]);
+                }
+        const int most = std::max (1, (int) shortest - 1);
+
+        for (int start = 0, m = 0; start < n; start += m)
         {
-            const float inL = b.getReadPointer (0)[i];
-            const float inR = nch > 1 ? b.getReadPointer (1)[i] : inL;
+            m = std::min (most, n - start);
+            const float* in[2] { b.getReadPointer (0) + start, b.getReadPointer (nch - 1) + start };
+            float x[2][runRoom];
 
             // While Size is moving, every read blends the old size with the new one.
-            const float fade = sizeFade;
-            const bool fading = fade < 1.0f;
-            auto blend = [fade] (float a, float z) { return a + fade * (z - a); };
-            sizeFade = std::min (1.0f, sizeFade + fadeStep);
+            float fades[runRoom];
+            int fading = 0; // that many samples of this run
+            for (; fading < m && sizeFade < 1.0f; ++fading)
+            {
+                fades[fading] = sizeFade;
+                sizeFade = std::min (1.0f, sizeFade + fadeStep);
+            }
+            auto blend = [&] (const float* old, float* now)
+            {
+                for (int i = 0; i < fading; ++i)
+                    now[i] = old[i] + fades[i] * (now[i] - old[i]);
+            };
 
             // Echo In: repeats that go into the reverb, and are heard a little on their own.
-            float feedL = inL, feedR = inR, echoOut[2] {};
+            float echoOut[2][runRoom];
+            for (int ch = 0; ch < 2; ++ch)
+                std::copy_n (in[ch], m, x[ch]);
             if (echoing)
-            {
-                if (echoFade >= 1.0f && std::abs (echoWanted - echoTime) > 1.0f)
+                for (int i = 0; i < m; ++i)
                 {
-                    echoOld = echoTime; // a new time fades in, so the repeats keep their pitch
-                    echoTime = echoWanted;
-                    echoFade = 0.0f;
+                    if (echoFade >= 1.0f && std::abs (echoWanted - echoTime) > 1.0f)
+                    {
+                        echoOld = echoTime; // a new time fades in, so the repeats keep their pitch
+                        echoTime = echoWanted;
+                        echoFade = 0.0f;
+                    }
+                    const float a = echoAmt.next (echoTo);
+                    for (int ch = 0; ch < 2; ++ch)
+                    {
+                        float e = echo.read (ch, echoTime);
+                        if (echoFade < 1.0f)
+                        {
+                            const float old = echo.read (ch, echoOld);
+                            e = old + echoFade * (e - old);
+                        }
+                        e = echoTone[(size_t) ch].lowPass (e, 0);
+                        echo.push (ch, (frz ? 0.0f : in[ch][i]) + echoFb * e);
+                        echoOut[ch][i] = a * e;
+                        x[ch][i] += echoOut[ch][i];
+                    }
+                    echo.advance();
+                    echoFade = std::min (1.0f, echoFade + echoFadeStep);
                 }
-                const float a = echoAmt.next (echoTo);
-                const float in[2] { inL, inR };
-                for (int ch = 0; ch < 2; ++ch)
-                {
-                    float e = echo.read (ch, echoTime);
-                    if (echoFade < 1.0f)
-                        e = echo.read (ch, echoOld) + echoFade * (e - echo.read (ch, echoOld));
-                    e = echoTone[(size_t) ch].lowPass (e, 0);
-                    echo.push (ch, (frz ? 0.0f : in[ch]) + echoFb * e);
-                    echoOut[ch] = a * e;
-                }
-                echo.advance();
-                echoFade = std::min (1.0f, echoFade + echoFadeStep);
-                feedL += echoOut[0];
-                feedR += echoOut[1];
-            }
+            if (frz)
+                for (auto& side : x)
+                    std::fill_n (side, m, 0.0f);
 
             // Pre-delay.
-            pre.push (0, frz ? 0.0f : feedL);
-            pre.push (1, frz ? 0.0f : feedR);
-            if (preFade >= 1.0f && std::abs (preWanted - preTime) > 0.01f)
-            {
-                preOld = preTime; // a new pre-delay fades in, without clicks or a change of pitch
-                preTime = preWanted;
-                preFade = 0.0f;
-            }
-            float x[2] { pre.read (0, preTime), pre.read (1, preTime) };
-            if (preFade < 1.0f)
+            if (preFade >= 1.0f && std::abs (preWanted - preTime) <= 0.01f)
             {
                 for (int ch = 0; ch < 2; ++ch)
-                    x[ch] = pre.read (ch, preOld) + preFade * (x[ch] - pre.read (ch, preOld));
-                preFade = std::min (1.0f, preFade + preFadeStep);
+                {
+                    pre.push (ch, x[ch], m);
+                    pre.read (ch, preTime, x[ch], m);
+                }
+                pre.advance (m);
             }
-            pre.advance();
+            else
+                for (int i = 0; i < m; ++i)
+                {
+                    if (preFade >= 1.0f && std::abs (preWanted - preTime) > 0.01f)
+                    {
+                        preOld = preTime; // a new pre-delay fades in, without clicks or a change of pitch
+                        preTime = preWanted;
+                        preFade = 0.0f;
+                    }
+                    for (int ch = 0; ch < 2; ++ch)
+                    {
+                        pre.push (ch, x[ch][i]);
+                        x[ch][i] = pre.read (ch, preTime);
+                        if (preFade < 1.0f)
+                        {
+                            const float old = pre.read (ch, preOld);
+                            x[ch][i] = old + preFade * (x[ch][i] - old);
+                        }
+                    }
+                    pre.advance();
+                    preFade = std::min (1.0f, preFade + preFadeStep);
+                }
 
             // Early reflections (tapped delay, stereo-decorrelated by tap parity).
-            er.push (0, x[0]);
-            er.push (1, x[1]);
-            float erOut[2] {};
-            for (int t = 0; t < numTaps; ++t)
-            {
-                const float d = erTime[(size_t) t];
-                const int ch = t & 1;
-                float v = er.read (ch, d * scales[1] * (float) sr);
-                if (fading)
-                    v = blend (er.read (ch, d * scales[0] * (float) sr), v);
-                erOut[ch] += erGain[(size_t) t] * v;
-            }
-            er.advance();
+            float erOut[2][runRoom] {}, now[runRoom], old[runRoom];
+            for (int ch = 0; ch < 2; ++ch)
+                er.push (ch, x[ch], m);
+            if (erMix > 0.0f)
+                for (int t = 0; t < numTaps; ++t)
+                {
+                    const float d = erTime[(size_t) t];
+                    const int ch = t & 1;
+                    er.read (ch, d * scales[1] * (float) sr, now, m);
+                    if (fading > 0)
+                    {
+                        er.read (ch, d * scales[0] * (float) sr, old, fading);
+                        blend (old, now);
+                    }
+                    for (int i = 0; i < m; i += 4)
+                        (Four::load (erOut[ch] + i) + erGain[(size_t) t] * Four::load (now + i)).store (erOut[ch] + i);
+                }
+            er.advance (m);
 
             // Shimmer: a pitched copy joins what goes into the tail, and climbs a second step.
             if (shimmering)
-            {
-                const float a = shimmerAmt.next (shimmerTo);
-                const float keep = 1.0f / std::sqrt (1.0f + shimmerGain * shimmerGain * a * a); // same tail level
-                for (int ch = 0; ch < 2; ++ch)
+                for (int i = 0; i < m; ++i)
                 {
-                    auto& h = heads[(size_t) ch];
-                    h.step (speed, grain[ch]);
-                    float v = h.read (shiftLine, ch, dsp::PitchHeads::swing (speed, grain[ch]) + 0.006f * (float) sr);
-                    v = shiftTone[(size_t) ch].lowPass (v, 0);
-                    v = shiftTone[(size_t) ch].lowPass (v, 1);
-                    v -= shiftLow.lowPass (v, ch);
-                    shiftLine.push (ch, x[ch] + 0.4f * v);
-                    x[ch] = keep * (x[ch] + shimmerGain * a * v);
+                    const float a = shimmerAmt.next (shimmerTo);
+                    const float keep = 1.0f / std::sqrt (1.0f + shimmerGain * shimmerGain * a * a); // same tail level
+                    for (int ch = 0; ch < 2; ++ch)
+                    {
+                        auto& h = heads[(size_t) ch];
+                        h.step (speed, grain[ch]);
+                        float v = h.read (shiftLine, ch, dsp::PitchHeads::swing (speed, grain[ch]) + 0.006f * (float) sr);
+                        v = shiftTone[(size_t) ch].lowPass (v, 0);
+                        v = shiftTone[(size_t) ch].lowPass (v, 1);
+                        v -= shiftLow.lowPass (v, ch);
+                        shiftLine.push (ch, x[ch][i] + 0.4f * v);
+                        x[ch][i] = keep * (x[ch][i] + shimmerGain * a * v);
+                    }
+                    shiftLine.advance();
                 }
-                shiftLine.advance();
-            }
 
             // Bloom: long all-passes spread the attack over most of a second.
-            float bloomNow = 0.0f;
+            float bloomNow[runRoom];
             if (blooming)
             {
-                bloomNow = bloomAmt.next (bloomTo);
-                const float straight = std::cos (halfPi * bloomNow), smeared = std::sin (halfPi * bloomNow);
+                float straight[runRoom], smeared[runRoom];
+                for (int i = 0; i < m; ++i)
+                {
+                    bloomNow[i] = bloomAmt.next (bloomTo);
+                    const bool same = i > 0 && juce::exactlyEqual (bloomNow[i], bloomNow[i - 1]);
+                    straight[i] = same ? straight[i - 1] : std::cos (halfPi * bloomNow[i]);
+                    smeared[i] = same ? smeared[i - 1] : std::sin (halfPi * bloomNow[i]);
+                }
                 for (int ch = 0; ch < 2; ++ch)
-                    x[ch] = straight * x[ch] + smeared * bloomer.process (x[ch], ch, 0.62f);
-                bloomer.advance();
+                {
+                    std::copy_n (x[ch], m, now);
+                    bloomer.process (now, m, ch, 0.62f);
+                    for (int i = 0; i < m; ++i)
+                        x[ch][i] = straight[i] * x[ch][i] + smeared[i] * now[i];
+                }
+                bloomer.advance (m);
             }
 
             // Input diffusion: Schroeder allpasses.
             for (int k = 0; k < numDiff; ++k)
+            {
+                auto& line = diffusers[(size_t) k];
                 for (int ch = 0; ch < 2; ++ch)
                 {
-                    const float d = diffLen[k] * fsScale, side = ch == 1 ? 1.07f : 1.0f;
-                    float delayed = diffusers[(size_t) k].read (ch, d * std::max (0.3f, scales[1]) * side);
-                    if (fading)
-                        delayed = blend (diffusers[(size_t) k].read (ch, d * std::max (0.3f, scales[0]) * side), delayed);
-                    const float v = x[ch] + diffG * delayed;
-                    diffusers[(size_t) k].push (ch, v);
-                    x[ch] = delayed - diffG * v;
+                    line.read (ch, diffTime[1][k][ch], now, m);
+                    if (fading > 0)
+                    {
+                        line.read (ch, diffTime[0][k][ch], old, fading);
+                        blend (old, now);
+                    }
+                    float in4[runRoom];
+                    for (int i = 0; i < m; i += 4)
+                    {
+                        const Four delayed = Four::load (now + i), v = Four::load (x[ch] + i) + diffG * delayed;
+                        v.store (in4 + i);
+                        (delayed - diffG * v).store (x[ch] + i);
+                    }
+                    line.push (ch, in4, m);
                 }
-            for (auto& d : diffusers)
-                d.advance();
+                line.advance (m);
+            }
 
-            // FDN: read, damp, mix (Householder), write back with input.
-            float out[numLines];
-            float sum = 0.0f;
-            for (int k = 0; k < numLines; ++k)
-            {
-                const float mod = modSamples * lfos[(size_t) k].process (sr, 0.15f + 0.035f * (float) k, dsp::Lfo::Shape::sine);
-                float v = lines[(size_t) k].read (0, len[1][k] + mod);
-                float low = gLow[1][(size_t) k], high = gHigh[1][(size_t) k];
-                if (fading)
-                {
-                    v = blend (lines[(size_t) k].read (0, len[0][k] + mod), v);
-                    low = blend (gLow[0][(size_t) k], low);
-                    high = blend (gHigh[0][(size_t) k], high);
-                }
-                const float lowPart = bassSplit[(size_t) k].lowPass (v, 0);
-                v = lowPart * low + (v - lowPart) * high;
-                v = damp[(size_t) k].lowPass (v, 0);
-                out[k] = v;
-                sum += v;
-            }
-            const float h = 2.0f / numLines * sum;
-            float lateL = 0.0f, lateR = 0.0f;
-            for (int k = 0; k < numLines; ++k)
-            {
-                const float in = (k & 1) ? x[1] : x[0];
-                lines[(size_t) k].push (0, out[k] - h + (frz ? 0.0f : in * 0.5f));
-                lines[(size_t) k].advance();
-                // Output taps with alternating signs per side.
-                lateL += ((k % 4) < 2 ? out[k] : -out[k]);
-                lateR += ((k % 4) == 0 || (k % 4) == 3 ? out[k] : -out[k]);
-            }
+            float late[2][runRoom];
+            network (x, late, m, len, modSamples, fades, fading, frz);
 
             if (shaping) // a gated or reversed tail takes the place of the natural one
             {
-                const float a = shapeAmt.next (shapeTo);
-                float out2[2];
-                shaped.process (x, out2);
-                lateL += a * (shapedGain * out2[0] - lateL);
-                lateR += a * (shapedGain * out2[1] - lateR);
-                erOut[0] *= 1.0f - a;
-                erOut[1] *= 1.0f - a;
+                float shapedOut[2][runRoom];
+                shaped.process ({ x[0], x[1] }, { shapedOut[0], shapedOut[1] }, m);
+                for (int i = 0; i < m; ++i)
+                {
+                    const float a = shapeAmt.next (shapeTo);
+                    for (int ch = 0; ch < 2; ++ch)
+                    {
+                        late[ch][i] += a * (shapedGain * shapedOut[ch][i] - late[ch][i]);
+                        erOut[ch][i] *= 1.0f - a;
+                    }
+                }
             }
             if (blooming)
-            {
-                erOut[0] *= 1.0f - bloomNow; // the first reflections would give the attack away
-                erOut[1] *= 1.0f - bloomNow;
-            }
+                for (auto& side : erOut)
+                    for (int i = 0; i < m; ++i)
+                        side[i] *= 1.0f - bloomNow[i]; // the first reflections would give the attack away
 
-            float wetL = (erOut[0] * erMix + lateL * 0.35f * lateMix);
-            float wetR = (erOut[1] * erMix + lateR * 0.35f * lateMix);
-            wetL = highCutF.process (lowCutF.process (wetL, 0), 0);
-            wetR = highCutF.process (lowCutF.process (wetR, 1), 1);
-            if (echoing)
+            float* out[2] { b.getWritePointer (0) + start, b.getWritePointer (nch - 1) + start };
+            dsp::Svf::Both low (lowCutF.section (0)), high (highCutF.section (0));
+            for (int i = 0; i < m; ++i)
             {
-                wetL += echoDirect * echoOut[0];
-                wetR += echoDirect * echoOut[1];
-            }
-            const float mid = 0.5f * (wetL + wetR), side = 0.5f * (wetL - wetR) * wid;
-            float duckIn = external ? 0.0f : std::max (std::abs (inL), std::abs (inR));
-            if (keyCh > 0)
-            {
-                duckIn = std::abs (c.sidechain->getReadPointer (0)[i]);
-                if (keyCh > 1)
-                    duckIn = std::max (duckIn, std::abs (c.sidechain->getReadPointer (1)[i]));
-            }
-            const float dk = duckEnv.process (duckIn, 0);
-            const float duckGain = 1.0f - duckAmt * juce::jlimit (0.0f, 1.0f, (dsp::gainToDb (dk) + 40.0f) / 34.0f);
-            const float g = lvl * duckGain;
+                const Four wet = high.process (low.process (Four (erOut[0][i], erOut[1][i]) * erMix + Four (late[0][i], late[1][i]) * 0.35f * lateMix));
+                float wetL, wetR;
+                wet.store (wetL, wetR);
+                if (echoing)
+                {
+                    wetL += echoDirect * echoOut[0][i];
+                    wetR += echoDirect * echoOut[1][i];
+                }
+                const float inL = in[0][i], inR = in[1][i];
+                const float mid = 0.5f * (wetL + wetR), side = 0.5f * (wetL - wetR) * wid;
+                float duckIn = external ? 0.0f : std::max (std::abs (inL), std::abs (inR));
+                if (keyCh > 0)
+                {
+                    duckIn = std::abs (c.sidechain->getReadPointer (0)[start + i]);
+                    if (keyCh > 1)
+                        duckIn = std::max (duckIn, std::abs (c.sidechain->getReadPointer (1)[start + i]));
+                }
+                const float dk = duckEnv.process (duckIn, 0);
+                const float g = duckAmt > 0.0f ? lvl * (1.0f - duckAmt * juce::jlimit (0.0f, 1.0f, (dsp::gainToDb (dk) + 40.0f) / 34.0f)) : lvl;
 
-            b.getWritePointer (0)[i] = inL * dryGain + (mid + side) * g;
-            if (nch > 1)
-                b.getWritePointer (1)[i] = inR * dryGain + (mid - side) * g;
+                out[0][i] = inL * dryGain + (mid + side) * g;
+                if (nch > 1)
+                    out[1][i] = inR * dryGain + (mid - side) * g;
+            }
         }
         rtShown.store (rt60);
         shapeShown.store (pi (tail));
@@ -450,13 +496,80 @@ public:
     }
 
 private:
+    using Four = dsp::Four;
     static constexpr int numDiff = 4, numTaps = 18;
+    static constexpr int longestRun = dsp::DelayLine::longestRun, runRoom = longestRun + 4; // they are filled in fours
+
+    /** The feedback delay network for `m` samples: read the eight lines, damp them, mix them (Householder)
+        and write them back with the input. Four lines go through the same filters at a time. */
+    void network (const float (&in)[2][runRoom], float (&late)[2][runRoom], int m, const float (&len)[2][numLines],
+                  float modSamples, const float* fades, int fading, bool frozen) noexcept
+    {
+        float out[numLines][runRoom];
+        for (int first = 0; first < numLines; first += 4)
+        {
+            auto four = [first] (const float* all) { return Four::load (all + first); };
+            const Four length = four (len[1]), lengthWas = four (len[0]), step = four (swayStep.data());
+            const Four low = four (gLow[1].data()), lowWas = four (gLow[0].data());
+            const Four high = four (gHigh[1].data()), highWas = four (gHigh[0].data());
+            const Four bassG = bassSplit, dampG = damp;
+            Four phase = four (sway.data()), bass = four (bassState.data()), damped = four (dampState.data());
+            Four now[runRoom];
+            for (int i = 0; i < m; ++i)
+            {
+                const Four mod = modSamples * dsp::sineOfTurns (phase);
+                phase += step;
+                phase = choose (phase < 1.0f, phase, phase - 1.0f);
+                Four v = lines.readChannels (first, length + mod, i), l = low, h = high;
+                if (i < fading)
+                {
+                    const Four was = lines.readChannels (first, lengthWas + mod, i), fade = fades[i];
+                    v = was + fade * (v - was);
+                    l = lowWas + fade * (low - lowWas);
+                    h = highWas + fade * (high - highWas);
+                }
+                const Four lowPart = dsp::OnePole::lowPass (v, bass, bassG);
+                now[i] = dsp::OnePole::lowPass (lowPart * l + (v - lowPart) * h, damped, dampG);
+            }
+            phase.store (sway.data() + first);
+            bass.store (bassState.data() + first);
+            damped.store (dampState.data() + first);
+            for (int i = 0; i < m; i += 4)
+            {
+                transpose (now[i], now[i + 1], now[i + 2], now[i + 3]);
+                for (int k = 0; k < 4; ++k)
+                    now[i + k].store (out[first + k] + i);
+            }
+        }
+
+        for (int i = 0; i < m; i += 4)
+        {
+            Four v[numLines], sum, left, right;
+            for (int k = 0; k < numLines; ++k)
+            {
+                v[k] = Four::load (out[k] + i);
+                sum += v[k];
+                left += (k % 4) < 2 ? v[k] : -v[k]; // output taps with alternating signs per side
+                right += (k % 4) == 0 || (k % 4) == 3 ? v[k] : -v[k];
+            }
+            const Four h = 2.0f / numLines * sum;
+            const Four feed[2] { frozen ? Four (0.0f) : Four::load (in[0] + i) * 0.5f, frozen ? Four (0.0f) : Four::load (in[1] + i) * 0.5f };
+            for (int k = 0; k < numLines; ++k)
+                (v[k] - h + feed[k & 1]).store (out[k] + i);
+            left.store (late[0] + i);
+            right.store (late[1] + i);
+        }
+        for (int k = 0; k < numLines; ++k)
+            lines.push (k, out[k], m);
+        lines.advance (m);
+    }
+
     double sr = 44100.0;
     dsp::DelayLine pre, er;
     std::array<dsp::DelayLine, numDiff> diffusers;
-    std::array<dsp::DelayLine, numLines> lines;
-    std::array<dsp::OnePole, numLines> damp, bassSplit;
-    std::array<dsp::Lfo, numLines> lfos;
+    dsp::DelayLine lines;
+    float damp = 0.5f, bassSplit = 0.5f;
+    std::array<float, numLines> dampState {}, bassState {}, sway {}, swayStep {};
     std::array<std::array<float, numLines>, 2> gHigh {}, gLow {};
     static constexpr float sizeFadeSeconds = 0.08f;
     float scaleNow = 0.0f, scaleNext = 0.0f, sizeFade = 1.0f;

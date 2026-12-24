@@ -79,15 +79,13 @@ public:
         const float g = dsp::dbToGain (p (gain)), gFrom = lastGain < 0.0f ? g : lastGain; // ramped, so automation has no steps
         lastGain = g;
         for (int ch = 0; ch < nch; ++ch)
-        {
             b.applyGainRamp (ch, 0, n, gFrom, g);
-            if (pi (style) == 2) // Loud: soft-clip the top 2 dB before the limiter to keep peaks short
-            {
-                auto* x = b.getWritePointer (ch);
-                const float k = dsp::dbToGain (ceil + 2.0f);
-                for (int i = 0; i < n; ++i)
-                    x[i] = k * loudClip.process (x[i] / k, ch);
-            }
+        if (pi (style) == 2) // Loud: soft-clip the top 2 dB before the limiter to keep peaks short
+        {
+            const dsp::LeftRight sound (b, nch);
+            const float k = dsp::dbToGain (ceil + 2.0f);
+            for (int i = 0; i < n; ++i)
+                sound.set (i, k * loudClip.process (sound[i] / k));
         }
 
         clipper.process (b, n, dsp::dbToGain (ceil), dsp::dbToGain (p (clip)));

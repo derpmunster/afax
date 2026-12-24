@@ -70,9 +70,8 @@ public:
         cores[0].prepare (sr, spec.maximumBlockSize, false);
         cores[1].prepare (sr * 2.0, spec.maximumBlockSize * 2, true);
         ag.prepare (sr);
-        const juce::dsp::ProcessSpec stereo { sr, spec.maximumBlockSize, 2 };
-        before.prepare (stereo);
-        after.prepare (stereo);
+        before.prepare (sr);
+        after.prepare (sr);
     }
 
     void release() override
@@ -155,9 +154,9 @@ public:
         // twice that inside the oversampler (High), which keeps harmonics from folding back.
         auto runCore = [&] (Core& k, float* const* data, int num, double rate)
         {
-            k.x1.setCutoffFrequency (v.f1);
-            k.x2.setCutoffFrequency (v.f2);
-            k.ap2.setCutoffFrequency (v.f2);
+            k.x1.setCutoff (rate, v.f1);
+            k.x2.setCutoff (rate, v.f2);
+            k.ap2.setCutoff (rate, v.f2);
             k.subLp.setCutoff (rate, v.f1 * 0.8f);
             k.subHp.setCutoff (rate, 30.0f);
 
@@ -180,6 +179,12 @@ public:
             else if (subWasOn && ! k.subOn)
                 k.sub.reset();
 
+            // The lows and the mids of both channels share one saturator: left low, right low, left mid, right mid.
+            const float still = std::tanh (midBias), lowOut = std::sqrt (lowDrive), midOut = std::sqrt (midDrive);
+            const Four drive (lowDrive, lowDrive, midDrive, midDrive), lean (0.0f, 0.0f, midBias, midBias);
+            const Four rest (0.0f, 0.0f, still, still), driven (lowOut, lowOut, midOut, midOut);
+            dsp::OnePole::Both subLp (k.subLp), subHp (k.subHp);
+            const dsp::LeftRight sound (data, nch);
             for (int i = 0; i < num; ++i)
             {
                 if (k.subOn)
@@ -198,50 +203,40 @@ public:
                     punchGain = dsp::dbToGain (juce::jlimit (0.0f, 12.0f, liftDb * punchAmt));
                 }
 
-                float lo[2] {}, mi[2] {}, hi[2] {};
-                for (int ch = 0; ch < nch; ++ch)
-                {
-                    float rest;
-                    k.x1.processSample (ch, data[ch][i], lo[ch], rest);
-                    k.x2.processSample (ch, rest, mi[ch], hi[ch]);
-                    lo[ch] = k.ap2.processSample (ch, lo[ch]);
-                }
+                Four lo, mi, hi, above;
+                k.x1.split (sound[i], lo, above);
+                k.x2.split (above, mi, hi);
+                lo = k.ap2.allPass (lo);
                 if (mono && nch == 2)
-                    lo[0] = lo[1] = 0.5f * (lo[0] + lo[1]);
-
-                float g0, g1;
-                k.squashComp.process (mi[0], nch > 1 ? mi[1] : mi[0], g0, g1, nch);
-                const float sg[2] { g0, g1 };
-
-                float y[2] {};
-                for (int ch = 0; ch < nch; ++ch)
                 {
-                    // Low: warm saturation plus psychoacoustic harmonics of the sub.
-                    float l = k.lowSat.process (lo[ch] * lowDrive, ch) / std::sqrt (lowDrive);
-                    const float harm = k.subHp.highPass (std::abs (k.subLp.lowPass (lo[ch], ch)) * 2.0f, ch);
-                    l += subAmt * harm;
-
-                    // Mid: asymmetric "grease" saturation and parallel squash.
-                    float m = (k.midSat.process (mi[ch] * midDrive + midBias, ch) - std::tanh (midBias)) / std::sqrt (midDrive);
-                    m += squashMix * mi[ch] * sg[ch] * 2.0f;
-
-                    // High: keep the original, add saturated harmonics on top (exciter).
-                    const float h = hi[ch] + exciter * k.highSat.process (hi[ch] * 4.0f, ch);
-
-                    y[ch] = l + m + h;
+                    float l, r;
+                    lo.store (l, r);
+                    lo = 0.5f * (l + r);
                 }
 
+                float m[2], g[2];
+                mi.store (m[0], m[1]);
+                k.squashComp.process (m[0], m[1], g[0], g[1], nch);
+
+                // Low: warm saturation plus psychoacoustic harmonics of the sub.
+                // Mid: asymmetric "grease" saturation and parallel squash.
+                const Four bent = (k.lowMidSat.process (firstHalves (lo, mi) * drive + lean) - rest) / driven;
+                const Four harm = subHp.highPass (abs (subLp.lowPass (lo)) * 2.0f);
+                const Four lows = bent + subAmt * harm;
+                const Four mids = lastHalves (bent, bent) + squashMix * mi * Four (g[0], g[1]) * 2.0f;
+
+                // High: keep the original, add saturated harmonics on top (exciter).
+                const Four highs = hi + exciter * k.highSat.process (hi * 4.0f);
+
+                Four y = lows + mids + highs;
                 if (lardMix > 0.0f)
                 {
-                    float lg0, lg1;
-                    k.lardComp.process (y[0], nch > 1 ? y[1] : y[0], lg0, lg1, nch);
-                    const float lg[2] { lg0, lg1 };
-                    for (int ch = 0; ch < nch; ++ch)
-                        y[ch] += lardMix * k.lardSat.process (y[ch] * lg[ch] * lardMakeup, ch);
+                    float a[2], lg[2];
+                    y.store (a[0], a[1]);
+                    k.lardComp.process (a[0], a[1], lg[0], lg[1], nch);
+                    y += lardMix * k.lardSat.process (y * Four (lg[0], lg[1]) * lardMakeup);
                 }
-
-                for (int ch = 0; ch < nch; ++ch)
-                    data[ch][i] = y[ch] * punchGain;
+                sound.set (i, y * punchGain);
             }
         };
 
@@ -255,14 +250,14 @@ public:
             const float gStart = lastGain;
             const float gEnd = (pb (autoGain) ? ag.update (inRms, outRms, n) : 1.0f) * dsp::dbToGain (p (level));
             lastGain = gEnd;
-            for (int ch = 0; ch < nch; ++ch)
-                for (int i = 0; i < num; ++i)
-                {
-                    float out = data[ch][i] * (gStart + (gEnd - gStart) * (float) (i + 1) / (float) num);
-                    if (clipOn)
-                        out = 0.98f * k.clip.process (out / 1.47f, ch); // unity gain below the knee, 0.98 at most (v0.5.0: was +3.5 dB)
-                    data[ch][i] = out;
-                }
+            const dsp::LeftRight sound (data, nch);
+            for (int i = 0; i < num; ++i)
+            {
+                Four out = sound[i] * (gStart + (gEnd - gStart) * (float) (i + 1) / (float) num);
+                if (clipOn)
+                    out = 0.98f * k.clip.process (out / 1.47f); // unity gain below the knee, 0.98 at most (v0.5.0: was +3.5 dB)
+                sound.set (i, out);
+            }
         };
 
         const bool useHigh = pi (quality) == 1 && oversampler != nullptr;
@@ -325,12 +320,13 @@ public:
     }
 
 private:
+    using Four = dsp::Four;
     double sr = 44100.0;
     /** Everything that depends on the rate it runs at: one core for Eco, one for High. */
     struct Core
     {
-        juce::dsp::LinkwitzRileyFilter<float> x1, x2, ap2;
-        dsp::Adaa<dsp::shapers::Tanh> lowSat, midSat;
+        dsp::Crossover x1, x2, ap2;
+        dsp::Adaa<dsp::shapers::Tanh> lowMidSat;
         dsp::Adaa<dsp::shapers::Atan> highSat;
         dsp::Adaa<dsp::shapers::Tanh> lardSat;
         dsp::Adaa<dsp::shapers::Cubic> clip;
@@ -346,14 +342,10 @@ private:
 
         void prepare (double rate, juce::uint32 maxBlock, bool oversampled)
         {
-            for (auto* sat : { &lowSat, &midSat, &lardSat })
+            for (auto* sat : { &lowMidSat, &lardSat })
                 sat->stepInEarly (true); // each works on part of the sound, or beside it
             highSat.stepInEarly (true);
             clip.stepInEarly (oversampled);
-            const juce::dsp::ProcessSpec s2 { rate, maxBlock, 2 };
-            for (auto* f : { &x1, &x2, &ap2 })
-                f->prepare (s2);
-            ap2.setType (juce::dsp::LinkwitzRileyFilterType::allpass);
             squashComp.prepare (rate);
             lardComp.prepare (rate);
             sub.prepare (rate);
@@ -367,7 +359,7 @@ private:
         {
             for (auto* f : { &x1, &x2, &ap2 })
                 f->reset();
-            lowSat.reset(); midSat.reset(); highSat.reset(); lardSat.reset(); clip.reset();
+            lowMidSat.reset(); highSat.reset(); lardSat.reset(); clip.reset();
             subLp.reset(); subHp.reset();
             squashComp.reset(); lardComp.reset();
             punchFast.reset(); punchSlow.reset();
@@ -403,12 +395,7 @@ private:
     /** The level of the lows, mids and highs over the last moment. */
     struct BandMeter
     {
-        void prepare (const juce::dsp::ProcessSpec& spec)
-        {
-            low.prepare (spec);
-            high.prepare (spec);
-            rate = (float) spec.sampleRate;
-        }
+        void prepare (double sampleRate) { rate = sampleRate; }
         void reset()
         {
             low.reset();
@@ -418,21 +405,25 @@ private:
         }
         void measure (const juce::AudioBuffer<float>& b, int nch, int n, float f1, float f2) noexcept
         {
-            low.setCutoffFrequency (f1);
-            high.setCutoffFrequency (f2);
-            float sum[3] {};
-            for (int ch = 0; ch < nch; ++ch)
-                for (int i = 0; i < n; ++i)
-                {
-                    float part[3], rest;
-                    low.processSample (ch, b.getSample (ch, i), part[0], rest);
-                    high.processSample (ch, rest, part[1], part[2]);
-                    for (int k = 0; k < 3; ++k)
-                        sum[k] += part[k] * part[k];
-                }
-            const float keep = std::exp (-(float) n / (0.2f * rate));
+            low.setCutoff (rate, f1);
+            high.setCutoff (rate, f2);
+            const float *left = b.getReadPointer (0), *right = b.getReadPointer (nch - 1);
+            Four sum[3];
+            for (int i = 0; i < n; ++i)
+            {
+                Four part[3], rest;
+                low.split ({ left[i], right[i] }, part[0], rest);
+                high.split (rest, part[1], part[2]);
+                for (int k = 0; k < 3; ++k)
+                    sum[k] += part[k] * part[k];
+            }
+            const float keep = std::exp (-(float) n / (0.2f * (float) rate));
             for (size_t k = 0; k < 3; ++k)
-                shown[k].store (keep * shown[k].load (std::memory_order_relaxed) + (1.0f - keep) * sum[k] / (float) (n * nch), std::memory_order_relaxed);
+            {
+                float l, r;
+                sum[k].store (l, r);
+                shown[k].store (keep * shown[k].load (std::memory_order_relaxed) + (1.0f - keep) * (l + r) / (float) (2 * n), std::memory_order_relaxed);
+            }
         }
         std::array<float, 3> read() const noexcept
         {
@@ -443,9 +434,9 @@ private:
         }
 
     private:
-        juce::dsp::LinkwitzRileyFilter<float> low, high;
+        dsp::Crossover low, high;
         std::array<std::atomic<float>, 3> shown {};
-        float rate = 48000.0f;
+        double rate = 48000.0;
     };
 
     std::array<Core, 2> cores;

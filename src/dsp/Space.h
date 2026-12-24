@@ -59,6 +59,25 @@ public:
     }
     void advance() noexcept { for (auto& s : stage) s.advance(); }
 
+    /** A run of samples, in place; advance (n) after both channels. Every length must be at least the run. */
+    void process (float* x, int n, int ch, float g) noexcept
+    {
+        float kept[DelayLine::longestRun + 3];
+        for (size_t k = 0; k < 4; ++k)
+        {
+            const float* past = stage[k].run (ch, len[(size_t) ch][k]);
+            for (int i = 0; i < n; i += 4)
+            {
+                const Four delayed = Four::load (past + i), v = Four::load (x + i) + g * delayed;
+                v.store (kept + i);
+                (delayed - g * v).store (x + i);
+            }
+            stage[k].push (ch, kept, n);
+        }
+    }
+    void advance (int n) noexcept { for (auto& s : stage) s.advance (n); }
+    int shortest() const noexcept { return len[0][0]; }
+
 private:
     std::array<DelayLine, 4> stage;
     std::array<std::array<int, 4>, 2> len {};
@@ -128,6 +147,7 @@ class ShapedTail
 {
 public:
     enum Shape { gated, reversed };
+    int shortest() const noexcept { return soft.shortest(); }
     static constexpr int numTaps = 96;
     static constexpr float maxSeconds = 2.0f;
 
@@ -161,33 +181,42 @@ public:
         wantedShape = shape;
     }
 
-    void process (const float (&in)[2], float (&out)[2]) noexcept
+    /** A run of samples of both channels. */
+    void process (const float* const (&in)[2], float* const (&out)[2], int n) noexcept
     {
-        if (fade >= 1.0f && (std::abs (wantedSeconds - shown) > 0.0005f || wantedShape != shownShape))
-        {
-            const bool first = shown < 0.0f;
-            shown = wantedSeconds;
-            shownShape = wantedShape;
-            current ^= 1;
-            place (sets[(size_t) current]);
-            fade = first ? 1.0f : 0.0f;
-        }
         for (int ch = 0; ch < 2; ++ch)
-            line.push (ch, in[ch]);
-        const bool fading = fade < 1.0f;
-        for (int ch = 0; ch < 2; ++ch)
+            line.push (ch, in[ch], n);
+        for (int done = 0; done < n;)
         {
-            float v = sum (sets[(size_t) current], ch);
-            if (fading)
+            if (fade >= 1.0f && (std::abs (wantedSeconds - shown) > 0.0005f || wantedShape != shownShape))
             {
-                const float old = sum (sets[(size_t) (current ^ 1)], ch);
-                v = old + fade * (v - old);
+                const bool first = shown < 0.0f;
+                shown = wantedSeconds;
+                shownShape = wantedShape;
+                current ^= 1;
+                place (sets[(size_t) current]);
+                fade = first ? 1.0f : 0.0f;
             }
-            out[ch] = soft.process (v, ch, 0.55f);
+            const int rest = n - done;
+            for (int ch = 0; ch < 2; ++ch)
+                sum (sets[(size_t) current], ch, done, rest, out[ch] + done);
+            if (fade >= 1.0f)
+                break;
+            // Another length or shape: the new taps fade in over the old ones.
+            float old[2][DelayLine::longestRun + 3];
+            for (int ch = 0; ch < 2; ++ch)
+                sum (sets[(size_t) (current ^ 1)], ch, done, rest, old[ch]);
+            for (int i = 0; i < rest && fade < 1.0f; ++i, ++done)
+            {
+                for (int ch = 0; ch < 2; ++ch)
+                    out[ch][done] = old[ch][i] + fade * (out[ch][done] - old[ch][i]);
+                fade = std::min (1.0f, fade + fadeStep);
+            }
         }
-        soft.advance();
-        line.advance();
-        fade = std::min (1.0f, fade + fadeStep);
+        for (int ch = 0; ch < 2; ++ch)
+            soft.process (out[ch], n, ch, 0.55f);
+        soft.advance (n);
+        line.advance (n);
     }
 
 private:
@@ -216,12 +245,20 @@ private:
         }
     }
 
-    float sum (const Taps& taps, int ch) const noexcept
+    /** `n` samples, from `later` samples into the run on. */
+    void sum (const Taps& taps, int ch, int later, int n, float* out) const noexcept
     {
-        float v = 0.0f;
+        const auto& gain = taps.gain[(size_t) ch];
+        const float* from[numTaps];
         for (size_t t = 0; t < (size_t) numTaps; ++t)
-            v += taps.gain[(size_t) ch][t] * line.readInt (ch, taps.time[(size_t) ch][t]);
-        return v;
+            from[t] = line.run (ch, taps.time[(size_t) ch][t]) + later;
+        for (int i = 0; i < n; i += 4)
+        {
+            Four v = 0.0f;
+            for (size_t t = 0; t < (size_t) numTaps; ++t)
+                v += gain[t] * Four::load (from[t] + i);
+            v.store (out + i);
+        }
     }
 
     double sr = 44100.0;

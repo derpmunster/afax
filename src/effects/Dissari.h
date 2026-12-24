@@ -73,7 +73,6 @@ public:
         os4->initProcessing (spec.maximumBlockSize);
         latency.store (juce::roundToInt ((pi (quality) == 1 ? *os4 : *os2).getLatencyInSamples())); // right before the first block
         autoGainState.prepare (sr);
-        split.prepare ({ sr, spec.maximumBlockSize, 2 });
         lowDelay.setMaxSamples (256, 2);
         lowBand.setSize (2, (int) spec.maximumBlockSize);
         cleanNow.prepare (sr, 15.0f);
@@ -113,17 +112,15 @@ public:
         const int nch = std::min (2, b.getNumChannels());
         const bool cleaning = takeLowBand (b, n, nch);
         const float inRms = dsp::blockRms (b, n);
+        const dsp::LeftRight sound (b, nch);
 
         const float hp = p (preHp);
         if (hp > 21.0f)
         {
             pre.setup (true, sr, hp, 2);
-            for (int ch = 0; ch < nch; ++ch)
-            {
-                auto* x = b.getWritePointer (ch);
-                for (int i = 0; i < n; ++i)
-                    x[i] = pre.process (x[i], ch);
-            }
+            dsp::CutFilter::Both cut (pre);
+            for (int i = 0; i < n; ++i)
+                sound.set (i, cut.process (sound[i]));
         }
 
         const int character_ = pi (character);
@@ -133,12 +130,9 @@ public:
         {
             voicePreLow.setup (dsp::Svf::Type::lowShelf, sr, vc.preLowHz, 0.6f, vc.preLowDb);
             voicePreHigh.setup (dsp::Svf::Type::highShelf, sr, 2000.0f, 0.6f, vc.preHighDb);
-            for (int ch = 0; ch < nch; ++ch)
-            {
-                auto* x = b.getWritePointer (ch);
-                for (int i = 0; i < n; ++i)
-                    x[i] = voicePreHigh.process (voicePreLow.process (x[i], ch), ch);
-            }
+            dsp::Svf::Both low (voicePreLow), high (voicePreHigh);
+            for (int i = 0; i < n; ++i)
+                sound.set (i, high.process (low.process (sound[i])));
         }
 
         const bool best = pi (quality) == 1;
@@ -149,44 +143,50 @@ public:
         auto up = os.processSamplesUp (block);
 
         const float driveGain = dsp::dbToGain (p (drive)) * (voiced ? vc.gain : 1.0f);
-        const int ch_ = character_;
         const float biasAmt = p (bias) / 100.0f;
         const float dyn = p (dynamics) / 100.0f;
         envF.setup (sr * (double) os.getOversamplingFactor(), 5.0f, 80.0f);
 
-        for (size_t ch = 0; ch < up.getNumChannels(); ++ch)
+        float* const upper[2] { up.getChannelPointer (0), up.getChannelPointer (nch > 1 ? 1 : 0) };
+        const dsp::LeftRight fast (upper, nch);
+        auto distort = [&] (auto&& curve)
         {
-            auto* x = up.getChannelPointer (ch);
-            const int c2 = (int) ch;
-            for (size_t i = 0; i < up.getNumSamples(); ++i)
+            dsp::EnvelopeFollower::Both loudness (envF);
+            for (int i = 0; i < (int) up.getNumSamples(); ++i)
             {
-                float d = driveGain;
+                const Four x = fast[i];
+                Four d = driveGain;
                 if (dyn > 0.0f)
-                    d *= 1.0f + dyn * 3.0f * (envF.process (std::abs (x[i]), c2) - 0.1f);
-                const float v = x[i] * std::max (0.1f, d);
-                float y = 0.0f;
-                switch (ch_)
-                {
-                    case 0: { const float bb = biasAmt * 0.5f; y = tanhS.process (v + bb, c2) - std::tanh (bb); break; }
-                    case 1: y = atanS.process (v, c2); break;
-                    case 2: y = cubicS.process (v * 0.7f, c2) / 1.0f; break;
-                    case 3: { const float bb = 0.2f + biasAmt * 0.5f; y = hardS.process (v * 2.0f + bb, c2) - bb; break; }
-                    case 4: { y = tanhS.process (v, c2); y = y + (0.5f + 0.5f * biasAmt) * (std::abs (y) - y); break; }
-                    case 5: y = foldS.process (v * 1.5707963f + biasAmt, c2); break;
-                    case greenOverdrive: y = atanS.process (v, c2); break;                       // diodes in the feedback loop: soft, symmetric
-                    case rodent:         y = hardS.process (v * 1.5f, c2); break;                // diodes to ground after a big gain: hard
-                    case germanium:      { const float bb = 0.35f + biasAmt * 0.4f;               // starved transistor: asymmetric, even harmonics
-                                           y = tanhS.process (v * 1.5f + bb, c2) - std::tanh (bb); break; }
-                    case triangleFuzz:   y = std::tanh (2.5f * tanhS.process (v * 1.5f, c2)); break; // two clipping stages in a row
-                    case plexi:          { const float bb = 0.15f + biasAmt * 0.3f;
-                                           y = tanhS.process (v + bb, c2) - std::tanh (bb); break; }
-                    case britishStack:   { const float bb = 0.2f + biasAmt * 0.3f;                // cascaded preamp stages
-                                           y = std::tanh (2.0f * (tanhS.process (v * 1.2f + bb, c2) - std::tanh (bb))); break; }
-                    case usClean:        y = cubicS.process (v * 0.5f, c2); break;               // lots of headroom, breaks up late
-                    default: break;
-                }
-                x[i] = y;
+                    d *= 1.0f + dyn * 3.0f * (loudness.process (abs (x)) - 0.1f);
+                fast.set (i, curve (x * max (0.1f, d)));
             }
+        };
+        // A bias makes the curve lopsided, for even harmonics; what it adds on its own is taken off again.
+        auto leaning = [&] (float push, float lean)
+        {
+            distort ([&, still = std::tanh (lean)] (Four v) { return tanhS.process (v * push + lean) - still; });
+        };
+        switch (character_)
+        {
+            case 0: leaning (1.0f, biasAmt * 0.5f); break;
+            case 1: distort ([&] (Four v) { return atanS.process (v); }); break;
+            case 2: distort ([&] (Four v) { return cubicS.process (v * 0.7f); }); break;
+            case 3: distort ([&, lean = 0.2f + biasAmt * 0.5f] (Four v) { return hardS.process (v * 2.0f + lean) - lean; }); break;
+            case 4: distort ([&, turned = 0.5f + 0.5f * biasAmt] (Four v) { const Four y = tanhS.process (v); return y + turned * (abs (y) - y); }); break;
+            case 5: distort ([&] (Four v) { return foldS.process (v * 1.5707963f + biasAmt); }); break;
+            case greenOverdrive: distort ([&] (Four v) { return atanS.process (v); }); break;                          // diodes in the feedback loop: soft, symmetric
+            case rodent:         distort ([&] (Four v) { return hardS.process (v * 1.5f); }); break;                   // diodes to ground after a big gain: hard
+            case germanium:      leaning (1.5f, 0.35f + biasAmt * 0.4f); break;                                        // starved transistor: asymmetric, even harmonics
+            case triangleFuzz:   distort ([&] (Four v) { return tanhOf (2.5f * tanhS.process (v * 1.5f)); }); break;   // two clipping stages in a row
+            case plexi:          leaning (1.0f, 0.15f + biasAmt * 0.3f); break;
+            case britishStack:                                                                                         // cascaded preamp stages
+            {
+                const float lean = 0.2f + biasAmt * 0.3f, still = std::tanh (lean);
+                distort ([&] (Four v) { return tanhOf (2.0f * (tanhS.process (v * 1.2f + lean) - still)); });
+                break;
+            }
+            case usClean:        distort ([&] (Four v) { return cubicS.process (v * 0.5f); }); break;                  // lots of headroom, breaks up late
+            default:             distort ([] (Four) { return Four (0.0f); }); break;
         }
         os.processSamplesDown (block);
 
@@ -200,17 +200,19 @@ public:
         if (useLp)
             post.setup (false, sr, lp, 2);
 
-        for (int ch = 0; ch < nch; ++ch)
         {
-            auto* x = b.getWritePointer (ch);
+            dsp::OnePole::Both centre (dc);
+            dsp::Svf::Both low (lowShelf), high (highShelf);
+            dsp::CutFilter::Both top (post);
+            const bool tilted = std::abs (t) > 0.01f;
             for (int i = 0; i < n; ++i)
             {
-                float v = dc.highPass (x[i], ch);
-                if (std::abs (t) > 0.01f)
-                    v = highShelf.process (lowShelf.process (v, ch), ch);
+                Four v = centre.highPass (sound[i]);
+                if (tilted)
+                    v = high.process (low.process (v));
                 if (useLp)
-                    v = post.process (v, ch);
-                x[i] = v;
+                    v = top.process (v);
+                sound.set (i, v);
             }
         }
 
@@ -220,12 +222,10 @@ public:
             voicePostMid.setup (dsp::Svf::Type::bell, sr, vc.midHz, vc.midQ, vc.midDb);
             voicePostMid2.setup (dsp::Svf::Type::bell, sr, 2800.0f, 0.8f, vc.presenceDb);
             voiceLp.setup (false, sr, vc.lpHz, 2);
-            for (int ch = 0; ch < nch; ++ch)
-            {
-                auto* x = b.getWritePointer (ch);
-                for (int i = 0; i < n; ++i)
-                    x[i] = voiceLp.process (voicePostMid2.process (voicePostMid.process (voicePostLow.process (x[i], ch), ch), ch), ch);
-            }
+            dsp::Svf::Both low (voicePostLow), mid (voicePostMid), mid2 (voicePostMid2);
+            dsp::CutFilter::Both top (voiceLp);
+            for (int i = 0; i < n; ++i)
+                sound.set (i, top.process (mid2.process (mid.process (low.process (sound[i])))));
         }
 
         const int cab = pi (cabinet);
@@ -237,17 +237,10 @@ public:
             cabLp.setup (false, sr, cv.lpHz, 4);
             for (size_t k = 0; k < cabBell.size(); ++k)
                 cabBell[k].setup (dsp::Svf::Type::bell, sr, cv.bell[k].hz, cv.bell[k].q, cv.bell[k].db);
-            for (int ch = 0; ch < nch; ++ch)
-            {
-                auto* x = b.getWritePointer (ch);
-                for (int i = 0; i < n; ++i)
-                {
-                    float y = cabHp.process (x[i], ch);
-                    for (auto& f : cabBell)
-                        y = f.process (y, ch);
-                    x[i] = cabLp.process (y, ch);
-                }
-            }
+            dsp::CutFilter::Both bottom (cabHp), top (cabLp);
+            dsp::Svf::Both bell0 (cabBell[0]), bell1 (cabBell[1]), bell2 (cabBell[2]);
+            for (int i = 0; i < n; ++i)
+                sound.set (i, top.process (bell2.process (bell1.process (bell0.process (bottom.process (sound[i]))))));
         }
 
         if (pb (autoGain))
@@ -290,6 +283,7 @@ public:
     }
 
 private:
+    using Four = dsp::Four;
     struct Voicing
     {
         float preLowHz, preLowDb, preHighDb, postLowDb, midHz, midDb, midQ, presenceDb, lpHz, gain;
@@ -344,18 +338,16 @@ private:
         }
         wasCleaning = true;
         if (to > 0.0f)
-            split.setCutoffFrequency (hz);
+            split.setCutoff (sr, hz);
+        const dsp::LeftRight sound (b, nch), lows (lowBand, nch);
         for (int i = 0; i < n; ++i)
         {
             const float amount = cleanNow.next (to);
-            for (int ch = 0; ch < nch; ++ch)
-            {
-                auto& x = b.getWritePointer (ch)[i];
-                float lo = 0.0f, hi = 0.0f;
-                split.processSample (ch, x, lo, hi);
-                lowBand.getWritePointer (ch)[i] = amount * lo;
-                x += amount * (hi - x);
-            }
+            const Four x = sound[i];
+            Four lo, hi;
+            split.split (x, lo, hi);
+            lows.set (i, amount * lo);
+            sound.set (i, x + amount * (hi - x));
         }
         return true;
     }
@@ -382,7 +374,7 @@ private:
     }
 
     double sr = 44100.0;
-    juce::dsp::LinkwitzRileyFilter<float> split;
+    dsp::Crossover split;
     dsp::DelayLine lowDelay;
     juce::AudioBuffer<float> lowBand;
     dsp::Glide cleanNow;

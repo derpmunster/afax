@@ -3,6 +3,7 @@
 // Header-only DSP building blocks shared by the ÄfÄX effects.
 // Everything here is allocation-free after prepare()/setSize() and safe to use on the audio thread.
 
+#include "Four.h"
 #include <juce_dsp/juce_dsp.h>
 #include <array>
 #include <atomic>
@@ -28,6 +29,21 @@ inline float msToCoeff (float ms, double sampleRate) noexcept
 {
     return ms <= 0.0f ? 0.0f : std::exp (-1.0f / (0.001f * ms * (float) sampleRate));
 }
+
+/** The left and the right channel of a block, a sample of both at a time. A mono sound plays on both sides, and the
+    left one is kept. */
+class LeftRight
+{
+public:
+    LeftRight (float* const* channels, int numChannels) noexcept : left (channels[0]), right (channels[numChannels > 1 ? 1 : 0]) {}
+    LeftRight (juce::AudioBuffer<float>& b, int numChannels) noexcept : LeftRight (b.getArrayOfWritePointers(), numChannels) {}
+    Four operator[] (int i) const noexcept { return { left[i], right[i] }; }
+    void set (int i, Four x) const noexcept { x.store (left[i], right[i]); }
+
+private:
+    float* const left;
+    float* const right;
+};
 
 /** Fast deterministic noise (xorshift32), output in [-1, 1). */
 struct Noise
@@ -102,6 +118,45 @@ public:
     }
 
     void reset() noexcept { state = {}; }
+
+    /** The filter for four sounds at once. Whoever uses it keeps the two states. */
+    class Wide
+    {
+    public:
+        explicit Wide (const Svf& f) noexcept : a1 (f.a1), a2 (f.a2), a3 (f.a3), m0 (f.m0), m1 (f.m1), m2 (f.m2) {}
+        Four process (Four v0, Four& s0, Four& s1) const noexcept
+        {
+            const Four v3 = v0 - s1;
+            const Four v1 = a1 * s0 + a2 * v3;
+            const Four v2 = s1 + a2 * s0 + a3 * v3;
+            s0 = 2.0f * v1 - s0;
+            s1 = 2.0f * v2 - s1;
+            return m0 * v0 + m1 * v1 + m2 * v2;
+        }
+
+    private:
+        const Four a1, a2, a3, m0, m1, m2;
+    };
+
+    /** The filter for a run of samples with both channels at once. It takes the state along and puts it back
+        when it goes, so make it before the loop and let it go after it. */
+    class Both
+    {
+    public:
+        explicit Both (Svf& f) noexcept : svf (f), filter (f), s0 (f.state[0][0], f.state[1][0]), s1 (f.state[0][1], f.state[1][1]) {}
+        ~Both() noexcept
+        {
+            s0.store (svf.state[0][0], svf.state[1][0]);
+            s1.store (svf.state[0][1], svf.state[1][1]);
+        }
+        Four process (Four x) noexcept { return filter.process (x, s0, s1); }
+
+    private:
+        Svf& svf;
+        const Wide filter;
+        Four s0, s1;
+        JUCE_DECLARE_NON_COPYABLE (Both)
+    };
 
 private:
     float a1 = 1, a2 = 0, a3 = 0, m0 = 1, m1 = 0, m2 = 0;
@@ -209,6 +264,26 @@ public:
             s.reset();
     }
 
+    /** One of its order / 2 filters. */
+    Svf& section (int i) noexcept { return svf[(size_t) i]; }
+
+    /** Both channels at once: see Svf::Both. */
+    class Both
+    {
+    public:
+        explicit Both (CutFilter& f) noexcept : svf { Svf::Both (f.svf[0]), Svf::Both (f.svf[1]), Svf::Both (f.svf[2]), Svf::Both (f.svf[3]) }, sections (f.sections) {}
+        Four process (Four x) noexcept
+        {
+            for (int i = 0; i < sections; ++i)
+                x = svf[i].process (x);
+            return x;
+        }
+
+    private:
+        Svf::Both svf[4];
+        const int sections;
+    };
+
 private:
     std::array<Svf, 4> svf;
     int sections = 1;
@@ -218,11 +293,21 @@ private:
 class OnePole
 {
 public:
-    void setCutoff (double sampleRate, float freq) noexcept
+    static float coefficient (double sampleRate, float freq) noexcept
     {
         const float g = std::tan (pi * juce::jlimit (1.0f, (float) (sampleRate * 0.49), freq) / (float) sampleRate);
-        G = g / (1.0f + g);
+        return g / (1.0f + g);
     }
+    void setCutoff (double sampleRate, float freq) noexcept { G = coefficient (sampleRate, freq); }
+
+    /** The low-pass for four sounds at once, each with a state of its own. */
+    static Four lowPass (Four x, Four& s, Four G) noexcept
+    {
+        const Four v = (x - s) * G, y = v + s;
+        s = y + v;
+        return y;
+    }
+
     float lowPass (float x, int ch) noexcept
     {
         auto& s = z[(size_t) ch];
@@ -234,9 +319,75 @@ public:
     float highPass (float x, int ch) noexcept { return x - lowPass (x, ch); }
     void reset() noexcept { z = {}; }
 
+    /** Both channels at once: see Svf::Both. */
+    class Both
+    {
+    public:
+        explicit Both (OnePole& f) noexcept : pole (f), G (f.G), s (f.z[0], f.z[1]) {}
+        ~Both() noexcept { s.store (pole.z[0], pole.z[1]); }
+        Four lowPass (Four x) noexcept { return OnePole::lowPass (x, s, G); }
+        Four highPass (Four x) noexcept { return x - lowPass (x); }
+
+    private:
+        OnePole& pole;
+        const Four G;
+        Four s;
+        JUCE_DECLARE_NON_COPYABLE (Both)
+    };
+
 private:
     float G = 0.5f;
     std::array<float, 2> z {};
+};
+
+/** A Linkwitz-Riley crossover (24 dB an octave) for up to four channels at once. The low and the high part add up to
+    the sound with only its phases turned, and allPass() turns the phases of a part that goes round it the same way.
+    It is the filter of juce::dsp::LinkwitzRileyFilter, sample for sample. */
+class Crossover
+{
+public:
+    Crossover() noexcept { setCutoff (48000.0, 1000.0f); }
+
+    void setCutoff (double sampleRate, float hz) noexcept
+    {
+        const float to = (float) std::tan (juce::MathConstants<double>::pi * hz / sampleRate);
+        g = to;
+        damping = root2 + to;
+        h = (float) (1.0 / (1.0 + root2 * to + to * to));
+    }
+    void reset() noexcept { s1 = s2 = s3 = s4 = 0.0f; }
+
+    void split (Four x, Four& low, Four& high) noexcept
+    {
+        Four l, b, y;
+        first (x, l, b, y);
+        const Four y2 = (l - damping * s3 - s4) * h;
+        const Four b2 = g * y2 + s3;
+        s3 = g * y2 + b2;
+        low = g * b2 + s4;
+        s4 = g * b2 + low;
+        high = l - root2 * b + y - low;
+    }
+
+    Four allPass (Four x) noexcept
+    {
+        Four l, b, y;
+        first (x, l, b, y);
+        return l - root2 * b + y;
+    }
+
+private:
+    void first (Four x, Four& low, Four& band, Four& high) noexcept
+    {
+        high = (x - damping * s1 - s2) * h;
+        band = g * high + s1;
+        s1 = g * high + band;
+        low = g * band + s2;
+        s2 = g * band + low;
+    }
+
+    static constexpr float root2 = 1.41421354f;
+    Four g, h, damping, s1, s2, s3, s4;
 };
 
 //==============================================================================
@@ -260,6 +411,21 @@ public:
     void reset() noexcept { env = {}; }
     double sr = 44100.0;
 
+    /** Both channels at once: see Svf::Both. */
+    class Both
+    {
+    public:
+        explicit Both (EnvelopeFollower& f) noexcept : follower (f), att (f.att), rel (f.rel), e (f.env[0], f.env[1]) {}
+        ~Both() noexcept { e.store (follower.env[0], follower.env[1]); }
+        Four process (Four x) noexcept { return e = x + choose (x > e, att, rel) * (e - x); }
+
+    private:
+        EnvelopeFollower& follower;
+        const Four att, rel;
+        Four e;
+        JUCE_DECLARE_NON_COPYABLE (Both)
+    };
+
 private:
     float att = 0, rel = 0;
     std::array<float, 2> env {};
@@ -279,56 +445,125 @@ inline float compressorGainDb (float inDb, float threshold, float ratio, float k
 }
 
 //==============================================================================
-/** Ring-buffer delay with fractional (cubic Hermite) reads. */
+/** The cubic (Hermite) curve through four samples in a row, `f` of the way from x0 to x1. */
+template <typename Number>
+Number cubic (Number xm1, Number x0, Number x1, Number x2, Number f) noexcept
+{
+    const Number c1 = 0.5f * (x1 - xm1);
+    const Number c2 = xm1 - 2.5f * x0 + 2.0f * x1 - 0.5f * x2;
+    const Number c3 = 0.5f * (x2 - xm1) + 1.5f * (x0 - x1);
+    return ((c3 * f + c2) * f + c1) * f + x0;
+}
+
+/** Ring-buffer delay with fractional (cubic Hermite) reads.
+
+    It works sample by sample, or in runs of up to `longestRun` samples at a time, which is several times
+    lighter. A run gives the same numbers as long as nothing in it is read before it is pushed: whoever reads
+    first and pushes afterwards needs delays of more than the run. */
 class DelayLine
 {
 public:
+    static constexpr int longestRun = 32;
+
     void setMaxSamples (int maxSamples, int numChannels)
     {
-        int size = 1;
+        int size = 64;
         while (size < maxSamples + 4)
             size <<= 1;
         mask = size - 1;
-        buffer.assign ((size_t) numChannels, std::vector<float> ((size_t) size, 0.0f));
+        stride = size + margin + 16; // the channels don't start a power of two apart, which would crowd the cache
+        buffer.assign ((size_t) (numChannels * stride), 0.0f);
         write = 0;
     }
 
-    void push (int ch, float x) noexcept { buffer[(size_t) ch][(size_t) write] = x; }
+    void push (int ch, float x) noexcept
+    {
+        float* b = channel (ch);
+        b[write] = x;
+        if (write < margin)
+            b[write + mask + 1] = x;
+    }
     void advance() noexcept { write = (write + 1) & mask; }
 
     /** Read `delay` samples behind the most recently pushed sample. */
     float read (int ch, float delay) const noexcept
     {
-        const auto& b = buffer[(size_t) ch];
         delay = juce::jlimit (1.0f, (float) (mask - 3), delay);
         const int d = (int) delay;
-        const float f = delay - (float) d;
-        const float xm1 = b[(size_t) ((write - d + 1) & mask)];
-        const float x0 = b[(size_t) ((write - d) & mask)];
-        const float x1 = b[(size_t) ((write - d - 1) & mask)];
-        const float x2 = b[(size_t) ((write - d - 2) & mask)];
-        const float c1 = 0.5f * (x1 - xm1);
-        const float c2 = xm1 - 2.5f * x0 + 2.0f * x1 - 0.5f * x2;
-        const float c3 = 0.5f * (x2 - xm1) + 1.5f * (x0 - x1);
-        return ((c3 * f + c2) * f + c1) * f + x0;
+        const float* x = channel (ch) + ((write - d - 2) & mask);
+        return cubic (x[3], x[2], x[1], x[0], delay - (float) d);
     }
 
     float readInt (int ch, int delay) const noexcept
     {
-        return buffer[(size_t) ch][(size_t) ((write - delay) & mask)];
+        return channel (ch)[(write - delay) & mask];
     }
 
-    void clear() noexcept
+    /** A run of `n` samples; advance (n) once every channel has its own. */
+    void push (int ch, const float* x, int n) noexcept
     {
-        for (auto& b : buffer)
-            std::fill (b.begin(), b.end(), 0.0f);
+        float* b = channel (ch);
+        const int untilEnd = std::min (n, mask + 1 - write);
+        std::copy_n (x, untilEnd, b + write);
+        std::copy_n (x + untilEnd, n - untilEnd, b);
+        if (write < margin || untilEnd < n)
+            std::copy_n (b, margin, b + mask + 1);
+    }
+    void advance (int n) noexcept { write = (write + n) & mask; }
+
+    /** read() for this sample and the n - 1 after it, all with the same delay. `out` needs room for 3 more. */
+    void read (int ch, float delay, float* out, int n) const noexcept
+    {
+        delay = juce::jlimit (1.0f, (float) (mask - 3), delay);
+        const int d = (int) delay;
+        const Four f (delay - (float) d);
+        const float* x = channel (ch) + ((write - d - 2) & mask);
+        for (int i = 0; i < n; i += 4)
+            cubic (Four::load (x + i + 3), Four::load (x + i + 2), Four::load (x + i + 1), Four::load (x + i), f).store (out + i);
     }
 
+    /** What readInt() gives for this sample and those after it: a run lies in one piece. */
+    const float* run (int ch, int delay) const noexcept { return channel (ch) + ((write - delay) & mask); }
+
+    /** Four channels from `first` on, each with its own delay, `later` samples into a run. */
+    Four readChannels (int first, Four delay, int later) const noexcept
+    {
+        const float* b = channel (first);
+        return gather ({ b, b + stride, b + 2 * stride, b + 3 * stride }, delay, later);
+    }
+
+    /** One channel with four delays. */
+    Four readFour (int ch, Four delay) const noexcept
+    {
+        const float* b = channel (ch);
+        return gather ({ b, b, b, b }, delay, 0);
+    }
+
+    void clear() noexcept { std::fill (buffer.begin(), buffer.end(), 0.0f); }
     void release() { buffer = {}; }
     int capacity() const noexcept { return mask; }
 
 private:
-    std::vector<std::vector<float>> buffer;
+    Four gather (const float* const (&from)[4], Four delay, int later) const noexcept
+    {
+        delay = min (max (delay, 1.0f), (float) (mask - 3));
+        const auto whole = truncated (delay);
+        int d[4];
+        whole.store (d);
+        const int at = write + later - 2;
+        Four x2 = Four::load (from[0] + ((at - d[0]) & mask)), x1 = Four::load (from[1] + ((at - d[1]) & mask));
+        Four x0 = Four::load (from[2] + ((at - d[2]) & mask)), xm1 = Four::load (from[3] + ((at - d[3]) & mask));
+        transpose (x2, x1, x0, xm1);
+        return cubic (xm1, x0, x1, x2, delay - toFour (whole));
+    }
+
+    float* channel (int ch) noexcept { return buffer.data() + ch * stride; }
+    const float* channel (int ch) const noexcept { return buffer.data() + ch * stride; }
+
+    // The start of the ring comes once more behind its end, so that whatever is read lies in one piece.
+    static constexpr int margin = longestRun + 8;
+    std::vector<float> buffer;
+    int stride = 0;
     int mask = 0;
     int write = 0;
 };
@@ -353,7 +588,13 @@ public:
             case Shape::square:   y = ph < 0.5f ? 1.0f : -1.0f; break;
             case Shape::random:   y = randomCurrent + (randomTarget - randomCurrent) * (0.5f - 0.5f * std::cos (pi * ph)); break;
         }
-        const float prev = phase;
+        advance (sampleRate, rateHz);
+        return y;
+    }
+
+    /** The next sample without the value of this one, for a movement nobody hears right now. */
+    void advance (double sampleRate, float rateHz) noexcept
+    {
         phase += (float) (rateHz / sampleRate);
         if (phase >= 1.0f)
         {
@@ -361,8 +602,6 @@ public:
             randomCurrent = randomTarget;
             randomTarget = noise.next();
         }
-        (void) prev;
-        return y;
     }
 
     void reset (float startPhase = 0.0f) noexcept { phase = startPhase; }
@@ -374,58 +613,82 @@ private:
     Noise noise;
 };
 
+/** Four sine LFOs in one. The phases go from 0 to 1. */
+class SineLfos
+{
+public:
+    void reset (Four startPhases) noexcept { phase = startPhases; }
+    /** `step` is the rate divided by the sample rate, `offset` 0 or more and below 1. */
+    Four process (Four step, Four offset) noexcept
+    {
+        const Four at = phase + offset;
+        advance (step);
+        return sineOfTurns (choose (at < 1.0f, at, at - 1.0f));
+    }
+    void advance (Four step) noexcept
+    {
+        phase += step;
+        phase = choose (phase < 1.0f, phase, phase - 1.0f);
+    }
+
+private:
+    Four phase;
+};
+
 //==============================================================================
 /** Static curves for Adaa: the output y at x, and the area under the curve from 0 to x. */
 namespace shapers
 {
-    struct Point { float y = 0.0f, area = 0.0f; };
+    struct Point { Four y, area; };
 
     struct Tanh
     {
-        static Point at (float x) noexcept
+        static Point at (Four x) noexcept
         {
             // Both come from one exponential. log (cosh (x)) is only exact to a ten-millionth,
             // which is a loud grain once Adaa divides it by the small steps of a quiet sound.
-            const float a = std::abs (x), e = std::expm1 (-2.0f * a);
-            return { std::copysign (-e / (2.0f + e), x), a + std::log1p (0.5f * e) };
+            const Four a = abs (x), e = expm1Below0 (-2.0f * a);
+            return { copySign (-e / (2.0f + e), x), a + log1pNear0 (0.5f * e) };
         }
     };
     struct HardClip
     {
-        static Point at (float x) noexcept
+        static Point at (Four x) noexcept
         {
-            const float a = std::abs (x);
-            return { juce::jlimit (-1.0f, 1.0f, x), a <= 1.0f ? 0.5f * x * x : a - 0.5f };
+            const Four a = abs (x);
+            return { min (max (x, -1.0f), 1.0f), choose (a > 1.0f, a - 0.5f, 0.5f * x * x) };
         }
     };
     struct Atan // tape-like
     {
-        static Point at (float x) noexcept
+        static Point at (Four x) noexcept
         {
-            const float a = 1.5707963f * x, y = 0.6366198f * std::atan (a);
-            return { y, x * y - 0.2026424f * std::log1p (a * a) };
+            const Four a = 1.5707963f * x, y = 0.6366198f * atanOf (a);
+            return { y, x * y - 0.2026424f * log1pAbove0 (a * a) };
         }
     };
     struct SineFold
     {
-        static Point at (float x) noexcept
+        static Point at (Four x) noexcept
         {
-            const float s = std::sin (0.5f * x), c = std::cos (0.5f * x);
+            Four s, c;
+            sineAndCosine (0.5f * x, s, c);
             return { 2.0f * s * c, 2.0f * s * s };
         }
     };
     struct Cubic // soft, gentle (x - x^3/3 inside |x|<1)
     {
-        static Point at (float x) noexcept
+        static Point at (Four x) noexcept
         {
-            const float a = std::abs (x), x2 = x * x;
-            return a > 1.0f ? Point { std::copysign (1.0f, x), a - 0.375f }
-                            : Point { 1.5f * x * (1.0f - x2 / 3.0f), x2 * (0.75f - 0.125f * x2) };
+            const Four a = abs (x), x2 = x * x;
+            const auto full = a > 1.0f;
+            return { choose (full, copySign (1.0f, x), 1.5f * x * (1.0f - x2 / 3.0f)),
+                     choose (full, a - 0.375f, x2 * (0.75f - 0.125f * x2)) };
         }
     };
 } // namespace shapers
 
-/** A static waveshaper that stays clean without oversampling.
+/** A static waveshaper that stays clean without oversampling, for up to four sounds at once.
 
     Worked out sample by sample, a curve folds the overtones it makes above half the sample
     rate back down as false tones. The cure is the mean of the curve between two samples
@@ -446,32 +709,26 @@ public:
         full = b * b;
     }
 
-    float process (float x, int ch) noexcept
+    Four process (Four x) noexcept
     {
-        auto& s = st[(size_t) ch];
         const auto now = Shaper::at (x);
-        const float step = x - s.x, ends = 0.5f * (now.y + s.at.y);
-        const float mean = std::abs (step) > 1.0e-4f ? (now.area - s.at.area) / step : ends;
-        const float bend = ends - mean;
-        s.bend += pace * (bend * bend - s.bend);
-        s.power += pace * (mean * mean - s.power);
-        s.x = x;
-        s.at = now;
-        const float need = (s.bend - from * s.power) / ((full - from) * s.power + 1.0e-12f);
-        return now.y + juce::jlimit (0.0f, 1.0f, need) * (mean - now.y);
+        const Four step = x - was, ends = 0.5f * (now.y + at.y);
+        const Four mean = choose (abs (step) > 1.0e-4f, (now.area - at.area) / step, ends);
+        const Four off = ends - mean;
+        bend += pace * (off * off - bend);
+        power += pace * (mean * mean - power);
+        was = x;
+        at = now;
+        const Four need = (bend - from * power) / ((full - from) * power + 1.0e-12f);
+        return now.y + min (max (need, 0.0f), 1.0f) * (mean - now.y);
     }
-    void reset() noexcept { st = {}; }
+    void reset() noexcept { was = bend = power = at.y = at.area = 0.0f; }
 
 private:
     static constexpr float pace = 1.0f / 1440.0f;   // 30 ms at 48 kHz
     float from = 0.05f * 0.05f, full = 0.1f * 0.1f; // bend against level, as powers
-
-    struct State
-    {
-        float x = 0.0f, bend = 0.0f, power = 0.0f;
-        shapers::Point at;
-    };
-    std::array<State, 2> st {};
+    Four was, bend, power;
+    shapers::Point at;
 };
 
 //==============================================================================

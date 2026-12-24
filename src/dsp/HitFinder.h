@@ -1,6 +1,6 @@
 #pragma once
 
-#include "DspCore.h"
+#include "SoundMemory.h"
 
 namespace afax::dsp
 {
@@ -16,6 +16,7 @@ public:
     {
         sr = (float) sampleRate;
         every = std::max (8, juce::roundToInt (sampleRate / 3000.0));
+        due.set (every);
         lows.setup (false, sampleRate, 180.0f, 2);
         highs.setup (true, sampleRate, 1500.0f, 2);
         reset();
@@ -25,6 +26,7 @@ public:
     {
         lows.reset();
         highs.reset();
+        due.reset();
         sums = {};
         for (auto& p : past)
             p.fill (-90.0f);
@@ -43,7 +45,7 @@ public:
         const float l = lows.process (x, 0), h = highs.process (x, 0);
         sums[0] += l * l;
         sums[1] += h * h;
-        if ((place + 1) % every != 0)
+        if (! due (place + 1))
             return;
 
         float rise = 0.0f, level = -90.0f;
@@ -83,6 +85,7 @@ private:
     static constexpr int memory = 54; // 18 ms
     float sr = 48000.0f, loudest = -90.0f, jump = 6.0f;
     int every = 16, steps = 0;
+    Every due;
     CutFilter lows, highs;
     std::array<float, 2> sums {};
     std::array<std::array<float, memory>, 2> past {};

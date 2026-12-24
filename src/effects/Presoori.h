@@ -127,54 +127,56 @@ public:
             hits.reset();
         wasPunching = punching;
 
+        const dsp::LeftRight sound (b, nch);
+        const float* key[2] {};
+        if (keyCh > 0)
+            for (int ch = 0; ch < 2; ++ch)
+                key[ch] = c.sidechain->getReadPointer (std::min (ch, std::min (keyCh, nch) - 1));
+        dsp::CutFilter::Both keyCut (scFilter);
+        const bool dirty = satAmt > 0.0f || fet;
+        const float push = fet ? drive * 1.3f : drive;
         for (int i = 0; i < n; ++i)
         {
-            float det[2] {};
-            for (int ch = 0; ch < nch; ++ch)
-            {
-                float d = noInput ? 0.0f
-                                  : external ? c.sidechain->getReadPointer (std::min (ch, keyCh - 1))[i]
-                                             : b.getReadPointer (ch)[i];
-                if (useHp)
-                    d = scFilter.process (d, ch);
-                det[ch] = d;
-            }
-            float g[2];
+            Four in = sound[i], heard = noInput ? Four (0.0f) : external ? Four (key[0][i], key[1][i]) : in;
+            if (useHp)
+                heard = keyCut.process (heard);
+            float det[2], g[2];
+            heard.store (det[0], det[1]);
             comp.process (det[0], det[1], g[0], g[1], nch);
             history.push (std::max (std::abs (det[0]), std::abs (det[1])), std::min (g[0], g[1]));
 
-            float in[2] {};
-            for (int ch = 0; ch < nch; ++ch)
+            if (la > 0)
             {
-                in[ch] = b.getReadPointer (ch)[i];
-                if (la > 0)
+                float dry[2];
+                in.store (dry[0], dry[1]);
+                for (int ch = 0; ch < 2; ++ch)
                 {
-                    lookaheadLine.push (ch, in[ch]);
+                    lookaheadLine.push (ch, dry[ch]);
                     lookaheadLine.push (ch + 2, det[ch]);
-                    in[ch] = lookaheadLine.readInt (ch, la);
+                    dry[ch] = lookaheadLine.readInt (ch, la);
                     det[ch] = lookaheadLine.readInt (ch + 2, la);
                 }
+                lookaheadLine.advance();
+                in = { dry[0], dry[1] };
+                heard = { det[0], det[1] };
             }
             // Punch measures the sound before compression, so it adds the same hit however
             // hard the compressor works.
-            const float hit = punching ? hits.process (std::max (std::abs (in[0]), std::abs (in[1])), punchNow.next (punchTo)) : 1.0f;
-            const float hear = listening ? listenNow.next (listenTo) : 0.0f;
-
-            for (int ch = 0; ch < nch; ++ch)
+            float hit = 1.0f;
+            if (punching)
             {
-                float v = in[ch] * g[ch] * hit;
-                if (satAmt > 0.0f || fet)
-                {
-                    const float d = fet ? drive * 1.3f : drive;
-                    v = sat.process (v * d, ch) / d;
-                }
-                v *= makeupFrom + makeupStep * (float) (i + 1); // a ramp, so a moving Gain makes no steps
-                if (listening)
-                    v += hear * (det[ch] - v);
-                b.getWritePointer (ch)[i] = v;
+                float l, r;
+                abs (in).store (l, r);
+                hit = hits.process (std::max (l, r), punchNow.next (punchTo));
             }
-            if (la > 0)
-                lookaheadLine.advance();
+
+            Four v = in * Four (g[0], g[1]) * hit;
+            if (dirty)
+                v = sat.process (v * push) / push;
+            v *= makeupFrom + makeupStep * (float) (i + 1); // a ramp, so a moving Gain makes no steps
+            if (listening)
+                v += listenNow.next (listenTo) * (heard - v);
+            sound.set (i, v);
         }
         grNow.store (comp.takeGainReduction());
     }
@@ -197,6 +199,7 @@ public:
     }
 
 private:
+    using Four = dsp::Four;
     double sr = 44100.0;
     dsp::Compressor comp;
     dsp::CutFilter scFilter;
