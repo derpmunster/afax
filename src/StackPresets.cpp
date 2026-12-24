@@ -36,7 +36,7 @@ const std::vector<StackPreset>& getStackPresets()
             { E::dissari, "Vocal: Telephone Fuzz", { { "out_gain", -1.4f } } } } },
         { "Voice: Podcast, Ready to Publish", "vocal",
           {
-            { E::iikuu, "Vocal: Podcast Voice" },
+            { E::iikuu, "Vocal: Podcast Voice", { { "b2freq", 80.0f }, { "b2gain", 0.0f }, { "b3freq", 250.0f }, { "b3gain", -2.0f }, { "b4gain", 2.0f }, { "b5gain", 1.5f } } },
             { E::diiassari, "Voice: Podcast Clean" },
             { E::presoori, "Vocal: Podcast and Voice-Over" },
             { E::limitteri, "Voice: Podcast Broadcast Safe", { { "out_gain", -1.2f } } } } },
