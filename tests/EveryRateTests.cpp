@@ -301,6 +301,9 @@ TEST_CASE ("Shhh! works as hard with every buffer size and sample rate", "[rates
     CHECK (then > 0.5);
     for (double sr : { 96000.0, 192000.0 })
         CHECK (std::abs (hissDb (sr, 256, Sound::latest) - usual) < 0.5);
+
+    // Cymbals and everything else at once: which band is loudest hangs on what each of them lets through at the top.
+    checkEveryRate (EffectId::diiassari, { { "freq", 9000 }, { "threshold", -30 }, { "range", 24 } }, 0.2);
 }
 
 TEST_CASE ("At 44.1 and 48 kHz the sound of v1.0.0 and the latest one are the same", "[rates]")
