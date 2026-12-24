@@ -6,7 +6,8 @@
 //   afax_preset_check loops --stacks [--all]            (the ready-made stacks instead; they need the loops of
 //                                                         tools/reel/make_drum_loops.py too)
 //   afax_preset_check wide --wide [--all] [--jobs i/n] ["Kick" ...]   (every stack on every loop of its kind)
-//   afax_preset_check wide --wide --presets [--all] [--jobs i/n] [effect key ...]   (every preset on every loop of its kind)
+//   afax_preset_check wide --wide --presets [--all] [--jobs i/n] [effect key or part of a name ...]   (every preset on
+//                                                         every loop of its kind)
 //
 // Rules (docs/prompts/LONG_RUN.md): loudness within 1.5 dB of the input, peaks never above
 // 0 dBFS when the input peaks at -6 dBFS, no more than 3 dB lost in mono, an audible change,
@@ -44,6 +45,14 @@ struct Exception { const char* effect; const char* text; const char* rule; const
 #include "PresetExceptions.inc"
 
 juce::String keyOf (EffectId id) { const auto k = getEffectInfo (id).key; return juce::String (k.data(), k.size()); }
+
+bool isKey (const juce::String& text)
+{
+    for (int e = 0; e < numEffects; ++e)
+        if (keyOf ((EffectId) e) == text)
+            return true;
+    return false;
+}
 
 const char* exceptionFor (EffectId id, const juce::String& name, const char* rule)
 {
@@ -508,12 +517,14 @@ int checkWide (const juce::File& folder, juce::AudioFormatManager& formats, bool
     for (int e = 0; presets && e < numEffects; ++e)
     {
         const auto id = (EffectId) e;
-        if (! wanted.isEmpty() && ! wanted.contains (keyOf (id)))
-            continue;
         for (const auto& entry : lister.getPresets().getEntries (id))
         {
             const auto name = entry.name;
-            if (entry.kind != PresetManager::Entry::Kind::factory || name.contains ("key input") || index++ % jobs != job)
+            if (entry.kind != PresetManager::Entry::Kind::factory || name.contains ("key input"))
+                continue;
+            if (! wanted.isEmpty() && ! wanted.contains (keyOf (id)) && std::none_of (wanted.begin(), wanted.end(), [&] (const juce::String& w) { return ! isKey (w) && name.containsIgnoreCase (w); }))
+                continue;
+            if (index++ % jobs != job)
                 continue;
             Player player (id, entry, false);
             for (const auto& kind : wideKindsFor (id, name))
