@@ -1,16 +1,21 @@
 // Measures every effect and every factory preset. Not part of a normal build:
 //   cmake --build build --target afax_audit
 //   afax_audit [--loop mix.wav] stack                          chains against separate instances: CPU, resting, memory
+//   afax_audit [--loop mix.wav] cost [rate=96000] [block=64] [key|stacks|name ...]   CPU, slowest blocks and memory of every
+//                                                               default, preset and stack, or only of some effects or names
 //   afax_audit [--loop mix.wav] fx [key or name=value ...]      CPU, level, latency, aliasing, zipper noise, mono, tail; of some
 //                                                               effects only, or with other settings than the defaults
 //   afax_audit [--loop mix.wav] rates                           how much an effect's sound differs at 44.1 and 96 kHz from 48 kHz
 //   afax_audit [--loop mix.wav] presets                         level and peak of every preset, exact duplicates
 //   afax_audit [--loop mix.wav] render <out.f32>                one second of every default and preset as raw floats, to
 //                                                               compare two versions of the plugin sample by sample
+//   afax_audit [--loop mix.wav] wander <out.f32> <effect key> <first> <count>   the same with random presets, controls that
+//                                                               move, buffer sizes, sample rates and keys, one number per tour
 //   afax_audit [--loop mix.wav] probe <effect key> <param> <value> ...   one setting
 #include "PluginProcessor.h"
 #include <juce_audio_formats/juce_audio_formats.h>
 #include "Presets.h"
+#include "StackPresets.h"
 #include "effects/EffectRegistry.h"
 #include <chrono>
 #include <ctime>
@@ -21,7 +26,9 @@
 #include <cmath>
 #include <iostream>
 #include <map>
+#include <numeric>
 #include <optional>
+#include <random>
 #include <set>
 using namespace afax;
 
@@ -31,6 +38,17 @@ static void setP (AfaxProcessor& p, const juce::String& id, float v)
     p.serviceEffects();
 }
 static juce::String key (EffectId id) { auto k = getEffectInfo (id).key; return juce::String (k.data(), k.size()); }
+
+/** Bytes in use on the heap; only Linux says it this simply. */
+static long heapInUse()
+{
+   #if defined(__GLIBC__)
+    const auto m = mallinfo2();
+    return (long) (m.uordblks + m.hblkhd);
+   #else
+    return 0;
+   #endif
+}
 
 struct Rig
 {
@@ -348,6 +366,78 @@ int main (int argc, char** argv)
         runCase (id, vals);
     }
     // wav <effect> <out.wav> <seconds> [name=value ...]: the loop through one setting, for a closer look.
+    if (mode == "cost")
+    {
+        // What each sound costs, at 48 kHz in blocks of 64 unless told otherwise: processor time in % of one core, the
+        // slowest block in a hundred and the slowest of all in % of the time it has, and heap memory (Linux only).
+        double rate = 48000.0;
+        int size = 64;
+        juce::StringArray kinds, wanted, names;
+        for (int e = 0; e < numEffects; ++e)
+            kinds.add (key ((EffectId) e));
+        for (int k = 2; k < argc; ++k)
+        {
+            const juce::String a (juce::CharPointer_UTF8 (argv[k]));
+            if (a.startsWith ("rate="))
+                rate = a.fromFirstOccurrenceOf ("=", false, false).getDoubleValue();
+            else if (a.startsWith ("block="))
+                size = a.fromFirstOccurrenceOf ("=", false, false).getIntValue();
+            else
+                (a == "stacks" || kinds.contains (a) ? wanted : names).add (a);
+        }
+        std::cout << "effect\tname\tcpu%\tslow block%\tslowest%\tKB\n";
+        auto measure = [&] (const juce::String& kind, const juce::String& name, const std::function<void (AfaxProcessor&)>& load)
+        {
+            if (! names.isEmpty() && std::none_of (names.begin(), names.end(), [&] (const juce::String& n) { return name.containsIgnoreCase (n); }))
+                return;
+            // Three times the same, and the shortest time for each block: what the computer does besides doesn't count.
+            const int second = (int) (rate / size);
+            std::vector<double> times ((size_t) (3 * second), 1.0);
+            long kilobytes = 0;
+            for (int pass = 0; pass < 3; ++pass)
+            {
+                const long before = heapInUse();
+                Rig r (rate, size);
+                load (r.p);
+                r.p.prepareToPlay (rate, size);
+                for (int k = 0; k < 4; ++k)
+                    r.p.serviceEffects();
+                r.p.prepareToPlay (rate, size);
+                kilobytes = (heapInUse() - before) / 1024;
+                juce::AudioBuffer<float> b (2, size);
+                juce::MidiBuffer midi;
+                for (int i = -second; i < 3 * second; ++i) // a second to settle, then three
+                {
+                    for (int ch = 0; ch < 2; ++ch)
+                        b.copyFrom (ch, 0, mixLoop, ch, ((i + second) * size) % (mixLoop.getNumSamples() - size), size);
+                    const auto start = std::chrono::steady_clock::now();
+                    r.p.processBlock (b, midi);
+                    const double took = std::chrono::duration<double> (std::chrono::steady_clock::now() - start).count();
+                    if (i >= 0)
+                        times[(size_t) i] = std::min (times[(size_t) i], took);
+                }
+            }
+            const double sum = std::accumulate (times.begin(), times.end(), 0.0), available = size / rate;
+            std::sort (times.begin(), times.end());
+            std::cout << kind << "\t" << name << "\t" << juce::String (100.0 * sum / (available * (double) times.size()), 2) << "\t"
+                      << juce::String (100.0 * times[times.size() * 99 / 100] / available, 1) << "\t" << juce::String (100.0 * times.back() / available, 1) << "\t"
+                      << kilobytes << std::endl;
+        };
+        for (int e = 0; e < numEffects; ++e)
+        {
+            const auto id = (EffectId) e;
+            if (! wanted.isEmpty() && ! wanted.contains (key (id)))
+                continue;
+            measure (key (id), "(default)", [&] (AfaxProcessor& p) { setP (p, ParamIDs::effect, (float) id); });
+            Rig presets (rate, size);
+            for (const auto& en : presets.p.getPresets().getEntries (id))
+                if (en.kind == PresetManager::Entry::Kind::factory)
+                    measure (key (id), en.name, [&] (AfaxProcessor& p) { setP (p, ParamIDs::effect, (float) id); p.getPresets().load (en); });
+        }
+        if (wanted.isEmpty() || wanted.contains ("stacks"))
+            for (const auto& stack : getStackPresets())
+                measure ("stack of " + juce::String (stack.steps.size()), juce::String (juce::CharPointer_UTF8 (stack.name)), [&] (AfaxProcessor& p) { p.getStack().load (stack); });
+    }
     if (mode == "stack")
     {
         // What chains cost against separate instances: processor time in % of one core, blocks of 64 at 48 kHz.
@@ -357,15 +447,6 @@ int main (int argc, char** argv)
             for (int i = 0; i < 48000 * 10 / 64; ++i)
                 playBlock();
             return 100.0 * (double) (std::clock() - t) / CLOCKS_PER_SEC / 10.0;
-        };
-        const auto memory = [] () -> long // in use on the heap; only Linux says it this simply
-        {
-           #if defined(__GLIBC__)
-            const auto m = mallinfo2();
-            return (long) (m.uordblks + m.hblkhd);
-           #else
-            return 0;
-           #endif
         };
         juce::MidiBuffer midi;
         auto player = [&] (AfaxProcessor& p, bool silent)
@@ -396,10 +477,10 @@ int main (int argc, char** argv)
             Rig r (48000, 64);
             r.select (effects[0]);
             r.p.releaseResources(); // without audio memory
-            const long before = memory();
+            const long before = heapInUse();
             for (size_t k = 1; k < effects.size(); ++k)
                 r.p.getStack().add (effects[k]);
-            const long each = (memory() - before) / (long) (effects.size() - 1) / 1024;
+            const long each = (heapInUse() - before) / (long) (effects.size() - 1) / 1024;
             r.p.prepareToPlay (48000.0, 64);
             const double chain = cost (player (r.p, false));
             cost (player (r.p, true)); // ten seconds of silence, and the reverb's tail
@@ -474,6 +555,82 @@ int main (int argc, char** argv)
             for (auto& en : names.p.getPresets().getEntries (id))
                 if (en.kind == PresetManager::Entry::Kind::factory)
                     renderOne (&en);
+        }
+    }
+    if (mode == "wander" && argc > 5)
+    {
+        juce::FileOutputStream file (juce::File::getCurrentWorkingDirectory().getChildFile (argv[2]));
+        file.setPosition (0);
+        file.truncate();
+        const juce::String wanted (argv[3]);
+        for (int tour = std::atoi (argv[4]), last = tour + std::atoi (argv[5]); tour < last; ++tour)
+        {
+            std::mt19937 random ((unsigned) tour);
+            auto upTo = [&] (int n) { return (int) (random() % (unsigned) n); };
+            constexpr double rates[] { 48000, 44100, 48000, 96000, 48000, 22050, 48000, 192000 };
+            constexpr int blocks[] { 1, 7, 32, 64, 100, 256, 441, 512 };
+            const double rate = rates[upTo (8)];
+            const int block = blocks[upTo (8)], length = (int) rate;
+            const bool mono = upTo (5) == 0;
+            const int keyChannels = upTo (3);
+
+            AfaxProcessor p;
+            juce::AudioProcessor::BusesLayout l;
+            const auto main = mono ? juce::AudioChannelSet::mono() : juce::AudioChannelSet::stereo();
+            l.inputBuses.add (main);
+            l.inputBuses.add (juce::AudioChannelSet::canonicalChannelSet (keyChannels));
+            l.outputBuses.add (main);
+            p.setBusesLayout (l);
+            p.setRateAndBufferSizeDetails (rate, block);
+            p.prepareToPlay (rate, block);
+            EffectId id {};
+            for (int e = 0; e < numEffects; ++e)
+                if (key ((EffectId) e) == wanted)
+                    id = (EffectId) e;
+            setP (p, ParamIDs::effect, (float) id);
+            const auto& entries = p.getPresets().getEntries (id);
+            const int preset = upTo ((int) entries.size() + 1);
+            if (preset < (int) entries.size())
+                p.getPresets().load (entries[(size_t) preset]);
+            p.serviceEffects();
+            std::vector<juce::RangedAudioParameter*> controls;
+            for (auto* prm : p.getParameters())
+                if (auto* rp = dynamic_cast<juce::RangedAudioParameter*> (prm))
+                    if (const auto name = rp->getParameterID(); name.startsWith (wanted + ".") || name == ParamIDs::mix)
+                        controls.push_back (rp);
+
+            juce::AudioBuffer<float> out (2, length), buffer (std::max (p.getTotalNumInputChannels(), p.getTotalNumOutputChannels()), block);
+            out.clear();
+            juce::MidiBuffer midi;
+            const int from = upTo (mixLoop.getNumSamples());
+            const float level = std::pow (10.0f, -0.05f * (float) upTo (40)) * 2.0f;
+            int calm = 0;
+            for (int pos = 0; pos < length;)
+            {
+                if (calm-- <= 0)
+                {
+                    calm = upTo (std::max (1, (int) (0.06 * rate) / block)) + 1;
+                    if (pos > 0)
+                        for (int k = upTo (3); k >= 0; --k)
+                            controls[(size_t) upTo ((int) controls.size())]->setValueNotifyingHost (upTo (4) == 0 ? (float) upTo (2) : (float) upTo (1001) * 0.001f);
+                    p.serviceEffects();
+                }
+                const int n = std::min (upTo (4) == 0 ? upTo (block) + 1 : block, length - pos);
+                juce::AudioBuffer<float> now (buffer.getArrayOfWritePointers(), buffer.getNumChannels(), n);
+                for (int ch = 0; ch < now.getNumChannels(); ++ch)
+                    for (int i = 0; i < n; ++i)
+                        now.setSample (ch, i, level * mixLoop.getSample (ch % 2, (from + pos + i + (ch > 1 ? 7777 : 0)) % mixLoop.getNumSamples()));
+                p.processBlock (now, midi);
+                for (int ch = 0; ch < main.size(); ++ch)
+                    out.copyFrom (ch, pos, now, ch, 0, n);
+                pos += n;
+            }
+            const int head[] { 0x57414e44, tour, length };
+            file.write (head, sizeof (head));
+            for (int ch = 0; ch < 2; ++ch)
+                file.write (out.getReadPointer (ch), sizeof (float) * (size_t) length);
+            std::cout << tour << "\t" << rate << "\t" << block << "\t" << (mono ? "mono" : "stereo") << "\tkey " << keyChannels << "\t"
+                      << (preset < (int) entries.size() ? entries[(size_t) preset].name : juce::String ("(default)")) << "\n";
         }
     }
     if (mode == "all" || mode == "presets")

@@ -1,0 +1,204 @@
+#pragma once
+
+#include <juce_core/juce_core.h>
+#include <cmath>
+
+#if JUCE_INTEL
+ #include <emmintrin.h>
+#elif defined(__aarch64__) || defined(_M_ARM64)
+ #include <arm_neon.h>
+#else
+ #error "dsp::Four needs the vector instructions of a 64-bit Intel or ARM processor"
+#endif
+
+namespace afax::dsp
+{
+
+/** Four numbers that go through the same arithmetic at once, with the vector instructions every computer the
+    plugin runs on has. Each of them gets exactly what a float on its own would get, to the last bit, so a loop
+    can move from float to Four without changing the sound. A stereo sound sits in the first two. */
+struct Four
+{
+   #if JUCE_INTEL
+    using Native = __m128;
+   #else
+    using Native = float32x4_t;
+   #endif
+    Native v;
+
+    Four() noexcept : Four (0.0f) {}
+    Four (Native n) noexcept : v (n) {}
+   #if JUCE_INTEL
+    Four (float all) noexcept : v (_mm_set1_ps (all)) {}
+    Four (float a, float b, float c = 0.0f, float d = 0.0f) noexcept : v (_mm_setr_ps (a, b, c, d)) {}
+    static Four load (const float* from) noexcept { return _mm_loadu_ps (from); }
+    void store (float* to) const noexcept { _mm_storeu_ps (to, v); }
+    /** The first two only. */
+    void store (float& a, float& b) const noexcept
+    {
+        _mm_store_ss (&a, v);
+        _mm_store_ss (&b, _mm_shuffle_ps (v, v, _MM_SHUFFLE (1, 1, 1, 1)));
+    }
+   #else
+    Four (float all) noexcept : v (vdupq_n_f32 (all)) {}
+    Four (float a, float b, float c = 0.0f, float d = 0.0f) noexcept
+    {
+        const float all[4] { a, b, c, d };
+        v = vld1q_f32 (all);
+    }
+    static Four load (const float* from) noexcept { return vld1q_f32 (from); }
+    void store (float* to) const noexcept { vst1q_f32 (to, v); }
+    void store (float& a, float& b) const noexcept
+    {
+        vst1q_lane_f32 (&a, v, 0);
+        vst1q_lane_f32 (&b, v, 1);
+    }
+   #endif
+
+    Four& operator+= (Four b) noexcept;
+    Four& operator-= (Four b) noexcept;
+    Four& operator*= (Four b) noexcept;
+};
+
+/** Where something is true of four numbers. */
+struct Which { Four::Native bits; };
+
+/** Four whole numbers. */
+struct FourInts
+{
+   #if JUCE_INTEL
+    __m128i v;
+    void store (int* to) const noexcept { _mm_storeu_si128 (reinterpret_cast<__m128i*> (to), v); }
+   #else
+    int32x4_t v;
+    void store (int* to) const noexcept { vst1q_s32 (to, v); }
+   #endif
+};
+
+#if JUCE_INTEL
+inline Four operator+ (Four a, Four b) noexcept { return _mm_add_ps (a.v, b.v); }
+inline Four operator- (Four a, Four b) noexcept { return _mm_sub_ps (a.v, b.v); }
+inline Four operator* (Four a, Four b) noexcept { return _mm_mul_ps (a.v, b.v); }
+inline Four operator/ (Four a, Four b) noexcept { return _mm_div_ps (a.v, b.v); }
+inline Four operator- (Four a) noexcept { return _mm_xor_ps (a.v, _mm_set1_ps (-0.0f)); }
+inline Which operator< (Four a, Four b) noexcept { return { _mm_cmplt_ps (a.v, b.v) }; }
+inline Which operator> (Four a, Four b) noexcept { return { _mm_cmpgt_ps (a.v, b.v) }; }
+/** `a` where it is true, `b` where it isn't. */
+inline Four choose (Which w, Four a, Four b) noexcept { return _mm_or_ps (_mm_and_ps (w.bits, a.v), _mm_andnot_ps (w.bits, b.v)); }
+inline Four min (Four a, Four b) noexcept { return _mm_min_ps (a.v, b.v); }
+inline Four max (Four a, Four b) noexcept { return _mm_max_ps (a.v, b.v); }
+inline Four abs (Four a) noexcept { return _mm_andnot_ps (_mm_set1_ps (-0.0f), a.v); }
+inline Four sqrt (Four a) noexcept { return _mm_sqrt_ps (a.v); }
+/** The size of `a` with the sign of `b`. */
+inline Four copySign (Four a, Four b) noexcept
+{
+    const __m128 sign = _mm_set1_ps (-0.0f);
+    return _mm_or_ps (_mm_andnot_ps (sign, a.v), _mm_and_ps (sign, b.v));
+}
+/** Without what is behind the point. */
+inline FourInts truncated (Four a) noexcept { return { _mm_cvttps_epi32 (a.v) }; }
+inline FourInts nearest (Four a) noexcept { return { _mm_cvtps_epi32 (a.v) }; }
+inline Four toFour (FourInts a) noexcept { return _mm_cvtepi32_ps (a.v); }
+/** 2 to the power of a whole number from -126 to 127. */
+inline Four powerOfTwo (FourInts k) noexcept { return _mm_castsi128_ps (_mm_slli_epi32 (_mm_add_epi32 (k.v, _mm_set1_epi32 (127)), 23)); }
+/** Where one of the lowest bits is set: `bit` 0 for odd numbers. */
+inline Which hasBit (FourInts k, int bit) noexcept { return { _mm_castsi128_ps (_mm_srai_epi32 (_mm_slli_epi32 (k.v, 31 - bit), 31)) }; }
+/** Rows become columns. */
+inline void transpose (Four& a, Four& b, Four& c, Four& d) noexcept { _MM_TRANSPOSE4_PS (a.v, b.v, c.v, d.v); }
+/** The first two of `a`, then the first two of `b`; and the last two of both. */
+inline Four firstHalves (Four a, Four b) noexcept { return _mm_movelh_ps (a.v, b.v); }
+inline Four lastHalves (Four a, Four b) noexcept { return _mm_movehl_ps (b.v, a.v); }
+#else
+inline Four operator+ (Four a, Four b) noexcept { return vaddq_f32 (a.v, b.v); }
+inline Four operator- (Four a, Four b) noexcept { return vsubq_f32 (a.v, b.v); }
+inline Four operator* (Four a, Four b) noexcept { return vmulq_f32 (a.v, b.v); }
+inline Four operator/ (Four a, Four b) noexcept { return vdivq_f32 (a.v, b.v); }
+inline Four operator- (Four a) noexcept { return vnegq_f32 (a.v); }
+inline Which operator< (Four a, Four b) noexcept { return { vreinterpretq_f32_u32 (vcltq_f32 (a.v, b.v)) }; }
+inline Which operator> (Four a, Four b) noexcept { return { vreinterpretq_f32_u32 (vcgtq_f32 (a.v, b.v)) }; }
+inline Four choose (Which w, Four a, Four b) noexcept { return vbslq_f32 (vreinterpretq_u32_f32 (w.bits), a.v, b.v); }
+inline Four min (Four a, Four b) noexcept { return vminnmq_f32 (a.v, b.v); }
+inline Four max (Four a, Four b) noexcept { return vmaxnmq_f32 (a.v, b.v); }
+inline Four abs (Four a) noexcept { return vabsq_f32 (a.v); }
+inline Four sqrt (Four a) noexcept { return vsqrtq_f32 (a.v); }
+inline Four copySign (Four a, Four b) noexcept { return vbslq_f32 (vdupq_n_u32 (0x80000000u), b.v, a.v); }
+inline FourInts truncated (Four a) noexcept { return { vcvtq_s32_f32 (a.v) }; }
+inline FourInts nearest (Four a) noexcept { return { vcvtnq_s32_f32 (a.v) }; }
+inline Four toFour (FourInts a) noexcept { return vcvtq_f32_s32 (a.v); }
+inline Four powerOfTwo (FourInts k) noexcept { return vreinterpretq_f32_s32 (vshlq_n_s32 (vaddq_s32 (k.v, vdupq_n_s32 (127)), 23)); }
+inline Which hasBit (FourInts k, int bit) noexcept { return { vreinterpretq_f32_u32 (vtstq_s32 (k.v, vdupq_n_s32 (1 << bit))) }; }
+inline void transpose (Four& a, Four& b, Four& c, Four& d) noexcept
+{
+    const auto ab = vtrnq_f32 (a.v, b.v), cd = vtrnq_f32 (c.v, d.v);
+    a = vcombine_f32 (vget_low_f32 (ab.val[0]), vget_low_f32 (cd.val[0]));
+    b = vcombine_f32 (vget_low_f32 (ab.val[1]), vget_low_f32 (cd.val[1]));
+    c = vcombine_f32 (vget_high_f32 (ab.val[0]), vget_high_f32 (cd.val[0]));
+    d = vcombine_f32 (vget_high_f32 (ab.val[1]), vget_high_f32 (cd.val[1]));
+}
+inline Four firstHalves (Four a, Four b) noexcept { return vcombine_f32 (vget_low_f32 (a.v), vget_low_f32 (b.v)); }
+inline Four lastHalves (Four a, Four b) noexcept { return vcombine_f32 (vget_high_f32 (a.v), vget_high_f32 (b.v)); }
+#endif
+
+inline Four& Four::operator+= (Four b) noexcept { return *this = *this + b; }
+inline Four& Four::operator-= (Four b) noexcept { return *this = *this - b; }
+inline Four& Four::operator*= (Four b) noexcept { return *this = *this * b; }
+
+//==============================================================================
+// Curves, as exact as those of the C library: they are off by a unit in the last place or two. With
+// AFAX_LIBRARY_CURVES the library's own take their place. That is slow and only for comparing versions of the
+// plugin bit by bit: it shows that nothing else has changed.
+
+/** The function of the C library, one by one. */
+template <typename Function>
+Four oneByOne (Four x, Function&& f) noexcept
+{
+    float a[4];
+    x.store (a);
+    return { f (a[0]), f (a[1]), f (a[2]), f (a[3]) };
+}
+
+/** A sine that takes 1 for a full turn; `x` from -1000 to 1000. */
+inline Four sineOfTurns (Four x) noexcept
+{
+   #if AFAX_LIBRARY_CURVES
+    return oneByOne (x, [] (float t) { return std::sin (juce::MathConstants<float>::twoPi * t); });
+   #else
+    const auto quarter = nearest (x * 4.0f);
+    const Four t = x - 0.25f * toFour (quarter), u = t * t; // both exact
+    const Four s = t * (6.28318548f + u * (-41.3416595f + u * (81.5923309f + u * -75.3922501f)));
+    const Four c = 1.0f + u * (-19.7392082f + u * (64.9393234f + u * (-85.4437180f + u * 59.2449722f)));
+    const Four y = choose (hasBit (quarter, 0), c, s);
+    return choose (hasBit (quarter, 1), -y, y);
+   #endif
+}
+
+/** e to the power of x, minus 1, for x from 0 down. Exact near 0 too. */
+inline Four expm1Below0 (Four x) noexcept
+{
+   #if AFAX_LIBRARY_CURVES
+    return oneByOne (x, [] (float t) { return std::expm1 (t); });
+   #else
+    x = max (x, -60.0f); // -1 from there on
+    const auto k = nearest (x * 1.44269504f);
+    const Four n = toFour (k), r = (x - n * 0.693145752f) - n * 1.42860677e-6f;
+    const Four e = r + r * r * (0.5f + r * (0.166666657f + r * (0.0416663475f + r * (0.00833339151f + r * (0.00139416521f + r * 0.000198459587f)))));
+    const Four scale = powerOfTwo (k);
+    return scale * e + (scale - 1.0f);
+   #endif
+}
+
+/** The natural logarithm of 1 + x, for x from -0.5 to 0.4. Exact near 0 too. */
+inline Four log1pNear0 (Four x) noexcept
+{
+   #if AFAX_LIBRARY_CURVES
+    return oneByOne (x, [] (float t) { return std::log1p (t); });
+   #else
+    const auto twice = x < -0.292893219f; // there the logarithm of twice as much, less that of 2
+    const Four z = choose (twice, x + (x + 1.0f), x), z2 = z * z;
+    const Four q = 0.333333105f + z * (-0.250000089f + z * (0.200022161f + z * (-0.166681871f + z * (0.142175451f + z * (-0.124005415f + z * (0.11898876f + z * (-0.117131136f + z * 0.0676855296f)))))));
+    const Four y = z + z2 * (z * q - 0.5f);
+    return choose (twice, y - 0.693147182f, y);
+   #endif
+}
+
+} // namespace afax::dsp
