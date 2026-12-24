@@ -131,12 +131,12 @@ const std::vector<StackPreset>& getStackPresets()
             { E::riiverbi, "Vocal: Dark Chamber" } }, "only the echoes are heard" },
         { "Mix Bus: Two-Step Glue", "fullmix",
           {
-            { E::presoori, "Mix Bus: Classic Glue" },
+            { E::presoori, "Mix Bus: Classic Glue", { { "threshold", -20.0f }, { "ratio", 2.0f }, { "attack", 30.0f }, { "saturation", 0.0f }, { "makeup", -0.9f } } },
             { E::loyly, "Mix Bus: Console Sum", { { "out_gain", -0.5f } } } } },
         { "Mix Bus: Open and Finished", "fullmix",
           {
             { E::iikuu, "Mix Bus: Gentle Smile" },
-            { E::presoori, "Mix Bus: Vari-Mu Warmth" },
+            { E::presoori, "Mix Bus: Vari-Mu Warmth", { { "saturation", 15.0f } } },
             { E::loyly, "Mix Bus: Tape Machine", { { "out_gain", -1.1f } } } } },
         { "Master: Streaming", "fullmix",
           {
@@ -186,7 +186,7 @@ const std::vector<StackPreset>& getStackPresets()
         { "Hip-Hop: Boom Bap Loop", "drums",
           {
             { E::bittikrassari, "Hip-Hop: Boom Bap Sampler Glue" },
-            { E::presoori, "Hip-Hop: Boom Bap Knock" },
+            { E::presoori, "Hip-Hop: Boom Bap Knock", { { "punch", 0.0f }, { "makeup", 0.0f } } },
             { E::loyly, "Drums: Boom Bap Dust", { { "out_gain", -2.1f } } } } },
         { "R&B: Silky Lead", "vocal",
           {
@@ -369,7 +369,7 @@ const std::vector<StackPreset>& getStackPresets()
         { "Snare: Hip-Hop, Dusty Crack", "snare_machine",
           {
             { E::bittikrassari, "Drums: Crunchy Snare" },
-            { E::presoori, "Hip-Hop: Boom Bap Knock" },
+            { E::presoori, "Hip-Hop: Boom Bap Knock", { { "punch", 0.0f }, { "makeup", 0.0f } } },
             { E::riiverbi, "Hip-Hop: Boom Bap Snare Room", { { "out_gain", -2.3f } } } } },
         { "Snare: Trap, Clap Snap", "snare_machine",
           {
@@ -544,7 +544,7 @@ const std::vector<StackPreset>& getStackPresets()
         { "Percussion: Hip-Hop, Sampled and Chunky", "perc_machine",
           {
             { E::bittikrassari, "Hip-Hop: Boom Bap Sampler Glue" },
-            { E::presoori, "Hip-Hop: Boom Bap Knock", { { "out_gain", -1.5f } } } } },
+            { E::presoori, "Hip-Hop: Boom Bap Knock", { { "punch", 0.0f }, { "makeup", 0.0f }, { "out_gain", -1.5f } } } } },
         { "Percussion: Trap, Dark Pops", "perc_machine",
           {
             { E::peikko, "Percussion: Hand Drums Become Toms" },
