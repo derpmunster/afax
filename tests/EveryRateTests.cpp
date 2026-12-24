@@ -182,6 +182,80 @@ TEST_CASE ("Loyly's worn machine fails at the same moments at every sample rate"
     CHECK (then > 6.0);
 }
 
+TEST_CASE ("Shhh! works as hard with every buffer size and sample rate", "[rates][diiassari]")
+{
+    // Vowels, and an S that is now low and now high, so that Auto-Track is always on its way.
+    auto speech = [] (double sr)
+    {
+        auto b = silence ((int) (3.0 * sr));
+        std::mt19937 random (3);
+        std::uniform_real_distribution<double> any (0.0, juce::MathConstants<double>::twoPi);
+        std::vector<std::pair<double, double>> hiss[2]; // the same at every rate
+        for (int k = 0; k < 60; ++k)
+        {
+            hiss[0].emplace_back (3600.0 + 15.0 * k, any (random));
+            hiss[1].emplace_back (7200.0 + 35.0 * k, any (random));
+        }
+        for (int i = 0; i < b.getNumSamples(); ++i)
+        {
+            const double t = i / sr, at = std::fmod (t, 0.3);
+            double x = 0.0;
+            if (at < 0.2)
+                for (int h = 1; h < 12; ++h)
+                    x += 0.15 / h * std::sin (juce::MathConstants<double>::twoPi * 150.0 * h * t);
+            else
+                for (const auto& [hz, phase] : hiss[(int) (t / 0.3) % 2])
+                    x += 0.012 * std::sin (juce::MathConstants<double>::twoPi * hz * t + phase);
+            for (int ch = 0; ch < 2; ++ch)
+                b.setSample (ch, i, (float) x);
+        }
+        return b;
+    };
+    auto hissDb = [&] (double sr, int size, Sound sound)
+    {
+        AfaxProcessor p;
+        juce::ScopedJuceInitialiser_GUI init;
+        p.setPlayConfigDetails (2, 2, sr, size);
+        p.prepareToPlay (sr, size);
+        auto set = [&p] (const juce::String& id, float v)
+        {
+            auto* prm = p.getState().getParameter (id);
+            REQUIRE (prm != nullptr);
+            prm->setValueNotifyingHost (prm->convertTo0to1 (v));
+            p.serviceEffects();
+        };
+        set (ParamIDs::effect, (float) EffectId::diiassari);
+        set (ParamIDs::gainMatch, 0.0f);
+        set ("diiassari.freq", 5500.0f);
+        set ("diiassari.threshold", -20.0f);
+        set ("diiassari.range", 24.0f);
+        effectOf (p, EffectId::diiassari).setSound (sound);
+        p.prepareToPlay (sr, size);
+        auto b = speech (sr);
+        juce::MidiBuffer midi;
+        for (int at = 0; at < b.getNumSamples(); at += size)
+        {
+            juce::AudioBuffer<float> part (b.getArrayOfWritePointers(), 2, at, std::min (size, b.getNumSamples() - at));
+            p.processBlock (part, midi);
+        }
+        const auto bands = bandsOf (b, sr);
+        return bands[(size_t) juce::roundToInt (3.0 * std::log2 (8000.0 / 125.0))];
+    };
+    const double usual = hissDb (48000.0, 256, Sound::latest);
+    CHECK (juce::exactlyEqual (usual, hissDb (48000.0, 256, Sound::v1))); // the presets were made like this
+    double most = 0.0, then = 0.0;
+    for (int size : { 32, 100, 1024 })
+    {
+        most = std::max (most, std::abs (hissDb (48000.0, size, Sound::latest) - usual));
+        then = std::max (then, std::abs (hissDb (48000.0, size, Sound::v1) - usual));
+    }
+    INFO ("other buffer sizes: " << most << " dB, in v1.0.0 " << then << " dB");
+    CHECK (most < 0.01);
+    CHECK (then > 0.5);
+    for (double sr : { 96000.0, 192000.0 })
+        CHECK (std::abs (hissDb (sr, 256, Sound::latest) - usual) < 0.5);
+}
+
 TEST_CASE ("At 44.1 and 48 kHz the sound of v1.0.0 and the latest one are the same", "[rates]")
 {
     for (double sr : { 44100.0, 48000.0 })

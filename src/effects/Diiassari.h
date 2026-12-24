@@ -80,6 +80,7 @@ public:
         midsCut.reset();
         midsEnv = usualEdge = 0.0f;
         early.clear();
+        untilLook = lookEvery;
     }
 
     void process (const ProcessContext& c) override
@@ -90,11 +91,12 @@ public:
 
         const float userFreq = p (frequency);
         const bool track = pb (tracking);
-        float f = track ? trackedFreq : userFreq;
-        f = juce::jlimit (userFreq * 0.6f, userFreq * 1.6f, f);
-
-        highs.setup (sr, f);
-        detBand.setup (dsp::Svf::Type::bandPass, sr, f * 1.2f, 1.0f);
+        // v1.0.0 looked for the S once a block, so a de-esser with Auto-Track worked harder or less hard with another
+        // buffer size or sample rate. It was tuned with 256 samples at 48 kHz.
+        const bool onceABlock = isFromV1();
+        const int turns = turnsAt (sr);
+        const float forget = turns > 1 ? std::pow (0.999f, 1.0f / (float) turns) : 0.999f;
+        float f = tune (userFreq, track);
         if (track)
             for (int k = 0; k < 5; ++k)
                 probe[(size_t) k].setup (dsp::Svf::Type::bandPass, sr, userFreq * probeRatios[(size_t) k], 3.0f);
@@ -133,6 +135,13 @@ public:
 
         for (int i = 0; i < n; ++i)
         {
+            if (! onceABlock && --untilLook < 0)
+            {
+                untilLook = turns * lookEvery - 1;
+                look (userFreq, track);
+                f = tune (userFreq, track);
+            }
+
             // The detector hears both sides together, or their difference when only the sides are worked on.
             const float left = heardCh > 0 ? heard[0][i] : 0.0f, right = heardCh > 1 ? heard[1][i] : left;
             const float mono = only == 2 ? 0.5f * (left - right) : (left + right) / 2.0f;
@@ -160,7 +169,7 @@ public:
                 for (int k = 0; k < 5; ++k)
                 {
                     const float v = std::abs (probe[(size_t) k].process (mono, 0));
-                    probeEnv[(size_t) k] = v + 0.999f * (probeEnv[(size_t) k] - v);
+                    probeEnv[(size_t) k] = v + forget * (probeEnv[(size_t) k] - v);
                 }
 
             float midsGain = 1.0f;
@@ -219,24 +228,14 @@ public:
                 b.getWritePointer (ch)[i] = result[ch];
         }
 
-        if (track)
-        {
-            int best = 0;
-            for (int k = 1; k < 5; ++k)
-                if (probeEnv[(size_t) k] > probeEnv[(size_t) best])
-                    best = k;
-            if (probeEnv[(size_t) best] > 1.0e-4f)
-                trackedFreq += 0.05f * (userFreq * probeRatios[(size_t) best] - trackedFreq);
-        }
-        else
-        {
-            trackedFreq = userFreq;
-        }
+        if (onceABlock)
+            look (userFreq, track);
         grNow.store (blockGr);
         midsNow.store (blockMids);
         freqNow.store (f);
     }
 
+    bool changedSinceV1() const noexcept override { return true; } // D84
     int getLatencySamples() const override { return latency.load(); }
     bool usesSidechain() const override { return true; }
     bool hasGainReductionMeter() const override { return true; }
@@ -249,6 +248,31 @@ public:
     }
 
 private:
+    /** Sets the bands around the S and returns where it is. */
+    float tune (float userFreq, bool track) noexcept
+    {
+        const float f = juce::jlimit (userFreq * 0.6f, userFreq * 1.6f, track ? trackedFreq : userFreq);
+        highs.setup (sr, f);
+        detBand.setup (dsp::Svf::Type::bandPass, sr, f * 1.2f, 1.0f);
+        return f;
+    }
+
+    /** Auto-Track: goes a little of the way to where the last S sounds were loudest. */
+    void look (float userFreq, bool track) noexcept
+    {
+        if (! track)
+        {
+            trackedFreq = userFreq;
+            return;
+        }
+        int best = 0;
+        for (int k = 1; k < 5; ++k)
+            if (probeEnv[(size_t) k] > probeEnv[(size_t) best])
+                best = k;
+        if (probeEnv[(size_t) best] > 1.0e-4f)
+            trackedFreq += 0.05f * (userFreq * probeRatios[(size_t) best] - trackedFreq);
+    }
+
     /** Average level (RMS) of a part of the spectrum, or of everything. */
     struct Loudness
     {
@@ -287,6 +311,8 @@ private:
     dsp::EnvelopeFollower bandEnv, fullEnv;
     float grEnv = 0.0f;
     float trackedFreq = 6500.0f;
+    static constexpr int lookEvery = 256; // samples at 44.1 and 48 kHz
+    int untilLook = lookEvery;
 
     Loudness singer;           // Full Mix: the range of a voice
     Loudness body, edge;       // Harsh Mids: a vowel's body, and its edge
