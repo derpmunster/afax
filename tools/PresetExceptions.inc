@@ -36,6 +36,5 @@ static const Exception exceptions[] {
     { "presoori", "Drums: Room Pump", "amount", "the more of it, the further it holds the beat down" },
     { "peikko", "Roll", "level", "a roll of one hit, each as loud as it was" },
     { "peikko", "Stone", "level", "holds one moment, as loud as it was" },
-    { "suodatin", "Amen Band-Pass", "level", "a plain filter takes part of the sound out" },
     { "suodatin", "Guitar: Auto-Wah", "amount", "half of it opens the filter only half as far" },
 };

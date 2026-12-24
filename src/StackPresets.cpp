@@ -266,12 +266,12 @@ const std::vector<StackPreset>& getStackPresets()
             { E::riiverbi, "Electronic: Techno Warehouse" },
             { E::dissari, "Electronic: Techno Rumble Drive" },
             { E::suodatin, "Techno: Rumble Carver" },
-            { E::presoori, "Electronic: Techno Rumble", { { "out_gain", -2.4f } } } } },
+            { E::presoori, "Electronic: Techno Rumble", { { "out_gain", -1.9f } } } } },
         { "Techno: Acid Line", "bass",
           {
             { E::suodatin, "Techno: Acid Squelch" },
             { E::dissari, "Synth: Acid Squelch" },
-            { E::diilei, "Electronic: Techno Stab", { { "out_gain", -1.5f } } } } },
+            { E::diilei, "Electronic: Techno Stab", { { "out_gain", -0.8f } } } } },
         { "Trance: Lead to the Horizon", "pad",
           {
             { E::iikuu, "Trance: Lead Air" },
@@ -412,7 +412,7 @@ const std::vector<StackPreset>& getStackPresets()
           {
             { E::dissari, "Drums: Snare Crack" },
             { E::suodatin, "Drums: Snare Crack" },
-            { E::riiverbi, "Electronic: Techno Warehouse", { { "out_gain", -1.0f } } } } },
+            { E::riiverbi, "Electronic: Techno Warehouse", { { "out_gain", -0.3f } } } } },
         { "Snare: Drum and Bass, High and Tight", "snare_machine",
           {
             { E::peikko, "Snare: Tuned Up to Cut Through" },
@@ -457,7 +457,7 @@ const std::vector<StackPreset>& getStackPresets()
           {
             { E::suodatin, "Drums: Hat Filter Dance" },
             { E::diilei, "Reggae: Classic Dub Throw" },
-            { E::riiverbi, "Reggae: Dub Chamber", { { "out_gain", 0.1f } } } } },
+            { E::riiverbi, "Reggae: Dub Chamber", { { "out_gain", 0.6f } } } } },
         { "Hats: House, Off-Beat Shine", "hats_machine",
           {
             { E::flainsari, "Electronic: House Hat Flange" },
@@ -522,7 +522,7 @@ const std::vector<StackPreset>& getStackPresets()
         { "Cymbals: Techno, Metal Rain", "cymbals_machine",
           {
             { E::suodatin, "Drums: Tuned Down Metal" },
-            { E::riiverbi, "Electronic: Techno Warehouse", { { "out_gain", 0.2f } } } } },
+            { E::riiverbi, "Electronic: Techno Warehouse", { { "out_gain", -0.9f } } } } },
         { "Cymbals: Drum and Bass, Ride the Break", "cymbals_machine",
           {
             { E::feisseri, "Drums: Overhead Wash" },
