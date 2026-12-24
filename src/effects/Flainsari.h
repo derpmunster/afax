@@ -539,13 +539,13 @@ public:
     {
         sr = spec.sampleRate;
         level.prepare (sr, (int) spec.maximumBlockSize, 1.5f);
+        takeTurns();
     }
 
     void reset() override
     {
-        z = {};
-        fb = {};
-        clearSharp();
+        chains = {};
+        turn = 0;
         phase[0] = phase[1] = travel = 0.0f;
         sharpIn = 0.0f;
         playing.reset();
@@ -559,6 +559,7 @@ public:
         const int n = b.getNumSamples();
         const int nch = std::min (2, b.getNumChannels());
         level.before (b, n);
+        takeTurns();
 
         Settings now = settings();
         const float hz = pb (sync) ? (float) (c.bpm / 60.0 / noteDivisionBeats (pi (note))) : p (rate);
@@ -616,12 +617,14 @@ public:
                 const float t = (float) (now.endless ? k + 1 : k) * share;
                 fbNow += fbStep;
                 const Four in = sound[start + k], x = dsp::firstHalves (in, in);
+                auto& chain = chains[(size_t) turn];
+                turn = turn + 1 < stride ? turn + 1 : 0;
                 Four y;
                 if (plain)
-                    y = runPlain (x, from + t * (to - from), fbNow, now);
+                    y = runPlain (chain, x, from + t * (to - from), fbNow, now);
                 if (sharpening)
                 {
-                    const Four s = runSharp (x, coeff, fbNow, now);
+                    const Four s = runSharp (chain, x, coeff, fbNow, now);
                     sharpIn += juce::jlimit (-fadeStep, fadeStep, sharpTo - sharpIn);
                     y = plain ? y + sharpIn * (s - y) : s;
                 }
@@ -649,6 +652,8 @@ public:
         shown.sharp.store (sharpIn, std::memory_order_relaxed);
     }
 
+    bool changedSinceV1() const noexcept override { return true; } // D83
+
     /** Where the sweep is right now, for the rings in the readout. */
     float getGaugePosition() const override { return liveSweep.load (std::memory_order_relaxed); }
 
@@ -658,7 +663,7 @@ public:
         using C = std::complex<float>;
         const auto s = settings();
         const float at = warped (hz), damp = dampingOf (s), sharpening = shown.sharp.load (std::memory_order_relaxed);
-        const C loop = p (feedback) / 100.0f * std::polar (1.0f, -dsp::twoPi * hz / (float) sr);
+        const C loop = p (feedback) / 100.0f * std::polar (1.0f, -dsp::twoPi * hz / chainRate.load (std::memory_order_relaxed));
         C out = 1.0f;
         for (int k = 0; k < 2; ++k)
         {
@@ -692,6 +697,7 @@ private:
     };
     struct Section { Four g, gStep; float damp = 2.0f, dampStep = 0.0f; };
     static constexpr int chunk = 8, maxSections = 12;
+    struct Chain { std::array<Four, 24> z {}; std::array<Four, maxSections> band {}, low {}; Four fb, sharpFb; };
 
     Settings settings() const noexcept
     {
@@ -750,7 +756,11 @@ private:
         weight = Four::load (w);
     }
 
-    float warped (float hz) const noexcept { return std::tan (dsp::pi * juce::jlimit (20.0f, (float) sr * 0.45f, hz) / (float) sr); }
+    float warped (float hz) const noexcept
+    {
+        const float fs = chainRate.load (std::memory_order_relaxed);
+        return std::tan (dsp::pi * juce::jlimit (20.0f, fs * 0.45f, hz) / fs);
+    }
     Four warped (Four hz) const noexcept { return dsp::oneByOne (hz, [this] (float f) { return warped (f); }); }
 
     Four plainCoefficients (Four hz) const noexcept
@@ -771,21 +781,21 @@ private:
         return x * above / below;
     }
 
-    Four runPlain (Four in, Four g, float fbAmt, const Settings& s) noexcept
+    static Four runPlain (Chain& chain, Four in, Four g, float fbAmt, const Settings& s) noexcept
     {
         const Four twice = 2.0f * g;
-        Four x = in + fbAmt * (s.vintage ? softClip (fb, 1.5f) : fb);
+        Four x = in + fbAmt * (s.vintage ? softClip (chain.fb, 1.5f) : chain.fb);
         for (int k = 0; k < s.stages; ++k)
         {
             // First-order TPT allpass: 2·lp − x, with lp = state + (x − state)·g.
-            auto& state = z[(size_t) k];
+            auto& state = chain.z[(size_t) k];
             const Four apart = x - state, step = apart * twice;
             x = step + (state - apart);
             state += step;
             if (s.vintage) // gentle OTA non-linearity
                 x = softClip (x, 0.9f);
         }
-        return fb = x;
+        return chain.fb = x;
     }
 
     //==============================================================================
@@ -816,14 +826,14 @@ private:
         }
     }
 
-    Four runSharp (Four in, std::array<Section, maxSections>& c, float fbAmt, const Settings& s) noexcept
+    static Four runSharp (Chain& chain, Four in, std::array<Section, maxSections>& c, float fbAmt, const Settings& s) noexcept
     {
-        Four x = in + fbAmt * softClip (sharpFb, 1.5f);
+        Four x = in + fbAmt * softClip (chain.sharpFb, 1.5f);
         for (int k = 0; k < s.stages / 2; ++k)
         {
             auto& q = c[(size_t) k];
-            auto& one = band[(size_t) k];
-            auto& two = low[(size_t) k];
+            auto& one = chain.band[(size_t) k];
+            auto& two = chain.low[(size_t) k];
             const Four damp = q.damp += q.dampStep, g = q.g += q.gStep;
             // The gain must match the tuning on every sample, or fast sweeps blow up.
             const Four bp = (one + g * (x - two)) / (1.0f + g * (g + damp)), lp = two + g * bp;
@@ -833,21 +843,38 @@ private:
             if (s.vintage)
                 x = softClip (x, 0.9f);
         }
-        return sharpFb = x;
+        return chain.sharpFb = x;
+    }
+
+    /** As many chains as the sample rate asks for, and as the sound of v1.0.0 allows. */
+    void takeTurns() noexcept
+    {
+        if (const int s = strideAt (sr); s != stride)
+        {
+            stride = s;
+            turn = 0;
+            chains = {};
+        }
+        chainRate.store ((float) sr / (float) stride, std::memory_order_relaxed);
     }
 
     void clearSharp() noexcept
     {
-        band = {};
-        low = {};
-        sharpFb = {};
+        for (auto& c : chains)
+        {
+            c.band = {};
+            c.low = {};
+            c.sharpFb = {};
+        }
     }
 
     double sr = 44100.0;
     dsp::LevelKeeper level;
-    std::array<Four, 24> z {};
-    std::array<Four, maxSections> band {}, low {};
-    Four fb, sharpFb;
+    // An all-pass turns the top octave less at 96 kHz than at 48 kHz, which puts the notches in other places. So at 96 kHz
+    // two chains take the samples in turns, each at 48 kHz: together they are the same phaser, and as late as one.
+    std::array<Chain, maxStride> chains {};
+    int stride = 1, turn = 0;
+    std::atomic<float> chainRate { 44100.0f };
     float phase[2] {}, travel = 0.0f;
     float lastFb = 0.0f, sharpIn = 0.0f;
     dsp::PlayingLevel playing;
