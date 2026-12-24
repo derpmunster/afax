@@ -23,13 +23,9 @@ public:
         int part = stereo, when = everything;
     };
 
-    void prepare (double sampleRate, int maxBlock)
+    void prepare (double sampleRate)
     {
         sr = sampleRate;
-        const juce::dsp::ProcessSpec spec { sampleRate, (juce::uint32) maxBlock, 2 };
-        for (auto* f : { &split1, &split2, &match })
-            f->prepare (spec);
-        match.setType (juce::dsp::LinkwitzRileyFilterType::allpass);
         reset();
     }
 
@@ -52,13 +48,11 @@ public:
             moveFilters (s);
         }
 
-        for (int ch = 0; ch < 2; ++ch)
-        {
-            float lo, above, hi;
-            split1.processSample (ch, in[ch], lo, above);
-            split2.processSample (ch, above, target[ch], hi);
-            rest[ch] = match.processSample (ch, lo) + hi;
-        }
+        Four low, above, middle, high;
+        split1.split ({ in[0], in[1] }, low, above);
+        split2.split (above, middle, high);
+        middle.store (target[0], target[1]);
+        (match.allPass (low) + high).store (rest[0], rest[1]);
 
         if (s.part != stereo)
         {
@@ -106,11 +100,11 @@ private:
         move (lowNow, low);
         move (highNow, high);
         if (! juce::exactlyEqual (l0, lowNow))
-            split1.setCutoffFrequency (lowNow);
+            split1.setCutoff (sr, lowNow);
         if (! juce::exactlyEqual (h0, highNow))
         {
-            split2.setCutoffFrequency (highNow);
-            match.setCutoffFrequency (highNow);
+            split2.setCutoff (sr, highNow);
+            match.setCutoff (sr, highNow);
         }
         if (l0 <= 0.0f)
         {
@@ -124,7 +118,7 @@ private:
 
     static constexpr int updateEvery = 16;
     double sr = 44100.0;
-    juce::dsp::LinkwitzRileyFilter<float> split1, split2, match;
+    Crossover split1, split2, match;
     float lowNow = 0.0f, highNow = 0.0f;
     float fast = 0.0f, slow = 0.0f, hitAmount = 0.0f;
     float fastRel = 0, slowAtt = 0, slowRel = 0, hitAtt = 0, hitRel = 0;

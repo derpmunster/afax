@@ -225,10 +225,7 @@ void AfaxProcessor::prepareUnit (double sampleRate, int samplesPerBlock, int mai
     dryDelay.setMaxSamples ((int) std::ceil (sampleRate * 0.05) + 64, juce::jmax (1, mainChannels));
     fadeBuffer.setSize (mainChannels, samplesPerBlock, false, false, true);
     for (auto& f : dryTurn)
-    {
-        f.prepare (spec);
-        f.setType (juce::dsp::LinkwitzRileyFilterType::allpass);
-    }
+        f.reset();
     turnAmount.reset (sampleRate, 0.02);
     turnAmount.setCurrentAndTargetValue (0.0f);
     turnEffect = -1;
@@ -236,7 +233,7 @@ void AfaxProcessor::prepareUnit (double sampleRate, int samplesPerBlock, int mai
 
     restBuffer.setSize (mainChannels, samplesPerBlock, false, false, true);
     restDelay.setMaxSamples ((int) std::ceil (sampleRate * 0.05) + 64, juce::jmax (1, mainChannels));
-    focusSplit.prepare (sampleRate, samplesPerBlock);
+    focusSplit.prepare (sampleRate);
     setLevel.prepare (sampleRate);
     movement.prepare (sampleRate);
 
@@ -471,36 +468,19 @@ void AfaxProcessor::processUnit (juce::AudioBuffer<float>& buffer, const juce::A
     blendGain.setTargetValue (host.get (host.getActiveIndex()).getBlendGain (mix.getTargetValue() * wetAmount.getTargetValue()));
 
     // Delay the dry copy by the active effect's latency so Mix, Delta and Bypass stay phase-aligned.
-    const int latency = juce::jlimit (0, dryDelay.capacity() - 4, host.get (host.getActiveIndex()).getLatencySamples());
-    for (int i = 0; i < numSamples; ++i)
-    {
-        for (int ch = 0; ch < numChannels; ++ch)
-        {
-            auto* d = dryBuffer.getWritePointer (ch);
-            dryDelay.push (ch, d[i]);
-            if (latency > 0)
-                d[i] = dryDelay.readInt (ch, latency);
-        }
-        dryDelay.advance();
-    }
+    const int latency = juce::jlimit (0, dryDelay.capacity() - dsp::DelayLine::longestRun, host.get (host.getActiveIndex()).getLatencySamples());
+    dryDelay.delay (dryBuffer.getArrayOfWritePointers(), numChannels, numSamples, latency);
 
     if (trimming)
         for (int ch = 0; ch < numChannels; ++ch)
             buffer.applyGainRamp (ch, 0, numSamples, 1.0f / trimStart, 1.0f / trimEnd);
 
     if (focusing) // the untouched part joins the processed part, equally late
-        for (int i = 0; i < numSamples; ++i)
-        {
-            for (int ch = 0; ch < numChannels; ++ch)
-            {
-                auto* r = restBuffer.getWritePointer (ch);
-                restDelay.push (ch, r[i]);
-                if (latency > 0)
-                    r[i] = restDelay.readInt (ch, latency);
-                buffer.getWritePointer (ch)[i] += r[i];
-            }
-            restDelay.advance();
-        }
+    {
+        restDelay.delay (restBuffer.getArrayOfWritePointers(), numChannels, numSamples, latency);
+        for (int ch = 0; ch < numChannels; ++ch)
+            buffer.addFrom (ch, 0, restBuffer, ch, 0, numSamples);
+    }
 
     turnDry (focusing, numSamples, numChannels);
     updateLevelMatch (buffer, numSamples, numChannels);
@@ -508,21 +488,37 @@ void AfaxProcessor::processUnit (juce::AudioBuffer<float>& buffer, const juce::A
     // In Bypass and at Mix 0 % the dry signal passes as it came; Bypass also leaves Output out.
     // blend = dry + wet·(fx·match − dry);  delta = blend − dry;  out = (delta mode ? delta : blend) · outGain.
     // Output gain applies after the blend, so it sets the level of the whole signal.
-    for (int i = 0; i < numSamples; ++i)
+    if (wetAmount.isSmoothing() || mix.isSmoothing() || deltaAmount.isSmoothing() || outGain.isSmoothing() || blendGain.isSmoothing()
+        || matchGain.isSmoothing() || listenAmount.isSmoothing() || (focusing && listenAmount.getTargetValue() > 0.0f))
     {
-        const float on = wetAmount.getNextValue(), wet = mix.getNextValue() * on;
-        const float d = deltaAmount.getNextValue();
-        const float og = 1.0f + on * (outGain.getNextValue() * blendGain.getNextValue() - 1.0f);
-        const float mg = matchGain.getNextValue();
-        const float listen = listenAmount.getNextValue();
+        for (int i = 0; i < numSamples; ++i)
+        {
+            const float on = wetAmount.getNextValue(), wet = mix.getNextValue() * on;
+            const float d = deltaAmount.getNextValue();
+            const float og = 1.0f + on * (outGain.getNextValue() * blendGain.getNextValue() - 1.0f);
+            const float mg = matchGain.getNextValue();
+            const float listen = listenAmount.getNextValue();
+            for (int ch = 0; ch < numChannels; ++ch)
+            {
+                auto* out = buffer.getWritePointer (ch);
+                const float dry = dryBuffer.getReadPointer (ch)[i];
+                const float diff = wet * (out[i] * mg - dry);
+                out[i] = (dry * (1.0f - d) + diff) * og;
+                if (focusing && listen > 0.0f) // Focus Listen: what goes into the effect, alone
+                    out[i] += listen * ((dry - restBuffer.getReadPointer (ch)[i]) * og - out[i]);
+            }
+        }
+    }
+    else // the same with everything standing still, which is most of the time
+    {
+        const float on = wetAmount.getTargetValue(), wet = mix.getTargetValue() * on, keep = 1.0f - deltaAmount.getTargetValue();
+        const float og = 1.0f + on * (outGain.getTargetValue() * blendGain.getTargetValue() - 1.0f), mg = matchGain.getTargetValue();
         for (int ch = 0; ch < numChannels; ++ch)
         {
             auto* out = buffer.getWritePointer (ch);
-            const float dry = dryBuffer.getReadPointer (ch)[i];
-            const float diff = wet * (out[i] * mg - dry);
-            out[i] = (dry * (1.0f - d) + diff) * og;
-            if (focusing && listen > 0.0f) // Focus Listen: what goes into the effect, alone
-                out[i] += listen * ((dry - restBuffer.getReadPointer (ch)[i]) * og - out[i]);
+            const auto* dry = dryBuffer.getReadPointer (ch);
+            for (int i = 0; i < numSamples; ++i)
+                out[i] = (dry[i] * keep + wet * (out[i] * mg - dry[i])) * og;
         }
     }
 
@@ -565,21 +561,17 @@ void AfaxProcessor::turnDry (bool focusing, int numSamples, int numChannels) noe
 
     if (mine)
         for (int k = 0; k < turnCount; ++k)
-            dryTurn[(size_t) k].setCutoffFrequency (juce::jlimit (10.0f, 0.49f * (float) getSampleRate(), hz[k]));
+            dryTurn[(size_t) k].setCutoff (getSampleRate(), juce::jlimit (10.0f, 0.49f * (float) getSampleRate(), hz[k]));
 
     // With Focus on, only the part that went into the effect turns.
+    const dsp::LeftRight dry (dryBuffer, numChannels), rest (restBuffer, numChannels);
     for (int i = 0; i < numSamples; ++i)
     {
-        const float amount = turnAmount.getNextValue();
-        for (int ch = 0; ch < numChannels; ++ch)
-        {
-            const float rest = focusing ? restBuffer.getReadPointer (ch)[i] : 0.0f;
-            const float dry = dryBuffer.getReadPointer (ch)[i], x = dry - rest;
-            float y = x;
-            for (int k = 0; k < turnCount; ++k)
-                y = dryTurn[(size_t) k].processSample (ch, y);
-            dryBuffer.getWritePointer (ch)[i] = dry + amount * (y - x);
-        }
+        const dsp::Four all = dry[i], x = focusing ? all - rest[i] : all;
+        dsp::Four y = x;
+        for (int k = 0; k < turnCount; ++k)
+            y = dryTurn[(size_t) k].allPass (y);
+        dry.set (i, all + turnAmount.getNextValue() * (y - x));
     }
 }
 
@@ -645,13 +637,8 @@ void AfaxProcessor::updateLevelMatch (const juce::AudioBuffer<float>& fx, int nu
     double dryPow = 0.0, fxPow = 0.0;
     for (int ch = 0; ch < numChannels; ++ch)
     {
-        const auto* dr = dryBuffer.getReadPointer (ch);
-        const auto* fr = fx.getReadPointer (ch);
-        for (int i = 0; i < numSamples; ++i)
-        {
-            dryPow += (double) dr[i] * dr[i];
-            fxPow += (double) fr[i] * fr[i];
-        }
+        dryPow += dsp::energy (dryBuffer.getReadPointer (ch), numSamples);
+        fxPow += dsp::energy (fx.getReadPointer (ch), numSamples);
     }
     const double count = (double) juce::jmax (1, numSamples * numChannels);
     const double a = 1.0 - std::exp (-(double) numSamples / (1.5 * getSampleRate()));

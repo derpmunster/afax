@@ -199,8 +199,8 @@ public:
                         d = std::max (d, std::abs (data[1][i]));
                     const float fastEnv = k.punchFast.process (d, 0);
                     const float slowEnv = k.punchSlow.process (d, 0);
-                    const float liftDb = dsp::gainToDb ((fastEnv + 1.0e-6f) / (slowEnv + 1.0e-6f));
-                    punchGain = dsp::dbToGain (juce::jlimit (0.0f, 12.0f, liftDb * punchAmt));
+                    const float liftDb = dsp::gainToDb (Four ((fastEnv + 1.0e-6f) / (slowEnv + 1.0e-6f))).first();
+                    punchGain = dsp::dbToGain (Four (juce::jlimit (0.0f, 12.0f, liftDb * punchAmt))).first();
                 }
 
                 Four lo, mi, hi, above;
@@ -214,28 +214,21 @@ public:
                     lo = 0.5f * (l + r);
                 }
 
-                float m[2], g[2];
-                mi.store (m[0], m[1]);
-                k.squashComp.process (m[0], m[1], g[0], g[1], nch);
+                const Four g = k.squashComp.process (mi);
 
                 // Low: warm saturation plus psychoacoustic harmonics of the sub.
                 // Mid: asymmetric "grease" saturation and parallel squash.
                 const Four bent = (k.lowMidSat.process (firstHalves (lo, mi) * drive + lean) - rest) / driven;
                 const Four harm = subHp.highPass (abs (subLp.lowPass (lo)) * 2.0f);
                 const Four lows = bent + subAmt * harm;
-                const Four mids = lastHalves (bent, bent) + squashMix * mi * Four (g[0], g[1]) * 2.0f;
+                const Four mids = lastHalves (bent, bent) + squashMix * mi * g * 2.0f;
 
                 // High: keep the original, add saturated harmonics on top (exciter).
                 const Four highs = hi + exciter * k.highSat.process (hi * 4.0f);
 
                 Four y = lows + mids + highs;
                 if (lardMix > 0.0f)
-                {
-                    float a[2], lg[2];
-                    y.store (a[0], a[1]);
-                    k.lardComp.process (a[0], a[1], lg[0], lg[1], nch);
-                    y += lardMix * k.lardSat.process (y * Four (lg[0], lg[1]) * lardMakeup);
-                }
+                    y += lardMix * k.lardSat.process (y * k.lardComp.process (y) * lardMakeup);
                 sound.set (i, y * punchGain);
             }
         };

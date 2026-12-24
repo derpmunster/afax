@@ -36,13 +36,7 @@ public:
         reset();
     }
 
-    void reset() noexcept
-    {
-        rms = {};
-        fast = {};
-        slow = {};
-        grDb = 0.0f;
-    }
+    void reset() noexcept { rms = fast = slow = grDb = 0.0f; }
 
     /** Call once per block (computes coefficients). */
     void setSettings (const Settings& s) noexcept
@@ -64,62 +58,37 @@ public:
         fastRelC = msToCoeff (std::max (rel, 1.0f) * 0.35f, sr);
     }
 
-    /** d0/d1: detector samples. g0/g1: resulting linear gains. */
-    void process (float d0, float d1, float& g0, float& g1, int numChannels) noexcept
+    /** The gain for left and right, from what the detector hears on each side: the same twice for a mono sound. */
+    Four process (Four detector) noexcept
     {
-        float level[2];
-        const float in[2] { d0, d1 };
-        for (int ch = 0; ch < numChannels; ++ch)
-        {
-            rms[(size_t) ch] = in[ch] * in[ch] + rmsCoeff * (rms[(size_t) ch] - in[ch] * in[ch]);
-            level[ch] = (1.0f - set.rmsBlend) * std::abs (in[ch]) + set.rmsBlend * std::sqrt (rms[(size_t) ch]) * 1.414f;
-        }
-        if (numChannels == 1)
-            level[1] = level[0];
+        const Four power = detector * detector;
+        rms = power + rmsCoeff * (rms - power);
+        const Four level = (1.0f - set.rmsBlend) * abs (detector) + set.rmsBlend * sqrt (rms) * 1.414f;
+        const Four db = gainToDb (set.link * max (level, swapped (level)) + (1.0f - set.link) * level);
+        Four ratio = set.ratio;
+        if (set.character == Character::variMu)
+            ratio = 1.0f + (set.ratio - 1.0f) * min (max ((db - set.threshold) / 12.0f + 0.3f, 0.3f), 1.0f);
+        const Four target = -compressorGainDb (db, set.threshold, ratio, set.knee); // ≥ 0 dB of reduction
 
-        const float linked = std::max (level[0], level[1]);
-        // Fully linked, both sides go down together: one of them says it all.
-        const bool alike = set.link >= 1.0f && juce::exactlyEqual (fast[0], fast[1]) && juce::exactlyEqual (slow[0], slow[1]);
-        const int sides = alike ? 1 : numChannels;
-        float gains[2];
-        for (int ch = 0; ch < sides; ++ch)
-        {
-            const float lv = set.link * linked + (1.0f - set.link) * level[ch];
-            const float db = gainToDb (lv);
-            float ratio = set.ratio;
-            if (set.character == Character::variMu)
-                ratio = 1.0f + (set.ratio - 1.0f) * juce::jlimit (0.3f, 1.0f, (db - set.threshold) / 12.0f + 0.3f);
-            const float target = -compressorGainDb (db, set.threshold, ratio, set.knee); // ≥ 0 dB of reduction
+        Four rc = set.autoRelease ? fastRelC : relC;
+        if (set.character == Character::opto) // deeper reduction releases slower
+            rc = powerOf (rc, 1.0f / (1.0f + fast / 6.0f));
+        fast = target + choose (target > fast, attC, rc) * (fast - target);
 
-            auto& f = fast[(size_t) ch];
-            float rc = set.autoRelease ? fastRelC : relC;
-            if (set.character == Character::opto && target < f)
-                rc = std::pow (rc, 1.0f / (1.0f + f / 6.0f)); // deeper reduction releases slower
-            f = target + (target > f ? attC : rc) * (f - target);
-
-            float gr = f;
-            if (set.autoRelease)
-            {
-                auto& s = slow[(size_t) ch];
-                s = target + (target > s ? slowAttC : slowRelC) * (s - target);
-                gr = std::max (f, s);
-            }
-            gains[ch] = dbToGain (-gr);
-            grDb = std::max (grDb, gr);
-        }
-        if (alike)
+        Four gr = fast;
+        if (set.autoRelease)
         {
-            fast[1] = fast[0];
-            slow[1] = slow[0];
+            slow = target + choose (target > slow, slowAttC, slowRelC) * (slow - target);
+            gr = max (fast, slow);
         }
-        g0 = gains[0];
-        g1 = sides > 1 ? gains[1] : gains[0];
+        grDb = max (grDb, gr);
+        return dbToGain (-gr);
     }
 
     /** Peak gain reduction since the last call (dB, positive). */
     float takeGainReduction() noexcept
     {
-        const float g = grDb;
+        const float g = max (grDb, swapped (grDb)).first();
         grDb = 0.0f;
         return g;
     }
@@ -134,8 +103,7 @@ private:
     Settings set;
     double sr = 44100.0;
     float rmsCoeff = 0, attC = 0, relC = 0, slowAttC = 0, slowRelC = 0, fastRelC = 0;
-    std::array<float, 2> rms {}, fast {}, slow {};
-    float grDb = 0.0f;
+    Four rms, fast, slow, grDb;
 };
 
 //==============================================================================

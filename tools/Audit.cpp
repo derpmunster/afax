@@ -2,13 +2,15 @@
 //   cmake --build build --target afax_audit
 //   afax_audit [--loop mix.wav] stack                          chains against separate instances: CPU, resting, memory
 //   afax_audit [--loop mix.wav] cost [rate=96000] [block=64] [key|stacks|name ...]   CPU, slowest blocks and memory of every
-//                                                               default, preset and stack, or only of some effects or names
+//                                                               default, preset and stack, or only of some effects or names;
+//                                                               seconds=0.2 passes=1 is enough for a profiler
 //   afax_audit [--loop mix.wav] fx [key or name=value ...]      CPU, level, latency, aliasing, zipper noise, mono, tail; of some
 //                                                               effects only, or with other settings than the defaults
 //   afax_audit [--loop mix.wav] rates                           how much an effect's sound differs at 44.1 and 96 kHz from 48 kHz
 //   afax_audit [--loop mix.wav] presets                         level and peak of every preset, exact duplicates
 //   afax_audit [--loop mix.wav] render <out.f32>                one second of every default and preset as raw floats, to
 //                                                               compare two versions of the plugin sample by sample
+//   afax_audit [--loop mix.wav] renderstacks <out.f32>          the same with every stack
 //   afax_audit [--loop mix.wav] wander <out.f32> <effect key> <first> <count>   the same with random presets, controls that
 //                                                               move, buffer sizes, sample rates and keys, one number per tour
 //   afax_audit [--loop mix.wav] probe <effect key> <param> <value> ...   one setting
@@ -370,8 +372,8 @@ int main (int argc, char** argv)
     {
         // What each sound costs, at 48 kHz in blocks of 64 unless told otherwise: processor time in % of one core, the
         // slowest block in a hundred and the slowest of all in % of the time it has, and heap memory (Linux only).
-        double rate = 48000.0;
-        int size = 64;
+        double rate = 48000.0, seconds = 3.0;
+        int size = 64, passes = 3;
         juce::StringArray kinds, wanted, names;
         for (int e = 0; e < numEffects; ++e)
             kinds.add (key ((EffectId) e));
@@ -382,6 +384,10 @@ int main (int argc, char** argv)
                 rate = a.fromFirstOccurrenceOf ("=", false, false).getDoubleValue();
             else if (a.startsWith ("block="))
                 size = a.fromFirstOccurrenceOf ("=", false, false).getIntValue();
+            else if (a.startsWith ("seconds="))
+                seconds = a.fromFirstOccurrenceOf ("=", false, false).getDoubleValue();
+            else if (a.startsWith ("passes="))
+                passes = a.fromFirstOccurrenceOf ("=", false, false).getIntValue();
             else
                 (a == "stacks" || kinds.contains (a) ? wanted : names).add (a);
         }
@@ -391,10 +397,10 @@ int main (int argc, char** argv)
             if (! names.isEmpty() && std::none_of (names.begin(), names.end(), [&] (const juce::String& n) { return name.containsIgnoreCase (n); }))
                 return;
             // Three times the same, and the shortest time for each block: what the computer does besides doesn't count.
-            const int second = (int) (rate / size);
-            std::vector<double> times ((size_t) (3 * second), 1.0);
+            const int settle = (int) (seconds / 3.0 * rate / size);
+            std::vector<double> times ((size_t) (3 * settle), 1.0);
             long kilobytes = 0;
-            for (int pass = 0; pass < 3; ++pass)
+            for (int pass = 0; pass < passes; ++pass)
             {
                 const long before = heapInUse();
                 Rig r (rate, size);
@@ -406,10 +412,10 @@ int main (int argc, char** argv)
                 kilobytes = (heapInUse() - before) / 1024;
                 juce::AudioBuffer<float> b (2, size);
                 juce::MidiBuffer midi;
-                for (int i = -second; i < 3 * second; ++i) // a second to settle, then three
+                for (int i = -settle; i < 3 * settle; ++i) // a second to settle, then three
                 {
                     for (int ch = 0; ch < 2; ++ch)
-                        b.copyFrom (ch, 0, mixLoop, ch, ((i + second) * size) % (mixLoop.getNumSamples() - size), size);
+                        b.copyFrom (ch, 0, mixLoop, ch, ((i + settle) * size) % (mixLoop.getNumSamples() - size), size);
                     const auto start = std::chrono::steady_clock::now();
                     r.p.processBlock (b, midi);
                     const double took = std::chrono::duration<double> (std::chrono::steady_clock::now() - start).count();
@@ -557,6 +563,25 @@ int main (int argc, char** argv)
                     renderOne (&en);
         }
     }
+    if (mode == "renderstacks" && argc > 2)
+    {
+        juce::FileOutputStream file (juce::File::getCurrentWorkingDirectory().getChildFile (argv[2]));
+        file.setPosition (0);
+        file.truncate();
+        const int len = 48000;
+        for (const auto& stack : getStackPresets())
+        {
+            Rig r (48000, 256);
+            r.p.getStack().load (stack);
+            r.p.serviceEffects();
+            r.p.prepareToPlay (48000, 256);
+            juce::AudioBuffer<float> o (2, len);
+            r.run (&mixLoop, len, &o, 24000);
+            for (int ch = 0; ch < 2; ++ch)
+                file.write (o.getReadPointer (ch), sizeof (float) * (size_t) len);
+            std::cout << "stack of " << stack.steps.size() << "\t" << stack.name << "\n";
+        }
+    }
     if (mode == "wander" && argc > 5)
     {
         juce::FileOutputStream file (juce::File::getCurrentWorkingDirectory().getChildFile (argv[2]));
@@ -592,11 +617,15 @@ int main (int argc, char** argv)
             const int preset = upTo ((int) entries.size() + 1);
             if (preset < (int) entries.size())
                 p.getPresets().load (entries[(size_t) preset]);
+            // Maisteri's linear-phase EQ is built on another thread, so when it starts is never the same twice.
+            const juce::String linear ("masteri.eqmode");
+            if (id == EffectId::masteri)
+                setP (p, linear, 0);
             p.serviceEffects();
             std::vector<juce::RangedAudioParameter*> controls;
             for (auto* prm : p.getParameters())
                 if (auto* rp = dynamic_cast<juce::RangedAudioParameter*> (prm))
-                    if (const auto name = rp->getParameterID(); name.startsWith (wanted + ".") || name == ParamIDs::mix)
+                    if (const auto name = rp->getParameterID(); name != linear && (name.startsWith (wanted + ".") || name == ParamIDs::mix))
                         controls.push_back (rp);
 
             juce::AudioBuffer<float> out (2, length), buffer (std::max (p.getTotalNumInputChannels(), p.getTotalNumOutputChannels()), block);

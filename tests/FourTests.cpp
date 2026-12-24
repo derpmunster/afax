@@ -1,4 +1,5 @@
 // The building blocks that work on several samples at once give the same sound as sample by sample.
+#include "dsp/Dynamics.h"
 #include "dsp/SoundMemory.h"
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/catch_approx.hpp>
@@ -86,6 +87,8 @@ TEST_CASE ("Four numbers at once go through the same arithmetic as one", "[dsp][
         check (dsp::copySign (x, y), [] (float p, float q) { return std::copysign (p, q); });
         check (dsp::choose (x < y, x, 7.0f), [] (float p, float q) { return p < q ? p : 7.0f; });
         check (dsp::choose (x > y, x, 7.0f), [] (float p, float q) { return p > q ? p : 7.0f; });
+        check (dsp::choose ((x > y) & (x > 0.0f), x, 7.0f), [] (float p, float q) { return p > q && p > 0.0f ? p : 7.0f; });
+        check (dsp::choose ((x > y) | (x > 0.0f), x, 7.0f), [] (float p, float q) { return p > q || p > 0.0f ? p : 7.0f; });
         const Four large = 50.0f * x;
         check (dsp::toFour (dsp::truncated (large)), [] (float p, float) { return std::trunc (50.0f * p); });
         check (dsp::toFour (dsp::nearest (large)), [] (float p, float) { return std::nearbyint (50.0f * p); });
@@ -268,6 +271,54 @@ TEST_CASE ("Filters do the same for both channels at once as for one after the o
         }
     }
     CHECK (off == std::array<int, 5> {});
+}
+
+TEST_CASE ("Compressors do the same for both sides at once as for one after the other", "[dsp][four]")
+{
+    int wrong = 0;
+    const auto check = [&wrong] (Four four, float one) { wrong += same (four.first(), one, 5.0e-6f) ? 0 : 1; };
+    for (int i = 0; i < 2000; ++i)
+    {
+        const float db = -100.0f + 0.06f * (float) i, gain = dsp::dbToGain (db);
+        check (dsp::dbToGain (Four (db)) / gain, 1.0f);
+        check (dsp::gainToDb (Four (gain)), dsp::gainToDb (gain));
+        check (dsp::powerOf (0.9f + 0.00005f * (float) i, 0.0005f * (float) i), std::pow (0.9f + 0.00005f * (float) i, 0.0005f * (float) i));
+        for (float ratio : { 1.0f, 1.5f, 4.0f, 100.0f })
+            for (float knee : { 0.0f, 6.0f, 20.0f })
+                check (dsp::compressorGainDb (Four (db), -18.0f, ratio, knee), dsp::compressorGainDb (db, -18.0f, ratio, knee));
+    }
+    CHECK (wrong == 0);
+
+    // With Link at 0, each side is compressed as if it were alone; at 1, both get the same gain.
+    const auto left = noise (6000, 7), right = noise (6000, 8);
+    using Compressor = dsp::Compressor;
+    for (auto character : { Compressor::Character::clean, Compressor::Character::opto, Compressor::Character::fet, Compressor::Character::vca, Compressor::Character::variMu })
+        for (bool autoRelease : { false, true })
+        {
+            Compressor::Settings s;
+            s.autoRelease = autoRelease;
+            s.character = character;
+            std::array<Compressor, 4> comps; // both sides linked, both unlinked, left alone, right alone
+            for (size_t k = 0; k < comps.size(); ++k)
+            {
+                s.link = k == 0 ? 1.0f : 0.0f;
+                comps[k].prepare (48000.0);
+                comps[k].setSettings (s);
+            }
+            int apart = 0, uneven = 0;
+            for (size_t i = 0; i < left.size(); ++i)
+            {
+                const float fade = i < 3000 ? 1.0f : 0.01f; // so that there is a release too
+                const Four x (fade * left[i], 0.3f * fade * right[i]);
+                const auto linked = valuesOf (comps[0].process (x)), own = valuesOf (comps[1].process (x));
+                uneven += juce::exactlyEqual (linked[0], linked[1]) ? 0 : 1;
+                apart += same (own[0], comps[2].process (Four (x.first())).first()) && same (own[1], comps[3].process (Four (swapped (x).first())).first()) ? 0 : 1;
+            }
+            CHECK (apart == 0);
+            CHECK (uneven == 0);
+            CHECK (comps[0].takeGainReduction() > 3.0f);
+            CHECK (comps[1].takeGainReduction() == Approx (std::max (comps[2].takeGainReduction(), comps[3].takeGainReduction())).margin (1.0e-4));
+        }
 }
 
 TEST_CASE ("Sliding one sound along another finds what a plain loop finds", "[dsp][four][peikko]")

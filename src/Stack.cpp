@@ -851,29 +851,14 @@ void Stack::processPart (juce::AudioBuffer<float>& buffer, const juce::AudioBuff
     gate ((int) chain.units.size());
 
     // Around the whole chain: Bypass, Delta and Level Match, against what came in, equally late.
-    late = juce::jmin (late, chain.dry.capacity());
-    for (int i = 0; i < n; ++i)
-    {
-        for (int ch = 0; ch < nch; ++ch)
-        {
-            auto* d = chain.dryBuffer.getWritePointer (ch);
-            chain.dry.push (ch, d[i]);
-            if (late > 0)
-                d[i] = chain.dry.readInt (ch, late);
-        }
-        chain.dry.advance();
-    }
+    late = juce::jmin (late, chain.dry.capacity() - dsp::DelayLine::longestRun);
+    chain.dry.delay (chain.dryBuffer.getArrayOfWritePointers(), nch, n, late);
 
     double dryPow = 0.0, fxPow = 0.0;
     for (int ch = 0; ch < nch; ++ch)
     {
-        const auto* d = chain.dryBuffer.getReadPointer (ch);
-        const auto* f = buffer.getReadPointer (ch);
-        for (int i = 0; i < n; ++i)
-        {
-            dryPow += (double) d[i] * d[i];
-            fxPow += (double) f[i] * f[i];
-        }
+        dryPow += dsp::energy (chain.dryBuffer.getReadPointer (ch), n);
+        fxPow += dsp::energy (buffer.getReadPointer (ch), n);
     }
     const double count = juce::jmax (1, n * nch), a = 1.0 - std::exp (-(double) n / (1.5 * rate));
     matchDryPow += a * (dryPow / count - matchDryPow);

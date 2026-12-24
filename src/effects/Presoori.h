@@ -140,15 +140,14 @@ public:
             Four in = sound[i], heard = noInput ? Four (0.0f) : external ? Four (key[0][i], key[1][i]) : in;
             if (useHp)
                 heard = keyCut.process (heard);
-            float det[2], g[2];
-            heard.store (det[0], det[1]);
-            comp.process (det[0], det[1], g[0], g[1], nch);
-            history.push (std::max (std::abs (det[0]), std::abs (det[1])), std::min (g[0], g[1]));
+            const Four g = comp.process (heard), size = abs (heard);
+            history.push (max (size, swapped (size)).first(), min (g, swapped (g)).first());
 
             if (la > 0)
             {
-                float dry[2];
+                float dry[2], det[2];
                 in.store (dry[0], dry[1]);
+                heard.store (det[0], det[1]);
                 for (int ch = 0; ch < 2; ++ch)
                 {
                     lookaheadLine.push (ch, dry[ch]);
@@ -165,12 +164,11 @@ public:
             float hit = 1.0f;
             if (punching)
             {
-                float l, r;
-                abs (in).store (l, r);
-                hit = hits.process (std::max (l, r), punchNow.next (punchTo));
+                const Four loud = abs (in);
+                hit = hits.process (max (loud, swapped (loud)).first(), punchNow.next (punchTo));
             }
 
-            Four v = in * Four (g[0], g[1]) * hit;
+            Four v = in * g * hit;
             if (dirty)
                 v = sat.process (v * push) / push;
             v *= makeupFrom + makeupStep * (float) (i + 1); // a ramp, so a moving Gain makes no steps

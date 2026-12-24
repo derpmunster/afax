@@ -19,6 +19,15 @@ constexpr float twoPi = juce::MathConstants<float>::twoPi;
 
 inline float dbToGain (float db) noexcept { return std::exp (db * 0.11512925464970229f); }
 inline float gainToDb (float g) noexcept { return 20.0f * std::log10 (std::max (g, 1.0e-9f)); }
+inline Four dbToGain (Four db) noexcept { return expOf (db * 0.11512925464970229f); }
+inline Four gainToDb (Four g) noexcept
+{
+   #if AFAX_LIBRARY_CURVES
+    return oneByOne (g, [] (float x) { return gainToDb (x); });
+   #else
+    return 8.68588964f * logOf (max (g, 1.0e-9f));
+   #endif
+}
 
 /** The highest frequency a crossover may be set to. At or above half the sample rate its filter blows up,
     which a project at 22.05 kHz can ask for. */
@@ -444,6 +453,12 @@ inline float compressorGainDb (float inDb, float threshold, float ratio, float k
     return over > 0.0f ? slope * over : 0.0f;
 }
 
+inline Four compressorGainDb (Four inDb, Four threshold, Four ratio, Four knee) noexcept
+{
+    const Four slope = 1.0f / max (ratio, 1.0f) - 1.0f, over = inDb - threshold, x = over + knee * 0.5f;
+    return choose (abs (over) < knee * 0.5f, slope * x * x / (2.0f * knee), choose (over > 0.0f, slope * over, 0.0f));
+}
+
 //==============================================================================
 /** The cubic (Hermite) curve through four samples in a row, `f` of the way from x0 to x1. */
 template <typename Number>
@@ -524,6 +539,23 @@ public:
 
     /** What readInt() gives for this sample and those after it: a run lies in one piece. */
     const float* run (int ch, int delay) const noexcept { return channel (ch) + ((write - delay) & mask); }
+
+    /** Takes in a block and gives back what came `late` samples earlier; with 0 it only listens. */
+    void delay (float* const* channels, int numChannels, int n, int late) noexcept
+    {
+        jassert (late <= mask + 1 - longestRun);
+        for (int start = 0; start < n; start += longestRun)
+        {
+            const int k = std::min (longestRun, n - start);
+            for (int ch = 0; ch < numChannels; ++ch)
+            {
+                push (ch, channels[ch] + start, k);
+                if (late > 0)
+                    std::copy_n (run (ch, late), k, channels[ch] + start);
+            }
+            advance (k);
+        }
+    }
 
     /** Four channels from `first` on, each with its own delay, `later` samples into a run. */
     Four readChannels (int first, Four delay, int later) const noexcept
@@ -826,15 +858,25 @@ private:
     float inRms = 0.0f, last = 1.0f, risePerBlock = 0.0f;
 };
 
+/** The sum of the squares of `n` samples. Four sums side by side: in a single one every sample would have to wait for
+    the one before it. */
+inline double energy (const float* x, int n) noexcept
+{
+    double sums[4] {};
+    int i = 0;
+    for (; i + 4 <= n; i += 4)
+        for (int k = 0; k < 4; ++k)
+            sums[k] += (double) x[i + k] * x[i + k];
+    for (; i < n; ++i)
+        sums[0] += (double) x[i] * x[i];
+    return (sums[0] + sums[1]) + (sums[2] + sums[3]);
+}
+
 inline float blockRms (const juce::AudioBuffer<float>& b, int numSamples) noexcept
 {
     double sum = 0.0;
     for (int ch = 0; ch < b.getNumChannels(); ++ch)
-    {
-        const auto* d = b.getReadPointer (ch);
-        for (int i = 0; i < numSamples; ++i)
-            sum += (double) d[i] * d[i];
-    }
+        sum += energy (b.getReadPointer (ch), numSamples);
     return (float) std::sqrt (sum / std::max (1, numSamples * b.getNumChannels()));
 }
 

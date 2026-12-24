@@ -86,6 +86,8 @@ inline Four operator/ (Four a, Four b) noexcept { return _mm_div_ps (a.v, b.v); 
 inline Four operator- (Four a) noexcept { return _mm_xor_ps (a.v, _mm_set1_ps (-0.0f)); }
 inline Which operator< (Four a, Four b) noexcept { return { _mm_cmplt_ps (a.v, b.v) }; }
 inline Which operator> (Four a, Four b) noexcept { return { _mm_cmpgt_ps (a.v, b.v) }; }
+inline Which operator& (Which a, Which b) noexcept { return { _mm_and_ps (a.bits, b.bits) }; }
+inline Which operator| (Which a, Which b) noexcept { return { _mm_or_ps (a.bits, b.bits) }; }
 /** `a` where it is true, `b` where it isn't. */
 inline Four choose (Which w, Four a, Four b) noexcept { return _mm_or_ps (_mm_and_ps (w.bits, a.v), _mm_andnot_ps (w.bits, b.v)); }
 inline Four min (Four a, Four b) noexcept { return _mm_min_ps (a.v, b.v); }
@@ -133,6 +135,8 @@ inline Four operator/ (Four a, Four b) noexcept { return vdivq_f32 (a.v, b.v); }
 inline Four operator- (Four a) noexcept { return vnegq_f32 (a.v); }
 inline Which operator< (Four a, Four b) noexcept { return { vreinterpretq_f32_u32 (vcltq_f32 (a.v, b.v)) }; }
 inline Which operator> (Four a, Four b) noexcept { return { vreinterpretq_f32_u32 (vcgtq_f32 (a.v, b.v)) }; }
+inline Which operator& (Which a, Which b) noexcept { return { vreinterpretq_f32_u32 (vandq_u32 (vreinterpretq_u32_f32 (a.bits), vreinterpretq_u32_f32 (b.bits))) }; }
+inline Which operator| (Which a, Which b) noexcept { return { vreinterpretq_f32_u32 (vorrq_u32 (vreinterpretq_u32_f32 (a.bits), vreinterpretq_u32_f32 (b.bits))) }; }
 inline Four choose (Which w, Four a, Four b) noexcept { return vbslq_f32 (vreinterpretq_u32_f32 (w.bits), a.v, b.v); }
 inline Four min (Four a, Four b) noexcept { return vminnmq_f32 (a.v, b.v); }
 inline Four max (Four a, Four b) noexcept { return vmaxnmq_f32 (a.v, b.v); }
@@ -269,6 +273,19 @@ inline Four logOf (Four x) noexcept
     Four m;
     const Four k = takePowerOfTwo (x, m);
     return k * curves::ln2High + (curves::logNear1 (m - 1.0f) + k * curves::ln2Low);
+   #endif
+}
+
+/** A positive number to any power, as long as the result is one that expOf() can give. */
+inline Four powerOf (Four x, Four exponent) noexcept
+{
+   #if AFAX_LIBRARY_CURVES
+    float a[4], b[4];
+    x.store (a);
+    exponent.store (b);
+    return { std::pow (a[0], b[0]), std::pow (a[1], b[1]), std::pow (a[2], b[2]), std::pow (a[3], b[3]) };
+   #else
+    return expOf (exponent * logOf (x));
    #endif
 }
 
