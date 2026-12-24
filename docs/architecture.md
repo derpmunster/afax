@@ -34,6 +34,7 @@ Blocks larger than the size given to `prepareToPlay` are split into chunks, so n
 - **State.** Effects, order and Stack Controls are in `EXTRAS > STACK`, only when there is more than the main effect. Damaged or unknown entries are skipped.
 - **Undo.** All effects write into the main effect's history. A `LayoutAction` holds the chain before and after an edit, so a removed effect comes back with its settings.
 - **Automation.** `StackControl` is a host parameter that stands in for a control of an added effect.
+- **Factory presets** are in `src/*Presets.cpp`. `afax_preset_check <loops>` checks them on one loop of each kind, and `afax_preset_check <wide loops> --wide --presets "part of a name"` plays them on many recordings of the kinds they are for, at three levels. A stack is made of factory presets, so when one of those changes, the stack that uses it needs the old settings as its own, or a new check.
 - **Ready-made stacks** are in `src/StackPresets.cpp`, made of factory presets. `afax_preset_check <loops> --stacks` checks their levels, `afax_preset_check <wide loops> --wide` plays each one on many recordings of its kind at three levels, and `afax_audit stack` measures what chains cost.
 
 ## The window

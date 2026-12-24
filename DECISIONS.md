@@ -331,6 +331,15 @@ Auto Gain kept the power of the sound the same. In a drum loop most of the power
 
 It is a change of its own and can be taken back on its own. **To be heard by Eetu:** `suodatin-auto-gain-before-after.mp3`.
 
+## D89: Presets that sound like another one get their own sound (2026-12-24)
+Whoever tries five presets and hears the same thing five times stops trying. So all 1,484 presets were played on two recordings of every instrument they are for, and compared by how much of the loudness differs, in thirds of an octave and twelve times a second. Below 1 % two presets are hard to tell apart even one right after the other. 23 presets were that close to another one, or close to several. They got settings that do what their names say: Stadium Dotted Shimmer adds an octave above the echo, Podcast Voice has the body of a voice close to the microphone, Trap Bounce lets the kick push the rest down. The better known or the more general one of each pair stayed as it was. Every changed preset was then played on all recordings of its kind, and is within 1 dB of the loudness of the input in the middle.
+
+**Left as they are:** what is alike by nature. The targets of Kuri-Kalle and Maisteri differ in loudness only, the presets of Shhh! differ in where they look for the S, and one-shot sweeps are the same until they start. "Send: Crushed Parallel" is alike only on guitars.
+
+**The stacks sound as they did.** Those that use a changed preset now carry the old settings themselves, and all 180 were compared bit for bit. Songs keep the settings they were saved with.
+
+There is one commit per effect, so each can be taken back on its own. **To be heard by Eetu:** the clips `lookalikes-*-before-after.mp3`, and `percussion-shine-before-after.mp3` for a preset that made toms 9 dB quieter (its low cut was at 200 Hz, and is at 70 Hz now).
+
 ## D90: Most new stacks are for one drum (Eetu, 2026-12-23)
 "My preference is to process hats, cymbals, snares, and kicks separately so I won't be utilizing many full drumkit stacks, but these are useful for loops." So 55 of the 60 stacks added after 1.0 are for one kind of drum, and the five for whole kits say Loop in their name. Eetu "really liked the Rock Drum Room Attitude stack": its pair of effects (a squashed room, then a garage) is now there for each kind of drum. The stacks of 1.0 are one per genre; the new ones are named after what they do. The menu header says "One drum" instead of "One drum, by genre".
 

@@ -37,7 +37,7 @@ constexpr int block = 256;
 constexpr int warm = 375 * block, measured = 750 * block; // 2 and 4 seconds
 
 double levelLimit = 1.5, amount = 100.0;
-double monoLimit = 3.0, peakLimit = 0.0, changeLimit = -36.0;
+double monoLimit = 3.0, peakLimit = 0.05, changeLimit = -36.0; // a peak that prints as 0.0 dBFS is not above it
 constexpr double copyLimit = -35.0;
 
 /** Presets that break a rule on purpose, and why. */
