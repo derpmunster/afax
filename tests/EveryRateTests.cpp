@@ -119,6 +119,15 @@ TEST_CASE ("Vapattaja rings at the same pitch at every sample rate", "[rates][fl
         checkEveryRate (EffectId::flainsari, comb, 0.3);
 }
 
+TEST_CASE ("Suodatin bites as hard and rings as bright at every sample rate", "[rates][suodatin]")
+{
+    // The scream of Grit as a band-pass and as a low-pass, a comb, and a spiral of shifted copies.
+    checkEveryRate (EffectId::suodatin, { { "type", 17 }, { "cutoff", 1600 }, { "resonance", 25 }, { "drive", 40 }, { "autogain", 0 } }, 0.3);
+    checkEveryRate (EffectId::suodatin, { { "type", 6 }, { "cutoff", 2500 }, { "resonance", 80 }, { "drive", 60 }, { "autogain", 0 } }, 0.3);
+    checkEveryRate (EffectId::suodatin, { { "type", 14 }, { "cutoff", 700 }, { "resonance", 90 }, { "autogain", 0 } }, 0.3);
+    checkEveryRate (EffectId::suodatin, { { "type", 19 }, { "cutoff", 1000 }, { "resonance", 90 }, { "autogain", 0 } }, 0.3);
+}
+
 TEST_CASE ("Loyly hisses as loud at every sample rate", "[rates][loyly]")
 {
     auto hiss = [] (double sr, Sound sound) // what Grain adds
@@ -261,6 +270,7 @@ TEST_CASE ("At 44.1 and 48 kHz the sound of v1.0.0 and the latest one are the sa
     for (double sr : { 44100.0, 48000.0 })
         for (const auto& [id, settings] : std::vector<std::pair<EffectId, Settings>> { { EffectId::feisseri, { { "feedback", 80 }, { "style", 0 } } },
                                                                                        { EffectId::flainsari, { { "feedback", 80 }, { "manual", 1 } } },
+                                                                                       { EffectId::suodatin, { { "resonance", 80 }, { "drive", 50 }, { "routing", 2 }, { "typeb", 14 }, { "lfodepth", 30 } } },
                                                                                        { EffectId::loyly, { { "grain", 60 }, { "worn", 60 }, { "wobble", 40 } } } })
         {
             Rig now (id, sr), then (id, sr);

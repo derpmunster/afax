@@ -206,6 +206,14 @@ public:
         const float wB = std::sin ((bal + 1.0f) * 0.25f * juce::MathConstants<float>::pi) * 1.41421f;
         const float parallelNorm = 0.5f;
 
+        if (const int now = turnsAt (sr); now != turns)
+        {
+            turns = now;
+            for (auto* bank : { &coresA, &coresB })
+                for (auto& core : *bank)
+                    core.clear();
+        }
+
         const bool feed = analyserWanted.load (std::memory_order_relaxed) && ! analyser.empty();
         int wp = analyserPos.load (std::memory_order_relaxed);
 
@@ -230,7 +238,7 @@ public:
 
             if (--controlCountdown < 0)
             {
-                controlCountdown = controlStep - 1;
+                controlCountdown = turns * controlStep - 1;
                 updateControl (c.bpm, env, tA, tB, useB);
             }
 
@@ -345,6 +353,7 @@ public:
     /** Drive or resonance close to the edge: the editor can point it out. */
     bool isWarning() const override { return p (resonance) > 85.0f || p (drive) > 70.0f; }
 
+    bool changedSinceV1() const noexcept override { return true; } // D83
     bool usesSidechain() const override { return true; }
     double getTailSeconds() const override { return 1.5; }
 
@@ -433,11 +442,13 @@ private:
     struct Coef
     {
         int type = stateLp;
+        int apart = 1;     // how many Memories take the samples in turns: a power of two
+        bool twice = true; // two filter steps for each sample
         // 4-pole cascade (Poly/Ladder) and state-variable (Grit/State) coefficients, at 2x rate
         float G = 0, bq = 1, k = 2, fb = 1, a1 = 1, a2 = 0, a3 = 0;
         float m0 = 0, m1 = 0, m2 = 1; // clean SVF output mix
         float driveGain = 0.5f, makeup = 2.0f;
-        // Comb (1x rate)
+        // Comb (1x rate, or that of one Memory)
         float delay = 100.0f, combFb = 0.0f, combNorm = 1.0f;
         // Vowel (1x rate): three band-passes
         float va1[3] {}, va2[3] {}, va3[3] {}, vk[3] {};
@@ -445,25 +456,29 @@ private:
         float turn = 0.0f, again = 0.0f;
     };
 
-    struct Core
+    /** What a filter keeps from one step to the next. */
+    struct Memory
     {
         float z[4] {};
-        float last = 0.0f;
-        float vz[3][2] {};
+        float last = 0.0f, before = 0.0f;
         float combLp = 0.0f;
+    };
+
+    struct Core
+    {
+        std::array<Memory, dsp::InTurns<Memory>::most> memories;
+        float vz[3][2] {};
         std::vector<float> comb;
-        int combPos = 0;
+        int combPos = 0, clock = 0;
         dsp::Carrier carrier;
 
         void clear()
         {
-            std::fill (std::begin (z), std::end (z), 0.0f);
-            last = 0.0f;
+            memories = {};
             for (auto& v : vz)
                 v[0] = v[1] = 0.0f;
-            combLp = 0.0f;
             std::fill (comb.begin(), comb.end(), 0.0f);
-            combPos = 0;
+            combPos = clock = 0;
             carrier.reset();
         }
     };
@@ -520,6 +535,7 @@ private:
     void makeCoef (Coef& c, int t, float hz, float reso, float drive01) const
     {
         c.type = t;
+        c.apart = 1;
         c.k = feedbackFor (t, reso);
         c.driveGain = driveGainFor (drive01);
         c.makeup = driveMakeup (drive01) * resonanceMakeup (t, c.k);
@@ -528,16 +544,19 @@ private:
 
         if (t == combPlus || t == combMinus)
         {
-            hz = juce::jlimit (minHz, (float) (0.45 * sr), hz);
-            c.delay = juce::jlimit (2.0f, (float) (combSize - 4), (float) (sr / hz));
+            c.apart = turns;
+            const double rate = sr / turns;
+            hz = juce::jlimit (minHz, (float) (0.45 * rate), hz);
+            c.delay = juce::jlimit (2.0f, (float) (combSize / turns - 4), (float) (rate / hz));
             // Feedback never rings longer than ~1.5 s, however low the comb is tuned.
-            const float maxFb = std::min (0.96f, std::pow (10.0f, -3.0f * (c.delay / (float) sr) / 1.5f));
+            const float maxFb = std::min (0.96f, std::pow (10.0f, -3.0f * (c.delay / (float) rate) / 1.5f));
             c.combFb = (t == combPlus ? 1.0f : -1.0f) * maxFb * std::sqrt (juce::jlimit (0.0f, 1.0f, reso));
             c.combNorm = 1.0f - 0.6f * std::abs (c.combFb);
             return;
         }
         if (t == ringMod || isShift (t))
         {
+            c.apart = t == ringMod ? 1 : turns;
             c.turn = hz / (float) sr * (t == ringMod ? 1.0f : t == shiftUp ? shiftPerCutoff : -shiftPerCutoff);
             c.again = (t == ringMod ? 0.6f : 0.85f) * reso; // a ring modulator's peaks are 3 dB up: below 1 all the way round
             c.delay = std::min ((float) (combSize - 4), 0.012f * (float) sr);
@@ -564,7 +583,11 @@ private:
             return;
         }
 
-        const double fs = 2.0 * sr;
+        // At 88.2 and 96 kHz a step for each sample is as many as two at 44.1 and 48 kHz: with more of them, what clips
+        // inside the filter would clip more often. At 176.4 and 192 kHz two Memories take turns at that.
+        c.twice = turns == 1;
+        c.apart = std::max (1, turns / 2);
+        const double fs = 2.0 * sr / turns;
         hz = juce::jlimit (minHz, (float) std::min (20000.0, 0.45 * sr), hz);
         float g = std::tan (juce::MathConstants<float>::pi * hz / (float) fs);
         c.G = g / (1.0f + g);
@@ -597,7 +620,7 @@ private:
     }
 
     /** One filter step at the oversampled rate. */
-    static float step (Core& s, const Coef& c, float x) noexcept
+    static float step (Memory& s, const Coef& c, float x) noexcept
     {
         const int t = c.type;
         if (t <= poly24Hp || t == ladder24 || t == ladder12)
@@ -641,23 +664,26 @@ private:
 
     float tick (Core& s, const Coef& c, float x) const noexcept
     {
-        const int t = c.type;
+        const int t = c.type, which = s.clock & (c.apart - 1);
+        auto& m = s.memories[(size_t) which];
+        s.clock = (s.clock + 1) & (dsp::InTurns<Memory>::most - 1);
         if (t == combPlus || t == combMinus)
         {
             if (s.comb.empty())
                 return x;
             const float pre = 1.6f * tanhFast (x * c.driveGain * 0.625f);
-            const int size = (int) s.comb.size();
-            float rp = (float) s.combPos - c.delay;
+            const int size = (int) s.comb.size() / c.apart; // of what belongs to this Memory: every `apart`-th sample
+            const int first = s.combPos % c.apart;
+            float rp = (float) (s.combPos / c.apart) - c.delay;
             while (rp < 0.0f)
                 rp += (float) size;
             const int i0 = (int) rp;
             const float frac = rp - (float) i0;
-            const float d = s.comb[(size_t) (i0 % size)] * (1.0f - frac) + s.comb[(size_t) ((i0 + 1) % size)] * frac;
-            s.combLp += 0.65f * (d - s.combLp); // damping in the loop
-            const float y = pre + c.combFb * s.combLp;
+            const float d = s.comb[(size_t) ((i0 % size) * c.apart + first)] * (1.0f - frac) + s.comb[(size_t) (((i0 + 1) % size) * c.apart + first)] * frac;
+            m.combLp += 0.65f * (d - m.combLp); // damping in the loop
+            const float y = pre + c.combFb * m.combLp;
             s.comb[(size_t) s.combPos] = y;
-            s.combPos = (s.combPos + 1) % size;
+            s.combPos = (s.combPos + 1) % (int) s.comb.size();
             return y * c.combNorm * c.makeup;
         }
         if (t == ringMod || isShift (t))
@@ -666,7 +692,7 @@ private:
             if (c.again > 0.0f && ! s.comb.empty()) // round again a little later, moved once more each time
                 in += c.again * s.comb[(size_t) ((s.combPos - (int) c.delay + (int) s.comb.size()) % (int) s.comb.size())];
             in = 1.6f * tanhFast (in * 0.625f);
-            const float y = t == ringMod ? s.carrier.ring (in, c.turn) : s.carrier.shift (in, c.turn);
+            const float y = t == ringMod ? s.carrier.ring (in, c.turn) : s.carrier.shift (in, c.turn, which);
             if (! s.comb.empty())
             {
                 s.comb[(size_t) s.combPos] = y;
@@ -694,10 +720,18 @@ private:
         float in = x * c.driveGain;
         if (! isNonLinear (t))
             in = 1.6f * tanhFast (in * 0.625f); // clean types still saturate when driven
-        const float mid = 0.5f * (s.last + in);
-        s.last = in;
-        const float a = step (s, c, mid);
-        const float b = step (s, c, in);
+        if (! c.twice)
+        {
+            // The way from sample to sample below takes a little of the top away, and so must this.
+            const float softer = 0.75f * in + 0.25f * m.before;
+            m.before = m.last;
+            m.last = in;
+            return step (m, c, softer) * c.makeup;
+        }
+        const float mid = 0.5f * (m.last + in);
+        m.last = in;
+        const float a = step (m, c, mid);
+        const float b = step (m, c, in);
         return 0.5f * (a + b) * c.makeup;
     }
 
@@ -723,7 +757,7 @@ private:
 
     void updateControl (double bpm, float env, int tA, int tB, bool useB)
     {
-        const double dt = (double) controlStep / sr;
+        const double dt = (double) (turns * controlStep) / sr;
 
         // Cutoff knob, smoothed in octaves so sweeps are even.
         const float target = std::log2 (p (cutoff));
@@ -756,7 +790,7 @@ private:
         // Sequencer
         const int numSteps = 2 + pi (seqSteps);
         const double stepSamples = std::max (1.0, noteDivisionBeats (pi (seqNote)) * 60.0 / std::max (20.0, bpm) * sr);
-        seqClock += controlStep;
+        seqClock += turns * controlStep;
         const int stepIndex = (int) std::fmod (std::floor (seqClock / stepSamples), (double) numSteps);
         const int ready = pi (pattern);
         const float stepTarget = ready > 0 ? patternStep (ready, stepIndex) : p (step1 + stepIndex) / 100.0f;
@@ -851,7 +885,7 @@ private:
     }
 
     double sr = 44100.0;
-    int combSize = 4096;
+    int combSize = 4096, turns = 1;
     std::array<Core, 2> coresA, coresB;
     std::array<Coef, 2> coefA, coefB;
     dsp::EnvelopeFollower envelope;

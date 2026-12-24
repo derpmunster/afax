@@ -320,15 +320,17 @@ public:
         return 1.41421f * x * std::sin (twoPi * phase);
     }
 
-    /** All frequencies up by `step` cycles per sample; down when negative. */
-    float shift (float x, float step) noexcept
+    /** All frequencies up by `step` cycles per sample; down when negative. `which`: at higher sample rates several pairs of
+        chains take the samples in turns (see InTurns), so that the sound turns the same way through them at every rate. */
+    float shift (float x, float step, int which = 0) noexcept
     {
         turn (step);
         // Olli Niemitalo's pair of chains: 90 degrees apart from about 20 Hz to nearly Nyquist.
         static constexpr float a[4] { 0.6923878f * 0.6923878f, 0.9360654322959f * 0.9360654322959f, 0.9882295226860f * 0.9882295226860f, 0.9987488452737f * 0.9987488452737f };
         static constexpr float c[4] { 0.4021921162426f * 0.4021921162426f, 0.8561710882420f * 0.8561710882420f, 0.9722909545651f * 0.9722909545651f, 0.9952884791278f * 0.9952884791278f };
-        const float one = late, two = chain (second, c, x);
-        late = chain (first, a, x);
+        auto& p = pairs[(size_t) which];
+        const float one = p.late, two = chain (p.second, c, x);
+        p.late = chain (p.first, a, x);
         return one * std::cos (twoPi * phase) + two * std::sin (twoPi * phase);
     }
 
@@ -354,8 +356,9 @@ private:
         phase -= std::floor (phase);
     }
 
-    Stage first[4], second[4];
-    float late = 0.0f, phase = 0.0f;
+    struct Pair { Stage first[4], second[4]; float late = 0.0f; };
+    std::array<Pair, InTurns<Pair>::most> pairs;
+    float phase = 0.0f;
 };
 
 } // namespace afax::dsp
