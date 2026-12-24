@@ -255,49 +255,55 @@ TEST_CASE ("The window opens at the size somebody gave it", "[workflow][window]"
         std::unique_ptr<juce::AudioProcessorEditor> editor;
     };
     juce::MemoryBlock untouched, small;
+    int normal = AfaxEditor::baseWidth;
     {
         AfaxProcessor p;
         p.getLastWindowSize().setFile (settings);
         p.getStateInformation (untouched);
-        CHECK (Window (p).width() == AfaxEditor::baseWidth);
+        if (const auto* screen = juce::Desktop::getInstance().getDisplays().getPrimaryDisplay()) // a test machine's can be too small
+            normal = juce::roundToInt (AfaxEditor::baseWidth * AfaxEditor::openingScale (p, screen->userBounds));
+        CHECK (Window (p).width() == normal);
         CHECK_FALSE (settings.exists()); // opening one leaves nothing behind
 
         Window (p).dragTo (720);
         CHECK (Window (p).width() == 720);
         p.getStateInformation (small);
-        Window (p).dragTo (990);
-        CHECK (Window (p).width() == 990);
-        CHECK (p.getLastWindowSize().get() == Catch::Approx (1.1).margin (0.001));
+        Window (p).dragTo (810);
+        CHECK (Window (p).width() == 810);
+        CHECK (p.getLastWindowSize().get() == Catch::Approx (0.9).margin (0.001));
 
         {
             const Window shown (p);
             p.setStateInformation (small.getData(), (int) small.getSize()); // another project, or a host's preset
-            CHECK (shown.width() == 990);
+            CHECK (shown.width() == 810);
         }
-        CHECK (Window (p).width() == 990);
+        CHECK (Window (p).width() == 810);
         for (int i = 0; i < 20; ++i)
         {
             const Window rounded (p); // by a host, on a screen at 125 %
             rounded.dragTo (rounded.width() + 1);
         }
-        CHECK (Window (p).width() == 990);
+        CHECK (Window (p).width() == 810);
     }
 
     AfaxProcessor q;
     q.getLastWindowSize().setFile (settings);
-    CHECK (Window (q).width() == 990); // a new one is as large as the last one
+    CHECK (Window (q).width() == 810); // a new one is as large as the last one
     q.setStateInformation (small.getData(), (int) small.getSize());
     CHECK (Window (q).width() == 720); // a project as it was
     q.setStateInformation (untouched.getData(), (int) untouched.getSize());
-    CHECK (Window (q).width() == 990);
+    CHECK (Window (q).width() == 810);
 
     // It has to fit on the screen, and nonsense in the file does no harm.
+    CHECK (AfaxEditor::openingScale (q, { 0, 0, 1280, 1024 }) == Catch::Approx (0.9).margin (0.001));
+    q.getLastWindowSize().set (1.5);
+    CHECK (AfaxEditor::openingScale (q, { 0, 0, 1920, 1200 }) == Catch::Approx (1.5));
     CHECK (AfaxEditor::openingScale (q, { 0, 0, 1280, 720 }) == Catch::Approx ((720.0 - 32.0) / AfaxEditor::baseHeight).margin (0.001));
     CHECK (AfaxEditor::openingScale (q, { 0, 0, 640, 480 }) == Catch::Approx (0.75));
     for (const char* nonsense : { "", "windowScale=9", "<?xml version=\"1.0\"?><PROPERTIES><VALUE name=\"windowScale\" val=\"nan\"/></PROPERTIES>" })
     {
         settings.replaceWithText (nonsense);
-        CHECK (Window (q).width() == AfaxEditor::baseWidth);
+        CHECK (Window (q).width() == normal);
     }
 }
 
