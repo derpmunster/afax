@@ -132,7 +132,7 @@ const std::vector<StackPreset>& getStackPresets()
         { "Mix Bus: Two-Step Glue", "fullmix",
           {
             { E::presoori, "Mix Bus: Classic Glue", { { "threshold", -20.0f }, { "ratio", 2.0f }, { "attack", 30.0f }, { "saturation", 0.0f }, { "makeup", -0.9f } } },
-            { E::loyly, "Mix Bus: Console Sum", { { "out_gain", -0.5f } } } } },
+            { E::loyly, "Mix Bus: Console Sum", { { "warmth", 30.0f }, { "bias", 25.0f }, { "body", 30.0f }, { "tone", 0.0f }, { "out_gain", -0.5f } } } } },
         { "Mix Bus: Open and Finished", "fullmix",
           {
             { E::iikuu, "Mix Bus: Gentle Smile" },
