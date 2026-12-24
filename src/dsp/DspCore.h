@@ -1032,7 +1032,7 @@ public:
     }
 
 private:
-    static constexpr int half = phaseLength / 2, near = 8; // `near` pairs of taps are the middle
+    static constexpr int half = phaseLength / 2, middlePairs = 8;
 
     /** The window is symmetric, so phase 7-p is phase p read backwards. Splitting each pair into
         an even and an odd part gives both from one set of sums: even + odd is phase p, even - odd
@@ -1070,7 +1070,7 @@ private:
                 for (int k = 0; k < phaseLength; ++k)
                 {
                     whole += std::abs (phase[(size_t) k]);
-                    if (k < half - near || k >= half + near)
+                    if (k < half - middlePairs || k >= half + middlePairs)
                         outside += std::abs (phase[(size_t) k]);
                 }
                 reach = std::max (reach, whole);
@@ -1107,7 +1107,7 @@ private:
     Four middle (const float* from) const noexcept
     {
         std::array<Four, 4> e, o;
-        for (int k = half - near; k < half; ++k)
+        for (int k = half - middlePairs; k < half; ++k)
         {
             const Four older = Four::load (from + k), newer = Four::load (from + phaseLength - 1 - k), sum = newer + older, diff = newer - older;
             for (size_t ph = 0; ph < 4; ++ph)

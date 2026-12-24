@@ -34,7 +34,7 @@ public:
         startAfresh();
         for (auto& t : peaks)
             t.reset();
-        power = 0.0f;
+        products = 0.0f;
         silent = 0;
         restartWanted = false;
     }
@@ -74,10 +74,10 @@ public:
         for (int i = 0; i < numSamples; ++i)
         {
             const Four x = Four (l[i], l[i], r[i]) * Four (r[i], l[i], r[i]);
-            power = x + slow * (power - x);
+            products = x + slow * (products - x);
         }
-        float each[4]; // left times right, left squared, right squared
-        power.store (each);
+        float each[4];
+        products.store (each);
         const float both = std::sqrt (each[1] * each[2]);
         correlation.store (both > 1.0e-9f ? juce::jlimit (-1.0f, 1.0f, each[0] / both) : 0.0f);
 
@@ -157,7 +157,7 @@ private:
     double sr = 44100.0;
     LoudnessMeter loudness;
     std::array<TruePeakDetector, 2> peaks;
-    Four power;
+    Four products; // left times right, left squared, right squared, on average
     float highest = 0.0f; // true peak since the start
     std::array<int, (size_t) bins> histogram {};
     int counted = 0, steps = 0, sinceStep = 0, silent = 0;

@@ -590,8 +590,8 @@ private:
         const auto& last = marks.get (marks.nearest (s.held)); // no word may start with the silence before it
         if (aim >= s.holdUntil || aim < s.holdUntil - 2.0 * hold - 1.0 || last.note != tune.note || tune.level > 2.5f * last.level + 1.0e-5f)
         {
-            const float far = 0.5f * (s.rng.next() + 1.0f);
-            s.held = aim - now.scatter * now.scatter * far * 0.8 * sr;
+            const float share = 0.5f * (s.rng.next() + 1.0f);
+            s.held = aim - now.scatter * now.scatter * share * 0.8 * sr;
             s.holdUntil = aim + hold;
         }
         std::int64_t k = marks.nearest (std::max (s.held, marks.get (marks.oldest()).place));
