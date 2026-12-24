@@ -199,13 +199,25 @@ public:
             dsp::OnePole::Both splitLp (a.splitLp);
             dsp::Svf::Both preEmph (a.preEmph), deEmph (a.deEmph);
             const dsp::LeftRight sound (data, nch);
-            for (int i = 0; i < num; ++i)
+            dsp::inRuns (num, [&] (int start, int len)
             {
-                Four s = sound[i];
-                s = preEmph.process (s + splitLp.lowPass (s) * lowExtra);
-                const Four y = model == console ? a.soft.process (s * drive * 0.5f) * 2.0f : a.sat.process (s * drive + biasAmt) - still;
-                sound.set (i, deEmph.process (y * norm));
-            }
+                dsp::Run x;
+                for (int i = 0; i < len; ++i)
+                {
+                    Four s = sound[start + i];
+                    s = preEmph.process (s + splitLp.lowPass (s) * lowExtra);
+                    x[(size_t) i] = model == console ? s * drive * 0.5f : s * drive + biasAmt;
+                }
+                if (model == console)
+                    a.soft.process (x, len);
+                else
+                    a.sat.process (x, len);
+                for (int i = 0; i < len; ++i)
+                {
+                    const Four y = model == console ? x[(size_t) i] * 2.0f : x[(size_t) i] - still;
+                    sound.set (start + i, deEmph.process (y * norm));
+                }
+            });
         };
         const bool useHigh = pi (quality) == 1 && oversampler != nullptr;
         if (useHigh != lastHigh)
@@ -233,13 +245,23 @@ public:
         dsp::CutFilter::Both aged (ageLp);
         const float wowStep = (float) (0.55f / sr), flutterStep = (float) (6.5f / sr), apart = spread * 0.35f;
         const Four swingSteps (wowStep, wowStep, flutterStep, flutterStep), swingOffsets (0.0f, apart, 0.0f, apart);
+        const float* const dry[2] { input.getReadPointer (0), input.getReadPointer (nch > 1 ? 1 : 0) };
+        constexpr int stretch = 16;
+        float envs[stretch] {}, hissGains[stretch];
         for (int i = 0; i < n; ++i)
         {
-            float d = std::abs (input.getSample (0, i));
-            if (nch > 1)
-                d = std::max (d, std::abs (input.getSample (1, i)));
-            const float env = envelope.process (d, 0);
-            const float noiseGain = noiseAmt * std::pow (env, 0.6f);
+            const int k = i % stretch;
+            if (k == 0) // how loud the sound is, and the grain that goes with it, for a stretch at once
+            {
+                for (int j = 0; j < std::min (stretch, n - i); ++j)
+                    envs[j] = envelope.process (std::max (std::abs (dry[0][i + j]), std::abs (dry[1][i + j])), 0);
+                for (int j = 0; j < stretch; j += 4)
+                {
+                    const Four env = Four::load (envs + j);
+                    (noiseAmt * choose (env > 1.0e-30f, powerOf (env, 0.6f), 0.0f)).store (hissGains + j);
+                }
+            }
+            const float env = envs[k], noiseGain = hissGains[k];
 
             // One crackle event shared by both channels, slightly offset in level.
             if (crackleRate > 0.0f && rng.next() * 0.5f + 0.5f < crackleRate)

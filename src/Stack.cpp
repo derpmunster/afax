@@ -851,7 +851,7 @@ void Stack::processPart (juce::AudioBuffer<float>& buffer, const juce::AudioBuff
     gate ((int) chain.units.size());
 
     // Around the whole chain: Bypass, Delta and Level Match, against what came in, equally late.
-    late = juce::jmin (late, chain.dry.capacity() - dsp::DelayLine::longestRun);
+    late = juce::jmin (late, chain.dry.capacity() - dsp::longestRun);
     chain.dry.delay (chain.dryBuffer.getArrayOfWritePointers(), nch, n, late);
 
     double dryPow = 0.0, fxPow = 0.0;

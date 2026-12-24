@@ -135,47 +135,57 @@ public:
         dsp::CutFilter::Both keyCut (scFilter);
         const bool dirty = satAmt > 0.0f || fet;
         const float push = fet ? drive * 1.3f : drive;
-        for (int i = 0; i < n; ++i)
+        dsp::inRuns (n, [&] (int start, int len)
         {
-            Four in = sound[i], heard = noInput ? Four (0.0f) : external ? Four (key[0][i], key[1][i]) : in;
-            if (useHp)
-                heard = keyCut.process (heard);
-            const Four g = comp.process (heard), size = abs (heard);
-            history.push (max (size, swapped (size)).first(), min (g, swapped (g)).first());
+            dsp::Run in, heard, gains;
+            sound.get (start, len, in);
+            const auto run = (size_t) len;
+            for (int i = 0; i < len; ++i)
+            {
+                const Four x = noInput ? Four (0.0f) : external ? Four (key[0][start + i], key[1][start + i]) : in[(size_t) i];
+                heard[(size_t) i] = useHp ? keyCut.process (x) : x;
+            }
+            comp.process (heard, gains, len);
+            for (size_t i = 0; i < run; ++i)
+                history.push (louder (heard[i]), min (gains[i], swapped (gains[i])).first());
 
             if (la > 0)
             {
-                float dry[2], det[2];
-                in.store (dry[0], dry[1]);
-                heard.store (det[0], det[1]);
-                for (int ch = 0; ch < 2; ++ch)
+                float late[4][dsp::longestRun];
+                float* const lines[] { late[0], late[1], late[2], late[3] };
+                for (size_t i = 0; i < run; ++i)
                 {
-                    lookaheadLine.push (ch, dry[ch]);
-                    lookaheadLine.push (ch + 2, det[ch]);
-                    dry[ch] = lookaheadLine.readInt (ch, la);
-                    det[ch] = lookaheadLine.readInt (ch + 2, la);
+                    in[i].store (late[0][i], late[1][i]);
+                    heard[i].store (late[2][i], late[3][i]);
                 }
-                lookaheadLine.advance();
-                in = { dry[0], dry[1] };
-                heard = { det[0], det[1] };
-            }
-            // Punch measures the sound before compression, so it adds the same hit however
-            // hard the compressor works.
-            float hit = 1.0f;
-            if (punching)
-            {
-                const Four loud = abs (in);
-                hit = hits.process (max (loud, swapped (loud)).first(), punchNow.next (punchTo));
+                lookaheadLine.delay (lines, 4, len, la);
+                for (size_t i = 0; i < run; ++i)
+                {
+                    in[i] = { late[0][i], late[1][i] };
+                    heard[i] = { late[2][i], late[3][i] };
+                }
             }
 
-            Four v = in * g * hit;
+            // Punch measures the sound before compression, so it adds the same hit however
+            // hard the compressor works.
+            for (size_t i = 0; i < run; ++i)
+                in[i] = in[i] * gains[i] * (punching ? hits.process (louder (in[i]), punchNow.next (punchTo)) : 1.0f);
             if (dirty)
-                v = sat.process (v * push) / push;
-            v *= makeupFrom + makeupStep * (float) (i + 1); // a ramp, so a moving Gain makes no steps
-            if (listening)
-                v += listenNow.next (listenTo) * (heard - v);
-            sound.set (i, v);
-        }
+            {
+                for (size_t i = 0; i < run; ++i)
+                    in[i] *= push;
+                sat.process (in, len);
+                for (size_t i = 0; i < run; ++i)
+                    in[i] = in[i] / push;
+            }
+            for (int i = 0; i < len; ++i)
+            {
+                Four v = in[(size_t) i] * (makeupFrom + makeupStep * (float) (start + i + 1)); // a ramp, so a moving Gain makes no steps
+                if (listening)
+                    v += listenNow.next (listenTo) * (heard[(size_t) i] - v);
+                sound.set (start + i, v);
+            }
+        });
         grNow.store (comp.takeGainReduction());
     }
 

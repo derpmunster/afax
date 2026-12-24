@@ -62,7 +62,7 @@ public:
     /** A run of samples, in place; advance (n) after both channels. Every length must be at least the run. */
     void process (float* x, int n, int ch, float g) noexcept
     {
-        float kept[DelayLine::longestRun + 3];
+        float kept[longestRun + 3];
         for (size_t k = 0; k < 4; ++k)
         {
             const float* past = stage[k].run (ch, len[(size_t) ch][k]);
@@ -203,7 +203,7 @@ public:
             if (fade >= 1.0f)
                 break;
             // Another length or shape: the new taps fade in over the old ones.
-            float old[2][DelayLine::longestRun + 3];
+            float old[2][longestRun + 3];
             for (int ch = 0; ch < 2; ++ch)
                 sum (sets[(size_t) (current ^ 1)], ch, done, rest, old[ch]);
             for (int i = 0; i < rest && fade < 1.0f; ++i, ++done)

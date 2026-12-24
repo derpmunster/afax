@@ -332,7 +332,7 @@ TEST_CASE ("With Clip on, Kuri-Kalle still keeps to its ceiling and reports its 
             float peak = 0.0f;
             dsp::TruePeakDetector detector;
             for (int i = 0; i < out.getNumSamples(); ++i)
-                peak = std::max (peak, detector.process (out.getSample (0, i), 0));
+                peak = std::max (peak, detector.process (out.getSample (0, i)));
             CHECK (out.getMagnitude (0, out.getNumSamples()) <= dsp::dbToGain (-1.0f) * 1.0001f);
             CHECK (dsp::gainToDb (peak) < -0.8f);
         }

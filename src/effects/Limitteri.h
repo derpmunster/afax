@@ -84,8 +84,15 @@ public:
         {
             const dsp::LeftRight sound (b, nch);
             const float k = dsp::dbToGain (ceil + 2.0f);
-            for (int i = 0; i < n; ++i)
-                sound.set (i, k * loudClip.process (sound[i] / k));
+            dsp::inRuns (n, [&] (int start, int len)
+            {
+                dsp::Run x;
+                for (int i = 0; i < len; ++i)
+                    x[(size_t) i] = sound[start + i] / k;
+                loudClip.process (x, len);
+                for (int i = 0; i < len; ++i)
+                    sound.set (start + i, k * x[(size_t) i]);
+            });
         }
 
         clipper.process (b, n, dsp::dbToGain (ceil), dsp::dbToGain (p (clip)));

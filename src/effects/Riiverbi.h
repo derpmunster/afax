@@ -81,6 +81,7 @@ public:
         for (auto& d : diffusers)
             d.setMaxSamples ((int) (700 * scale * 3.2f), 2);
         lines.setMaxSamples ((int) (4000 * scale * 3.2f) + 64, numLines);
+        decaySet = {}; // another sample rate
         bassSplit = dsp::OnePole::coefficient (sr, 250.0f);
         for (int k = 0; k < numLines; ++k)
             swayStep[(size_t) k] = (float) ((0.15f + 0.035f * (float) k) / sr);
@@ -168,10 +169,15 @@ public:
         const float rt60 = pb (freeze) ? 1.0e9f : p (decay) * (pb (longTail) ? 4.0f : 1.0f);
         const float bassRt = rt60 * p (bassMult);
         const float dampHz = std::min (20000.0f, p (damping) * sp.bright);
+        const std::array decayNow { scaleNow, scaleNext, rt60, bassRt };
+        const bool sameDecay = std::equal (decayNow.begin(), decayNow.end(), decaySet.begin(), [] (float x, float y) { return juce::exactlyEqual (x, y); });
+        decaySet = decayNow;
         for (int k = 0; k < numLines; ++k)
             for (size_t s = 0; s < 2; ++s)
             {
                 len[s][k] = std::min ((float) lines.capacity() - 40.0f, baseLen[k] * fsScale * scales[s]);
+                if (sameDecay)
+                    continue;
                 gHigh[s][(size_t) k] = std::pow (10.0f, -3.0f * len[s][k] / (rt60 * (float) sr));
                 gLow[s][(size_t) k] = std::pow (10.0f, -3.0f * len[s][k] / (bassRt * (float) sr));
             }
@@ -498,7 +504,7 @@ public:
 private:
     using Four = dsp::Four;
     static constexpr int numDiff = 4, numTaps = 18;
-    static constexpr int longestRun = dsp::DelayLine::longestRun, runRoom = longestRun + 4; // they are filled in fours
+    static constexpr int longestRun = dsp::longestRun, runRoom = longestRun + 4; // they are filled in fours
 
     /** The feedback delay network for `m` samples: read the eight lines, damp them, mix them (Householder)
         and write them back with the input. Four lines go through the same filters at a time. */
@@ -571,6 +577,7 @@ private:
     float damp = 0.5f, bassSplit = 0.5f;
     std::array<float, numLines> dampState {}, bassState {}, sway {}, swayStep {};
     std::array<std::array<float, numLines>, 2> gHigh {}, gLow {};
+    std::array<float, 4> decaySet {}; // what they were worked out for
     static constexpr float sizeFadeSeconds = 0.08f;
     float scaleNow = 0.0f, scaleNext = 0.0f, sizeFade = 1.0f;
     std::array<float, numTaps> erTime {}, erGain {};

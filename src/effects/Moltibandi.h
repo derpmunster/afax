@@ -169,11 +169,7 @@ public:
         wasDense = dense;
 
         // The louder side of each band.
-        auto peaks = [] (Four low, Four mid, Four high)
-        {
-            auto louder = [] (Four x) { x = abs (x); return max (x, swapped (x)).first(); };
-            return Four (louder (low), louder (mid), louder (high), 0.0f);
-        };
+        auto peaks = [] (Four low, Four mid, Four high) { return Four (louder (low), louder (mid), louder (high), 0.0f); };
 
         const dsp::LeftRight sound (b, nch);
         Four blockGr = 0.0f;

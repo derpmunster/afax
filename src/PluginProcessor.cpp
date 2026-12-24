@@ -468,7 +468,7 @@ void AfaxProcessor::processUnit (juce::AudioBuffer<float>& buffer, const juce::A
     blendGain.setTargetValue (host.get (host.getActiveIndex()).getBlendGain (mix.getTargetValue() * wetAmount.getTargetValue()));
 
     // Delay the dry copy by the active effect's latency so Mix, Delta and Bypass stay phase-aligned.
-    const int latency = juce::jlimit (0, dryDelay.capacity() - dsp::DelayLine::longestRun, host.get (host.getActiveIndex()).getLatencySamples());
+    const int latency = juce::jlimit (0, dryDelay.capacity() - dsp::longestRun, host.get (host.getActiveIndex()).getLatencySamples());
     dryDelay.delay (dryBuffer.getArrayOfWritePointers(), numChannels, numSamples, latency);
 
     if (trimming)

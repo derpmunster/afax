@@ -88,6 +88,7 @@ inline Which operator< (Four a, Four b) noexcept { return { _mm_cmplt_ps (a.v, b
 inline Which operator> (Four a, Four b) noexcept { return { _mm_cmpgt_ps (a.v, b.v) }; }
 inline Which operator& (Which a, Which b) noexcept { return { _mm_and_ps (a.bits, b.bits) }; }
 inline Which operator| (Which a, Which b) noexcept { return { _mm_or_ps (a.bits, b.bits) }; }
+inline bool anyOf (Which w) noexcept { return _mm_movemask_ps (w.bits) != 0; }
 /** `a` where it is true, `b` where it isn't. */
 inline Four choose (Which w, Four a, Four b) noexcept { return _mm_or_ps (_mm_and_ps (w.bits, a.v), _mm_andnot_ps (w.bits, b.v)); }
 inline Four min (Four a, Four b) noexcept { return _mm_min_ps (a.v, b.v); }
@@ -122,10 +123,20 @@ inline Four swapped (Four a) noexcept { return _mm_shuffle_ps (a.v, a.v, _MM_SHU
 /** The first two of `a`, then the first two of `b`; and the last two of both. */
 inline Four firstHalves (Four a, Four b) noexcept { return _mm_movelh_ps (a.v, b.v); }
 inline Four lastHalves (Four a, Four b) noexcept { return _mm_movehl_ps (b.v, a.v); }
-/** What neighbours add up to: the two pairs of `a`, then the two of `b`. */
+/** The largest of the four. */
+inline float largest (Four a) noexcept
+{
+    const auto pairs = _mm_max_ps (a.v, _mm_movehl_ps (a.v, a.v));
+    return _mm_cvtss_f32 (_mm_max_ss (pairs, _mm_shuffle_ps (pairs, pairs, 1)));
+}
+/** What neighbours add up to: the two pairs of `a`, then the two of `b`. And the larger of each pair. */
 inline Four pairSums (Four a, Four b) noexcept
 {
     return _mm_add_ps (_mm_shuffle_ps (a.v, b.v, _MM_SHUFFLE (2, 0, 2, 0)), _mm_shuffle_ps (a.v, b.v, _MM_SHUFFLE (3, 1, 3, 1)));
+}
+inline Four pairPeaks (Four a, Four b) noexcept
+{
+    return _mm_max_ps (_mm_shuffle_ps (a.v, b.v, _MM_SHUFFLE (2, 0, 2, 0)), _mm_shuffle_ps (a.v, b.v, _MM_SHUFFLE (3, 1, 3, 1)));
 }
 #else
 inline Four operator+ (Four a, Four b) noexcept { return vaddq_f32 (a.v, b.v); }
@@ -137,6 +148,7 @@ inline Which operator< (Four a, Four b) noexcept { return { vreinterpretq_f32_u3
 inline Which operator> (Four a, Four b) noexcept { return { vreinterpretq_f32_u32 (vcgtq_f32 (a.v, b.v)) }; }
 inline Which operator& (Which a, Which b) noexcept { return { vreinterpretq_f32_u32 (vandq_u32 (vreinterpretq_u32_f32 (a.bits), vreinterpretq_u32_f32 (b.bits))) }; }
 inline Which operator| (Which a, Which b) noexcept { return { vreinterpretq_f32_u32 (vorrq_u32 (vreinterpretq_u32_f32 (a.bits), vreinterpretq_u32_f32 (b.bits))) }; }
+inline bool anyOf (Which w) noexcept { return vmaxvq_u32 (vreinterpretq_u32_f32 (w.bits)) != 0; }
 inline Four choose (Which w, Four a, Four b) noexcept { return vbslq_f32 (vreinterpretq_u32_f32 (w.bits), a.v, b.v); }
 inline Four min (Four a, Four b) noexcept { return vminnmq_f32 (a.v, b.v); }
 inline Four max (Four a, Four b) noexcept { return vmaxnmq_f32 (a.v, b.v); }
@@ -165,12 +177,33 @@ inline void transpose (Four& a, Four& b, Four& c, Four& d) noexcept
 inline Four swapped (Four a) noexcept { return vcombine_f32 (vrev64_f32 (vget_low_f32 (a.v)), vget_high_f32 (a.v)); }
 inline Four firstHalves (Four a, Four b) noexcept { return vcombine_f32 (vget_low_f32 (a.v), vget_low_f32 (b.v)); }
 inline Four lastHalves (Four a, Four b) noexcept { return vcombine_f32 (vget_high_f32 (a.v), vget_high_f32 (b.v)); }
+inline float largest (Four a) noexcept { return vmaxvq_f32 (a.v); }
 inline Four pairSums (Four a, Four b) noexcept { return vpaddq_f32 (a.v, b.v); }
+inline Four pairPeaks (Four a, Four b) noexcept { return vpmaxq_f32 (a.v, b.v); }
 #endif
 
 inline Four& Four::operator+= (Four b) noexcept { return *this = *this + b; }
 inline Four& Four::operator-= (Four b) noexcept { return *this = *this - b; }
 inline Four& Four::operator*= (Four b) noexcept { return *this = *this * b; }
+
+/** The louder of left and right. */
+inline float louder (Four x) noexcept
+{
+    x = abs (x);
+    return max (x, swapped (x)).first();
+}
+
+/** Sound goes through an effect in runs of at most this many samples, one step after the other. */
+constexpr int longestRun = 32;
+using Run = std::array<Four, (size_t) longestRun>;
+
+/** Calls `work (start, n)` for every run of a block. */
+template <typename Work>
+void inRuns (int numSamples, Work&& work)
+{
+    for (int start = 0; start < numSamples; start += longestRun)
+        work (start, std::min (longestRun, numSamples - start));
+}
 
 //==============================================================================
 // Curves, as exact as those of the C library: they are off by a unit in the last place or two. With

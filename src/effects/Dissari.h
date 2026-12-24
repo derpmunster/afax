@@ -149,44 +149,57 @@ public:
 
         float* const upper[2] { up.getChannelPointer (0), up.getChannelPointer (nch > 1 ? 1 : 0) };
         const dsp::LeftRight fast (upper, nch);
-        auto distort = [&] (auto&& curve)
+        const auto asItIs = [] (Four v) { return v; };
+        auto distort = [&] (auto& curve, auto&& before, auto&& after)
         {
             dsp::EnvelopeFollower::Both loudness (envF);
-            for (int i = 0; i < (int) up.getNumSamples(); ++i)
+            dsp::inRuns ((int) up.getNumSamples(), [&] (int start, int len)
             {
-                const Four x = fast[i];
-                Four d = driveGain;
-                if (dyn > 0.0f)
-                    d *= 1.0f + dyn * 3.0f * (loudness.process (abs (x)) - 0.1f);
-                fast.set (i, curve (x * max (0.1f, d)));
-            }
+                dsp::Run v;
+                for (int i = 0; i < len; ++i)
+                {
+                    const Four x = fast[start + i];
+                    Four d = driveGain;
+                    if (dyn > 0.0f)
+                        d *= 1.0f + dyn * 3.0f * (loudness.process (abs (x)) - 0.1f);
+                    v[(size_t) i] = before (x * max (0.1f, d));
+                }
+                curve.process (v, len);
+                for (int i = 0; i < len; ++i)
+                    fast.set (start + i, after (v[(size_t) i]));
+            });
         };
         // A bias makes the curve lopsided, for even harmonics; what it adds on its own is taken off again.
         auto leaning = [&] (float push, float lean)
         {
-            distort ([&, still = std::tanh (lean)] (Four v) { return tanhS.process (v * push + lean) - still; });
+            distort (tanhS, [&] (Four v) { return v * push + lean; }, [still = std::tanh (lean)] (Four y) { return y - still; });
         };
         switch (character_)
         {
             case 0: leaning (1.0f, biasAmt * 0.5f); break;
-            case 1: distort ([&] (Four v) { return atanS.process (v); }); break;
-            case 2: distort ([&] (Four v) { return cubicS.process (v * 0.7f); }); break;
-            case 3: distort ([&, lean = 0.2f + biasAmt * 0.5f] (Four v) { return hardS.process (v * 2.0f + lean) - lean; }); break;
-            case 4: distort ([&, turned = 0.5f + 0.5f * biasAmt] (Four v) { const Four y = tanhS.process (v); return y + turned * (abs (y) - y); }); break;
-            case 5: distort ([&] (Four v) { return foldS.process (v * 1.5707963f + biasAmt); }); break;
-            case greenOverdrive: distort ([&] (Four v) { return atanS.process (v); }); break;                          // diodes in the feedback loop: soft, symmetric
-            case rodent:         distort ([&] (Four v) { return hardS.process (v * 1.5f); }); break;                   // diodes to ground after a big gain: hard
-            case germanium:      leaning (1.5f, 0.35f + biasAmt * 0.4f); break;                                        // starved transistor: asymmetric, even harmonics
-            case triangleFuzz:   distort ([&] (Four v) { return tanhOf (2.5f * tanhS.process (v * 1.5f)); }); break;   // two clipping stages in a row
-            case plexi:          leaning (1.0f, 0.15f + biasAmt * 0.3f); break;
-            case britishStack:                                                                                         // cascaded preamp stages
+            case 1: distort (atanS, asItIs, asItIs); break;
+            case 2: distort (cubicS, [] (Four v) { return v * 0.7f; }, asItIs); break;
+            case 3:
             {
-                const float lean = 0.2f + biasAmt * 0.3f, still = std::tanh (lean);
-                distort ([&] (Four v) { return tanhOf (2.0f * (tanhS.process (v * 1.2f + lean) - still)); });
+                const float lean = 0.2f + biasAmt * 0.5f;
+                distort (hardS, [&] (Four v) { return v * 2.0f + lean; }, [&] (Four y) { return y - lean; });
                 break;
             }
-            case usClean:        distort ([&] (Four v) { return cubicS.process (v * 0.5f); }); break;                  // lots of headroom, breaks up late
-            default:             distort ([] (Four) { return Four (0.0f); }); break;
+            case 4: distort (tanhS, asItIs, [turned = 0.5f + 0.5f * biasAmt] (Four y) { return y + turned * (abs (y) - y); }); break;
+            case 5: distort (foldS, [&] (Four v) { return v * 1.5707963f + biasAmt; }, asItIs); break;
+            case greenOverdrive: distort (atanS, asItIs, asItIs); break;                                      // diodes in the feedback loop: soft, symmetric
+            case rodent:         distort (hardS, [] (Four v) { return v * 1.5f; }, asItIs); break;            // diodes to ground after a big gain: hard
+            case germanium:      leaning (1.5f, 0.35f + biasAmt * 0.4f); break;                               // starved transistor: asymmetric, even harmonics
+            case triangleFuzz:   distort (tanhS, [] (Four v) { return v * 1.5f; }, [] (Four y) { return tanhOf (2.5f * y); }); break; // two clipping stages in a row
+            case plexi:          leaning (1.0f, 0.15f + biasAmt * 0.3f); break;
+            case britishStack:                                                                                // cascaded preamp stages
+            {
+                const float lean = 0.2f + biasAmt * 0.3f, still = std::tanh (lean);
+                distort (tanhS, [&] (Four v) { return v * 1.2f + lean; }, [&] (Four y) { return tanhOf (2.0f * (y - still)); });
+                break;
+            }
+            case usClean:        distort (cubicS, [] (Four v) { return v * 0.5f; }, asItIs); break;           // lots of headroom, breaks up late
+            default:             up.clear(); break;
         }
         os.processSamplesDown (block);
 

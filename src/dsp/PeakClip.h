@@ -51,8 +51,7 @@ public:
 
     void reset() noexcept
     {
-        for (auto& c : channels)
-            c = {};
+        in = taken = takenBetween = {};
         lowPass.reset();
         recent = held = steady = lows = 0.0f;
         holdLeft = 0;
@@ -64,19 +63,15 @@ public:
     /** `most`: how far a peak may be shaved, as a gain (1 = not at all). It glides over the block. */
     void process (juce::AudioBuffer<float>& b, int numSamples, float ceiling, float most) noexcept
     {
-        const int nch = std::min (2, b.getNumChannels());
+        const LeftRight sound (b, b.getNumChannels());
+        CutFilter::Both lowsOf (lowPass);
         const float step = (most - now) / (float) numSamples;
         for (int i = 0; i < numSamples; ++i)
         {
             now += step;
-            float peak = 0.0f, low = 0.0f;
-            for (int ch = 0; ch < nch; ++ch)
-            {
-                const float x = b.getSample (ch, i);
-                channels[(size_t) ch].in[(size_t) at] = x;
-                peak = std::max (peak, std::abs (x));
-                low = std::max (low, std::abs (lowPass.process (x, ch)));
-            }
+            const Four x = sound[i];
+            const float peak = louder (x), low = louder (lowsOf.process (x));
+            keep (in, x);
             recent = std::max (peak, forget * recent);
             if (peak >= 0.95f * held) // the samples don't hit the top of every wave
                 holdLeft = holdFor;
@@ -87,38 +82,30 @@ public:
 
             // The knee is as wide as the peaks are high over the threshold, 1.6 dB at most.
             const float threshold = std::max ({ ceiling, recent / now, lows, 1.03f * steady, 1.0e-6f });
-            const float knee = std::max (0.8f, 2.0f - recent / threshold);
             const bool clipping = recent > threshold && now > 1.0f;
+            if (clipping && sinceClip == idle)
+                taken = takenBetween = {}; // they were left as they were
             sinceClip = clipping ? 0 : std::min (idle, sinceClip + 1);
 
-            for (int ch = 0; ch < nch; ++ch)
+            Four y = in[back (latency)];
+            if (sinceClip < idle)
             {
-                auto& c = channels[(size_t) ch];
                 // Taken off at the sample `reach` ago and halfway to the next one.
-                float onIt = 0.0f, after = 0.0f;
+                Four onIt, after;
                 if (clipping)
                 {
-                    float x = 0.0f;
-                    for (int k = 0; k < 2 * reach; ++k)
-                        x += between[(size_t) k] * c.in[back (2 * reach - 1 - k)];
-                    onIt = over (c.in[back (reach)], threshold, knee);
-                    after = over (x, threshold, knee);
-                    if (onIt != 0.0f)
-                        deepest = std::max (deepest, c.in[back (reach)] / (c.in[back (reach)] - onIt));
+                    const float knee = std::max (0.8f, 2.0f - recent / threshold);
+                    const Four middle = in[back (reach)];
+                    onIt = over (middle, threshold, knee);
+                    after = over (halfway (&in[back (2 * reach - 1)]), threshold, knee);
+                    deepest = std::max (deepest, louder (choose (abs (onIt) > 0.0f, middle / (middle - onIt), 1.0f)));
                 }
-                c.taken[(size_t) at] = onIt;
-                c.takenBetween[(size_t) at] = after;
-                float y = c.in[back (latency)];
-                if (sinceClip < idle)
-                {
-                    float d = c.taken[back (reach)];
-                    for (int k = 0; k < 2 * reach; ++k)
-                        d += between[(size_t) k] * c.takenBetween[back (2 * reach - k)];
-                    y -= 0.5f * d;
-                }
-                b.setSample (ch, i, y);
+                keep (taken, onIt);
+                keep (takenBetween, after);
+                y -= 0.5f * halfway (&takenBetween[back (2 * reach)], taken[back (reach)]);
             }
-            at = (at + 1) % size;
+            sound.set (i, y);
+            at = (at + 1) & (size - 1);
         }
         now = most;
     }
@@ -135,20 +122,30 @@ private:
         return sum;
     }
 
-    size_t back (int samples) const noexcept { return (size_t) ((at - samples) & (size - 1)); }
+    /** The last `size` samples of both sides, twice in a row, so that whatever is read lies in one piece. */
+    using Past = std::array<Four, 2 * size>;
+    void keep (Past& past, Four x) noexcept { past[(size_t) at] = past[(size_t) (at + size)] = x; }
+    /** Where the sample before the last `samples` is. */
+    size_t back (int samples) const noexcept { return (size_t) (at + size - samples); }
 
-    /** What a clipper with a rounded knee takes off `x`. */
-    static float over (float x, float threshold, float knee) noexcept
+    /** `sum` and the value halfway between the middle two of 2 * reach samples. */
+    Four halfway (const Four* first, Four sum = 0.0f) const noexcept
     {
-        const float u = std::abs (x) / threshold;
-        if (u <= knee)
-            return 0.0f;
-        const float off = u >= 2.0f - knee ? u - 1.0f : (u - knee) * (u - knee) / (4.0f * (1.0f - knee));
-        return std::copysign (off * threshold, x);
+        for (size_t k = 0; k < 2 * reach; ++k)
+            sum += between[k] * first[k];
+        return sum;
     }
 
-    struct Channel { std::array<float, size> in {}, taken {}, takenBetween {}; };
-    std::array<Channel, 2> channels;
+    /** What a clipper with a rounded knee takes off `x`. */
+    static Four over (Four x, float threshold, float knee) noexcept
+    {
+        const Four u = abs (x) / threshold;
+        const Four rounded = (u - knee) * (u - knee) / (4.0f * (1.0f - knee));
+        const Four off = choose (u < 2.0f - knee, rounded, u - 1.0f);
+        return copySign (choose (u > knee, off * threshold, 0.0f), x);
+    }
+
+    Past in, taken, takenBetween;
     std::array<float, 2 * reach> between {};
     CutFilter lowPass;
     float forget = 0.0f, drop = 0.0f, rise = 0.0f, fall = 0.0f, lowsFall = 0.0f;

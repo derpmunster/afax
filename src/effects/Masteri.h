@@ -586,11 +586,17 @@ private:
         {
             glueComp.setSettings (cs);
             dsp::Svf::Both cut (glueScHp);
-            for (int i = 0; i < n; ++i)
+            dsp::inRuns (n, [&] (int start, int len)
             {
-                const Four x = sound[i], g = glueComp.process (hp ? cut.process (x) : x);
-                sound.set (i, x + mix * (x * g * makeup - x));
-            }
+                dsp::Run x, heard, gains;
+                sound.get (start, len, x);
+                for (size_t i = 0; i < (size_t) len; ++i)
+                    heard[i] = hp ? cut.process (x[i]) : x[i];
+                glueComp.process (heard, gains, len);
+                for (size_t i = 0; i < (size_t) len; ++i)
+                    x[i] += mix * (x[i] * gains[i] * makeup - x[i]);
+                sound.set (start, len, x);
+            });
             grGlue = glueComp.takeGainReduction();
             return;
         }
@@ -602,17 +608,27 @@ private:
         const float xl = p (xLow), xh = dsp::belowNyquist (std::max (p (xHigh), xl * 2.0f), sr);
         if (std::abs (xl - lastXl) > 0.01f) { split1.setCutoff (sr, xl); lastXl = xl; }
         if (std::abs (xh - lastXh) > 0.01f) { split2.setCutoff (sr, xh); splitAp.setCutoff (sr, xh); lastXh = xh; }
-        for (int i = 0; i < n; ++i)
+        dsp::inRuns (n, [&] (int start, int len)
         {
-            Four low, rest, mid, high;
-            split1.split (sound[i], low, rest);
-            split2.split (rest, mid, high);
-            low = splitAp.allPass (low);
-            const Four out = low * bandComp[0].process (low) + mid * bandComp[1].process (mid) + high * bandComp[2].process (high);
-            // Dry is phase-matched through the same filters: the band sum.
-            const Four sum = low + mid + high;
-            sound.set (i, sum + mix * (out * makeup - sum));
-        }
+            std::array<dsp::Run, 3> band, gains;
+            for (int i = 0; i < len; ++i)
+            {
+                Four low, rest;
+                split1.split (sound[start + i], low, rest);
+                split2.split (rest, band[1][(size_t) i], band[2][(size_t) i]);
+                band[0][(size_t) i] = splitAp.allPass (low);
+            }
+            for (size_t k = 0; k < 3; ++k)
+                bandComp[k].process (band[k], gains[k], len);
+            for (int i = 0; i < len; ++i)
+            {
+                const Four low = band[0][(size_t) i], mid = band[1][(size_t) i], high = band[2][(size_t) i];
+                const Four out = low * gains[0][(size_t) i] + mid * gains[1][(size_t) i] + high * gains[2][(size_t) i];
+                // Dry is phase-matched through the same filters: the band sum.
+                const Four sum = low + mid + high;
+                sound.set (start + i, sum + mix * (out * makeup - sum));
+            }
+        });
         grGlue = std::max ({ bandComp[0].takeGainReduction(), bandComp[1].takeGainReduction(), bandComp[2].takeGainReduction() });
     }
 
@@ -634,11 +650,19 @@ private:
                 return;
             const dsp::LeftRight sound (data, channels);
             dsp::OnePole::Both lows (warmLp), highs (warmHp);
-            for (int i = 0; i < num; ++i)
+            dsp::inRuns (num, [&] (int start, int len)
             {
-                const Four x = sound[i], part = band == 1 ? lows.lowPass (x) : (band == 2 ? highs.highPass (x) : x);
-                sound.set (i, x + warmAmt * (warm.process (part * drive) / drive - part));
-            }
+                dsp::Run part, bent;
+                for (int i = 0; i < len; ++i)
+                {
+                    const Four x = sound[start + i], y = band == 1 ? lows.lowPass (x) : (band == 2 ? highs.highPass (x) : x);
+                    part[(size_t) i] = y;
+                    bent[(size_t) i] = y * drive;
+                }
+                warm.process (bent, len);
+                for (int i = 0; i < len; ++i)
+                    sound.set (start + i, sound[start + i] + warmAmt * (bent[(size_t) i] / drive - part[(size_t) i]));
+            });
         };
 
         if (! high)

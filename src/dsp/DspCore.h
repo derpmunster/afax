@@ -49,6 +49,18 @@ public:
     Four operator[] (int i) const noexcept { return { left[i], right[i] }; }
     void set (int i, Four x) const noexcept { x.store (left[i], right[i]); }
 
+    /** A run of `n` samples from `start` on, and putting it back. */
+    void get (int start, int n, Run& x) const noexcept
+    {
+        for (int i = 0; i < n; ++i)
+            x[(size_t) i] = (*this)[start + i];
+    }
+    void set (int start, int n, const Run& x) const noexcept
+    {
+        for (int i = 0; i < n; ++i)
+            set (start + i, x[(size_t) i]);
+    }
+
 private:
     float* const left;
     float* const right;
@@ -478,8 +490,6 @@ Number cubic (Number xm1, Number x0, Number x1, Number x2, Number f) noexcept
 class DelayLine
 {
 public:
-    static constexpr int longestRun = 32;
-
     void setMaxSamples (int maxSamples, int numChannels)
     {
         int size = 64;
@@ -754,6 +764,31 @@ public:
         const Four need = (bend - from * power) / ((full - from) * power + 1.0e-12f);
         return now.y + min (max (need, 0.0f), 1.0f) * (mean - now.y);
     }
+
+    /** The same for a run of a stereo sound, in place: two samples at a time, for little more than half the work. */
+    void process (Run& x, int n) noexcept
+    {
+        size_t i = 0;
+        for (; i + 1 < (size_t) n; i += 2)
+        {
+            const Four both = firstHalves (x[i], x[i + 1]);
+            const auto now = Shaper::at (both);
+            const Four step = both - firstHalves (was, both), ends = 0.5f * (now.y + firstHalves (at.y, now.y));
+            const Four mean = choose (abs (step) > 1.0e-4f, (now.area - firstHalves (at.area, now.area)) / step, ends);
+            const Four off = ends - mean, bent = off * off, loud = mean * mean;
+            const Four bend0 = bend + pace * (bent - bend), power0 = power + pace * (loud - power);
+            bend = bend0 + pace * (lastHalves (bent, bent) - bend0);
+            power = power0 + pace * (lastHalves (loud, loud) - power0);
+            const Four bends = firstHalves (bend0, bend), powers = firstHalves (power0, power);
+            const Four need = (bends - from * powers) / ((full - from) * powers + 1.0e-12f);
+            x[i] = now.y + min (max (need, 0.0f), 1.0f) * (mean - now.y);
+            x[i + 1] = lastHalves (x[i], x[i]);
+            was = lastHalves (both, both);
+            at = { lastHalves (now.y, now.y), lastHalves (now.area, now.area) };
+        }
+        for (; i < (size_t) n; ++i)
+            x[i] = process (x[i]);
+    }
     void reset() noexcept { was = bend = power = at.y = at.area = 0.0f; }
 
 private:
@@ -948,113 +983,168 @@ private:
 };
 
 //==============================================================================
-/** 8x polyphase interpolator used to estimate inter-sample (true) peaks. */
+/** How high a sound gets between its samples (true peaks), from an 8x polyphase interpolator. One
+    for each side. */
 class TruePeakDetector
 {
 public:
-    TruePeakDetector()
-    {
-        // 8x interpolation with a 384-tap Kaiser-windowed sinc (beta 8) cut at the input's
-        // Nyquist, split into 8 phases of 48 taps. Flat to 0.45·fs (within 0.01 dB) with images
-        // 60 dB down, and at most ~0.15 dB under the true peak between its points (a 4x estimate
-        // can miss by 0.6 dB). Each phase is normalised to unity DC gain.
-        constexpr int taps = phaseLength * phases;
-        const double beta = 8.0, i0Beta = besselI0 (beta), cutoff = 1.0; // at Nyquist
-        std::array<std::array<float, (size_t) phaseLength>, (size_t) phases> coeffs {};
-        for (int n = 0; n < taps; ++n)
-        {
-            const double t = (n - (taps - 1) / 2.0) / (double) phases; // never exactly 0 for an even tap count
-            const double sinc = std::sin (juce::MathConstants<double>::pi * cutoff * t) / (juce::MathConstants<double>::pi * t);
-            const double x = 2.0 * n / (taps - 1) - 1.0;
-            const double w = besselI0 (beta * std::sqrt (std::max (0.0, 1.0 - x * x))) / i0Beta;
-            coeffs[(size_t) (n % phases)][(size_t) (n / phases)] = (float) (sinc * w);
-        }
-        for (auto& phase : coeffs)
-        {
-            float sum = 0.0f;
-            for (auto c : phase)
-                sum += c;
-            for (auto& c : phase)
-                c /= sum;
-        }
-
-        // The window is symmetric, so phase 7-p is phase p read backwards. Splitting each
-        // pair into an even and an odd part gives both from one set of sums: even + odd is
-        // phase p, even - odd is phase 7-p. Half the work, and four pairs fit one register.
-        for (size_t k = 0; k < (size_t) phaseLength / 2; ++k)
-        {
-            alignas (16) float e[4], o[4];
-            for (size_t ph = 0; ph < 4; ++ph)
-            {
-                const float c0 = coeffs[ph][k], c1 = coeffs[ph][(size_t) phaseLength - 1 - k];
-                e[ph] = 0.5f * (c0 + c1);
-                o[ph] = 0.5f * (c0 - c1);
-            }
-            even[k] = Vec::fromRawArray (e);
-            odd[k] = Vec::fromRawArray (o);
-        }
-    }
-
-    /** Push one sample, return the max |value| of the interpolated points. */
-    float process (float x, int ch) noexcept
-    {
-        auto& h = hist[(size_t) ch];
-        auto& p = pos[(size_t) ch];
-        p = (p + 1) % phaseLength;
-        h[(size_t) p] = x;
-        h[(size_t) (p + phaseLength)] = x; // mirrored so each phase reads one straight run
-        const float* recent = h.data() + p + 1; // oldest .. newest
-        constexpr int half = phaseLength / 2;
-        float sum[half], diff[half];
-        for (int k = 0; k < half; ++k)
-        {
-            sum[k] = recent[phaseLength - 1 - k] + recent[k];
-            diff[k] = recent[phaseLength - 1 - k] - recent[k];
-        }
-        // Two running sums each, so the CPU can overlap the additions.
-        auto e0 = Vec::expand (0.0f), e1 = e0, o0 = e0, o1 = e0;
-        for (size_t k = 0; k < (size_t) half; k += 2)
-        {
-            e0 += even[k] * Vec::expand (sum[k]);
-            o0 += odd[k] * Vec::expand (diff[k]);
-            e1 += even[k + 1] * Vec::expand (sum[k + 1]);
-            o1 += odd[k + 1] * Vec::expand (diff[k + 1]);
-        }
-        alignas (16) float e[4], o[4];
-        (e0 + e1).copyToRawArray (e);
-        (o0 + o1).copyToRawArray (o);
-        float peak = std::abs (x);
-        for (int ph = 0; ph < 4; ++ph)
-            peak = std::max (peak, std::abs (e[ph]) + std::abs (o[ph])); // = max (|even + odd|, |even - odd|)
-        return peak;
-    }
-
     static constexpr int phaseLength = 48, phases = 8;
     static constexpr int latency = phaseLength / 2; // group delay in input samples
 
-    void reset() noexcept
+    void reset() noexcept { sound = {}; }
+
+    /** The highest of the interpolated points around each of `n` samples (up to longestRun). They are exact
+        where they are over `floor`; where they aren't, all that is sure is that they aren't, and that saves
+        most of the work. */
+    void process (const float* x, int n, float floor, float* peaks) noexcept
     {
-        hist = {};
-        pos = {};
+        constexpr int before = phaseLength - 1;
+        std::copy_n (x, n, sound.data() + before);
+        Four loudest = 0.0f;
+        for (int i = 0; i < before + n; i += 4)
+            loudest = max (loudest, abs (Four::load (sound.data() + i)));
+        const float highest = largest (loudest);
+
+        for (int i = 0; i < n; ++i)
+            peaks[i] = std::abs (x[i]);
+        if (highest * taps.reach > floor)
+            for (int i = 0; i < n; i += 4)
+            {
+                // The taps in the middle say nearly all, and the others can't add more than this.
+                const Four atMost = middle (sound.data() + i) + highest * taps.reachOutside;
+                if (! anyOf (atMost > floor))
+                    continue;
+                float most[4];
+                atMost.store (most);
+                for (int k = 0; k < std::min (4, n - i); ++k)
+                    if (most[k] > floor)
+                        peaks[i + k] = std::max (peaks[i + k], exact (sound.data() + i + k));
+            }
+        std::copy_n (sound.data() + n, before, sound.data());
+    }
+
+    /** One sample, exactly. */
+    float process (float x) noexcept
+    {
+        float peak;
+        process (&x, 1, -1.0f, &peak);
+        return peak;
     }
 
 private:
-    static double besselI0 (double x)
+    static constexpr int half = phaseLength / 2, near = 8; // `near` pairs of taps are the middle
+
+    /** The window is symmetric, so phase 7-p is phase p read backwards. Splitting each pair into
+        an even and an odd part gives both from one set of sums: even + odd is phase p, even - odd
+        is phase 7-p. Half the work, and the four pairs of phases sit side by side. */
+    struct Taps
     {
-        double sum = 1.0, term = 1.0;
-        for (int k = 1; k < 30; ++k)
+        std::array<std::array<float, 4>, (size_t) half> even {}, odd {}; // from the outside in
+        float reach = 0.0f, reachOutside = 0.0f; // the most that a sound of 1 can give, from all taps and from those outside the middle
+
+        Taps()
         {
-            term *= (x / (2.0 * k)) * (x / (2.0 * k));
-            sum += term;
+            // 8x interpolation with a 384-tap Kaiser-windowed sinc (beta 8) cut at the input's
+            // Nyquist, split into 8 phases of 48 taps. Flat to 0.45·fs (within 0.01 dB) with images
+            // 60 dB down, and at most ~0.15 dB under the true peak between its points (a 4x estimate
+            // can miss by 0.6 dB). Each phase is normalised to unity DC gain.
+            constexpr int all = phaseLength * phases;
+            const double beta = 8.0, i0Beta = besselI0 (beta), cutoff = 1.0; // at Nyquist
+            std::array<std::array<float, (size_t) phaseLength>, (size_t) phases> coeffs {};
+            for (int n = 0; n < all; ++n)
+            {
+                const double t = (n - (all - 1) / 2.0) / (double) phases; // never exactly 0 for an even tap count
+                const double sinc = std::sin (juce::MathConstants<double>::pi * cutoff * t) / (juce::MathConstants<double>::pi * t);
+                const double x = 2.0 * n / (all - 1) - 1.0;
+                const double w = besselI0 (beta * std::sqrt (std::max (0.0, 1.0 - x * x))) / i0Beta;
+                coeffs[(size_t) (n % phases)][(size_t) (n / phases)] = (float) (sinc * w);
+            }
+            for (auto& phase : coeffs)
+            {
+                float sum = 0.0f;
+                for (auto c : phase)
+                    sum += c;
+                for (auto& c : phase)
+                    c /= sum;
+                float whole = 1.0e-4f, outside = 1.0e-4f; // more than rounding can add
+                for (int k = 0; k < phaseLength; ++k)
+                {
+                    whole += std::abs (phase[(size_t) k]);
+                    if (k < half - near || k >= half + near)
+                        outside += std::abs (phase[(size_t) k]);
+                }
+                reach = std::max (reach, whole);
+                reachOutside = std::max (reachOutside, outside);
+            }
+            for (size_t k = 0; k < (size_t) half; ++k)
+                for (size_t ph = 0; ph < 4; ++ph)
+                {
+                    const float c0 = coeffs[ph][k], c1 = coeffs[ph][(size_t) phaseLength - 1 - k];
+                    even[k][ph] = 0.5f * (c0 + c1);
+                    odd[k][ph] = 0.5f * (c0 - c1);
+                }
         }
-        return sum;
+
+        static double besselI0 (double x)
+        {
+            double sum = 1.0, term = 1.0;
+            for (int k = 1; k < 30; ++k)
+            {
+                term *= (x / (2.0 * k)) * (x / (2.0 * k));
+                sum += term;
+            }
+            return sum;
+        }
+    };
+
+    static const Taps& getTaps()
+    {
+        static const Taps all;
+        return all;
     }
 
-    using Vec = juce::dsp::SIMDRegister<float>;
-    static_assert (Vec::size() == 4 && phases == 8, "the phase pairs are packed four to a register");
-    std::array<Vec, (size_t) phaseLength / 2> even {}, odd {};
-    std::array<std::array<float, phaseLength * 2>, 2> hist {};
-    std::array<int, 2> pos {};
+    /** The highest point of the taps in the middle, for four samples in a row. `from`: the oldest sound that the first of them uses. */
+    Four middle (const float* from) const noexcept
+    {
+        std::array<Four, 4> e, o;
+        for (int k = half - near; k < half; ++k)
+        {
+            const Four older = Four::load (from + k), newer = Four::load (from + phaseLength - 1 - k), sum = newer + older, diff = newer - older;
+            for (size_t ph = 0; ph < 4; ++ph)
+            {
+                e[ph] += taps.even[(size_t) k][ph] * sum;
+                o[ph] += taps.odd[(size_t) k][ph] * diff;
+            }
+        }
+        Four highest = 0.0f;
+        for (size_t ph = 0; ph < 4; ++ph)
+            highest = max (highest, abs (e[ph]) + abs (o[ph])); // = max (|even + odd|, |even - odd|)
+        return highest;
+    }
+
+    /** The highest point of all taps for one sample. */
+    float exact (const float* from) const noexcept
+    {
+        float sum[half], diff[half];
+        for (int k = 0; k < half; ++k)
+        {
+            sum[k] = from[phaseLength - 1 - k] + from[k];
+            diff[k] = from[phaseLength - 1 - k] - from[k];
+        }
+        // Two running sums each, so the CPU can overlap the additions.
+        Four e0, e1, o0, o1;
+        for (size_t k = 0; k < (size_t) half; k += 2)
+        {
+            e0 += Four::load (taps.even[k].data()) * sum[k];
+            o0 += Four::load (taps.odd[k].data()) * diff[k];
+            e1 += Four::load (taps.even[k + 1].data()) * sum[k + 1];
+            o1 += Four::load (taps.odd[k + 1].data()) * diff[k + 1];
+        }
+        return largest (abs (e0 + e1) + abs (o0 + o1));
+    }
+
+    const Taps& taps = getTaps();
+    std::array<float, (size_t) (phaseLength - 1 + longestRun + 4)> sound {}; // what the first sample of a run looks back on, then the run
 };
 
 //==============================================================================

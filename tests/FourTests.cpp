@@ -107,7 +107,16 @@ TEST_CASE ("Four numbers at once go through the same arithmetic as one", "[dsp][
     CHECK (valuesOf (dsp::firstHalves (x, y)) == Values { 1.0f, 2.0f, 5.0f, 6.0f });
     CHECK (valuesOf (dsp::lastHalves (x, y)) == Values { 3.0f, 4.0f, 7.0f, 8.0f });
     CHECK (valuesOf (dsp::pairSums (x, y)) == Values { 3.0f, 7.0f, 11.0f, 15.0f });
+    CHECK (valuesOf (dsp::pairPeaks (Four (1.0f, 2.0f, 4.0f, 3.0f), y)) == Values { 2.0f, 4.0f, 6.0f, 8.0f });
+    CHECK (juce::exactlyEqual (dsp::louder ({ -3.0f, 2.0f }), 3.0f));
+    CHECK (juce::exactlyEqual (dsp::louder ({ -3.0f, 4.0f }), 4.0f));
     CHECK (juce::exactlyEqual (y.first(), 5.0f));
+    for (const Four& z : { Four (9.0f, 1.0f, 2.0f, 3.0f), Four (1.0f, 9.0f, 2.0f, 3.0f), Four (1.0f, 2.0f, 9.0f, 3.0f), Four (1.0f, 2.0f, 3.0f, 9.0f) })
+    {
+        CHECK (juce::exactlyEqual (dsp::largest (z), 9.0f));
+        CHECK (dsp::anyOf (z > 8.0f));
+        CHECK (! dsp::anyOf (z > 9.0f));
+    }
     Four a = x, b = y, c = x * 10.0f, d = y * 10.0f;
     dsp::transpose (a, b, c, d);
     CHECK (valuesOf (a) == Values { 1.0f, 5.0f, 10.0f, 50.0f });
@@ -158,7 +167,7 @@ TEST_CASE ("A delay line gives the same sound in runs as sample by sample", "[ds
     int wrong = 0;
     for (int at = 0; at + 40 < 6000;)
     {
-        const int n = 1 + (int) (rng() % (unsigned) dsp::DelayLine::longestRun);
+        const int n = 1 + (int) (rng() % (unsigned) dsp::longestRun);
         // Before the run comes in: only what is older than the run can be read.
         const Four late (32.0f + delays (rng), 32.0f + delays (rng), 32.0f + delays (rng), 32.0f + delays (rng));
         const auto each = valuesOf (late);
@@ -192,7 +201,7 @@ TEST_CASE ("A delay line gives the same sound in runs as sample by sample", "[ds
         }
         for (int ch = 0; ch < 4; ++ch)
         {
-            std::array<float, dsp::DelayLine::longestRun> x;
+            std::array<float, dsp::longestRun> x;
             for (int i = 0; i < n; ++i)
                 x[(size_t) i] = sound[(size_t) (4 * (at + i) + ch)];
             runs.push (ch, x.data(), n);
@@ -318,7 +327,98 @@ TEST_CASE ("Compressors do the same for both sides at once as for one after the 
             CHECK (uneven == 0);
             CHECK (comps[0].takeGainReduction() > 3.0f);
             CHECK (comps[1].takeGainReduction() == Approx (std::max (comps[2].takeGainReduction(), comps[3].takeGainReduction())).margin (1.0e-4));
+
+            // In runs of any length, the gains are those of one sample after the other.
+            for (float link : { 1.0f, 0.4f })
+            {
+                s.link = link;
+                Compressor single, runs;
+                for (auto* c : { &single, &runs })
+                {
+                    c->prepare (48000.0);
+                    c->setSettings (s);
+                }
+                std::mt19937 rng (9);
+                int off = 0;
+                for (int at = 0; at < 5900;)
+                {
+                    const int n = 1 + (int) (rng() % (unsigned) dsp::longestRun);
+                    dsp::Run x, gains;
+                    for (int i = 0; i < n; ++i)
+                        x[(size_t) i] = (at < 3000 ? 1.0f : 0.01f) * Four (left[(size_t) (at + i)], 0.3f * right[(size_t) (at + i)]);
+                    runs.process (x, gains, n);
+                    for (int i = 0; i < n; ++i)
+                    {
+                        const auto wanted = valuesOf (single.process (x[(size_t) i])), got = valuesOf (gains[(size_t) i]);
+                        off += same (got[0], wanted[0], 5.0e-6f) && same (got[1], wanted[1], 5.0e-6f) ? 0 : 1;
+                    }
+                    at += n;
+                }
+                CHECK (off == 0);
+                CHECK (runs.takeGainReduction() == Approx (single.takeGainReduction()).margin (1.0e-3));
+            }
         }
+}
+
+TEST_CASE ("A saturator does the same in runs as sample by sample", "[dsp][four]")
+{
+    const auto left = noise (6000, 10), right = noise (6000, 11);
+    const auto check = [&] (auto single)
+    {
+        auto runs = single;
+        std::mt19937 rng (12);
+        int off = 0;
+        for (int at = 0; at < 5900;)
+        {
+            const int n = 1 + (int) (rng() % (unsigned) dsp::longestRun);
+            dsp::Run x;
+            const float level = at < 2000 ? 0.05f : (at < 4000 ? 6.0f : 1.0f);
+            for (int i = 0; i < n; ++i)
+                x[(size_t) i] = level * Four (left[(size_t) (at + i)], right[(size_t) (at + i)]);
+            const auto in = x;
+            runs.process (x, n);
+            for (int i = 0; i < n; ++i)
+            {
+                const auto wanted = valuesOf (single.process (in[(size_t) i])), got = valuesOf (x[(size_t) i]);
+                off += same (got[0], wanted[0], 1.0e-5f) && same (got[1], wanted[1], 1.0e-5f) ? 0 : 1;
+            }
+            at += n;
+        }
+        CHECK (off == 0);
+    };
+    check (dsp::Adaa<dsp::shapers::Tanh>());
+    check (dsp::Adaa<dsp::shapers::Atan>());
+    check (dsp::Adaa<dsp::shapers::Cubic>());
+    check (dsp::Adaa<dsp::shapers::HardClip>());
+    check (dsp::Adaa<dsp::shapers::SineFold>());
+}
+
+TEST_CASE ("The true peaks over a level are exact, and all others stay below it", "[dsp][four][limitteri]")
+{
+    auto sound = noise (6000, 13);
+    for (size_t i = 0; i < sound.size(); ++i)
+        sound[i] *= i % 1500 < 700 ? 0.9f : 0.2f; // loud and quiet stretches
+    for (float floor : { 0.0f, 0.5f, 0.9f, 1.3f })
+    {
+        dsp::TruePeakDetector all, some;
+        std::mt19937 rng (14);
+        int wrong = 0, over = 0;
+        for (int at = 0; at < 5900;)
+        {
+            const int n = 1 + (int) (rng() % (unsigned) dsp::longestRun);
+            std::array<float, dsp::longestRun> peaks {};
+            some.process (sound.data() + at, n, floor, peaks.data());
+            for (int i = 0; i < n; ++i)
+            {
+                const float wanted = all.process (sound[(size_t) (at + i)]);
+                over += wanted > floor ? 1 : 0;
+                wrong += (wanted > floor ? juce::exactlyEqual (peaks[(size_t) i], wanted) : peaks[(size_t) i] <= floor) ? 0 : 1;
+            }
+            at += n;
+        }
+        CHECK (wrong == 0);
+        CHECK (over > 10);
+    }
 }
 
 TEST_CASE ("Sliding one sound along another finds what a plain loop finds", "[dsp][four][peikko]")

@@ -185,52 +185,75 @@ public:
             const Four rest (0.0f, 0.0f, still, still), driven (lowOut, lowOut, midOut, midOut);
             dsp::OnePole::Both subLp (k.subLp), subHp (k.subHp);
             const dsp::LeftRight sound (data, nch);
-            for (int i = 0; i < num; ++i)
+            dsp::inRuns (num, [&] (int start, int len)
             {
+                dsp::Run in, lo, mi, hi, out, gains;
+                sound.get (start, len, in);
+                const auto run = (size_t) len;
                 if (k.subOn)
-                    k.subTone[(size_t) i] = k.subAmount.next (subTo) * k.sub.process (0.5f * (data[0][i] + data[nch - 1][i]));
+                    for (int i = start; i < start + len; ++i)
+                        k.subTone[(size_t) i] = k.subAmount.next (subTo) * k.sub.process (0.5f * (data[0][i] + data[nch - 1][i]));
 
-                // Transient detector on the dry input, linked across channels.
-                float punchGain = 1.0f;
-                if (punchAmt > 0.0f)
+                for (size_t i = 0; i < run; ++i)
                 {
-                    float d = std::abs (data[0][i]);
-                    if (nch > 1)
-                        d = std::max (d, std::abs (data[1][i]));
-                    const float fastEnv = k.punchFast.process (d, 0);
-                    const float slowEnv = k.punchSlow.process (d, 0);
-                    const float liftDb = dsp::gainToDb (Four ((fastEnv + 1.0e-6f) / (slowEnv + 1.0e-6f))).first();
-                    punchGain = dsp::dbToGain (Four (juce::jlimit (0.0f, 12.0f, liftDb * punchAmt))).first();
+                    Four above;
+                    k.x1.split (in[i], lo[i], above);
+                    k.x2.split (above, mi[i], hi[i]);
+                    lo[i] = k.ap2.allPass (lo[i]);
+                    if (mono && nch == 2)
+                    {
+                        float l, r;
+                        lo[i].store (l, r);
+                        lo[i] = 0.5f * (l + r);
+                    }
                 }
-
-                Four lo, mi, hi, above;
-                k.x1.split (sound[i], lo, above);
-                k.x2.split (above, mi, hi);
-                lo = k.ap2.allPass (lo);
-                if (mono && nch == 2)
-                {
-                    float l, r;
-                    lo.store (l, r);
-                    lo = 0.5f * (l + r);
-                }
-
-                const Four g = k.squashComp.process (mi);
 
                 // Low: warm saturation plus psychoacoustic harmonics of the sub.
                 // Mid: asymmetric "grease" saturation and parallel squash.
-                const Four bent = (k.lowMidSat.process (firstHalves (lo, mi) * drive + lean) - rest) / driven;
-                const Four harm = subHp.highPass (abs (subLp.lowPass (lo)) * 2.0f);
-                const Four lows = bent + subAmt * harm;
-                const Four mids = lastHalves (bent, bent) + squashMix * mi * g * 2.0f;
+                k.squashComp.process (mi, gains, len);
+                for (size_t i = 0; i < run; ++i)
+                {
+                    const Four bent = (k.lowMidSat.process (firstHalves (lo[i], mi[i]) * drive + lean) - rest) / driven;
+                    const Four harm = subHp.highPass (abs (subLp.lowPass (lo[i])) * 2.0f);
+                    const Four lows = bent + subAmt * harm;
+                    const Four mids = lastHalves (bent, bent) + squashMix * mi[i] * gains[i] * 2.0f;
+                    out[i] = lows + mids;
+                }
 
                 // High: keep the original, add saturated harmonics on top (exciter).
-                const Four highs = hi + exciter * k.highSat.process (hi * 4.0f);
+                dsp::Run bright;
+                for (size_t i = 0; i < run; ++i)
+                    bright[i] = hi[i] * 4.0f;
+                k.highSat.process (bright, len);
+                for (size_t i = 0; i < run; ++i)
+                    out[i] += hi[i] + exciter * bright[i];
 
-                Four y = lows + mids + highs;
                 if (lardMix > 0.0f)
-                    y += lardMix * k.lardSat.process (y * k.lardComp.process (y) * lardMakeup);
-                sound.set (i, y * punchGain);
-            }
+                {
+                    k.lardComp.process (out, gains, len);
+                    for (size_t i = 0; i < run; ++i)
+                        gains[i] = out[i] * gains[i] * lardMakeup;
+                    k.lardSat.process (gains, len);
+                    for (size_t i = 0; i < run; ++i)
+                        out[i] += lardMix * gains[i];
+                }
+
+                // Transient detector on the dry input, linked across channels.
+                if (punchAmt > 0.0f)
+                {
+                    float rise[dsp::longestRun] {};
+                    for (size_t i = 0; i < run; ++i)
+                    {
+                        const float d = louder (in[i]), fastEnv = k.punchFast.process (d, 0), slowEnv = k.punchSlow.process (d, 0);
+                        rise[i] = (fastEnv + 1.0e-6f) / (slowEnv + 1.0e-6f);
+                    }
+                    for (int i = 0; i < len; i += 4)
+                        dsp::dbToGain (min (max (dsp::gainToDb (Four::load (rise + i)) * punchAmt, 0.0f), 12.0f)).store (rise + i);
+                    for (size_t i = 0; i < run; ++i)
+                        out[i] *= rise[i];
+                }
+                sound.set (start, len, out);
+            });
         };
 
         // Loudness match first, then the ceiling, so the clip guards the real output
@@ -244,13 +267,21 @@ public:
             const float gEnd = (pb (autoGain) ? ag.update (inRms, outRms, n) : 1.0f) * dsp::dbToGain (p (level));
             lastGain = gEnd;
             const dsp::LeftRight sound (data, nch);
-            for (int i = 0; i < num; ++i)
+            dsp::inRuns (num, [&] (int start, int len)
             {
-                Four out = sound[i] * (gStart + (gEnd - gStart) * (float) (i + 1) / (float) num);
-                if (clipOn)
-                    out = 0.98f * k.clip.process (out / 1.47f); // unity gain below the knee, 0.98 at most (v0.5.0: was +3.5 dB)
-                sound.set (i, out);
-            }
+                dsp::Run out;
+                for (int i = 0; i < len; ++i)
+                    out[(size_t) i] = sound[start + i] * (gStart + (gEnd - gStart) * (float) (start + i + 1) / (float) num);
+                if (clipOn) // unity gain below the knee, 0.98 at most (v0.5.0: was +3.5 dB)
+                {
+                    for (auto& x : out)
+                        x = x / 1.47f;
+                    k.clip.process (out, len);
+                    for (auto& x : out)
+                        x = 0.98f * x;
+                }
+                sound.set (start, len, out);
+            });
         };
 
         const bool useHigh = pi (quality) == 1 && oversampler != nullptr;
