@@ -3,6 +3,7 @@
 #include "dsp/SoundMemory.h"
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/catch_approx.hpp>
+#include <cstring>
 #include <random>
 
 using namespace afax;
@@ -50,6 +51,47 @@ namespace
                 const double wanted = exact ((double) x[k]);
                 worst = std::max (worst, std::abs (y[k] - wanted) / std::max (1.0e-30, std::abs (wanted)));
             }
+        }
+        return worst;
+    }
+
+    /** The same for every single number from `low` to `high`, both above zero. `sign` turns them over for the curve;
+        `exact` gets them the way the curve does. With `absolute`, the error itself counts. */
+    template <typename Curve, typename Exact>
+    double worstOfAll (float low, float high, Curve&& curve, Exact&& exact, float sign = 1.0f, bool absolute = false)
+    {
+        std::uint32_t from, to;
+        std::memcpy (&from, &low, sizeof (from));
+        std::memcpy (&to, &high, sizeof (to));
+        double worst = 0.0;
+        for (std::uint64_t i = from; i <= to; i += 4)
+        {
+            Values x;
+            for (size_t k = 0; k < 4; ++k)
+            {
+                const auto bits = (std::uint32_t) std::min ((std::uint64_t) to, i + k);
+                std::memcpy (&x[k], &bits, sizeof (bits));
+                x[k] *= sign;
+            }
+            const auto y = valuesOf (curve (Four::load (x.data())));
+            for (size_t k = 0; k < 4; ++k)
+            {
+                const double wanted = exact ((double) x[k]), off = std::abs (y[k] - wanted);
+                worst = std::max (worst, absolute ? off : off / std::max (1.0e-30, std::abs (wanted)));
+            }
+        }
+        return worst;
+    }
+
+    /** All numbers within a two-thousandth of the places where one part of a curve ends and the next begins. */
+    template <typename Curve, typename Exact>
+    double worstAtSeams (std::initializer_list<double> seams, Curve&& curve, Exact&& exact, bool absolute = false)
+    {
+        double worst = 0.0;
+        for (const double seam : seams)
+        {
+            const auto at = (float) std::abs (seam);
+            worst = std::max (worst, worstOfAll (at * (1.0f - 1.0f / 2048.0f), at * (1.0f + 1.0f / 2048.0f), curve, exact, seam < 0.0 ? -1.0f : 1.0f, absolute));
         }
         return worst;
     }
@@ -154,6 +196,46 @@ TEST_CASE ("Curves for four numbers are exact to the last digits", "[dsp][four]"
                             std::abs (s.first() - std::sin ((double) angle)), std::abs (c.first() - std::cos ((double) angle)) });
     }
     CHECK (worst < 2.5e-7);
+}
+
+TEST_CASE ("Curves for four numbers have no wrong number where their parts meet", "[dsp][four]")
+{
+    // 1 plus the largest number below the square root of 2, less 1, rounds up to that root. log1pAbove0() took the
+    // parts for the two sides of it at once, and was off by the logarithm of 2: a loud click in Adaa, once in a while.
+    constexpr double fine = 3.5e-7, root = juce::MathConstants<double>::sqrt2, half = 0.5 * 0.69314718055994531, quarter = juce::MathConstants<double>::halfPi;
+    const auto log1p = [] (double x) { return std::log1p (x); };
+    CHECK (worstAtSeams ({ root - 1.0, 1.0, 2.0 * root - 1.0, 3.0, 4.0 * root - 1.0, 7.0, 8.0 * root - 1.0 }, [] (Four x) { return dsp::log1pAbove0 (x); }, log1p) < fine);
+    CHECK (worstAtSeams ({ -0.292893219, -0.25, 0.4 / 1.001 }, [] (Four x) { return dsp::log1pNear0 (x); }, log1p) < fine);
+    CHECK (worstAtSeams ({ 0.25 * root, 0.5 * root, 1.0, root, 2.0, 2.0 * root }, [] (Four x) { return dsp::logOf (x); }, [] (double x) { return std::log (x); }) < fine);
+    CHECK (worstAtSeams ({ -5.0 * half, -3.0 * half, -half, half, 3.0 * half, 5.0 * half }, [] (Four x) { return dsp::expOf (x); }, [] (double x) { return std::exp (x); }) < fine);
+    CHECK (worstAtSeams ({ -half, -3.0 * half, -5.0 * half, -7.0 * half }, [] (Four x) { return dsp::expm1Below0 (x); }, [] (double x) { return std::expm1 (x); }) < fine);
+    CHECK (worstAtSeams ({ 0.5 * half, -0.5 * half, 1.5 * half, 2.5 * half, 3.5 * half }, [] (Four x) { return dsp::tanhOf (x); }, [] (double x) { return std::tanh (x); }) < fine);
+    CHECK (worstAtSeams ({ root - 1.0, -(root - 1.0), 1.0, root + 1.0, -(root + 1.0) }, [] (Four x) { return dsp::atanOf (x); }, [] (double x) { return std::atan (x); }) < fine);
+    CHECK (worstAtSeams ({ -0.375, -0.125, 0.125, 0.25, 0.375, 0.5, 0.625, 0.875, 1.0 }, [] (Four x) { return dsp::sineOfTurns (x); },
+                         [] (double x) { return std::sin (juce::MathConstants<double>::twoPi * x); }, true) < 2.5e-7);
+    CHECK (worstAtSeams ({ -1.5 * quarter, -0.5 * quarter, 0.5 * quarter, quarter, 1.5 * quarter, 2.5 * quarter, 3.5 * quarter },
+                         [] (Four x) { Four s, c; dsp::sineAndCosine (x, s, c); return s; }, [] (double x) { return std::sin (x); }, true) < 2.5e-7);
+    CHECK (worstAtSeams ({ -1.5 * quarter, -0.5 * quarter, 0.5 * quarter, quarter, 1.5 * quarter, 2.5 * quarter, 3.5 * quarter },
+                         [] (Four x) { Four s, c; dsp::sineAndCosine (x, s, c); return c; }, [] (double x) { return std::cos (x); }, true) < 2.5e-7);
+}
+
+/** Two minutes: afax_tests "[everynumber]", after a change to one of the curves. */
+TEST_CASE ("Curves for four numbers are right for every number there is", "[.][everynumber]")
+{
+    constexpr double fine = 3.5e-7;
+    constexpr float tiny = 1.0e-30f, huge = 1.0e30f;
+    CHECK (worstOfAll (tiny, huge, [] (Four x) { return dsp::log1pAbove0 (x); }, [] (double x) { return std::log1p (x); }) < fine);
+    CHECK (worstOfAll (tiny, 0.4f, [] (Four x) { return dsp::log1pNear0 (x); }, [] (double x) { return std::log1p (x); }) < fine);
+    CHECK (worstOfAll (tiny, 0.5f, [] (Four x) { return dsp::log1pNear0 (x); }, [] (double x) { return std::log1p (x); }, -1.0f) < fine);
+    CHECK (worstOfAll (tiny, huge, [] (Four x) { return dsp::logOf (x); }, [] (double x) { return std::log (x); }) < fine);
+    CHECK (worstOfAll (tiny, 87.0f, [] (Four x) { return dsp::expOf (x); }, [] (double x) { return std::exp (x); }) < fine);
+    CHECK (worstOfAll (tiny, 86.0f, [] (Four x) { return dsp::expOf (x); }, [] (double x) { return std::exp (x); }, -1.0f) < fine);
+    CHECK (worstOfAll (tiny, 1000.0f, [] (Four x) { return dsp::expm1Below0 (x); }, [] (double x) { return std::expm1 (x); }, -1.0f) < fine);
+    CHECK (worstOfAll (tiny, huge, [] (Four x) { return dsp::tanhOf (x); }, [] (double x) { return std::tanh (x); }) < fine);
+    CHECK (worstOfAll (tiny, huge, [] (Four x) { return dsp::atanOf (x); }, [] (double x) { return std::atan (x); }) < fine);
+    CHECK (worstOfAll (tiny, 1000.0f, [] (Four x) { return dsp::sineOfTurns (x); }, [] (double x) { return std::sin (juce::MathConstants<double>::twoPi * x); }, 1.0f, true) < 2.5e-7);
+    CHECK (worstOfAll (tiny, 6283.0f, [] (Four x) { Four s, c; dsp::sineAndCosine (x, s, c); return s; }, [] (double x) { return std::sin (x); }, 1.0f, true) < 2.5e-7);
+    CHECK (worstOfAll (tiny, 6283.0f, [] (Four x) { Four s, c; dsp::sineAndCosine (x, s, c); return c; }, [] (double x) { return std::cos (x); }, 1.0f, true) < 2.5e-7);
 }
 
 TEST_CASE ("A delay line gives the same sound in runs as sample by sample", "[dsp][four]")

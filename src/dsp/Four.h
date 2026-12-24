@@ -343,7 +343,7 @@ inline Four log1pAbove0 (Four x) noexcept
     const Four u = 1.0f + x, lost = choose (x < 1.0f, x - (u - 1.0f), 1.0f - (u - x)); // what adding 1 rounded off
     Four m;
     const Four k = takePowerOfTwo (u, m);
-    const Four z = choose (x < 0.41421356f, x, (m - 1.0f) + lost * (m / u));
+    const Four z = choose (k < 0.5f, x, (m - 1.0f) + lost * (m / u)); // k decides, or it's off by the logarithm of 2 where u rounds up to the next one
     return k * curves::ln2High + (curves::logNear1 (z) + k * curves::ln2Low);
    #endif
 }
