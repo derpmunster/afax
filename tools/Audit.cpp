@@ -18,7 +18,7 @@
 //   afax_audit [--loop mix.wav] wander <out.f32> <effect key> <first> <count>   the same with random presets, controls that
 //                                                               move, buffer sizes, sample rates and keys, one number per tour
 //   afax_audit [--loop mix.wav] probe <effect key> <param> <value> ...   one setting
-// With sound=1 in front of the mode, render, renderstacks and wander play every effect as a project from v1.0.0 does.
+// With sound=1 in front of the mode, all but fx, cost and stack play every effect as a project from v1.0.0 does.
 #include "PluginProcessor.h"
 #include <juce_audio_formats/juce_audio_formats.h>
 #include "Presets.h"
@@ -328,6 +328,7 @@ int main (int argc, char** argv)
             for (auto& entry : r.p.getPresets().getEntries (id))
                 if (preset.isNotEmpty() && entry.name == preset)
                     r.p.getPresets().load (entry);
+            giveItsSound (r.p);
             setP (r.p, ParamIDs::gainMatch, 0);
             r.p.prepareToPlay (s.sr, r.block);
             const auto& in = ins[s.sr];
@@ -425,7 +426,7 @@ int main (int argc, char** argv)
     if (mode == "probe")
     {
         auto runCase = [&] (EffectId id, std::vector<std::pair<juce::String,float>> vals) {
-            Rig r (48000, 512); r.select (id); setP (r.p, ParamIDs::gainMatch, 0);
+            Rig r (48000, 512); r.select (id); setP (r.p, ParamIDs::gainMatch, 0); giveItsSound (r.p);
             for (auto& [k, v] : vals) setP (r.p, k, v);
             juce::AudioBuffer<float> o (2, 48000 * 4);
             Rig rc (48000, 64); rc.select (id); for (auto& [k, v] : vals) setP (rc.p, k, v);
@@ -776,6 +777,7 @@ int main (int argc, char** argv)
             {
                 if (en.kind != PresetManager::Entry::Kind::factory) continue;
                 r.p.getPresets().load (en);
+                giveItsSound (r.p);
                 r.p.serviceEffects();
                 r.p.reset();
                 juce::AudioBuffer<float> o (2, 48000 * 4);
