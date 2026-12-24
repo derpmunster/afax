@@ -172,7 +172,7 @@ public:
         // Crackle: embers in a stove, not static. Each tick is soft, and so much quieter than the music that none
         // sticks out; low settings make them quieter as well as fewer. Before v1.0.0 a tick was a bare spike of
         // up to half of full scale, hardly any quieter in a quiet part (D76).
-        const bool oldClicks = isOldSound();
+        const bool oldClicks = isFromBeforeV1();
         const float crackling = p (crackle) / 100.0f, dust = std::min (1.0f, crackling + 0.25f * v.crackleBase * G);
         const float crackleRate = (oldClicks ? crackling * 40.0f + G * v.crackleBase * 12.0f : crackling * 30.0f + G * v.crackleBase * 5.0f) / (float) sr;
         const float emberSpeed = 1.0f - std::exp (-1.0f / (0.00012f * (float) sr));
@@ -354,7 +354,7 @@ public:
         const int os = pi (quality) == 1 && oversampler != nullptr ? (int) std::round (oversampler->getLatencyInSamples()) : 0;
         return latency.load() + os;
     }
-    bool hasOldSound() const noexcept override { return true; } // the clicks of before v1.0.0
+    bool changedInV1() const noexcept override { return true; } // the clicks of before v1.0.0
     double getTailSeconds() const override { return 1.5; } // grain fades out over about 1.3 s
 
 private:

@@ -170,7 +170,7 @@ public:
             speed = dsp::pitchChoiceSpeed (pi (pitch));
         if (pi (filterType) > 0)
             shownFilter = pi (filterType);
-        const bool guarded = fbAmt > 0.95f, oldLoop = isOldSound();
+        const bool guarded = fbAmt > 0.95f, oldLoop = isFromBeforeV1();
         const float guardBack = 1.0f - dsp::msToCoeff (150.0f, sr);
 
         const float slow = (float) (0.6f / sr), fast = (float) (6.5f / sr);
@@ -361,7 +361,7 @@ public:
     }
 
     bool usesSidechain() const override { return true; }
-    bool hasOldSound() const noexcept override { return true; }
+    bool changedInV1() const noexcept override { return true; }
     double getTailSeconds() const override { return 10.0; }
     juce::String getStatusText() const override { return juce::String (juce::roundToInt (delayMs.load())) + " ms"; }
 

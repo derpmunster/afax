@@ -272,11 +272,11 @@ public:
     bool isWarning() const override { return pb (ownCab) && ! ownCabinet.isLoaded(); }
 
     int getLatencySamples() const override { return latency.load(); }
-    bool hasOldSound() const noexcept override { return true; }
+    bool changedInV1() const noexcept override { return true; }
     int getCrossovers (float* hz) const noexcept override
     {
         hz[0] = p (cleanLow);
-        return ! isOldSound() && hz[0] > 20.05f ? 1 : 0;
+        return ! isFromBeforeV1() && hz[0] > 20.05f ? 1 : 0;
     }
 
     juce::String getStatusText() const override

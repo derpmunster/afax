@@ -40,13 +40,16 @@ namespace
         p.getStateInformation (now);
         auto xml = juce::AudioProcessor::getXmlFromBinary (now.getData(), (int) now.getSize());
         REQUIRE (xml != nullptr);
-        REQUIRE (xml->hasAttribute ("oldSound"));
-        xml->removeAttribute ("oldSound");
+        for (const char* list : { "oldSound", "v1Sound" })
+        {
+            REQUIRE (xml->hasAttribute (list));
+            xml->removeAttribute (list);
+        }
         for (auto* line : xml->getChildByName ("EXTRAS")->getChildByName ("LINES")->getChildIterator())
             for (auto* v = line->getFirstChildElement(); v != nullptr;)
             {
                 auto* next = v->getNextElement();
-                if (v->getStringAttribute ("id") == "old_sound")
+                if (const auto id = v->getStringAttribute ("id"); id == "old_sound" || id == "v1_sound")
                     line->removeChildElement (v, true);
                 v = next;
             }
@@ -73,7 +76,7 @@ TEST_CASE ("Kaikuu keeps repeating with a resonant Echo Filter on", "[v100][diil
         for (bool old : { false, true })
         {
             Rig r (EffectId::diilei);
-            effectOf (r, EffectId::diilei).setOldSound (old);
+            effectOf (r, EffectId::diilei).setSound (old ? Effect::Sound::beforeV1 : Effect::Sound::latest);
             for (const auto& [id, v] : std::vector<std::pair<const char*, float>> { { "sync", 0 }, { "time", 250 }, { "feedback", 107 }, { "mode", 0 }, { "drive", 0 },
                                                                                     { "tone", 20000 }, { "lowcut", 20 }, { "killdry", 1 }, { "level", 100 },
                                                                                     { "filter", (float) type }, { "filterfreq", 1000 }, { "filterreso", 80 } })
@@ -104,7 +107,7 @@ TEST_CASE ("Mix below 100 % keeps every frequency where an effect has crossovers
             for (double hz : { 60.0, 100.0, 150.0, 200.0, 300.0, 600.0, 1500.0, 3000.0, 5000.0 })
             {
                 Rig r (id);
-                effectOf (r, id).setOldSound (old);
+                effectOf (r, id).setSound (old ? Effect::Sound::beforeV1 : Effect::Sound::latest);
                 if (id == EffectId::moltibandi)
                     for (const char* p : { "moltibandi.lowamount", "moltibandi.midamount", "moltibandi.highamount", "moltibandi.autogain" })
                         r.set (p, 0.0f);
@@ -188,7 +191,7 @@ TEST_CASE ("Projects from before v1.0.0 keep their sound until a preset is loade
 {
     auto& oldOne = *std::make_unique<Rig> (EffectId::moltibandi).release();
     const std::unique_ptr<Rig> owner (&oldOne);
-    CHECK_FALSE (effectOf (oldOne, EffectId::moltibandi).isOldSound()); // a new instance has the new sound
+    CHECK_FALSE (effectOf (oldOne, EffectId::moltibandi).isFromBeforeV1()); // a new instance has the new sound
     oldOne.p.getLines().select (1);
     oldOne.p.getLines().select (0);
     const auto before = asSavedBefore (oldOne.p);
@@ -197,30 +200,30 @@ TEST_CASE ("Projects from before v1.0.0 keep their sound until a preset is loade
     auto& e = effectOf (r, EffectId::moltibandi);
     r.p.setStateInformation (before.getData(), (int) before.getSize());
     for (auto id : { EffectId::moltibandi, EffectId::dissari, EffectId::diilei, EffectId::loyly })
-        CHECK (effectOf (r, id).isOldSound());
-    CHECK_FALSE (effectOf (r, EffectId::iikuu).isOldSound()); // nothing changed there
+        CHECK (effectOf (r, id).isFromBeforeV1());
+    CHECK_FALSE (effectOf (r, EffectId::iikuu).isFromBeforeV1()); // nothing changed there
 
     // Saved again by this version, it stays old.
     juce::MemoryBlock again;
     r.p.getStateInformation (again);
     Rig copy (EffectId::iikuu);
     copy.p.setStateInformation (again.getData(), (int) again.getSize());
-    CHECK (effectOf (copy, EffectId::moltibandi).isOldSound());
+    CHECK (effectOf (copy, EffectId::moltibandi).isFromBeforeV1());
 
     // A factory preset brings the new sound for its own effect; undo takes it back.
     load (r, "Drums", EffectId::moltibandi);
-    CHECK_FALSE (e.isOldSound());
-    CHECK (effectOf (r, EffectId::diilei).isOldSound());
+    CHECK_FALSE (e.isFromBeforeV1());
+    CHECK (effectOf (r, EffectId::diilei).isFromBeforeV1());
     CHECK (r.p.getUndo().undo());
-    CHECK (e.isOldSound());
+    CHECK (e.isFromBeforeV1());
     CHECK (r.p.getUndo().redo());
-    CHECK_FALSE (e.isOldSound());
+    CHECK_FALSE (e.isFromBeforeV1());
 
     // Version 2 was stored by the old project.
     r.p.getLines().select (1);
-    CHECK (e.isOldSound());
+    CHECK (e.isFromBeforeV1());
     r.p.getLines().select (0);
-    CHECK_FALSE (e.isOldSound());
+    CHECK_FALSE (e.isFromBeforeV1());
 }
 
 TEST_CASE ("Users' presets keep the sound they were saved with", "[v100][presets]")
@@ -232,20 +235,20 @@ TEST_CASE ("Users' presets keep the sound they were saved with", "[v100][presets
     const auto file = folder.getChildFile ("V100 test preset.afaxpreset");
     for (bool old : { false, true })
     {
-        e.setOldSound (old);
+        e.setSound (old ? Effect::Sound::beforeV1 : Effect::Sound::latest);
         REQUIRE (presets.saveUser (EffectId::diilei, "V100 test preset", PresetPurpose::none, {}));
-        e.setOldSound (! old);
+        e.setSound (old ? Effect::Sound::latest : Effect::Sound::beforeV1);
         load (r, "V100 test preset", EffectId::diilei);
-        CHECK (e.isOldSound() == old);
+        CHECK (e.isFromBeforeV1() == old);
     }
     // One from v0.8.0 says nothing about it.
     auto xml = juce::XmlDocument::parse (file);
     REQUIRE (xml != nullptr);
     xml->removeAttribute ("sound");
     REQUIRE (xml->writeTo (file));
-    e.setOldSound (false);
+    e.setSound (Effect::Sound::latest);
     load (r, "V100 test preset", EffectId::diilei);
-    CHECK (e.isOldSound());
+    CHECK (e.isFromBeforeV1());
     CHECK (file.deleteFile());
 }
 
@@ -468,7 +471,7 @@ TEST_CASE ("Loyly crackles softly, and stays below quiet music", "[v100][loyly]"
         r.set ("loyly.graintone", 1000.0f);
         r.set ("loyly.grain", grain);
         r.set ("loyly.crackle", crackle);
-        r.p.getEffectHost().get ((int) EffectId::loyly).setOldSound (old);
+        r.p.getEffectHost().get ((int) EffectId::loyly).setSound (old ? Effect::Sound::beforeV1 : Effect::Sound::latest);
         // The helper listens above an eighth of the rate it is told.
         return loudestClickDb (r.run (tone (6.0, 100.0, level)), 48000, 48000.0 * 6000.0 / aboveHz) - juce::Decibels::gainToDecibels ((double) level);
     };

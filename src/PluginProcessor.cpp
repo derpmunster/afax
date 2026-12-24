@@ -9,7 +9,9 @@ namespace afax
 
 namespace
 {
-    const juce::Identifier extrasType { "EXTRAS" }, oldSoundProp { "oldSound" };
+    const juce::Identifier extrasType { "EXTRAS" };
+    // The effects that keep an older sound (Effect::Sound). Projects don't have the first from before v1.0.0, and not the second from v1.0.0.
+    const juce::Identifier oldSoundProp { "oldSound" }, v1SoundProp { "v1Sound" };
 
     juce::String keyOf (EffectId id)
     {
@@ -658,12 +660,12 @@ void AfaxProcessor::getStateInformation (juce::MemoryBlock& destData)
     tree.setProperty ("stateVersion", stateVersion, nullptr);
     tree.setProperty ("pluginVersion", AFAX_VERSION_STRING, nullptr);
 
-    // Effects that keep their sound from before v1.0.0. Older projects don't have this property.
-    juce::StringArray old;
+    juce::StringArray old, v1;
     for (const auto& e : host.all())
-        if (e->isOldSound())
-            old.add (keyOf (e->getId()));
+        if (e->isFromV1())
+            (e->isFromBeforeV1() ? old : v1).add (keyOf (e->getId()));
     tree.setProperty (oldSoundProp, old.joinIntoString (" "), nullptr);
+    tree.setProperty (v1SoundProp, v1.joinIntoString (" "), nullptr);
 
     // Editor-side settings that are not parameters.
     juce::ValueTree extras (extrasType);
@@ -685,10 +687,14 @@ void AfaxProcessor::setStateInformation (const void* data, int sizeInBytes)
         auto tree = juce::ValueTree::fromXml (*xml);
         if (tree.hasType (state.state.getType()))
         {
-            const auto old = juce::StringArray::fromTokens (tree.getProperty (oldSoundProp).toString(), false);
+            const auto isIn = [&tree] (const juce::Identifier& list, const Effect& e)
+            {
+                return ! tree.hasProperty (list) || juce::StringArray::fromTokens (tree[list].toString(), false).contains (keyOf (e.getId()));
+            };
             for (auto& e : host.all())
-                e->setOldSound (! tree.hasProperty (oldSoundProp) || old.contains (keyOf (e->getId())));
+                e->setSound (isIn (oldSoundProp, *e) ? Effect::Sound::beforeV1 : isIn (v1SoundProp, *e) ? Effect::Sound::v1 : Effect::Sound::latest);
             tree.removeProperty (oldSoundProp, nullptr);
+            tree.removeProperty (v1SoundProp, nullptr);
 
             for (const auto& ld : legacyDefaults)
                 if (! tree.getChildWithProperty ("id", ld.id).isValid())
@@ -746,7 +752,8 @@ juce::ValueTree AfaxProcessor::toSound() const
     juce::ValueTree sound (soundType);
     sound.setProperty (effectProp, keyOf (id), nullptr);
     sound.setProperty (presetProp, presets.getCurrentName(), nullptr);
-    sound.setProperty (oldSoundProp, host.get ((int) id).isOldSound(), nullptr);
+    sound.setProperty (oldSoundProp, host.get ((int) id).isFromBeforeV1(), nullptr);
+    sound.setProperty (v1SoundProp, host.get ((int) id).isFromV1(), nullptr);
     for (auto* path : { CabinetFile::pathProperty, Masteri::referenceProperty })
         if (const auto file = state.state.getProperty (path).toString(); file.isNotEmpty())
             sound.setProperty (path, file, nullptr);
@@ -779,11 +786,11 @@ bool AfaxProcessor::fromSound (const juce::ValueTree& sound, bool undoable)
     set (*effectParam, effectParam->convertTo0to1 ((float) id));
 
     auto& effect = host.get ((int) id);
-    const bool old = sound.getProperty (oldSoundProp, false);
-    if (undoable && effect.hasOldSound())
-        UndoHistory::changeOldSound (undo, effect, old);
+    const auto whose = sound.getProperty (oldSoundProp, false) ? Effect::Sound::beforeV1 : sound.getProperty (v1SoundProp, true) ? Effect::Sound::v1 : Effect::Sound::latest;
+    if (undoable)
+        UndoHistory::changeSound (undo, effect, whose);
     else
-        effect.setOldSound (old);
+        effect.setSound (whose);
     for (auto* path : { CabinetFile::pathProperty, Masteri::referenceProperty })
         if (sound.hasProperty (path) || state.state.hasProperty (path))
             state.state.setProperty (path, sound.getProperty (path, juce::String()), nullptr);

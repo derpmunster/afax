@@ -17,6 +17,7 @@
 //   afax_audit [--loop mix.wav] wander <out.f32> <effect key> <first> <count>   the same with random presets, controls that
 //                                                               move, buffer sizes, sample rates and keys, one number per tour
 //   afax_audit [--loop mix.wav] probe <effect key> <param> <value> ...   one setting
+// With sound=1 in front of the mode, render, renderstacks and wander play every effect as a project from v1.0.0 does.
 #include "PluginProcessor.h"
 #include <juce_audio_formats/juce_audio_formats.h>
 #include "Presets.h"
@@ -36,6 +37,17 @@
 #include <random>
 #include <set>
 using namespace afax;
+
+static bool asFromV1 = false; // sound=1
+
+/** After a preset or a stack has been loaded, which brings the latest sound. */
+static void giveItsSound (AfaxProcessor& p)
+{
+    if (asFromV1)
+        for (const auto& unit : p.getStack().getLayout())
+            for (const auto& e : unit->getEffectHost().all())
+                e->setSound (Effect::Sound::v1);
+}
 
 static void setP (AfaxProcessor& p, const juce::String& id, float v)
 {
@@ -132,6 +144,12 @@ int main (int argc, char** argv)
         loop = argv[2];
         argc -= 2;
         argv += 2;
+    }
+    if (argc > 1 && juce::String (argv[1]) == "sound=1")
+    {
+        asFromV1 = true;
+        --argc;
+        ++argv;
     }
     const juce::String mode = argc > 1 ? argv[1] : "all";
     juce::AudioFormatManager fm; fm.registerBasicFormats();
@@ -556,9 +574,9 @@ int main (int argc, char** argv)
         for (int k = 5; k < argc; ++k)
         {
             const juce::String setting (argv[k]), name = setting.upToFirstOccurrenceOf ("=", false, false);
-            if (name == "old_sound") // as in a project from before v1.0.0
+            if (name == "sound") // 0 as in a project from before v1.0.0, 1 as in one from v1.0.0
             {
-                r.p.getEffectHost().get ((int) id).setOldSound (setting.endsWith ("=1"));
+                r.p.getEffectHost().get ((int) id).setSound (setting.endsWith ("=0") ? Effect::Sound::beforeV1 : Effect::Sound::v1);
                 continue;
             }
             setP (r.p, r.p.getState().getParameter (name) != nullptr ? name : key (id) + "." + name, setting.fromFirstOccurrenceOf ("=", false, false).getFloatValue());
@@ -604,6 +622,7 @@ int main (int argc, char** argv)
                 setP (r.p, ParamIDs::effect, (float) id);
                 if (preset != nullptr)
                     r.p.getPresets().load (*preset);
+                giveItsSound (r.p);
                 for (int k = 3; k < argc; ++k) // settings such as loyly.chardepth=0, where the preset has no value of its own
                 {
                     const juce::String setting (argv[k]), name = setting.upToFirstOccurrenceOf ("=", false, false);
@@ -640,6 +659,7 @@ int main (int argc, char** argv)
         {
             Rig r (rate, 256);
             r.p.getStack().load (stack);
+            giveItsSound (r.p);
             r.p.serviceEffects();
             r.p.prepareToPlay (rate, 256);
             juce::AudioBuffer<float> o (2, len);
@@ -684,6 +704,7 @@ int main (int argc, char** argv)
             const int preset = upTo ((int) entries.size() + 1);
             if (preset < (int) entries.size())
                 p.getPresets().load (entries[(size_t) preset]);
+            giveItsSound (p);
             // Maisteri's linear-phase EQ is built on another thread, so when it starts is never the same twice.
             const juce::String linear ("masteri.eqmode");
             if (id == EffectId::masteri)

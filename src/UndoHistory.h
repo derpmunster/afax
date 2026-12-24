@@ -58,9 +58,9 @@ public:
         JUCE_DECLARE_NON_COPYABLE (ScopedMute)
     };
 
-    /** Switches an effect between its old and its new sound (Effect::setOldSound), as part of the
-        step that is being recorded. */
-    static void changeOldSound (UndoHistory&, Effect&, bool old);
+    /** Gives an effect an older or its latest sound (Effect::setSound), as part of the step that is
+        being recorded. */
+    static void changeSound (UndoHistory&, Effect&, Effect::Sound);
 
     /** Sets a parameter as one complete edit gesture, so the history records it. */
     static void setAsGesture (juce::AudioProcessorParameter&, float normalisedValue);

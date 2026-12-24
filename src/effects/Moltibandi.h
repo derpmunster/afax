@@ -253,10 +253,10 @@ public:
     }
 
     bool usesSidechain() const override { return true; }
-    bool hasOldSound() const noexcept override { return true; }
+    bool changedInV1() const noexcept override { return true; }
     int getCrossovers (float* hz) const noexcept override
     {
-        if (isOldSound())
+        if (isFromBeforeV1())
             return 0;
         hz[0] = p (lowX);
         hz[1] = dsp::belowNyquist (std::max (p (highX), hz[0] * 1.5f), sr);
