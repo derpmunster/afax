@@ -286,7 +286,7 @@ const std::vector<FactoryPreset>& getStartHerePresets()
         { E::bittikrassari, "Start Here: Synth, Old Game Console",
           { { "model", 2.0f }, { "bits", 5.0f }, { "rate", 11000.0f } }, P::transform },
         { E::bittikrassari, "Start Here: Drums, Sampler Crunch",
-          { { "model", 1.0f }, { "bits", 12.0f }, { "rate", 26000.0f }, { "smooth", 1.0f }, { "level", -2.7f } }, P::character },
+          { { "model", 1.0f }, { "bits", 10.0f }, { "rate", 22000.0f }, { "smooth", 1.0f }, { "level", -2.7f } }, P::character },
         { E::bittikrassari, "Start Here: Keys, Dusty Loop",
           { { "model", 1.0f }, { "bits", 10.0f }, { "rate", 16000.0f }, { "noise", 8.0f }, { "smooth", 1.0f }, { "wobble", 12.0f },
             { "wobblerate", 0.5f }, { "level", -3.3f } }, P::character },
@@ -320,7 +320,7 @@ const std::vector<FactoryPreset>& getStartHerePresets()
         { E::nakkimuki, "Start Here: Bass, Present but Not Louder",
           { { "source", 1.0f }, { "fat", 35.0f }, { "grease", 35.0f }, { "mid", 130.0f }, { "sub", 60.0f } }, P::fit },
         { E::nakkimuki, "Start Here: Mix, A Bit More Body",
-          { { "source", 4.0f }, { "fat", 30.0f }, { "grease", 12.0f } }, P::fit },
+          { { "source", 4.0f }, { "fat", 40.0f }, { "grease", 8.0f }, { "low", 140.0f } }, P::fit },
         { E::nakkimuki, "Start Here: Hats, Clear Tick",
           { { "source", 7.0f }, { "fat", 15.0f }, { "grease", 8.0f }, { "lard", 25.0f }, { "level", 1.4f } }, P::fit },
 

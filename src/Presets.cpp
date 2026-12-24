@@ -345,7 +345,9 @@ static const std::vector<FactoryPreset>& getEarlierPresets()
         { E::moltibandi, "Hip-Hop: Drill Bus", { { "lowamount", 55.0f }, { "midamount", 30.0f }, { "highamount", 35.0f }, { "speed", 70.0f }, { "upward", 15.0f } } },
         { E::moltibandi, "Rock: Band Bus Glue", { { "lowamount", 30.0f }, { "midamount", 35.0f }, { "highamount", 25.0f }, { "speed", 45.0f }, { "highx", 3500.0f } } },
         { E::moltibandi, "Metal: Mix Bus Control", { { "lowamount", 45.0f }, { "midamount", 40.0f }, { "highamount", 40.0f }, { "speed", 60.0f }, { "lowx", 160.0f }, { "highx", 4000.0f } } },
-        { E::moltibandi, "Acoustic: Gentle Folk Bus", { { "lowamount", 20.0f }, { "midamount", 20.0f }, { "highamount", 15.0f }, { "speed", 30.0f }, { "upward", 20.0f } } },
+        { E::moltibandi, "Acoustic: Gentle Folk Bus",
+          { { "lowamount", 10.0f }, { "midamount", 30.0f }, { "highamount", 10.0f }, { "speed", 25.0f },
+            { "upward", 30.0f } } },
 
         // Maisteri (Mastering Suite). Targets: 0 Off, 1 Streaming -14, 2 Apple -16, 3 Podcast -16, 4 CD -9, 5 Club -8.
         { E::masteri, "Master: Streaming, Balanced", { { "loudness", 4.0f }, { "intensity", 55.0f }, { "glue", 40.0f }, { "target", 1.0f } } },
