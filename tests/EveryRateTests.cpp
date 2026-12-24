@@ -128,6 +128,31 @@ TEST_CASE ("Suodatin bites as hard and rings as bright at every sample rate", "[
     checkEveryRate (EffectId::suodatin, { { "type", 19 }, { "cutoff", 1000 }, { "resonance", 90 }, { "autogain", 0 } }, 0.3);
 }
 
+TEST_CASE ("Suodatin's filters keep the treble that they let through", "[rates][suodatin]")
+{
+    // The high-pass at 200 Hz: a flat line in its picture from 3 kHz up.
+    auto levelAt = [] (double hz, double sr, Sound sound)
+    {
+        Rig r (EffectId::suodatin, sr);
+        effectOf (r.p, EffectId::suodatin).setSound (sound);
+        for (const auto& [name, value] : Settings { { "type", 11 }, { "cutoff", 200 }, { "resonance", 0 }, { "drive", 0 }, { "autogain", 0 } })
+            r.set (juce::String ("suodatin.") + name, value);
+        auto in = silence ((int) sr);
+        for (int ch = 0; ch < 2; ++ch)
+            for (int i = 0; i < in.getNumSamples(); ++i)
+                in.setSample (ch, i, 0.05f * (float) std::sin (juce::MathConstants<double>::twoPi * hz * i / sr));
+        return rmsDb (r.run (in), (int) (0.5 * sr));
+    };
+    for (double sr : { 44100.0, 48000.0, 96000.0, 192000.0 })
+    {
+        const double usual = levelAt (3000.0, sr, Sound::latest);
+        INFO ("at " << sr << " Hz: " << levelAt (10000.0, sr, Sound::latest) - usual << " dB at 10 kHz, " << levelAt (16000.0, sr, Sound::latest) - usual << " dB at 16 kHz");
+        CHECK (std::abs (levelAt (10000.0, sr, Sound::latest) - usual) < 0.1);
+        CHECK (std::abs (levelAt (16000.0, sr, Sound::latest) - usual) < 0.2);
+    }
+    CHECK (levelAt (16000.0, 48000.0, Sound::v1) < levelAt (3000.0, 48000.0, Sound::v1) - 3.0); // as it was
+}
+
 TEST_CASE ("Loyly hisses as loud at every sample rate", "[rates][loyly]")
 {
     auto hiss = [] (double sr, Sound sound) // what Grain adds
@@ -270,7 +295,6 @@ TEST_CASE ("At 44.1 and 48 kHz the sound of v1.0.0 and the latest one are the sa
     for (double sr : { 44100.0, 48000.0 })
         for (const auto& [id, settings] : std::vector<std::pair<EffectId, Settings>> { { EffectId::feisseri, { { "feedback", 80 }, { "style", 0 } } },
                                                                                        { EffectId::flainsari, { { "feedback", 80 }, { "manual", 1 } } },
-                                                                                       { EffectId::suodatin, { { "resonance", 80 }, { "drive", 50 }, { "routing", 2 }, { "typeb", 14 }, { "lfodepth", 30 } } },
                                                                                        { EffectId::loyly, { { "grain", 60 }, { "worn", 60 }, { "wobble", 40 } } } })
         {
             Rig now (id, sr), then (id, sr);

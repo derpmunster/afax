@@ -353,7 +353,7 @@ public:
     /** Drive or resonance close to the edge: the editor can point it out. */
     bool isWarning() const override { return p (resonance) > 85.0f || p (drive) > 70.0f; }
 
-    bool changedSinceV1() const noexcept override { return true; } // D83
+    bool changedSinceV1() const noexcept override { return true; } // D83 and D85
     bool usesSidechain() const override { return true; }
     double getTailSeconds() const override { return 1.5; }
 
@@ -460,7 +460,7 @@ private:
     struct Memory
     {
         float z[4] {};
-        float last = 0.0f, before = 0.0f;
+        float last = 0.0f, top = 0.0f;
         float combLp = 0.0f;
     };
 
@@ -721,18 +721,16 @@ private:
         if (! isNonLinear (t))
             in = 1.6f * tanhFast (in * 0.625f); // clean types still saturate when driven
         if (! c.twice)
-        {
-            // The way from sample to sample below takes a little of the top away, and so must this.
-            const float softer = 0.75f * in + 0.25f * m.before;
-            m.before = m.last;
-            m.last = in;
-            return step (m, c, softer) * c.makeup;
-        }
+            return step (m, c, in) * c.makeup;
         const float mid = 0.5f * (m.last + in);
         m.last = in;
         const float a = step (m, c, mid);
         const float b = step (m, c, in);
-        return 0.5f * (a + b) * c.makeup;
+        const float y = 0.5f * (a + b) * c.makeup;
+        if (isFromV1())
+            return y;
+        // Going half way to the next sample and back took 1.4 dB away at 10 kHz and 3.6 dB at 16 kHz. This gives it back.
+        return m.top = y + (y - m.top) / 3.0f;
     }
 
     float lfoValue (int shape, double phase, int ch) noexcept
