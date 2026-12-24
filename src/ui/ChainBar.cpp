@@ -186,7 +186,7 @@ public:
             g.drawRect (lamp, 1.5f);
 
         g.setFont (type::medium (type::label));
-        g.drawText (utf8 (getEffectInfo (state.effect).displayName), nameArea(), juce::Justification::centredLeft, false);
+        g.drawFittedText (utf8 (getEffectInfo (state.effect).displayName), nameArea(), juce::Justification::centredLeft, 1, 0.9f);
 
         g.setColour (ink);
         g.fillRect (levelArea().withWidth (shownLength));
@@ -194,7 +194,7 @@ public:
             g.drawRect (r, 1.0f);
     }
 
-    juce::Rectangle<int> nameArea() const { return { 7, 25, getWidth() - 9, 15 }; }
+    juce::Rectangle<int> nameArea() const { return { 7, 25, getWidth() - 14, 15 }; } // as far from the right edge as from the left
     juce::Rectangle<int> levelArea() const { return { 6, 42, getWidth() - 12, 2 }; }
     juce::Rectangle<int> lampArea() const { return { getWidth() - 26, 3, 23, 23 }; }
 
