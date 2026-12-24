@@ -415,6 +415,24 @@ void EditorView::readScope()
         scope.push_back (tap.samples[k % ScopeTap::size].load (std::memory_order_relaxed));
 }
 
+/** An instrument shows the last six seconds, and some of them move by themselves. After six seconds without a sound and
+    without a change it has come to rest, and then the window needn't draw it again. */
+bool EditorView::somethingToShow()
+{
+    const auto& effect = processor.getEffectHost().get ((int) shownEffect);
+    bool changed = std::max ({ inLevelDb[0], inLevelDb[1], outLevelDb[0], outLevelDb[1] }) > -90.0f;
+    shownControls.resize ((size_t) effect.getNumControls(), -1.0f);
+    for (int i = 0; i < effect.getNumControls(); ++i)
+    {
+        float now = 0.0f;
+        effect.getMovedValue (i, now);
+        changed = changed || ! juce::exactlyEqual (now, shownControls[(size_t) i]);
+        shownControls[(size_t) i] = now;
+    }
+    quietTicks = changed ? 0 : quietTicks + 1;
+    return quietTicks <= LevelHistory::size;
+}
+
 void EditorView::pollNow()
 {
     timerCallback();
@@ -442,7 +460,10 @@ void EditorView::timerCallback()
     }
 
     if (updateStatus())
+    {
         repaint (statusArea);
+        quietTicks = 0;
+    }
 
     if ((focusBar != nullptr) != (AfaxProcessor::canFocus (shownEffect) && focusButton.getToggleState())
         || (motionBar != nullptr) != motionButton.getToggleState())
@@ -472,16 +493,16 @@ void EditorView::timerCallback()
     auto& m = processor.getMeters();
     for (int ch = 0; ch < 2; ++ch)
     {
-        auto update = [] (float& shownDb, std::atomic<float>& peak)
+        auto update = [this] (float& shownDb, std::atomic<float>& peak, juce::Rectangle<int> meter)
         {
-            const float db = juce::Decibels::gainToDecibels (peak.exchange (0.0f), -100.0f);
+            const float db = juce::Decibels::gainToDecibels (peak.exchange (0.0f), -100.0f), before = shownDb;
             shownDb = juce::jmax (db, shownDb - 0.8f);
+            if (! juce::exactlyEqual (juce::jlimit (-60.0f, 6.0f, before), juce::jlimit (-60.0f, 6.0f, shownDb))) // what the meter has room for
+                repaint (meter.expanded (2));
         };
-        update (inLevelDb[ch], m.inPeak[ch]);
-        update (outLevelDb[ch], m.outPeak[ch]);
+        update (inLevelDb[ch], m.inPeak[ch], inMeterArea);
+        update (outLevelDb[ch], m.outPeak[ch], outMeterArea);
     }
-    repaint (inMeterArea.expanded (2));
-    repaint (outMeterArea.expanded (2));
 
     if (effect.hasGainReductionMeter())
     {
@@ -508,8 +529,13 @@ void EditorView::timerCallback()
     {
         const auto [noteIn, noteOut] = effect.getNotes();
         history.push ({ juce::jmax (inLevelDb[0], inLevelDb[1]), juce::jmax (outLevelDb[0], outLevelDb[1]), grShownDb, noteIn, noteOut });
-        readScope();
-        repaint (areas.object.getUnion (areas.graph).getSmallestIntegerContainer().expanded (4));
+        const double now = juce::Time::getMillisecondCounterHiRes() * 0.001, passed = now - std::exchange (lastTick, now);
+        if (somethingToShow())
+        {
+            clock += juce::jmin (0.1, passed);
+            readScope();
+            repaint (areas.object.getUnion (areas.graph).getSmallestIntegerContainer().expanded (4));
+        }
     }
 }
 
@@ -683,7 +709,7 @@ void EditorView::drawInstrument (juce::Graphics& g)
     const juce::Graphics::ScopedSaveState save (g);
     const Reading reading { effect, processor.getState(), shownBypassed ? effect.getStatusText() : shownStatus, shownGauge, grShownDb,
                             bandGrShownDb, history, scope, processor.getSampleRate() > 0.0 ? processor.getSampleRate() : 48000.0,
-                            fixedClock >= 0.0 ? fixedClock : (juce::Time::getMillisecondCounterHiRes() - startedAt) * 0.001, ! shownBypassed };
+                            fixedClock >= 0.0 ? fixedClock : clock, ! shownBypassed };
     getLook (shownEffect).drawInstrument (g, areas, theme.getInks(), reading);
 }
 

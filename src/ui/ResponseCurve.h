@@ -31,8 +31,10 @@ private:
     static constexpr int fftOrder = 11, fftSize = 1 << fftOrder, numPoints = 160;
 
     void timerCallback() override;
-    void updateSpectrum();
-    bool measure (bool before, std::array<float, numPoints>& db);
+    bool updateSpectrum(); // these three are true when the picture is another one now
+    bool updateBalance();
+    bool updateCurve();
+    bool measure (bool before, std::array<float, numPoints>& db, bool& known);
     juce::Path spectrumLine (const std::array<float, numPoints>& db) const;
 
     float freqToX (float f) const;
@@ -50,7 +52,7 @@ private:
     juce::String prefix;
     int numBands = 0;
     int dragging = -1;
-    static constexpr float rangeDb = 18.0f;
+    static constexpr float rangeDb = 18.0f, lowestDb = -90.0f; // of the curve, up and down; of the spectrum behind it
     static constexpr float inset = 12.0f; // keeps edge nodes fully visible
 
     // Live spectrum behind the curve (Pro-Q style), only while this component exists.
@@ -59,6 +61,10 @@ private:
     std::vector<float> fftData = std::vector<float> ((size_t) fftSize * 2, 0.0f);
     std::array<float, numPoints> spectrumDb {}, beforeDb {};
     bool haveSpectrum = false, haveBefore = false;
+
+    TonalBalance balance;
+    bool haveBalance = false;
+    std::vector<float> curveDb, curveNow, handles, handlesNow; // evenly spread from edge to edge; and the dots
 };
 
 } // namespace afax

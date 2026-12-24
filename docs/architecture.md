@@ -36,6 +36,10 @@ Blocks larger than the size given to `prepareToPlay` are split into chunks, so n
 - **Automation.** `StackControl` is a host parameter that stands in for a control of an added effect.
 - **Ready-made stacks** are in `src/StackPresets.cpp`, made of factory presets. `afax_preset_check <loops> --stacks` checks their levels, `afax_preset_check <wide loops> --wide` plays each one on many recordings of its kind at three levels, and `afax_audit stack` measures what chains cost.
 
+## The window
+- **It draws only what has changed.** `EditorView` and the displays in it look 30 times a second and call `repaint()` for the parts that are different now. An instrument goes on for six seconds after the last sound or change, because it shows the last six seconds (`somethingToShow()`). A new display has to follow this: a test counts what every window draws in silence.
+- **Size.** The project keeps it as a scale, `windowScale`, and `LastWindowSize` keeps the last one chosen anywhere (D86).
+
 ## Amount and Motion
 `Movement` sits between the parameters and the effect. `p(i)`, `pi(i)` and `pb(i)` return the value it holds for a control, or the parameter itself when it holds none. It never writes to a parameter, so host automation and undo don't notice it. Faceplates read the same value through `Reading::value()`.
 - **Amount** uses the rules in `amountRules()`: per effect, the controls that make it stronger, the value where each does nothing, and how far each may go.

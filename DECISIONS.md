@@ -319,6 +319,11 @@ The window always opened at 900 × 684, however large somebody had made it. On a
 
 **How.** The project holds a scale, because the shape is fixed. The last one chosen is in `AfAX.settings`, in AppData on Windows and in `~/Library/Application Support` on a Mac. Only a plugin that a host has loaded uses that file, so the tests and the tools always get windows of the normal size. A change of 4 pixels or less isn't counted as a choice: it is how a host rounds the size on a screen at 125 %, and it would add up every time the window opens.
 
+## D87: An open window rests while nothing plays (2026-12-24)
+The window drew its meters and its instrument 30 times a second for as long as it was open, also when the song had stopped. That took 3 to 5 % of a processor core on the test machine, for a picture that didn't change. Now it draws only what has changed. An instrument shows the last six seconds, so after six seconds without a sound and without a change of a control it stands still, and with it the things that move by themselves: Kaikuu's beam and Löyly's steam. What is left is a tenth of what it was. With music it costs what it did, about 5 %.
+
+`tests/LookTests.cpp` counts what every effect's window draws in silence: nothing.
+
 ## D90: Most new stacks are for one drum (Eetu, 2026-12-23)
 "My preference is to process hats, cymbals, snares, and kicks separately so I won't be utilizing many full drumkit stacks, but these are useful for loops." So 55 of the 60 stacks added after 1.0 are for one kind of drum, and the five for whole kits say Loop in their name. Eetu "really liked the Rock Drum Room Attitude stack": its pair of effects (a squashed room, then a garage) is now there for each kind of drum. The stacks of 1.0 are one per genre; the new ones are named after what they do. The menu header says "One drum" instead of "One drum, by genre".
 

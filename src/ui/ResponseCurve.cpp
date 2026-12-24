@@ -10,8 +10,8 @@ ResponseCurve::ResponseCurve (Effect& effectIn, juce::AudioProcessorValueTreeSta
     prefix = juce::String (info.key.data(), info.key.size()) + ".b";
     while (state.getParameter (prefix + juce::String (numBands + 1) + "freq") != nullptr)
         ++numBands;
-    spectrumDb.fill (-120.0f);
-    beforeDb.fill (-120.0f);
+    spectrumDb.fill (lowestDb);
+    beforeDb.fill (lowestDb);
     if (effect.hasAnalyser())
         effect.setAnalyserActive (true);
     startTimerHz (30);
@@ -26,23 +26,63 @@ ResponseCurve::~ResponseCurve()
 
 void ResponseCurve::timerCallback()
 {
-    if (effect.hasAnalyser())
-        updateSpectrum();
-    repaint();
+    const bool spectrum = effect.hasAnalyser() && updateSpectrum();
+    const bool balanced = updateBalance(), curved = updateCurve();
+    if (spectrum || balanced || curved)
+        repaint();
 }
 
-void ResponseCurve::updateSpectrum()
+bool ResponseCurve::updateSpectrum()
 {
-    haveSpectrum = measure (false, spectrumDb) || haveSpectrum;
-    haveBefore = measure (true, beforeDb) || haveBefore;
+    const bool after = measure (false, spectrumDb, haveSpectrum), before = measure (true, beforeDb, haveBefore);
+    return after || before;
 }
 
-bool ResponseCurve::measure (bool before, std::array<float, numPoints>& points)
+/** Asked every time, also while nothing moves: Maisteri only listens for as long as somebody looks. */
+bool ResponseCurve::updateBalance()
+{
+    TonalBalance now;
+    const bool have = effect.getTonalBalance (now);
+    auto same = [] (const auto& a, const auto& b) { return std::equal (a.begin(), a.end(), b.begin(), [] (float x, float y) { return juce::exactlyEqual (x, y); }); };
+    const bool changed = have != haveBalance || now.haveMaster != balance.haveMaster || now.haveTarget != balance.haveTarget
+                         || now.haveReference != balance.haveReference || now.targetName != balance.targetName || ! same (now.master, balance.master)
+                         || ! same (now.targetLow, balance.targetLow) || ! same (now.targetHigh, balance.targetHigh) || ! same (now.reference, balance.reference);
+    balance = now;
+    haveBalance = have;
+    return changed;
+}
+
+bool ResponseCurve::updateCurve()
+{
+    const int steps = juce::jmax (64, getWidth() / 3);
+    curveNow.clear();
+    for (int i = 0; i <= steps; ++i)
+        curveNow.push_back (effect.getResponseDb (xToFreq ((float) i / (float) steps * (float) getWidth())));
+    handlesNow.clear();
+    for (int b = 0; b < numBands; ++b)
+    {
+        const auto pos = nodePosition (b);
+        const auto* on = bandParam (b, "on");
+        handlesNow.insert (handlesNow.end(), { pos.x, pos.y, on == nullptr || on->getValue() > 0.5f ? 1.0f : 0.0f, dragging == b ? 1.0f : 0.0f });
+    }
+    auto swapped = [] (std::vector<float>& shown, std::vector<float>& now)
+    {
+        const bool same = std::equal (shown.begin(), shown.end(), now.begin(), now.end(), [] (float x, float y) { return juce::exactlyEqual (x, y); });
+        shown.swap (now);
+        return ! same;
+    };
+    const bool curved = swapped (curveDb, curveNow), moved = swapped (handles, handlesNow);
+    return curved || moved;
+}
+
+bool ResponseCurve::measure (bool before, std::array<float, numPoints>& points, bool& known)
 {
     double rate = 48000.0;
     if ((before ? effect.readAnalyserBefore (fftData.data(), fftSize, rate) : effect.readAnalyser (fftData.data(), fftSize, rate)) != fftSize)
         return false;
 
+    bool changed = ! known;
+    known = true;
     std::fill (fftData.begin() + fftSize, fftData.end(), 0.0f);
     window.multiplyWithWindowingTable (fftData.data(), (size_t) fftSize);
     fft.performFrequencyOnlyForwardTransform (fftData.data(), true);
@@ -62,9 +102,11 @@ bool ResponseCurve::measure (bool before, std::array<float, numPoints>& points)
             mag = std::max (mag, fftData[(size_t) b]);
         const float fc = std::sqrt (f0 * f1);
         const float db = juce::Decibels::gainToDecibels (mag * norm, -120.0f) + 4.5f * std::log2 (fc / 1000.0f);
-        points[(size_t) p] = std::max (db, points[(size_t) p] - 1.2f);
+        const float next = std::max ({ db, points[(size_t) p] - 1.2f, lowestDb });
+        changed = changed || ! juce::exactlyEqual (next, points[(size_t) p]);
+        points[(size_t) p] = next;
     }
-    return true;
+    return changed;
 }
 
 float ResponseCurve::freqToX (float f) const
@@ -123,7 +165,7 @@ juce::Path ResponseCurve::spectrumLine (const std::array<float, numPoints>& db) 
     for (int p = 0; p < numPoints; ++p)
     {
         const float fc = 20.0f * std::pow (1000.0f, ((float) p + 0.5f) / numPoints);
-        const juce::Point<float> pt { freqToX (fc), juce::jlimit (0.0f, h, h * (1.0f - (db[(size_t) p] + 90.0f) / 90.0f)) };
+        const juce::Point<float> pt { freqToX (fc), juce::jlimit (0.0f, h, h * db[(size_t) p] / lowestDb) };
         if (p == 0)
             line.startNewSubPath (pt);
         else
@@ -134,6 +176,11 @@ juce::Path ResponseCurve::spectrumLine (const std::array<float, numPoints>& db) 
 
 void ResponseCurve::paint (juce::Graphics& g)
 {
+    if (curveDb.empty()) // before the first tick
+    {
+        updateBalance();
+        updateCurve();
+    }
     const auto bounds = getLocalBounds().toFloat();
     const auto ink = findColour (Theme::inkId), quiet = findColour (Theme::quietId), line = findColour (Theme::lineId),
                signal = findColour (Theme::signalId), field = findColour (Theme::fieldId);
@@ -153,8 +200,8 @@ void ResponseCurve::paint (juce::Graphics& g)
         g.drawText (s, juce::Rectangle<float> (freqToX (f) + 4.0f, bounds.getBottom() - 16.0f, 30.0f, 13.0f), juce::Justification::centredLeft);
 
     // Tonal balance (Maisteri): the genre's target range, the reference and the master.
-    TonalBalance tb;
-    if (effect.getTonalBalance (tb))
+    const auto& tb = balance;
+    if (haveBalance)
     {
         auto bandPath = [&] (const std::array<float, TonalBalance::numBands>& v)
         {
@@ -223,11 +270,11 @@ void ResponseCurve::paint (juce::Graphics& g)
     }
 
     juce::Path curve;
-    const int steps = juce::jmax (64, getWidth() / 3);
+    const int steps = (int) curveDb.size() - 1;
     for (int i = 0; i <= steps; ++i)
     {
         const float x = (float) i / (float) steps * bounds.getWidth();
-        const float y = juce::jlimit (-4.0f, bounds.getHeight() + 4.0f, dbToY (effect.getResponseDb (xToFreq (x))));
+        const float y = juce::jlimit (-4.0f, bounds.getHeight() + 4.0f, dbToY (curveDb[(size_t) i]));
         if (i == 0)
             curve.startNewSubPath (x, y);
         else

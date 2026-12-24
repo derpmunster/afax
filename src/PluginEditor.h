@@ -79,6 +79,7 @@ private:
     void drawMeter (juce::Graphics&, juce::Rectangle<int>, const float* levelsDb, const juce::String& label);
     void drawInstrument (juce::Graphics&);
     void readScope();
+    bool somethingToShow();
     bool hasInstrument() const { return ! areas.object.isEmpty(); }
     void drawGainReduction (juce::Graphics&, juce::Rectangle<int>);
     void refreshPresetList();
@@ -181,8 +182,9 @@ private:
     float plateCacheScale = 0.0f;
 
     LevelHistory history;
-    std::vector<float> scope;
-    double startedAt = juce::Time::getMillisecondCounterHiRes();
+    std::vector<float> scope, shownControls;
+    int quietTicks = 0; // since the last sound or change
+    double clock = 0.0, lastTick = 0.0; // seconds; the clock only runs while there is something to show
 
     juce::TooltipWindow tooltips { this, 600 };
 };

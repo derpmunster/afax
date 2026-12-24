@@ -212,3 +212,64 @@ TEST_CASE ("Instruments show what Amount makes of a knob, not where the knob sta
     CHECK (reading.text ("warmth") == "24 %");
     CHECK (processor.getState().getRawParameterValue ("loyly.warmth")->load() == 40.0f); // the knob itself stays
 }
+
+TEST_CASE ("An open window draws nothing while nothing plays", "[look]")
+{
+    // Sits where a picture of the window would be kept, and so hears of everything that has to be drawn again.
+    struct Watch final : public juce::CachedComponentImage
+    {
+        void paint (juce::Graphics&) override {}
+        bool invalidateAll() override { return invalidate ({}); }
+        bool invalidate (const juce::Rectangle<int>&) override { ++count; return true; }
+        void releaseResources() override {}
+        int count = 0;
+    };
+    juce::ScopedJuceInitialiser_GUI init;
+    AfaxProcessor processor;
+    processor.setNonRealtime (true);
+    processor.setPlayConfigDetails (2, 2, 48000.0, 512);
+    processor.prepareToPlay (48000.0, 512);
+    auto& state = processor.getState();
+    juce::Random random (1);
+    juce::MidiBuffer midi;
+    for (bool advanced : { false, true })
+        for (const auto& info : getAllEffects())
+        {
+            CAPTURE (nameOf (info.id), advanced);
+            auto* effect = state.getParameter (ParamIDs::effect);
+            effect->setValueNotifyingHost (effect->convertTo0to1 ((float) info.id));
+            processor.setUiAdvanced (advanced);
+            processor.serviceEffects();
+            AfaxEditor editor (processor);
+            auto* watch = new Watch;
+            editor.setCachedComponentImage (watch);
+            editor.setVisible (true);
+
+            // A thirtieth of a second each. Returns how many of them had something to draw.
+            auto run = [&] (int ticks, float level)
+            {
+                int drawn = 0;
+                for (int t = 0; t < ticks; ++t)
+                {
+                    for (int block = 0; block < 3 && level >= 0.0f; ++block)
+                    {
+                        juce::AudioBuffer<float> sound (2, 512);
+                        for (int i = 0; i < 512; ++i)
+                            for (int ch = 0; ch < 2; ++ch)
+                                sound.setSample (ch, i, level * (random.nextFloat() - 0.5f));
+                        processor.processBlock (sound, midi);
+                    }
+                    const int before = watch->count;
+                    editor.getView().pollNow();
+                    drawn += watch->count != before ? 1 : 0;
+                }
+                return drawn;
+            };
+            constexpr float hostStopped = -1.0f;
+            CHECK (run (10, 0.2f) == 10);
+            run (330, 0.0f); // tails, and then the six seconds that an instrument shows
+            CHECK (run (30, 0.0f) == 0);
+            CHECK (run (30, hostStopped) == 0);
+            CHECK (run (1, 0.2f) == 1);
+        }
+}
