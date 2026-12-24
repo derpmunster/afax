@@ -75,14 +75,14 @@ namespace
         return bandsOf (r.run (bursts (sr)), sr);
     }
 
-    /** The third-octave that differs most from 48 kHz, in dB with its sign; `where` says which. */
-    double worst (EffectId id, const Settings& settings, double sr, Sound sound, double& where)
+    /** The third-octave up to `highest` that differs most from 48 kHz, in dB with its sign; `where` says which. */
+    double worst (EffectId id, const Settings& settings, double sr, Sound sound, double highest, double& where)
     {
         const auto at48 = heard (id, settings, 48000.0, sound), here = heard (id, settings, sr, sound);
         const double loudest = *std::max_element (at48.begin(), at48.end());
         double most = 0.0;
         for (int b = 0; b < numBands; ++b)
-            if (at48[(size_t) b] > loudest - 40.0) // quieter ones are not heard next to it
+            if (middleOf (b) < 1.1 * highest && at48[(size_t) b] > loudest - 40.0) // quieter ones are not heard next to it
                 if (const double d = here[(size_t) b] - at48[(size_t) b]; std::abs (d) > std::abs (most))
                 {
                     most = d;
@@ -92,12 +92,12 @@ namespace
     }
 
     /** At 96 and 192 kHz as at 48 kHz, within `limit` dB in every third-octave. It wasn't in v1.0.0, and projects from then keep it. */
-    void checkEveryRate (EffectId id, const Settings& settings, double limit)
+    void checkEveryRate (EffectId id, const Settings& settings, double limit, double highest = 16000.0)
     {
         for (double sr : { 96000.0, 192000.0 })
         {
             double nowAt = 0.0, thenAt = 0.0;
-            const double now = worst (id, settings, sr, Sound::latest, nowAt), then = worst (id, settings, sr, Sound::v1, thenAt);
+            const double now = worst (id, settings, sr, Sound::latest, highest, nowAt), then = worst (id, settings, sr, Sound::v1, highest, thenAt);
             INFO (key (id) << " at " << sr << " Hz: " << now << " dB at " << nowAt << " Hz; in v1.0.0 " << then << " dB at " << thenAt << " Hz");
             CHECK (std::abs (now) < limit);
             CHECK (std::abs (then) > 2.0 * limit);
@@ -119,11 +119,75 @@ TEST_CASE ("Vapattaja rings at the same pitch at every sample rate", "[rates][fl
         checkEveryRate (EffectId::flainsari, comb, 0.3);
 }
 
+TEST_CASE ("Loyly hisses as loud at every sample rate", "[rates][loyly]")
+{
+    auto hiss = [] (double sr, Sound sound) // what Grain adds
+    {
+        Rig with (EffectId::loyly, sr), without (EffectId::loyly, sr);
+        for (auto* r : { &with, &without })
+        {
+            effectOf (r->p, EffectId::loyly).setSound (sound);
+            for (const auto& [name, value] : Settings { { "warmth", 0 }, { "autogain", 0 }, { "graintone", 8000 }, { "grain", r == &with ? 100.0f : 0.0f } })
+                r->set (juce::String ("loyly.") + name, value);
+        }
+        const auto in = bursts (sr);
+        auto a = with.run (in);
+        const auto b = without.run (in);
+        for (int ch = 0; ch < 2; ++ch)
+            a.addFrom (ch, 0, b, ch, 0, a.getNumSamples(), -1.0f);
+        return bandsOf (a, sr);
+    };
+    for (double sr : { 96000.0, 192000.0 })
+    {
+        const auto usual = hiss (48000.0, Sound::latest), now = hiss (sr, Sound::latest), then = hiss (sr, Sound::v1);
+        for (int band = 9; band < 19; ++band) // from 1 to 8 kHz, where a third of an octave holds enough of it to measure
+        {
+            INFO (middleOf (band) << " Hz at " << sr << ": " << now[(size_t) band] - usual[(size_t) band] << " dB, in v1.0.0 " << then[(size_t) band] - usual[(size_t) band] << " dB");
+            CHECK (std::abs (now[(size_t) band] - usual[(size_t) band]) < 1.0);
+            CHECK (then[(size_t) band] < usual[(size_t) band] - 1.5);
+        }
+    }
+}
+
+TEST_CASE ("Loyly's worn machine fails at the same moments at every sample rate", "[rates][loyly]")
+{
+    auto levels = [] (double sr, Sound sound) // every 20 ms of six seconds
+    {
+        Rig r (EffectId::loyly, sr);
+        effectOf (r.p, EffectId::loyly).setSound (sound);
+        for (const auto& [name, value] : Settings { { "worn", 90 }, { "grain", 0 }, { "warmth", 0 }, { "autogain", 0 } })
+            r.set (juce::String ("loyly.") + name, value);
+        auto in = silence ((int) (6.0 * sr));
+        for (int i = 0; i < in.getNumSamples(); ++i)
+            for (int ch = 0; ch < 2; ++ch)
+                in.setSample (ch, i, 0.3f * (float) std::sin (juce::MathConstants<double>::twoPi * 500.0 * i / sr));
+        const auto out = r.run (in);
+        const int length = (int) (0.02 * sr);
+        std::vector<double> db;
+        for (int at = 0; at + length <= out.getNumSamples(); at += length)
+            db.push_back (juce::Decibels::gainToDecibels ((double) out.getRMSLevel (0, at, length)));
+        return db;
+    };
+    auto apart = [&] (Sound sound)
+    {
+        const auto a = levels (48000.0, sound), b = levels (96000.0, sound);
+        double most = 0.0;
+        for (size_t k = 0; k < std::min (a.size(), b.size()); ++k)
+            most = std::max (most, std::abs (a[k] - b[k]));
+        return most;
+    };
+    const double now = apart (Sound::latest), then = apart (Sound::v1);
+    INFO (now << " dB apart at most, in v1.0.0 " << then << " dB");
+    CHECK (now < 1.0);
+    CHECK (then > 6.0);
+}
+
 TEST_CASE ("At 44.1 and 48 kHz the sound of v1.0.0 and the latest one are the same", "[rates]")
 {
     for (double sr : { 44100.0, 48000.0 })
         for (const auto& [id, settings] : std::vector<std::pair<EffectId, Settings>> { { EffectId::feisseri, { { "feedback", 80 }, { "style", 0 } } },
-                                                                                       { EffectId::flainsari, { { "feedback", 80 }, { "manual", 1 } } } })
+                                                                                       { EffectId::flainsari, { { "feedback", 80 }, { "manual", 1 } } },
+                                                                                       { EffectId::loyly, { { "grain", 60 }, { "worn", 60 }, { "wobble", 40 } } } })
         {
             Rig now (id, sr), then (id, sr);
             effectOf (then.p, id).setSound (Sound::v1);

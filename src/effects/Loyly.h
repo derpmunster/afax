@@ -168,7 +168,8 @@ public:
         noiseLp.setCutoff (sr, juce::jlimit (500.0f, 18000.0f, p (grainTone) * v.noiseHz));
         noiseHp.setCutoff (sr, 250.0f);
         crackleHp.setCutoff (sr, 900.0f);
-        const float noiseAmt = G * G * 0.35f * v.noiseLevel;
+        const int turns = turnsAt (sr);
+        const float noiseAmt = G * G * 0.35f * v.noiseLevel * std::sqrt ((float) turns); // at higher sample rates more of it lies above what people hear
         // Crackle: embers in a stove, not static. Each tick is soft, and so much quieter than the music that none
         // sticks out; low settings make them quieter as well as fewer. Before v1.0.0 a tick was a bare spike of
         // up to half of full scale, hardly any quieter in a quiet part (D76).
@@ -333,7 +334,7 @@ public:
         }
 
         // After Auto Gain, which would otherwise try to fill the dropouts.
-        wear.process (b, n, nch, p (worn) / 100.0f, sr);
+        wear.process (b, n, nch, p (worn) / 100.0f, sr, turns);
     }
 
     juce::String getStatusText() const override
@@ -355,6 +356,7 @@ public:
         return latency.load() + os;
     }
     bool changedInV1() const noexcept override { return true; } // the clicks of before v1.0.0
+    bool changedSinceV1() const noexcept override { return true; } // D83
     double getTailSeconds() const override { return 1.5; } // grain fades out over about 1.3 s
 
 private:

@@ -25,8 +25,9 @@ public:
         fresh = true;
     }
 
-    /** `amount` 0..1. Costs nothing at 0. */
-    void process (juce::AudioBuffer<float>& b, int n, int numChannels, float amount, double sampleRate) noexcept
+    /** `amount` 0..1. Costs nothing at 0. `turns` (EffectBase::turnsAt): the machine has to fail at the same moments at
+        every sample rate, so it throws its dice that many times as rarely. */
+    void process (juce::AudioBuffer<float>& b, int n, int numChannels, float amount, double sampleRate, int turns) noexcept
     {
         if (amount <= 0.0f && now <= 0.0f)
         {
@@ -42,8 +43,8 @@ public:
             now += juce::jlimit (-glide, glide, amount - now);
             if (--countdown < 0)
             {
-                countdown = controlStep - 1;
-                update (sampleRate);
+                countdown = turns * controlStep - 1;
+                update (sampleRate, turns * controlStep);
             }
             const float makeup = 1.0f + 0.68f * now * now; // about what the duller top and the gaps take away
             const float in = std::min (1.0f, now * 12.0f); // fades in, because even a wide-open filter changes the sound
@@ -61,15 +62,15 @@ public:
 private:
     static constexpr int controlStep = 16;
 
-    void update (double sampleRate) noexcept
+    void update (double sampleRate, int samples) noexcept
     {
-        const float w = now, seconds = (float) controlStep / (float) sampleRate;
+        const float w = now, seconds = (float) samples / (float) sampleRate;
         clock += seconds;
         auto chance = [this] { return 0.5f + 0.5f * rng.next(); };
 
         // Lost contact: more often and deeper as it wears.
         if (left > 0)
-            left -= controlStep;
+            left -= samples;
         else
         {
             held = { 1.0f, 1.0f };
