@@ -259,6 +259,35 @@ Eetu asked for "a simple bass presence, and low end boosting plugin", as simple 
 ## D80: Takakontti is Eetu's own car (Eetu, 2026-12-23)
 Eetu asked for it to resemble his car, an emerald metallic green saloon from 2000, with the plate LOW-3455 "in Finnish EUR plate style". The car has no badge and no model name, because no theme uses a logo. Metallic paint is three flat greens, since the look has no gradients. The plate used to show Frequency; the line above the graph says it now.
 
+## D81: Four samples at once, and the same sound (2026-12-24)
+Eetu wants eight effects in one instance at "low CPU/RAM usage, stable, no loss of sound quality". A stack of 1.0 took 2.7 % of a processor core as the middle one of 180, and 5.6 % at most. Now that is 1.0 % and 2.6 % (48 kHz, blocks of 64 samples, one core at 2.1 GHz). At 96 kHz it went from 5.3 % to 1.9 %.
+
+| Effect, middle preset | 1.0 | Now |
+| --- | --- | --- |
+| Nakkimuki | 2.24 % | 0.61 % |
+| Kaivo | 1.78 % | 0.43 % |
+| Maisteri | 1.77 % | 0.90 % |
+| Peikko | 1.44 % | 0.81 % |
+| Löyly | 1.31 % | 0.44 % |
+| Räyhääjä | 1.02 % | 0.46 % |
+| Kuri-Kalle | 0.86 % | 0.30 % |
+| Monistaja | 0.76 % | 0.39 % |
+| Piu-Pau | 0.72 % | 0.46 % |
+| Kaikuu | 0.65 % | 0.40 % |
+| MultiKompro | 0.60 % | 0.36 % |
+| PaineKompura | 0.56 % | 0.20 % |
+
+The others were light and stayed so. Peikko's search for the next place to cut from took up to 30 % of a block's time at 48 kHz, and at 96 kHz more than there was, which can be heard as a dropout. It now takes 6 % and 11 % at most.
+
+**How.** `dsp::Four` (`src/dsp/Four.h`) is four floats in one register, on Intel with SSE2 and on Apple processors with NEON. Left and right go through an effect side by side, delay lines are read in runs of up to 32 samples, and each step does a whole run before the next one starts. Curves such as the exponential and the logarithm are the plugin's own, as exact as those of the C library.
+
+**The sound is the same.** A build with `-DAFAX_LIBRARY_CURVES=1` uses the C library's curves again. It was compared with 1.0's effects sample by sample: all presets, all 180 stacks and 160 random tours for each rewritten effect, with moving controls, odd buffer sizes, keys and sample rates from 22 to 192 kHz. 17 effects are the same to the last bit. Piu-Pau adds its numbers up in another order and differs by -106 dB or less. With the plugin's own curves the last digits differ, at -105 dB or less.
+
+**The tools** for this are in `afax_audit`: `cost` measures every preset and stack, `render`, `renderstacks` and `wander` write what two versions play. Two effects that are 1:1 on paper still differ in speed when each step waits for the one before, so measure before and after.
+
+## D82: True peaks are only worked out where they matter (2026-12-24)
+Kuri-Kalle and Maisteri look for peaks between the samples with 384 taps, twice: in the limiter and in the loudness meter. That was more than two thirds of Kuri-Kalle's work. The 16 taps in the middle say nearly all, and the most that the others can add is known. So the others are only worked out where they could still take a peak over the ceiling, or over the highest peak so far. Nothing else can change the sound or the figures, and those are the same as before.
+
 ## D90: Most new stacks are for one drum (Eetu, 2026-12-23)
 "My preference is to process hats, cymbals, snares, and kicks separately so I won't be utilizing many full drumkit stacks, but these are useful for loops." So 55 of the 60 stacks added after 1.0 are for one kind of drum, and the five for whole kits say Loop in their name. Eetu "really liked the Rock Drum Room Attitude stack": its pair of effects (a squashed room, then a garage) is now there for each kind of drum. The stacks of 1.0 are one per genre; the new ones are named after what they do. The menu header says "One drum" instead of "One drum, by genre".
 

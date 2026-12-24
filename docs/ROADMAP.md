@@ -269,3 +269,13 @@ Brief: `docs/prompts/INSTALLER_1_0.md` (approved by Eetu, 2026-12-22). From here
 | 60 more stacks, 55 of them for one kind of drum on its own, 180 in all | done, levels set by measurement; to be heard by Eetu |
 | Every stack on 79 different recordings, at three levels (`afax_preset_check --wide`) | done; two very quiet cases are left, see D91 |
 | Recordings of Eetu's own in that test | waiting for files; any WAV with a name like `drums_mine.wav` joins in |
+
+## After 1.0: improvement rounds while Eetu is away (Eetu, 2026-12-23)
+
+| Round | Status |
+| --- | --- |
+| 1. Random stacks: buffer sizes, sample rates, automation, saving, undo | done, in 1.0: four faults found and fixed (D77, D78) |
+| 2. Processor use of full stacks | done: a typical stack takes 1.0 % of a core instead of 2.7 %, with the same sound (D81, D82) |
+| 3. Presets in 96 kHz projects | next |
+| 4. Factory presets that are too loud, too quiet or nearly alike | open |
+| 5. The window with eight effects at every size | open |

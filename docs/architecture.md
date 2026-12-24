@@ -51,6 +51,17 @@ Each effect is a header in `src/effects/` deriving from `EffectBase` (which deri
 5. `createAllEffects()` in `EffectFactory.cpp` builds them in `EffectId` order.
 6. Its faceplate is a `Look` in `src/ui/faceplates/`, returned by `getLook()`; the rules are in [themes.md](themes.md). When a graph shows what the effect is doing right now, let the effect work it out (`responseNow()`, `getSweep()`) and test it against the sound.
 7. Shared DSP lives in `src/dsp/` (`DspCore.h`, `Dynamics.h`). Tests go in `tests/EffectDspTests.cpp`.
+8. Work on both sides at once and in runs, see below.
+
+### Four samples at once (D81)
+`dsp::Four` is four floats that go through the same arithmetic together. Three ways to use it, from the usual one to the rare one:
+- **Left and right side by side.** `LeftRight` reads and writes a stereo sample as a `Four`, and filters have a `Both` cursor that takes their state along for a run. A mono sound is the same twice.
+- **Runs.** `inRuns()` cuts a block into runs of up to 32 samples. Each step of an effect does the whole run before the next step starts, so a step without feedback can take several samples at a time: `DelayLine::delay()` and `read()`, `Compressor::process (run)`, `Adaa::process (run)`, `TruePeakDetector::process()`.
+- **Four things side by side**: voices, bands, delay lines, all-passes.
+
+What waits for the sample before it (a filter, an envelope, feedback) doesn't get faster from fewer operations but from a shorter way from one sample to the next.
+
+**Is it still the same sound?** Make two builds with `-DCMAKE_CXX_FLAGS=-DAFAX_LIBRARY_CURVES=1`, before and after, and compare what `afax_audit render`, `renderstacks` and `wander` write. They have to be the same to the last bit, unless the order of the sums has changed; then the difference has to stay near -110 dB.
 
 ## Contracts that must never break
 - `EffectId` order and `EffectInfo::key` strings (tested).
