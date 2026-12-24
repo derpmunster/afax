@@ -6,10 +6,13 @@
 //                                                               seconds=0.2 passes=1 is enough for a profiler
 //   afax_audit [--loop mix.wav] fx [key or name=value ...]      CPU, level, latency, aliasing, zipper noise, mono, tail; of some
 //                                                               effects only, or with other settings than the defaults
-//   afax_audit [--loop mix.wav] rates                           how much an effect's sound differs at 44.1 and 96 kHz from 48 kHz
+//   afax_audit [--loop mix.wav] rates [key ...]                 how much an effect's sound differs at 44.1 and 96 kHz from 48 kHz;
+//                                                               with keys, for every preset of those effects
+//   afax_audit [--loop mix.wav] blocks [key ...]                the same for blocks of 32 and 1024 samples against 256
 //   afax_audit [--loop mix.wav] presets                         level and peak of every preset, exact duplicates
-//   afax_audit [--loop mix.wav] render <out.f32>                one second of every default and preset as raw floats, to
-//                                                               compare two versions of the plugin sample by sample
+//   afax_audit [--loop mix.wav] render <out.f32> [rate=96000] [seconds=4] [only=key]   every default and preset as raw floats,
+//                                                               to compare two versions of the plugin sample by sample; one
+//                                                               second at 48 kHz unless you say more
 //   afax_audit [--loop mix.wav] renderstacks <out.f32>          the same with every stack
 //   afax_audit [--loop mix.wav] wander <out.f32> <effect key> <first> <count>   the same with random presets, controls that
 //                                                               move, buffer sizes, sample rates and keys, one number per tour
@@ -270,38 +273,49 @@ int main (int argc, char** argv)
     // The loop at each sample rate, the same way each time, through every effect as it loads and with its first
     // Start Here preset: how far any third of an octave from 40 Hz to 16 kHz ends up from where it is at 48 kHz.
     // What is 40 dB below the loudest one doesn't count.
-    if (mode == "rates")
+    if (mode == "rates" || mode == "blocks")
     {
-        auto bandsAt = [&] (EffectId id, bool preset, double sr)
+        // The first setting is the one the others are compared with.
+        struct Setting { double sr; int block; const char* name; };
+        const auto settings = mode == "rates" ? std::vector<Setting> { { 48000.0, 256, "48 kHz" }, { 44100.0, 256, "44.1 kHz" }, { 96000.0, 256, "96 kHz" } }
+                                              : std::vector<Setting> { { 48000.0, 256, "256" }, { 48000.0, 32, "32" }, { 48000.0, 1024, "1024" } };
+        const int seconds = argc > 2 ? 4 : 6, size = 1 << 15;
+        // There and back again through the same resampler, so that every rate is measured over the same moments.
+        auto resample = [] (const juce::AudioBuffer<float>& from, double fromRate, double toRate, int length)
         {
-            Rig r (sr, 256);
-            r.select (id);
-            if (preset)
-                r.p.getPresets().load (r.p.getPresets().getEntries (id)[1]);
-            setP (r.p, ParamIDs::gainMatch, 0);
-            r.p.prepareToPlay (sr, r.block);
-            // There and back again through the same resampler, so that every rate is measured over the same moments.
-            const int seconds = 6, size = 1 << 15;
-            auto resample = [] (const juce::AudioBuffer<float>& from, double fromRate, double toRate, int length)
-            {
-                juce::AudioBuffer<float> longer (2, from.getNumSamples() + 8192), to (2, length);
-                longer.clear();
-                for (int ch = 0; ch < 2; ++ch)
-                {
-                    longer.copyFrom (ch, 0, from, ch, 0, from.getNumSamples());
-                    juce::WindowedSincInterpolator().process (fromRate / toRate, longer.getReadPointer (ch), to.getWritePointer (ch), length);
-                }
-                return to;
-            };
-            juce::AudioBuffer<float> loops (2, 48000 * seconds);
+            juce::AudioBuffer<float> longer (2, from.getNumSamples() + 8192), to (2, length);
+            longer.clear();
             for (int ch = 0; ch < 2; ++ch)
-                for (int i = 0; i < loops.getNumSamples(); ++i)
-                    loops.setSample (ch, i, mixLoop.getSample (ch, i % mixLoop.getNumSamples()));
-            const auto in = resample (loops, 48000.0, sr, (int) (seconds * sr));
+            {
+                longer.copyFrom (ch, 0, from, ch, 0, from.getNumSamples());
+                juce::WindowedSincInterpolator().process (fromRate / toRate, longer.getReadPointer (ch), to.getWritePointer (ch), length);
+            }
+            return to;
+        };
+        juce::AudioBuffer<float> loops (2, 48000 * seconds);
+        for (int ch = 0; ch < 2; ++ch)
+            for (int i = 0; i < loops.getNumSamples(); ++i)
+                loops.setSample (ch, i, mixLoop.getSample (ch, i % mixLoop.getNumSamples()));
+        std::map<double, juce::AudioBuffer<float>> ins;
+        for (const auto& s : settings)
+            if (ins.count (s.sr) == 0)
+                ins[s.sr] = resample (loops, 48000.0, s.sr, (int) (seconds * s.sr));
+
+        /** The level in each third of an octave from 40 Hz to 16 kHz. */
+        auto bandsAt = [&] (EffectId id, const juce::String& preset, const Setting& s)
+        {
+            Rig r (s.sr, s.block);
+            r.select (id);
+            for (auto& entry : r.p.getPresets().getEntries (id))
+                if (preset.isNotEmpty() && entry.name == preset)
+                    r.p.getPresets().load (entry);
+            setP (r.p, ParamIDs::gainMatch, 0);
+            r.p.prepareToPlay (s.sr, r.block);
+            const auto& in = ins[s.sr];
             juce::AudioBuffer<float> made (2, in.getNumSamples());
             r.run (&in, in.getNumSamples(), &made);
-            const auto out = resample (made, sr, 48000.0, loops.getNumSamples());
-            std::vector<double> bands (27, 0.0); // 40 Hz to 16 kHz
+            const auto out = resample (made, s.sr, 48000.0, loops.getNumSamples());
+            std::vector<double> bands (27, 0.0);
             juce::dsp::FFT fft (15);
             std::vector<float> d ((size_t) size * 2);
             for (int start = 48000; start + size <= out.getNumSamples(); start += size / 2)
@@ -319,17 +333,52 @@ int main (int argc, char** argv)
                 v = 10.0 * std::log10 (v + 1.0e-20);
             return bands;
         };
-        std::cout << "effect\tdefault 44.1\tover 10k\tdefault 96\tover 10k\tfirst preset 44.1\tover 10k\tfirst preset 96\tover 10k\t(most dB off in a third of an octave, and where)\n";
+
+        if (argc > 2) // every preset of some effects
+        {
+            std::cout << "effect\tpreset\tsetting\t(level at the first setting, then the difference at the others, in dB in each third of an octave from 40 Hz)\n";
+            Rig names (48000, 256);
+            for (int k = 2; k < argc; ++k)
+                for (int e = 0; e < numEffects; ++e)
+                    if (const auto id = (EffectId) e; key (id) == argv[k])
+                    {
+                        juce::StringArray presets { "" };
+                        for (auto& entry : names.p.getPresets().getEntries (id))
+                            if (entry.kind == PresetManager::Entry::Kind::factory)
+                                presets.add (entry.name);
+                        for (const auto& preset : presets)
+                        {
+                            const auto same = bandsAt (id, preset, settings[0]);
+                            for (size_t s = 0; s < settings.size(); ++s)
+                            {
+                                const auto here = s == 0 ? same : bandsAt (id, preset, settings[s]);
+                                std::cout << key (id) << "\t" << (preset.isEmpty() ? juce::String ("(default)") : preset) << "\t" << settings[s].name;
+                                for (size_t band = 0; band < here.size(); ++band)
+                                    std::cout << "\t" << juce::String (s == 0 ? same[band] : here[band] - same[band], 2);
+                                std::cout << "\n";
+                            }
+                        }
+                    }
+            return 0;
+        }
+
+        std::cout << "effect";
+        for (const char* what : { "default", "first preset" })
+            for (size_t s = 1; s < settings.size(); ++s)
+                std::cout << "\t" << what << ", " << settings[s].name << "\tover 10k";
+        std::cout << "\t(most dB off in a third of an octave, and where, against " << settings[0].name << ")\n";
         for (int e = 0; e < numEffects; ++e)
         {
             const auto id = (EffectId) e;
             std::cout << key (id);
-            for (bool preset : { false, true })
+            Rig names (48000, 256);
+            for (bool first : { false, true })
             {
-                const auto same = bandsAt (id, preset, 48000.0);
-                for (double sr : { 44100.0, 96000.0 })
+                const auto preset = first ? names.p.getPresets().getEntries (id)[1].name : juce::String();
+                const auto same = bandsAt (id, preset, settings[0]);
+                for (size_t s = 1; s < settings.size(); ++s)
                 {
-                    const auto here = bandsAt (id, preset, sr);
+                    const auto here = bandsAt (id, preset, settings[s]);
                     const double loudest = *std::max_element (same.begin(), same.end());
                     for (auto [from, to] : { std::pair<size_t, size_t> { 0, 25 }, { 25, 27 } }) // up to 10 kHz, and above
                     {
@@ -524,24 +573,42 @@ int main (int argc, char** argv)
         auto writer = juce::WavAudioFormat().createWriterFor (stream, juce::AudioFormatWriterOptions().withSampleRate (48000.0).withNumChannels (2).withBitsPerSample (32));
         writer->writeFromAudioSampleBuffer (o, 0, len);
     }
+    // render and renderstacks: rate=96000 seconds=4, and only=dissari for one effect
+    juce::String only;
+    auto rateAndLength = [&]
+    {
+        double rate = 48000.0, seconds = 1.0;
+        for (int k = 3; k < argc; ++k)
+        {
+            const juce::String setting (argv[k]), name = setting.upToFirstOccurrenceOf ("=", false, false), value = setting.fromFirstOccurrenceOf ("=", false, false);
+            if (name == "rate")    rate = value.getDoubleValue();
+            if (name == "seconds") seconds = value.getDoubleValue();
+            if (name == "only")    only = value;
+        }
+        return std::pair { rate, (int) (rate * seconds) };
+    };
     if (mode == "render")
     {
         juce::FileOutputStream file (juce::File::getCurrentWorkingDirectory().getChildFile (argc > 2 ? argv[2] : "render.f32"));
         file.setPosition (0);
         file.truncate();
-        const int len = 48000;
+        const auto [rate, len] = rateAndLength();
         for (int e = 0; e < numEffects; ++e)
         {
             const auto id = (EffectId) e;
+            if (only.isNotEmpty() && key (id) != only)
+                continue;
             auto renderOne = [&] (const PresetManager::Entry* preset)
             {
-                Rig r (48000, 256);
+                Rig r (rate, 256);
                 setP (r.p, ParamIDs::effect, (float) id);
                 if (preset != nullptr)
                     r.p.getPresets().load (*preset);
                 for (int k = 3; k < argc; ++k) // settings such as loyly.chardepth=0, where the preset has no value of its own
                 {
                     const juce::String setting (argv[k]), name = setting.upToFirstOccurrenceOf ("=", false, false);
+                    if (name == "rate" || name == "seconds" || name == "only")
+                        continue;
                     bool own = false;
                     if (preset != nullptr)
                         for (const auto& [n, v] : getFactoryPresets()[(size_t) preset->factoryIndex].values)
@@ -549,7 +616,7 @@ int main (int argc, char** argv)
                     if (! own)
                         setP (r.p, name, setting.fromFirstOccurrenceOf ("=", false, false).getFloatValue());
                 }
-                r.p.prepareToPlay (48000, 256);
+                r.p.prepareToPlay (rate, 256);
                 juce::AudioBuffer<float> o (2, len);
                 r.run (&mixLoop, len, &o, 24000);
                 file.write (o.getReadPointer (0), sizeof (float) * (size_t) len);
@@ -568,13 +635,13 @@ int main (int argc, char** argv)
         juce::FileOutputStream file (juce::File::getCurrentWorkingDirectory().getChildFile (argv[2]));
         file.setPosition (0);
         file.truncate();
-        const int len = 48000;
+        const auto [rate, len] = rateAndLength();
         for (const auto& stack : getStackPresets())
         {
-            Rig r (48000, 256);
+            Rig r (rate, 256);
             r.p.getStack().load (stack);
             r.p.serviceEffects();
-            r.p.prepareToPlay (48000, 256);
+            r.p.prepareToPlay (rate, 256);
             juce::AudioBuffer<float> o (2, len);
             r.run (&mixLoop, len, &o, 24000);
             for (int ch = 0; ch < 2; ++ch)
