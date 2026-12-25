@@ -24,6 +24,28 @@ inline juce::String key (EffectId id)
     return juce::String (k.data(), k.size());
 }
 
+/** A song position that jumps, stops and changes its tempo. */
+struct Song final : juce::AudioPlayHead
+{
+    juce::Optional<PositionInfo> getPosition() const override
+    {
+        PositionInfo p;
+        p.setBpm (bpm);
+        p.setPpqPosition (beats);
+        p.setIsPlaying (playing);
+        return p;
+    }
+    double bpm = 120.0, beats = 0.0;
+    bool playing = true;
+};
+
+/** For a longer search than the one that runs with all tests. */
+inline int fromEnvironment (const char* name, int otherwise)
+{
+    const auto v = juce::SystemStats::getEnvironmentVariable (name, {});
+    return v.isEmpty() ? otherwise : v.getIntValue();
+}
+
 struct Rig
 {
     juce::ScopedJuceInitialiser_GUI init;

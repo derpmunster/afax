@@ -11,21 +11,6 @@ using Catch::Approx;
 
 namespace
 {
-    /** A host that plays from `beats` on. */
-    struct Song final : juce::AudioPlayHead
-    {
-        double beats = 0.0, bpm = 120.0;
-        bool playing = true;
-        juce::Optional<PositionInfo> getPosition() const override
-        {
-            PositionInfo info;
-            info.setBpm (bpm);
-            info.setIsPlaying (playing);
-            info.setPpqPosition (beats);
-            return info;
-        }
-    };
-
     juce::AudioBuffer<float> tone (double seconds, double hz, float amp)
     {
         juce::AudioBuffer<float> b (2, (int) (48000.0 * seconds));
