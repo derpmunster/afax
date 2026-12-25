@@ -374,6 +374,8 @@ public:
     bool usesSidechain() const override { return true; }
     bool changedInV1() const noexcept override { return true; }
     double getTailSeconds() const override { return 10.0; }
+    /** At Level 0 % nobody hears whether the echoes still go round. */
+    bool canRest() const noexcept override { return p (level) > 0.0f; }
     juce::String getStatusText() const override { return juce::String (juce::roundToInt (delayMs.load())) + " ms"; }
 
     struct Tap { float at, gain, pan; }; // fraction of the echo time, level, -1 left to +1 right

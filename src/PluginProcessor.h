@@ -150,7 +150,8 @@ public:
     struct Rest
     {
         std::atomic<bool> resting { false };
-        int quietFor = 0;           // samples of silence, in and out, with nobody at the controls
+        bool quiet = false;         // nothing comes in, nobody is at the controls, and the effect itself gives nothing
+        int quietFor = 0;           // for that many samples
         std::int64_t restedFor = 0; // samples
         std::uint64_t settings = 0; // what everything was set to
         double bpm = 0.0;

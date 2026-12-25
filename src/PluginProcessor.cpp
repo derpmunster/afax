@@ -500,7 +500,10 @@ void AfaxProcessor::processUnit (juce::AudioBuffer<float>& buffer, const juce::A
     }
 
     if (! stopped)
+    {
         processEffect ({ buffer, sidechain, bpm, getMain().isNonRealtime(), beats });
+        idle.quiet = idle.quiet && buffer.getMagnitude (0, numSamples) <= Stack::silence; // also behind Bypass or Mix 0 %
+    }
     mix.setTargetValue (mixParam->get() / 100.0f * movement.getMixScale());
     blendGain.setTargetValue (host.get (host.getActiveIndex()).getBlendGain (mix.getTargetValue() * wetAmount.getTargetValue()));
 

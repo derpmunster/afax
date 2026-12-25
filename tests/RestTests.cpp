@@ -183,11 +183,11 @@ namespace
         }
 
         /** Both as mean powers over 10 ms. */
-        void compare (const Buffer& rested, const Buffer& never, int i)
+        void compare (const Buffer& withRest, const Buffer& without, int i)
         {
             for (int ch = 0; ch < channels; ++ch)
             {
-                const double b = never.getSample (ch, i), d = rested.getSample (ch, i) - b;
+                const double b = without.getSample (ch, i), d = withRest.getSample (ch, i) - b;
                 power += b * b;
                 differing += std::isfinite (d) ? d * d : 1.0e12;
             }

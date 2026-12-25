@@ -31,7 +31,7 @@ Blocks larger than the size given to `prepareToPlay` are split into chunks, so n
 - **Threads.** The message thread builds a `Chain`, prepares its effects and stores it in `pending`. The audio thread takes it at a block edge, fades from the first place that changes, and leaves the old one in `retired`. Nothing is allocated, freed or locked on the audio thread; tests count it.
 - **One effect alone** goes straight through `processUnit (…, alone = true)`, which also does Bypass, Delta and Level Match as before. In a chain, `Stack::processPart()` does those three around everything.
 - **Time.** Later effects hear the song late by the latency of those before them, so the key and the song position are delayed by the same.
-- **Resting.** After five seconds with nothing in and nothing out, `runUnit()` calls an effect's `rest()` instead of `process()`, also when it is alone (D101). Sound, a changed control, another tempo or another effect wakes it, and it stays awake for five seconds more. `setRestingAllowed (false)` switches this off for comparisons.
+- **Resting.** After five seconds with nothing in and nothing out, `runUnit()` calls an effect's `rest()` instead of `process()`, also when it is alone (D101). Sound, a changed control, another tempo or another effect wakes it, and it stays awake for five seconds more. With `setRestingAllowed (false)` it works on instead, but gives the same silence as if it rested, for comparisons.
 - **State.** Effects, order and Stack Controls are in `EXTRAS > STACK`, only when there is more than the main effect. Damaged or unknown entries are skipped.
 - **Undo.** All effects write into the main effect's history. A `LayoutAction` holds the chain before and after an edit, so a removed effect comes back with its settings.
 - **Automation.** `StackControl` is a host parameter that stands in for a control of an added effect.
@@ -61,10 +61,11 @@ Each effect is a header in `src/effects/` deriving from `EffectBase` (which deri
 
 ### Resting (D101)
 Nobody may hear that an effect has rested. What it remembers of the sound has faded by then, but whatever moves by itself has to go on, or a sweep comes back at another place:
-- **`rest()`** takes the place of `process()` and moves phases, random numbers and countdowns on, without any sound. Use the same steps as `process()`, sample by sample where it does so: one large step is rounded differently, and after a minute that can be heard. `process()` and `rest()` should share the function that takes the step.
+- **`rest()`** takes the place of `process()` and moves phases, random numbers, countdowns and meters on, without any sound. Use the same steps as `process()`, sample by sample where it does so: one large step is rounded differently, and after a minute that can be heard. `process()` and `rest()` should share the function that takes the step.
 - **`canRest()`** says no as long as something hasn't settled, such as the gain of a compressor, or while the effect holds a sound (Peikko's Freeze). An effect that hisses stays awake without it. `getTailSeconds()` has to be at least as long as the longest gap between two echoes.
 - **Save no work for the moment of waking.** Fifty tracks that come in on the same beat would all need their time at once.
 - **A smoother may never arrive**, because its last steps are smaller than what a float can hold. Ask whether it still moves, not whether it is there (`GainPath::hasLetGo()`).
+- **Quiet means quiet by itself.** The effect's own output has to be silent, before Mix, Bypass and Focus Listen (`Rest::quiet`). Where a control inside the effect can hide a sound that still goes round, `canRest()` has to say so (Kaikuu's Level).
 
 Check it with `afax_audit rest <key>`, which plays music, a pause and the music again, with and without the rest, for every preset. `AFAX_STRESS_FROM=1 AFAX_STRESS_ROUNDS=500 AFAX_STRESS_ONLY=<key> afax_tests "[tours]"` does it with controls, tempo and song position that change in the pause.
 

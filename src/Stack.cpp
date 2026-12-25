@@ -756,9 +756,10 @@ void Stack::runUnit (AfaxProcessor& unit, juce::AudioBuffer<float>& buffer, cons
         }
         unit.wakeUp();
     }
+    idle.quiet = nothingToDo;
     unit.processUnit (buffer, key, bpm, beats, alone);
 
-    idle.quietFor = nothingToDo && quieterThan (buffer, n, 1.0e-7f) ? juce::jmin (idle.quietFor + n, 1 << 30) : 0;
+    idle.quietFor = idle.quiet && quieterThan (buffer, n, silence) ? juce::jmin (idle.quietFor + n, 1 << 30) : 0;
     if (idle.quietFor > juce::jmax (restSeconds, unit.getUnitTail()) * rate + unit.getUnitLatency() && unit.canRest())
         idle.resting.store (true);
 }

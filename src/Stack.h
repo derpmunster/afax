@@ -135,6 +135,7 @@ public:
     void setRestingAllowed (bool b) noexcept { restingAllowed.store (b); }
 
     static constexpr double fadeSeconds = 0.008, restSeconds = 5.0;
+    static constexpr float silence = 1.0e-7f; // what an effect may still give when it goes to rest
 
     //==============================================================================
     juce::ValueTree toValueTree() const;
