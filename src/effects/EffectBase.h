@@ -2,9 +2,11 @@
 
 #include "ControlHelp.h"
 #include "Effect.h"
+#include "dsp/DspCore.h"
 #include "GrownChoice.h"
 #include <algorithm>
 #include <atomic>
+#include <bit>
 
 namespace afax
 {
@@ -50,6 +52,16 @@ public:
     }
 
     const std::vector<ParamSpec>& getUiParams() const final { return ui; }
+
+    std::uint64_t getControlsState() const noexcept final { return stateOf (raw, (std::uint64_t) getSound()); }
+    /** Sums up what parameters are set to in one number that is another one when any of them has moved. */
+    static std::uint64_t stateOf (const std::vector<std::atomic<float>*>& params, std::uint64_t start) noexcept
+    {
+        std::uint64_t sum = 14695981039346656037u ^ start; // FNV-1a
+        for (const auto* param : params)
+            sum = (sum ^ std::bit_cast<std::uint32_t> (param->load (std::memory_order_relaxed))) * 1099511628211u;
+        return sum;
+    }
 
     /** Loudness for the status line: "--" until there is signal to measure. */
     static juce::String lufsText (float lufs) { return lufs > -69.0f ? juce::String (lufs, 1) : juce::String ("--"); }
@@ -147,6 +159,11 @@ protected:
     float set (int index) const noexcept { return raw[(size_t) index]->load (std::memory_order_relaxed); }
     int pi (int index) const noexcept { return juce::roundToInt (p (index)); }
     bool pb (int index) const noexcept { return p (index) > 0.5f; }
+
+    /** How many parts take the samples in turns (dsp::InTurns), so that an effect sounds as it does at 48 kHz, where its
+        presets were made: 1 at 44.1 and 48 kHz, 2 at 88.2 and 96 kHz, 4 at 176.4 and 192 kHz. Always 1 in what v1.0.0
+        saved, which keeps its sound. */
+    int turnsAt (double sampleRate) const noexcept { return isFromV1() ? 1 : juce::jlimit (1, dsp::InTurns<int>::most, juce::roundToInt (sampleRate / 48000.0)); }
 
     /** `step`: a knob turned by hand moves in steps this large. Automation and Motion may go in between. */
     void addFloat (juce::AudioProcessorParameterGroup& g, const juce::String& name, const juce::String& label,

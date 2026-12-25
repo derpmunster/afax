@@ -237,7 +237,7 @@ Hosts want a fixed list of parameters. All controls of eight effects would be ab
 They answer "is this better than what came in", and that question is about the chain. Each effect has its own switch on its tile. Switched off, it keeps its latency, so comparing never shifts the track in time.
 
 ## D74: Effects rest in silence (2026-12-23)
-Eight effects on every track would use CPU between the parts too. An effect that has heard nothing for five seconds, whose tail has ended and whose output is silent, stops until sound comes back. Effects with a sweep, a rotor, noise or a meter that measures the whole song never rest, because there one would hear or see it. An effect that is alone in its instance doesn't rest either, so 1.0 behaves there exactly as before.
+Eight effects on every track would use CPU between the parts too. An effect that has heard nothing for five seconds, whose tail has ended and whose output is silent, stops until sound comes back. In 1.0 that was so for nine effects: those with a sweep, a rotor, noise or a meter that measures the whole song never rested, nor did an effect that is alone in its instance. Now every effect rests (D101).
 
 ## D75: Latency is right before the first block (2026-12-23)
 Six effects (PaineKompura, Shhh!, Kuri-Kalle, Maisteri, Väpättäjä, Räyhääjä) worked out their latency while playing, so for the first moment the host heard an old figure. They now work it out when they are prepared. In a chain that would have meant a second change right after adding an effect.
@@ -259,6 +259,95 @@ Eetu asked for "a simple bass presence, and low end boosting plugin", as simple 
 ## D80: Takakontti is Eetu's own car (Eetu, 2026-12-23)
 Eetu asked for it to resemble his car, an emerald metallic green saloon from 2000, with the plate LOW-3455 "in Finnish EUR plate style". The car has no badge and no model name, because no theme uses a logo. Metallic paint is three flat greens, since the look has no gradients. The plate used to show Frequency; the line above the graph says it now.
 
+## D81: Four samples at once, and the same sound (2026-12-24)
+Eetu wants eight effects in one instance at "low CPU/RAM usage, stable, no loss of sound quality". A stack of 1.0 took 2.7 % of a processor core as the middle one of 180, and 5.6 % at most. Now that is 1.0 % and 2.6 % (48 kHz, blocks of 64 samples, one core at 2.1 GHz). At 96 kHz it went from 5.3 % to 1.9 %.
+
+| Effect, middle preset | 1.0 | Now |
+| --- | --- | --- |
+| Nakkimuki | 2.24 % | 0.61 % |
+| Kaivo | 1.78 % | 0.43 % |
+| Maisteri | 1.77 % | 0.90 % |
+| Peikko | 1.44 % | 0.81 % |
+| Löyly | 1.31 % | 0.44 % |
+| Räyhääjä | 1.02 % | 0.46 % |
+| Kuri-Kalle | 0.86 % | 0.30 % |
+| Monistaja | 0.76 % | 0.39 % |
+| Piu-Pau | 0.72 % | 0.46 % |
+| Kaikuu | 0.65 % | 0.40 % |
+| MultiKompro | 0.60 % | 0.36 % |
+| PaineKompura | 0.56 % | 0.20 % |
+
+The others were light and stayed so. Peikko's search for the next place to cut from took up to 30 % of a block's time at 48 kHz, and at 96 kHz more than there was, which can be heard as a dropout. It now takes 6 % and 11 % at most.
+
+**How.** `dsp::Four` (`src/dsp/Four.h`) is four floats in one register, on Intel with SSE2 and on Apple processors with NEON. Left and right go through an effect side by side, delay lines are read in runs of up to 32 samples, and each step does a whole run before the next one starts. Curves such as the exponential and the logarithm are the plugin's own, as exact as those of the C library.
+
+**The sound is the same.** A build with `-DAFAX_LIBRARY_CURVES=1` uses the C library's curves again. It was compared with 1.0's effects sample by sample: all presets, all 180 stacks and 160 random tours for each rewritten effect, with moving controls, odd buffer sizes, keys and sample rates from 22 to 192 kHz. 17 effects are the same to the last bit. Piu-Pau adds its numbers up in another order and differs by -106 dB or less. With the plugin's own curves the last digits differ, at -105 dB or less; with Dither on, that can put a sample one step higher or lower.
+
+**The tools** for this are in `afax_audit`: `cost` measures every preset and stack, `render`, `renderstacks` and `wander` write what two versions play. Two effects that are 1:1 on paper still differ in speed when each step waits for the one before, so measure before and after.
+
+## D82: True peaks are only worked out where they matter (2026-12-24)
+Kuri-Kalle and Maisteri look for peaks between the samples with 384 taps, twice: in the limiter and in the loudness meter. That was more than two thirds of Kuri-Kalle's work. The 16 taps in the middle say nearly all, and the most that the others can add is known. So the others are only worked out where they could still take a peak over the ceiling, or over the highest peak so far. Nothing else can change the sound or the figures, and those are the same as before.
+
+## D83: Presets sound the same at every sample rate, and old projects keep their sound (2026-12-24)
+Every factory preset was played at 44.1, 48 and 96 kHz. Nine of ten sounded the same at 96 kHz as at 48 kHz, where they were made. The others didn't, because of what an effect does from one sample to the next: a phaser's all-passes turn the sound by less when the samples lie closer together, a flanger's loop is a sample longer than its delay, and a crusher that rolls a dice for every sample rolls it twice as often. 154 of 1,484 presets were off by more than 1 % of the loudness.
+
+| Effect | Worst preset at 96 kHz, 1.0 | Now |
+| --- | --- | --- |
+| Suodatin | 10.9 % (Psychedelic: Barber Pole Going Up, Vocal: Megaphone) | 0.9 % |
+| Murskaaja | 5.2 % (FX: Corrupted File) | 0.9 % |
+| Shhh! | 4.2 % (Vocal: Harsh Sibilance Fix, on a full mix) | 2.4 %, when Auto-Track has two bands to choose from |
+| Piu-Pau | 3.8 % (Drums: Ducking Notches), some notches 5 dB off | 1.3 % |
+| Väpättäjä | 3.1 % (Electronic: Electro Robot Comb) | 0.8 % |
+| Löyly | 2.7 % (FX: Broken Tape Machine) | 0.9 % |
+
+The numbers are the share of the loudness that moves, in third-octaves as the ear weighs them; 1 % is hard to hear even side by side. The other effects were within 1.4 % and stay as they are. Peikko is off by 1.6 % on average, but the same music started 3 ms later is off by 2.4 %: it cuts at places that it picks partly by chance.
+
+**How.** From 88.2 kHz up, two or four copies of such a part take the samples in turns, so each of them lives at 44.1 or 48 kHz (`dsp::InTurns`). Up to 24 kHz that is exactly the sound at 48 kHz, it costs next to nothing, and it adds no latency. Running the whole effect at 48 kHz inside would have cost latency and everything above 24 kHz.
+
+**Old projects.** A song that is finished shouldn't change with an update. So a project, a version, a preset or a stack that was saved with 1.0 plays these effects as 1.0 did, to the last bit in four of them and to within rounding in Piu-Pau and Löyly. Loading a factory preset or a factory stack, or adding an effect, brings the latest sound (`Effect::Sound`). The same rule already kept the old clicks of Löyly (D76) and the old sound of the fixes of 1.0.
+
+## D84: How hard Shhh! works no longer depends on the buffer size (2026-12-24)
+Auto-Track moved towards the S once per buffer, so with a buffer of 32 samples it was there eight times as soon as with 256. On a voice that made up to 2.7 dB in one band and 1.9 % of the loudness. Now it looks every 256 samples, or twice as many at 96 kHz, whatever the buffer. 256 samples at 48 kHz is what the presets were made with, so they sound as they were meant to. The bands it listens to are the same at every sample rate too. Projects from 1.0 keep theirs (D83).
+
+## D85: Suodatin keeps the treble that it lets through (2026-12-24)
+At 44.1 and 48 kHz most of Suodatin's filter types dulled the very top, even a clean high-pass: 0.55 dB at 5 kHz, 1.4 dB at 10 kHz and 3.6 dB at 16 kHz, twice as much with two filters in a row. It came from the middle of two samples that the filter takes for its distortion. Now the loss is given back after the filter, for all types but Comb, Vowel, Ring Mod and Shift, which didn't have it. What a low-pass takes away stays away, because the correction works on what the filter lets through. Projects from 1.0 keep their sound (D83).
+
+It is a change of its own (commit ea4d513) and can be taken back on its own. **To be heard by Eetu:** `suodatin-treble-before-after.mp3`.
+
+## D86: The window remembers its size (2026-12-24)
+The window always opened at 900 × 684, however large somebody had made it. On a large or a sharp screen that means dragging the corner again every time, and with eight effects in one ÄfÄX the window is open a lot. Now every project keeps the size of its windows, and a new ÄfÄX opens at the size that somebody last chose, in any project and any host. It opens smaller where the screen hasn't room for it. A window that is open stays as it is when a project or a host's preset is loaded. The native FL Studio version did remember the size, but only until the project was closed.
+
+**How.** The project holds a scale, because the shape is fixed. The last one chosen is in `AfAX.settings`, in AppData on Windows and in `~/Library/Application Support` on a Mac. Only a plugin that a host has loaded uses that file, so the tests and the tools always get windows of the normal size. A change of 4 pixels or less isn't counted as a choice: it is how a host rounds the size on a screen at 125 %, and it would add up every time the window opens.
+
+## D87: An open window rests while nothing plays (2026-12-24)
+The window drew its meters and its instrument 30 times a second for as long as it was open, also when the song had stopped. That took 3 to 5 % of a processor core on the test machine, for a picture that didn't change. Now it draws only what has changed. An instrument shows the last six seconds, so after six seconds without a sound and without a change of a control it stands still, and with it the things that move by themselves: Kaikuu's beam and Löyly's steam. What is left is a tenth of what it was. With music it costs what it did, about 5 %.
+
+`tests/LookTests.cpp` counts what every effect's window draws in silence: nothing.
+
+## D88: Suodatin's Auto Gain goes by the ear (2026-12-24)
+Auto Gain kept the power of the sound the same. In a drum loop most of the power is in the kick, so a band-pass that takes the kick away was turned up until the hats alone had the power of the whole loop: "Drum and Bass: Amen Band-Pass" was up to 10 dB louder than the loop, with peaks 17 dB over full scale at the level that Set Level gives. Now it also measures how loud the sound is to the ear, with less weight on the bass, and takes the smaller of the two gains. The same preset now stays within 2.5 dB of all eight drum loops at that level, and its highest peak is 11 dB lower. A low-pass, which takes away what the ear hears best, is still judged by its power, or Auto Gain would push the bass.
+
+14 presets that had a Level to make up for the old gain have a new one, so they are as loud as they were meant to be. Projects from 1.0 keep their gain (D83), and it costs no measurable processor time.
+
+It is a change of its own and can be taken back on its own. **To be heard by Eetu:** `suodatin-auto-gain-before-after.mp3`.
+
+## D89: Presets that sound like another one get their own sound (2026-12-24)
+Whoever tries five presets and hears the same thing five times stops trying. So all 1,484 presets were played on two recordings of every instrument they are for, and compared by how much of the loudness differs, in thirds of an octave and twelve times a second. Below 1 % two presets are hard to tell apart even one right after the other. 23 presets were that close to another one, or close to several. They got settings that do what their names say: Stadium Dotted Shimmer adds an octave above the echo, Podcast Voice has the body of a voice close to the microphone, Trap Bounce lets the kick push the rest down. The better known or the more general one of each pair stayed as it was. Every changed preset was then played on all recordings of its kind, and is within 1 dB of the loudness of the input in the middle.
+
+**Left as they are:** what is alike by nature. The targets of Kuri-Kalle and Maisteri differ in loudness only, the presets of Shhh! differ in where they look for the S, and one-shot sweeps are the same until they start. "Send: Crushed Parallel" is alike only on guitars.
+
+**The stacks sound as they did.** Those that use a changed preset now carry the old settings themselves, and all 180 were compared bit for bit. Songs keep the settings they were saved with.
+
+There is one commit per effect, so each can be taken back on its own. **To be heard by Eetu:** the clips `lookalikes-*-before-after.mp3`, and `percussion-shine-before-after.mp3` for a preset that made toms 9 dB quieter (its low cut was at 200 Hz, and is at 70 Hz now).
+
+## D90: Most new stacks are for one drum (Eetu, 2026-12-23)
+"My preference is to process hats, cymbals, snares, and kicks separately so I won't be utilizing many full drumkit stacks, but these are useful for loops." So 55 of the 60 stacks added after 1.0 are for one kind of drum, and the five for whole kits say Loop in their name. Eetu "really liked the Rock Drum Room Attitude stack": its pair of effects (a squashed room, then a garage) is now there for each kind of drum. The stacks of 1.0 are one per genre; the new ones are named after what they do. The menu header says "One drum" instead of "One drum, by genre".
+
+## D91: A stack has to work on more than the loop it was made with (Eetu, 2026-12-23)
+"We need to test the stacks more universally when there are more presets." `tools/reel/make_wide_loops.py` makes 79 loops from free recordings: acoustic and electronic kits, breaks, bongos, shakers, basses, guitars, keys, pads and voices. `afax_preset_check wide --wide` plays every stack on every loop of its kind, as loud as Set Level makes it, hot (peaks at -1 dBFS) and quiet (peaks at -18 dBFS). The limits are wider than for the loop a stack was made with, and a compressor may give a quiet sound more and a hot one less.
+
+It found about 15 stacks of 1.0 that were too loud, too quiet or peaked on some material. They are corrected, and the level of each stack is now set by the middle of all recordings instead of one loop, while its own loop stays within 1.5 dB. Old projects keep the settings they were saved with. Two cases are left, both with very quiet input: "Percussion: Techno, Hypnotic Loop" stays 8 dB down on a shaker, because its filter opens with the sound, and "Ambient: Frozen Lake" loses 5.4 dB in mono on one pad. "FX: Old Radio in the Next Room" may change the level, because a radio has no lows.
+
 ## D100: Takakontti in the demo reel (Eetu, 2026-12-23)
 (D81 to D99 are kept for work on other branches.) Eetu said yes to a new reel with all 18 effects, and the scenes he had approved stay as they were. They are the same to the last sample, except Löyly's, which has the softer crackle of 1.0 (D76).
 
@@ -267,3 +356,38 @@ Eetu asked for it to resemble his car, an emerald metallic green saloon from 200
 **The bass guitar** is new, because the reel's own bass has nothing below 87 Hz. `tools/reel/make_recorded_loops.py` plays a written line with the fingered bass of Frank Wen's FluidR3 soundfont (MIT licence). Its samples start up to 50 ms before the string sounds, so every note is cut where it sounds and then placed on the beat.
 
 **In the closing song** Takakontti plays on the drums. On that song's bass it changed next to nothing. On the drums the kick gets 5 dB deeper below 60 Hz, and the rest of the mix stays within 2.5 dB.
+
+## D101: Every effect rests in silence, and nobody hears it (2026-12-25)
+In a large project most tracks are silent most of the time. An effect that was alone in its ÄfÄX still took as much of the processor in silence as with music, 0.1 to 1.2 % of a core on the test machine, and in a chain nine of the 18 never rested (D74). Now every effect rests, alone or in a chain, once nothing has come in or gone out for five seconds, or for as long as its tail if that is longer. What goes out is measured before Bypass and Mix, so an echo that nobody hears behind them still dies away. A silent track then takes 0.01 to 0.1 % of a core, and a typical stack 0.08 % instead of 0.47 %.
+
+**Nobody may hear that it rested.** By then all that an effect remembers of the sound has faded. What moves by itself goes on: sweeps, rotors, wow and flutter, random numbers, the steps of a sequence. It goes on in the same small steps as with music, because one large step is rounded differently. So when the music comes back, every sweep is where it would have been. The loudness meters of Kuri-Kalle and Maisteri go on as well: Compare plays the input as loud as the master by them, and a click on the figures starts them afresh.
+
+**A resting effect gives silence, to the last bit.** Without the rest it would still give what is left in its filters, 140 dB or more below the music. Two effects choose by such a leftover from the effect before them when the music comes back: Peikko where it cuts, and Nakkimuki's Sub Note which half of the wave it starts with. So after a pause they may start with another wave than without the rest. Both choices are as good, and they were as much a matter of chance before.
+
+**What wakes an effect** is a sound, also at its sidechain, a control that moves, another tempo, or another effect or preset. Then it stays awake for at least five seconds, so a control still gets to its new place smoothly. Nothing is saved up for that moment, or fifty tracks that come in on the same beat would all ask for their time at once.
+
+**What stays awake:** an effect with Motion on, whatever hisses or sings by itself (tape and bucket-brigade noise, dither, a filter or an echo that feeds itself), Peikko while it holds a frozen sound, Maisteri while its reference track plays, and a compressor or limiter until it has let go completely.
+
+**How it was checked.** All 1,484 presets, 18 defaults and 180 stacks played music, a pause and the music again, once with the rest and once without it, at 48 and 96 kHz. Most come back the same to the last bit; what differs is 119 dB below the music or less. Random sessions do the same while controls, tempo, song position and chains change in the pause, and a few of them run with every test. With music there is no difference to before, to the last bit.
+
+## D102: Where nothing plays, nothing sounds (2026-12-25)
+While round 6 was tested in silence, clicks came to light that nothing had gone in for. They are in 1.0 too, and they are fixed for old projects as well, because nobody wants a click back (as in D78).
+
+**When playback or a bounce starts.** A distortion with a bias has a constant offset, and the filter that takes it off needs a moment to settle. Eleven presets of Räyhääjä, Löyly and Nakkimuki clicked by that, at -28 to -50 dB, and turning Räyhääjä's Bias in silence thumped at up to -9 dB. Now such a curve starts from where silence lies on it, and Räyhääjä's Fold and Suodatin's ladder take off exactly the offset that they have.
+
+**When a part is switched on again.** Whatever stands still while it isn't used keeps the end of the last sound it heard: a filter, a lookahead, the half of an effect that works at twice the sample rate. Switched on again in silence, it let that sound out. The loudest was PaineKompura's Lookahead, at up to +12 dB. In 13 effects such a part now starts empty, or it goes on listening. What the old and the new setting both use goes on as before, so turning a list while music plays sounds as it did.
+
+**What still sounds in silence** is what should: an echo or a tail that hasn't ended when it comes out from behind Bypass or Mix, a sound that Peikko holds, an echo that feeds itself, and Murskaaja's own Noise.
+
+**How it was checked.** Every preset starts in silence, and the loudest gives -73 dB, the hiss of an underwater sound. Random sessions turn every control of an effect while music plays, wait until all of it has died away and turn it back. In 1,008 of them nothing came out louder than -65 dB, and that is the hiss that Väpättäjä's Studio 70s has by itself. Both tests run with all the others, the second one with a session for each effect. With music nothing has changed, except in the first moment after a start, where the clicks were, and Suodatin's ladder, by less than -80 dB.
+
+## D103: On drums, Scatter keeps the beat (Eetu, 2026-12-25)
+In Drums, Scatter plays another of the last ten hits in place of the one that comes. In 1.0 that could happen to any hit, so the kick on 1 and the snare on 2 went as well, and with them the beat. Eetu was asked whether the main kick and snare should stay in place, and said yes. Now only the hits in between are swapped. What comes in their place may still be a kick or a snare, at a softer level as before, so there is something new to hear between the beats.
+
+**Which hits carry the beat** is decided 20 ms after each one, half of the time that Peikko is late by anyway. Such a hit has a body below 1.8 kHz, which a hi-hat doesn't have. And it is one of the strong ones of the last bar: within 5 dB of the loudest, or within 10 dB if its lows are about as strong as the strongest, because a kick is often softer than the snare. Hats, shakers and soft snares are in between.
+
+**Where nearly every hit is a strong one**, as on congas or on a break with a kick on every eighth, nothing would be left to swap. There the hits on the host's beats stay, give or take a sixth of a beat, because drummers drift. Below 90 BPM a beat is an eighth.
+
+**How it was checked.** With *Start Here: Drums, Loop in a New Order*, all 18 main hits in three bars of the Amen break stay in place, and with 1.0 it was 4 of 18. On a rock beat it is 15 of 15 instead of 11, and on a loose breakbeat 11 of 12 instead of 5. The one that moves there is a kick under the tail of another one, which Peikko doesn't hear as a hit of its own. Two tests play a two-step beat at 44.1, 48 and 96 kHz and congas at four tempos.
+
+Projects, versions, presets and stacks from 1.0 keep their order of hits, to the last bit. The three factory presets with Scatter on drums have the new one, and no stack uses them. Along the way, a hit that is swapped in from more than 1.4 seconds ago gets the right level at 88.2 kHz and up, in new instances.

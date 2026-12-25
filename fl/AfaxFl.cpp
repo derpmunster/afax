@@ -67,6 +67,7 @@ public:
         processor.enableAllBuses(); // main + sidechain
         processor.setPlayHead (this);
         processor.addListener (this);
+        processor.getLastWindowSize().setFile (afax::LastWindowSize::sharedFile());
         prepare();
 
         tell (FHD_SetThreadSafe, 0, 1); // instances share nothing, so FL may render them in parallel
@@ -364,8 +365,6 @@ private:
         if (editor == nullptr)
             return;
         editor->setHostContext (this);
-        if (! editorSize.isOrigin())
-            editor->setSize (editorSize.getX(), editorSize.getY());
         editor->setTopLeftPosition (0, 0);
         editor->setOpaque (true); // a see-through window would show nothing inside FL's
         editor->addToDesktop (0, parent);
@@ -380,7 +379,6 @@ private:
         {
             juce::PopupMenu::dismissAllActiveMenus();
             editor->removeComponentListener (this);
-            editorSize = { editor->getWidth(), editor->getHeight() };
             processor.editorBeingDeleted (editor.get()); // or JUCE refuses to make the next one
             editor.reset();
         }
@@ -452,7 +450,6 @@ private:
     int reportedLatency = 0;
 
     std::unique_ptr<juce::AudioProcessorEditor> editor;
-    juce::Point<int> editorSize;
 };
 
 thread_local bool AfaxFl::fromHost = false;

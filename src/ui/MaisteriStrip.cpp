@@ -134,7 +134,11 @@ void MaisteriStrip::showSuggestions()
 void MaisteriStrip::timerCallback()
 {
     const auto rs = maisteri.getReferenceStatus();
-    refText = rs.isNotEmpty() ? rs : juce::String ("No reference loaded");
+    if (const auto text = rs.isNotEmpty() ? rs : juce::String ("No reference loaded"); text != refText)
+    {
+        refText = text;
+        repaint (refArea);
+    }
     clearButton.setEnabled (rs.isNotEmpty());
 
     const int rev = maisteri.getSuggestionRevision();
@@ -146,7 +150,6 @@ void MaisteriStrip::timerCallback()
         suggestButton.setButtonText (n > 0 ? "Review " + juce::String (n) + " suggestions" : "Assistant");
         suggestButton.setEnabled (n > 0);
     }
-    repaint (refArea);
 }
 
 void MaisteriStrip::resized()

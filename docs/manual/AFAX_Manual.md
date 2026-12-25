@@ -93,7 +93,7 @@ Stereo handling: ÄfÄX runs in mono or stereo (input layout = output layout). M
 
 ## 3. UI Tour
 
-From top to bottom the window has the **chain**, a **header**, a **status line**, the **effect's own controls** and the **bottom row**, which is the same for every effect. Drag the corner to resize from 75 % to 200 %. The layout keeps its shape.
+From top to bottom the window has the **chain**, a **header**, a **status line**, the **effect's own controls** and the **bottom row**, which is the same for every effect. Drag the corner to resize from 75 % to 200 %. The layout keeps its shape. Your project remembers the size, and a new ÄfÄX opens at the size you last chose.
 
 ### The chain
 
@@ -118,7 +118,7 @@ The line under each name is the level it sends on, so you can see where a chain 
 
 ### Stacks
 
-**Stacks** holds {{STACKS}} ready-made chains, sorted by job (vocals, drums and bass, guitars, mix and master), by single drum (kick, snare and clap, hats, cymbals, percussion, each for twelve genres from pop to drum and bass) and by genre. Some have only two effects, some all eight; the menu tells you how many. Loading one replaces the chain in a single step, so one Undo brings yours back. They are as loud as the dry sound, except the two masters and the send, which say so by their job.
+**Stacks** holds {{STACKS}} ready-made chains, sorted by job (vocals, drums and bass, guitars, mix and master), by single drum (kick, snare and clap, hats, cymbals, percussion, for twelve genres from pop to drum and bass, and more named after what they do) and by genre. Some have only two effects, some all eight; the menu tells you how many. Loading one replaces the chain in a single step, so one Undo brings yours back. They are as loud as the dry sound, except the two masters and the send, which say so by their job, and the old radio, which has no lows.
 
 **Save this chain as a stack** keeps your own, and you find it under **My stacks** in every project. The files are in `Documents/AfAX/Stacks/` and can be shared.
 
@@ -649,13 +649,13 @@ Moves the note and the size of whoever sings it, each without the other. Turn on
 | Pitch | `peikko.pitch` | −24 to +24 st (0) | the note, in whole semitones: −12 an octave down → 0 as it was → +12 an octave up |
 | Formant | `peikko.formant` | −12 to +12 st (0) | the size: −12 giant → −3 bigger singer, deeper drum → 0 → +3 smaller → +12 goblin |
 | Grain | `peikko.grain` | Auto, 10–400 ms (Auto) | how long the pieces are: Auto fits them to the sound · 30 rough and fluttering → 150 vowels hang in the air → 400 slow, smeared, robotic |
-| Scatter | `peikko.scatter` | 0–100 % (0) | takes the pieces from further back: 20 loosened → 50 a blur → 100 the words fall apart. In Drums the hits swap places |
+| Scatter | `peikko.scatter` | 0–100 % (0) | takes the pieces from further back: 20 loosened → 50 a blur → 100 the words fall apart. In Drums the hits between the main kicks and snares swap places |
 | Spread | `peikko.spread` | 0–100 % (0) | a second voice at the sides: 30 wider → 100 all around you. In mono it cancels out and leaves the original |
 | Freeze | `peikko.freeze` | Off/On (Off) | holds this moment until you let go. In Drums the last hit rolls on in time |
 
 Advanced: **Fine** (−100 to +100 cents, 0). For Voice only: **Melody** (Own keeps the tune, Nearest Note tunes it to the closest semitone, One Note sings it all on one note), **Note** (C1–C6, A3: the note for One Note. C4 is middle C, which FL Studio calls C5), **Glide** (0–500 ms, 30: how slowly the voice slides to its new note. 0 is a robot).
 **Harmonies:** every note moves by the same distance, so octaves, a fifth (+7) and a fourth (−5 or +5) stay in key nearly everywhere, and a third doesn't. The presets that join a song use only those. Mix sets how loud the second voice is, and the whole stays as loud as it was.
-**Drums:** Pitch works like tuning a drum: lower is also bigger and darker. Formant changes the size and leaves the timing and the pitch of the hit alone.
+**Drums:** Pitch works like tuning a drum: lower is also bigger and darker. Formant changes the size and leaves the timing and the pitch of the hit alone. Scatter keeps the beat: the main kicks and snares stay where they are, and softer hits and hats swap places. Where every hit is a strong one, as on congas, those on your DAW's beats stay.
 **Freeze:** switched on in silence it waits for the next sound, and if a pad is just opening up it waits until it has. Automate it for a breakdown.
 Peikko is always as loud as what goes in, and always 40 ms late. The DAW evens that out, but don't sing through it live.
 **Don't:** play chords into Voice. It listens for one note, and a chord makes it stumble. That's what Texture is for.
@@ -734,7 +734,7 @@ Advanced: **Original Bass** (On): off takes out the deep lows and leaves the ove
 | Thin kick, real sub | Nakkimuki › **Kick: Thin Sample, Real Chest** | Iikuu › a low shelf (there is nothing down there to turn up) |
 | S sounds in a finished song | Shhh! › **Mix Bus: Sharp Singer, Finished Song** | Shhh! › Vocal: Bright Voice (made for a voice on its own, hits the hats too) |
 | Master, loud but not pumping | Kuri-Kalle › **Master: Loud Without the Pumping** | Kuri-Kalle › Master: Club, Hard and Loud with more Gain (the limiter does all the work) |
-| Drum loop, a new beat from an old one | Peikko › **Start Here: Drums, Loop in a New Order** | Murskaaja › FX: Dropouts (holes, not a new beat) |
+| Drum loop, new hits between the beats | Peikko › **Start Here: Drums, Loop in a New Order** | Murskaaja › FX: Dropouts (holes, not a new beat) |
 | Riser into a drop | Väpättäjä › **FX: Riser, Four Bars to the Drop**, with Start automated | Väpättäjä › Techno: Endless Tension (never arrives) |
 | Stutter before the next bar | Murskaaja › **Rhythmic: Stutter Into the Next Bar** | Murskaaja › FX: Dropouts (random, not in time) |
 | Tape that is falling apart | Löyly › **Start Here: Mix, Barely Working** | Löyly › Mix Bus: Tape Machine (a healthy one) |
@@ -857,7 +857,7 @@ The DSP is identical in every host. Two real differences: FL shows effect names 
 Both work: mono in = mono out, stereo in = stereo out. On mono, Width, Stereo Phase and Stereo Drift have nothing to widen, and Suodatin's Stereo and Mid/Side routings fall back to Single. Widening controls: Maisteri Width and Low/Mid/High Width (keeps bass mono below Mono Bass), Kaikuu Width/Ping-Pong/L/R Offset, Kaivo Width, Monistaja Width, Peikko Spread, Löyly Stereo Drift, Iikuu per-band Mid/Side/Left/Right. Shhh! can work on the middle or the sides only (Part). Nakkimuki's Mono Bass (on by default) keeps its low end centred, and Takakontti has a Mono Bass switch too (off by default).
 
 **How heavy is it on CPU?**
-Only the effects in the chain run, and the others hold no audio memory. Eight effects in one ÄfÄX need less CPU than eight ÄfÄX with one effect each, and an added effect takes about a quarter of the memory of another instance. Most effects go to sleep after five seconds of silence, once their tail has ended. At 48 kHz with 64-sample buffers, every effect's default settings measured under 2 % of one core on our test machine. The heavier ones are Kaivo (8-line reverb network), Maisteri (a full mastering chain, more with Linear EQ Phase), Peikko (more with Spread up), Räyhääjä at **Best (4×)** quality, Suodatin in Serial/Parallel routings with non-linear types (runs at 2× internally), and Monistaja with 8 voices. To reduce: Räyhääjä Quality → Good (2×), Nakkimuki and Löyly Quality → Eco, fewer Monistaja Voices, Suodatin Routing → Single, and put reverb on one send instead of on every track.
+Only the effects in the chain run, and the others hold no audio memory. Eight effects in one ÄfÄX need less CPU than eight ÄfÄX with one effect each, and an added effect takes about a quarter of the memory of another instance. An effect goes to sleep after five seconds of silence, once its tail has ended, and takes next to nothing until the sound comes back. Its sweeps go on meanwhile, so you can't hear that it slept. Effects that hiss, and those with Motion on, stay awake. At 48 kHz with 64-sample buffers, every effect's default settings measured under 2 % of one core on our test machine. The heavier ones are Kaivo (8-line reverb network), Maisteri (a full mastering chain, more with Linear EQ Phase), Peikko (more with Spread up), Räyhääjä at **Best (4×)** quality, Suodatin in Serial/Parallel routings with non-linear types (runs at 2× internally), and Monistaja with 8 voices. To reduce: Räyhääjä Quality → Good (2×), Nakkimuki and Löyly Quality → Eco, fewer Monistaja Voices, Suodatin Routing → Single, and put reverb on one send instead of on every track.
 
 **My one-shot sweep does nothing.**
 It waits for **Start**. Switch it on (or automate it) while the song plays. A project that was saved with Start on doesn't play the sweep when it opens: switch it off and on.

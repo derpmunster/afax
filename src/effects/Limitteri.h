@@ -79,15 +79,23 @@ public:
         const float g = dsp::dbToGain (p (gain)), gFrom = lastGain < 0.0f ? g : lastGain; // ramped, so automation has no steps
         lastGain = g;
         for (int ch = 0; ch < nch; ++ch)
-        {
             b.applyGainRamp (ch, 0, n, gFrom, g);
-            if (pi (style) == 2) // Loud: soft-clip the top 2 dB before the limiter to keep peaks short
+        const bool loud = pi (style) == 2; // soft-clip the top 2 dB before the limiter to keep peaks short
+        if (loudOn.starts (loud))
+            loudClip.reset(); // it stood still until now (D102)
+        if (loud)
+        {
+            const dsp::LeftRight sound (b, nch);
+            const float k = dsp::dbToGain (ceil + 2.0f);
+            dsp::inRuns (n, [&] (int start, int len)
             {
-                auto* x = b.getWritePointer (ch);
-                const float k = dsp::dbToGain (ceil + 2.0f);
-                for (int i = 0; i < n; ++i)
-                    x[i] = k * loudClip.process (x[i] / k, ch);
-            }
+                dsp::Run x;
+                for (int i = 0; i < len; ++i)
+                    x[(size_t) i] = sound[start + i] / k;
+                loudClip.process (x, len);
+                for (int i = 0; i < len; ++i)
+                    sound.set (start + i, k * x[(size_t) i]);
+            });
         }
 
         clipper.process (b, n, dsp::dbToGain (ceil), dsp::dbToGain (p (clip)));
@@ -108,6 +116,13 @@ public:
         meter.process (b, n, inPeak);
         grNow.store (limiter.takeGainReduction());
         clippedNow.store (std::max (clipper.takeReduction(), clippedNow.load() - 12.0f * (float) (n / sr))); // falls 12 dB a second, to be read
+    }
+
+    bool canRest() const noexcept override { return limiter.hasLetGo(); }
+    void rest (const ProcessContext& c) noexcept override
+    {
+        clipper.rest (c.main.getNumSamples());
+        meter.rest (c.main.getNumSamples());
     }
 
     void messageThreadTick (juce::AudioProcessorValueTreeState& state) override
@@ -187,6 +202,7 @@ private:
     dsp::PeakClip clipper;
     dsp::Limiter limiter;
     dsp::Adaa<dsp::shapers::Tanh> loudClip;
+    dsp::Switch loudOn;
     dsp::Noise noise;
     std::atomic<int> latency { 0 };
     std::atomic<float> grNow { 0.0f }, clippedNow { 0.0f };

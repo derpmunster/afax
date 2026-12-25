@@ -36,6 +36,7 @@ public:
         float size = 0.0f;    // semitones the resonances go up: 12 is a singer, a drum or a guitar half as big
         float grainMs = 0.0f; // 0: as long as suits the sound
         float scatter = 0.0f; // 0..1, how far back a grain may come from
+        bool keepsBeat = false; // drums: Scatter leaves the kicks and snares that carry the beat where they are
         float spread = 0.0f;  // 0..1, how much of the second voice is on the sides
         bool freeze = false;  // holds the sound, or the first one that comes if it is quiet; drums repeat the last hit in time
         Melody melody = Melody::own; // Voice only, like the next two
@@ -56,9 +57,11 @@ public:
         colour.prepare (sampleRate, 1.5);
         match.prepare (sampleRate, 1.5f);
         coarseStep = std::max (1, juce::roundToInt (sampleRate / 8000.0));
+        coarseDue.set (coarseStep);
         soften.setup (false, sampleRate, 1800.0f, 4);
         edges.setup (true, sampleRate, 160.0f, 2); // lows stay in the middle
-        coarse.assign ((size_t) (coarseSize), 0.0f);
+        coarse.assign ((size_t) (coarseSize + coarseMargin), 0.0f);
+        pieces.assign ((size_t) (2 * finest + 2 * coarseStep + 32), 0.0f);
         levels.assign ((size_t) (levelSize), 0.0f);
         levelFall = 1.0f - std::exp (-(float) chunk / (0.006f * (float) sampleRate));
         peaks.assign ((size_t) juce::roundToInt (0.013 * sampleRate / chunk), 0.0f);
@@ -70,7 +73,9 @@ public:
         live.release();
         kept.release();
         colour.release();
+        marks.release();
         coarse = {};
+        pieces = {};
         levels = {};
         peaks = {};
     }
@@ -81,10 +86,13 @@ public:
         kept.clear();
         marks.reset();
         hits.reset();
+        judged = {};
+        numJudged = 0;
         colour.reset();
         match.reset();
         gain = gainTo = 1.0f;
         soften.reset();
+        coarseDue.reset();
         edges.reset();
         std::fill (coarse.begin(), coarse.end(), 0.0f);
         std::fill (levels.begin(), levels.end(), 0.0f);
@@ -107,6 +115,15 @@ public:
     }
 
     int getLatencySamples() const noexcept { return late; }
+
+    /** The host's tempo, and its song position in quarter notes where the next sample is. */
+    void setBeat (double bpm, double beats) noexcept
+    {
+        pulse = 60.0 * sr / juce::jlimit (20.0, 999.0, bpm);
+        firstBeat = (double) live.now() - beats * pulse;
+        while (pulse > sr * 60.0 / 90.0) // in a slow song people nod twice as often as the host counts
+            pulse *= 0.5;
+    }
 
     void process (float* left, float* right, int n, const Settings& settings) noexcept
     {
@@ -131,6 +148,30 @@ public:
             colour.process (left + done, right + done, k, placeHeard ((double) start), is, wanted);
             even (left + done, right + done, k, start);
             done += k;
+        }
+        clock.store ((double) live.now() / sr, std::memory_order_relaxed);
+    }
+
+    /** `n` samples of silence that the effect rested through, once everything in here is silent. The pieces are cut as ever,
+        because where one starts depends on those before it, but nobody plays them. */
+    void rest (int n, const Settings& settings) noexcept
+    {
+        for (int k = 0; n > 0; n -= k)
+        {
+            const std::int64_t start = live.now();
+            const int within = (int) (start % chunk);
+            if (within == 0)
+                plan (settings);
+            k = std::min (n, chunk - within);
+            if (now.mode == Mode::voice)
+                marks.rest (start, k);
+            else
+                hits.rest (start, k);
+            colour.rest (k);
+            live.rest (k);
+            for (auto& s : streams)
+                for (auto& g : s.grains)
+                    g.on = g.on && ! g.isOver (live.now());
         }
         clock.store ((double) live.now() / sr, std::memory_order_relaxed);
     }
@@ -192,6 +233,7 @@ private:
         int filter = 0;
 
         double placeAt (double time) const noexcept { return place + (time - origin) * speed; }
+        bool isOver (std::int64_t time) const noexcept { return (double) time >= std::min (end, stop); }
     };
 
     /** One voice: the sound itself, or its double on the sides. */
@@ -218,10 +260,9 @@ private:
     /** Brings the level back to that of the sound that came in. */
     void even (float* left, float* right, int n, std::int64_t start) noexcept
     {
+        match.listen (live.run (0, start - late), live.run (1, start - late), left, right, n);
         for (int i = 0; i < n; ++i)
         {
-            const std::int64_t place = start + i - late;
-            match.listen (live.at (0, place), live.at (1, place), left[i], right[i]);
             const float g = gain + (gainTo - gain) * ((float) (start % chunk) + (float) i + 1.0f) / (float) chunk;
             left[i] *= g;
             right[i] *= g;
@@ -255,8 +296,13 @@ private:
             colour.listen (mono, place, ! frozen || place < keptUntil);
         }
         const float low = soften.process (mono, 0);
-        if (place % coarseStep == 0)
-            coarse[(size_t) ((place / coarseStep) & (coarseSize - 1))] = low;
+        if (coarseDue (place))
+        {
+            const auto k = (place / coarseStep) & (coarseSize - 1);
+            coarse[(size_t) k] = low;
+            if (k < coarseMargin)
+                coarse[(size_t) (k + coarseSize)] = low;
+        }
         peak = std::max (peak, std::max (std::abs (l), std::abs (r)));
         if ((place + 1) % chunk == 0)
             keepLevel (place / chunk);
@@ -293,6 +339,8 @@ private:
             noteIn = noteOut = 0.0f;
 
         const double from = (double) live.now(), end = from + chunk;
+        for (; numJudged < hits.numHits() && hits.get (numJudged).place + HitFinder::heard * sr + chunk < from; ++numJudged)
+            judge (numJudged);
         if (first)
         {
             for (auto& stream : streams)
@@ -581,8 +629,8 @@ private:
         const auto& last = marks.get (marks.nearest (s.held)); // no word may start with the silence before it
         if (aim >= s.holdUntil || aim < s.holdUntil - 2.0 * hold - 1.0 || last.note != tune.note || tune.level > 2.5f * last.level + 1.0e-5f)
         {
-            const float far = 0.5f * (s.rng.next() + 1.0f);
-            s.held = aim - now.scatter * now.scatter * far * 0.8 * sr;
+            const float share = 0.5f * (s.rng.next() + 1.0f);
+            s.held = aim - now.scatter * now.scatter * share * 0.8 * sr;
             s.holdUntil = aim + hold;
         }
         std::int64_t k = marks.nearest (std::max (s.held, marks.get (marks.oldest()).place));
@@ -735,7 +783,7 @@ private:
         const auto& h = hits.get (number);
         s.shift = 0.0;
         s.swap = 1.0f;
-        if (now.mode == Mode::drums && 0.5f * (s.rng.next() + 1.0f) < now.scatter) // another hit takes its place
+        if (now.mode == Mode::drums && 0.5f * (s.rng.next() + 1.0f) < now.scatter && ! (now.keepsBeat && judgedOf (number).carriesBeat)) // another hit takes its place
         {
             const auto oldest = std::max<std::int64_t> (0, number - 10);
             const auto other = oldest + (std::int64_t) (0.5f * (s.rng.next() + 1.0f) * (float) (number - oldest));
@@ -743,8 +791,8 @@ private:
             {
                 s.shift = h.place - hits.get (other).place;
                 // A loud hit in place of a soft one comes down halfway.
-                const auto loud = [this] (const HitFinder::Hit& a) { return levelAt (a.place + 0.010 * sr) + 1.0e-4f; };
-                s.swap = juce::jlimit (0.2f, 1.0f, std::sqrt (loud (h) / loud (hits.get (other))));
+                const auto loud = [this] (std::int64_t k) { return now.keepsBeat ? judgedOf (k).loud : levelAt (hits.get (k).place + 0.010 * sr) + 1.0e-4f; };
+                s.swap = juce::jlimit (0.2f, 1.0f, std::sqrt (loud (number) / loud (other)));
             }
         }
         Grain g;
@@ -764,6 +812,44 @@ private:
         const double length = now.grainMs > 0.0f ? now.grainMs * 0.001 * sr : (soft ? 0.070 : 0.060) * sr;
         s.next = g.start + std::max (lead, std::min (length, lasts) * (soft ? 0.5 : 1.0) - (soft ? 0.0 : 0.007 * sr));
         return true;
+    }
+
+    /** What a hit was like. */
+    struct Judged
+    {
+        float loud = 0.0f;
+        bool strong = false, carriesBeat = false;
+    };
+    Judged& judgedOf (std::int64_t number) noexcept { return judged[(size_t) (number % (std::int64_t) judged.size())]; }
+
+    /** Tells the kicks and snares that people nod to from the hits in between. */
+    void judge (std::int64_t number) noexcept
+    {
+        const auto& h = hits.get (number);
+        auto& is = judgedOf (number);
+        is.loud = levelAt (h.place + 0.010 * sr) + 1.0e-4f;
+        // A kick, a snare or a tom has a body below 1.8 kHz. A hi-hat has next to none.
+        float body = 0.0f;
+        for (auto k = (std::int64_t) h.place / coarseStep, stop = (std::int64_t) (h.place + 0.015 * sr) / coarseStep; k < stop; ++k)
+            body = std::max (body, std::abs (coarse[(size_t) (k & (coarseSize - 1))]));
+
+        // Within a bar the strong ones are about the loudest, or for a kick, the deepest.
+        float loudest = is.loud, lowest = h.lows;
+        int all = 0, strong = 0;
+        for (auto k = number - 1; k >= 0 && k > number - HitFinder::kept && h.place - hits.get (k).place < 4.25 * pulse; --k)
+        {
+            loudest = std::max (loudest, judgedOf (k).loud);
+            lowest = std::max (lowest, hits.get (k).lows);
+            ++all;
+            strong += judgedOf (k).strong ? 1 : 0;
+        }
+        const bool deep = h.lows > lowest - 5.0f;
+        is.strong = body > 0.25f * is.loud && is.loud > (deep ? 0.32f : 0.56f) * loudest; // 10 and 5 dB
+
+        // Where nearly every hit is a strong one, as on bongos, the beat is what falls on the beats of the host. A drummer
+        // drifts away from those by a tenth of a beat, and the next sixteenth is a quarter of one away.
+        const double along = (h.place - firstBeat) / pulse;
+        is.carriesBeat = is.strong && (all < 6 || 4 * strong <= 3 * all || std::abs (along - std::round (along)) < 0.17);
     }
 
     /** Drums while frozen: the last hit again and again, as far apart as the last two hits were or as
@@ -795,7 +881,7 @@ private:
     struct Fit { double place; float like; };
 
     /** The place near `to`, but not after `newestPlace`, where the sound fits best to what follows after `from`. */
-    Fit fit (double from, double to, double range, double newestPlace, double window, bool inKept) const noexcept
+    Fit fit (double from, double to, double range, double newestPlace, double window, bool inKept) noexcept
     {
         const auto& memory = inKept ? kept : live;
         const auto step = (double) coarseStep;
@@ -807,66 +893,70 @@ private:
         const int usable = (int) std::min<std::int64_t> (w, newest - a);
         if (usable < 8)
             return { to, 0.0f };
-        auto at = [this] (std::int64_t k) { return coarse[(size_t) (k & (coarseSize - 1))]; }; // before the start there is silence
+        auto piece = [this] (std::int64_t k) { return coarse.data() + (k & (coarseSize - 1)); }; // before the start there is silence
+        const float *here = piece (a), *there = piece (b - r);
         float best = -1.0e9f, energy = 1.0e-9f;
-        int off = 0;
+        int off = 0, last = r;
         for (int i = 0; i < usable; ++i)
-            energy += at (a + i) * at (a + i);
-        for (int d = -r; d <= r; ++d)
+            energy += here[i] * here[i];
+        while (last >= -r && (b + last + usable > newest || (double) (b + last) * step > newestPlace))
+            --last;
+        const bool silent = energy <= 1.0e-9f; // then it fits as well everywhere, and stays as close as it can
+        if (silent && last >= -r)
+            off = std::min (0, last);
+        for (int d0 = -r; d0 <= last && ! silent; d0 += Slide::steps)
         {
-            if (b + d + usable > newest || (double) (b + d) * step > newestPlace)
-                break;
-            float cross = 0.0f, other = 1.0e-9f;
-            for (int i = 0; i < usable; ++i)
+            const Slide slide (here, there + r + d0, usable);
+            for (int d = d0; d <= std::min (d0 + Slide::steps - 1, last); ++d)
             {
-                const float x = at (b + d + i);
-                cross += at (a + i) * x;
-                other += x * x;
-            }
-            const float score = cross / std::sqrt (energy * other) - 0.04f * std::abs ((float) d / (float) std::max (1, r));
-            if (score > best)
-            {
-                best = score;
-                off = d;
+                const auto k = (size_t) (d - d0);
+                const float score = slide.cross[k] / std::sqrt (energy * slide.own[k]) - 0.04f * std::abs ((float) d / (float) std::max (1, r));
+                if (score > best)
+                {
+                    best = score;
+                    off = d;
+                }
             }
         }
         // To the sample, with the highs.
         const auto fineA = (std::int64_t) std::llround (from), fineB = (std::int64_t) std::llround (to) + off * coarseStep;
-        const int span = std::min ((int) window, 1024);
+        const int side = coarseStep + 1, span = (int) juce::jlimit<std::int64_t> (0, std::min ((int) window, finest), memory.now() - fineA);
+        float *one = pieces.data(), *two = one + finest;
+        memory.mono (fineA, span, one);
+        memory.mono (fineB - side, span + 2 * side, two);
+        // The latest places may reach beyond the sound that has come in. There less of it is compared.
+        std::array<float, Slide::steps> own;
+        const auto compared = [&] (int d) { return (int) juce::jlimit<std::int64_t> (0, span, memory.now() - fineB - d); };
         std::array<float, 3> around {};
         float top = -2.0f, before = -2.0f;
         int at2 = 0;
-        bool wantNext = false;
-        for (int d = -coarseStep - 1; d <= coarseStep + 1; ++d)
+        for (int d0 = -side; d0 <= side; d0 += Slide::steps)
         {
-            float cross = 0.0f, one = 1.0e-9f, two = 1.0e-9f;
-            for (int i = 0; i < span; ++i)
+            const Slide slide (one, two + side + d0, span);
+            const int end = std::min (d0 + Slide::steps - 1, side);
+            float sum = 1.0e-9f;
+            for (int d = end, i = 0; d >= d0; --d)
             {
-                if (fineA + i >= memory.now() || fineB + d + i >= memory.now())
-                    break;
-                const float x = memory.mono (fineA + i), y = memory.mono (fineB + d + i);
-                cross += x * y;
-                one += x * x;
-                two += y * y;
+                for (const int until = compared (d); i < until; ++i)
+                    sum += one[i] * one[i];
+                own[(size_t) (d - d0)] = sum;
             }
-            const float m = 2.0f * cross / (one + two);
-            if (wantNext)
+            for (int d = d0; d <= end; ++d)
             {
-                around[2] = m;
-                wantNext = false;
+                const auto k = (size_t) (d - d0);
+                const float m = 2.0f * slide.cross[k] / (own[k] + slide.own[k]);
+                if (m > top)
+                {
+                    top = m;
+                    at2 = d;
+                    around = { before, m, m };
+                }
+                else if (d == at2 + 1)
+                    around[2] = m;
+                before = m;
             }
-            if (m > top)
-            {
-                top = m;
-                at2 = d;
-                around = { before, m, m };
-                wantNext = true;
-            }
-            before = m;
         }
-        const float bend = around[0] - 2.0f * around[1] + around[2];
-        const double part = std::abs (bend) > 1.0e-9f ? juce::jlimit (-0.5f, 0.5f, 0.5f * (around[0] - around[2]) / bend) : 0.0f;
-        return { (double) (fineB + at2) + part + (from - (double) fineA), juce::jlimit (0.0f, 1.0f, top) };
+        return { (double) (fineB + at2) + peakBetween (around[0], around[1], around[2]) + (from - (double) fineA), juce::jlimit (0.0f, 1.0f, top) };
     }
 
     //==============================================================================
@@ -1037,23 +1127,22 @@ private:
     void play (Grain& g, float* left, float* right, int n, std::int64_t begin) const noexcept
     {
         const int from = std::max (0, (int) std::ceil (std::max (g.start - (double) begin, -1.0)));
-        const double last = std::min (g.end, g.stop);
-        const int to = std::min (n, (int) std::ceil (std::min (last - (double) begin, (double) n)));
-        const double in = 1.0 / g.fadeIn, out = 1.0 / g.fadeOut, away = 1.0 / g.stopFade;
+        const int to = std::min (n, (int) std::ceil (std::min (std::min (g.end, g.stop) - (double) begin, (double) n)));
+        const double coming = 1.0 / g.fadeIn, going = 1.0 / g.fadeOut, away = 1.0 / g.stopFade;
         const auto& memory = g.fromKept ? kept : live;
         const auto keptEnd = (double) (kept.now() - SoundMemory::reach);
         const float slope = (g.gainTo - g.gain) / (float) chunk;
         const auto within = (float) (begin % chunk);
+        float* const both[] { left, right };
+        const LeftRight out (both, 2);
         for (int i = from; i < to; ++i)
         {
             const double t = (double) (begin + i);
-            const float fade = (g.gain + slope * (within + (float) i)) * share ((t - g.start) * in, g.likeIn) * share ((g.end - t) * out, g.likeOut)
+            const float fade = (g.gain + slope * (within + (float) i)) * share ((t - g.start) * coming, g.likeIn) * share ((g.end - t) * going, g.likeOut)
                              * share ((g.stop - t) * away, 1.0f);
-            const auto v = memory.read (std::min (g.placeAt (t), g.fromKept ? keptEnd : t - SoundMemory::reach), g.filter);
-            left[i] += fade * v.left;
-            right[i] += fade * v.right;
+            out.set (i, out[i] + fade * memory.read (std::min (g.placeAt (t), g.fromKept ? keptEnd : t - SoundMemory::reach), g.filter));
         }
-        g.on = (double) (begin + n) < last;
+        g.on = ! g.isOver (begin + n);
     }
 
     /** How loud a grain is `x` of the way through a fade. Two grains that have nothing in common would be
@@ -1073,29 +1162,37 @@ private:
         for (auto& g : streams[1].grains)
             if (g.on)
                 play (g, a.data(), b.data(), n, start);
+        float* const both[] { left, right };
+        const LeftRight out (both, 2);
+        CutFilter::Both cut (edges);
         for (int i = 0; i < n; ++i)
         {
             const float much = sides + (sidesTo - sides) * ((float) (start % chunk) + (float) i) / (float) chunk;
             const float all = 1.0f / std::sqrt (1.0f + much * much);
-            left[i] = all * (left[i] + much * edges.process (a[(size_t) i], 0));
-            right[i] = all * (right[i] - much * edges.process (b[(size_t) i], 1));
+            out.set (i, all * (out[i] + Four (much, -much) * cut.process ({ a[(size_t) i], b[(size_t) i] })));
         }
     }
 
     static constexpr double margin = SoundMemory::reach + 2 * chunk;
     static constexpr std::int64_t coarseSize = 32768, levelSize = 4096; // powers of two
+    static constexpr std::int64_t coarseMargin = 1200; // the start again behind the end, so that every piece of up to 0.1 s lies in a row
+    static constexpr int finest = 1024;                // samples to compare at the full sample rate
 
     double sr = 48000.0, lead = 96.0; // the fade before a hit
     float rise = 1.06f;               // how much more a piece may be turned up in the next chunk
     int late = 1920, coarseStep = 6;
+    Every coarseDue;
     SoundMemory live, kept; // `kept` stands still while the sound is frozen
     WaveMarks marks;
     HitFinder hits;
+    std::array<Judged, HitFinder::kept> judged {};
+    std::int64_t numJudged = 0;
+    double pulse = 24000.0, firstBeat = 0.0; // the beat in samples, and where the host's first one lies
     ColourMover colour;
     LoudnessMatch match;
     float gain = 1.0f, gainTo = 1.0f;
     CutFilter soften, edges;
-    std::vector<float> coarse, levels, peaks;
+    std::vector<float> coarse, pieces, levels, peaks;
     float level = 0.0f, peak = 0.0f, levelFall = 0.1f;
     int sounding = 0; // how many of the last chunks had a sound in them
     int waited = 0;   // how many chunks Freeze has been on without a sound to hold

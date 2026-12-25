@@ -131,9 +131,11 @@ public:
 
     /** Effects that are resting right now (tests and tools). */
     int getNumResting() const;
+    /** With `false`, effects that would rest go on working in silence, to compare the two. */
     void setRestingAllowed (bool b) noexcept { restingAllowed.store (b); }
 
     static constexpr double fadeSeconds = 0.008, restSeconds = 5.0;
+    static constexpr float silence = 1.0e-7f; // what an effect may still give when it goes to rest
 
     //==============================================================================
     juce::ValueTree toValueTree() const;
@@ -167,7 +169,7 @@ private:
     // Audio thread:
     void takePending() noexcept;
     void processPart (juce::AudioBuffer<float>&, const juce::AudioBuffer<float>* key, double bpm, double beats) noexcept;
-    void runUnit (AfaxProcessor&, juce::AudioBuffer<float>&, const juce::AudioBuffer<float>* key, double bpm, double beats) noexcept;
+    void runUnit (AfaxProcessor&, juce::AudioBuffer<float>&, const juce::AudioBuffer<float>* key, double bpm, double beats, bool alone) noexcept;
 
     AfaxProcessor& mainEffect;
     Unit mainUnit; // points at mainEffect, owns nothing

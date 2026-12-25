@@ -177,7 +177,9 @@ static const std::vector<FactoryPreset>& getEarlierPresets()
           { { "b2freq", 120.0f }, { "b2gain", 2.0f }, { "b4freq", 2000.0f }, { "b4gain", -4.0f }, { "b4q", 0.6f },
             { "b6freq", 700.0f }, { "b6slope", 1.0f } } },
         // Iikuu: more voices, instruments and genre buses
-        { E::iikuu, "Vocal: Podcast Voice", { { "b1freq", 80.0f }, { "b3freq", 250.0f }, { "b3gain", -2.0f }, { "b4freq", 3500.0f }, { "b4gain", 2.0f }, { "b5gain", 1.5f } } },
+        { E::iikuu, "Vocal: Podcast Voice",
+          { { "b1freq", 80.0f }, { "b3freq", 400.0f }, { "b3gain", -2.5f }, { "b4freq", 3500.0f },
+            { "b4gain", 3.0f }, { "b2freq", 130.0f }, { "b2gain", 3.5f } } },
         { E::iikuu, "Vocal: Breathy Female Top", { { "b1freq", 100.0f }, { "b4freq", 5000.0f }, { "b4gain", 1.5f }, { "b4q", 0.9f }, { "b5freq", 12000.0f }, { "b5gain", 3.0f } } },
         { E::iikuu, "Vocal: Deep Male Body", { { "b1freq", 60.0f }, { "b2freq", 150.0f }, { "b2gain", 2.0f }, { "b3freq", 500.0f }, { "b3gain", -2.0f }, { "b4freq", 3000.0f }, { "b4gain", 1.5f } } },
         { E::iikuu, "Vocal: Choir Blend", { { "b1freq", 120.0f }, { "b3freq", 350.0f }, { "b3gain", -1.5f }, { "b4freq", 4000.0f }, { "b4gain", -1.0f }, { "b5gain", 1.5f }, { "autogain", 1.0f } } },
@@ -185,7 +187,7 @@ static const std::vector<FactoryPreset>& getEarlierPresets()
         { E::iikuu, "Drums: Kick, Metal Click", { { "b2freq", 60.0f }, { "b2gain", 3.0f }, { "b3freq", 350.0f }, { "b3gain", -6.0f }, { "b3q", 1.5f }, { "b4freq", 4000.0f }, { "b4gain", 5.0f }, { "b4q", 2.0f }, { "autogain", 1.0f } } },
         { E::iikuu, "Drums: Snare, Fat Lo-Fi", { { "b1freq", 80.0f }, { "b2freq", 200.0f }, { "b2gain", 3.0f }, { "b5gain", -4.0f }, { "b6freq", 9000.0f } } },
         { E::iikuu, "Drums: Room Mics, Big Boom", { { "b2freq", 120.0f }, { "b2gain", 4.0f }, { "b3freq", 600.0f }, { "b3gain", -3.0f }, { "b5gain", 2.0f } } },
-        { E::iikuu, "Drums: Percussion Shine", { { "b1freq", 200.0f }, { "b4freq", 5000.0f }, { "b4gain", 2.0f }, { "b5freq", 10000.0f }, { "b5gain", 3.0f } } },
+        { E::iikuu, "Drums: Percussion Shine", { { "b1freq", 70.0f }, { "b4freq", 5000.0f }, { "b4gain", 2.0f }, { "b5freq", 10000.0f }, { "b5gain", 3.0f } } },
         { E::iikuu, "Bass: Synth Growl", { { "b1freq", 30.0f }, { "b3freq", 700.0f }, { "b3gain", 3.0f }, { "b3q", 1.2f }, { "b4freq", 2000.0f }, { "b4gain", 2.0f } } },
         { E::iikuu, "Bass: Upright, Wood and Pluck", { { "b1freq", 40.0f }, { "b3freq", 250.0f }, { "b3gain", -2.0f }, { "b4freq", 1500.0f }, { "b4gain", 2.5f }, { "b5gain", -3.0f } } },
         { E::iikuu, "Guitar: Clean Funk Chop", { { "b1freq", 150.0f }, { "b3gain", -2.0f }, { "b4freq", 3000.0f }, { "b4gain", 3.0f }, { "b5gain", 2.0f }, { "autogain", 1.0f } } },
@@ -196,7 +198,9 @@ static const std::vector<FactoryPreset>& getEarlierPresets()
         { E::iikuu, "Synth: Pluck Sparkle", { { "b1freq", 150.0f }, { "b4freq", 4000.0f }, { "b4gain", 2.0f }, { "b5freq", 10000.0f }, { "b5gain", 3.0f }, { "b5q", 0.9f } } },
         { E::iikuu, "Synth: Arp, Thin Out", { { "b1freq", 220.0f }, { "b3freq", 600.0f }, { "b3gain", -1.5f }, { "b4freq", 3000.0f }, { "b4gain", 1.5f }, { "autogain", 1.0f } } },
         { E::iikuu, "Brass & Winds: Bright Section", { { "b1freq", 90.0f }, { "b3gain", -2.0f }, { "b4freq", 2000.0f }, { "b4gain", 2.5f }, { "b5gain", 1.0f } } },
-        { E::iikuu, "Electronic: EDM Club Bus", { { "b1freq", 30.0f }, { "b2freq", 60.0f }, { "b2gain", 2.0f }, { "b3freq", 300.0f }, { "b3gain", -2.0f }, { "b5freq", 10000.0f }, { "b5gain", 2.5f } } },
+        { E::iikuu, "Electronic: EDM Club Bus",
+          { { "b1freq", 28.0f }, { "b2freq", 50.0f }, { "b2gain", 3.0f }, { "b3freq", 400.0f }, { "b3gain", -3.0f },
+            { "b5freq", 8500.0f }, { "b5gain", 3.0f }, { "autogain", 1.0f } } },
         { E::iikuu, "Hip-Hop: Warm Bus", { { "b1freq", 25.0f }, { "b2freq", 80.0f }, { "b2gain", 2.5f }, { "b4freq", 3000.0f }, { "b4gain", -1.0f }, { "b5gain", 1.5f } } },
         { E::iikuu, "Rock: Bus Edge", { { "b1freq", 35.0f }, { "b3freq", 250.0f }, { "b3gain", -1.5f }, { "b4freq", 3000.0f }, { "b4gain", 2.0f }, { "b5gain", 1.0f } } },
         { E::iikuu, "Lo-Fi: Dusty Bus", { { "b1freq", 80.0f }, { "b3freq", 300.0f }, { "b3gain", 2.0f }, { "b5gain", -5.0f }, { "b6freq", 8000.0f } } },
@@ -341,7 +345,9 @@ static const std::vector<FactoryPreset>& getEarlierPresets()
         { E::moltibandi, "Hip-Hop: Drill Bus", { { "lowamount", 55.0f }, { "midamount", 30.0f }, { "highamount", 35.0f }, { "speed", 70.0f }, { "upward", 15.0f } } },
         { E::moltibandi, "Rock: Band Bus Glue", { { "lowamount", 30.0f }, { "midamount", 35.0f }, { "highamount", 25.0f }, { "speed", 45.0f }, { "highx", 3500.0f } } },
         { E::moltibandi, "Metal: Mix Bus Control", { { "lowamount", 45.0f }, { "midamount", 40.0f }, { "highamount", 40.0f }, { "speed", 60.0f }, { "lowx", 160.0f }, { "highx", 4000.0f } } },
-        { E::moltibandi, "Acoustic: Gentle Folk Bus", { { "lowamount", 20.0f }, { "midamount", 20.0f }, { "highamount", 15.0f }, { "speed", 30.0f }, { "upward", 20.0f } } },
+        { E::moltibandi, "Acoustic: Gentle Folk Bus",
+          { { "lowamount", 10.0f }, { "midamount", 30.0f }, { "highamount", 10.0f }, { "speed", 25.0f },
+            { "upward", 30.0f } } },
 
         // Maisteri (Mastering Suite). Targets: 0 Off, 1 Streaming -14, 2 Apple -16, 3 Podcast -16, 4 CD -9, 5 Club -8.
         { E::masteri, "Master: Streaming, Balanced", { { "loudness", 4.0f }, { "intensity", 55.0f }, { "glue", 40.0f }, { "target", 1.0f } } },
@@ -595,8 +601,8 @@ static const std::vector<FactoryPreset>& getEarlierPresets()
           { { "character", 2.0f }, { "threshold", -26.0f }, { "ratio", 5.0f }, { "attack", 18.0f }, { "release", 60.0f },
             { "knee", 2.0f } } },
         { E::presoori, "Guitar: Long Sustain",
-          { { "character", 1.0f }, { "threshold", -34.0f }, { "ratio", 8.0f }, { "attack", 8.0f }, { "release", 400.0f },
-            { "saturation", 15.0f }, { "makeup", 6.9f } } },
+          { { "character", 2.0f }, { "threshold", -38.0f }, { "ratio", 12.0f }, { "attack", 0.1f },
+            { "release", 350.0f }, { "saturation", 40.0f }, { "makeup", 12.4f }, { "punch", -25.0f } } },
         { E::presoori, "Keys: Piano, Gentle",
           { { "character", 4.0f }, { "threshold", -20.0f }, { "ratio", 2.0f }, { "attack", 20.0f }, { "release", 250.0f } } },
         { E::presoori, "Synth: Pluck Snap",
@@ -628,15 +634,16 @@ static const std::vector<FactoryPreset>& getEarlierPresets()
           { { "character", 2.0f }, { "threshold", -26.0f }, { "ratio", 10.0f }, { "attack", 8.0f }, { "release", 45.0f },
             { "knee", 0.0f }, { "saturation", 60.0f } } },
         { E::presoori, "Electronic: Synthwave Sheen",
-          { { "character", 4.0f }, { "threshold", -22.0f }, { "ratio", 3.0f }, { "attack", 10.0f },
-            { "release", 200.0f }, { "saturation", 30.0f } } },
+          { { "character", 4.0f }, { "threshold", -30.0f }, { "ratio", 3.5f }, { "attack", 30.0f },
+            { "release", 350.0f }, { "saturation", 75.0f }, { "punch", -25.0f }, { "makeup", 2.0f } } },
         // Hip-hop
         { E::presoori, "Hip-Hop: Trap Bounce",
-          { { "character", 2.0f }, { "threshold", -20.0f }, { "ratio", 4.0f }, { "attack", 20.0f }, { "release", 45.0f },
-            { "schp", 120.0f }, { "saturation", 15.0f }, { "makeup", -3.0f } } },
+          { { "character", 2.0f }, { "threshold", -25.0f }, { "ratio", 8.0f }, { "attack", 10.0f },
+            { "release", 130.0f }, { "schp", 58.0f }, { "saturation", 5.0f }, { "makeup", 1.8f } } },
         { E::presoori, "Hip-Hop: Boom Bap Knock",
           { { "character", 3.0f }, { "threshold", -24.0f }, { "ratio", 4.0f }, { "attack", 28.0f },
-            { "release", 100.0f }, { "knee", 3.0f }, { "saturation", 40.0f } } },
+            { "release", 100.0f }, { "knee", 3.0f }, { "saturation", 40.0f }, { "punch", 45.0f },
+            { "makeup", -0.3f } } },
         { E::presoori, "Hip-Hop: Lo-Fi Squash",
           { { "character", 4.0f }, { "threshold", -34.0f }, { "ratio", 6.0f }, { "attack", 5.0f }, { "release", 180.0f },
             { "saturation", 60.0f }, { "makeup", 4.0f } } },
@@ -651,8 +658,9 @@ static const std::vector<FactoryPreset>& getEarlierPresets()
           { { "character", 3.0f }, { "threshold", -20.0f }, { "ratio", 2.5f }, { "attack", 25.0f },
             { "release", 120.0f }, { "knee", 8.0f }, { "link", 50.0f }, { "makeup", -1.7f } } },
         { E::presoori, "Metal: Tight and Aggressive",
-          { { "character", 2.0f }, { "threshold", -22.0f }, { "ratio", 6.0f }, { "attack", 14.0f }, { "release", 40.0f },
-            { "knee", 2.0f }, { "schp", 90.0f }, { "saturation", 20.0f }, { "makeup", -2.2f } } },
+          { { "character", 2.0f }, { "threshold", -22.0f }, { "ratio", 8.0f }, { "attack", 8.0f },
+            { "release", 45.0f }, { "knee", 2.0f }, { "schp", 100.0f }, { "saturation", 70.0f },
+            { "makeup", -0.2f }, { "punch", 10.0f } } },
         { E::presoori, "Pop: Shiny and Tight",
           { { "character", 0.0f }, { "threshold", -18.0f }, { "ratio", 2.5f }, { "attack", 12.0f }, { "release", 80.0f },
             { "knee", 6.0f }, { "lookahead", 1.0f }, { "schp", 90.0f }, { "makeup", -2.2f } } },
@@ -663,17 +671,19 @@ static const std::vector<FactoryPreset>& getEarlierPresets()
           { { "character", 4.0f }, { "threshold", -18.0f }, { "ratio", 1.5f }, { "attack", 30.0f },
             { "release", 350.0f }, { "knee", 18.0f } } },
         // Mix bus and sidechain
-        { E::presoori, "Mix Bus: Vari-Mu Warmth", { { "character", 4.0f }, { "threshold", -16.0f }, { "ratio", 1.8f }, { "attack", 25.0f },
-                                                    { "release", 300.0f }, { "saturation", 15.0f } } },
+        { E::presoori, "Mix Bus: Vari-Mu Warmth",
+          { { "character", 4.0f }, { "threshold", -16.0f }, { "ratio", 1.8f }, { "attack", 25.0f },
+            { "release", 300.0f }, { "saturation", 45.0f } } },
         { E::presoori, "Mix Bus: Classic Glue",
-          { { "character", 3.0f }, { "threshold", -20.0f }, { "ratio", 2.0f }, { "attack", 30.0f },
-            { "release", 150.0f }, { "autorelease", 1.0f }, { "knee", 4.0f }, { "schp", 60.0f }, { "makeup", -0.9f } } },
+          { { "character", 3.0f }, { "threshold", -25.0f }, { "ratio", 4.0f }, { "attack", 10.0f },
+            { "release", 150.0f }, { "autorelease", 1.0f }, { "knee", 4.0f }, { "schp", 60.0f }, { "makeup", 0.6f },
+            { "saturation", 15.0f } } },
         { E::presoori, "Mix Bus: Transparent Control",
           { { "character", 0.0f }, { "threshold", -20.0f }, { "ratio", 1.5f }, { "attack", 25.0f },
             { "release", 200.0f }, { "autorelease", 1.0f }, { "knee", 12.0f }, { "rms", 80.0f } } },
         { E::presoori, "Mix Bus: Parallel Density",
-          { { "character", 4.0f }, { "threshold", -32.0f }, { "ratio", 5.0f }, { "attack", 5.0f }, { "release", 150.0f },
-            { "saturation", 20.0f }, { "mix", 30.0f } } },
+          { { "character", 4.0f }, { "threshold", -36.0f }, { "ratio", 8.0f }, { "attack", 0.5f },
+            { "release", 200.0f }, { "saturation", 70.0f }, { "mix", 55.0f }, { "makeup", 5.5f } } },
         { E::presoori, "Sidechain: Ducking (needs key input)", { { "scsource", 1.0f }, { "threshold", -30.0f }, { "ratio", 8.0f }, { "attack", 1.0f },
                                                                  { "release", 150.0f }, { "automakeup", 0.0f } } },
         { E::presoori, "Sidechain: Trance Pump (needs key input)",
@@ -696,7 +706,9 @@ static const std::vector<FactoryPreset>& getEarlierPresets()
         { E::presoori, "Keys: Organ, Even Swell", { { "character", 4.0f }, { "threshold", -22.0f }, { "ratio", 2.5f }, { "attack", 40.0f }, { "release", 300.0f } } },
         { E::presoori, "Brass & Winds: Section Punch", { { "character", 3.0f }, { "threshold", -20.0f }, { "ratio", 3.0f }, { "attack", 8.0f }, { "release", 100.0f } } },
         { E::presoori, "Electronic: Psytrance Bass Lock", { { "character", 3.0f }, { "threshold", -26.0f }, { "ratio", 6.0f }, { "attack", 1.0f }, { "release", 40.0f }, { "lookahead", 2.0f }, { "makeup", 1.6f } } },
-        { E::presoori, "Electronic: UK Garage Swing", { { "character", 2.0f }, { "threshold", -22.0f }, { "ratio", 4.0f }, { "attack", 10.0f }, { "release", 90.0f }, { "mix", 70.0f } } },
+        { E::presoori, "Electronic: UK Garage Swing",
+          { { "character", 2.0f }, { "threshold", -23.0f }, { "ratio", 3.0f }, { "attack", 6.0f },
+            { "release", 245.0f }, { "mix", 90.0f }, { "schp", 80.0f }, { "makeup", 1.5f } } },
         { E::presoori, "Reggae: Riddim Bounce", { { "character", 1.0f }, { "threshold", -20.0f }, { "ratio", 3.0f }, { "attack", 30.0f }, { "release", 180.0f }, { "saturation", 20.0f } } },
 
         // Kaikuu (Delay). Notes: 6 = 1/8, 7 = 1/8D, 9 = 1/4, 12 = 1/2. Modes: 0 Digital, 1 Tape, 2 BBD.
@@ -719,8 +731,8 @@ static const std::vector<FactoryPreset>& getEarlierPresets()
           { { "note", 6.0f }, { "pingpong", 1.0f }, { "feedback", 30.0f }, { "level", 25.0f }, { "tone", 9000.0f },
             { "duck", 55.0f }, { "lowcut", 500.0f }, { "mode", 0.0f } } },
         { E::diilei, "Vocal: Clear Between the Lines",
-          { { "note", 9.0f }, { "feedback", 40.0f }, { "level", 45.0f }, { "tone", 6000.0f }, { "duck", 95.0f },
-            { "lowcut", 250.0f } } },
+          { { "note", 9.0f }, { "feedback", 50.0f }, { "level", 45.0f }, { "tone", 6000.0f }, { "duck", 95.0f },
+            { "lowcut", 250.0f }, { "pingpong", 1.0f } } },
         { E::diilei, "Vocal: Ballad, Long and Soft",
           { { "note", 12.0f }, { "feedback", 35.0f }, { "level", 25.0f }, { "tone", 3500.0f }, { "duck", 50.0f },
             { "lowcut", 250.0f }, { "mod", 25.0f } } },
@@ -861,7 +873,9 @@ static const std::vector<FactoryPreset>& getEarlierPresets()
         { E::diilei, "Vocal: Folk Natural Echo", { { "note", 10.0f }, { "feedback", 20.0f }, { "level", 20.0f }, { "tone", 5000.0f }, { "mode", 1.0f }, { "mod", 10.0f } } },
         { E::diilei, "Vocal: Opera Long Tail", { { "note", 11.0f }, { "feedback", 50.0f }, { "level", 25.0f }, { "duck", 70.0f }, { "tone", 8000.0f } } },
         { E::diilei, "Guitar: Surf Spring Slap", { { "sync", 0.0f }, { "time", 90.0f }, { "feedback", 30.0f }, { "level", 40.0f }, { "mode", 1.0f }, { "tone", 6000.0f } } },
-        { E::diilei, "Guitar: Stadium Dotted Shimmer", { { "note", 7.0f }, { "feedback", 50.0f }, { "level", 41.4f }, { "tone", 9000.0f }, { "mode", 0.0f } } },
+        { E::diilei, "Guitar: Stadium Dotted Shimmer",
+          { { "note", 7.0f }, { "feedback", 50.0f }, { "level", 41.4f }, { "tone", 9000.0f }, { "mode", 0.0f },
+            { "pitch", 1.0f }, { "pitchamt", 30.0f }, { "smear", 12.0f } } },
         { E::diilei, "Guitar: Blues Warm Repeat", { { "sync", 0.0f }, { "time", 320.0f }, { "feedback", 30.0f }, { "level", 35.0f }, { "mode", 2.0f }, { "tone", 3000.0f } } },
         { E::diilei, "Guitar: Post-Rock Swell", { { "note", 12.0f }, { "feedback", 70.0f }, { "level", 49.5f }, { "mode", 1.0f }, { "mod", 35.0f } } },
         { E::diilei, "Keys: Rhodes Tape Bounce", { { "note", 10.0f }, { "feedback", 35.0f }, { "level", 35.0f }, { "mode", 1.0f }, { "pingpong", 1.0f } } },
@@ -872,7 +886,9 @@ static const std::vector<FactoryPreset>& getEarlierPresets()
         { E::diilei, "Electronic: Minimal Click Echo", { { "note", 4.0f }, { "feedback", 45.0f }, { "level", 30.0f }, { "mode", 0.0f }, { "tone", 10000.0f }, { "lowcut", 600.0f } } },
         { E::diilei, "Electronic: Psytrance Lead", { { "note", 7.0f }, { "feedback", 55.0f }, { "level", 40.0f }, { "pingpong", 1.0f }, { "duck", 60.0f }, { "tone", 9000.0f } } },
         { E::diilei, "Electronic: Hardstyle Screech Tail", { { "note", 6.0f }, { "feedback", 40.0f }, { "level", 35.0f }, { "drive", 60.0f }, { "duck", 70.0f } } },
-        { E::diilei, "Hip-Hop: 90s Sampler Echo", { { "note", 9.0f }, { "feedback", 30.0f }, { "level", 35.0f }, { "mode", 2.0f }, { "tone", 3500.0f } } },
+        { E::diilei, "Hip-Hop: 90s Sampler Echo",
+          { { "note", 6.0f }, { "feedback", 46.0f }, { "level", 33.0f }, { "mode", 0.0f }, { "tone", 4200.0f },
+            { "drive", 80.0f }, { "lowcut", 330.0f } } },
         { E::diilei, "Pop: Bedroom Pop Haze", { { "note", 10.0f }, { "feedback", 45.0f }, { "level", 35.0f }, { "mode", 1.0f }, { "mod", 50.0f }, { "tone", 4000.0f } } },
         { E::diilei, "Reggae: Melodica Dub", { { "note", 10.0f }, { "feedback", 65.0f }, { "level", 41.0f }, { "mode", 1.0f }, { "tone", 3000.0f }, { "lowcut", 350.0f } } },
         { E::diilei, "Ambient: Granite Canyon", { { "note", 12.0f }, { "feedback", 75.0f }, { "level", 40.0f }, { "tone", 5000.0f }, { "mod", 30.0f }, { "spread", 40.0f } } },
@@ -1721,7 +1737,8 @@ static const std::vector<FactoryPreset>& getEarlierPresets()
         { E::chorus, "Classic: Poly 60, Mode I", { { "style", 4.0f }, { "level", 100.0f } } },
         { E::chorus, "Classic: Poly 60, Mode II", { { "style", 5.0f }, { "level", 100.0f } } },
         { E::chorus, "Classic: Poly 60, Mode I+II", { { "style", 6.0f }, { "level", 60.0f } } },
-        { E::chorus, "Classic: Poly 60, Mode I Strings", { { "style", 4.0f }, { "level", 100.0f }, { "warmth", 30.0f }, { "tone", 7000.0f } } },
+        { E::chorus, "Classic: Poly 60, Mode I Strings",
+          { { "style", 4.0f }, { "level", 100.0f }, { "warmth", 50.0f }, { "tone", 5000.0f }, { "width", 140.0f } } },
         { E::chorus, "Classic: Poly 60, Mode II Bass Lead", { { "style", 5.0f }, { "level", 90.0f }, { "lowcut", 200.0f } } },
         { E::chorus, "Classic: Poly 60, Mode I+II Organ Shimmer", { { "style", 6.0f }, { "level", 80.0f }, { "warmth", 15.0f } } },
         { E::chorus, "Classic: Poly 60, Mode II Brass Stab", { { "style", 5.0f }, { "level", 85.0f }, { "width", 120.0f } } },
@@ -1740,7 +1757,9 @@ static const std::vector<FactoryPreset>& getEarlierPresets()
         { E::chorus, "Guitar: Funk Rhythm", { { "style", 0.0f }, { "rate", 1.1f }, { "depth", 30.0f }, { "voices", 0.0f }, { "level", 60.0f }, { "width", 110.0f } } },
         { E::chorus, "Keys: Clavinet Swirl", { { "style", 0.0f }, { "rate", 1.6f }, { "depth", 35.0f }, { "voices", 1.0f }, { "level", 65.0f } } },
         { E::chorus, "Synth: Poly 60 Arp", { { "style", 5.0f }, { "level", 90.0f }, { "feedback", 15.0f } } },
-        { E::chorus, "Electronic: French House Chords", { { "style", 4.0f }, { "level", 100.0f }, { "tone", 6000.0f } } },
+        { E::chorus, "Electronic: French House Chords",
+          { { "style", 4.0f }, { "level", 100.0f }, { "tone", 5000.0f }, { "feedback", 30.0f }, { "warmth", 40.0f },
+            { "lowcut", 150.0f } } },
         { E::chorus, "Electronic: Synthwave Poly 8 Pad", { { "style", 7.0f }, { "rate", 0.35f }, { "depth", 45.0f }, { "level", 100.0f }, { "width", 140.0f }, { "warmth", 25.0f } } },
         { E::chorus, "Lo-Fi: Cassette Keys", { { "style", 3.0f }, { "rate", 0.9f }, { "depth", 45.0f }, { "voices", 0.0f }, { "level", 70.0f }, { "drift", 60.0f }, { "warmth", 40.0f } } },
 
@@ -1768,7 +1787,9 @@ static const std::vector<FactoryPreset>& getEarlierPresets()
         { E::loyly, "Synth: Lead Console Drive", { { "character", 2.0f }, { "warmth", 65.0f }, { "grain", 5.0f }, { "tone", 15.0f } } },
         { E::loyly, "Synth: Analog Poly Drift", { { "character", 0.0f }, { "warmth", 35.0f }, { "wobble", 15.0f }, { "flutter", 10.0f }, { "drift", 70.0f } } },
         { E::loyly, "Strings: Old Film Score", { { "character", 4.0f }, { "warmth", 35.0f }, { "grain", 30.0f }, { "crackle", 25.0f }, { "age", 60.0f }, { "wobble", 15.0f } } },
-        { E::loyly, "Mix Bus: Console Sum", { { "character", 2.0f }, { "warmth", 30.0f }, { "grain", 3.0f }, { "bias", 25.0f } } },
+        { E::loyly, "Mix Bus: Console Sum",
+          { { "character", 2.0f }, { "warmth", 55.0f }, { "grain", 3.0f }, { "bias", 60.0f }, { "body", 55.0f },
+            { "tone", -20.0f } } },
         { E::loyly, "Mix Bus: Tape Machine", { { "character", 1.0f }, { "warmth", 35.0f }, { "grain", 6.0f }, { "body", 35.0f }, { "age", 15.0f } } },
         { E::loyly, "Mix Bus: Tube Glue", { { "character", 0.0f }, { "warmth", 25.0f }, { "grain", 2.0f }, { "bias", 40.0f } } },
         { E::loyly, "Master: Gentle Analog Touch", { { "character", 3.0f }, { "warmth", 20.0f }, { "grain", 0.0f }, { "body", 25.0f }, { "age", 10.0f } } },
@@ -1798,10 +1819,10 @@ static const std::vector<FactoryPreset>& getEarlierPresets()
         // Notes: 3 = 1/16, 5 = 1/8T, 6 = 1/8, 9 = 1/4, 12 = 1/2, 14 = 1/1, 16 = 4/1. Steps: index 0 = 2 steps .. 6 = 8 steps.
         { E::suodatin, "Basic: Warm Low-Pass", { { "type", 4.0f }, { "cutoff", 2500.0f }, { "resonance", 15.0f } } },
         { E::suodatin, "Basic: Clean High-Pass", { { "type", 11.0f }, { "cutoff", 150.0f }, { "resonance", 10.0f } } },
-        { E::suodatin, "Basic: Band-Pass Telephone", { { "type", 9.0f }, { "cutoff", 1500.0f }, { "resonance", 40.0f }, { "level", -2.5f } } },
+        { E::suodatin, "Basic: Band-Pass Telephone", { { "type", 9.0f }, { "cutoff", 1500.0f }, { "resonance", 40.0f }, { "level", -0.6f } } },
         { E::suodatin, "Basic: Notch Out", { { "type", 10.0f }, { "cutoff", 1000.0f }, { "resonance", 50.0f } } },
         { E::suodatin, "Basic: Resonant Peak", { { "type", 12.0f }, { "cutoff", 2000.0f }, { "resonance", 45.0f } } },
-        { E::suodatin, "House: Classic Low-Pass Sweep", { { "type", 4.0f }, { "cutoff", 800.0f }, { "resonance", 45.0f }, { "lfodepth", 40.0f }, { "lfosync", 1.0f }, { "lfonote", 14.0f }, { "level", 1.3f } } },
+        { E::suodatin, "House: Classic Low-Pass Sweep", { { "type", 4.0f }, { "cutoff", 800.0f }, { "resonance", 45.0f }, { "lfodepth", 40.0f }, { "lfosync", 1.0f }, { "lfonote", 14.0f }, { "level", 0.3f } } },
         { E::suodatin, "House: Filter Disco", { { "type", 5.0f }, { "cutoff", 1200.0f }, { "resonance", 50.0f }, { "lfodepth", 35.0f }, { "lfoshape", 1.0f }, { "lfosync", 1.0f }, { "lfonote", 12.0f } } },
         { E::suodatin, "House: Self-Ducking Filter", { { "type", 4.0f }, { "cutoff", 6000.0f }, { "resonance", 30.0f }, { "envamount", -60.0f }, { "envattack", 2.0f }, { "envrelease", 220.0f }, { "level", 0.7f } } },
         { E::suodatin, "Techno: Acid Squelch", { { "type", 4.0f }, { "cutoff", 500.0f }, { "resonance", 80.0f }, { "drive", 60.0f }, { "envamount", 60.0f }, { "envattack", 1.0f }, { "envrelease", 120.0f }, { "envsens", 6.0f } } },
@@ -1827,13 +1848,13 @@ static const std::vector<FactoryPreset>& getEarlierPresets()
         { E::suodatin, "Bass: Sub Focus", { { "type", 8.0f }, { "cutoff", 120.0f }, { "resonance", 10.0f } } },
         { E::suodatin, "Bass: Funk Envelope", { { "type", 4.0f }, { "cutoff", 250.0f }, { "resonance", 60.0f }, { "drive", 25.0f }, { "envamount", 70.0f }, { "envattack", 2.0f }, { "envrelease", 180.0f } } },
         { E::suodatin, "Bass: Grit Snarl", { { "type", 6.0f }, { "cutoff", 900.0f }, { "resonance", 40.0f }, { "drive", 70.0f } } },
-        { E::suodatin, "Guitar: Auto-Wah", { { "type", 2.0f }, { "cutoff", 400.0f }, { "resonance", 70.0f }, { "envamount", 80.0f }, { "envattack", 3.0f }, { "envrelease", 120.0f }, { "envsens", 6.0f }, { "level", -1.3f } } },
+        { E::suodatin, "Guitar: Auto-Wah", { { "type", 2.0f }, { "cutoff", 400.0f }, { "resonance", 70.0f }, { "envamount", 80.0f }, { "envattack", 3.0f }, { "envrelease", 120.0f }, { "envsens", 6.0f }, { "level", 1.0f } } },
         { E::suodatin, "Guitar: Cocked Wah", { { "type", 9.0f }, { "cutoff", 900.0f }, { "resonance", 75.0f }, { "drive", 20.0f }, { "level", 1.2f } } },
         { E::suodatin, "Guitar: Fuzzy Top Cut", { { "type", 4.0f }, { "cutoff", 4500.0f }, { "resonance", 10.0f }, { "drive", 30.0f } } },
         { E::suodatin, "Vocal: Megaphone", { { "type", 17.0f }, { "cutoff", 1600.0f }, { "resonance", 25.0f }, { "drive", 40.0f } } },
         { E::suodatin, "Vocal: Vowel Morph", { { "type", 16.0f }, { "cutoff", 600.0f }, { "resonance", 50.0f }, { "lfodepth", 50.0f }, { "lforate", 0.25f }, { "lfoshape", 1.0f } } },
         { E::suodatin, "Vocal: Robot Comb", { { "type", 15.0f }, { "cutoff", 220.0f }, { "resonance", 70.0f } } },
-        { E::suodatin, "Synth: Dual Formant Peaks", { { "type", 9.0f }, { "cutoff", 700.0f }, { "resonance", 60.0f }, { "routing", 2.0f }, { "typeb", 9.0f }, { "offsetb", 19.0f }, { "resonanceb", 60.0f } } },
+        { E::suodatin, "Synth: Dual Formant Peaks", { { "type", 9.0f }, { "cutoff", 700.0f }, { "resonance", 60.0f }, { "level", 0.8f }, { "routing", 2.0f }, { "typeb", 9.0f }, { "offsetb", 19.0f }, { "resonanceb", 60.0f } } },
         { E::suodatin, "Synth: Serial 48 dB Wall", { { "type", 0.0f }, { "cutoff", 1500.0f }, { "resonance", 20.0f }, { "routing", 1.0f }, { "typeb", 4.0f }, { "offsetb", 0.0f }, { "resonanceb", 20.0f } } },
         { E::suodatin, "Synth: Envelope Pluck", { { "type", 0.0f }, { "cutoff", 300.0f }, { "resonance", 40.0f }, { "envamount", 70.0f }, { "envattack", 1.0f }, { "envrelease", 250.0f } } },
         { E::suodatin, "Keys: Electric Piano Tone", { { "type", 1.0f }, { "cutoff", 3000.0f }, { "resonance", 15.0f } } },
@@ -1841,7 +1862,7 @@ static const std::vector<FactoryPreset>& getEarlierPresets()
         { E::suodatin, "FX: Spread Formants", { { "type", 16.0f }, { "cutoff", 900.0f }, { "resonance", 45.0f }, { "spread", 7.0f } } },
         { E::suodatin, "Fix: Clean Side Lows (M/S)", { { "type", 11.0f }, { "cutoff", 20.0f }, { "resonance", 0.0f }, { "routing", 4.0f }, { "typeb", 11.0f }, { "offsetb", 36.0f }, { "resonanceb", 5.0f } } },
         { E::suodatin, "Rhythmic: Random Sample & Hold", { { "type", 4.0f }, { "cutoff", 600.0f }, { "resonance", 55.0f }, { "lfodepth", 60.0f }, { "lfoshape", 5.0f }, { "lfosync", 1.0f }, { "lfonote", 3.0f }, { "level", 1.1f } } },
-        { E::suodatin, "Rhythmic: Triplet Pump", { { "type", 1.0f }, { "cutoff", 650.0f }, { "resonance", 35.0f }, { "lfodepth", 55.0f }, { "lfoshape", 3.0f }, { "lfosync", 1.0f }, { "lfonote", 5.0f }, { "level", 1.2f } } },
+        { E::suodatin, "Rhythmic: Triplet Pump", { { "type", 1.0f }, { "cutoff", 650.0f }, { "resonance", 35.0f }, { "lfodepth", 55.0f }, { "lfoshape", 3.0f }, { "lfosync", 1.0f }, { "lfonote", 5.0f }, { "level", 0.3f } } },
         { E::suodatin, "Rhythmic: Five-Step Groove", { { "type", 8.0f }, { "cutoff", 350.0f }, { "resonance", 45.0f }, { "seqamount", 75.0f }, { "seqsteps", 3.0f }, { "seqnote", 6.0f }, { "seqglide", 20.0f }, { "step1", 100.0f }, { "step2", 30.0f }, { "step3", 70.0f }, { "step4", 0.0f }, { "step5", 50.0f } } },
         { E::suodatin, "FX: Oil Change", { { "type", 6.0f }, { "cutoff", 1800.0f }, { "resonance", 30.0f }, { "drive", 40.0f } } },
         { E::suodatin, "FX: Rev Limiter", { { "type", 7.0f }, { "cutoff", 200.0f }, { "resonance", 40.0f }, { "drive", 50.0f }, { "lfodepth", 30.0f }, { "lfoshape", 4.0f }, { "lfosync", 1.0f }, { "lfonote", 3.0f } } },
@@ -1849,7 +1870,7 @@ static const std::vector<FactoryPreset>& getEarlierPresets()
         { E::suodatin, "FX: Turbo Whistle", { { "type", 4.0f }, { "cutoff", 2000.0f }, { "resonance", 95.0f }, { "envamount", 50.0f }, { "envattack", 20.0f }, { "envrelease", 600.0f } } },
         { E::suodatin, "FX: All-Pass Phase Swirl", { { "type", 13.0f }, { "cutoff", 800.0f }, { "resonance", 60.0f }, { "lfodepth", 50.0f }, { "lforate", 0.3f }, { "routing", 2.0f }, { "typeb", 13.0f }, { "offsetb", 7.0f }, { "resonanceb", 60.0f } } },
         { E::suodatin, "FX: Metallic Comb Sweep", { { "type", 14.0f }, { "cutoff", 300.0f }, { "resonance", 80.0f }, { "lfodepth", 60.0f }, { "lforate", 0.15f }, { "lfoshape", 1.0f } } },
-        { E::suodatin, "FX: Vowel Sequencer", { { "type", 16.0f }, { "cutoff", 400.0f }, { "resonance", 60.0f }, { "seqamount", 70.0f }, { "seqnote", 6.0f }, { "step1", 0.0f }, { "step2", 60.0f }, { "step3", 100.0f }, { "step4", 30.0f }, { "step5", 80.0f }, { "step6", 10.0f }, { "step7", 50.0f }, { "step8", 90.0f } } },
+        { E::suodatin, "FX: Vowel Sequencer", { { "type", 16.0f }, { "cutoff", 400.0f }, { "resonance", 60.0f }, { "level", 1.0f }, { "seqamount", 70.0f }, { "seqnote", 6.0f }, { "step1", 0.0f }, { "step2", 60.0f }, { "step3", 100.0f }, { "step4", 30.0f }, { "step5", 80.0f }, { "step6", 10.0f }, { "step7", 50.0f }, { "step8", 90.0f } } },
 
         // v0.5.0: more starting points where the effect lives on variety (Kaikuu, Kaivo,
         // Monistaja, Piu-Pau, Vapattaja, Rayhaaja) and for the thin effects (Shhh!, Kuri-Kalle).
@@ -2159,7 +2180,7 @@ bool PresetManager::load (const Entry& e)
     auto* effectParam = dynamic_cast<juce::AudioParameterChoice*> (state.getParameter (ParamIDs::effect));
     EffectId id = static_cast<EffectId> (effectParam->getIndex());
     Values values;
-    bool oldSound = false;
+    auto sound = Effect::Sound::latest;
 
     if (e.kind == Entry::Kind::factory)
     {
@@ -2191,12 +2212,13 @@ bool PresetManager::load (const Entry& e)
             values.push_back ({ p->getStringAttribute ("id"), (float) p->getDoubleAttribute ("value") });
         for (const auto& old : legacyDefaults) // only counts where the preset has no value of its own: the first one wins
             values.push_back ({ old.id, old.value });
-        oldSound = xml->getIntAttribute ("sound", 1) < 2; // presets saved before v1.0.0 don't say
+        const int saved = xml->getIntAttribute ("sound", 1); // presets saved before v1.0.0 don't say
+        sound = saved < 2 ? Effect::Sound::beforeV1 : saved < 3 ? Effect::Sound::v1 : Effect::Sound::latest;
         if (xml->hasAttribute ("cabinetFile"))
             state.state.setProperty (CabinetFile::pathProperty, xml->getStringAttribute ("cabinetFile"), nullptr);
     }
 
-    apply (id, values, e.name, oldSound);
+    apply (id, values, e.name, sound);
     return true;
 }
 
@@ -2215,9 +2237,9 @@ bool PresetManager::loadFactory (EffectId id, const juce::String& name)
     return false;
 }
 
-void PresetManager::loadDefault (EffectId id) { apply (id, {}, defaultName, false); }
+void PresetManager::loadDefault (EffectId id) { apply (id, {}, defaultName, Effect::Sound::latest); }
 
-void PresetManager::apply (EffectId id, const Values& values, const juce::String& name, bool oldSound)
+void PresetManager::apply (EffectId id, const Values& values, const juce::String& name, Effect::Sound sound)
 {
     const UndoHistory::ScopedGroup group (undo, "Preset: " + name);
     auto set = [] (juce::AudioProcessorParameter& p, float normalised)
@@ -2228,8 +2250,7 @@ void PresetManager::apply (EffectId id, const Values& values, const juce::String
 
     auto* effectParam = state.getParameter (ParamIDs::effect);
     set (*effectParam, effectParam->convertTo0to1 ((float) id));
-    if (auto& effect = *effects[(size_t) id]; effect.hasOldSound())
-        UndoHistory::changeOldSound (undo, effect, oldSound);
+    UndoHistory::changeSound (undo, *effects[(size_t) id], sound);
 
     const auto prefix = keyOf (id) + ".";
     auto plainFor = [&values] (const juce::String& pid, juce::RangedAudioParameter& p)
@@ -2258,7 +2279,7 @@ bool PresetManager::saveUser (EffectId id, const juce::String& rawName, PresetPu
     xml.setAttribute ("version", 1);
     xml.setAttribute ("effect", keyOf (id));
     xml.setAttribute ("name", name);
-    xml.setAttribute ("sound", effects[(size_t) id]->isOldSound() ? 1 : 2);
+    xml.setAttribute ("sound", effects[(size_t) id]->isFromBeforeV1() ? 1 : effects[(size_t) id]->isFromV1() ? 2 : 3);
     if (purpose != PresetPurpose::none)
         xml.setAttribute ("purpose", purposeName (purpose));
     if (source.isNotEmpty())

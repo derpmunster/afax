@@ -79,6 +79,7 @@ private:
     void drawMeter (juce::Graphics&, juce::Rectangle<int>, const float* levelsDb, const juce::String& label);
     void drawInstrument (juce::Graphics&);
     void readScope();
+    bool somethingToShow();
     bool hasInstrument() const { return ! areas.object.isEmpty(); }
     void drawGainReduction (juce::Graphics&, juce::Rectangle<int>);
     void refreshPresetList();
@@ -181,8 +182,9 @@ private:
     float plateCacheScale = 0.0f;
 
     LevelHistory history;
-    std::vector<float> scope;
-    double startedAt = juce::Time::getMillisecondCounterHiRes();
+    std::vector<float> scope, shownControls;
+    int quietTicks = 0; // since the last sound or change
+    double clock = 0.0, lastTick = 0.0; // seconds; the clock only runs while there is something to show
 
     juce::TooltipWindow tooltips { this, 600 };
 };
@@ -206,6 +208,10 @@ public:
     static constexpr int baseWidth = EditorView::baseWidth;
     static constexpr int baseHeight = EditorView::baseHeight + ChainBar::height;
 
+    /** The scale of a new window: the one this project's window had, or the last one that somebody chose anywhere, as far as
+        it fits on a screen with this much room (none: any). */
+    static float openingScale (AfaxProcessor&, juce::Rectangle<float> room);
+
 private:
     void showSelectedEffect();
     void showHostMenu (juce::RangedAudioParameter*);
@@ -216,6 +222,8 @@ private:
     Stack::Unit shown; // the effect that `view` controls
     std::unique_ptr<ChainBar> chainBar;
     std::unique_ptr<EditorView> view;
+    int openedWidth = 0;
+    bool wasResized = false; // by somebody, since it opened
 };
 
 } // namespace afax

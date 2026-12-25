@@ -84,6 +84,11 @@ void EffectHost::resetActive() noexcept
         effects[(size_t) active]->reset();
 }
 
+bool EffectHost::canRest (int target) const noexcept
+{
+    return fadingFrom < 0 && target == activeIndex.load() && effects[(size_t) target]->canRest();
+}
+
 int EffectHost::getNumPrepared() const noexcept
 {
     int n = 0;

@@ -75,7 +75,7 @@ public:
     {
         out = 0;
         forget();
-        rest();
+        flatten();
     }
 
     /** The sound that comes in starts anew. What plays keeps its colour for the moment. */
@@ -88,6 +88,9 @@ public:
     }
 
     void release() { heard = {}; }
+
+    /** `n` samples of silence, in and out: it has no colour. */
+    void rest (int n) noexcept { out += n; }
 
     /** The sound as it comes in, sample number `place`. With `keep` off, what it remembers stays. */
     void listen (float mono, std::int64_t place, bool keep) noexcept
@@ -120,21 +123,22 @@ public:
         higher than it did and should lie `wanted` semitones higher. */
     void process (float* left, float* right, int n, double place, float is, float wanted) noexcept
     {
-        for (int i = 0; i < n; ++i)
+        float* const both[] { left, right };
+        const LeftRight sound (both, 2);
+        for (int i = 0; i < n;)
         {
             if (out % frame == 0)
                 aim (place + i, is, wanted);
+            const int end = std::min (n, i + step - (int) (out % step));
             if (! flat)
             {
                 if (out % step == 0)
                     tune ((float) (out % frame + step) / (float) frame);
-                for (size_t b = 0; b < bands; ++b)
-                {
-                    left[i] = bell (b, left[i], 0);
-                    right[i] = bell (b, right[i], 1);
-                }
+                for (int k = i; k < end; ++k)
+                    sound.set (k, bells.process (sound[k]));
             }
-            ++out;
+            out += end - i;
+            i = end;
         }
     }
 
@@ -143,13 +147,13 @@ private:
 
     static float centre (int b) noexcept { return 80.0f * std::exp2 (0.5f * (float) b); }
 
-    void rest() noexcept
+    void flatten() noexcept
     {
         flat = true;
         gains = {};
         from = {};
         to = {};
-        states = {};
+        bells.states = {};
     }
 
     /** How strong the band `x` was, also between two of them. */
@@ -182,7 +186,7 @@ private:
         if (! any)
         {
             if (! flat)
-                rest();
+                flatten();
             return;
         }
         flat = false;
@@ -198,65 +202,73 @@ private:
 
     void tune (float part) noexcept
     {
-        for (size_t b = 0; b < bands; ++b)
+        for (size_t b = 0; b < bands; b += 4)
         {
-            const float a = std::exp ((from[b] + part * (to[b] - from[b])) * 0.057564627f); // 10^(dB / 40)
-            const float g = warp[b], k = damp / a;
-            auto& c = bells[b];
-            c.a1 = 1.0f / (1.0f + g * (g + k));
-            c.a2 = g * c.a1;
-            c.a3 = g * c.a2;
-            c.m1 = k * (a * a - 1.0f);
+            const Four start = Four::load (&from[b]), a = expOf ((start + part * (Four::load (&to[b]) - start)) * 0.057564627f); // 10^(dB / 40)
+            const Four g = Four::load (&warp[b]), k = damp / a;
+            const Four a1 = 1.0f / (1.0f + g * (g + k)), a2 = g * a1;
+            a1.store (&bells.a1[b]);
+            a2.store (&bells.a2[b]);
+            (g * a2).store (&bells.a3[b]);
+            (k * (a * a - 1.0f)).store (&bells.m1[b]);
         }
     }
 
-    float bell (size_t b, float x, size_t ch) noexcept
+    using Row = std::array<float, bands>;
+
+    /** One bell after the other, left and right at once. */
+    struct Bells
     {
-        const auto& c = bells[b];
-        auto& s = states[b][ch];
-        const float v3 = x - s[1], v1 = c.a1 * s[0] + c.a2 * v3, v2 = s[1] + c.a2 * s[0] + c.a3 * v3;
-        s[0] = 2.0f * v1 - s[0];
-        s[1] = 2.0f * v2 - s[1];
-        return x + c.m1 * v1;
-    }
+        Row a1 {}, a2 {}, a3 {}, m1 {};
+        std::array<std::array<Four, 2>, bands> states {};
+
+        Four process (Four x) noexcept
+        {
+            for (size_t b = 0; b < bands; ++b)
+            {
+                auto& [s0, s1] = states[b];
+                const Four v3 = x - s1, v1 = a1[b] * s0 + a2[b] * v3, v2 = s1 + a2[b] * s0 + a3[b] * v3;
+                s0 = 2.0f * v1 - s0;
+                s1 = 2.0f * v2 - s1;
+                x += m1[b] * v1;
+            }
+            return x;
+        }
+    };
 
     /** All the band-pass filters side by side, each twice in a row, adding up what gets through. */
     struct Ears
     {
-        using Row = std::array<float, bands>;
         Row a1 {}, a2 {}, a3 {};
-        std::array<Row, 4> states {};
+        std::array<std::array<Four, 4>, bands / 4> states {};
         float k = 0.5f;
 
         void process (float x, Row& power) noexcept
         {
-            Row y;
-            y.fill (x);
-            for (size_t twice = 0; twice < 4; twice += 2)
+            for (size_t b = 0; b < bands; b += 4)
             {
-                auto &s0 = states[twice], &s1 = states[twice + 1];
-                for (size_t b = 0; b < bands; ++b)
+                const Four c1 = Four::load (&a1[b]), c2 = Four::load (&a2[b]), c3 = Four::load (&a3[b]);
+                auto& s = states[b / 4];
+                Four y (x);
+                for (size_t twice = 0; twice < 4; twice += 2)
                 {
-                    const float v3 = y[b] - s1[b], v1 = a1[b] * s0[b] + a2[b] * v3, v2 = s1[b] + a2[b] * s0[b] + a3[b] * v3;
-                    s0[b] = 2.0f * v1 - s0[b];
-                    s1[b] = 2.0f * v2 - s1[b];
-                    y[b] = k * v1;
+                    auto &s0 = s[twice], &s1 = s[twice + 1];
+                    const Four v3 = y - s1, v1 = c1 * s0 + c2 * v3, v2 = s1 + c2 * s0 + c3 * v3;
+                    s0 = 2.0f * v1 - s0;
+                    s1 = 2.0f * v2 - s1;
+                    y = k * v1;
                 }
+                (Four::load (&power[b]) + y * y).store (&power[b]);
             }
-            for (size_t b = 0; b < bands; ++b)
-                power[b] += y[b] * y[b];
         }
     };
-
-    struct Bell { float a1 = 1.0f, a2 = 0.0f, a3 = 0.0f, m1 = 0.0f; };
 
     double sr = 48000.0;
     Ears ears;
     std::array<float, bands> sums {}, smooth {}, warp {}, gains {}, from {}, to {};
     std::vector<std::array<float, bands>> heard; // dB, frame by frame
     std::array<std::array<float, bands>, bands> alone {};
-    std::array<Bell, bands> bells {};
-    std::array<std::array<std::array<float, 2>, 2>, bands> states {};
+    Bells bells;
     float damp = 0.5f, fall = 0.02f, glide = 0.4f;
     std::int64_t out = 0, written = -1;
     bool flat = true;

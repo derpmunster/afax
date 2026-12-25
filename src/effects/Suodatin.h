@@ -138,6 +138,9 @@ public:
                 c.comb.assign ((size_t) combSize, 0.0f);
         envelope.setup (sr, p (envAttack), p (envRelease));
         ag.prepare (sr, 3.0f);
+        agByEar.prepare (sr, 3.0f);
+        earIn.prepare (sr);
+        earOut.prepare (sr);
         {
             const juce::SpinLock::ScopedLockType sl (analyserLock);
             if (analyser.empty())
@@ -178,6 +181,8 @@ public:
         outLevel.reset();
         dcIn = { 0.0f, 0.0f };
         dcOut = { 0.0f, 0.0f };
+        earIn.reset();
+        earOut.reset();
         controlCountdown = 0;
     }
 
@@ -186,7 +191,8 @@ public:
         auto& b = c.main;
         const int n = b.getNumSamples();
         const int nch = std::min (2, b.getNumChannels());
-        const float inRms = dsp::blockRms (b, n);
+        const bool earToo = pb (autoGain) && ! isFromV1();
+        const float inRms = dsp::blockRms (b, n), inByEar = earToo ? earIn.measure (b, n) : 0.0f;
         float* L = b.getWritePointer (0);
         float* R = nch > 1 ? b.getWritePointer (1) : nullptr;
 
@@ -206,6 +212,22 @@ public:
         const float wB = std::sin ((bal + 1.0f) * 0.25f * juce::MathConstants<float>::pi) * 1.41421f;
         const float parallelNorm = 0.5f;
 
+        if (const int now = turnsAt (sr); now != turns)
+        {
+            turns = now;
+            for (auto* bank : { &coresA, &coresB })
+                for (auto& core : *bank)
+                    core.clear();
+        }
+
+        const bool both = route == serial || route == parallel;
+        const std::array used { std::pair { &coresA[0], true }, std::pair { &coresA[1], nch > 1 && (route == single || both) },
+                                std::pair { &coresB[0], both }, std::pair { &coresB[1], nch > 1 && useB } };
+        for (size_t k = 0; k < used.size(); ++k)
+            if (coreOn[k].starts (used[k].second))
+                used[k].first->clear(); // it stood still until now (D102)
+
+        const Pace pace = paceFor (c.bpm);
         const bool feed = analyserWanted.load (std::memory_order_relaxed) && ! analyser.empty();
         int wp = analyserPos.load (std::memory_order_relaxed);
 
@@ -230,8 +252,9 @@ public:
 
             if (--controlCountdown < 0)
             {
-                controlCountdown = controlStep - 1;
-                updateControl (c.bpm, env, tA, tB, useB);
+                controlCountdown = turns * controlStep - 1;
+                move (pace);
+                tune (env, tA, tB, useB);
             }
 
             float xl = L[i];
@@ -310,10 +333,15 @@ public:
         // Another filter model can be 15 dB louder or quieter, so then it catches up at once.
         const int models = pi (type) + 64 * pi (typeB) + 4096 * pi (routing);
         if (models != lastModels && lastModels >= 0)
+        {
             ag.hurry();
+            agByEar.hurry();
+        }
         lastModels = models;
         const float gStart = lastGain;
-        const float gEnd = pb (autoGain) ? ag.update (inRms, dsp::blockRms (b, n), n) : 1.0f;
+        float gEnd = pb (autoGain) ? ag.update (inRms, dsp::blockRms (b, n), n) : 1.0f;
+        if (earToo) // neither bigger nor louder than it was: a kick has most of the power, but not of what the ear hears (D88)
+            gEnd = std::min (gEnd, agByEar.update (inByEar, earOut.measure (b, n), n));
         lastGain = gEnd;
         if (std::abs (gStart - 1.0f) > 1.0e-6f || std::abs (gEnd - 1.0f) > 1.0e-6f)
             for (int ch = 0; ch < nch; ++ch)
@@ -323,6 +351,44 @@ public:
                     d[i] *= gStart + (gEnd - gStart) * (float) (i + 1) / (float) n;
             }
         outLevel.apply (b, n, nch, p (level));
+    }
+
+    /** LFO, sequencer, envelope and the tones of Ring Mod and Shift go on. */
+    void rest (const ProcessContext& c) noexcept override
+    {
+        const int n = c.main.getNumSamples();
+        const int tA = juce::jlimit (0, numTypes - 1, pi (type)), tB = juce::jlimit (0, numTypes - 1, pi (typeB));
+        const bool useB = pi (routing) != single, turning = tA >= ringMod || (useB && tB >= ringMod);
+        const Pace pace = paceFor (c.bpm);
+        float untuned = -1.0f;
+        for (int i = 0; i < n; ++i)
+        {
+            const float env = envelope.process (0.0f, 0);
+            if (--controlCountdown < 0)
+            {
+                controlCountdown = turns * controlStep - 1;
+                move (pace);
+                if (turning)
+                    tune (env, tA, tB, useB);
+                else
+                    untuned = env;
+            }
+            if (turning)
+                for (size_t ch = 0; ch < 2; ++ch)
+                {
+                    coresA[ch].carrier.turn (coefA[ch].turn);
+                    coresB[ch].carrier.turn (coefB[ch].turn);
+                }
+        }
+        if (untuned >= 0.0f) // the last time in this block is enough
+            tune (untuned, tA, tB, useB);
+        for (auto* bank : { &coresA, &coresB })
+            for (auto& core : *bank)
+                core.skip (n);
+
+        lastGain = pb (autoGain) ? ag.rest (n) : 1.0f;
+        if (pb (autoGain) && ! isFromV1())
+            lastGain = std::min (lastGain, agByEar.rest (n));
     }
 
     juce::String getStatusText() const override
@@ -345,6 +411,7 @@ public:
     /** Drive or resonance close to the edge: the editor can point it out. */
     bool isWarning() const override { return p (resonance) > 85.0f || p (drive) > 70.0f; }
 
+    bool changedSinceV1() const noexcept override { return true; } // D83, D85 and D88
     bool usesSidechain() const override { return true; }
     double getTailSeconds() const override { return 1.5; }
 
@@ -425,6 +492,10 @@ public:
 
 private:
     static bool isShift (int t) noexcept { return t == shiftUp || t == shiftDown; }
+    static bool isComb (int t) noexcept { return t == combPlus || t == combMinus; }
+    static bool isFourPole (int t) noexcept { return t <= ladder12; }
+    static bool usesLine (int t) noexcept { return isComb (t) || t >= ringMod; }
+    static bool usesPoles (int t) noexcept { return ! usesLine (t) && t != vowel; }
     static constexpr float shiftPerCutoff = 0.05f;
     static constexpr float minHz = 16.0f;
     static constexpr int controlStep = 8;
@@ -433,11 +504,13 @@ private:
     struct Coef
     {
         int type = stateLp;
+        int apart = 1;     // how many Memories take the samples in turns: a power of two
+        bool twice = true; // two filter steps for each sample
         // 4-pole cascade (Poly/Ladder) and state-variable (Grit/State) coefficients, at 2x rate
         float G = 0, bq = 1, k = 2, fb = 1, a1 = 1, a2 = 0, a3 = 0;
         float m0 = 0, m1 = 0, m2 = 1; // clean SVF output mix
         float driveGain = 0.5f, makeup = 2.0f;
-        // Comb (1x rate)
+        // Comb (1x rate, or that of one Memory)
         float delay = 100.0f, combFb = 0.0f, combNorm = 1.0f;
         // Vowel (1x rate): three band-passes
         float va1[3] {}, va2[3] {}, va3[3] {}, vk[3] {};
@@ -445,26 +518,58 @@ private:
         float turn = 0.0f, again = 0.0f;
     };
 
-    struct Core
+    /** What a filter keeps from one step to the next. */
+    struct Memory
     {
         float z[4] {};
-        float last = 0.0f;
-        float vz[3][2] {};
+        float last = 0.0f, top = 0.0f;
         float combLp = 0.0f;
+    };
+
+    struct Core
+    {
+        std::array<Memory, dsp::InTurns<Memory>::most> memories;
+        float vz[3][2] {};
         std::vector<float> comb;
-        int combPos = 0;
+        int combPos = 0, clock = 0;
         dsp::Carrier carrier;
 
         void clear()
         {
-            std::fill (std::begin (z), std::end (z), 0.0f);
-            last = 0.0f;
+            memories = {};
             for (auto& v : vz)
                 v[0] = v[1] = 0.0f;
-            combLp = 0.0f;
             std::fill (comb.begin(), comb.end(), 0.0f);
-            combPos = 0;
+            combPos = clock = 0;
             carrier.reset();
+        }
+        /** Another model takes over: what both of them use goes on, and what stood still until now starts empty (D102). */
+        void change (int from, int to) noexcept
+        {
+            const auto starts = [from, to] (bool (*uses) (int)) { return uses (to) && ! uses (from); };
+            for (auto& m : memories)
+            {
+                if (starts (usesPoles))
+                    m.z[0] = m.z[1] = m.last = m.top = 0.0f;
+                if (starts (isFourPole))
+                    m.z[2] = m.z[3] = 0.0f;
+                if (starts (isComb))
+                    m.combLp = 0.0f;
+            }
+            if (to == vowel)
+                for (auto& v : vz)
+                    v[0] = v[1] = 0.0f;
+            if (starts (usesLine))
+                std::fill (comb.begin(), comb.end(), 0.0f);
+            if (starts (isShift))
+                carrier.reset();
+        }
+        /** `n` samples of silence later. */
+        void skip (int n) noexcept
+        {
+            clock = (clock + n) & (dsp::InTurns<Memory>::most - 1);
+            if (! comb.empty())
+                combPos = (combPos + n) % (int) comb.size();
         }
     };
 
@@ -474,6 +579,9 @@ private:
         const float x2 = x * x;
         return x * (27.0f + x2) / (27.0f + 9.0f * x2);
     }
+
+    static constexpr float ladderLean = 0.06f, ladderLean2 = ladderLean * ladderLean;
+    static constexpr float ladderStill = ladderLean * (27.0f + ladderLean2) / (27.0f + 9.0f * ladderLean2); // its tanhFast, so that silence stays silent
 
     static bool isNonLinear (int t) noexcept { return t <= gritHp || t == gritBp; }
 
@@ -520,6 +628,7 @@ private:
     void makeCoef (Coef& c, int t, float hz, float reso, float drive01) const
     {
         c.type = t;
+        c.apart = 1;
         c.k = feedbackFor (t, reso);
         c.driveGain = driveGainFor (drive01);
         c.makeup = driveMakeup (drive01) * resonanceMakeup (t, c.k);
@@ -528,16 +637,19 @@ private:
 
         if (t == combPlus || t == combMinus)
         {
-            hz = juce::jlimit (minHz, (float) (0.45 * sr), hz);
-            c.delay = juce::jlimit (2.0f, (float) (combSize - 4), (float) (sr / hz));
+            c.apart = turns;
+            const double rate = sr / turns;
+            hz = juce::jlimit (minHz, (float) (0.45 * rate), hz);
+            c.delay = juce::jlimit (2.0f, (float) (combSize / turns - 4), (float) (rate / hz));
             // Feedback never rings longer than ~1.5 s, however low the comb is tuned.
-            const float maxFb = std::min (0.96f, std::pow (10.0f, -3.0f * (c.delay / (float) sr) / 1.5f));
+            const float maxFb = std::min (0.96f, std::pow (10.0f, -3.0f * (c.delay / (float) rate) / 1.5f));
             c.combFb = (t == combPlus ? 1.0f : -1.0f) * maxFb * std::sqrt (juce::jlimit (0.0f, 1.0f, reso));
             c.combNorm = 1.0f - 0.6f * std::abs (c.combFb);
             return;
         }
         if (t == ringMod || isShift (t))
         {
+            c.apart = t == ringMod ? 1 : turns;
             c.turn = hz / (float) sr * (t == ringMod ? 1.0f : t == shiftUp ? shiftPerCutoff : -shiftPerCutoff);
             c.again = (t == ringMod ? 0.6f : 0.85f) * reso; // a ring modulator's peaks are 3 dB up: below 1 all the way round
             c.delay = std::min ((float) (combSize - 4), 0.012f * (float) sr);
@@ -564,7 +676,11 @@ private:
             return;
         }
 
-        const double fs = 2.0 * sr;
+        // At 88.2 and 96 kHz a step for each sample is as many as two at 44.1 and 48 kHz: with more of them, what clips
+        // inside the filter would clip more often. At 176.4 and 192 kHz two Memories take turns at that.
+        c.twice = turns == 1;
+        c.apart = std::max (1, turns / 2);
+        const double fs = 2.0 * sr / turns;
         hz = juce::jlimit (minHz, (float) std::min (20000.0, 0.45 * sr), hz);
         float g = std::tan (juce::MathConstants<float>::pi * hz / (float) fs);
         c.G = g / (1.0f + g);
@@ -597,14 +713,14 @@ private:
     }
 
     /** One filter step at the oversampled rate. */
-    static float step (Core& s, const Coef& c, float x) noexcept
+    static float step (Memory& s, const Coef& c, float x) noexcept
     {
         const int t = c.type;
         if (t <= poly24Hp || t == ladder24 || t == ladder12)
         {
             const float G = c.G, b = c.bq, k = c.k;
             float u = (x - k * (b * (s.z[3] + G * (s.z[2] + G * (s.z[1] + G * s.z[0]))))) * c.fb;
-            u = t <= poly24Hp ? 1.6f * tanhFast (u * 0.625f) : tanhFast (u + 0.06f) - 0.0599f; // the ladder is softer and lopsided
+            u = t <= poly24Hp ? 1.6f * tanhFast (u * 0.625f) : tanhFast (u + ladderLean) - ladderStill; // the ladder is softer and lopsided
             const float v1 = (u - s.z[0]) * G, y1 = v1 + s.z[0]; s.z[0] = y1 + v1;
             const float v2 = (y1 - s.z[1]) * G, y2 = v2 + s.z[1]; s.z[1] = y2 + v2;
             const float v3 = (y2 - s.z[2]) * G, y3 = v3 + s.z[2]; s.z[2] = y3 + v3;
@@ -641,23 +757,26 @@ private:
 
     float tick (Core& s, const Coef& c, float x) const noexcept
     {
-        const int t = c.type;
+        const int t = c.type, which = s.clock & (c.apart - 1);
+        auto& m = s.memories[(size_t) which];
+        s.clock = (s.clock + 1) & (dsp::InTurns<Memory>::most - 1);
         if (t == combPlus || t == combMinus)
         {
             if (s.comb.empty())
                 return x;
             const float pre = 1.6f * tanhFast (x * c.driveGain * 0.625f);
-            const int size = (int) s.comb.size();
-            float rp = (float) s.combPos - c.delay;
+            const int size = (int) s.comb.size() / c.apart; // of what belongs to this Memory: every `apart`-th sample
+            const int first = s.combPos % c.apart;
+            float rp = (float) (s.combPos / c.apart) - c.delay;
             while (rp < 0.0f)
                 rp += (float) size;
             const int i0 = (int) rp;
             const float frac = rp - (float) i0;
-            const float d = s.comb[(size_t) (i0 % size)] * (1.0f - frac) + s.comb[(size_t) ((i0 + 1) % size)] * frac;
-            s.combLp += 0.65f * (d - s.combLp); // damping in the loop
-            const float y = pre + c.combFb * s.combLp;
+            const float d = s.comb[(size_t) ((i0 % size) * c.apart + first)] * (1.0f - frac) + s.comb[(size_t) (((i0 + 1) % size) * c.apart + first)] * frac;
+            m.combLp += 0.65f * (d - m.combLp); // damping in the loop
+            const float y = pre + c.combFb * m.combLp;
             s.comb[(size_t) s.combPos] = y;
-            s.combPos = (s.combPos + 1) % size;
+            s.combPos = (s.combPos + 1) % (int) s.comb.size();
             return y * c.combNorm * c.makeup;
         }
         if (t == ringMod || isShift (t))
@@ -666,7 +785,7 @@ private:
             if (c.again > 0.0f && ! s.comb.empty()) // round again a little later, moved once more each time
                 in += c.again * s.comb[(size_t) ((s.combPos - (int) c.delay + (int) s.comb.size()) % (int) s.comb.size())];
             in = 1.6f * tanhFast (in * 0.625f);
-            const float y = t == ringMod ? s.carrier.ring (in, c.turn) : s.carrier.shift (in, c.turn);
+            const float y = t == ringMod ? s.carrier.ring (in, c.turn) : s.carrier.shift (in, c.turn, which);
             if (! s.comb.empty())
             {
                 s.comb[(size_t) s.combPos] = y;
@@ -694,11 +813,17 @@ private:
         float in = x * c.driveGain;
         if (! isNonLinear (t))
             in = 1.6f * tanhFast (in * 0.625f); // clean types still saturate when driven
-        const float mid = 0.5f * (s.last + in);
-        s.last = in;
-        const float a = step (s, c, mid);
-        const float b = step (s, c, in);
-        return 0.5f * (a + b) * c.makeup;
+        if (! c.twice)
+            return step (m, c, in) * c.makeup;
+        const float mid = 0.5f * (m.last + in);
+        m.last = in;
+        const float a = step (m, c, mid);
+        const float b = step (m, c, in);
+        const float y = 0.5f * (a + b) * c.makeup;
+        if (isFromV1())
+            return y;
+        // Going half way to the next sample and back took 1.4 dB away at 10 kHz and 3.6 dB at 16 kHz. This gives it back.
+        return m.top = y + (y - m.top) / 3.0f;
     }
 
     float lfoValue (int shape, double phase, int ch) noexcept
@@ -721,26 +846,37 @@ private:
         }
     }
 
-    void updateControl (double bpm, float env, int tA, int tB, bool useB)
+    /** What moves by itself does so once every `controlStep` samples: how far, during this block. */
+    struct Pace
     {
-        const double dt = (double) controlStep / sr;
+        double lfoStep = 0.0, stepSamples = 1.0; // of the LFO's cycle; a step of the sequencer
+        float knob = 1.0f, lfo = 1.0f, glide = 1.0f; // how much of the way to where it should be
+    };
+    Pace paceFor (double bpm) const noexcept
+    {
+        const double dt = (double) (turns * controlStep) / sr;
+        const auto part = [dt] (double seconds) { return (float) (1.0 - std::exp (-dt / seconds)); };
+        Pace k;
+        k.lfoStep = (pb (lfoSync) ? bpm / 60.0 / noteDivisionBeats (pi (lfoNote)) : (double) p (lfoRate)) * dt;
+        k.stepSamples = std::max (1.0, noteDivisionBeats (pi (seqNote)) * 60.0 / std::max (20.0, bpm) * sr);
+        k.knob = part (0.015);
+        k.lfo = part (0.002);
+        k.glide = part (0.002 + (p (seqGlide) / 100.0) * k.stepSamples / sr * 0.6);
+        return k;
+    }
 
+    void move (const Pace& pace) noexcept
+    {
         // Cutoff knob, smoothed in octaves so sweeps are even.
         const float target = std::log2 (p (cutoff));
         if (smoothedCutoff < 0.0f)
             smoothedCutoff = target;
-        smoothedCutoff += (target - smoothedCutoff) * (float) (1.0 - std::exp (-dt / 0.015));
-
-        // Envelope follower: -40 dBFS .. 0 dBFS maps to 0..1.
-        const float envDb = dsp::gainToDb (std::max (env, 1.0e-6f));
-        const float e = juce::jlimit (0.0f, 1.0f, (envDb + 40.0f) / 40.0f);
+        smoothedCutoff += (target - smoothedCutoff) * pace.knob;
 
         // LFO
-        const double hz = pb (lfoSync) ? bpm / 60.0 / noteDivisionBeats (pi (lfoNote)) : (double) p (lfoRate);
         const double before = lfoPhase;
-        lfoPhase += hz * dt;
+        lfoPhase += pace.lfoStep;
         const double stereoOffset = p (lfoStereo) / 360.0;
-        const int shape = pi (lfoShape);
         for (int ch = 0; ch < 2; ++ch)
         {
             const double off = ch == 1 ? stereoOffset : 0.0;
@@ -752,20 +888,32 @@ private:
         }
         if (lfoPhase > 1.0e6)
             lfoPhase -= std::floor (lfoPhase);
+        for (int ch = 0; ch < 2; ++ch)
+        {
+            // Square and random steps jump; a 2 ms smoother keeps those jumps from clicking.
+            const float lfoNow = lfoValue (pi (lfoShape), lfoPhase + (ch == 1 ? stereoOffset : 0.0), ch);
+            lfoSmoothed[(size_t) ch] += (lfoNow - lfoSmoothed[(size_t) ch]) * pace.lfo;
+        }
 
         // Sequencer
         const int numSteps = 2 + pi (seqSteps);
-        const double stepSamples = std::max (1.0, noteDivisionBeats (pi (seqNote)) * 60.0 / std::max (20.0, bpm) * sr);
-        seqClock += controlStep;
-        const int stepIndex = (int) std::fmod (std::floor (seqClock / stepSamples), (double) numSteps);
+        seqClock += turns * controlStep;
+        const int stepIndex = (int) std::fmod (std::floor (seqClock / pace.stepSamples), (double) numSteps);
         const int ready = pi (pattern);
         const float stepTarget = ready > 0 ? patternStep (ready, stepIndex) : p (step1 + stepIndex) / 100.0f;
-        const double glideTime = 0.002 + (p (seqGlide) / 100.0) * stepSamples / sr * 0.6;
         if (seqValue < 0.0f)
             seqValue = stepTarget;
-        seqValue += (stepTarget - seqValue) * (float) (1.0 - std::exp (-dt / glideTime));
+        seqValue += (stepTarget - seqValue) * pace.glide;
         if (seqClock > 1.0e12)
             seqClock = 0.0;
+    }
+
+    /** Tunes the filters to where everything is now. */
+    void tune (float env, int tA, int tB, bool useB) noexcept
+    {
+        // Envelope follower: -40 dBFS .. 0 dBFS maps to 0..1.
+        const float envDb = dsp::gainToDb (std::max (env, 1.0e-6f));
+        const float e = juce::jlimit (0.0f, 1.0f, (envDb + 40.0f) / 40.0f);
 
         const float envOct = p (envAmount) / 100.0f * 4.0f * e;
         const float seqOct = p (seqAmount) / 100.0f * 4.0f * seqValue;
@@ -773,17 +921,20 @@ private:
         const float spreadOct = p (spread) / 12.0f * 0.5f;
         const float drive01 = p (drive) / 100.0f;
         const float offB = p (offsetB) / 12.0f;
+        const auto apply = [&] (Core& core, Coef& coef, int t, float hz, float reso)
+        {
+            if (t != coef.type)
+                core.change (coef.type, t);
+            makeCoef (coef, t, hz, reso, drive01);
+        };
 
         for (int ch = 0; ch < 2; ++ch)
         {
-            // Square and random steps jump; a 2 ms smoother keeps those jumps from clicking.
-            const float lfoNow = lfoValue (shape, lfoPhase + (ch == 1 ? stereoOffset : 0.0), ch);
-            lfoSmoothed[(size_t) ch] += (lfoNow - lfoSmoothed[(size_t) ch]) * (float) (1.0 - std::exp (-dt / 0.002));
             const float oct = smoothedCutoff + envOct + seqOct + depth * lfoSmoothed[(size_t) ch] + (ch == 0 ? -spreadOct : spreadOct);
             const float hzA = std::exp2 (juce::jlimit (4.0f, 14.3f, oct));
-            makeCoef (coefA[(size_t) ch], tA, hzA, p (resonance) / 100.0f, drive01);
+            apply (coresA[(size_t) ch], coefA[(size_t) ch], tA, hzA, p (resonance) / 100.0f);
             if (useB)
-                makeCoef (coefB[(size_t) ch], tB, std::exp2 (juce::jlimit (4.0f, 14.3f, oct + offB)), p (resonanceB) / 100.0f, drive01);
+                apply (coresB[(size_t) ch], coefB[(size_t) ch], tB, std::exp2 (juce::jlimit (4.0f, 14.3f, oct + offB)), p (resonanceB) / 100.0f);
             if (ch == 0)
                 liveModOct.store (envOct + seqOct + depth * lfoSmoothed[0] - spreadOct);
         }
@@ -851,12 +1002,14 @@ private:
     }
 
     double sr = 44100.0;
-    int combSize = 4096;
+    int combSize = 4096, turns = 1;
     std::array<Core, 2> coresA, coresB;
     std::array<Coef, 2> coefA, coefB;
+    std::array<dsp::Switch, 4> coreOn; // left and right of A, then of B
     dsp::EnvelopeFollower envelope;
     dsp::Noise rng;
-    dsp::AutoGain ag;
+    dsp::AutoGain ag, agByEar;
+    dsp::EarRms earIn, earOut;
     dsp::OutLevel outLevel;
     float lastGain = 1.0f;
     int lastModels = -1;

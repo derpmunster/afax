@@ -7,30 +7,11 @@
 #include <random>
 
 using namespace afax;
+using afax::test::fromEnvironment;
+using afax::test::Song;
 
 namespace
 {
-    int fromEnvironment (const char* name, int otherwise)
-    {
-        const auto v = juce::SystemStats::getEnvironmentVariable (name, {});
-        return v.isEmpty() ? otherwise : v.getIntValue();
-    }
-
-    /** A song position that jumps, stops and changes its tempo. */
-    struct Song final : juce::AudioPlayHead
-    {
-        juce::Optional<PositionInfo> getPosition() const override
-        {
-            PositionInfo p;
-            p.setBpm (bpm);
-            p.setPpqPosition (beats);
-            p.setIsPlaying (playing);
-            return p;
-        }
-        double bpm = 120.0, beats = 0.0;
-        bool playing = true;
-    };
-
     class Session
     {
     public:

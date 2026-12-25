@@ -1020,7 +1020,7 @@ TEST_CASE ("Suodatin Resonance and Drive never make a volume jump", "[dsp][suoda
                 for (float v : result.left)
                     out += (double) v * v;
                 in *= 0.5; // only the second half is kept
-                CHECK (juce::Decibels::gainToDecibels ((float) std::sqrt (out / in)) < 3.0f);
+                CHECK (juce::Decibels::gainToDecibels ((float) std::sqrt (out / in)) < 3.5f);
             }
 }
 

@@ -78,11 +78,6 @@ public:
     void prepare (const juce::dsp::ProcessSpec& spec) override
     {
         sr = spec.sampleRate;
-        const juce::dsp::ProcessSpec s2 { spec.sampleRate, spec.maximumBlockSize, 2 };
-        for (auto* f : { &x1, &x2, &ap2, &k1, &k2, &kap2 })
-            f->prepare (s2);
-        ap2.setType (juce::dsp::LinkwitzRileyFilterType::allpass);
-        kap2.setType (juce::dsp::LinkwitzRileyFilterType::allpass);
         ag.prepare (sr, 0.4f, 300.0f);
         densityNow.prepare (sr, 20.0f);
         reduction.assign (spec.maximumBlockSize, 0.0f);
@@ -94,9 +89,8 @@ public:
     {
         for (auto* f : { &x1, &x2, &ap2, &k1, &k2, &kap2 })
             f->reset();
-        env = {};
-        gainDb = {};
-        bandOut.fill (-1.0f);
+        env = gainDb = 0.0f;
+        bandOut = -1.0f;
         lastGain = 1.0f;
         fresh = true;
         clearDensity();
@@ -111,9 +105,9 @@ public:
 
         const float f1 = p (lowX);
         const float f2 = dsp::belowNyquist (std::max (p (highX), f1 * 1.5f), sr);
-        x1.setCutoffFrequency (f1);
-        x2.setCutoffFrequency (f2);
-        ap2.setCutoffFrequency (f2);
+        x1.setCutoff (sr, f1);
+        x2.setCutoff (sr, f2);
+        ap2.setCutoff (sr, f2);
 
         // External key: split it with its own crossovers so each band listens to the
         // same band of the key (kick ducks the lows, vocal ducks the mids).
@@ -121,47 +115,49 @@ public:
         const bool external = pi (scSource) == 1;
         keyWatch.update (external, c.sidechain, n, sr);
         const int kch = external && c.sidechain != nullptr ? std::min (2, c.sidechain->getNumChannels()) : 0;
+        const float* key[2] {};
         if (kch > 0)
         {
-            k1.setCutoffFrequency (f1);
-            k2.setCutoffFrequency (f2);
-            kap2.setCutoffFrequency (f2);
+            k1.setCutoff (sr, f1);
+            k2.setCutoff (sr, f2);
+            kap2.setCutoff (sr, f2);
+            key[0] = c.sidechain->getReadPointer (0);
+            key[1] = c.sidechain->getReadPointer (kch - 1);
         }
 
         const float sp = p (speed) / 100.0f;
         const float attackMs = 30.0f * std::pow (1.0f / 30.0f, sp);   // 30 ms .. 1 ms
         const float releaseMs = 400.0f * std::pow (0.1f, sp);         // 400 ms .. 40 ms
+        // From here on, the three bands sit side by side in the first three of Four.
+        auto perBand = [] (auto&& of) { return Four (of (0), of (1), of (2), 0.0f); };
         // Speed sets the pace of all three bands; each band can then be slower or faster.
-        float envAtt[numBands], envRel[numBands], gAtt[numBands], gRel[numBands];
-        for (int k = 0; k < numBands; ++k)
+        auto pace = [&] (bool attack, float part)
         {
-            const float att = std::max (0.1f, attackMs * p (lowAttack + k)), rel = std::max (5.0f, releaseMs * p (lowRelease + k));
-            envAtt[k] = dsp::msToCoeff (att * 0.5f, sr);
-            envRel[k] = dsp::msToCoeff (rel * 0.5f, sr);
-            gAtt[k] = dsp::msToCoeff (att, sr);
-            gRel[k] = dsp::msToCoeff (rel, sr);
-        }
+            return perBand ([&] (int k)
+            {
+                const float ms = attack ? std::max (0.1f, attackMs * p (lowAttack + k)) : std::max (5.0f, releaseMs * p (lowRelease + k));
+                return dsp::msToCoeff (ms * part, sr);
+            });
+        };
+        const Four envAtt = pace (true, 0.5f), envRel = pace (false, 0.5f), gAtt = pace (true, 1.0f), gRel = pace (false, 1.0f);
+
+        const Four amount = perBand ([&] (int k) { return p (std::array { lowAmount, midAmount, highAmount }[(size_t) k]) / 100.0f; });
+        const Four thr = perBand ([&] (int k) { return p (std::array { lowThr, midThr, highThr }[(size_t) k]); });
+        const Four makeup = perBand ([&] (int k) { return p (std::array { lowGain, midGain, highGain }[(size_t) k]); });
+        const Four squash = 1.0f - 1.0f / (1.0f + amount * 7.0f);
         const float up = p (upward) / 100.0f;
 
-        const float amount[numBands] { p (lowAmount), p (midAmount), p (highAmount) };
-        const float thr[numBands] { p (lowThr), p (midThr), p (highThr) };
-        const float makeup[numBands] { p (lowGain), p (midGain), p (highGain) };
-        float ratio[numBands];
-        for (int k = 0; k < numBands; ++k)
-            ratio[k] = 1.0f + amount[k] / 100.0f * 7.0f;
-
         // Solo and Bypass per band, faded over a few milliseconds.
-        const bool solo[numBands] { pb (lowSolo), pb (midSolo), pb (highSolo) };
-        const bool bypassed[numBands] { pb (lowBypass), pb (midBypass), pb (highBypass) };
-        const bool anySolo = solo[0] || solo[1] || solo[2];
+        const bool anySolo = pb (lowSolo) || pb (midSolo) || pb (highSolo);
+        const Four outTo = perBand ([&] (int k) { return ! anySolo || pb (lowSolo + k) ? 1.0f : 0.0f; });
+        const Four workTo = perBand ([&] (int k) { return pb (lowBypass + k) ? 0.0f : 1.0f; });
         const float fadeC = dsp::msToCoeff (3.0f, sr);
-        for (int k = 0; k < numBands; ++k)
-            if (bandOut[(size_t) k] < 0.0f) // first block
-            {
-                bandOut[(size_t) k] = ! anySolo || solo[k] ? 1.0f : 0.0f;
-                bandWork[(size_t) k] = bypassed[k] ? 0.0f : 1.0f;
-            }
-        double allBands = 0.0; // power of all three bands together, so Solo doesn't upset Auto Gain
+        if (bandOut.first() < 0.0f) // first block
+        {
+            bandOut = outTo;
+            bandWork = workTo;
+        }
+        double allLeft = 0.0, allRight = 0.0; // power of all three bands together, so Solo doesn't upset Auto Gain
 
         const float densityTo = p (density) / 100.0f;
         if (fresh)
@@ -172,84 +168,58 @@ public:
             clearDensity();
         wasDense = dense;
 
+        // The louder side of each band.
+        auto peaks = [] (Four low, Four mid, Four high) { return Four (louder (low), louder (mid), louder (high), 0.0f); };
 
-        float blockGr[numBands] {};
-
+        const dsp::LeftRight sound (b, nch);
+        Four blockGr = 0.0f;
         for (int i = 0; i < n; ++i)
         {
-            const float dn = dense ? densityNow.next (densityTo) : 0.0f;
-            float deepest = 0.0f;
-            float bands[numBands][2] {};
-            for (int ch = 0; ch < nch; ++ch)
+            Four low, rest, mid, high;
+            x1.split (sound[i], low, rest);
+            x2.split (rest, mid, high);
+            low = ap2.allPass (low); // keep the low band phase-aligned with mid + high
+
+            Four level = 0.0f;
+            if (kch > 0)
             {
-                const float x = b.getReadPointer (ch)[i];
-                float lo, rest, mid, hi;
-                x1.processSample (ch, x, lo, rest);
-                x2.processSample (ch, rest, mid, hi);
-                lo = ap2.processSample (ch, lo); // keep the low band phase-aligned with mid + high
-                bands[0][ch] = lo;
-                bands[1][ch] = mid;
-                bands[2][ch] = hi;
+                Four keyLow, keyRest, keyMid, keyHigh;
+                k1.split ({ key[0][i], key[1][i] }, keyLow, keyRest);
+                k2.split (keyRest, keyMid, keyHigh);
+                level = peaks (kap2.allPass (keyLow), keyMid, keyHigh);
             }
+            else if (! external)
+                level = peaks (low, mid, high);
 
-            float keyBands[numBands] {};
-            for (int ch = 0; ch < kch; ++ch)
-            {
-                float lo, rest, mid, hi;
-                k1.processSample (ch, c.sidechain->getReadPointer (ch)[i], lo, rest);
-                k2.processSample (ch, rest, mid, hi);
-                lo = kap2.processSample (ch, lo);
-                keyBands[0] = std::max (keyBands[0], std::abs (lo));
-                keyBands[1] = std::max (keyBands[1], std::abs (mid));
-                keyBands[2] = std::max (keyBands[2], std::abs (hi));
-            }
+            env = level + choose (level > env, envAtt, envRel) * (env - level);
+            const Four db = dsp::gainToDb (env), under = thr - db;
+            Four target = 0.0f;
+            if (up > 0.0f)
+                target = choose (db > -80.0f, min (under * up * 0.5f * amount, 12.0f) * min (max ((db + 70.0f) / 20.0f, 0.0f), 1.0f), 0.0f);
+            target = choose (db > thr, under * squash, target);
+            gainDb = target + choose (target < gainDb, gAtt, gRel) * (gainDb - target);
 
-            for (int k = 0; k < numBands; ++k)
-            {
-                float lvl = 0.0f;
-                if (external)
-                    lvl = keyBands[k];
-                else
-                    for (int ch = 0; ch < nch; ++ch)
-                        lvl = std::max (lvl, std::abs (bands[k][ch]));
-                auto& e = env[(size_t) k];
-                e = lvl + (lvl > e ? envAtt[k] : envRel[k]) * (e - lvl);
-                const float db = dsp::gainToDb (e);
+            const Four total = dense ? gainDb + densityDb (db, gainDb, densityNow.next (densityTo), gAtt, gRel) : gainDb;
+            blockGr = choose (abs (total) > abs (blockGr), total, blockGr); // the biggest move, up or down
+            bandWork = workTo + fadeC * (bandWork - workTo);
+            bandOut = outTo + fadeC * (bandOut - outTo);
 
-                float target = 0.0f;
-                if (db > thr[k])
-                    target = (thr[k] - db) * (1.0f - 1.0f / ratio[k]);
-                else if (up > 0.0f && db > -80.0f)
-                    target = std::min (12.0f, (thr[k] - db) * up * 0.5f * (amount[k] / 100.0f))
-                             * juce::jlimit (0.0f, 1.0f, (db + 70.0f) / 20.0f);
+            float moved[4], gain[4], out[4];
+            total.store (moved);
+            (1.0f + bandWork * (dsp::dbToGain (total + makeup) - 1.0f)).store (gain);
+            bandOut.store (out);
+            reduction[(size_t) i] = std::min ({ 0.0f, moved[0], moved[1], moved[2] });
+            low *= gain[0];
+            mid *= gain[1];
+            high *= gain[2];
 
-                auto& gd = gainDb[(size_t) k];
-                gd = target + (target < gd ? gAtt[k] : gRel[k]) * (gd - target);
-                const float total = dense ? gd + densityDb (k, db, gd, dn, gAtt[k], gRel[k]) : gd;
-                if (std::abs (total) > std::abs (blockGr[k]))
-                    blockGr[k] = total; // the biggest move, up or down
-                deepest = std::min (deepest, total);
-
-                auto& work = bandWork[(size_t) k];
-                const float workTo = bypassed[k] ? 0.0f : 1.0f;
-                work = workTo + fadeC * (work - workTo);
-                const float g = 1.0f + work * (dsp::dbToGain (total + makeup[k]) - 1.0f);
-                for (int ch = 0; ch < nch; ++ch)
-                    bands[k][ch] *= g;
-
-                auto& out = bandOut[(size_t) k];
-                const float outTo = ! anySolo || solo[k] ? 1.0f : 0.0f;
-                out = outTo + fadeC * (out - outTo);
-            }
-            reduction[(size_t) i] = deepest;
-
-            for (int ch = 0; ch < nch; ++ch)
-            {
-                const float all = bands[0][ch] + bands[1][ch] + bands[2][ch];
-                allBands += (double) all * all;
-                b.getWritePointer (ch)[i] = bandOut[0] * bands[0][ch] + bandOut[1] * bands[1][ch] + bandOut[2] * bands[2][ch];
-            }
+            float all[2];
+            (low + mid + high).store (all[0], all[1]);
+            allLeft += (double) all[0] * all[0];
+            allRight += (double) all[1] * all[1];
+            sound.set (i, out[0] * low + out[1] * mid + out[2] * high);
         }
+        const double allBands = nch > 1 ? allLeft + allRight : allLeft;
 
         // Auto Gain (v0.5.0): keep the output as loud as the input, so the
         // compression is judged by its sound, not by being quieter.
@@ -271,21 +241,32 @@ public:
             }
         }
 
-        float worst = 0.0f;
+        float worst = 0.0f, biggest[4];
+        blockGr.store (biggest);
         for (int k = 0; k < numBands; ++k)
         {
-            const float gr = bypassed[k] ? 0.0f : -blockGr[k];
+            const float gr = pb (lowBypass + k) ? 0.0f : -biggest[k];
             bandGr[(size_t) k].store (gr);
             worst = std::max (worst, gr);
         }
         grNow.store (worst);
     }
 
+    bool canRest() const noexcept override
+    {
+        return dsp::largest (env) < 1.0e-5f && dsp::largest (dsp::abs (gainDb) + dsp::abs (densityGain)) < 1.0e-6f; // long releases take their time
+    }
+    void rest (const ProcessContext& c) noexcept override
+    {
+        if (pb (autoGain))
+            lastGain = ag.rest (c.main.getNumSamples());
+    }
+
     bool usesSidechain() const override { return true; }
-    bool hasOldSound() const noexcept override { return true; }
+    bool changedInV1() const noexcept override { return true; }
     int getCrossovers (float* hz) const noexcept override
     {
-        if (isOldSound())
+        if (isFromBeforeV1())
             return 0;
         hz[0] = p (lowX);
         hz[1] = dsp::belowNyquist (std::max (p (highX), hz[0] * 1.5f), sr);
@@ -310,54 +291,40 @@ public:
     }
 
 private:
-    /** Density: how far this band moves towards its own average level (dB). The average
+    using Four = dsp::Four;
+
+    /** Density: how far each band moves towards its own average level (dB). The average
         follows the loud parts only, so pauses don't pull it down. */
-    float densityDb (int band, float levelDb, float compressedBy, float amountNow, float attC, float relC) noexcept
+    Four densityDb (Four levelDb, Four compressedBy, float amountNow, Four attC, Four relC) noexcept
     {
-        const auto k = (size_t) band;
-        const float now = levelDb + compressedBy;
-        const bool counts = levelDb > -70.0f && (averaged[k] == 0 || now > average[k] - 25.0f);
-        if (counts)
-        {
-            const int longest = (int) (3.0 * sr);
-            averaged[k] = std::min (averaged[k] + 1, longest);
-            average[k] += (now - average[k]) / (float) averaged[k];
-        }
-        const float away = now - average[k];
-        const float audible = juce::jlimit (0.0f, 1.0f, (levelDb + 75.0f) / 20.0f);
-        float to = 0.0f;
-        if (away > 0.0f)
-            to = std::max (-18.0f, -0.75f * amountNow * away);
-        else // lift quiet detail, but leave the noise floor where it is
-            to = std::min (15.0f, -0.6f * amountNow * away) * audible
-                 * juce::jlimit (0.0f, 1.0f, (away + 45.0f) / 15.0f);
-        auto& d = densityGain[k];
-        d = to + (to < d ? attC : relC) * (d - to);
+        const Four now = levelDb + compressedBy;
+        const auto counts = (levelDb > -70.0f) & ((averaged < 1.0f) | (now > average - 25.0f));
+        averaged = choose (counts, min (averaged + 1.0f, (float) (int) (3.0 * sr)), averaged); // three seconds at most
+        average = choose (counts, average + (now - average) / averaged, average);
+        const Four away = now - average;
+        const Four audible = min (max ((levelDb + 75.0f) / 20.0f, 0.0f), 1.0f);
+        const Four down = max (-0.75f * amountNow * away, -18.0f);
+        // Lift quiet detail, but leave the noise floor where it is.
+        const Four lift = min (-0.6f * amountNow * away, 15.0f) * audible * min (max ((away + 45.0f) / 15.0f, 0.0f), 1.0f);
+        const Four to = choose (away > 0.0f, down, lift);
+        densityGain = to + choose (to < densityGain, attC, relC) * (densityGain - to);
         // Attack is quicker than release, which leaves a band a little low on average, lows more
         // than highs. Taking that average out is what keeps the tone.
-        if (counts)
-            densityBias[k] += (d - densityBias[k]) / (float) averaged[k];
-        return d - densityBias[k] * audible;
+        densityBias = choose (counts, densityBias + (densityGain - densityBias) / averaged, densityBias);
+        return densityGain - densityBias * audible;
     }
 
-    void clearDensity() noexcept
-    {
-        average = {};
-        averaged = {};
-        densityGain = {};
-        densityBias = {};
-    }
+    void clearDensity() noexcept { average = averaged = densityGain = densityBias = 0.0f; }
 
     double sr = 44100.0;
     dsp::Glide densityNow;
-    std::array<float, numBands> average {}, densityGain {}, densityBias {};
-    std::array<int, numBands> averaged {};
+    Four average, averaged, densityGain, densityBias;
     bool fresh = true, wasDense = false;
     std::vector<float> reduction;
-    juce::dsp::LinkwitzRileyFilter<float> x1, x2, ap2, k1, k2, kap2;
+    dsp::Crossover x1, x2, ap2, k1, k2, kap2;
     dsp::AutoGain ag;
     float lastGain = 1.0f;
-    std::array<float, numBands> env {}, gainDb {}, bandOut { -1.0f, -1.0f, -1.0f }, bandWork { 1.0f, 1.0f, 1.0f };
+    Four env, gainDb, bandOut { -1.0f }, bandWork { 1.0f };
     dsp::KeyWatch keyWatch;
     std::array<std::atomic<float>, numBands> bandGr {};
     std::atomic<float> grNow { 0.0f };

@@ -415,6 +415,24 @@ void EditorView::readScope()
         scope.push_back (tap.samples[k % ScopeTap::size].load (std::memory_order_relaxed));
 }
 
+/** An instrument shows the last six seconds, and some of them move by themselves. After six seconds without a sound and
+    without a change it has come to rest, and then the window needn't draw it again. */
+bool EditorView::somethingToShow()
+{
+    const auto& effect = processor.getEffectHost().get ((int) shownEffect);
+    bool changed = std::max ({ inLevelDb[0], inLevelDb[1], outLevelDb[0], outLevelDb[1] }) > -90.0f;
+    shownControls.resize ((size_t) effect.getNumControls(), -1.0f);
+    for (int i = 0; i < effect.getNumControls(); ++i)
+    {
+        float now = 0.0f;
+        effect.getMovedValue (i, now);
+        changed = changed || ! juce::exactlyEqual (now, shownControls[(size_t) i]);
+        shownControls[(size_t) i] = now;
+    }
+    quietTicks = changed ? 0 : quietTicks + 1;
+    return quietTicks <= LevelHistory::size;
+}
+
 void EditorView::pollNow()
 {
     timerCallback();
@@ -442,7 +460,10 @@ void EditorView::timerCallback()
     }
 
     if (updateStatus())
+    {
         repaint (statusArea);
+        quietTicks = 0;
+    }
 
     if ((focusBar != nullptr) != (AfaxProcessor::canFocus (shownEffect) && focusButton.getToggleState())
         || (motionBar != nullptr) != motionButton.getToggleState())
@@ -472,16 +493,16 @@ void EditorView::timerCallback()
     auto& m = processor.getMeters();
     for (int ch = 0; ch < 2; ++ch)
     {
-        auto update = [] (float& shownDb, std::atomic<float>& peak)
+        auto update = [this] (float& shownDb, std::atomic<float>& peak, juce::Rectangle<int> meter)
         {
-            const float db = juce::Decibels::gainToDecibels (peak.exchange (0.0f), -100.0f);
+            const float db = juce::Decibels::gainToDecibels (peak.exchange (0.0f), -100.0f), before = shownDb;
             shownDb = juce::jmax (db, shownDb - 0.8f);
+            if (! juce::exactlyEqual (juce::jlimit (-60.0f, 6.0f, before), juce::jlimit (-60.0f, 6.0f, shownDb))) // what the meter has room for
+                repaint (meter.expanded (2));
         };
-        update (inLevelDb[ch], m.inPeak[ch]);
-        update (outLevelDb[ch], m.outPeak[ch]);
+        update (inLevelDb[ch], m.inPeak[ch], inMeterArea);
+        update (outLevelDb[ch], m.outPeak[ch], outMeterArea);
     }
-    repaint (inMeterArea.expanded (2));
-    repaint (outMeterArea.expanded (2));
 
     if (effect.hasGainReductionMeter())
     {
@@ -508,8 +529,13 @@ void EditorView::timerCallback()
     {
         const auto [noteIn, noteOut] = effect.getNotes();
         history.push ({ juce::jmax (inLevelDb[0], inLevelDb[1]), juce::jmax (outLevelDb[0], outLevelDb[1]), grShownDb, noteIn, noteOut });
-        readScope();
-        repaint (areas.object.getUnion (areas.graph).getSmallestIntegerContainer().expanded (4));
+        const double now = juce::Time::getMillisecondCounterHiRes() * 0.001, passed = now - std::exchange (lastTick, now);
+        if (somethingToShow())
+        {
+            clock += juce::jmin (0.1, passed);
+            readScope();
+            repaint (areas.object.getUnion (areas.graph).getSmallestIntegerContainer().expanded (4));
+        }
     }
 }
 
@@ -683,7 +709,7 @@ void EditorView::drawInstrument (juce::Graphics& g)
     const juce::Graphics::ScopedSaveState save (g);
     const Reading reading { effect, processor.getState(), shownBypassed ? effect.getStatusText() : shownStatus, shownGauge, grShownDb,
                             bandGrShownDb, history, scope, processor.getSampleRate() > 0.0 ? processor.getSampleRate() : 48000.0,
-                            fixedClock >= 0.0 ? fixedClock : (juce::Time::getMillisecondCounterHiRes() - startedAt) * 0.001, ! shownBypassed };
+                            fixedClock >= 0.0 ? fixedClock : clock, ! shownBypassed };
     getLook (shownEffect).drawInstrument (g, areas, theme.getInks(), reading);
 }
 
@@ -966,11 +992,25 @@ AfaxEditor::AfaxEditor (AfaxProcessor& p) : AudioProcessorEditor (p), afaxProces
     setResizeLimits (baseWidth * 3 / 4, baseHeight * 3 / 4, baseWidth * 2, baseHeight * 2);
     if (auto* c = getConstrainer())
         c->setFixedAspectRatio ((double) baseWidth / (double) baseHeight);
-    setSize (baseWidth, baseHeight);
+    // It opens on the screen where the mouse has just clicked.
+    const auto* screen = juce::Desktop::getInstance().getDisplays().getDisplayForPoint (juce::Desktop::getInstance().getMainMouseSource().getScreenPosition());
+    const float scale = openingScale (p, screen != nullptr ? screen->userBounds : juce::Rectangle<float>());
+    setSize (juce::roundToInt (baseWidth * scale), juce::roundToInt (baseHeight * scale));
+    openedWidth = getWidth();
+}
+
+float AfaxEditor::openingScale (AfaxProcessor& p, juce::Rectangle<float> room)
+{
+    float scale = p.getWindowScale() > 0.0f ? p.getWindowScale() : (float) p.getLastWindowSize().get();
+    if (! room.isEmpty()) // the host has a frame around it, and a title
+        scale = juce::jmin (scale, (room.getWidth() - 16.0f) / (float) baseWidth, (room.getHeight() - 32.0f) / (float) baseHeight);
+    return juce::jlimit (0.75f, 2.0f, scale);
 }
 
 AfaxEditor::~AfaxEditor()
 {
+    if (wasResized)
+        afaxProcessor.getLastWindowSize().set (afaxProcessor.getWindowScale());
     chainBar->onChange = nullptr;
     view->removeMouseListener (this);
     view.reset();
@@ -1058,6 +1098,10 @@ void AfaxEditor::resized()
 {
     if (view == nullptr)
         return;
+    if (openedWidth > 0 && std::abs (getWidth() - openedWidth) > 4) // less than that is a host's rounding, not somebody's choice
+        wasResized = true;
+    if (wasResized)
+        afaxProcessor.setWindowScale ((float) getWidth() / (float) baseWidth);
     const auto scale = juce::AffineTransform::scale ((float) getWidth() / (float) baseWidth, (float) getHeight() / (float) baseHeight);
     chainBar->setBounds (0, 0, baseWidth, ChainBar::height);
     chainBar->setTransform (scale);

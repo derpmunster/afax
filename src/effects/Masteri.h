@@ -140,9 +140,7 @@ public:
             f->prepare (mono);
         monoAp.setType (juce::dsp::LinkwitzRileyFilterType::allpass);
         monoHp.setType (juce::dsp::LinkwitzRileyFilterType::highpass);
-        for (auto* f : { &split1, &split2, &splitAp })
-            f->prepare (stereo);
-        splitAp.setType (juce::dsp::LinkwitzRileyFilterType::allpass);
+        lastXl = lastXh = -1.0f; // the crossovers are tuned for the new sample rate
 
         oversampler = std::make_unique<juce::dsp::Oversampling<float>> (
             2, 1, juce::dsp::Oversampling<float>::filterHalfBandPolyphaseIIR, true, true);
@@ -193,19 +191,13 @@ public:
         for (auto& f : eqMid) f.reset();
         for (auto& f : eqSide) f.reset();
         for (auto& d : dyn) d.reset();
-        glueComp.reset(); glueScHp.reset();
-        for (auto& c : bandComp) c.reset();
-        split1.reset(); split2.reset(); splitAp.reset();
-        warm.reset(); warmLp.reset(); warmHp.reset();
-        monoAp.reset(); monoHp.reset(); sideLo.reset(); sideHi.reset();
-        limiter.reset(); meter.reset(); inLoud.reset();
-        if (oversampler != nullptr) oversampler->reset();
+        clearMastering();
+        meter.reset(); inLoud.reset();
         if (convolution != nullptr) convolution->reset();
         acc = {};
         lastLoudness = -1.0f;
         compareGainDb = 0.0f;
         monitorSource = 0;
-        ditherErr = {};
     }
 
     //==========================================================================
@@ -251,11 +243,15 @@ public:
         if (c.nonRealtime && linear)
             offlineKernel (n);
         wasLinear = linear;
+        if (linearOn.starts (linear) && convolution != nullptr)
+            convolution->reset(); // here and below: whatever stood still until now starts empty (D102)
         if (linear)
             linearEq (b, n, nch, I);
         else
             naturalEq (b, n, nch, I);
         const bool soloing = dynamicEq (b, n, nch);
+        if (masteringOn.starts (! soloing))
+            clearMastering();
         if (! soloing)
         {
             glueStage (b, n, nch, I);
@@ -275,6 +271,23 @@ public:
             outRing.push (0.5f * (b.getReadPointer (0)[i] + b.getReadPointer (nch - 1)[i]));
         monitor (b, n, nch, latency);
         inDelayPos = (inDelayPos + n) % inDelay.getNumSamples();
+    }
+
+    bool canRest() const noexcept override
+    {
+        const auto free = [] (const dsp::Compressor& comp) { return comp.hasLetGo(); };
+        const bool playsReference = pb (reference) && activeRef.load() != nullptr; // it may have a pause of its own
+        return ! playsReference && limiter.hasLetGo() && (pb (glueMulti) ? std::all_of (bandComp.begin(), bandComp.end(), free) : free (glueComp));
+    }
+    void rest (const ProcessContext& c) noexcept override
+    {
+        const int n = c.main.getNumSamples();
+        const float keep = std::pow (dynSlow(), (float) n);
+        for (int k = 0; k < 2; ++k)
+            if (pb (d1on + 4 * k) || pi (dListen) == k + 1)
+                dyn[(size_t) k].slow *= keep;
+        inLoud.rest (n); // Compare plays the input as loud as the master, by these two
+        meter.rest (n);
     }
 
     //==========================================================================
@@ -394,8 +407,23 @@ public:
     static constexpr const char* referenceProperty = "maisteriReference";
 
 private:
+    using Four = dsp::Four;
+
     //==========================================================================
     // Chain stages (audio thread).
+
+    /** Everything after the EQs. */
+    void clearMastering()
+    {
+        glueComp.reset(); glueScHp.reset();
+        for (auto& c : bandComp) c.reset();
+        split1.reset(); split2.reset(); splitAp.reset();
+        warm.reset(); warmLp.reset(); warmHp.reset();
+        monoAp.reset(); monoHp.reset(); sideLo.reset(); sideHi.reset();
+        limiter.reset();
+        if (oversampler != nullptr) oversampler->reset();
+        ditherErr = {};
+    }
 
     float subFilterHz() const noexcept { static const float f[] { 0.0f, 20.0f, 25.0f, 30.0f }; return f[juce::jlimit (0, 3, pi (subFilter))]; }
 
@@ -403,6 +431,8 @@ private:
     {
         dcBlock.setCutoff (sr, 5.0f);
         const bool sub = pi (subFilter) > 0;
+        if (subOn.starts (sub))
+            subHp.reset();
         if (sub)
             subHp.setup (true, sr, subFilterHz(), 4);
         for (int ch = 0; ch < nch; ++ch)
@@ -438,6 +468,10 @@ private:
 
     void naturalEq (juce::AudioBuffer<float>& b, int n, int nch, float I) noexcept
     {
+        if (naturalOn.starts (true))
+            for (auto* side : { &eqMid, &eqSide })
+                for (auto& f : *side)
+                    f.reset();
         setupEq (eqMid, I, true);
         setupEq (eqSide, I, false);
         for (int i = 0; i < n; ++i)
@@ -488,6 +522,7 @@ private:
             naturalEq (b, n, nch, I); // just switched to Linear: the kernel is still being built
             return;
         }
+        naturalOn.starts (false);
         for (int i = 0; i < n; ++i)
         {
             const float m = msBuffer.getSample (0, i), s = msBuffer.getSample (1, i);
@@ -500,18 +535,30 @@ private:
     struct DynBand
     {
         dsp::Svf detector, cut;
+        dsp::Switch detectorOn, cutOn;
         float fast = 0.0f, slow = 0.0f, gainDb = 0.0f;
         void reset() { detector.reset(); cut.reset(); fast = slow = gainDb = 0.0f; }
     };
+
+    float dynSlow() const noexcept { return dsp::msToCoeff (1500.0f, sr); }
 
     /** Returns true when a band is being soloed (Listen). */
     bool dynamicEq (juce::AudioBuffer<float>& b, int n, int nch) noexcept
     {
         const int listen = pi (dListen);
+        for (int k = 0; k < 2; ++k)
+        {
+            auto& d = dyn[(size_t) k];
+            const bool on = pb (d1on + 4 * k), solo = listen == k + 1, reached = listen == 0 || k < listen; // nothing comes after a band that is soloed
+            if (d.detectorOn.starts (reached && (on || solo)))
+                d.detector.reset();
+            if (d.cutOn.starts (reached && on && ! solo))
+                d.cut.reset();
+        }
         const bool any = pb (d1on) || pb (d2on) || listen > 0;
         if (! any)
             return false;
-        const float att = dsp::msToCoeff (5.0f, sr), rel = dsp::msToCoeff (120.0f, sr), slowC = dsp::msToCoeff (1500.0f, sr);
+        const float att = dsp::msToCoeff (5.0f, sr), rel = dsp::msToCoeff (120.0f, sr), slowC = dynSlow();
         for (int k = 0; k < 2; ++k)
         {
             auto& d = dyn[(size_t) k];
@@ -580,59 +627,62 @@ private:
         const float mix = p (glueMix) / 100.0f;
         const bool hp = p (glueHp) > 21.0f;
         glueScHp.setup (dsp::Svf::Type::highPass, sr, p (glueHp), 0.707f);
+        const dsp::LeftRight sound (b, nch);
 
         if (! pb (glueMulti))
         {
+            if (glueMultiOn.changes (0))
+                glueComp.reset();
             glueComp.setSettings (cs);
-            for (int i = 0; i < n; ++i)
+            dsp::Svf::Both cut (glueScHp);
+            dsp::inRuns (n, [&] (int start, int len)
             {
-                const float l = b.getReadPointer (0)[i];
-                const float r = nch > 1 ? b.getReadPointer (1)[i] : l;
-                const float dl = hp ? glueScHp.process (l, 0) : l;
-                const float dr = hp ? glueScHp.process (r, 1) : r;
-                float g0, g1;
-                glueComp.process (dl, dr, g0, g1, nch);
-                b.getWritePointer (0)[i] = l + mix * (l * g0 * makeup - l);
-                if (nch > 1)
-                    b.getWritePointer (1)[i] = r + mix * (r * g1 * makeup - r);
-            }
+                dsp::Run x, heard, gains;
+                sound.get (start, len, x);
+                for (size_t i = 0; i < (size_t) len; ++i)
+                    heard[i] = hp ? cut.process (x[i]) : x[i];
+                glueComp.process (heard, gains, len);
+                for (size_t i = 0; i < (size_t) len; ++i)
+                    x[i] += mix * (x[i] * gains[i] * makeup - x[i]);
+                sound.set (start, len, x);
+            });
             grGlue = glueComp.takeGainReduction();
             return;
         }
 
         // Three bands, Linkwitz-Riley 24 dB/oct, the low band all-passed at the high split
         // so the bands sum back flat.
+        if (glueMultiOn.starts (true))
+        {
+            split1.reset(); split2.reset(); splitAp.reset();
+            for (auto& c : bandComp) c.reset();
+        }
         for (auto& c : bandComp)
             c.setSettings (cs);
         const float xl = p (xLow), xh = dsp::belowNyquist (std::max (p (xHigh), xl * 2.0f), sr);
-        if (std::abs (xl - lastXl) > 0.01f) { split1.setCutoffFrequency (xl); lastXl = xl; }
-        if (std::abs (xh - lastXh) > 0.01f) { split2.setCutoffFrequency (xh); splitAp.setCutoffFrequency (xh); lastXh = xh; }
-        for (int i = 0; i < n; ++i)
+        if (std::abs (xl - lastXl) > 0.01f) { split1.setCutoff (sr, xl); lastXl = xl; }
+        if (std::abs (xh - lastXh) > 0.01f) { split2.setCutoff (sr, xh); splitAp.setCutoff (sr, xh); lastXh = xh; }
+        dsp::inRuns (n, [&] (int start, int len)
         {
-            float band[3][2];
-            for (int ch = 0; ch < 2; ++ch)
+            std::array<dsp::Run, 3> band, gains;
+            for (int i = 0; i < len; ++i)
             {
-                const float x = b.getReadPointer (std::min (ch, nch - 1))[i];
-                float lo, rest, mid, hi;
-                split1.processSample (ch, x, lo, rest);
-                split2.processSample (ch, rest, mid, hi);
-                lo = splitAp.processSample (ch, lo);
-                band[0][ch] = lo; band[1][ch] = mid; band[2][ch] = hi;
+                Four low, rest;
+                split1.split (sound[start + i], low, rest);
+                split2.split (rest, band[1][(size_t) i], band[2][(size_t) i]);
+                band[0][(size_t) i] = splitAp.allPass (low);
             }
-            float out[2] { 0.0f, 0.0f };
-            for (int k = 0; k < 3; ++k)
+            for (size_t k = 0; k < 3; ++k)
+                bandComp[k].process (band[k], gains[k], len);
+            for (int i = 0; i < len; ++i)
             {
-                float g0, g1;
-                bandComp[(size_t) k].process (band[k][0], band[k][1], g0, g1, nch);
-                out[0] += band[k][0] * g0;
-                out[1] += band[k][1] * g1;
+                const Four low = band[0][(size_t) i], mid = band[1][(size_t) i], high = band[2][(size_t) i];
+                const Four out = low * gains[0][(size_t) i] + mid * gains[1][(size_t) i] + high * gains[2][(size_t) i];
+                // Dry is phase-matched through the same filters: the band sum.
+                const Four sum = low + mid + high;
+                sound.set (start + i, sum + mix * (out * makeup - sum));
             }
-            // Dry is phase-matched through the same filters: the band sum.
-            const float sum0 = band[0][0] + band[1][0] + band[2][0], sum1 = band[0][1] + band[1][1] + band[2][1];
-            b.getWritePointer (0)[i] = sum0 + mix * (out[0] * makeup - sum0);
-            if (nch > 1)
-                b.getWritePointer (1)[i] = sum1 + mix * (out[1] * makeup - sum1);
-        }
+        });
         grGlue = std::max ({ bandComp[0].takeGainReduction(), bandComp[1].takeGainReduction(), bandComp[2].takeGainReduction() });
     }
 
@@ -640,9 +690,15 @@ private:
     {
         const float warmAmt = p (warmth) / 100.0f * I;
         const bool high = pi (quality) == 1 && oversampler != nullptr;
+        const int band = pi (warmBand);
+        if (highOn.starts (high))
+            oversampler->reset();
+        if (lastWarmth.changes (warmAmt > 0.001f ? 1 + band : 0))
+        {
+            warm.reset(); warmLp.reset(); warmHp.reset();
+        }
         if (warmAmt <= 0.001f && ! high)
             return;
-        const int band = pi (warmBand);
         const float drive = 1.0f + 2.0f * warmAmt;
         warm.stepInEarly (high);
 
@@ -652,13 +708,21 @@ private:
             warmHp.setCutoff (rate, 3000.0f);
             if (warmAmt <= 0.001f)
                 return;
-            for (int ch = 0; ch < channels; ++ch)
-                for (int i = 0; i < num; ++i)
+            const dsp::LeftRight sound (data, channels);
+            dsp::OnePole::Both lows (warmLp), highs (warmHp);
+            dsp::inRuns (num, [&] (int start, int len)
+            {
+                dsp::Run part, bent;
+                for (int i = 0; i < len; ++i)
                 {
-                    const float x = data[ch][i];
-                    const float part = band == 1 ? warmLp.lowPass (x, ch) : (band == 2 ? warmHp.highPass (x, ch) : x);
-                    data[ch][i] = x + warmAmt * (warm.process (part * drive, ch) / drive - part);
+                    const Four x = sound[start + i], y = band == 1 ? lows.lowPass (x) : (band == 2 ? highs.highPass (x) : x);
+                    part[(size_t) i] = y;
+                    bent[(size_t) i] = y * drive;
                 }
+                warm.process (bent, len);
+                for (int i = 0; i < len; ++i)
+                    sound.set (start + i, sound[start + i] + warmAmt * (bent[(size_t) i] / drive - part[(size_t) i]));
+            });
         };
 
         if (! high)
@@ -682,10 +746,18 @@ private:
         const float gMid = sideGain * p (widthMid) / 100.0f;
         const float gHi = sideGain * p (widthHigh) / 100.0f;
         const bool split = std::abs (gLo - gMid) > 1.0e-4f || std::abs (gHi - gMid) > 1.0e-4f;
+        if (sidesOn.starts (split))
+        {
+            sideLo.reset(); sideHi.reset();
+        }
         sideLo.setup (dsp::Svf::Type::lowPass, sr, 250.0f, 0.707f);
         sideHi.setup (dsp::Svf::Type::highPass, sr, 4000.0f, 0.707f);
         const float mono = p (monoBass);
         const bool monoOn = mono > 21.0f;
+        if (monoBassOn.starts (monoOn))
+        {
+            monoAp.reset(); monoHp.reset();
+        }
         if (monoOn && std::abs (mono - lastMono) > 0.01f)
         {
             monoAp.setCutoffFrequency (mono);
@@ -1368,7 +1440,7 @@ private:
     dsp::Compressor glueComp;
     dsp::Svf glueScHp;
     std::array<dsp::Compressor, 3> bandComp;
-    juce::dsp::LinkwitzRileyFilter<float> split1, split2, splitAp;
+    dsp::Crossover split1, split2, splitAp;
     float lastXl = -1.0f, lastXh = -1.0f;
     float grGlue = 0.0f;
 
@@ -1379,6 +1451,7 @@ private:
     juce::dsp::LinkwitzRileyFilter<float> monoAp, monoHp;
     float lastMono = -1.0f;
     dsp::Svf sideLo, sideHi;
+    dsp::Switch subOn, linearOn, naturalOn, masteringOn, glueMultiOn, highOn, lastWarmth, monoBassOn, sidesOn;
 
     dsp::Limiter limiter;
     float lastLoudness = -1.0f; // below 0 after a reset

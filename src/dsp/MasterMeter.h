@@ -34,7 +34,7 @@ public:
         startAfresh();
         for (auto& t : peaks)
             t.reset();
-        lr = ll = rr = 0.0f;
+        products = 0.0f;
         silent = 0;
         restartWanted = false;
     }
@@ -43,32 +43,75 @@ public:
         it, because dither keeps the output from ever being silent. */
     void process (const juce::AudioBuffer<float>& b, int numSamples, float inputPeak) noexcept
     {
+        begin (numSamples, inputPeak);
+        loudness.process (b, numSamples);
+
+        const float* const l = b.getReadPointer (0);
+        const float* const r = b.getReadPointer (b.getNumChannels() > 1 ? 1 : 0);
+        inRuns (numSamples, [&] (int start, int n)
+        {
+            float found[longestRun];
+            float highestNow = highest; // only what is higher still matters
+            for (int side = 0; side < 2; ++side)
+            {
+                peaks[(size_t) side].process ((side == 0 ? l : r) + start, n, highest, found);
+                highestNow = std::max (highestNow, *std::max_element (found, found + n));
+            }
+            highest = highestNow;
+        });
+        if (highest > 1.0e-6f)
+            truePeak.store (gainToDb (highest));
+
+        const float slow = msToCoeff (averaged, sr);
+        for (int i = 0; i < numSamples; ++i)
+        {
+            const Four x = Four (l[i], l[i], r[i]) * Four (r[i], l[i], r[i]);
+            products = x + slow * (products - x);
+        }
+        finish (numSamples);
+    }
+
+    /** `n` samples of silence that the effect rested through. */
+    void rest (int n) noexcept
+    {
+        begin (n, 0.0f);
+        loudness.rest (n);
+        products = std::pow (msToCoeff (averaged, sr), (float) n) * products;
+        finish (n);
+    }
+
+    /** Starts measuring afresh with the next block. */
+    void restart() noexcept { restartWanted = true; }
+
+    Figures get() const noexcept
+    {
+        return { momentary.load(), shortTerm.load(), integrated.load(), range.load(), truePeak.load(), correlation.load(), haveRange.load() };
+    }
+
+private:
+    static constexpr int bins = LoudnessMeter::histBins;
+    static constexpr float averaged = 300.0f; // ms
+
+    /** A block comes in: does it begin a new playback? */
+    void begin (int numSamples, float inputPeak) noexcept
+    {
         const auto twoSeconds = (int) (sr * 2.0);
         const bool started = inputPeak >= 1.0e-5f && silent > twoSeconds;
         silent = inputPeak < 1.0e-5f ? std::min (silent, twoSeconds) + numSamples : 0;
         if (restartWanted.exchange (false) || started)
             startAfresh();
+    }
 
-        loudness.process (b, numSamples);
+    /** It has been measured: tells the figures. */
+    void finish (int numSamples) noexcept
+    {
         momentary.store (loudness.momentary);
         shortTerm.store (loudness.shortTerm);
         integrated.store (loudness.integrated);
-
-        const float* l = b.getReadPointer (0);
-        const float* r = b.getReadPointer (b.getNumChannels() > 1 ? 1 : 0);
-        const float slow = msToCoeff (300.0f, sr);
-        float peak = 0.0f;
-        for (int i = 0; i < numSamples; ++i)
-        {
-            peak = std::max ({ peak, peaks[0].process (l[i], 0), peaks[1].process (r[i], 1) });
-            lr = l[i] * r[i] + slow * (lr - l[i] * r[i]);
-            ll = l[i] * l[i] + slow * (ll - l[i] * l[i]);
-            rr = r[i] * r[i] + slow * (rr - r[i] * r[i]);
-        }
-        if (peak > 1.0e-6f)
-            truePeak.store (std::max (truePeak.load(), gainToDb (peak)));
-        const float both = std::sqrt (ll * rr);
-        correlation.store (both > 1.0e-9f ? juce::jlimit (-1.0f, 1.0f, lr / both) : 0.0f);
+        float each[4];
+        products.store (each);
+        const float both = std::sqrt (each[1] * each[2]);
+        correlation.store (both > 1.0e-9f ? juce::jlimit (-1.0f, 1.0f, each[0] / both) : 0.0f);
 
         // Range: the short-term loudness every 100 ms, once there are three seconds of it.
         sinceStep += numSamples;
@@ -84,17 +127,6 @@ public:
         }
     }
 
-    /** Starts measuring afresh with the next block. */
-    void restart() noexcept { restartWanted = true; }
-
-    Figures get() const noexcept
-    {
-        return { momentary.load(), shortTerm.load(), integrated.load(), range.load(), truePeak.load(), correlation.load(), haveRange.load() };
-    }
-
-private:
-    static constexpr int bins = LoudnessMeter::histBins;
-
     void startAfresh() noexcept
     {
         loudness.reset();
@@ -102,6 +134,7 @@ private:
         counted = steps = sinceStep = 0;
         momentary = shortTerm = integrated = -70.0f;
         truePeak = -100.0f;
+        highest = 0.0f;
         range = correlation = 0.0f;
         haveRange = false;
     }
@@ -145,7 +178,8 @@ private:
     double sr = 44100.0;
     LoudnessMeter loudness;
     std::array<TruePeakDetector, 2> peaks;
-    float lr = 0.0f, ll = 0.0f, rr = 0.0f;
+    Four products; // left times right, left squared, right squared, on average
+    float highest = 0.0f; // true peak since the start
     std::array<int, (size_t) bins> histogram {};
     int counted = 0, steps = 0, sinceStep = 0, silent = 0;
 

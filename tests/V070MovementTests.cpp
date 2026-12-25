@@ -11,21 +11,6 @@ using Catch::Approx;
 
 namespace
 {
-    /** A host that plays from `beats` on. */
-    struct Song final : juce::AudioPlayHead
-    {
-        double beats = 0.0, bpm = 120.0;
-        bool playing = true;
-        juce::Optional<PositionInfo> getPosition() const override
-        {
-            PositionInfo info;
-            info.setBpm (bpm);
-            info.setIsPlaying (playing);
-            info.setPpqPosition (beats);
-            return info;
-        }
-    };
-
     juce::AudioBuffer<float> tone (double seconds, double hz, float amp)
     {
         juce::AudioBuffer<float> b (2, (int) (48000.0 * seconds));
@@ -103,8 +88,13 @@ TEST_CASE ("Amount: 100 % is the setting itself, and the parameters are never wr
 TEST_CASE ("Amount follows the filter: cuts open away from the sound, others blend with the dry signal", "[v070][amount]")
 {
     Rig r (EffectId::suodatin);
-    const auto in = noise (48000.0, 1.0, 0.2f, 4);
-    auto takenDb = [&] { return rmsDb (in, 24000) - rmsDb (r.run (in), 24000); }; // how much of the sound the filter takes away
+    const auto white = noise (48000.0, 1.0, 0.2f, 4);
+    auto even = silence (48000); // as much in every octave, as music has: high-pass and notch take next to nothing from white noise
+    for (int k = 0; k < 120; ++k)
+        for (int i = 0; i < even.getNumSamples(); ++i)
+            for (int ch = 0; ch < 2; ++ch)
+                even.addSample (ch, i, 0.01f * (float) std::sin (k * k + juce::MathConstants<double>::twoPi * 40.0 * std::pow (400.0, k / 120.0) * i / 48000.0));
+    auto takenDb = [&] (const juce::AudioBuffer<float>& in) { return rmsDb (in, 24000) - rmsDb (r.run (in), 24000); }; // how much of the sound the filter takes away
     r.set ("suodatin.autogain", 0.0f);
     for (int type : { 0, 3, 2, 10 }) // low-pass, high-pass, band-pass, notch
     {
@@ -112,9 +102,10 @@ TEST_CASE ("Amount follows the filter: cuts open away from the sound, others ble
         r.set ("suodatin.type", (float) type);
         r.set ("suodatin.cutoff", type == 3 ? 4000.0f : 700.0f);
         r.set (ParamIDs::amount, 100.0f);
-        const double full = takenDb();
+        const auto& in = type == 3 || type == 10 ? even : white;
+        const double full = takenDb (in);
         r.set (ParamIDs::amount, 0.0f);
-        const double subtle = takenDb();
+        const double subtle = takenDb (in);
         CHECK (full > 0.3);
         CHECK (subtle < 0.55 * full);
         CHECK (subtle > 0.0);

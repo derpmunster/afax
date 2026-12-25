@@ -217,51 +217,69 @@ public:
         lp.setup (false, sr, std::min (p (tone), styleTone), 2);
         const float drive = 1.0f + 3.0f * p (warmth) / 100.0f + (isBucketBrigade (st) ? 0.4f : 0.0f)
                           + (st == bluePedal ? 0.6f : 0.0f);
-        const float fbAmt = p (feedback) / 100.0f;
+        const float fbAmt = p (feedback) / 100.0f; // below 0 it goes round upside down
+        const bool ringing = std::abs (fbAmt) > 0.0f;
 
-        for (int i = 0; i < n; ++i)
+        const float *left = b.getReadPointer (0), *right = b.getReadPointer (nch - 1);
+        const dsp::LeftRight out (b, nch);
+        dsp::CutFilter::Both high (hp), low (lp);
+        Four back (fb[0], fb[1]);
+        for (int start = 0, m = 0; start < n; start += m)
         {
             if (counter == 0)
                 updateVoices (st);
-            counter = (counter + 1) % controlStep;
+            m = std::min (n - start, controlStep - counter);
+            counter = (counter + m) % controlStep;
 
-            const float in[2] { b.getReadPointer (0)[i], b.getReadPointer (nch - 1)[i] };
-            float wet[2] {};
-            for (auto& v : voice)
+            for (int i = start; i < start + m; ++i)
             {
-                v.gain += v.gainStep;
-                for (int ch = 0; ch < 2; ++ch)
+                Four wet;
+                for (auto& v : choir)
                 {
-                    v.delay[ch] += v.delayStep[ch];
-                    if (v.gain > 1.0e-4f)
-                        wet[ch] += v.gain * line.read (ch, v.delay[ch]);
+                    v.goOn();
+                    if (! v.heard)
+                        continue;
+                    const Four gain = choose (v.gain > 1.0e-4f, v.gain, 0.0f);
+                    Four one = gain * line.readFour (0, v.delay[0]), two = gain * line.readFour (1, v.delay[1]), three, four;
+                    transpose (one, two, three, four); // from four voices on each side to one voice each, left and right
+                    wet = wet + one + two + three + four;
                 }
-            }
 
-            for (int ch = 0; ch < 2; ++ch)
-            {
-                const float x = hp.process (in[ch], ch) + std::tanh (fbAmt * fb[(size_t) ch]);
-                line.push (ch, sat.process (x * drive, ch) / drive);
-                fb[(size_t) ch] = wet[ch] * averageGain; // the average, so voices in step can't run away
-                wet[ch] = lp.process (wet[ch] * powerGain, ch);
-            }
-            line.advance();
+                const Four in (left[i], right[i]);
+                const Four x = high.process (in) + (ringing ? tanhOf (fbAmt * back) : Four (0.0f));
+                float l, r;
+                (sat.process (x * drive) / drive).store (l, r);
+                line.push (0, l);
+                line.push (1, r);
+                line.advance();
+                back = wet * averageGain; // the average, so voices in step can't run away
+                wet = low.process (wet * powerGain);
 
-            if (st == dimension) // each side also gets the other one inverted: wide without obvious movement
-            {
-                const float l = (wet[0] - 0.5f * wet[1]) * 0.894f, r = (wet[1] - 0.5f * wet[0]) * 0.894f;
-                wet[0] = l;
-                wet[1] = r;
+                if (st == dimension) // each side also gets the other one inverted: wide without obvious movement
+                    wet = (wet - 0.5f * swapped (wet)) * 0.894f;
+                wet.store (l, r);
+                const float mid = 0.5f * (l + r), side = 0.5f * (l - r) * widthNow;
+                out.set (i, in * dryNow + Four (mid + side, mid - side) * wetNow);
             }
-            const float mid = 0.5f * (wet[0] + wet[1]), side = 0.5f * (wet[0] - wet[1]) * widthNow;
-            b.getWritePointer (0)[i] = in[0] * dryNow + (mid + side) * wetNow;
-            if (nch > 1)
-                b.getWritePointer (1)[i] = in[1] * dryNow + (mid - side) * wetNow;
         }
+        back.store (fb[0], fb[1]);
         shownHz.store (sweep.hz, std::memory_order_relaxed);
         shownPhase.store (sweep.phase, std::memory_order_relaxed);
         shownShimmer.store (sweep.shimmerPhase, std::memory_order_relaxed);
         shownClock.store (sweep.takeClock, std::memory_order_relaxed);
+    }
+
+    /** The voices go on moving. */
+    void rest (const ProcessContext& c) noexcept override
+    {
+        for (int i = 0; i < c.main.getNumSamples(); ++i)
+        {
+            if (counter == 0)
+                updateVoices (sweep.style);
+            counter = (counter + 1) % controlStep;
+            for (auto& v : choir)
+                v.goOn();
+        }
     }
 
     double getTailSeconds() const override { return 1.0; }
@@ -286,10 +304,20 @@ public:
 private:
     static constexpr int controlStep = 16;
 
-    struct Voice
+    using Four = dsp::Four;
+
+    /** Four voices, which are played together. */
+    struct Voices
     {
-        float gain = 0.0f, gainStep = 0.0f;
-        float delay[2] {}, delayStep[2] {}; // samples
+        void goOn() noexcept
+        {
+            gain += gainStep;
+            delay[0] += delayStep[0];
+            delay[1] += delayStep[1];
+        }
+        Four gain, gainStep;
+        Four delay[2], delayStep[2]; // samples, left and right
+        bool heard = false;
     };
 
     static bool isPoly60 (int st) noexcept { return st == poly60I || st == poly60II || st == poly60Both; }
@@ -350,31 +378,42 @@ private:
         const int active = activeVoices (st);
         float sum = 0.0f, power = 0.0f;
 
-        for (int k = 0; k < maxVoices; ++k)
+        for (int first = 0; first < maxVoices; first += 4)
         {
-            auto& v = voice[(size_t) k];
-            const float targetGain = v.gain + glide * ((k < active ? 1.0f : 0.0f) - v.gain);
-            v.gainStep = (targetGain - v.gain) / controlStep;
-            sum += targetGain;
-            power += targetGain * targetGain;
+            auto& v = choir[(size_t) (first / 4)];
+            float gain[4], target[4], place[2][4];
+            v.gain.store (gain);
+            v.heard = false;
+            for (int j = 0; j < 4; ++j)
+            {
+                const int k = first + j;
+                target[j] = gain[j] + glide * ((k < active ? 1.0f : 0.0f) - gain[j]);
+                v.heard = v.heard || std::max (gain[j], target[j]) > 0.5e-4f;
+                sum += target[j];
+                power += target[j] * target[j];
 
-            const float random = wander[(size_t) k].process (controlRate, (st == tape ? 0.9f : 0.3f) + 0.05f * (float) k, dsp::Lfo::Shape::random);
+                const float random = wander[(size_t) k].process (controlRate, (st == tape ? 0.9f : 0.3f) + 0.05f * (float) k, dsp::Lfo::Shape::random);
+                for (int ch = 0; ch < 2; ++ch)
+                {
+                    float centre = std::max (baseMs * (1.0f + 0.07f * (float) k), sweep.reachMs() + driftMs + 1.0f);
+                    if (isPoly60 (st)) // where the original's delay sits
+                        centre = std::max (st == poly60Both ? 3.5f : 3.505f, sweep.reachMs() + driftMs + 0.25f);
+                    const float to = 0.001f * (float) sr * (centre + sweep.at (k, ch) + driftMs * random);
+                    auto& s = smoothed[(size_t) k][(size_t) ch];
+                    s += (snap ? 1.0f : delayGlide) * (to - s);
+                    place[ch][j] = s;
+                }
+            }
+            const Four gainTo = Four::load (target);
+            v.gainStep = snap ? Four (0.0f) : (gainTo - v.gain) / (float) controlStep;
+            if (snap)
+                v.gain = gainTo;
             for (int ch = 0; ch < 2; ++ch)
             {
-                float centre = std::max (baseMs * (1.0f + 0.07f * (float) k), sweep.reachMs() + driftMs + 1.0f);
-                if (isPoly60 (st)) // where the original's delay sits
-                    centre = std::max (st == poly60Both ? 3.5f : 3.505f, sweep.reachMs() + driftMs + 0.25f);
-                const float target = 0.001f * (float) sr * (centre + sweep.at (k, ch) + driftMs * random);
-                auto& s = smoothed[(size_t) k][(size_t) ch];
-                s += (snap ? 1.0f : delayGlide) * (target - s);
+                const Four to = Four::load (place[ch]);
                 if (snap)
-                    v.delay[ch] = s;
-                v.delayStep[ch] = (s - v.delay[ch]) / controlStep;
-            }
-            if (snap)
-            {
-                v.gain = targetGain;
-                v.gainStep = 0.0f;
+                    v.delay[ch] = to;
+                v.delayStep[ch] = (to - v.delay[ch]) / (float) controlStep;
             }
         }
         averageGain = 1.0f / std::max (1.0f, sum);
@@ -386,7 +425,8 @@ private:
     dsp::DelayLine line;
     dsp::CutFilter hp, lp;
     dsp::Adaa<dsp::shapers::Tanh> sat;
-    std::array<Voice, maxVoices> voice;
+    static_assert (maxVoices % 4 == 0);
+    std::array<Voices, maxVoices / 4> choir;
     std::array<std::array<float, 2>, maxVoices> smoothed {};
     std::array<dsp::Lfo, maxVoices> wander;
     std::array<float, 2> fb {};

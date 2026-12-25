@@ -1,4 +1,5 @@
 // Undo/redo, presets, line changes, Level Match and the EQ analyser feed.
+#include "PluginEditor.h"
 #include "PluginProcessor.h"
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
@@ -237,6 +238,73 @@ TEST_CASE ("User presets save to disk and load back", "[workflow][presets]")
     CHECK (q.getSelectedEffect() == EffectId::diilei);
     CHECK (plain (q, "diilei.feedback") == Catch::Approx (77.0f).margin (0.1));
     CHECK (plain (q, ParamIDs::mix) == Catch::Approx (55.0f).margin (0.1));
+}
+
+TEST_CASE ("The window opens at the size somebody gave it", "[workflow][window]")
+{
+    JuceInit j;
+    TempPresetFolder tmp;
+    const auto settings = tmp.dir.getChildFile ("AfAX.settings");
+    struct Window // opened and closed as a host does it
+    {
+        explicit Window (AfaxProcessor& owner) : p (owner), editor (p.createEditorAndMakeActive()) {}
+        ~Window() { p.editorBeingDeleted (editor.get()); }
+        int width() const { return editor->getWidth(); }
+        void dragTo (int newWidth) const { editor->setSize (newWidth, newWidth * AfaxEditor::baseHeight / AfaxEditor::baseWidth); }
+        AfaxProcessor& p;
+        std::unique_ptr<juce::AudioProcessorEditor> editor;
+    };
+    juce::MemoryBlock untouched, small;
+    int normal = AfaxEditor::baseWidth;
+    {
+        AfaxProcessor p;
+        p.getLastWindowSize().setFile (settings);
+        p.getStateInformation (untouched);
+        if (const auto* screen = juce::Desktop::getInstance().getDisplays().getPrimaryDisplay()) // a test machine's can be too small
+            normal = juce::roundToInt (AfaxEditor::baseWidth * AfaxEditor::openingScale (p, screen->userBounds));
+        CHECK (Window (p).width() == normal);
+        CHECK_FALSE (settings.exists()); // opening one leaves nothing behind
+
+        Window (p).dragTo (720);
+        CHECK (Window (p).width() == 720);
+        p.getStateInformation (small);
+        Window (p).dragTo (810);
+        CHECK (Window (p).width() == 810);
+        CHECK (p.getLastWindowSize().get() == Catch::Approx (0.9).margin (0.001));
+
+        {
+            const Window shown (p);
+            p.setStateInformation (small.getData(), (int) small.getSize()); // another project, or a host's preset
+            CHECK (shown.width() == 810);
+        }
+        CHECK (Window (p).width() == 810);
+        for (int i = 0; i < 20; ++i)
+        {
+            const Window rounded (p); // by a host, on a screen at 125 %
+            rounded.dragTo (rounded.width() + 1);
+        }
+        CHECK (Window (p).width() == 810);
+    }
+
+    AfaxProcessor q;
+    q.getLastWindowSize().setFile (settings);
+    CHECK (Window (q).width() == 810); // a new one is as large as the last one
+    q.setStateInformation (small.getData(), (int) small.getSize());
+    CHECK (Window (q).width() == 720); // a project as it was
+    q.setStateInformation (untouched.getData(), (int) untouched.getSize());
+    CHECK (Window (q).width() == 810);
+
+    // It has to fit on the screen, and nonsense in the file does no harm.
+    CHECK (AfaxEditor::openingScale (q, { 0, 0, 1280, 1024 }) == Catch::Approx (0.9).margin (0.001));
+    q.getLastWindowSize().set (1.5);
+    CHECK (AfaxEditor::openingScale (q, { 0, 0, 1920, 1200 }) == Catch::Approx (1.5));
+    CHECK (AfaxEditor::openingScale (q, { 0, 0, 1280, 720 }) == Catch::Approx ((720.0 - 32.0) / AfaxEditor::baseHeight).margin (0.001));
+    CHECK (AfaxEditor::openingScale (q, { 0, 0, 640, 480 }) == Catch::Approx (0.75));
+    for (const char* nonsense : { "", "windowScale=9", "<?xml version=\"1.0\"?><PROPERTIES><VALUE name=\"windowScale\" val=\"nan\"/></PROPERTIES>" })
+    {
+        settings.replaceWithText (nonsense);
+        CHECK (Window (q).width() == normal);
+    }
 }
 
 TEST_CASE ("Line changes store and recall settings, and survive a save/load", "[workflow][lines]")

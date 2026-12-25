@@ -18,58 +18,85 @@ public:
         rng = {};
         left = 0;
         held = level = { 1.0f, 1.0f };
-        for (auto& f : top)
-            f.reset();
-        bottom.reset();
+        clearFilters();
         countdown = 0;
         fresh = true;
     }
 
-    /** `amount` 0..1. Costs nothing at 0. */
-    void process (juce::AudioBuffer<float>& b, int n, int numChannels, float amount, double sampleRate) noexcept
+    /** `amount` 0..1. Costs nothing at 0. `turns` (EffectBase::turnsAt): the machine has to fail at the same moments at
+        every sample rate, so it throws its dice that many times as rarely. */
+    void process (juce::AudioBuffer<float>& b, int n, int numChannels, float amount, double sampleRate, int turns) noexcept
     {
         if (amount <= 0.0f && now <= 0.0f)
         {
             fresh = false;
             return;
         }
+        if (now <= 0.0f) // it starts, without what it heard when it last ran
+            clearFilters();
         if (fresh)
             now = amount;
         fresh = false;
-        const float glide = 1.0f / (0.05f * (float) sampleRate), edge = 1.0f - msToCoeff (9.0f, sampleRate);
+        const Pace pace = paceFor (sampleRate, turns);
         for (int i = 0; i < n; ++i)
         {
-            now += juce::jlimit (-glide, glide, amount - now);
-            if (--countdown < 0)
-            {
-                countdown = controlStep - 1;
-                update (sampleRate);
-            }
+            goOn (pace, amount);
             const float makeup = 1.0f + 0.68f * now * now; // about what the duller top and the gaps take away
             const float in = std::min (1.0f, now * 12.0f); // fades in, because even a wide-open filter changes the sound
             for (int ch = 0; ch < numChannels; ++ch)
             {
                 auto& x = b.getWritePointer (ch)[i];
-                auto& l = level[(size_t) ch];
-                l += edge * (held[(size_t) ch] - l);
-                const float y = bottom.highPass (top[1].lowPass (top[0].lowPass (x, ch), ch), ch) * l * makeup;
+                const float y = bottom.highPass (top[1].lowPass (top[0].lowPass (x, ch), ch), ch) * level[(size_t) ch] * makeup;
                 x += in * (y - x);
             }
         }
     }
 
-private:
-    static constexpr int controlStep = 16;
-
-    void update (double sampleRate) noexcept
+    /** `n` samples of silence that the effect rested through. */
+    void rest (int n, float amount, double sampleRate, int turns) noexcept
     {
-        const float w = now, seconds = (float) controlStep / (float) sampleRate;
+        if (now > 0.0f)
+            for (const Pace pace = paceFor (sampleRate, turns); n > 0; --n)
+                goOn (pace, amount);
+    }
+
+private:
+    void clearFilters() noexcept
+    {
+        for (auto& f : top)
+            f.reset();
+        bottom.reset();
+    }
+
+    static constexpr int controlStep = 16;
+    struct Pace { float glide, edge; double sampleRate; int every; };
+    static Pace paceFor (double sampleRate, int turns) noexcept
+    {
+        return { 1.0f / (0.05f * (float) sampleRate), 1.0f - msToCoeff (9.0f, sampleRate), sampleRate, turns * controlStep };
+    }
+
+    /** One sample on: what fails now, and how far it has got. */
+    void goOn (const Pace& pace, float amount) noexcept
+    {
+        now += juce::jlimit (-pace.glide, pace.glide, amount - now);
+        if (--countdown < 0)
+        {
+            countdown = pace.every - 1;
+            update (pace.sampleRate, pace.every);
+        }
+        for (size_t ch = 0; ch < 2; ++ch)
+            level[ch] += pace.edge * (held[ch] - level[ch]);
+    }
+
+    void update (double sampleRate, int samples) noexcept
+    {
+        const float w = now, seconds = (float) samples / (float) sampleRate;
         clock += seconds;
         auto chance = [this] { return 0.5f + 0.5f * rng.next(); };
 
         // Lost contact: more often and deeper as it wears.
         if (left > 0)
-            left -= controlStep;
+            left -= samples;
         else
         {
             held = { 1.0f, 1.0f };
@@ -157,40 +184,36 @@ public:
     void release() { ring.release(); }
     void reset() noexcept
     {
-        filled = 0;
+        filled = rested = 0;
         segment = live;
         now = old = {};
         fade = 1.0f;
         open = 1.0f;
     }
 
+    /** `n` samples of silence that the effect rested through. */
+    void rest (int n) noexcept { rested = std::min (rested + n, 1 << 30); }
+
     void process (juce::AudioBuffer<float>& b, int n, int numChannels, const Settings& s) noexcept
     {
+        if (rested > 0)
+        {
+            filled = 0; // what is in there is older than the rest
+            // Every jump and every gate is over within 3 ms, so the last 4 ms of the rest tell where it would be without one.
+            for (int i = -std::min (std::exchange (rested, 0), (int) (0.004 * sr)); i < 0; ++i)
+            {
+                follow (s, i);
+                advance();
+            }
+        }
         if (s.mode == off && fade >= 1.0f && segment == live && open >= 1.0f)
         {
             filled = 0; // what was recorded long ago must not come back
             return;
         }
-        const double perSample = s.bpm / (60.0 * sr), samplesPerBeat = 1.0 / std::max (1.0e-9, perSample);
-        const float fadeStep = 1.0f / (0.003f * (float) sr), gateStep = 1.0f / (0.002f * (float) sr);
         for (int i = 0; i < n; ++i)
         {
-            const double pos = s.beats + i * perSample + 1.0e-6; // a hair late, so rounding never puts an edge in the wrong sample
-            std::int64_t id = live;
-            Tap want;
-            float gateTo = 1.0f;
-            if (double start = 0.0, length = 1.0; s.mode != off && windowAt (s.when, pos, start, length))
-                place (s, pos - start, start, length, samplesPerBeat, want, id, gateTo);
-
-            if (id != segment)
-            {
-                old = now; // the last bit goes on under the new one while they cross
-                segment = id;
-                fade = 0.0f;
-            }
-            now = want;
-            open += juce::jlimit (-gateStep, gateStep, gateTo - open);
-
+            follow (s, i);
             for (int ch = 0; ch < numChannels; ++ch)
             {
                 auto& x = b.getWritePointer (ch)[i];
@@ -201,9 +224,7 @@ public:
                 x = y * open;
             }
             ring.advance();
-            filled = std::min (filled + 1, ring.capacity() - 8);
-            old.delay = std::max (0.0, old.delay + old.slope);
-            fade = std::min (1.0f, fade + fadeStep);
+            advance();
         }
     }
 
@@ -243,6 +264,34 @@ public:
 private:
     struct Tap { double delay = 0.0, slope = 0.0; }; // samples behind, and how much further each sample
     static constexpr std::int64_t live = -1;
+
+    /** Where to read at sample `i`, seen from the song position. */
+    void follow (const Settings& s, int i) noexcept
+    {
+        const double perSample = s.bpm / (60.0 * sr);
+        const double pos = s.beats + i * perSample + 1.0e-6; // a hair late, so rounding never puts an edge in the wrong sample
+        std::int64_t id = live;
+        Tap want;
+        float gateTo = 1.0f;
+        if (double start = 0.0, length = 1.0; s.mode != off && windowAt (s.when, pos, start, length))
+            place (s, pos - start, start, length, 1.0 / std::max (1.0e-9, perSample), want, id, gateTo);
+
+        if (id != segment)
+        {
+            old = now; // the last bit goes on under the new one while they cross
+            segment = id;
+            fade = 0.0f;
+        }
+        now = want;
+        const float step = 1.0f / (0.002f * (float) sr);
+        open += juce::jlimit (-step, step, gateTo - open);
+    }
+    void advance() noexcept
+    {
+        filled = std::min (filled + 1, ring.capacity() - 8);
+        old.delay = std::max (0.0, old.delay + old.slope);
+        fade = std::min (1.0f, fade + 1.0f / (0.003f * (float) sr));
+    }
 
     void place (const Settings& s, double t, double start, double length, double samplesPerBeat, Tap& tap, std::int64_t& id, float& gateTo) const noexcept
     {
@@ -298,7 +347,7 @@ private:
 
     double sr = 44100.0;
     DelayLine ring;
-    int filled = 0;
+    int filled = 0, rested = 0;
     std::int64_t segment = live;
     Tap now, old;
     float fade = 1.0f, open = 1.0f;
@@ -319,16 +368,25 @@ public:
         return 1.41421f * x * std::sin (twoPi * phase);
     }
 
-    /** All frequencies up by `step` cycles per sample; down when negative. */
-    float shift (float x, float step) noexcept
+    /** All frequencies up by `step` cycles per sample; down when negative. `which`: at higher sample rates several pairs of
+        chains take the samples in turns (see InTurns), so that the sound turns the same way through them at every rate. */
+    float shift (float x, float step, int which = 0) noexcept
     {
         turn (step);
         // Olli Niemitalo's pair of chains: 90 degrees apart from about 20 Hz to nearly Nyquist.
         static constexpr float a[4] { 0.6923878f * 0.6923878f, 0.9360654322959f * 0.9360654322959f, 0.9882295226860f * 0.9882295226860f, 0.9987488452737f * 0.9987488452737f };
         static constexpr float c[4] { 0.4021921162426f * 0.4021921162426f, 0.8561710882420f * 0.8561710882420f, 0.9722909545651f * 0.9722909545651f, 0.9952884791278f * 0.9952884791278f };
-        const float one = late, two = chain (second, c, x);
-        late = chain (first, a, x);
+        auto& p = pairs[(size_t) which];
+        const float one = p.late, two = chain (p.second, c, x);
+        p.late = chain (p.first, a, x);
         return one * std::cos (twoPi * phase) + two * std::sin (twoPi * phase);
+    }
+
+    /** The tone goes on for a sample nobody hears. */
+    void turn (float step) noexcept
+    {
+        phase += step;
+        phase -= std::floor (phase);
     }
 
 private:
@@ -347,14 +405,9 @@ private:
         return x;
     }
 
-    void turn (float step) noexcept
-    {
-        phase += step;
-        phase -= std::floor (phase);
-    }
-
-    Stage first[4], second[4];
-    float late = 0.0f, phase = 0.0f;
+    struct Pair { Stage first[4], second[4]; float late = 0.0f; };
+    std::array<Pair, InTurns<Pair>::most> pairs;
+    float phase = 0.0f;
 };
 
 } // namespace afax::dsp

@@ -171,6 +171,83 @@ namespace
         s.size = size;
         return s;
     }
+
+    /** A drum loop at 120 BPM after one beat of silence: when the kicks and snares come that carry the beat, and when the hits in between (seconds). */
+    struct Groove
+    {
+        Buffer sound;
+        std::vector<double> main, between;
+    };
+
+    enum class Drum { kick, snare, softSnare, hat, conga };
+
+    void hit (Buffer& b, double sr, double at, Drum drum, juce::Random& rng)
+    {
+        const double hz = 220.0 + 180.0 * rng.nextDouble(); // no two congas are tuned alike
+        double phase = 0.0, last = 0.0;
+        for (int i = 0; i < (int) (0.5 * sr); ++i) // until nothing is left: an end that is cut off would be a hit of its own
+        {
+            const double t = i / sr, noise = rng.nextDouble() * 2.0 - 1.0;
+            phase += twoPi * (45.0 + 70.0 * std::exp (-t / 0.02)) / sr;
+            const double snare = 0.3 * std::exp (-t / 0.05) * std::sin (twoPi * 190.0 * t) + 0.35 * std::exp (-t / 0.06) * noise;
+            const double v = drum == Drum::kick        ? 0.6 * std::exp (-t / 0.09) * std::sin (phase) + 0.05 * std::exp (-t / 0.002) * noise
+                             : drum == Drum::snare     ? snare
+                             : drum == Drum::softSnare ? 0.2 * snare
+                             : drum == Drum::hat       ? 0.1 * std::exp (-t / 0.03) * (noise - last)
+                                                       : 0.5 * std::exp (-t / 0.05) * std::sin (twoPi * hz * t);
+            last = noise;
+            if (const int k = juce::roundToInt (at * sr) + i; k < b.getNumSamples())
+                for (int ch = 0; ch < 2; ++ch)
+                    b.addSample (ch, k, (float) v);
+        }
+    }
+
+    /** Kicks on 1 and on the "and" of 3, snares on 2 and 4, hats and soft snares in between. */
+    Groove twoStep (double sr, int bars)
+    {
+        Groove g { Buffer (2, (int) ((0.5 + 2.0 * bars) * sr)), {}, {} };
+        g.sound.clear();
+        juce::Random rng (11);
+        const std::pair<double, Drum> hits[] { { 0.0, Drum::kick }, { 0.5, Drum::hat }, { 1.0, Drum::snare }, { 1.5, Drum::hat }, { 1.75, Drum::softSnare },
+                                               { 2.0, Drum::hat }, { 2.5, Drum::kick }, { 3.0, Drum::snare }, { 3.5, Drum::hat }, { 3.75, Drum::softSnare } };
+        for (int bar = 0; bar < bars; ++bar)
+            for (auto [beat, drum] : hits)
+            {
+                const double at = 0.5 + 2.0 * bar + 0.5 * beat;
+                hit (g.sound, sr, at, drum, rng);
+                (drum == Drum::kick || drum == Drum::snare ? g.main : g.between).push_back (at);
+            }
+        return g;
+    }
+
+    /** How alike two sounds are just after a time, however loud: 1 the same, 0 something else. */
+    double likeness (const Buffer& out, const Buffer& in, double sr, double at, int late)
+    {
+        double cross = 0.0, a = 1.0e-9, b = 1.0e-9;
+        for (int i = (int) ((at + 0.002) * sr); i < (int) ((at + 0.05) * sr); ++i)
+            if (i + late < out.getNumSamples())
+            {
+                const double x = in.getSample (0, i), y = out.getSample (0, i + late);
+                cross += x * y;
+                a += x * x;
+                b += y * y;
+            }
+        return cross / std::sqrt (a * b);
+    }
+
+    /** How many of the hits play themselves, in percent; those of the first bar don't count, because little has come before them. */
+    int stayed (const Buffer& out, const Groove& g, const std::vector<double>& times, double sr, int late)
+    {
+        int all = 0, same = 0;
+        for (double at : times)
+            if (at > 2.4)
+            {
+                ++all;
+                same += likeness (out, g.sound, sr, at, late) > 0.97 ? 1 : 0;
+            }
+        REQUIRE (all > 0);
+        return 100 * same / all;
+    }
 } // namespace
 
 TEST_CASE ("Peikko with nothing turned up only delays the sound, by the latency it reports", "[dsp][peikko][v080]")
@@ -285,6 +362,54 @@ TEST_CASE ("The attack of a drum hit is as tall as it was, also in a new order",
             s.scatter = scatter;
             CHECK (juce::Decibels::gainToDecibels (shift (in, s).getMagnitude (0, in.getNumSamples()) / before) < 3.0f);
         }
+}
+
+TEST_CASE ("Scatter leaves the kicks and snares that carry the beat where they are", "[peikko][v110]")
+{
+    using Sound = Effect::Sound;
+    for (double sr : { 44100.0, 48000.0, 96000.0 })
+    {
+        const auto loop = twoStep (sr, 8);
+        auto play = [&] (Sound sound)
+        {
+            Rig r (EffectId::peikko, sr);
+            r.p.getEffectHost().get ((int) EffectId::peikko).setSound (sound);
+            r.set ("peikko.mode", 1.0f);
+            r.set ("peikko.scatter", 100.0f);
+            return std::pair { r.run (loop.sound), r.p.getLatencySamples() };
+        };
+        INFO (sr << " Hz");
+        const auto [now, late] = play (Sound::latest);
+        CHECK (stayed (now, loop, loop.main, sr, late) == 100);
+        CHECK (stayed (now, loop, loop.between, sr, late) < 25); // one in ten finds nothing to swap with that is new enough
+        const auto [then, late2] = play (Sound::v1); // a project of v1.0.0 keeps its own new order
+        CHECK (stayed (then, loop, loop.main, sr, late2) < 50);
+    }
+}
+
+TEST_CASE ("Where every hit is a strong one, Scatter leaves those on the host's beats", "[dsp][peikko][v110]")
+{
+    // Congas on every sixteenth, at several tempos. At 70 BPM people nod twice as often as the host counts.
+    for (auto [bpm, nods] : { std::pair { 120.0, 1.0 }, { 70.0, 0.5 }, { 174.0, 1.0 }, { 200.0, 1.0 } })
+    {
+        Groove g { Buffer (2, (int) (12.0 * rate)), {}, {} };
+        g.sound.clear();
+        juce::Random rng (12);
+        for (int k = 0; 15.0 * k / bpm < 11.5; ++k)
+        {
+            const double at = 15.0 * k / bpm, along = 0.25 * k / nods;
+            hit (g.sound, rate, at, Drum::conga, rng);
+            (std::abs (along - std::round (along)) < 0.01 ? g.main : g.between).push_back (at);
+        }
+        auto s = with (Shifter::Mode::drums, 0.0f, 0.0f);
+        s.scatter = 1.0f;
+        s.keepsBeat = true;
+        Shifter engine;
+        const auto out = shift (g.sound, s, 256, [&, tempo = bpm] (Settings&, double t) { engine.setBeat (tempo, t * tempo / 60.0); }, &engine);
+        INFO (bpm << " BPM");
+        CHECK (stayed (out, g, g.main, rate, engine.getLatencySamples()) == 100);
+        CHECK (stayed (out, g, g.between, rate, engine.getLatencySamples()) < 25);
+    }
 }
 
 TEST_CASE ("Texture moves a whole chord, and every note in it stays a note", "[dsp][peikko][v080]")

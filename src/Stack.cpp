@@ -13,38 +13,6 @@ namespace
     const juce::Identifier mainProp { "main" }, onProp { "on" }, selectedProp { "selected" }, numberProp { "n" }, unitProp { "unit" }, idProp { "id" };
     constexpr const char* fileExtension = ".afaxstack";
 
-    /** Effects that may stop working while they have nothing to do. All they remember fades with the
-        sound. Not here: whatever runs on a clock (a sweep would come back at another place), makes
-        sound of its own, or measures a whole song. */
-    bool mayRest (EffectId id)
-    {
-        switch (id)
-        {
-            case EffectId::iikuu:
-            case EffectId::moltibandi:
-            case EffectId::presoori:
-            case EffectId::diilei:
-            case EffectId::riiverbi:
-            case EffectId::dissari:
-            case EffectId::nakkimuki:
-            case EffectId::diiassari:
-            case EffectId::takakontti:
-                return true;
-            case EffectId::masteri:
-            case EffectId::flainsari:
-            case EffectId::feisseri:
-            case EffectId::bittikrassari:
-            case EffectId::limitteri:
-            case EffectId::chorus:
-            case EffectId::loyly:
-            case EffectId::suodatin:
-            case EffectId::peikko:
-            case EffectId::count:
-                break;
-        }
-        return false;
-    }
-
     bool quieterThan (const juce::AudioBuffer<float>& b, int numSamples, float limit) noexcept
     {
         for (int ch = 0; ch < b.getNumChannels(); ++ch)
@@ -696,7 +664,7 @@ double Stack::getTailSeconds() const
 int Stack::getNumResting() const
 {
     const auto l = getLayout();
-    return (int) std::count_if (l.begin(), l.end(), [] (const Unit& u) { return u->idle.resting.load(); });
+    return ! restingAllowed.load() ? 0 : (int) std::count_if (l.begin(), l.end(), [] (const Unit& u) { return u->idle.resting.load(); });
 }
 
 //==============================================================================
@@ -769,27 +737,31 @@ void Stack::process (juce::AudioBuffer<float>& main, const juce::AudioBuffer<flo
     }
 }
 
-void Stack::runUnit (AfaxProcessor& unit, juce::AudioBuffer<float>& buffer, const juce::AudioBuffer<float>* key, double bpm, double beats) noexcept
+/** Lets one effect play a block, or rest once there has been nothing to do for a while. */
+void Stack::runUnit (AfaxProcessor& unit, juce::AudioBuffer<float>& buffer, const juce::AudioBuffer<float>* key, double bpm, double beats, bool alone) noexcept
 {
     const int n = buffer.getNumSamples();
-    auto& rest = unit.idle;
-    const bool quiet = quieterThan (buffer, n, 1.0e-9f) && (key == nullptr || quieterThan (*key, n, 1.0e-9f));
-    if (rest.resting.load (std::memory_order_relaxed))
+    auto& idle = unit.idle;
+    const bool nothingToDo = quieterThan (buffer, n, 1.0e-9f) && (key == nullptr || ! unit.hearsKey() || quieterThan (*key, n, 1.0e-9f)) && ! unit.settingsMoved (bpm);
+    if (idle.resting.load (std::memory_order_relaxed))
     {
-        if (quiet && restingAllowed.load (std::memory_order_relaxed))
+        if (nothingToDo)
         {
+            buffer.clear();
+            if (restingAllowed.load (std::memory_order_relaxed))
+                return unit.rest (buffer, bpm, beats);
+            unit.processUnit (buffer, key, bpm, beats, alone);
             buffer.clear();
             return;
         }
-        unit.stopResting();
-        unit.settleControls();
+        unit.wakeUp();
     }
-    unit.processUnit (buffer, key, bpm, beats, false);
+    idle.quiet = nothingToDo;
+    unit.processUnit (buffer, key, bpm, beats, alone);
 
-    rest.quietFor = quiet && quieterThan (buffer, n, 1.0e-7f) ? juce::jmin (rest.quietFor + n, 1 << 30) : 0;
-    if ((double) rest.quietFor > restSeconds * rate && restingAllowed.load (std::memory_order_relaxed) && mayRest (unit.getActiveEffect())
-        && ! unit.isMoving() && (double) rest.quietFor > unit.getUnitTail() * rate + unit.getUnitLatency())
-        rest.resting.store (true);
+    idle.quietFor = idle.quiet && quieterThan (buffer, n, silence) ? juce::jmin (idle.quietFor + n, 1 << 30) : 0;
+    if (idle.quietFor > juce::jmax (restSeconds, unit.getUnitTail()) * rate + unit.getUnitLatency() && unit.canRest())
+        idle.resting.store (true);
 }
 
 void Stack::processPart (juce::AudioBuffer<float>& buffer, const juce::AudioBuffer<float>* key, double bpm, double beats) noexcept
@@ -810,7 +782,7 @@ void Stack::processPart (juce::AudioBuffer<float>& buffer, const juce::AudioBuff
     if (chain.units.size() == 1 && chain.units[0] == &mainEffect) // exactly as it was before there were chains
     {
         gate (0);
-        mainEffect.processUnit (buffer, key, bpm, beats, true);
+        runUnit (mainEffect, buffer, key, bpm, beats, true);
         gate (1);
         return;
     }
@@ -845,35 +817,20 @@ void Stack::processPart (juce::AudioBuffer<float>& buffer, const juce::AudioBuff
             itsKey = part (chain.keyBuffer, 0, n);
         }
         gate (k);
-        runUnit (unit, buffer, usesKey ? &itsKey : nullptr, bpm, beats - late * beatsPerSample);
+        runUnit (unit, buffer, usesKey ? &itsKey : nullptr, bpm, beats - late * beatsPerSample, false);
         late += unit.getUnitLatency();
     }
     gate ((int) chain.units.size());
 
     // Around the whole chain: Bypass, Delta and Level Match, against what came in, equally late.
-    late = juce::jmin (late, chain.dry.capacity());
-    for (int i = 0; i < n; ++i)
-    {
-        for (int ch = 0; ch < nch; ++ch)
-        {
-            auto* d = chain.dryBuffer.getWritePointer (ch);
-            chain.dry.push (ch, d[i]);
-            if (late > 0)
-                d[i] = chain.dry.readInt (ch, late);
-        }
-        chain.dry.advance();
-    }
+    late = juce::jmin (late, chain.dry.capacity() - dsp::longestRun);
+    chain.dry.delay (chain.dryBuffer.getArrayOfWritePointers(), nch, n, late);
 
     double dryPow = 0.0, fxPow = 0.0;
     for (int ch = 0; ch < nch; ++ch)
     {
-        const auto* d = chain.dryBuffer.getReadPointer (ch);
-        const auto* f = buffer.getReadPointer (ch);
-        for (int i = 0; i < n; ++i)
-        {
-            dryPow += (double) d[i] * d[i];
-            fxPow += (double) f[i] * f[i];
-        }
+        dryPow += dsp::energy (chain.dryBuffer.getReadPointer (ch), n);
+        fxPow += dsp::energy (buffer.getReadPointer (ch), n);
     }
     const double count = juce::jmax (1, n * nch), a = 1.0 - std::exp (-(double) n / (1.5 * rate));
     matchDryPow += a * (dryPow / count - matchDryPow);

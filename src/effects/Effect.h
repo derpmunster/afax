@@ -6,6 +6,7 @@
 #include <array>
 #include <atomic>
 #include <cmath>
+#include <cstdint>
 
 namespace afax
 {
@@ -159,18 +160,40 @@ public:
     static constexpr int maxCrossovers = 2;
     virtual int getCrossovers (float* /*hz*/) const noexcept { return 0; }
 
-    /** Fixes in v1.0.0 that would change how a project sounds are left out of projects, versions
-        and presets saved before it. Loading a factory preset brings them in. */
-    virtual bool hasOldSound() const noexcept { return false; }
-    void setOldSound (bool old) noexcept { oldSound.store (old && hasOldSound()); }
-    bool isOldSound() const noexcept { return oldSound.load (std::memory_order_relaxed); }
+    /** Fixes that would change how a project sounds are left out of projects, versions and presets
+        saved before them. Loading a factory preset brings them in. This is whose sound an effect has:
+        that of before v1.0.0, that of v1.0.0, or its own. */
+    enum class Sound { beforeV1, v1, latest };
+    void setSound (Sound s) noexcept
+    {
+        if (s == Sound::beforeV1 && ! changedInV1())
+            s = Sound::v1;
+        if (s == Sound::v1 && ! changedSinceV1())
+            s = Sound::latest;
+        whoseSound.store (s);
+    }
+    Sound getSound() const noexcept { return whoseSound.load (std::memory_order_relaxed); }
+    bool isFromBeforeV1() const noexcept { return getSound() == Sound::beforeV1; }
+    bool isFromV1() const noexcept { return getSound() != Sound::latest; } // or from before it
+    virtual bool changedInV1() const noexcept { return false; }
+    virtual bool changedSinceV1() const noexcept { return false; }
 
     virtual int getLatencySamples() const { return 0; }
     virtual double getTailSeconds() const { return 0.0; }
 
+    /** Resting (DECISIONS.md D101): once nothing has come in or gone out for a few seconds, process() isn't called any
+        more until a sound comes in or somebody touches a control. By then everything an effect remembers has faded, or
+        it says here that it needs more time, like a compressor that hasn't quite let go yet. Audio thread. */
+    virtual bool canRest() const noexcept { return true; }
+    /** Takes the place of process() meanwhile. Sweeps, random numbers and all else that runs on a clock go on, to be
+        exactly where they would have been without the rest. There is only silence in `main`. Audio thread. */
+    virtual void rest (const ProcessContext&) noexcept {}
+    /** Another number whenever one of its controls has moved. */
+    virtual std::uint64_t getControlsState() const noexcept { return 0; }
+
 private:
     EffectId id;
-    std::atomic<bool> oldSound { false };
+    std::atomic<Sound> whoseSound { Sound::latest };
 };
 
 /** Builds one (unprepared) instance of each effect, in EffectId order. */

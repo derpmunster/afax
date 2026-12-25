@@ -163,6 +163,11 @@ public:
         wasTaming = taming;
         if (solo > 0)
             setupSolo (solo - 1);
+        if (lastSolo.changes (! listening ? 0 : soloIsCut ? 1 : 2))
+        {
+            soloFilter.reset();
+            soloCut.reset();
+        }
         const bool levelling = ! juce::exactlyEqual (makeupTo, 1.0f) || ! juce::exactlyEqual (makeup.now, 1.0f);
 
         for (int i = 0; i < n; ++i)
@@ -252,6 +257,16 @@ public:
             analyserPos.store (wp, std::memory_order_release);
         roomShown.store (rooming);
         tameShown.store (taming);
+    }
+
+    void rest (const ProcessContext& c) noexcept override
+    {
+        const int n = c.main.getNumSamples();
+        untilUpdate = dsp::countedDown (untilUpdate, n, updateEvery);
+        if (wasRooming)
+            room.rest (n);
+        if (wasTaming)
+            harsh.rest (n);
     }
 
     bool usesSidechain() const override { return true; }
@@ -398,7 +413,7 @@ private:
     {
         const auto s = target (k);
         soloRoute = s.route;
-        soloIsCut = s.type == lowCut || s.type == highCut;
+        soloIsCut = isCutType (s.type);
         // A cut lets you hear what it removes; a shelf, its end; anything else, its own range.
         if (soloIsCut)
             soloCut.setup (s.type == highCut, sr, s.freq, 4);
@@ -447,7 +462,10 @@ private:
     float bp (int band, int param) const noexcept { return p (band * perBand + param); }
     int bpi (int band, int param) const noexcept { return juce::roundToInt (bp (band, param)); }
 
-    bool isCut (int k) const noexcept { const int t = bpi (k, type); return t == lowCut || t == highCut; }
+    static bool isCutType (int t) noexcept { return t == lowCut || t == highCut; }
+    bool isCut (int k) const noexcept { return isCutType (bpi (k, type)); }
+    /** Whether a filter's first or second channel is in use: Mid and Side need only the first. */
+    static bool works (int route, int ch) noexcept { return ch == 0 ? route != right : route == stereo || route == right; }
 
     bool isActive (int k) const noexcept
     {
@@ -482,7 +500,15 @@ private:
                 bd.cut.reset();
             }
         }
-        bd.now.type = to.type; // lists switch at once
+        // Lists switch at once. A filter that stood still until now starts empty (D102).
+        const bool cutNow = isCutType (to.type);
+        for (int ch = 0; ch < 2; ++ch)
+            if (works (to.route, ch) && ! (works (bd.now.route, ch) && cutNow == isCutType (bd.now.type)))
+            {
+                bd.svf.reset (ch);
+                bd.cut.reset (ch);
+            }
+        bd.now.type = to.type;
         bd.now.slope = to.slope;
         bd.now.route = to.route;
         bd.active = bd.wanted || bd.amount > 0.0f;
@@ -531,7 +557,7 @@ private:
         const int t = s.type;
         const float f = s.freq, g = s.gain + extraGainDb, qq = s.q;
         bd.route = s.route;
-        bd.isCut = t == lowCut || t == highCut;
+        bd.isCut = isCutType (t);
         switch (t)
         {
             case bell:      bd.svf.setup (dsp::Svf::Type::bell, fs, f, qq, g); break;
@@ -566,6 +592,7 @@ private:
     double makeupKey = 0.0;
     dsp::Svf soloFilter;
     dsp::CutFilter soloCut;
+    dsp::Switch lastSolo;
     int soloRoute = stereo;
     bool soloIsCut = false, fresh = true, wasRooming = false, wasTaming = false;
     std::atomic<bool> roomShown { false }, tameShown { false };

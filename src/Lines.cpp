@@ -9,7 +9,7 @@ namespace
 {
     const juce::Identifier linesType { "LINES" }, lineType { "LINE" }, valueType { "P" };
     const juce::Identifier activeProp { "active" }, idProp { "id" }, valueProp { "v" };
-    constexpr const char* oldSoundId = "old_sound"; // not a parameter: see Effect::setOldSound
+    constexpr const char *oldSoundId = "old_sound", *v1SoundId = "v1_sound"; // not parameters: see Effect::Sound
 } // namespace
 
 Lines::Lines (juce::AudioProcessorValueTreeState& s, UndoHistory& u, std::vector<std::unique_ptr<Effect>>& e) : state (s), undo (u), effects (e) {}
@@ -42,8 +42,11 @@ Lines::Snapshot Lines::capture() const
         if (auto* ranged = dynamic_cast<juce::RangedAudioParameter*> (p))
             if (ranged->getParameterID().startsWith (prefix))
                 snap.push_back ({ ranged->getParameterID(), ranged->getValue() });
-    if (const auto& effect = *effects[(size_t) effectParam->getIndex()]; effect.hasOldSound())
-        snap.push_back ({ oldSoundId, effect.isOldSound() ? 1.0f : 0.0f });
+    const auto& effect = *effects[(size_t) effectParam->getIndex()];
+    if (effect.changedInV1())
+        snap.push_back ({ oldSoundId, effect.isFromBeforeV1() ? 1.0f : 0.0f });
+    if (effect.changedSinceV1())
+        snap.push_back ({ v1SoundId, effect.isFromV1() ? 1.0f : 0.0f });
     return snap;
 }
 
@@ -59,17 +62,21 @@ void Lines::recall (const Snapshot& snap, const juce::String& undoName)
     for (const auto& v : snap) // the effect choice comes first, then its parameters
         set (v.id, v.normalised);
 
-    // The effect is the stored one by now. Versions stored before v1.0.0 say nothing, and are old.
+    // The effect is the stored one by now. Versions stored before v1.0.0 say nothing about its sound, and those
+    // stored by v1.0.0 only whether it is an even older one.
     auto* effectParam = dynamic_cast<juce::AudioParameterChoice*> (state.getParameter (ParamIDs::effect));
-    if (auto& effect = *effects[(size_t) effectParam->getIndex()]; effect.hasOldSound())
+    auto& effect = *effects[(size_t) effectParam->getIndex()];
+    const auto isOld = [&snap] (const char* id)
     {
-        const auto it = std::find_if (snap.begin(), snap.end(), [] (const Value& s) { return s.id == oldSoundId; });
-        UndoHistory::changeOldSound (undo, effect, it == snap.end() || it->normalised > 0.5f);
-    }
+        const auto it = std::find_if (snap.begin(), snap.end(), [id] (const Value& s) { return s.id == id; });
+        return it == snap.end() || it->normalised > 0.5f;
+    };
+    UndoHistory::changeSound (undo, effect, effect.changedInV1() && isOld (oldSoundId) ? Effect::Sound::beforeV1
+                                            : isOld (v1SoundId) ? Effect::Sound::v1 : Effect::Sound::latest);
 
     // Settings from after the version was stored, by an older ÄfÄX: as it sounded then.
     for (const auto& v : capture())
-        if (v.id != oldSoundId && std::none_of (snap.begin(), snap.end(), [&v] (const Value& s) { return s.id == v.id; }))
+        if (v.id != oldSoundId && v.id != v1SoundId && std::none_of (snap.begin(), snap.end(), [&v] (const Value& s) { return s.id == v.id; }))
         {
             auto normalised = state.getParameter (v.id)->getDefaultValue();
             for (const auto& old : legacyDefaults)

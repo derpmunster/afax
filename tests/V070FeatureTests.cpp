@@ -340,7 +340,7 @@ TEST_CASE ("Worn: nothing at zero, then duller, thinner and less steady, without
         {
             const int len = std::min (480, b.getNumSamples() - pos);
             juce::AudioBuffer<float> chunk (b.getArrayOfWritePointers(), 2, pos, len);
-            w.process (chunk, len, 2, amount, rate);
+            w.process (chunk, len, 2, amount, rate, 1);
         }
         return b;
     };

@@ -614,8 +614,8 @@ TEST_CASE ("Effects with nothing to do rest, and nobody hears it", "[stack]")
     int resting = 0, awake = 0;
     const auto rested = play (true, resting), never = play (false, awake);
     CHECK (awake == 0);
-    CHECK (resting == 6); // all but the flanger, whose sweep goes on
-    CHECK (difference (rested, never) < 5.0e-5f); // -86 dB, from meters and followers that stood still while resting
+    CHECK (resting == 7); // the flanger too: its sweep goes on meanwhile (see RestTests.cpp)
+    CHECK (difference (rested, never) < 1.0e-5f);
 }
 
 TEST_CASE ("A long reverb rings out before it rests", "[stack]")
@@ -654,7 +654,7 @@ TEST_CASE ("Every ready-made stack loads, plays and is saved", "[stack]")
         const auto out = r.run (in);
         CHECK (isFinite (out));
     }
-    CHECK (names.size() >= 50);
+    CHECK (names.size() >= 180);
     for (auto* drum : { "Kick", "Snare", "Hats", "Cymbals", "Percussion" })
         for (auto* genre : { "Pop", "Hip-Hop", "Trap", "Rock", "Metal", "Funk", "Jazz", "Reggae", "House", "Techno", "Drum and Bass", "Lo-Fi" })
             CHECK (std::count_if (names.begin(), names.end(), [&] (const juce::String& n) { return n.startsWith (juce::String (drum) + ": " + genre + ", "); }) == 1);

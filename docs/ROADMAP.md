@@ -261,3 +261,23 @@ Brief: `docs/prompts/INSTALLER_1_0.md` (approved by Eetu, 2026-12-22). From here
 
 - Two chains side by side (parallel), and one Mix for the whole chain.
 - Comparing whole chains with versions 1-4.
+
+## v1.1.0: more stacks (D90, D91)
+
+| Item | Status |
+| --- | --- |
+| 60 more stacks, 55 of them for one kind of drum on its own, 180 in all | done, levels set by measurement; approved by Eetu (2026-12-23) |
+| Every stack on 79 different recordings, at three levels (`afax_preset_check --wide`) | done; two very quiet cases are left, see D91 |
+| Recordings of Eetu's own in that test | waiting for files; any WAV with a name like `drums_mine.wav` joins in |
+
+## v1.1.0: improvement rounds over Christmas (Eetu, 2026-12-23)
+
+| Round | Status |
+| --- | --- |
+| 1. Random stacks: buffer sizes, sample rates, automation, saving, undo | done, in 1.0: four faults found and fixed (D77, D78) |
+| 2. Processor use of full stacks | done: a typical stack takes 1.0 % of a core instead of 2.7 %, with the same sound (D81, D82) |
+| 3. Presets in 96 kHz projects | done: 154 presets were off by more than 1 % of the loudness, now 45, 36 of them in Peikko, which picks its cuts partly by chance; projects from 1.0 keep their sound (D83 to D85) |
+| 4. Factory presets that are too loud, too quiet or nearly alike | done: Suodatin's Auto Gain goes by the ear (D88), a percussion preset leaves the toms alone, and 23 presets that sounded like another one have their own sound (D89). `afax_preset_check --wide --presets` plays all of them on 79 recordings at three levels: 34 of 1,475 are too loud, too quiet or have high peaks on a few of those, because of what they are for |
+| 5. The window with eight effects at every size | done: it remembers its size (D86) and rests while nothing plays (D87); a long name fits its tile; opening it or going to another effect takes about 5 ms |
+| 6. Effects on silent tracks | done: every effect rests in silence, also when it is alone, and takes 0.01 to 0.1 % of a core instead of 0.1 to 1.2 %. A typical stack takes 0.08 % instead of 0.47 %. Its sweeps go on meanwhile, so nobody hears that it rested (D101). Found on the way: clicks when playback starts, or when a control is turned while nothing plays. They are gone, in old projects too (D102) |
+| Peikko's Scatter on drums | done: it leaves the main kick and snare in place and swaps the hits in between (Eetu, 2026-12-25). Projects from 1.0 keep their order of hits (D103) |

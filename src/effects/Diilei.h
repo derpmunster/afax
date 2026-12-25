@@ -99,7 +99,7 @@ public:
     {
         line.clear();
         lp.reset(); hp.reset(); sat.reset(); wear.reset(); duckEnv.reset();
-        wow.reset (0.0f); flutter.reset (0.3f);
+        swings.reset ({ 0.0f, 0.3f });
         fb = {};
         curDelay = -1.0f;
         fadePos = 1.0f;
@@ -163,16 +163,30 @@ public:
         }
         const bool smearing = smearAmt.active (smearTo), reversing = reverseAmt.active (reverseTo);
         const bool filtering = filterAmt.active (filterTo), pitching = pitchMix.active (pitchTo);
-        if (smearing && ! wasSmearing)
-            blur.clear(); // what was left in it when it was last on must not come back
-        wasSmearing = smearing;
+        // What was left in a part when it was last on must not come back (D102).
+        if (smearOn.starts (smearing))
+            blur.clear();
+        if (filterOn.starts (filtering))
+        {
+            loopFilter.reset();
+            plainFilter.reset();
+        }
+        if (inputOn.starts (! frz))
+        {
+            lp.reset(); hp.reset(); sat.reset();
+        }
+        if (wearOn.starts (! frz && m != 0))
+            wear.reset();
         if (pi (pitch) > 0)
             speed = dsp::pitchChoiceSpeed (pi (pitch));
         if (pi (filterType) > 0)
             shownFilter = pi (filterType);
-        const bool guarded = fbAmt > 0.95f, oldLoop = isOldSound();
+        const bool guarded = fbAmt > 0.95f, oldLoop = isFromBeforeV1();
         const float guardBack = 1.0f - dsp::msToCoeff (150.0f, sr);
 
+        const Four swingSteps = stepOfSwings();
+        dsp::CutFilter::Both top (lp), bottom (hp);
+        dsp::OnePole::Both worn (wear);
         for (int i = 0; i < n; ++i)
         {
             if (glideMode)
@@ -203,12 +217,19 @@ public:
                     duckIn = std::max (duckIn, std::abs (c.sidechain->getReadPointer (1)[i]));
             }
             const float d = duckEnv.process (duckIn, 0);
-            const float duckGain = 1.0f - duckAmt * juce::jlimit (0.0f, 1.0f, (dsp::gainToDb (d) + 40.0f) / 34.0f);
+            const float duckGain = duckAmt > 0.0f ? 1.0f - duckAmt * juce::jlimit (0.0f, 1.0f, (dsp::gainToDb (d) + 40.0f) / 34.0f) : 1.0f;
 
             // Wow (slow) and flutter (fast) for tape/BBD; tiny drift for digital.
             // Depth at 100 %: wow ±1.5 ms, flutter ±0.15 ms, about ±18 cents on each pass.
-            const float modS = modAmt * (0.0015f * (float) sr * wow.process (sr, 0.6f, dsp::Lfo::Shape::sine)
-                                         + 0.00015f * (float) sr * flutter.process (sr, 6.5f, dsp::Lfo::Shape::sine));
+            float modS = 0.0f;
+            if (modAmt > 0.0f)
+            {
+                float wow, flutter;
+                swings.process (swingSteps, 0.0f).store (wow, flutter);
+                modS = modAmt * (0.0015f * (float) sr * wow + 0.00015f * (float) sr * flutter);
+            }
+            else
+                swings.advance (swingSteps);
 
             float wet[2];
             for (int ch = 0; ch < 2; ++ch)
@@ -224,8 +245,8 @@ public:
             const float held[2] { wet[0], wet[1] }; // Freeze loops this, untouched by the stages below
             if (pitching)
             {
-                const float grain = std::min (0.085f * (float) sr, 1.6f * curDelay);
-                heads.step (speed, std::max (64.0f, grain));
+                const float grain = grainNow();
+                heads.step (speed, std::max (shortestGrain, grain));
                 const float a = pitchMix.next (pitchTo);
                 const float base = std::max (curDelay, dsp::PitchHeads::swing (speed, grain) + heads.jitterSamples + 2.0f);
                 for (int ch = 0; ch < 2; ++ch)
@@ -277,7 +298,8 @@ public:
                     // tone Resonance picks out lasts as long as the rest. So Resonance neither turns the
                     // echoes down nor starts a howl. Until v1.0.0 the whole filter went round, turned down
                     // until its peak sat at 0 dB, and a high Resonance ended the echo at any Feedback.
-                    plainLoop = ! oldLoop && shownFilter != 2;
+                    if (const bool was = std::exchange (plainLoop, ! oldLoop && shownFilter != 2); plainLoop && ! was)
+                        plainFilter.reset();
                     if (plainLoop)
                         plainFilter.setup (shownFilter == 1 ? dsp::Svf::Type::lowPass : dsp::Svf::Type::highPass, sr,
                                            shownFilter == 1 ? std::min (0.45f * (float) sr, 1.6f * freqGlide.now) : freqGlide.now / 1.6f, 0.707f);
@@ -306,19 +328,20 @@ public:
                 send[1] = (frz ? 0.0f : inR) + (frz ? 1.0f : fbAmt) * fb[1];
             }
 
+            if (! frz)
+            {
+                Four s = bottom.process (top.process ({ send[0], send[1] }));
+                s = sat.process (s * drv) / drv; // keeps runaway feedback musical
+                if (m != 0)
+                    s = worn.lowPass (s);
+                s.store (send[0], send[1]);
+                if (m == 2)
+                    for (float& x : send)
+                        x += 0.0004f * noiseGen.next();
+            }
             for (int ch = 0; ch < 2; ++ch)
             {
-                float s = send[ch];
-                if (! frz)
-                {
-                    s = hp.process (lp.process (s, ch), ch);
-                    s = sat.process (s * drv, ch) / drv; // keeps runaway feedback musical
-                    if (m != 0)
-                        s = wear.lowPass (s, ch);
-                    if (m == 2)
-                        s += 0.0004f * noiseGen.next();
-                }
-                line.push (ch, s);
+                line.push (ch, send[ch]);
                 fb[(size_t) ch] = frz ? held[ch] : back[ch];
             }
             line.advance();
@@ -348,9 +371,23 @@ public:
         delayMs.store (ms);
     }
 
+    /** Wow and flutter, the heads of Echo Pitch and the turns of Reverse go on. */
+    void rest (const ProcessContext& c) noexcept override
+    {
+        const int n = c.main.getNumSamples();
+        swings.advance (stepOfSwings(), n);
+        if (pitchMix.now > 0.0f)
+            heads.rest (std::max (shortestGrain, grainNow()), n);
+        if (reverseAmt.now > 0.0f)
+            reversePos = (reversePos + n) % reverseLen;
+        filterWait = dsp::countedDown (filterWait, n, filterEvery);
+    }
+
     bool usesSidechain() const override { return true; }
-    bool hasOldSound() const noexcept override { return true; }
+    bool changedInV1() const noexcept override { return true; }
     double getTailSeconds() const override { return 10.0; }
+    /** At Level 0 % nobody hears whether the echoes still go round. */
+    bool canRest() const noexcept override { return p (level) > 0.0f; }
     juce::String getStatusText() const override { return juce::String (juce::roundToInt (delayMs.load())) + " ms"; }
 
     struct Tap { float at, gain, pan; }; // fraction of the echo time, level, -1 left to +1 right
@@ -379,13 +416,18 @@ public:
     }
 
 private:
+    using Four = dsp::Four;
+    Four stepOfSwings() const noexcept { return { (float) (0.6f / sr), (float) (6.5f / sr) }; } // wow, flutter
+    float grainNow() const noexcept { return std::min (0.085f * (float) sr, 1.6f * curDelay); } // of Echo Pitch
+    static constexpr float shortestGrain = 64.0f;
+
     double sr = 44100.0;
     dsp::DelayLine line;
     dsp::CutFilter lp, hp;
     dsp::Adaa<dsp::shapers::Tanh> sat;
     dsp::OnePole wear;
     dsp::EnvelopeFollower duckEnv;
-    dsp::Lfo wow, flutter;
+    dsp::SineLfos swings; // wow and flutter
     dsp::Noise noiseGen;
     std::array<float, 2> fb {};
     float curDelay = -1.0f, prevDelay = 0.0f; // samples; prevDelay is the time being faded out
@@ -434,7 +476,8 @@ private:
     dsp::Glide smearAmt, reverseAmt, filterAmt, pitchMix, freqGlide, resoGlide;
     int reversePos = 0, reverseLen = 0, filterWait = 0, shownFilter = 1, patternNow = 0, patternOld = 0;
     float speed = 2.0f, peak = 1.0f, wetGuard = 1.0f;
-    bool fresh = true, wasSmearing = false, plainLoop = false;
+    bool fresh = true, plainLoop = false;
+    dsp::Switch smearOn, filterOn, inputOn, wearOn;
 };
 
 } // namespace afax

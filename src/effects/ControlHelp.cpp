@@ -409,7 +409,7 @@ namespace
             { "peikko.pitch", "Moves the note up or down in whole semitones. The voice keeps its size." },
             { "peikko.fine", "Fine tuning in cents, a hundredth of a semitone each." },
             { "peikko.grain", "Length of the pieces the sound is cut into. In Voice, how long each one is held: longer is more robotic." },
-            { "peikko.scatter", "Takes the pieces from further and further back, until the words fall apart." },
+            { "peikko.scatter", "Takes the pieces from further and further back, until the words fall apart. In Drums the hits between the main ones swap places." },
             { "peikko.spread", "Widens the sound with a slightly late, slightly sharp double at the sides. It is gone in mono." },
             { "peikko.freeze", "Turns the sound to stone: holds this moment until you let go. In Drums the last hit rolls on in time." },
             { "peikko.melody", "Voice only. Own keeps the melody, Nearest Note tunes it, and One Note sings it all on one note." },

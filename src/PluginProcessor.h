@@ -1,6 +1,7 @@
 #pragma once
 
 #include "EffectHost.h"
+#include "LastWindowSize.h"
 #include "Lines.h"
 #include "Movement.h"
 #include "Presets.h"
@@ -144,13 +145,21 @@ public:
     bool isMoving() const noexcept { return movement.isMoving(); }
     void enterChain() noexcept;
     void flushUnit() noexcept;
-    void settleControls() noexcept;
+
+    /** Resting while there is nothing to do (see Stack::runUnit). */
     struct Rest
     {
-        int quietFor = 0;
         std::atomic<bool> resting { false };
+        bool quiet = false;         // nothing comes in, nobody is at the controls, and the effect itself gives nothing
+        int quietFor = 0;           // for that many samples
+        std::int64_t restedFor = 0; // samples
+        std::uint64_t settings = 0; // what everything was set to
+        double bpm = 0.0;
     } idle;
-    void stopResting() noexcept { idle.quietFor = 0; idle.resting.store (false); }
+    bool settingsMoved (double bpm) noexcept;
+    bool canRest() const noexcept { return ! isMoving() && (stopped || host.canRest ((int) getSelectedEffect())); }
+    void rest (juce::AudioBuffer<float>&, double bpm, double beats) noexcept;
+    void wakeUp() noexcept;
 
     /** Set Level: listens to the track, then sets the Trim parameter. Message thread. */
     SetLevel& getSetLevel() noexcept { return setLevel; }
@@ -167,6 +176,11 @@ public:
     /** Editor view mode (Simple / Advanced), saved with the session. */
     bool getUiAdvanced() const noexcept { return uiAdvanced.load(); }
     void setUiAdvanced (bool a) noexcept { uiAdvanced.store (a); }
+
+    /** How large somebody made the window: 1 is its normal size, 0 when nobody has resized it. Saved with the project. */
+    float getWindowScale() const noexcept { return windowScale.load(); }
+    void setWindowScale (float s) noexcept { windowScale.store (s); }
+    LastWindowSize& getLastWindowSize() noexcept { return lastWindowSize; }
 
     /** Current Level Match correction in dB (for the editor). */
     float getLevelMatchDb() const noexcept { return levelMatchDb.load (std::memory_order_relaxed); }
@@ -185,6 +199,7 @@ private:
     void processEffect (const ProcessContext&) noexcept;
     void splitFocus (juce::AudioBuffer<float>& main, int numSamples, int numChannels) noexcept;
     void updateLevelMatch (const juce::AudioBuffer<float>& fx, int numSamples, int numChannels);
+    void stopResting() noexcept;
 
     AfaxProcessor* const parent = nullptr; // the main effect, for an added one
     const EffectId only = EffectId::count; // the one effect an added one has
@@ -218,7 +233,7 @@ private:
 
     // Effects with crossovers turn the phase of the sound. For Mix and Delta the dry signal turns too.
     void turnDry (bool focusing, int numSamples, int numChannels) noexcept;
-    std::array<juce::dsp::LinkwitzRileyFilter<float>, Effect::maxCrossovers> dryTurn;
+    std::array<dsp::Crossover, Effect::maxCrossovers> dryTurn;
     juce::SmoothedValue<float> turnAmount;
     int turnEffect = -1, turnCount = 0; // whose crossovers it has now
     MeterLevels meters;
@@ -238,11 +253,16 @@ private:
     double matchDryPow = 0.0, matchFxPow = 0.0;
     juce::SmoothedValue<float> matchGain;
     std::atomic<float> levelMatchDb { 0.0f };
+    static constexpr double matchSeconds = 1.5;
+
+    std::vector<std::atomic<float>*> sharedParams; // all that changes the sound besides the effect's own controls
 
     UndoHistory undo { *this };
     Lines lines { state, undo, host.all() };
     PresetManager presets { state, undo, host.all() };
     std::atomic<bool> uiAdvanced { false };
+    std::atomic<float> windowScale { 0.0f };
+    LastWindowSize lastWindowSize;
 
     bool unitReady = false; // guarded by the stack's lock
     // Audio thread. An effect that is switched off stops working; switched on again, it starts afresh and

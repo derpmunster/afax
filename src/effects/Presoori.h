@@ -107,6 +107,8 @@ public:
         lastMakeup = makeupGain;
         const float hp = p (scHighPass);
         const bool useHp = hp > 21.0f;
+        if (cutOn.starts (useHp))
+            scFilter.reset();
         if (useHp)
             scFilter.setup (true, sr, hp, 2);
         latency.store ((int) std::round (p (lookahead) * 0.001 * sr));
@@ -127,57 +129,70 @@ public:
             hits.reset();
         wasPunching = punching;
 
-        for (int i = 0; i < n; ++i)
+        const dsp::LeftRight sound (b, nch);
+        const float* key[2] {};
+        if (keyCh > 0)
+            for (int ch = 0; ch < 2; ++ch)
+                key[ch] = c.sidechain->getReadPointer (std::min (ch, std::min (keyCh, nch) - 1));
+        dsp::CutFilter::Both keyCut (scFilter);
+        const bool dirty = satAmt > 0.0f || fet;
+        if (satOn.starts (dirty))
+            sat.reset();
+        const float push = fet ? drive * 1.3f : drive;
+        dsp::inRuns (n, [&] (int start, int len)
         {
-            float det[2] {};
-            for (int ch = 0; ch < nch; ++ch)
+            dsp::Run in, heard, gains;
+            sound.get (start, len, in);
+            const auto run = (size_t) len;
+            for (int i = 0; i < len; ++i)
             {
-                float d = noInput ? 0.0f
-                                  : external ? c.sidechain->getReadPointer (std::min (ch, keyCh - 1))[i]
-                                             : b.getReadPointer (ch)[i];
-                if (useHp)
-                    d = scFilter.process (d, ch);
-                det[ch] = d;
+                const Four x = noInput ? Four (0.0f) : external ? Four (key[0][start + i], key[1][start + i]) : in[(size_t) i];
+                heard[(size_t) i] = useHp ? keyCut.process (x) : x;
             }
-            float g[2];
-            comp.process (det[0], det[1], g[0], g[1], nch);
-            history.push (std::max (std::abs (det[0]), std::abs (det[1])), std::min (g[0], g[1]));
+            comp.process (heard, gains, len);
+            for (size_t i = 0; i < run; ++i)
+                history.push (louder (heard[i]), min (gains[i], swapped (gains[i])).first());
 
-            float in[2] {};
-            for (int ch = 0; ch < nch; ++ch)
+            // Without Lookahead the line only listens, so that it holds no old sound when Lookahead starts (D102).
+            float late[4][dsp::longestRun];
+            float* const lines[] { late[0], late[1], late[2], late[3] };
+            for (size_t i = 0; i < run; ++i)
             {
-                in[ch] = b.getReadPointer (ch)[i];
-                if (la > 0)
-                {
-                    lookaheadLine.push (ch, in[ch]);
-                    lookaheadLine.push (ch + 2, det[ch]);
-                    in[ch] = lookaheadLine.readInt (ch, la);
-                    det[ch] = lookaheadLine.readInt (ch + 2, la);
-                }
+                in[i].store (late[0][i], late[1][i]);
+                heard[i].store (late[2][i], late[3][i]);
             }
+            lookaheadLine.delay (lines, 4, len, la);
+            if (la > 0)
+                for (size_t i = 0; i < run; ++i)
+                {
+                    in[i] = { late[0][i], late[1][i] };
+                    heard[i] = { late[2][i], late[3][i] };
+                }
+
             // Punch measures the sound before compression, so it adds the same hit however
             // hard the compressor works.
-            const float hit = punching ? hits.process (std::max (std::abs (in[0]), std::abs (in[1])), punchNow.next (punchTo)) : 1.0f;
-            const float hear = listening ? listenNow.next (listenTo) : 0.0f;
-
-            for (int ch = 0; ch < nch; ++ch)
+            for (size_t i = 0; i < run; ++i)
+                in[i] = in[i] * gains[i] * (punching ? hits.process (louder (in[i]), punchNow.next (punchTo)) : 1.0f);
+            if (dirty)
             {
-                float v = in[ch] * g[ch] * hit;
-                if (satAmt > 0.0f || fet)
-                {
-                    const float d = fet ? drive * 1.3f : drive;
-                    v = sat.process (v * d, ch) / d;
-                }
-                v *= makeupFrom + makeupStep * (float) (i + 1); // a ramp, so a moving Gain makes no steps
-                if (listening)
-                    v += hear * (det[ch] - v);
-                b.getWritePointer (ch)[i] = v;
+                for (size_t i = 0; i < run; ++i)
+                    in[i] *= push;
+                sat.process (in, len);
+                for (size_t i = 0; i < run; ++i)
+                    in[i] = in[i] / push;
             }
-            if (la > 0)
-                lookaheadLine.advance();
-        }
+            for (int i = 0; i < len; ++i)
+            {
+                Four v = in[(size_t) i] * (makeupFrom + makeupStep * (float) (start + i + 1)); // a ramp, so a moving Gain makes no steps
+                if (listening)
+                    v += listenNow.next (listenTo) * (heard[(size_t) i] - v);
+                sound.set (start + i, v);
+            }
+        });
         grNow.store (comp.takeGainReduction());
     }
+
+    bool canRest() const noexcept override { return comp.hasLetGo(); }
 
     int getLatencySamples() const override { return latency.load(); }
     bool usesSidechain() const override { return true; }
@@ -197,6 +212,7 @@ public:
     }
 
 private:
+    using Four = dsp::Four;
     double sr = 44100.0;
     dsp::Compressor comp;
     dsp::CutFilter scFilter;
@@ -206,6 +222,7 @@ private:
     dsp::Punch hits;
     dsp::GainHistory history;
     dsp::Glide punchNow, listenNow;
+    dsp::Switch cutOn, satOn;
     bool fresh = true, wasPunching = false;
     float lastMakeup = 1.0f;
     std::atomic<int> latency { 0 };

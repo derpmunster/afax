@@ -43,9 +43,9 @@ namespace
         dsp::Adaa<Shaper> s;
         s.stepInEarly (early);
         auto out = in;
-        for (int ch = 0; ch < 2; ++ch)
-            for (int i = 0; i < in.getNumSamples(); ++i)
-                out.setSample (ch, i, s.process (in.getSample (ch, i), ch));
+        const dsp::LeftRight sound (out, 2);
+        for (int i = 0; i < in.getNumSamples(); ++i)
+            sound.set (i, s.process (sound[i]));
         return out;
     }
 
@@ -87,7 +87,7 @@ TEST_CASE ("Saturation still hides the false tones of loud, high notes", "[dsp][
     auto bare = loud;
     for (int ch = 0; ch < 2; ++ch)
         for (int i = 0; i < bare.getNumSamples(); ++i)
-            bare.setSample (ch, i, dsp::shapers::Tanh::at (loud.getSample (ch, i)).y);
+            bare.setSample (ch, i, dsp::shapers::Tanh::at (loud.getSample (ch, i)).y.first());
     const double bareDb = aliasDb (bare, sr, 7000.0), shapedDb = aliasDb (shape<dsp::shapers::Tanh> (loud), sr, 7000.0);
     INFO ("bare curve " << bareDb << " dB, shaped " << shapedDb << " dB");
     CHECK (shapedDb < bareDb - 10.0);
@@ -332,7 +332,7 @@ TEST_CASE ("With Clip on, Kuri-Kalle still keeps to its ceiling and reports its 
             float peak = 0.0f;
             dsp::TruePeakDetector detector;
             for (int i = 0; i < out.getNumSamples(); ++i)
-                peak = std::max (peak, detector.process (out.getSample (0, i), 0));
+                peak = std::max (peak, detector.process (out.getSample (0, i)));
             CHECK (out.getMagnitude (0, out.getNumSamples()) <= dsp::dbToGain (-1.0f) * 1.0001f);
             CHECK (dsp::gainToDb (peak) < -0.8f);
         }

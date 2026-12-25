@@ -36,7 +36,7 @@ private:
 
     Effect& effect;
     juce::RangedAudioParameter& threshold;
-    std::array<GainMoment, (size_t) numMoments> moments {};
+    std::array<GainMoment, (size_t) numMoments> moments {}, shown {};
     unsigned lastCount = 0;
     float lastThreshold = 1.0f;
     bool dragging = false, hovering = false;

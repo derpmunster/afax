@@ -65,10 +65,7 @@ public:
 
     void reset() override
     {
-        highs.reset();
-        detBand.reset();
-        for (auto& f : probe)
-            f.reset();
+        filters.reset();
         bandEnv.reset();
         fullEnv.reset();
         grEnv = 0.0f;
@@ -80,6 +77,7 @@ public:
         midsCut.reset();
         midsEnv = usualEdge = 0.0f;
         early.clear();
+        untilLook = lookEvery;
     }
 
     void process (const ProcessContext& c) override
@@ -90,14 +88,17 @@ public:
 
         const float userFreq = p (frequency);
         const bool track = pb (tracking);
-        float f = track ? trackedFreq : userFreq;
-        f = juce::jlimit (userFreq * 0.6f, userFreq * 1.6f, f);
-
-        highs.setup (sr, f);
-        detBand.setup (dsp::Svf::Type::bandPass, sr, f * 1.2f, 1.0f);
+        // v1.0.0 looked for the S once a block, so a de-esser with Auto-Track worked harder or less hard with another
+        // buffer size or sample rate. It was tuned with 256 samples at 48 kHz.
+        const bool onceABlock = isFromV1();
+        const int turns = turnsAt (sr);
+        filters.setCount (turns);
+        const float forget = turns > 1 ? std::pow (0.999f, 1.0f / (float) turns) : 0.999f;
+        float f = tune (userFreq, track);
         if (track)
-            for (int k = 0; k < 5; ++k)
-                probe[(size_t) k].setup (dsp::Svf::Type::bandPass, sr, userFreq * probeRatios[(size_t) k], 3.0f);
+            for (auto& set : filters)
+                for (size_t k = 0; k < set.probe.size(); ++k)
+                    set.probe[k].setup (dsp::Svf::Type::bandPass, sr / turns, userFreq * probeRatios[k], 3.0f);
 
         const bool absolute = pi (detection) == 1, fullMix = pi (detection) == 2;
         bandEnv.setup (sr, 0.5f, fullMix ? 15.0f : 30.0f);
@@ -120,6 +121,13 @@ public:
         const float midsWanted = p (harsh) / 100.0f;
         const bool soften = midsWanted > 0.0f || midsEnv > 0.01f;
         const float midsAtt = dsp::msToCoeff (4.0f, sr), midsRel = dsp::msToCoeff (90.0f, sr), midsLearn = 1.0f - dsp::msToCoeff (2000.0f, sr);
+        if (midsOn.starts (soften))
+        {
+            body.reset();
+            edge.reset();
+            midsDet.reset();
+            midsCut.reset();
+        }
         if (soften)
         {
             body.setup (sr, 700.0f, 10.0f);
@@ -133,11 +141,20 @@ public:
 
         for (int i = 0; i < n; ++i)
         {
+            if (! onceABlock && --untilLook < 0)
+            {
+                untilLook = turns * lookEvery - 1;
+                look (userFreq, track);
+                f = tune (userFreq, track);
+            }
+
+            auto& filter = filters.now();
+            filters.next();
             // The detector hears both sides together, or their difference when only the sides are worked on.
             const float left = heardCh > 0 ? heard[0][i] : 0.0f, right = heardCh > 1 ? heard[1][i] : left;
             const float mono = only == 2 ? 0.5f * (left - right) : (left + right) / 2.0f;
 
-            const float band = detBand.process (mono, 0);
+            const float band = filter.band.process (mono, 0);
             const float be = bandEnv.process (std::abs (band), 0);
             const float fe = fullEnv.process (std::abs (mono), 0);
             float level = dsp::gainToDb (be);
@@ -145,7 +162,7 @@ public:
             {
                 // Against the singer's range, so that kick and bass don't hide an S. A singer stands in the
                 // middle: what is as loud at the sides is more likely a hat.
-                const float beside = only == 2 ? 0.0f : bandEnv.process (std::abs (detBand.process (0.5f * (left - right), 1)), 1);
+                const float beside = only == 2 ? 0.0f : bandEnv.process (std::abs (filter.band.process (0.5f * (left - right), 1)), 1);
                 level -= dsp::gainToDb (singer.process (mono)) + 12.0f + 0.5f * std::max (0.0f, 12.0f - level + dsp::gainToDb (beside));
             }
             else if (! absolute)
@@ -157,10 +174,10 @@ public:
             blockGr = std::max (blockGr, grEnv);
 
             if (track && target > (fullMix ? 2.5f : 0.0f)) // in a mix, only a clear S shows where to go
-                for (int k = 0; k < 5; ++k)
+                for (size_t k = 0; k < probeEnv.size(); ++k)
                 {
-                    const float v = std::abs (probe[(size_t) k].process (mono, 0));
-                    probeEnv[(size_t) k] = v + 0.999f * (probeEnv[(size_t) k] - v);
+                    const float v = std::abs (filter.probe[k].process (mono, 0));
+                    probeEnv[k] = v + forget * (probeEnv[k] - v);
                 }
 
             float midsGain = 1.0f;
@@ -181,29 +198,26 @@ public:
             }
 
             float x[2] { b.getReadPointer (0)[i], nch > 1 ? b.getReadPointer (1)[i] : 0.0f };
-            if (ahead > 0)
+            for (int ch = 0; ch < nch; ++ch) // also without Lookahead, so that nothing old is in there when it starts (D102)
             {
-                for (int ch = 0; ch < nch; ++ch)
-                {
-                    early.push (ch, x[ch]);
-                    x[ch] = early.readInt (ch, ahead);
-                }
-                early.advance();
+                early.push (ch, x[ch]);
+                x[ch] = early.readInt (ch, ahead);
             }
+            early.advance();
             if (only > 0)
             {
                 const float middle = 0.5f * (x[0] + x[1]);
                 x[1] = 0.5f * (x[0] - x[1]);
                 x[0] = middle;
             }
-            highs.setGain (g);
+            filter.highs.setGain (g);
             float result[2] { x[0], x[1] };
             for (int ch = only == 2 ? 1 : 0; ch < (only == 1 ? 1 : nch); ++ch)
             {
                 float in = x[ch];
                 if (soften)
                     in -= (1.0f - midsGain) * midsCut.process (in, ch);
-                const float cut = highs.process (in, ch);
+                const float cut = filter.highs.process (in, ch);
                 result[ch] = wide ? in * g : cut;
             }
             if (listenOn) // hear only what is removed
@@ -219,24 +233,22 @@ public:
                 b.getWritePointer (ch)[i] = result[ch];
         }
 
-        if (track)
-        {
-            int best = 0;
-            for (int k = 1; k < 5; ++k)
-                if (probeEnv[(size_t) k] > probeEnv[(size_t) best])
-                    best = k;
-            if (probeEnv[(size_t) best] > 1.0e-4f)
-                trackedFreq += 0.05f * (userFreq * probeRatios[(size_t) best] - trackedFreq);
-        }
-        else
-        {
-            trackedFreq = userFreq;
-        }
+        if (onceABlock)
+            look (userFreq, track);
         grNow.store (blockGr);
         midsNow.store (blockMids);
         freqNow.store (f);
     }
 
+    bool canRest() const noexcept override { return grEnv + midsEnv < 1.0e-6f; }
+    void rest (const ProcessContext& c) noexcept override
+    {
+        const int n = c.main.getNumSamples();
+        filters.skip (n);
+        untilLook = juce::negativeAwareModulo (untilLook - n, filters.getCount() * lookEvery);
+    }
+
+    bool changedSinceV1() const noexcept override { return true; } // D84
     int getLatencySamples() const override { return latency.load(); }
     bool usesSidechain() const override { return true; }
     bool hasGainReductionMeter() const override { return true; }
@@ -249,6 +261,35 @@ public:
     }
 
 private:
+    /** Sets the bands around the S and returns where it is. */
+    float tune (float userFreq, bool track) noexcept
+    {
+        const float f = juce::jlimit (userFreq * 0.6f, userFreq * 1.6f, track ? trackedFreq : userFreq);
+        const double rate = sr / filters.getCount();
+        for (auto& set : filters)
+        {
+            set.highs.setup (rate, f);
+            set.band.setup (dsp::Svf::Type::bandPass, rate, f * 1.2f, 1.0f);
+        }
+        return f;
+    }
+
+    /** Auto-Track: goes a little of the way to where the last S sounds were loudest. */
+    void look (float userFreq, bool track) noexcept
+    {
+        if (! track)
+        {
+            trackedFreq = userFreq;
+            return;
+        }
+        int best = 0;
+        for (int k = 1; k < 5; ++k)
+            if (probeEnv[(size_t) k] > probeEnv[(size_t) best])
+                best = k;
+        if (probeEnv[(size_t) best] > 1.0e-4f)
+            trackedFreq += 0.05f * (userFreq * probeRatios[(size_t) best] - trackedFreq);
+    }
+
     /** Average level (RMS) of a part of the spectrum, or of everything. */
     struct Loudness
     {
@@ -279,18 +320,26 @@ private:
     };
 
     double sr = 44100.0;
-    dsp::Svf detBand;
-    dsp::HighShelfCut highs;
-    std::array<dsp::Svf, 5> probe;
+    /** At higher sample rates several of them take the samples in turns: near the top, a filter is wider there. */
+    struct Filters
+    {
+        dsp::Svf band;                 // where it listens
+        std::array<dsp::Svf, 5> probe; // Auto-Track
+        dsp::HighShelfCut highs;
+    };
+    dsp::InTurns<Filters> filters;
     std::array<float, 5> probeEnv {};
     static constexpr std::array<float, 5> probeRatios { 0.7f, 0.85f, 1.0f, 1.2f, 1.45f };
     dsp::EnvelopeFollower bandEnv, fullEnv;
     float grEnv = 0.0f;
     float trackedFreq = 6500.0f;
+    static constexpr int lookEvery = 256; // samples at 44.1 and 48 kHz
+    int untilLook = lookEvery;
 
     Loudness singer;           // Full Mix: the range of a voice
     Loudness body, edge;       // Harsh Mids: a vowel's body, and its edge
     dsp::Svf midsDet, midsCut;
+    dsp::Switch midsOn;
     float midsEnv = 0.0f, usualEdge = 0.0f;
     dsp::DelayLine early;
     std::atomic<int> latency { 0 };

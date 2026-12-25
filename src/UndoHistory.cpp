@@ -46,20 +46,23 @@ private:
 class UndoHistory::SoundAction final : public juce::UndoableAction
 {
 public:
-    SoundAction (std::shared_ptr<void> keep, Effect& e, bool o) : owner (std::move (keep)), effect (e), old (o) {}
-    bool perform() override { effect.setOldSound (old); return true; }
-    bool undo() override { effect.setOldSound (! old); return true; }
+    SoundAction (std::shared_ptr<void> keep, Effect& e, Effect::Sound s) : owner (std::move (keep)), effect (e), before (e.getSound()), after (s) {}
+    bool perform() override { effect.setSound (after); return true; }
+    bool undo() override { effect.setSound (before); return true; }
 
 private:
     std::shared_ptr<void> owner;
     Effect& effect;
-    bool old;
+    const Effect::Sound before, after;
 };
 
-void UndoHistory::changeOldSound (UndoHistory& history, Effect& effect, bool old)
+void UndoHistory::changeSound (UndoHistory& history, Effect& effect, Effect::Sound sound)
 {
-    if (effect.isOldSound() != old)
-        history.perform (new SoundAction (history.owner.lock(), effect, old));
+    auto change = std::make_unique<SoundAction> (history.owner.lock(), effect, sound);
+    const auto before = effect.getSound();
+    effect.setSound (sound); // it says for itself whether that makes a difference
+    if (effect.getSound() != before)
+        history.perform (change.release());
 }
 
 UndoHistory::UndoHistory (juce::AudioProcessor& p, UndoHistory* shared) : processor (p), root (shared != nullptr ? shared->root : *this)

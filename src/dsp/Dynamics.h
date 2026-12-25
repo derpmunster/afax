@@ -5,6 +5,7 @@
 
 #include "DspCore.h"
 #include <atomic>
+#include <utility>
 
 namespace afax::dsp
 {
@@ -36,13 +37,7 @@ public:
         reset();
     }
 
-    void reset() noexcept
-    {
-        rms = {};
-        fast = {};
-        slow = {};
-        grDb = 0.0f;
-    }
+    void reset() noexcept { rms = fast = slow = grDb = 0.0f; }
 
     /** Call once per block (computes coefficients). */
     void setSettings (const Settings& s) noexcept
@@ -64,57 +59,86 @@ public:
         fastRelC = msToCoeff (std::max (rel, 1.0f) * 0.35f, sr);
     }
 
-    /** d0/d1: detector samples. g0/g1: resulting linear gains. */
-    void process (float d0, float d1, float& g0, float& g1, int numChannels) noexcept
+    /** The gain for left and right, from what the detector hears on each side: the same twice for a mono sound. */
+    Four process (Four detector) noexcept
     {
-        float level[2];
-        const float in[2] { d0, d1 };
-        for (int ch = 0; ch < numChannels; ++ch)
+        const Four power = detector * detector;
+        rms = power + rmsCoeff * (rms - power);
+        const Four level = (1.0f - set.rmsBlend) * abs (detector) + set.rmsBlend * sqrt (rms) * 1.414f;
+        const Four target = targetFor (gainToDb (set.link * max (level, swapped (level)) + (1.0f - set.link) * level));
+        Four rc = set.autoRelease ? fastRelC : relC;
+        if (set.character == Character::opto) // deeper reduction releases slower
+            rc = powerOf (rc, 1.0f / (1.0f + fast / 6.0f));
+        fast = target + choose (target > fast, attC, rc) * (fast - target);
+
+        Four gr = fast;
+        if (set.autoRelease)
         {
-            rms[(size_t) ch] = in[ch] * in[ch] + rmsCoeff * (rms[(size_t) ch] - in[ch] * in[ch]);
-            level[ch] = (1.0f - set.rmsBlend) * std::abs (in[ch]) + set.rmsBlend * std::sqrt (rms[(size_t) ch]) * 1.414f;
+            slow = target + choose (target > slow, slowAttC, slowRelC) * (slow - target);
+            gr = max (fast, slow);
         }
-        if (numChannels == 1)
-            level[1] = level[0];
+        grDb = max (grDb, gr);
+        return dbToGain (-gr);
+    }
 
-        const float linked = std::max (level[0], level[1]);
-        float gains[2];
-        for (int ch = 0; ch < numChannels; ++ch)
+    /** The same for a run. While both sides are fully linked, one gain does for both, and four samples
+        go through the curves at once. */
+    void process (const Run& detector, Run& gains, int n) noexcept
+    {
+        int i = 0;
+        if (set.link >= 1.0f && bothAlike (fast) && bothAlike (slow))
         {
-            const float lv = set.link * linked + (1.0f - set.link) * level[ch];
-            const float db = gainToDb (lv);
-            float ratio = set.ratio;
-            if (set.character == Character::variMu)
-                ratio = 1.0f + (set.ratio - 1.0f) * juce::jlimit (0.3f, 1.0f, (db - set.threshold) / 12.0f + 0.3f);
-            const float target = -compressorGainDb (db, set.threshold, ratio, set.knee); // ≥ 0 dB of reduction
-
-            auto& f = fast[(size_t) ch];
-            float rc = set.autoRelease ? fastRelC : relC;
-            if (set.character == Character::opto && target < f)
-                rc = std::pow (rc, 1.0f / (1.0f + f / 6.0f)); // deeper reduction releases slower
-            f = target + (target > f ? attC : rc) * (f - target);
-
-            float gr = f;
-            if (set.autoRelease)
+            float quick = fast.first(), late = slow.first();
+            for (; i + 3 < n; i += 4)
             {
-                auto& s = slow[(size_t) ch];
-                s = target + (target > s ? slowAttC : slowRelC) * (s - target);
-                gr = std::max (f, s);
+                std::array<Four, 4> power;
+                for (size_t k = 0; k < 4; ++k)
+                {
+                    const Four now = detector[(size_t) i + k] * detector[(size_t) i + k];
+                    rms = now + rmsCoeff * (rms - now);
+                    power[k] = rms;
+                }
+                const auto level = [&] (size_t k)
+                {
+                    const Four peak = abs (firstHalves (detector[(size_t) i + k], detector[(size_t) i + k + 1]));
+                    return (1.0f - set.rmsBlend) * peak + set.rmsBlend * sqrt (firstHalves (power[k], power[k + 1])) * 1.414f;
+                };
+                float target[4], reduction[4], gain[4];
+                targetFor (gainToDb (pairPeaks (level (0), level (2)))).store (target);
+                for (int k = 0; k < 4; ++k)
+                {
+                    const float to = target[k];
+                    float rel = set.autoRelease ? fastRelC : relC;
+                    if (set.character == Character::opto && to < quick)
+                        rel = powerOf (rel, 1.0f / (1.0f + quick / 6.0f)).first();
+                    quick = to + (to > quick ? attC : rel) * (quick - to);
+                    if (set.autoRelease)
+                        late = to + (to > late ? slowAttC : slowRelC) * (late - to);
+                    reduction[k] = set.autoRelease ? std::max (quick, late) : quick;
+                }
+                const Four gr = Four::load (reduction);
+                grDb = max (grDb, largest (gr));
+                dbToGain (-gr).store (gain);
+                for (int k = 0; k < 4; ++k)
+                    gains[(size_t) (i + k)] = gain[k];
             }
-            gains[ch] = dbToGain (-gr);
-            grDb = std::max (grDb, gr);
+            fast = quick;
+            slow = late;
         }
-        g0 = gains[0];
-        g1 = numChannels > 1 ? gains[1] : gains[0];
+        for (; i < n; ++i)
+            gains[(size_t) i] = process (detector[(size_t) i]);
     }
 
     /** Peak gain reduction since the last call (dB, positive). */
     float takeGainReduction() noexcept
     {
-        const float g = grDb;
+        const float g = louder (grDb);
         grDb = 0.0f;
         return g;
     }
+
+    /** The gain is back where it is without a sound, to -140 dB. */
+    bool hasLetGo() const noexcept { return largest (set.autoRelease ? max (fast, slow) : fast) < 1.0e-6f; }
 
     /** Rough makeup gain that brings typical material back to its input level. */
     static float autoMakeupDb (const Settings& s) noexcept
@@ -123,11 +147,21 @@ public:
     }
 
 private:
+    static bool bothAlike (Four x) noexcept { return juce::exactlyEqual (x.first(), swapped (x).first()); }
+
+    /** The reduction that a level asks for, in dB: 0 or more. */
+    Four targetFor (Four db) const noexcept
+    {
+        Four ratio = set.ratio;
+        if (set.character == Character::variMu)
+            ratio = 1.0f + (set.ratio - 1.0f) * min (max ((db - set.threshold) / 12.0f + 0.3f, 0.3f), 1.0f);
+        return -compressorGainDb (db, set.threshold, ratio, set.knee);
+    }
+
     Settings set;
     double sr = 44100.0;
     float rmsCoeff = 0, attC = 0, relC = 0, slowAttC = 0, slowRelC = 0, fastRelC = 0;
-    std::array<float, 2> rms {}, fast {}, slow {};
-    float grDb = 0.0f;
+    Four rms, fast, slow, grDb;
 };
 
 //==============================================================================
@@ -231,11 +265,9 @@ public:
         sr = sampleRate;
         numChannels = juce::jlimit (1, 2, numChannelsIn);
         maxLookahead = std::max (8, (int) std::ceil (maxLookaheadMs * 0.001 * sr)) + TruePeakDetector::latency;
-        const int size = maxLookahead + 2;
-        for (auto& d : delay)
-            d.assign ((size_t) size, 0.0f);
+        delay.setMaxSamples (maxLookahead + longestRun, numChannels);
         for (auto& p : paths)
-            p.prepare (size);
+            p.prepare (maxLookahead + 2);
         lookahead = -1;
         setLookahead (2.0f);
         reset();
@@ -243,15 +275,13 @@ public:
 
     void reset() noexcept
     {
-        for (auto& d : delay)
-            std::fill (d.begin(), d.end(), 0.0f);
+        delay.clear();
         for (auto& p : paths)
             p.reset (lookahead);
-        dPos = 0;
         apart = false;
         tp[0].reset();
         tp[1].reset();
-        grDb = 0.0f;
+        lowest = 1.0f;
     }
 
     void setLookahead (float ms) noexcept
@@ -285,10 +315,7 @@ public:
 
     void process (juce::AudioBuffer<float>& buffer, int numSamples) noexcept
     {
-        const int size = (int) delay[0].size();
         const int window = lookahead + 1 + (truePeak ? TruePeakDetector::latency : 0);
-        const int audioDelay = getLatency();
-        float* const* data = buffer.getArrayOfWritePointers();
         const int nch = std::min (numChannels, buffer.getNumChannels());
         const bool linked = link >= 1.0f || nch < 2;
         if (! linked && ! apart)
@@ -297,54 +324,63 @@ public:
             apart = true;
         }
 
-        for (int i = 0; i < numSamples; ++i)
+        inRuns (numSamples, [&] (int start, int n)
         {
-            // 1. Required gain for the incoming sample, for each side and for both.
-            std::array<float, 2> req { 1.0f, 1.0f };
+            float* const data[2] { buffer.getWritePointer (0) + start, buffer.getWritePointer (nch > 1 ? 1 : 0) + start };
+
+            // 1. Required gain for each incoming sample, for each side and for both.
+            float required[2][longestRun];
             for (int ch = 0; ch < nch; ++ch)
             {
-                const float x = data[ch][i];
-                const float peak = truePeak ? tp[(size_t) ch].process (x, ch) : std::abs (x);
-                if (peak > ceiling)
-                    req[(size_t) ch] = ceiling / peak;
+                float peaks[longestRun] {};
+                if (truePeak)
+                    tp[(size_t) ch].process (data[ch], n, ceiling, peaks);
+                else
+                    juce::FloatVectorOperations::abs (peaks, data[ch], n);
+                for (int i = 0; i < n; i += 4)
+                {
+                    const Four peak = Four::load (peaks + i);
+                    choose (peak > ceiling, ceiling / peak, 1.0f).store (required[ch] + i);
+                }
             }
-            const float both = std::min (req[0], req[1]);
-            for (auto& r : req)
-                r = linked || r <= both ? both : r * std::pow (both / r, link);
+            if (nch < 2)
+                std::copy_n (required[0], n, required[1]);
+            for (int i = 0; i < n; ++i)
+            {
+                const float both = std::min (required[0][i], required[1][i]);
+                for (auto& side : required)
+                    side[i] = linked || side[i] <= both ? both : side[i] * std::pow (both / side[i], link);
+            }
 
             // 2. The gain that gets there in time.
-            std::array<float, 2> g;
-            g[0] = paths[0].next (req[0], window, lookahead, relC);
-            g[1] = apart ? paths[1].next (req[1], window, lookahead, relC) : g[0];
+            float gains[2][longestRun];
+            for (int i = 0; i < n; ++i)
+            {
+                gains[0][i] = paths[0].next (required[0][i], window, lookahead, relC);
+                gains[1][i] = apart ? paths[1].next (required[1][i], window, lookahead, relC) : gains[0][i];
+                lowest = std::min ({ lowest, gains[0][i], gains[1][i] });
+
+                // Linked again: one path is enough once both have said the same for as long as they remember.
+                if (apart)
+                {
+                    together = linked && paths[0].agreesWith (paths[1]) ? together + 1 : 0;
+                    apart = together <= maxLookahead + 2;
+                }
+            }
 
             // 3. Delay the audio and apply.
+            delay.delay (data, nch, n, getLatency());
             for (int ch = 0; ch < nch; ++ch)
-            {
-                auto& d = delay[(size_t) ch];
-                d[(size_t) dPos] = data[ch][i];
-                const float y = d[(size_t) ((dPos - audioDelay + size) % size)] * g[(size_t) ch];
-                data[ch][i] = juce::jlimit (-ceiling, ceiling, y);
-            }
-            dPos = (dPos + 1) % size;
-            grDb = std::max (grDb, -gainToDb (std::min (g[0], g[1])));
-
-            // Linked again: one path is enough once both have said the same for as long as they remember.
-            if (apart)
-            {
-                together = linked && paths[0].agreesWith (paths[1]) ? together + 1 : 0;
-                apart = together <= size;
-            }
-        }
+                for (int i = 0; i < n; ++i)
+                    data[ch][i] = juce::jlimit (-ceiling, ceiling, data[ch][i] * gains[ch][i]);
+        });
         for (int ch = nch; ch < buffer.getNumChannels(); ++ch)
             buffer.clear (ch, 0, numSamples);
     }
 
-    float takeGainReduction() noexcept
-    {
-        const float g = grDb;
-        grDb = 0.0f;
-        return g;
-    }
+    float takeGainReduction() noexcept { return std::max (0.0f, -gainToDb (std::exchange (lowest, 1.0f))); }
+    /** The gain is back as far as it goes. */
+    bool hasLetGo() const noexcept { return paths[0].hasLetGo (relC) && (! apart || paths[1].hasLetGo (relC)); }
 
 private:
     void publishLatency() noexcept { latency.store (lookahead + (truePeak ? TruePeakDetector::latency : 0), std::memory_order_relaxed); }
@@ -372,31 +408,37 @@ private:
         float next (float required, int window, int lookahead, float release) noexcept
         {
             // Sliding minimum over the window (monotonic deque in a ring).
-            const int size = (int) box.size();
-            while (head != tail && holdVal[(size_t) ((tail - 1 + size) % size)] >= required)
-                tail = (tail - 1 + size) % size;
+            const int last = (int) box.size() - 1;
+            const auto before = [last] (int i) { return i > 0 ? i - 1 : last; };
+            const auto after = [last] (int i) { return i < last ? i + 1 : 0; };
+            while (head != tail && holdVal[(size_t) before (tail)] >= required)
+                tail = before (tail);
             holdVal[(size_t) tail] = required;
             holdIdx[(size_t) tail] = sampleIndex;
-            tail = (tail + 1) % size;
+            tail = after (tail);
             while (holdIdx[(size_t) head] <= sampleIndex - window)
-                head = (head + 1) % size;
+                head = after (head);
             const float held = holdVal[(size_t) head];
             ++sampleIndex;
 
             // Instant attack, smooth release.
-            released = held < released ? held : held + release * (released - held);
+            released = held < released ? held : towards (held, release);
 
             // Moving average over the lookahead.
             boxSum += released - box[(size_t) boxPos];
             box[(size_t) boxPos] = released;
-            boxPos = (boxPos + 1) % lookahead;
+            boxPos = boxPos + 1 < lookahead ? boxPos + 1 : 0;
             return (float) (boxSum / lookahead);
         }
 
+        /** A slow release stops a little below 1 (0.004 dB at 300 ms), where a step is too small for the last digit. */
+        bool hasLetGo (float release) const noexcept { return towards (1.0f, release) <= released; }
         /** Within -120 dB. */
         bool agreesWith (const GainPath& other) const noexcept { return std::abs (released - other.released) < 1.0e-6f; }
 
     private:
+        float towards (float held, float release) const noexcept { return held + release * (released - held); }
+
         std::vector<float> holdVal, box;
         std::vector<long long> holdIdx;
         int head = 0, tail = 0, boxPos = 0;
@@ -412,13 +454,12 @@ private:
     float ceiling = 1.0f, relC = 0.99f, link = 1.0f;
     bool truePeak = true;
 
-    std::array<std::vector<float>, 2> delay;
-    int dPos = 0;
+    DelayLine delay;
     std::array<GainPath, 2> paths;
     bool apart = false; // each side has its own gain path
     int together = 0;
     std::array<TruePeakDetector, 2> tp;
-    float grDb = 0.0f;
+    float lowest = 1.0f; // gain since the last reading
 };
 
 /** Thread-safe "peak since last read" value for meters. */

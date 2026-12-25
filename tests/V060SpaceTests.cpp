@@ -331,7 +331,7 @@ TEST_CASE ("Kaikuu's resonant filter never makes the echo grow", "[v060][space][
         for (int type = 1; type <= 3; ++type)
         {
             auto r = kaikuu (95.0f);
-            r->p.getEffectHost().get ((int) EffectId::diilei).setOldSound (old);
+            r->p.getEffectHost().get ((int) EffectId::diilei).setSound (old ? Effect::Sound::beforeV1 : Effect::Sound::latest);
             r->set ("diilei.filter", (float) type);
             r->set ("diilei.filterfreq", 800.0f);
             r->set ("diilei.filterreso", 100.0f);

@@ -92,7 +92,7 @@ private:
     juce::File getFavouritesFile() const { return userRoot.getChildFile ("Favourites.txt"); }
 
     using Values = std::vector<std::pair<juce::String, float>>; // full parameter ID -> plain value
-    void apply (EffectId, const Values&, const juce::String& name, bool oldSound);
+    void apply (EffectId, const Values&, const juce::String& name, Effect::Sound);
 
     juce::AudioProcessorValueTreeState& state;
     UndoHistory& undo;

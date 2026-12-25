@@ -19,7 +19,15 @@ void GainHistoryView::timerCallback()
     if (count == lastCount && juce::approximatelyEqual (t, lastThreshold))
         return;
     lastCount = count;
+    // After five seconds of silence every moment looks like the one before it.
+    const bool same = juce::approximatelyEqual (t, lastThreshold) && std::equal (moments.begin(), moments.end(), shown.begin(), [] (const GainMoment& a, const GainMoment& b)
+    {
+        return juce::exactlyEqual (juce::jmax (lowestDb, a.levelDb), juce::jmax (lowestDb, b.levelDb)) && juce::exactlyEqual (a.reductionDb, b.reductionDb);
+    });
     lastThreshold = t;
+    if (same)
+        return;
+    shown = moments;
     repaint();
 }
 
