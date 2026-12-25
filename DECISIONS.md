@@ -237,7 +237,7 @@ Hosts want a fixed list of parameters. All controls of eight effects would be ab
 They answer "is this better than what came in", and that question is about the chain. Each effect has its own switch on its tile. Switched off, it keeps its latency, so comparing never shifts the track in time.
 
 ## D74: Effects rest in silence (2026-12-23)
-Eight effects on every track would use CPU between the parts too. An effect that has heard nothing for five seconds, whose tail has ended and whose output is silent, stops until sound comes back. Effects with a sweep, a rotor, noise or a meter that measures the whole song never rest, because there one would hear or see it. An effect that is alone in its instance doesn't rest either, so 1.0 behaves there exactly as before.
+Eight effects on every track would use CPU between the parts too. An effect that has heard nothing for five seconds, whose tail has ended and whose output is silent, stops until sound comes back. In 1.0 that was so for nine effects: those with a sweep, a rotor, noise or a meter that measures the whole song never rested, nor did an effect that is alone in its instance. Now every effect rests (D101).
 
 ## D75: Latency is right before the first block (2026-12-23)
 Six effects (PaineKompura, Shhh!, Kuri-Kalle, Maisteri, Väpättäjä, Räyhääjä) worked out their latency while playing, so for the first moment the host heard an old figure. They now work it out when they are prepared. In a chain that would have meant a second change right after adding an effect.
@@ -356,3 +356,14 @@ It found about 15 stacks of 1.0 that were too loud, too quiet or peaked on some 
 **The bass guitar** is new, because the reel's own bass has nothing below 87 Hz. `tools/reel/make_recorded_loops.py` plays a written line with the fingered bass of Frank Wen's FluidR3 soundfont (MIT licence). Its samples start up to 50 ms before the string sounds, so every note is cut where it sounds and then placed on the beat.
 
 **In the closing song** Takakontti plays on the drums. On that song's bass it changed next to nothing. On the drums the kick gets 5 dB deeper below 60 Hz, and the rest of the mix stays within 2.5 dB.
+
+## D101: Every effect rests in silence, and nobody hears it (2026-12-25)
+In a large project most tracks are silent most of the time. An effect that was alone in its ÄfÄX still took as much of the processor in silence as with music, 0.1 to 1.2 % of a core on the test machine, and in a chain nine of the 18 never rested (D74). Now every effect rests, alone or in a chain, once nothing has come in or gone out for five seconds, or for as long as its tail if that is longer. A silent track then takes 0.01 to 0.1 % of a core, and a typical stack 0.08 % instead of 0.47 %.
+
+**Nobody may hear that it rested.** By then all that an effect remembers of the sound has faded. What moves by itself goes on: sweeps, rotors, wow and flutter, random numbers, the steps of a sequence. It goes on in the same small steps as with music, because one large step is rounded differently. So when the music comes back, every sweep is where it would have been.
+
+**What wakes an effect** is a sound, also at its sidechain, a control that moves, another tempo, or another effect or preset. Then it stays awake for at least five seconds, so a control still gets to its new place smoothly. Nothing is saved up for that moment, or fifty tracks that come in on the same beat would all ask for their time at once.
+
+**What stays awake:** an effect with Motion on, whatever hisses or sings by itself (tape and bucket-brigade noise, dither, a filter or an echo that feeds itself), Peikko while it holds a frozen sound, and a compressor or limiter until it has let go completely.
+
+**How it was checked.** All 1,484 presets, 18 defaults and 180 stacks played music, a pause and the music again, once with the rest and once without it, at 48 and 96 kHz. Most come back the same to the last bit; what differs is 109 dB below the music or less. Random sessions do the same while controls, tempo, song position and chains change in the pause, and a few of them run with every test. With music there is no difference to before, to the last bit.

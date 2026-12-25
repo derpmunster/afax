@@ -31,6 +31,7 @@ Blocks larger than the size given to `prepareToPlay` are split into chunks, so n
 - **Threads.** The message thread builds a `Chain`, prepares its effects and stores it in `pending`. The audio thread takes it at a block edge, fades from the first place that changes, and leaves the old one in `retired`. Nothing is allocated, freed or locked on the audio thread; tests count it.
 - **One effect alone** goes straight through `processUnit (…, alone = true)`, which also does Bypass, Delta and Level Match as before. In a chain, `Stack::processPart()` does those three around everything.
 - **Time.** Later effects hear the song late by the latency of those before them, so the key and the song position are delayed by the same.
+- **Resting.** After five seconds with nothing in and nothing out, `runUnit()` calls an effect's `rest()` instead of `process()`, also when it is alone (D101). Sound, a changed control, another tempo or another effect wakes it, and it stays awake for five seconds more. `setRestingAllowed (false)` switches this off for comparisons.
 - **State.** Effects, order and Stack Controls are in `EXTRAS > STACK`, only when there is more than the main effect. Damaged or unknown entries are skipped.
 - **Undo.** All effects write into the main effect's history. A `LayoutAction` holds the chain before and after an edit, so a removed effect comes back with its settings.
 - **Automation.** `StackControl` is a host parameter that stands in for a control of an added effect.
@@ -57,6 +58,15 @@ Each effect is a header in `src/effects/` deriving from `EffectBase` (which deri
 6. Its faceplate is a `Look` in `src/ui/faceplates/`, returned by `getLook()`; the rules are in [themes.md](themes.md). When a graph shows what the effect is doing right now, let the effect work it out (`responseNow()`, `getSweep()`) and test it against the sound.
 7. Shared DSP lives in `src/dsp/` (`DspCore.h`, `Dynamics.h`). Tests go in `tests/EffectDspTests.cpp`.
 8. Work on both sides at once and in runs, see below.
+
+### Resting (D101)
+Nobody may hear that an effect has rested. What it remembers of the sound has faded by then, but whatever moves by itself has to go on, or a sweep comes back at another place:
+- **`rest()`** takes the place of `process()` and moves phases, random numbers and countdowns on, without any sound. Use the same steps as `process()`, sample by sample where it does so: one large step is rounded differently, and after a minute that can be heard. `process()` and `rest()` should share the function that takes the step.
+- **`canRest()`** says no as long as something hasn't settled, such as the gain of a compressor, or while the effect holds a sound (Peikko's Freeze). An effect that hisses stays awake without it. `getTailSeconds()` has to be at least as long as the longest gap between two echoes.
+- **Save no work for the moment of waking.** Fifty tracks that come in on the same beat would all need their time at once.
+- **A smoother may never arrive**, because its last steps are smaller than what a float can hold. Ask whether it still moves, not whether it is there (`GainPath::hasLetGo()`).
+
+Check it with `afax_audit rest <key>`, which plays music, a pause and the music again, with and without the rest, for every preset. `AFAX_STRESS_FROM=1 AFAX_STRESS_ROUNDS=500 AFAX_STRESS_ONLY=<key> afax_tests "[tours]"` does it with controls, tempo and song position that change in the pause.
 
 ### Four samples at once (D81)
 `dsp::Four` is four floats that go through the same arithmetic together. Three ways to use it, from the usual one to the rare one:
