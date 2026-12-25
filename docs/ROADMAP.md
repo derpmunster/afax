@@ -262,15 +262,15 @@ Brief: `docs/prompts/INSTALLER_1_0.md` (approved by Eetu, 2026-12-22). From here
 - Two chains side by side (parallel), and one Mix for the whole chain.
 - Comparing whole chains with versions 1-4.
 
-## After 1.0: more stacks (D90, D91)
+## v1.1.0: more stacks (D90, D91)
 
 | Item | Status |
 | --- | --- |
-| 60 more stacks, 55 of them for one kind of drum on its own, 180 in all | done, levels set by measurement; to be heard by Eetu |
+| 60 more stacks, 55 of them for one kind of drum on its own, 180 in all | done, levels set by measurement; approved by Eetu (2026-12-23) |
 | Every stack on 79 different recordings, at three levels (`afax_preset_check --wide`) | done; two very quiet cases are left, see D91 |
 | Recordings of Eetu's own in that test | waiting for files; any WAV with a name like `drums_mine.wav` joins in |
 
-## After 1.0: improvement rounds while Eetu is away (Eetu, 2026-12-23)
+## v1.1.0: improvement rounds over Christmas (Eetu, 2026-12-23)
 
 | Round | Status |
 | --- | --- |
