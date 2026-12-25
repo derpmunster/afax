@@ -69,6 +69,12 @@ Nobody may hear that an effect has rested. What it remembers of the sound has fa
 
 Check it with `afax_audit rest <key>`, which plays music, a pause and the music again, with and without the rest, for every preset. `AFAX_STRESS_FROM=1 AFAX_STRESS_ROUNDS=500 AFAX_STRESS_ONLY=<key> afax_tests "[tours]"` does it with controls, tempo and song position that change in the pause.
 
+### Nothing out of silence (D102)
+- **A part that isn't always used** keeps the end of the last sound it heard. Clear it before it starts again, with a `dsp::Switch`: `if (toneOn.starts (tilted)) lowShelf.reset();`. A lookahead line goes on listening instead. Don't clear what the old and the new setting both use, or it clicks in the music.
+- **A curve with a bias** gets `leanTo (bias)` before every block, and what silence gives on it is taken off exactly, by the same formula and not by a rounded figure.
+
+`afax_tests "[silence]"` starts every preset in silence, and turns every control while nothing plays. `AFAX_STRESS_FROM=1 AFAX_STRESS_ROUNDS=100 AFAX_STRESS_ONLY=<key>` makes it a long search, and a session that fails prints all it did.
+
 ### Four samples at once (D81)
 `dsp::Four` is four floats that go through the same arithmetic together. Three ways to use it, from the usual one to the rare one:
 - **Left and right side by side.** `LeftRight` reads and writes a stereo sample as a `Four`, and filters have a `Both` cursor that takes their state along for a run. A mono sound is the same twice.

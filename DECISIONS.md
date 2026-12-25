@@ -369,3 +369,14 @@ In a large project most tracks are silent most of the time. An effect that was a
 **What stays awake:** an effect with Motion on, whatever hisses or sings by itself (tape and bucket-brigade noise, dither, a filter or an echo that feeds itself), Peikko while it holds a frozen sound, Maisteri while its reference track plays, and a compressor or limiter until it has let go completely.
 
 **How it was checked.** All 1,484 presets, 18 defaults and 180 stacks played music, a pause and the music again, once with the rest and once without it, at 48 and 96 kHz. Most come back the same to the last bit; what differs is 119 dB below the music or less. Random sessions do the same while controls, tempo, song position and chains change in the pause, and a few of them run with every test. With music there is no difference to before, to the last bit.
+
+## D102: Where nothing plays, nothing sounds (2026-12-25)
+While round 6 was tested in silence, clicks came to light that nothing had gone in for. They are in 1.0 too, and they are fixed for old projects as well, because nobody wants a click back (as in D78).
+
+**When playback or a bounce starts.** A distortion with a bias has a constant offset, and the filter that takes it off needs a moment to settle. Eleven presets of Räyhääjä, Löyly and Nakkimuki clicked by that, at -28 to -50 dB, and turning Räyhääjä's Bias in silence thumped at up to -9 dB. Now such a curve starts from where silence lies on it, and Räyhääjä's Fold and Suodatin's ladder take off exactly the offset that they have.
+
+**When a part is switched on again.** Whatever stands still while it isn't used keeps the end of the last sound it heard: a filter, a lookahead, the half of an effect that works at twice the sample rate. Switched on again in silence, it let that sound out. The loudest was PaineKompura's Lookahead, at up to +12 dB. In 13 effects such a part now starts empty, or it goes on listening. What the old and the new setting both use goes on as before, so turning a list while music plays sounds as it did.
+
+**What still sounds in silence** is what should: an echo or a tail that hasn't ended when it comes out from behind Bypass or Mix, a sound that Peikko holds, an echo that feeds itself, and Murskaaja's own Noise.
+
+**How it was checked.** Every preset starts in silence, and the loudest gives -73 dB, the hiss of an underwater sound. Random sessions turn every control of an effect while music plays, wait until all of it has died away and turn it back. In 1,008 of them nothing came out louder than -65 dB, and that is the hiss that Väpättäjä's Studio 70s has by itself. Both tests run with all the others, the second one with a session for each effect. With music nothing has changed, except in the first moment after a start, where the clicks were, and Suodatin's ladder, by less than -80 dB.
