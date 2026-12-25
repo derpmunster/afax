@@ -649,13 +649,13 @@ Moves the note and the size of whoever sings it, each without the other. Turn on
 | Pitch | `peikko.pitch` | −24 to +24 st (0) | the note, in whole semitones: −12 an octave down → 0 as it was → +12 an octave up |
 | Formant | `peikko.formant` | −12 to +12 st (0) | the size: −12 giant → −3 bigger singer, deeper drum → 0 → +3 smaller → +12 goblin |
 | Grain | `peikko.grain` | Auto, 10–400 ms (Auto) | how long the pieces are: Auto fits them to the sound · 30 rough and fluttering → 150 vowels hang in the air → 400 slow, smeared, robotic |
-| Scatter | `peikko.scatter` | 0–100 % (0) | takes the pieces from further back: 20 loosened → 50 a blur → 100 the words fall apart. In Drums the hits swap places |
+| Scatter | `peikko.scatter` | 0–100 % (0) | takes the pieces from further back: 20 loosened → 50 a blur → 100 the words fall apart. In Drums the hits between the main kicks and snares swap places |
 | Spread | `peikko.spread` | 0–100 % (0) | a second voice at the sides: 30 wider → 100 all around you. In mono it cancels out and leaves the original |
 | Freeze | `peikko.freeze` | Off/On (Off) | holds this moment until you let go. In Drums the last hit rolls on in time |
 
 Advanced: **Fine** (−100 to +100 cents, 0). For Voice only: **Melody** (Own keeps the tune, Nearest Note tunes it to the closest semitone, One Note sings it all on one note), **Note** (C1–C6, A3: the note for One Note. C4 is middle C, which FL Studio calls C5), **Glide** (0–500 ms, 30: how slowly the voice slides to its new note. 0 is a robot).
 **Harmonies:** every note moves by the same distance, so octaves, a fifth (+7) and a fourth (−5 or +5) stay in key nearly everywhere, and a third doesn't. The presets that join a song use only those. Mix sets how loud the second voice is, and the whole stays as loud as it was.
-**Drums:** Pitch works like tuning a drum: lower is also bigger and darker. Formant changes the size and leaves the timing and the pitch of the hit alone.
+**Drums:** Pitch works like tuning a drum: lower is also bigger and darker. Formant changes the size and leaves the timing and the pitch of the hit alone. Scatter keeps the beat: the main kicks and snares stay where they are, and softer hits and hats swap places. Where every hit is a strong one, as on congas, those on your DAW's beats stay.
 **Freeze:** switched on in silence it waits for the next sound, and if a pad is just opening up it waits until it has. Automate it for a breakdown.
 Peikko is always as loud as what goes in, and always 40 ms late. The DAW evens that out, but don't sing through it live.
 **Don't:** play chords into Voice. It listens for one note, and a chord makes it stumble. That's what Texture is for.
@@ -734,7 +734,7 @@ Advanced: **Original Bass** (On): off takes out the deep lows and leaves the ove
 | Thin kick, real sub | Nakkimuki › **Kick: Thin Sample, Real Chest** | Iikuu › a low shelf (there is nothing down there to turn up) |
 | S sounds in a finished song | Shhh! › **Mix Bus: Sharp Singer, Finished Song** | Shhh! › Vocal: Bright Voice (made for a voice on its own, hits the hats too) |
 | Master, loud but not pumping | Kuri-Kalle › **Master: Loud Without the Pumping** | Kuri-Kalle › Master: Club, Hard and Loud with more Gain (the limiter does all the work) |
-| Drum loop, a new beat from an old one | Peikko › **Start Here: Drums, Loop in a New Order** | Murskaaja › FX: Dropouts (holes, not a new beat) |
+| Drum loop, new hits between the beats | Peikko › **Start Here: Drums, Loop in a New Order** | Murskaaja › FX: Dropouts (holes, not a new beat) |
 | Riser into a drop | Väpättäjä › **FX: Riser, Four Bars to the Drop**, with Start automated | Väpättäjä › Techno: Endless Tension (never arrives) |
 | Stutter before the next bar | Murskaaja › **Rhythmic: Stutter Into the Next Bar** | Murskaaja › FX: Dropouts (random, not in time) |
 | Tape that is falling apart | Löyly › **Start Here: Mix, Barely Working** | Löyly › Mix Bus: Tape Machine (a healthy one) |

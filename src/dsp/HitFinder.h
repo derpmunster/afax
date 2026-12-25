@@ -10,7 +10,9 @@ namespace afax::dsp
 class HitFinder
 {
 public:
-    struct Hit { double place = -1.0e9; float level = 0.0f; };
+    /** Where a hit began, and how loud its lows got within `heard` after that (dB). */
+    struct Hit { double place = -1.0e9; float lows = -90.0f; };
+    static constexpr double heard = 0.020; // seconds
 
     void prepare (double sampleRate)
     {
@@ -62,13 +64,19 @@ public:
             if (now > loudest - 36.0f)
                 rise = std::max (rise, now - before);
         }
+        const float low = past[0][(size_t) (steps % memory)];
         steps = steps + 1 == memory * 1000000 ? 0 : steps + 1;
         forget (level);
         const double here = (double) (place + 1 - 2 * every);
         if (rise > jump && here - newest().place > 0.035 * sr)
         {
-            hits[(size_t) (count % (std::int64_t) hits.size())] = { here, level };
+            hits[(size_t) (count % (std::int64_t) hits.size())] = { here };
             ++count;
+        }
+        if (here - newest().place < heard * sr)
+        {
+            auto& hit = hits[(size_t) ((count - 1) % (std::int64_t) hits.size())];
+            hit.lows = std::max (hit.lows, low);
         }
     }
 

@@ -51,6 +51,7 @@ public:
         auto& b = c.main;
         const bool stereo = b.getNumChannels() > 1;
         const auto s = settings (stereo);
+        shifter.setBeat (c.bpm, c.beats);
         auto* left = b.getWritePointer (0);
         if (stereo)
             shifter.process (left, b.getWritePointer (1), b.getNumSamples(), s);
@@ -69,6 +70,7 @@ public:
         frozen.store (shifter.isFrozen());
     }
 
+    bool changedSinceV1() const noexcept override { return true; } // D103
     bool canRest() const noexcept override { return ! shifter.isFrozen(); }
     void rest (const ProcessContext& c) noexcept override { shifter.rest (c.main.getNumSamples(), settings (c.main.getNumChannels() > 1)); }
 
@@ -138,6 +140,7 @@ private:
         s.size = p (formant);
         s.grainMs = p (grain) > autoMs ? p (grain) : 0.0f;
         s.scatter = 0.01f * p (scatter);
+        s.keepsBeat = ! isFromV1();
         s.spread = stereo ? 0.01f * p (spread) : 0.0f; // it lives on the sides
         s.freeze = pb (freeze);
         s.melody = static_cast<Shifter::Melody> (pi (melody));

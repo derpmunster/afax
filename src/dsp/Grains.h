@@ -36,6 +36,7 @@ public:
         float size = 0.0f;    // semitones the resonances go up: 12 is a singer, a drum or a guitar half as big
         float grainMs = 0.0f; // 0: as long as suits the sound
         float scatter = 0.0f; // 0..1, how far back a grain may come from
+        bool keepsBeat = false; // drums: Scatter leaves the kicks and snares that carry the beat where they are
         float spread = 0.0f;  // 0..1, how much of the second voice is on the sides
         bool freeze = false;  // holds the sound, or the first one that comes if it is quiet; drums repeat the last hit in time
         Melody melody = Melody::own; // Voice only, like the next two
@@ -85,6 +86,8 @@ public:
         kept.clear();
         marks.reset();
         hits.reset();
+        judged = {};
+        numJudged = 0;
         colour.reset();
         match.reset();
         gain = gainTo = 1.0f;
@@ -112,6 +115,15 @@ public:
     }
 
     int getLatencySamples() const noexcept { return late; }
+
+    /** The host's tempo, and its song position in quarter notes where the next sample is. */
+    void setBeat (double bpm, double beats) noexcept
+    {
+        pulse = 60.0 * sr / juce::jlimit (20.0, 999.0, bpm);
+        firstBeat = (double) live.now() - beats * pulse;
+        while (pulse > sr * 60.0 / 90.0) // in a slow song people nod twice as often as the host counts
+            pulse *= 0.5;
+    }
 
     void process (float* left, float* right, int n, const Settings& settings) noexcept
     {
@@ -327,6 +339,8 @@ private:
             noteIn = noteOut = 0.0f;
 
         const double from = (double) live.now(), end = from + chunk;
+        for (; numJudged < hits.numHits() && hits.get (numJudged).place + HitFinder::heard * sr + chunk < from; ++numJudged)
+            judge (numJudged);
         if (first)
         {
             for (auto& stream : streams)
@@ -769,7 +783,7 @@ private:
         const auto& h = hits.get (number);
         s.shift = 0.0;
         s.swap = 1.0f;
-        if (now.mode == Mode::drums && 0.5f * (s.rng.next() + 1.0f) < now.scatter) // another hit takes its place
+        if (now.mode == Mode::drums && 0.5f * (s.rng.next() + 1.0f) < now.scatter && ! (now.keepsBeat && judgedOf (number).carriesBeat)) // another hit takes its place
         {
             const auto oldest = std::max<std::int64_t> (0, number - 10);
             const auto other = oldest + (std::int64_t) (0.5f * (s.rng.next() + 1.0f) * (float) (number - oldest));
@@ -777,8 +791,8 @@ private:
             {
                 s.shift = h.place - hits.get (other).place;
                 // A loud hit in place of a soft one comes down halfway.
-                const auto loud = [this] (const HitFinder::Hit& a) { return levelAt (a.place + 0.010 * sr) + 1.0e-4f; };
-                s.swap = juce::jlimit (0.2f, 1.0f, std::sqrt (loud (h) / loud (hits.get (other))));
+                const auto loud = [this] (std::int64_t k) { return now.keepsBeat ? judgedOf (k).loud : levelAt (hits.get (k).place + 0.010 * sr) + 1.0e-4f; };
+                s.swap = juce::jlimit (0.2f, 1.0f, std::sqrt (loud (number) / loud (other)));
             }
         }
         Grain g;
@@ -798,6 +812,44 @@ private:
         const double length = now.grainMs > 0.0f ? now.grainMs * 0.001 * sr : (soft ? 0.070 : 0.060) * sr;
         s.next = g.start + std::max (lead, std::min (length, lasts) * (soft ? 0.5 : 1.0) - (soft ? 0.0 : 0.007 * sr));
         return true;
+    }
+
+    /** What a hit was like. */
+    struct Judged
+    {
+        float loud = 0.0f;
+        bool strong = false, carriesBeat = false;
+    };
+    Judged& judgedOf (std::int64_t number) noexcept { return judged[(size_t) (number % (std::int64_t) judged.size())]; }
+
+    /** Tells the kicks and snares that people nod to from the hits in between. */
+    void judge (std::int64_t number) noexcept
+    {
+        const auto& h = hits.get (number);
+        auto& is = judgedOf (number);
+        is.loud = levelAt (h.place + 0.010 * sr) + 1.0e-4f;
+        // A kick, a snare or a tom has a body below 1.8 kHz. A hi-hat has next to none.
+        float body = 0.0f;
+        for (auto k = (std::int64_t) h.place / coarseStep, stop = (std::int64_t) (h.place + 0.015 * sr) / coarseStep; k < stop; ++k)
+            body = std::max (body, std::abs (coarse[(size_t) (k & (coarseSize - 1))]));
+
+        // Within a bar the strong ones are about the loudest, or for a kick, the deepest.
+        float loudest = is.loud, lowest = h.lows;
+        int all = 0, strong = 0;
+        for (auto k = number - 1; k >= 0 && k > number - HitFinder::kept && h.place - hits.get (k).place < 4.25 * pulse; --k)
+        {
+            loudest = std::max (loudest, judgedOf (k).loud);
+            lowest = std::max (lowest, hits.get (k).lows);
+            ++all;
+            strong += judgedOf (k).strong ? 1 : 0;
+        }
+        const bool deep = h.lows > lowest - 5.0f;
+        is.strong = body > 0.25f * is.loud && is.loud > (deep ? 0.32f : 0.56f) * loudest; // 10 and 5 dB
+
+        // Where nearly every hit is a strong one, as on bongos, the beat is what falls on the beats of the host. A drummer
+        // drifts away from those by a tenth of a beat, and the next sixteenth is a quarter of one away.
+        const double along = (h.place - firstBeat) / pulse;
+        is.carriesBeat = is.strong && (all < 6 || 4 * strong <= 3 * all || std::abs (along - std::round (along)) < 0.17);
     }
 
     /** Drums while frozen: the last hit again and again, as far apart as the last two hits were or as
@@ -1133,6 +1185,9 @@ private:
     SoundMemory live, kept; // `kept` stands still while the sound is frozen
     WaveMarks marks;
     HitFinder hits;
+    std::array<Judged, HitFinder::kept> judged {};
+    std::int64_t numJudged = 0;
+    double pulse = 24000.0, firstBeat = 0.0; // the beat in samples, and where the host's first one lies
     ColourMover colour;
     LoudnessMatch match;
     float gain = 1.0f, gainTo = 1.0f;

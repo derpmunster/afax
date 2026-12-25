@@ -380,3 +380,14 @@ While round 6 was tested in silence, clicks came to light that nothing had gone 
 **What still sounds in silence** is what should: an echo or a tail that hasn't ended when it comes out from behind Bypass or Mix, a sound that Peikko holds, an echo that feeds itself, and Murskaaja's own Noise.
 
 **How it was checked.** Every preset starts in silence, and the loudest gives -73 dB, the hiss of an underwater sound. Random sessions turn every control of an effect while music plays, wait until all of it has died away and turn it back. In 1,008 of them nothing came out louder than -65 dB, and that is the hiss that Väpättäjä's Studio 70s has by itself. Both tests run with all the others, the second one with a session for each effect. With music nothing has changed, except in the first moment after a start, where the clicks were, and Suodatin's ladder, by less than -80 dB.
+
+## D103: On drums, Scatter keeps the beat (Eetu, 2026-12-25)
+In Drums, Scatter plays another of the last ten hits in place of the one that comes. In 1.0 that could happen to any hit, so the kick on 1 and the snare on 2 went as well, and with them the beat. Eetu was asked whether the main kick and snare should stay in place, and said yes. Now only the hits in between are swapped. What comes in their place may still be a kick or a snare, at a softer level as before, so there is something new to hear between the beats.
+
+**Which hits carry the beat** is decided 20 ms after each one, half of the time that Peikko is late by anyway. Such a hit has a body below 1.8 kHz, which a hi-hat doesn't have. And it is one of the strong ones of the last bar: within 5 dB of the loudest, or within 10 dB if its lows are about as strong as the strongest, because a kick is often softer than the snare. Hats, shakers and soft snares are in between.
+
+**Where nearly every hit is a strong one**, as on congas or on a break with a kick on every eighth, nothing would be left to swap. There the hits on the host's beats stay, give or take a sixth of a beat, because drummers drift. Below 90 BPM a beat is an eighth.
+
+**How it was checked.** With *Start Here: Drums, Loop in a New Order*, all 18 main hits in three bars of the Amen break stay in place, and with 1.0 it was 4 of 18. On a rock beat it is 15 of 15 instead of 11, and on a loose breakbeat 11 of 12 instead of 5. The one that moves there is a kick under the tail of another one, which Peikko doesn't hear as a hit of its own. Two tests play a two-step beat at 44.1, 48 and 96 kHz and congas at four tempos.
+
+Projects, versions, presets and stacks from 1.0 keep their order of hits, to the last bit. The three factory presets with Scatter on drums have the new one, and no stack uses them. Along the way, a hit that is swapped in from more than 1.4 seconds ago gets the right level at 88.2 kHz and up, in new instances.
