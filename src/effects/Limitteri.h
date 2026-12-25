@@ -116,7 +116,11 @@ public:
     }
 
     bool canRest() const noexcept override { return limiter.hasLetGo(); }
-    void rest (const ProcessContext& c) noexcept override { clipper.rest (c.main.getNumSamples()); }
+    void rest (const ProcessContext& c) noexcept override
+    {
+        clipper.rest (c.main.getNumSamples());
+        meter.rest (c.main.getNumSamples());
+    }
 
     void messageThreadTick (juce::AudioProcessorValueTreeState& state) override
     {

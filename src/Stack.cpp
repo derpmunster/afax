@@ -664,7 +664,7 @@ double Stack::getTailSeconds() const
 int Stack::getNumResting() const
 {
     const auto l = getLayout();
-    return (int) std::count_if (l.begin(), l.end(), [] (const Unit& u) { return u->idle.resting.load(); });
+    return ! restingAllowed.load() ? 0 : (int) std::count_if (l.begin(), l.end(), [] (const Unit& u) { return u->idle.resting.load(); });
 }
 
 //==============================================================================
@@ -742,12 +742,18 @@ void Stack::runUnit (AfaxProcessor& unit, juce::AudioBuffer<float>& buffer, cons
 {
     const int n = buffer.getNumSamples();
     auto& idle = unit.idle;
-    const bool nothingToDo = restingAllowed.load (std::memory_order_relaxed) && quieterThan (buffer, n, 1.0e-9f)
-                             && (key == nullptr || ! unit.hearsKey() || quieterThan (*key, n, 1.0e-9f)) && ! unit.settingsMoved (bpm);
+    const bool nothingToDo = quieterThan (buffer, n, 1.0e-9f) && (key == nullptr || ! unit.hearsKey() || quieterThan (*key, n, 1.0e-9f)) && ! unit.settingsMoved (bpm);
     if (idle.resting.load (std::memory_order_relaxed))
     {
         if (nothingToDo)
-            return unit.rest (buffer, bpm, beats);
+        {
+            buffer.clear();
+            if (restingAllowed.load (std::memory_order_relaxed))
+                return unit.rest (buffer, bpm, beats);
+            unit.processUnit (buffer, key, bpm, beats, alone);
+            buffer.clear();
+            return;
+        }
         unit.wakeUp();
     }
     unit.processUnit (buffer, key, bpm, beats, alone);

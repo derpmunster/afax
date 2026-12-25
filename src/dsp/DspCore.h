@@ -1329,6 +1329,19 @@ public:
         }
     }
 
+    /** `n` samples of silence that the effect rested through. */
+    void rest (int n) noexcept
+    {
+        while (n > 0)
+        {
+            const int part = std::min (n, stepSamples - stepCount);
+            stepCount += part;
+            n -= part;
+            if (stepCount >= stepSamples)
+                finishStep();
+        }
+    }
+
     float momentary = -70.0f, shortTerm = -70.0f, integrated = -70.0f;
 
 private:

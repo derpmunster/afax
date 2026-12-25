@@ -278,14 +278,18 @@ public:
     bool canRest() const noexcept override
     {
         const auto free = [] (const dsp::Compressor& comp) { return comp.hasLetGo(); };
-        return limiter.hasLetGo() && (pb (glueMulti) ? std::all_of (bandComp.begin(), bandComp.end(), free) : free (glueComp));
+        const bool playsReference = pb (reference) && activeRef.load() != nullptr; // it may have a pause of its own
+        return ! playsReference && limiter.hasLetGo() && (pb (glueMulti) ? std::all_of (bandComp.begin(), bandComp.end(), free) : free (glueComp));
     }
     void rest (const ProcessContext& c) noexcept override
     {
-        const float keep = std::pow (dynSlow(), (float) c.main.getNumSamples());
+        const int n = c.main.getNumSamples();
+        const float keep = std::pow (dynSlow(), (float) n);
         for (int k = 0; k < 2; ++k)
             if (pb (d1on + 4 * k) || pi (dListen) == k + 1)
                 dyn[(size_t) k].slow *= keep;
+        inLoud.rest (n); // Compare plays the input as loud as the master, by these two
+        meter.rest (n);
     }
 
     //==========================================================================

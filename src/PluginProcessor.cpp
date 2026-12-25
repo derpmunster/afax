@@ -399,7 +399,6 @@ bool AfaxProcessor::settingsMoved (double bpm) noexcept
 /** One block without any work: only what runs on a clock goes on. */
 void AfaxProcessor::rest (juce::AudioBuffer<float>& buffer, double bpm, double beats) noexcept
 {
-    buffer.clear();
     idle.restedFor += buffer.getNumSamples();
     if (! stopped)
         host.rest ({ buffer, nullptr, bpm, getMain().isNonRealtime(), beats });
@@ -407,10 +406,13 @@ void AfaxProcessor::rest (juce::AudioBuffer<float>& buffer, double bpm, double b
 
 void AfaxProcessor::wakeUp() noexcept
 {
-    const double keep = std::exp (-(double) idle.restedFor / (matchSeconds * getSampleRate())); // Level Match would have heard silence
-    matchDryPow *= keep;
-    matchFxPow *= keep;
-    blendGain.setCurrentAndTargetValue (host.get (host.getActiveIndex()).getBlendGain (mix.getTargetValue() * wetAmount.getTargetValue()));
+    if (idle.restedFor > 0)
+    {
+        const double keep = std::exp (-(double) idle.restedFor / (matchSeconds * getSampleRate())); // Level Match would have heard silence
+        matchDryPow *= keep;
+        matchFxPow *= keep;
+        blendGain.setCurrentAndTargetValue (host.get (host.getActiveIndex()).getBlendGain (mix.getTargetValue() * wetAmount.getTargetValue()));
+    }
     stopResting();
 }
 

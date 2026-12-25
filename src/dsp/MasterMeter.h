@@ -43,16 +43,8 @@ public:
         it, because dither keeps the output from ever being silent. */
     void process (const juce::AudioBuffer<float>& b, int numSamples, float inputPeak) noexcept
     {
-        const auto twoSeconds = (int) (sr * 2.0);
-        const bool started = inputPeak >= 1.0e-5f && silent > twoSeconds;
-        silent = inputPeak < 1.0e-5f ? std::min (silent, twoSeconds) + numSamples : 0;
-        if (restartWanted.exchange (false) || started)
-            startAfresh();
-
+        begin (numSamples, inputPeak);
         loudness.process (b, numSamples);
-        momentary.store (loudness.momentary);
-        shortTerm.store (loudness.shortTerm);
-        integrated.store (loudness.integrated);
 
         const float* const l = b.getReadPointer (0);
         const float* const r = b.getReadPointer (b.getNumChannels() > 1 ? 1 : 0);
@@ -70,12 +62,52 @@ public:
         if (highest > 1.0e-6f)
             truePeak.store (gainToDb (highest));
 
-        const float slow = msToCoeff (300.0f, sr);
+        const float slow = msToCoeff (averaged, sr);
         for (int i = 0; i < numSamples; ++i)
         {
             const Four x = Four (l[i], l[i], r[i]) * Four (r[i], l[i], r[i]);
             products = x + slow * (products - x);
         }
+        finish (numSamples);
+    }
+
+    /** `n` samples of silence that the effect rested through. */
+    void rest (int n) noexcept
+    {
+        begin (n, 0.0f);
+        loudness.rest (n);
+        products = std::pow (msToCoeff (averaged, sr), (float) n) * products;
+        finish (n);
+    }
+
+    /** Starts measuring afresh with the next block. */
+    void restart() noexcept { restartWanted = true; }
+
+    Figures get() const noexcept
+    {
+        return { momentary.load(), shortTerm.load(), integrated.load(), range.load(), truePeak.load(), correlation.load(), haveRange.load() };
+    }
+
+private:
+    static constexpr int bins = LoudnessMeter::histBins;
+    static constexpr float averaged = 300.0f; // ms
+
+    /** A block comes in: does it begin a new playback? */
+    void begin (int numSamples, float inputPeak) noexcept
+    {
+        const auto twoSeconds = (int) (sr * 2.0);
+        const bool started = inputPeak >= 1.0e-5f && silent > twoSeconds;
+        silent = inputPeak < 1.0e-5f ? std::min (silent, twoSeconds) + numSamples : 0;
+        if (restartWanted.exchange (false) || started)
+            startAfresh();
+    }
+
+    /** It has been measured: tells the figures. */
+    void finish (int numSamples) noexcept
+    {
+        momentary.store (loudness.momentary);
+        shortTerm.store (loudness.shortTerm);
+        integrated.store (loudness.integrated);
         float each[4];
         products.store (each);
         const float both = std::sqrt (each[1] * each[2]);
@@ -94,17 +126,6 @@ public:
                 updateRange();
         }
     }
-
-    /** Starts measuring afresh with the next block. */
-    void restart() noexcept { restartWanted = true; }
-
-    Figures get() const noexcept
-    {
-        return { momentary.load(), shortTerm.load(), integrated.load(), range.load(), truePeak.load(), correlation.load(), haveRange.load() };
-    }
-
-private:
-    static constexpr int bins = LoudnessMeter::histBins;
 
     void startAfresh() noexcept
     {

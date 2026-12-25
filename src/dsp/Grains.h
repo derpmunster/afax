@@ -156,7 +156,7 @@ public:
             else
                 hits.rest (start, k);
             colour.rest (k);
-            live.skip (k);
+            live.rest (k);
             for (auto& s : streams)
                 for (auto& g : s.grains)
                     g.on = g.on && ! g.isOver (live.now());

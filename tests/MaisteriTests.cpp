@@ -124,6 +124,36 @@ namespace
 
     juce::AudioBuffer<float> silence (double seconds) { juce::AudioBuffer<float> b (2, (int) (sr * seconds)); b.clear(); return b; }
 
+    /** A sound on disk that Maisteri has loaded as its reference track. */
+    struct Reference
+    {
+        Reference (Rig& rig, const juce::AudioBuffer<float>& sound) : r (rig)
+        {
+            {
+                juce::WavAudioFormat wav;
+                std::unique_ptr<juce::OutputStream> os = std::make_unique<juce::FileOutputStream> (file);
+                auto w = wav.createWriterFor (os, juce::AudioFormatWriterOptions{}.withSampleRate (sr).withNumChannels (2).withBitsPerSample (24));
+                REQUIRE (w != nullptr);
+                w->writeFromAudioSampleBuffer (sound, 0, sound.getNumSamples());
+            }
+            r.m().loadReference (file);
+            for (int i = 0; i < 300 && ! r.m().hasReference(); ++i)
+            {
+                std::this_thread::sleep_for (std::chrono::milliseconds (10));
+                r.p.serviceEffects();
+            }
+            REQUIRE (r.m().hasReference());
+        }
+        ~Reference()
+        {
+            r.m().clearReference();
+            file.deleteFile();
+        }
+
+        Rig& r;
+        const juce::File file = juce::File::getSpecialLocation (juce::File::tempDirectory).getNonexistentChildFile ("afax-ref", ".wav", false);
+    };
+
     void listenAndPropose (Rig& r, const juce::AudioBuffer<float>& music)
     {
         r.setM ("assistant", 1.0f);
@@ -336,30 +366,15 @@ TEST_CASE ("Maisteri Linear-phase EQ matches the Natural curve within 0.5 dB abo
 
 TEST_CASE ("Maisteri reference track plays at the master's loudness", "[dsp][masteri]")
 {
-    // Write a reference to disk: the test signal 12 dB quieter.
     auto ref = test::makeMasterTestSignal (sr, 6.0);
-    ref.applyGain (juce::Decibels::decibelsToGain (-12.0f));
-    const auto file = juce::File::getSpecialLocation (juce::File::tempDirectory).getNonexistentChildFile ("afax-ref", ".wav", false);
-    {
-        juce::WavAudioFormat wav;
-        std::unique_ptr<juce::OutputStream> os = std::make_unique<juce::FileOutputStream> (file);
-        auto w = wav.createWriterFor (os, juce::AudioFormatWriterOptions{}.withSampleRate (sr).withNumChannels (2).withBitsPerSample (24));
-        REQUIRE (w != nullptr);
-        w->writeFromAudioSampleBuffer (ref, 0, ref.getNumSamples());
-    }
+    ref.applyGain (juce::Decibels::decibelsToGain (-12.0f)); // the reference is the test signal, 12 dB quieter
     Rig r;
     r.setM ("loudness", 6.0f);
     const auto sig = test::makeMasterTestSignal (sr, 8.0);
     r.run (sig);
-    r.m().loadReference (file);
-    for (int i = 0; i < 300 && ! r.m().hasReference(); ++i)
-    {
-        std::this_thread::sleep_for (std::chrono::milliseconds (10));
-        r.p.serviceEffects();
-    }
-    REQUIRE (r.m().hasReference());
+    const Reference reference (r, ref);
     CHECK (r.m().getReferenceStatus().contains ("LUFS"));
-    CHECK (r.p.getState().state.getProperty (Masteri::referenceProperty).toString() == file.getFullPathName());
+    CHECK (r.p.getState().state.getProperty (Masteri::referenceProperty).toString() == reference.file.getFullPathName());
 
     const float masterLufs = r.m().getMeters().integrated;
     r.setM ("reference", 1.0f);
@@ -371,8 +386,22 @@ TEST_CASE ("Maisteri reference track plays at the master's loudness", "[dsp][mas
     CHECK (tb.haveReference);
     CHECK (tb.haveTarget);
     CHECK (tb.haveMaster);
-    r.m().clearReference();
-    file.deleteFile();
+}
+
+TEST_CASE ("A reference track with a long pause in it plays on while nothing comes in", "[dsp][masteri][rest]")
+{
+    auto ref = silence (10.0);
+    const auto sound = test::makeMasterTestSignal (sr, 1.0);
+    for (int ch = 0; ch < 2; ++ch)
+        for (const double at : { 0.0, 9.0 })
+            ref.copyFrom (ch, (int) (at * sr), sound, ch, 0, sound.getNumSamples());
+    Rig r;
+    const Reference reference (r, ref);
+    r.setM ("reference", 1.0f);
+    const auto out = r.run (silence (10.0));
+    CHECK (out.getMagnitude ((int) (0.2 * sr), (int) (0.6 * sr)) > 0.1f);
+    CHECK (out.getMagnitude ((int) (2.0 * sr), (int) (6.0 * sr)) < 1.0e-4f);
+    CHECK (out.getMagnitude ((int) (9.2 * sr), (int) (0.6 * sr)) > 0.1f);
 }
 
 TEST_CASE ("Maisteri Assistant proposes with reasons and never applies by itself", "[dsp][masteri][assistant]")

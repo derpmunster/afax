@@ -131,6 +131,7 @@ public:
 
     /** Effects that are resting right now (tests and tools). */
     int getNumResting() const;
+    /** With `false`, effects that would rest go on working in silence, to compare the two. */
     void setRestingAllowed (bool b) noexcept { restingAllowed.store (b); }
 
     static constexpr double fadeSeconds = 0.008, restSeconds = 5.0;
