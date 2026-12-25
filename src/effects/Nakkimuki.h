@@ -150,6 +150,7 @@ public:
         const float punchAmt = 1.6f * L * v.punch;
         const float lardMix = 0.4f * L;
         const bool clipOn = pb (ceiling);
+        const bool lardStarts = lardOn.starts (lardMix > 0.0f), clipStarts = ceilingOn.starts (clipOn);
         // The whole saturation core runs on `data` at `rate`: the plugin rate (Eco), or
         // twice that inside the oversampler (High), which keeps harmonics from folding back.
         auto runCore = [&] (Core& k, float* const* data, int num, double rate)
@@ -170,6 +171,11 @@ public:
             dsp::Compressor::Settings ls;
             ls.threshold = -30.0f; ls.ratio = 10.0f; ls.knee = 6.0f; ls.attackMs = 6.0f; ls.releaseMs = 40.0f; ls.link = 1.0f;
             k.lardComp.setSettings (ls);
+            if (lardStarts) // they stood still until now (D102)
+            {
+                k.lardComp.reset();
+                k.lardSat.reset();
+            }
             const float lardMakeup = dsp::dbToGain (6.0f);
 
             const bool subWasOn = k.subOn;
@@ -183,6 +189,7 @@ public:
             const float still = std::tanh (midBias), lowOut = std::sqrt (lowDrive), midOut = std::sqrt (midDrive);
             const Four drive (lowDrive, lowDrive, midDrive, midDrive), lean (0.0f, 0.0f, midBias, midBias);
             const Four rest (0.0f, 0.0f, still, still), driven (lowOut, lowOut, midOut, midOut);
+            k.lowMidSat.leanTo (lean);
             dsp::OnePole::Both subLp (k.subLp), subHp (k.subHp);
             const dsp::LeftRight sound (data, nch);
             dsp::inRuns (num, [&] (int start, int len)
@@ -266,6 +273,8 @@ public:
             const float gStart = lastGain;
             const float gEnd = (pb (autoGain) ? ag.update (inRms, outRms, n) : 1.0f) * dsp::dbToGain (p (level));
             lastGain = gEnd;
+            if (clipStarts)
+                k.clip.reset();
             const dsp::LeftRight sound (data, nch);
             dsp::inRuns (num, [&] (int start, int len)
             {
@@ -288,6 +297,8 @@ public:
         if (useHigh != lastHigh)
         {
             cores[useHigh ? 0 : 1].reset(); // the idle core starts clean next time
+            if (useHigh)
+                oversampler->reset();
             lastHigh = useHigh;
         }
         if (! useHigh)
@@ -485,6 +496,7 @@ private:
     std::array<Core, 2> cores;
     std::unique_ptr<juce::dsp::Oversampling<float>> oversampler;
     bool lastHigh = false;
+    dsp::Switch lardOn, ceilingOn;
     dsp::AutoGain ag;
     float lastGain = 1.0f;
     std::atomic<float> subHz { 0.0f };

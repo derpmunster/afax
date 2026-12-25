@@ -115,6 +115,9 @@ public:
         const int nch = std::min (2, b.getNumChannels());
         // With Character Depth the lows change a lot, and the ear hardly counts them, so neither does Auto Gain.
         const bool shaping = p (characterDepth) * p (warmth) > 0.0f;
+        if (shapeOn.starts (shaping)) // it stood still until now (D102)
+            for (auto* f : { &toneLow, &toneMid, &toneTop })
+                f->reset();
         const float inRms = shaping ? rmsAboveLows (b, n, earIn) : dsp::blockRms (b, n);
 
         // How each analog stage behaves: drive range, even-harmonic bias scale, how much
@@ -197,6 +200,7 @@ public:
             a.preEmph.setup (dsp::Svf::Type::highShelf, rate, 3000.0f, 0.7f, v.emphasisDb * W);
             a.deEmph.setup (dsp::Svf::Type::highShelf, rate, 3000.0f, 0.7f, -v.emphasisDb * W);
             const float still = std::tanh (biasAmt);
+            a.sat.leanTo (biasAmt);
             dsp::OnePole::Both splitLp (a.splitLp);
             dsp::Svf::Both preEmph (a.preEmph), deEmph (a.deEmph);
             const dsp::LeftRight sound (data, nch);
@@ -224,8 +228,13 @@ public:
         if (useHigh != lastHigh)
         {
             analog[useHigh ? 0 : 1].reset();
+            if (useHigh)
+                oversampler->reset();
             lastHigh = useHigh;
         }
+        if (consoleOn.changes (model == console))
+            for (auto& a : analog)
+                (model == console ? a.soft.reset() : a.sat.reset());
         if (useHigh)
         {
             juce::dsp::AudioBlock<float> block (b.getArrayOfWritePointers(), (size_t) nch, (size_t) n);
@@ -428,6 +437,7 @@ private:
     juce::AudioBuffer<float> input;
     bool lastHigh = false;
     dsp::Svf bump, lowShelf, highShelf, toneLow, toneMid, toneTop;
+    dsp::Switch shapeOn, consoleOn;
     dsp::Wear wear;
     dsp::OnePole earIn, earOut;
 

@@ -92,8 +92,19 @@ public:
         const int quant = mdl == broken ? 1 : pi (quantizer);
         const bool aa = mdl == sampler || (mdl == free && pb (antiAlias));
         const bool sm = mdl == sampler || (mdl == free && pb (smooth));
+        // Whatever stood still until now starts empty (D102).
+        const bool aaStarts = aaOn.starts (aa), smStarts = smOn.starts (sm), consoleStarts = consoleOn.starts (mdl == console);
         for (auto& v : converters)
         {
+            if (aaStarts)
+                v.preLp.reset();
+            if (smStarts)
+                v.postLp.reset();
+            if (consoleStarts)
+            {
+                v.dcCut.reset();
+                v.rcTop.reset();
+            }
             if (aa)
                 v.preLp.setup (false, clock.perSecond, clock.rate * (mdl == sampler ? 0.5f : 0.45f), mdl == sampler ? 2 : 4); // the sampler's filter is gentle
             if (sm)
@@ -265,6 +276,7 @@ private:
         dsp::OnePole dcCut, rcTop;
     };
     dsp::InTurns<Converter> converters;
+    dsp::Switch aaOn, smOn, consoleOn;
     int glitchLeft = 0;
     bool glitchMute = false;
     float gate = 1.0f;

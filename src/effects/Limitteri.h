@@ -80,7 +80,10 @@ public:
         lastGain = g;
         for (int ch = 0; ch < nch; ++ch)
             b.applyGainRamp (ch, 0, n, gFrom, g);
-        if (pi (style) == 2) // Loud: soft-clip the top 2 dB before the limiter to keep peaks short
+        const bool loud = pi (style) == 2; // soft-clip the top 2 dB before the limiter to keep peaks short
+        if (loudOn.starts (loud))
+            loudClip.reset(); // it stood still until now (D102)
+        if (loud)
         {
             const dsp::LeftRight sound (b, nch);
             const float k = dsp::dbToGain (ceil + 2.0f);
@@ -199,6 +202,7 @@ private:
     dsp::PeakClip clipper;
     dsp::Limiter limiter;
     dsp::Adaa<dsp::shapers::Tanh> loudClip;
+    dsp::Switch loudOn;
     dsp::Noise noise;
     std::atomic<int> latency { 0 };
     std::atomic<float> grNow { 0.0f }, clippedNow { 0.0f };

@@ -220,6 +220,13 @@ public:
                     core.clear();
         }
 
+        const bool both = route == serial || route == parallel;
+        const std::array used { std::pair { &coresA[0], true }, std::pair { &coresA[1], nch > 1 && (route == single || both) },
+                                std::pair { &coresB[0], both }, std::pair { &coresB[1], nch > 1 && useB } };
+        for (size_t k = 0; k < used.size(); ++k)
+            if (coreOn[k].starts (used[k].second))
+                used[k].first->clear(); // it stood still until now (D102)
+
         const Pace pace = paceFor (c.bpm);
         const bool feed = analyserWanted.load (std::memory_order_relaxed) && ! analyser.empty();
         int wp = analyserPos.load (std::memory_order_relaxed);
@@ -485,6 +492,10 @@ public:
 
 private:
     static bool isShift (int t) noexcept { return t == shiftUp || t == shiftDown; }
+    static bool isComb (int t) noexcept { return t == combPlus || t == combMinus; }
+    static bool isFourPole (int t) noexcept { return t <= ladder12; }
+    static bool usesLine (int t) noexcept { return isComb (t) || t >= ringMod; }
+    static bool usesPoles (int t) noexcept { return ! usesLine (t) && t != vowel; }
     static constexpr float shiftPerCutoff = 0.05f;
     static constexpr float minHz = 16.0f;
     static constexpr int controlStep = 8;
@@ -532,6 +543,27 @@ private:
             combPos = clock = 0;
             carrier.reset();
         }
+        /** Another model takes over: what both of them use goes on, and what stood still until now starts empty (D102). */
+        void change (int from, int to) noexcept
+        {
+            const auto starts = [from, to] (bool (*uses) (int)) { return uses (to) && ! uses (from); };
+            for (auto& m : memories)
+            {
+                if (starts (usesPoles))
+                    m.z[0] = m.z[1] = m.last = m.top = 0.0f;
+                if (starts (isFourPole))
+                    m.z[2] = m.z[3] = 0.0f;
+                if (starts (isComb))
+                    m.combLp = 0.0f;
+            }
+            if (to == vowel)
+                for (auto& v : vz)
+                    v[0] = v[1] = 0.0f;
+            if (starts (usesLine))
+                std::fill (comb.begin(), comb.end(), 0.0f);
+            if (starts (isShift))
+                carrier.reset();
+        }
         /** `n` samples of silence later. */
         void skip (int n) noexcept
         {
@@ -547,6 +579,9 @@ private:
         const float x2 = x * x;
         return x * (27.0f + x2) / (27.0f + 9.0f * x2);
     }
+
+    static constexpr float ladderLean = 0.06f, ladderLean2 = ladderLean * ladderLean;
+    static constexpr float ladderStill = ladderLean * (27.0f + ladderLean2) / (27.0f + 9.0f * ladderLean2); // its tanhFast, so that silence stays silent
 
     static bool isNonLinear (int t) noexcept { return t <= gritHp || t == gritBp; }
 
@@ -685,7 +720,7 @@ private:
         {
             const float G = c.G, b = c.bq, k = c.k;
             float u = (x - k * (b * (s.z[3] + G * (s.z[2] + G * (s.z[1] + G * s.z[0]))))) * c.fb;
-            u = t <= poly24Hp ? 1.6f * tanhFast (u * 0.625f) : tanhFast (u + 0.06f) - 0.0599f; // the ladder is softer and lopsided
+            u = t <= poly24Hp ? 1.6f * tanhFast (u * 0.625f) : tanhFast (u + ladderLean) - ladderStill; // the ladder is softer and lopsided
             const float v1 = (u - s.z[0]) * G, y1 = v1 + s.z[0]; s.z[0] = y1 + v1;
             const float v2 = (y1 - s.z[1]) * G, y2 = v2 + s.z[1]; s.z[1] = y2 + v2;
             const float v3 = (y2 - s.z[2]) * G, y3 = v3 + s.z[2]; s.z[2] = y3 + v3;
@@ -886,14 +921,20 @@ private:
         const float spreadOct = p (spread) / 12.0f * 0.5f;
         const float drive01 = p (drive) / 100.0f;
         const float offB = p (offsetB) / 12.0f;
+        const auto apply = [&] (Core& core, Coef& coef, int t, float hz, float reso)
+        {
+            if (t != coef.type)
+                core.change (coef.type, t);
+            makeCoef (coef, t, hz, reso, drive01);
+        };
 
         for (int ch = 0; ch < 2; ++ch)
         {
             const float oct = smoothedCutoff + envOct + seqOct + depth * lfoSmoothed[(size_t) ch] + (ch == 0 ? -spreadOct : spreadOct);
             const float hzA = std::exp2 (juce::jlimit (4.0f, 14.3f, oct));
-            makeCoef (coefA[(size_t) ch], tA, hzA, p (resonance) / 100.0f, drive01);
+            apply (coresA[(size_t) ch], coefA[(size_t) ch], tA, hzA, p (resonance) / 100.0f);
             if (useB)
-                makeCoef (coefB[(size_t) ch], tB, std::exp2 (juce::jlimit (4.0f, 14.3f, oct + offB)), p (resonanceB) / 100.0f, drive01);
+                apply (coresB[(size_t) ch], coefB[(size_t) ch], tB, std::exp2 (juce::jlimit (4.0f, 14.3f, oct + offB)), p (resonanceB) / 100.0f);
             if (ch == 0)
                 liveModOct.store (envOct + seqOct + depth * lfoSmoothed[0] - spreadOct);
         }
@@ -964,6 +1005,7 @@ private:
     int combSize = 4096, turns = 1;
     std::array<Core, 2> coresA, coresB;
     std::array<Coef, 2> coefA, coefB;
+    std::array<dsp::Switch, 4> coreOn; // left and right of A, then of B
     dsp::EnvelopeFollower envelope;
     dsp::Noise rng;
     dsp::AutoGain ag, agByEar;

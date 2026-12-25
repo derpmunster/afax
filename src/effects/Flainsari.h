@@ -120,6 +120,16 @@ public:
             l.beam.setCutoff (loopRate, beam);
         }
         shown.rate.store ((float) loopRate, std::memory_order_relaxed);
+        // Whatever stood still until now starts empty (D102).
+        if (tzOn.starts (tz))
+            dryLine.clear();
+        if (rotaryOn.starts (st == rotary))
+        {
+            drumSplit.reset();
+            hornSplit.reset();
+            for (auto& l : loops)
+                l.beam.reset();
+        }
 
         // Ramps from block to block, so nothing steps when these are automated.
         Ramp dep, fbAmt, centre;
@@ -580,6 +590,7 @@ private:
     // v1.0.0
     Rotor horn, drum;
     juce::dsp::LinkwitzRileyFilter<float> drumSplit, hornSplit;
+    dsp::Switch tzOn, rotaryOn;
 };
 
 /** Feisseri — phaser with 2–24 virtual-analog allpass stages, OTA-style feedback
@@ -659,8 +670,16 @@ public:
 
         // Sharp's own stages fade in when it leaves zero, and cost nothing while it is there.
         const float sharpTo = now.sharp > 0.0f ? 1.0f : 0.0f, fadeStep = 1.0f / (0.02f * (float) sr);
+        // Stages that stood still until now start empty (D102).
         if (sharpTo > 0.0f && sharpIn <= 0.0f)
-            clearSharp();
+            clearSharp (0);
+        if (plainOn.starts (sharpIn < 1.0f || sharpTo < 1.0f))
+            clearPlain (0);
+        if (const int had = std::exchange (stagesHeard, now.stages); had < now.stages)
+        {
+            clearSharp (had / 2);
+            clearPlain (had);
+        }
 
         const auto* left = b.getReadPointer (0);
         const auto* right = b.getReadPointer (nch - 1);
@@ -951,13 +970,24 @@ private:
         return chain.sharpFb = x;
     }
 
-    void clearSharp() noexcept
+    /** Empties the stages from `first` on, and with all of them what goes round. */
+    void clearPlain (int first) noexcept
     {
         for (auto& c : chains)
         {
-            c.band = {};
-            c.low = {};
-            c.sharpFb = {};
+            std::fill (c.z.begin() + first, c.z.end(), Four());
+            if (first == 0)
+                c.fb = {};
+        }
+    }
+    void clearSharp (int first) noexcept
+    {
+        for (auto& c : chains)
+        {
+            std::fill (c.band.begin() + first, c.band.end(), Four());
+            std::fill (c.low.begin() + first, c.low.end(), Four());
+            if (first == 0)
+                c.sharpFb = {};
         }
     }
 
@@ -967,6 +997,8 @@ private:
     std::atomic<float> chainRate { 44100.0f };
     float phase[2] {}, travel = 0.0f;
     float lastFb = 0.0f, sharpIn = 0.0f;
+    dsp::Switch plainOn;
+    int stagesHeard = 0;
     dsp::PlayingLevel playing;
     bool fresh = true;
     std::atomic<float> liveSweep { 0.0f };

@@ -18,9 +18,7 @@ public:
         rng = {};
         left = 0;
         held = level = { 1.0f, 1.0f };
-        for (auto& f : top)
-            f.reset();
-        bottom.reset();
+        clearFilters();
         countdown = 0;
         fresh = true;
     }
@@ -34,6 +32,8 @@ public:
             fresh = false;
             return;
         }
+        if (now <= 0.0f) // it starts, without what it heard when it last ran
+            clearFilters();
         if (fresh)
             now = amount;
         fresh = false;
@@ -61,6 +61,13 @@ public:
     }
 
 private:
+    void clearFilters() noexcept
+    {
+        for (auto& f : top)
+            f.reset();
+        bottom.reset();
+    }
+
     static constexpr int controlStep = 16;
     struct Pace { float glide, edge; double sampleRate; int every; };
     static Pace paceFor (double sampleRate, int turns) noexcept

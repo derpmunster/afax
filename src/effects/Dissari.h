@@ -96,9 +96,8 @@ public:
         if (os4) os4->reset();
         tanhS.reset(); atanS.reset(); cubicS.reset(); hardS.reset(); foldS.reset();
         pre.reset(); post.reset(); lowShelf.reset(); highShelf.reset(); dc.reset(); envF.reset();
-        voicePreLow.reset(); voicePreHigh.reset(); voicePostLow.reset(); voicePostMid.reset(); voicePostMid2.reset(); voiceLp.reset();
-        cabHp.reset(); cabLp.reset();
-        for (auto& f : cabBell) f.reset();
+        clearVoice();
+        clearCabinet();
         clearLowBand();
         ownCabinet.reset();
         fresh = true;
@@ -114,7 +113,10 @@ public:
         const float inRms = dsp::blockRms (b, n);
         const dsp::LeftRight sound (b, nch);
 
+        // Whatever stood still until now starts empty (D102).
         const float hp = p (preHp);
+        if (preOn.starts (hp > 21.0f))
+            pre.reset();
         if (hp > 21.0f)
         {
             pre.setup (true, sr, hp, 2);
@@ -126,6 +128,8 @@ public:
         const int character_ = pi (character);
         const auto& vc = voicing (character_);
         const bool voiced = character_ >= greenOverdrive;
+        if (voiceOn.starts (voiced))
+            clearVoice();
         if (voiced)
         {
             voicePreLow.setup (dsp::Svf::Type::lowShelf, sr, vc.preLowHz, 0.6f, vc.preLowDb);
@@ -137,6 +141,8 @@ public:
 
         const bool best = pi (quality) == 1;
         auto& os = best ? *os4 : *os2;
+        if (lastQuality.changes (best))
+            os.reset();
         latency.store (juce::roundToInt (os.getLatencyInSamples()));
 
         juce::dsp::AudioBlock<float> block (b.getArrayOfWritePointers(), (size_t) nch, (size_t) n);
@@ -152,6 +158,9 @@ public:
         const auto asItIs = [] (Four v) { return v; };
         auto distort = [&] (auto& curve, auto&& before, auto&& after)
         {
+            if (lastCharacter.changes (character_))
+                curve.reset();
+            curve.leanTo (before (0.0f));
             dsp::EnvelopeFollower::Both loudness (envF);
             dsp::inRuns ((int) up.getNumSamples(), [&] (int start, int len)
             {
@@ -186,7 +195,7 @@ public:
                 break;
             }
             case 4: distort (tanhS, asItIs, [turned = 0.5f + 0.5f * biasAmt] (Four y) { return y + turned * (abs (y) - y); }); break;
-            case 5: distort (foldS, [&] (Four v) { return v * 1.5707963f + biasAmt; }, asItIs); break;
+            case 5: distort (foldS, [&] (Four v) { return v * 1.5707963f + biasAmt; }, [still = dsp::shapers::SineFold::at (biasAmt).y] (Four y) { return y - still; }); break;
             case greenOverdrive: distort (atanS, asItIs, asItIs); break;                                      // diodes in the feedback loop: soft, symmetric
             case rodent:         distort (hardS, [] (Four v) { return v * 1.5f; }, asItIs); break;            // diodes to ground after a big gain: hard
             case germanium:      leaning (1.5f, 0.35f + biasAmt * 0.4f); break;                               // starved transistor: asymmetric, even harmonics
@@ -210,14 +219,21 @@ public:
         dc.setCutoff (sr, 12.0f);
         const float lp = p (postLp);
         const bool useLp = lp < 19900.0f;
+        if (postOn.starts (useLp))
+            post.reset();
         if (useLp)
             post.setup (false, sr, lp, 2);
+        const bool tilted = std::abs (t) > 0.01f;
+        if (toneOn.starts (tilted))
+        {
+            lowShelf.reset();
+            highShelf.reset();
+        }
 
         {
             dsp::OnePole::Both centre (dc);
             dsp::Svf::Both low (lowShelf), high (highShelf);
             dsp::CutFilter::Both top (post);
-            const bool tilted = std::abs (t) > 0.01f;
             for (int i = 0; i < n; ++i)
             {
                 Four v = centre.highPass (sound[i]);
@@ -242,8 +258,13 @@ public:
         }
 
         const int cab = pi (cabinet);
+        if (ownCabOn.starts (pb (ownCab)))
+            ownCabinet.reset();
         const bool own = pb (ownCab) && ownCabinet.process (b, n, nch);
-        if (cab != cabOff && ! own)
+        const bool usesCab = cab != cabOff && ! own;
+        if (cabOn.starts (usesCab))
+            clearCabinet();
+        if (usesCab)
         {
             const auto& cv = cabinetVoicing (cab);
             cabHp.setup (true, sr, cv.hpHz, 2);
@@ -386,6 +407,15 @@ private:
         }
     }
 
+    void clearVoice() noexcept
+    {
+        voicePreLow.reset(); voicePreHigh.reset(); voicePostLow.reset(); voicePostMid.reset(); voicePostMid2.reset(); voiceLp.reset();
+    }
+    void clearCabinet() noexcept
+    {
+        cabHp.reset(); cabLp.reset();
+        for (auto& f : cabBell) f.reset();
+    }
     void clearLowBand() noexcept
     {
         split.reset();
@@ -398,6 +428,7 @@ private:
     juce::AudioBuffer<float> lowBand;
     dsp::Glide cleanNow;
     bool fresh = true, wasCleaning = false;
+    dsp::Switch preOn, voiceOn, lastCharacter, lastQuality, toneOn, postOn, ownCabOn, cabOn;
     dsp::OutLevel outLevel;
     CabinetFile ownCabinet;
     std::unique_ptr<juce::dsp::Oversampling<float>> os2, os4;

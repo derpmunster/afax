@@ -9,6 +9,7 @@
 #include <atomic>
 #include <cmath>
 #include <complex>
+#include <utility>
 #include <vector>
 
 namespace afax::dsp
@@ -82,6 +83,18 @@ struct Noise
     }
 };
 
+/** Remembers how a switch or a list was set. Whatever stands still while it isn't used keeps the end of the last sound
+    it heard, so it has to be cleared before it starts again: that sound would come out as a click (DECISIONS.md D102). */
+class Switch
+{
+public:
+    bool changes (int to) noexcept { return std::exchange (last, to) != to; }
+    bool starts (bool on) noexcept { return changes (on ? 1 : 0) && on; }
+
+private:
+    int last = -1;
+};
+
 //==============================================================================
 /** Andrew Simper's linear trapezoidal state-variable filter. Stable under fast
     modulation, so it is used for EQ bands, sidechain filters and phaser stages. */
@@ -142,6 +155,7 @@ public:
     }
 
     void reset() noexcept { state = {}; }
+    void reset (int ch) noexcept { state[(size_t) ch] = {}; }
 
     /** The filter for four sounds at once. Whoever uses it keeps the two states. */
     class Wide
@@ -259,11 +273,13 @@ class CutFilter
 public:
     void setup (bool highPass, double sampleRate, float freq, int order) noexcept
     {
-        sections = juce::jlimit (1, 4, order / 2);
+        const int before = std::exchange (sections, juce::jlimit (1, 4, order / 2));
         for (int i = 0; i < sections; ++i)
         {
             const float q = 1.0f / (2.0f * std::cos (pi * (2.0f * (float) i + 1.0f) / (4.0f * (float) sections)));
             svf[(size_t) i].setup (highPass ? Svf::Type::highPass : Svf::Type::lowPass, sampleRate, freq, q);
+            if (i >= before)
+                svf[(size_t) i].reset(); // it stood still in the middle of a sound
         }
     }
 
@@ -286,6 +302,11 @@ public:
     {
         for (auto& s : svf)
             s.reset();
+    }
+    void reset (int ch) noexcept
+    {
+        for (auto& s : svf)
+            s.reset (ch);
     }
 
     /** One of its order / 2 filters. */
@@ -812,12 +833,21 @@ public:
         for (; i < (size_t) n; ++i)
             x[i] = process (x[i]);
     }
-    void reset() noexcept { was = bend = power = at.y = at.area = 0.0f; }
+    void reset() noexcept { was = lean = bend = power = at.y = at.area = 0.0f; }
+
+    /** For a curve with a bias, before every block: where silence lies on it. When that moves, the last sample
+        moves along. Otherwise the first mean would reach from the old bias to the new one, and silence would click. */
+    void leanTo (Four bias) noexcept
+    {
+        was += bias - lean;
+        lean = bias;
+        at = Shaper::at (was);
+    }
 
 private:
     static constexpr float pace = 1.0f / 1440.0f;   // 30 ms at 48 kHz
     float from = 0.05f * 0.05f, full = 0.1f * 0.1f; // bend against level, as powers
-    Four was, bend, power;
+    Four was, lean, bend, power;
     shapers::Point at;
 };
 

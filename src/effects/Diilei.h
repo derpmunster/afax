@@ -163,9 +163,20 @@ public:
         }
         const bool smearing = smearAmt.active (smearTo), reversing = reverseAmt.active (reverseTo);
         const bool filtering = filterAmt.active (filterTo), pitching = pitchMix.active (pitchTo);
-        if (smearing && ! wasSmearing)
-            blur.clear(); // what was left in it when it was last on must not come back
-        wasSmearing = smearing;
+        // What was left in a part when it was last on must not come back (D102).
+        if (smearOn.starts (smearing))
+            blur.clear();
+        if (filterOn.starts (filtering))
+        {
+            loopFilter.reset();
+            plainFilter.reset();
+        }
+        if (inputOn.starts (! frz))
+        {
+            lp.reset(); hp.reset(); sat.reset();
+        }
+        if (wearOn.starts (! frz && m != 0))
+            wear.reset();
         if (pi (pitch) > 0)
             speed = dsp::pitchChoiceSpeed (pi (pitch));
         if (pi (filterType) > 0)
@@ -287,7 +298,8 @@ public:
                     // tone Resonance picks out lasts as long as the rest. So Resonance neither turns the
                     // echoes down nor starts a howl. Until v1.0.0 the whole filter went round, turned down
                     // until its peak sat at 0 dB, and a high Resonance ended the echo at any Feedback.
-                    plainLoop = ! oldLoop && shownFilter != 2;
+                    if (const bool was = std::exchange (plainLoop, ! oldLoop && shownFilter != 2); plainLoop && ! was)
+                        plainFilter.reset();
                     if (plainLoop)
                         plainFilter.setup (shownFilter == 1 ? dsp::Svf::Type::lowPass : dsp::Svf::Type::highPass, sr,
                                            shownFilter == 1 ? std::min (0.45f * (float) sr, 1.6f * freqGlide.now) : freqGlide.now / 1.6f, 0.707f);
@@ -464,7 +476,8 @@ private:
     dsp::Glide smearAmt, reverseAmt, filterAmt, pitchMix, freqGlide, resoGlide;
     int reversePos = 0, reverseLen = 0, filterWait = 0, shownFilter = 1, patternNow = 0, patternOld = 0;
     float speed = 2.0f, peak = 1.0f, wetGuard = 1.0f;
-    bool fresh = true, wasSmearing = false, plainLoop = false;
+    bool fresh = true, plainLoop = false;
+    dsp::Switch smearOn, filterOn, inputOn, wearOn;
 };
 
 } // namespace afax

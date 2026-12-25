@@ -38,8 +38,8 @@ public:
 
     void reset()
     {
-        if (current != nullptr)
-            current->reset();
+        if (auto* conv = active.load (std::memory_order_acquire))
+            conv->reset();
     }
 
     /** Audio thread. False when no file is loaded, and then nothing was changed. */

@@ -107,6 +107,8 @@ public:
         lastMakeup = makeupGain;
         const float hp = p (scHighPass);
         const bool useHp = hp > 21.0f;
+        if (cutOn.starts (useHp))
+            scFilter.reset();
         if (useHp)
             scFilter.setup (true, sr, hp, 2);
         latency.store ((int) std::round (p (lookahead) * 0.001 * sr));
@@ -134,6 +136,8 @@ public:
                 key[ch] = c.sidechain->getReadPointer (std::min (ch, std::min (keyCh, nch) - 1));
         dsp::CutFilter::Both keyCut (scFilter);
         const bool dirty = satAmt > 0.0f || fet;
+        if (satOn.starts (dirty))
+            sat.reset();
         const float push = fet ? drive * 1.3f : drive;
         dsp::inRuns (n, [&] (int start, int len)
         {
@@ -149,22 +153,21 @@ public:
             for (size_t i = 0; i < run; ++i)
                 history.push (louder (heard[i]), min (gains[i], swapped (gains[i])).first());
 
-            if (la > 0)
+            // Without Lookahead the line only listens, so that it holds no old sound when Lookahead starts (D102).
+            float late[4][dsp::longestRun];
+            float* const lines[] { late[0], late[1], late[2], late[3] };
+            for (size_t i = 0; i < run; ++i)
             {
-                float late[4][dsp::longestRun];
-                float* const lines[] { late[0], late[1], late[2], late[3] };
-                for (size_t i = 0; i < run; ++i)
-                {
-                    in[i].store (late[0][i], late[1][i]);
-                    heard[i].store (late[2][i], late[3][i]);
-                }
-                lookaheadLine.delay (lines, 4, len, la);
+                in[i].store (late[0][i], late[1][i]);
+                heard[i].store (late[2][i], late[3][i]);
+            }
+            lookaheadLine.delay (lines, 4, len, la);
+            if (la > 0)
                 for (size_t i = 0; i < run; ++i)
                 {
                     in[i] = { late[0][i], late[1][i] };
                     heard[i] = { late[2][i], late[3][i] };
                 }
-            }
 
             // Punch measures the sound before compression, so it adds the same hit however
             // hard the compressor works.
@@ -219,6 +222,7 @@ private:
     dsp::Punch hits;
     dsp::GainHistory history;
     dsp::Glide punchNow, listenNow;
+    dsp::Switch cutOn, satOn;
     bool fresh = true, wasPunching = false;
     float lastMakeup = 1.0f;
     std::atomic<int> latency { 0 };

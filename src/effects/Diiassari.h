@@ -121,6 +121,13 @@ public:
         const float midsWanted = p (harsh) / 100.0f;
         const bool soften = midsWanted > 0.0f || midsEnv > 0.01f;
         const float midsAtt = dsp::msToCoeff (4.0f, sr), midsRel = dsp::msToCoeff (90.0f, sr), midsLearn = 1.0f - dsp::msToCoeff (2000.0f, sr);
+        if (midsOn.starts (soften))
+        {
+            body.reset();
+            edge.reset();
+            midsDet.reset();
+            midsCut.reset();
+        }
         if (soften)
         {
             body.setup (sr, 700.0f, 10.0f);
@@ -191,15 +198,12 @@ public:
             }
 
             float x[2] { b.getReadPointer (0)[i], nch > 1 ? b.getReadPointer (1)[i] : 0.0f };
-            if (ahead > 0)
+            for (int ch = 0; ch < nch; ++ch) // also without Lookahead, so that nothing old is in there when it starts (D102)
             {
-                for (int ch = 0; ch < nch; ++ch)
-                {
-                    early.push (ch, x[ch]);
-                    x[ch] = early.readInt (ch, ahead);
-                }
-                early.advance();
+                early.push (ch, x[ch]);
+                x[ch] = early.readInt (ch, ahead);
             }
+            early.advance();
             if (only > 0)
             {
                 const float middle = 0.5f * (x[0] + x[1]);
@@ -335,6 +339,7 @@ private:
     Loudness singer;           // Full Mix: the range of a voice
     Loudness body, edge;       // Harsh Mids: a vowel's body, and its edge
     dsp::Svf midsDet, midsCut;
+    dsp::Switch midsOn;
     float midsEnv = 0.0f, usualEdge = 0.0f;
     dsp::DelayLine early;
     std::atomic<int> latency { 0 };
