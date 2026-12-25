@@ -225,7 +225,7 @@ public:
         wasBlooming = blooming; wasShimmering = shimmering; wasEchoing = echoing; wasShaping = shaping;
 
         const float speed = dsp::pitchChoiceSpeed (pi (shimmerPitch) + 1);
-        const float grain[2] { 0.120f * (float) sr, 0.137f * (float) sr };
+        const std::array grain = shimmerGrains();
         const float echoWanted = (float) std::min ((double) maxEchoSeconds, noteDivisionBeats (firstEchoNote + pi (echoNote)) * 60.0 / std::max (20.0, c.bpm)) * (float) sr;
         const float echoFb = p (echoRepeats) / 100.0f;
         if (echoTime <= 0.0f)
@@ -363,8 +363,8 @@ public:
                     for (int ch = 0; ch < 2; ++ch)
                     {
                         auto& h = heads[(size_t) ch];
-                        h.step (speed, grain[ch]);
-                        float v = h.read (shiftLine, ch, dsp::PitchHeads::swing (speed, grain[ch]) + 0.006f * (float) sr);
+                        h.step (speed, grain[(size_t) ch]);
+                        float v = h.read (shiftLine, ch, dsp::PitchHeads::swing (speed, grain[(size_t) ch]) + 0.006f * (float) sr);
                         v = shiftTone[(size_t) ch].lowPass (v, 0);
                         v = shiftTone[(size_t) ch].lowPass (v, 1);
                         v -= shiftLow.lowPass (v, ch);
@@ -478,6 +478,23 @@ public:
         extraTail.store (repeats * echoTime / (float) sr + (blooming ? 1.5f : 0.0f) + (shaping ? p (tailLength) * 0.001f : 0.0f));
     }
 
+    /** The eight lines go on swaying, and the heads of Shimmer turning. */
+    void rest (const ProcessContext& c) noexcept override
+    {
+        const int n = c.main.getNumSamples();
+        for (int first = 0; first < numLines; first += 4)
+        {
+            const Four step = Four::load (swayStep.data() + first);
+            Four phase = Four::load (sway.data() + first);
+            for (int i = 0; i < n; ++i)
+                phase = dsp::turned (phase, step);
+            phase.store (sway.data() + first);
+        }
+        if (wasShimmering)
+            for (size_t ch = 0; ch < 2; ++ch)
+                heads[ch].rest (shimmerGrains()[ch], n);
+    }
+
     bool usesSidechain() const override { return true; }
     double getTailSeconds() const override
     {
@@ -505,6 +522,7 @@ private:
     using Four = dsp::Four;
     static constexpr int numDiff = 4, numTaps = 18;
     static constexpr int longestRun = dsp::longestRun, runRoom = longestRun + 4; // they are filled in fours
+    std::array<float, 2> shimmerGrains() const noexcept { return { 0.120f * (float) sr, 0.137f * (float) sr }; }
 
     /** The feedback delay network for `m` samples: read the eight lines, damp them, mix them (Householder)
         and write them back with the input. Four lines go through the same filters at a time. */
@@ -524,8 +542,7 @@ private:
             for (int i = 0; i < m; ++i)
             {
                 const Four mod = modSamples * dsp::sineOfTurns (phase);
-                phase += step;
-                phase = choose (phase < 1.0f, phase, phase - 1.0f);
+                phase = dsp::turned (phase, step);
                 Four v = lines.readChannels (first, length + mod, i), l = low, h = high;
                 if (i < fading)
                 {

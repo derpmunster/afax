@@ -145,13 +145,20 @@ public:
     bool isMoving() const noexcept { return movement.isMoving(); }
     void enterChain() noexcept;
     void flushUnit() noexcept;
-    void settleControls() noexcept;
+
+    /** Resting while there is nothing to do (see Stack::runUnit). */
     struct Rest
     {
-        int quietFor = 0;
         std::atomic<bool> resting { false };
+        int quietFor = 0;           // samples of silence, in and out, with nobody at the controls
+        std::int64_t restedFor = 0; // samples
+        std::uint64_t settings = 0; // what everything was set to
+        double bpm = 0.0;
     } idle;
-    void stopResting() noexcept { idle.quietFor = 0; idle.resting.store (false); }
+    bool settingsMoved (double bpm) noexcept;
+    bool canRest() const noexcept { return ! isMoving() && (stopped || host.canRest ((int) getSelectedEffect())); }
+    void rest (juce::AudioBuffer<float>&, double bpm, double beats) noexcept;
+    void wakeUp() noexcept;
 
     /** Set Level: listens to the track, then sets the Trim parameter. Message thread. */
     SetLevel& getSetLevel() noexcept { return setLevel; }
@@ -191,6 +198,7 @@ private:
     void processEffect (const ProcessContext&) noexcept;
     void splitFocus (juce::AudioBuffer<float>& main, int numSamples, int numChannels) noexcept;
     void updateLevelMatch (const juce::AudioBuffer<float>& fx, int numSamples, int numChannels);
+    void stopResting() noexcept;
 
     AfaxProcessor* const parent = nullptr; // the main effect, for an added one
     const EffectId only = EffectId::count; // the one effect an added one has
@@ -244,6 +252,9 @@ private:
     double matchDryPow = 0.0, matchFxPow = 0.0;
     juce::SmoothedValue<float> matchGain;
     std::atomic<float> levelMatchDb { 0.0f };
+    static constexpr double matchSeconds = 1.5;
+
+    std::vector<std::atomic<float>*> sharedParams; // all that changes the sound besides the effect's own controls
 
     UndoHistory undo { *this };
     Lines lines { state, undo, host.all() };

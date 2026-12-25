@@ -6,6 +6,7 @@
 #include <array>
 #include <atomic>
 #include <cmath>
+#include <cstdint>
 
 namespace afax
 {
@@ -179,6 +180,16 @@ public:
 
     virtual int getLatencySamples() const { return 0; }
     virtual double getTailSeconds() const { return 0.0; }
+
+    /** Resting (DECISIONS.md D101): once nothing has come in or gone out for a few seconds, process() isn't called any
+        more until a sound comes in or somebody touches a control. By then everything an effect remembers has faded, or
+        it says here that it needs more time, like a compressor that hasn't quite let go yet. Audio thread. */
+    virtual bool canRest() const noexcept { return true; }
+    /** Takes the place of process() meanwhile. Sweeps, random numbers and all else that runs on a clock go on, to be
+        exactly where they would have been without the rest. There is only silence in `main`. Audio thread. */
+    virtual void rest (const ProcessContext&) noexcept {}
+    /** Another number whenever one of its controls has moved. */
+    virtual std::uint64_t getControlsState() const noexcept { return 0; }
 
 private:
     EffectId id;

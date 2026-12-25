@@ -173,8 +173,7 @@ public:
         const bool guarded = fbAmt > 0.95f, oldLoop = isFromBeforeV1();
         const float guardBack = 1.0f - dsp::msToCoeff (150.0f, sr);
 
-        const float slow = (float) (0.6f / sr), fast = (float) (6.5f / sr);
-        const Four swingSteps (slow, fast);
+        const Four swingSteps = stepOfSwings();
         dsp::CutFilter::Both top (lp), bottom (hp);
         dsp::OnePole::Both worn (wear);
         for (int i = 0; i < n; ++i)
@@ -235,8 +234,8 @@ public:
             const float held[2] { wet[0], wet[1] }; // Freeze loops this, untouched by the stages below
             if (pitching)
             {
-                const float grain = std::min (0.085f * (float) sr, 1.6f * curDelay);
-                heads.step (speed, std::max (64.0f, grain));
+                const float grain = grainNow();
+                heads.step (speed, std::max (shortestGrain, grain));
                 const float a = pitchMix.next (pitchTo);
                 const float base = std::max (curDelay, dsp::PitchHeads::swing (speed, grain) + heads.jitterSamples + 2.0f);
                 for (int ch = 0; ch < 2; ++ch)
@@ -360,6 +359,18 @@ public:
         delayMs.store (ms);
     }
 
+    /** Wow and flutter, the heads of Echo Pitch and the turns of Reverse go on. */
+    void rest (const ProcessContext& c) noexcept override
+    {
+        const int n = c.main.getNumSamples();
+        swings.advance (stepOfSwings(), n);
+        if (pitchMix.now > 0.0f)
+            heads.rest (std::max (shortestGrain, grainNow()), n);
+        if (reverseAmt.now > 0.0f)
+            reversePos = (reversePos + n) % reverseLen;
+        filterWait = dsp::countedDown (filterWait, n, filterEvery);
+    }
+
     bool usesSidechain() const override { return true; }
     bool changedInV1() const noexcept override { return true; }
     double getTailSeconds() const override { return 10.0; }
@@ -392,6 +403,10 @@ public:
 
 private:
     using Four = dsp::Four;
+    Four stepOfSwings() const noexcept { return { (float) (0.6f / sr), (float) (6.5f / sr) }; } // wow, flutter
+    float grainNow() const noexcept { return std::min (0.085f * (float) sr, 1.6f * curDelay); } // of Echo Pitch
+    static constexpr float shortestGrain = 64.0f;
+
     double sr = 44100.0;
     dsp::DelayLine line;
     dsp::CutFilter lp, hp;

@@ -105,7 +105,7 @@ public:
         level.before (b, n);
 
         const int st = pi (style), way = st == rotary ? (int) backAndForth : pi (sweep); // a rotor only goes round
-        const float hz = pb (sync) ? (float) (c.bpm / 60.0 / noteDivisionBeats (pi (note))) : p (rate);
+        const float hz = sweepHz (c.bpm);
         const float phaseOff = p (stereo) / 360.0f;
         const auto shp = pi (shape) == 0 ? dsp::Lfo::Shape::sine : (pi (shape) == 1 ? dsp::Lfo::Shape::triangle : dsp::Lfo::Shape::random);
         const float ageAmt = p (age) / 100.0f;
@@ -194,6 +194,35 @@ public:
         latency.store (tz ? juce::roundToInt (dryDelay) : 0);
     }
 
+    /** The sweeps go on. */
+    void rest (const ProcessContext& c) noexcept override
+    {
+        const int n = c.main.getNumSamples(), way = pi (sweep);
+        const float hz = sweepHz (c.bpm);
+        if (pi (style) == rotary)
+        {
+            const Motor motor = motorFor (hz);
+            for (int i = 0; i < n; ++i)
+                turnRotors (motor);
+        }
+        else if (way == backAndForth)
+        {
+            for (auto& l : lfo)
+                l.advance (sr, hz, n);
+        }
+        else if (isShot (way))
+        {
+            const double step = shotStep (c.bpm);
+            for (int i = 0; i < n; ++i)
+                shotOn (way == shotUp, step);
+        }
+        else
+            for (int i = 0; i < n; ++i)
+                travelOn (hz);
+        loops.skip (n);
+        level.rest (n, pb (autoGain));
+    }
+
     bool changedSinceV1() const noexcept override { return true; } // D83
 
     /** Where the sweep is right now, for the propeller in the readout. */
@@ -237,8 +266,7 @@ public:
 
     juce::String getStatusText() const override
     {
-        const int way = pi (sweep);
-        if ((way != shotUp && way != shotDown) || pi (style) == rotary)
+        if (! isShot (pi (sweep)) || pi (style) == rotary)
             return {};
         const float at = shotShown.load (std::memory_order_relaxed);
         if (at < 1.0f)
@@ -250,6 +278,9 @@ public:
     double getTailSeconds() const override { return 0.2; }
 
 private:
+    static bool isShot (int way) noexcept { return way == shotUp || way == shotDown; }
+    float sweepHz (double bpm) const noexcept { return pb (sync) ? (float) (bpm / 60.0 / noteDivisionBeats (pi (note))) : p (rate); }
+
     /** A control's way through one block. */
     struct Ramp
     {
@@ -333,21 +364,37 @@ private:
         }
     }
 
+    /** What drives the rotors during one block. */
+    struct Motor
+    {
+        float hornHz = 0.0f, seconds = 0.0f; // the speed they are meant to have, and how long a sample is
+        bool stop = false;
+        std::pair<float, float> light, heavy; // how soon the horn and the drum get there: see Rotor::turn
+    };
+    Motor motorFor (float hz) const noexcept
+    {
+        const float seconds = 1.0f / (float) sr;
+        const auto weight = [seconds] (float up, float down) { return std::pair { 1.0f - std::exp (-seconds / up), 1.0f - std::exp (-seconds / down) }; };
+        return { hornSpeed (hz), seconds, pi (rotor) == brake, weight (0.4f, 0.6f), weight (1.7f, 2.0f) };
+    }
+    void turnRotors (const Motor& m) noexcept
+    {
+        horn.turn (m.hornHz, m.stop, m.light, m.seconds);
+        drum.turn (drumGear * m.hornHz, m.stop, m.heavy, m.seconds);
+    }
+
     /** Rotary: a horn for the highs and a drum for the lows, turning the opposite way and a little slower. */
     void turning (juce::AudioBuffer<float>& b, int n, int nch, float hz, float phaseOff, const Ramp& dep, const Ramp& fbAmt, const Ramp& centre) noexcept
     {
-        const float seconds = 1.0f / (float) sr, hornHz = hornSpeed (hz);
-        const bool stop = pi (rotor) == brake;
-        const auto weight = [seconds] (float up, float down) { return std::pair { 1.0f - std::exp (-seconds / up), 1.0f - std::exp (-seconds / down) }; };
-        const auto light = weight (0.4f, 0.6f), heavy = weight (1.7f, 2.0f);
+        const Motor motor = motorFor (hz);
+        const float seconds = motor.seconds;
         Side now {};
         const int apart = loops.getCount();
         for (int i = 0; i < n; ++i)
         {
             auto& loop = loops.now();
             const float turn = dep.at (i), ring = 0.5f * fbAmt.at (i), c0 = centre.at (i);
-            horn.turn (hornHz, stop, light, seconds);
-            drum.turn (drumGear * hornHz, stop, heavy, seconds);
+            turnRotors (motor);
             // The way to the microphone gets longer and shorter by the size of the rotor.
             const float hornReach = std::min (0.0008f * turn * (float) sr, 0.9f * c0), drumReach = std::min (0.0005f * turn * (float) sr, 0.9f * c0);
             for (int ch = 0; ch < nch; ++ch)
@@ -385,22 +432,41 @@ private:
         shown.rotary.store (true, std::memory_order_relaxed);
     }
 
+    /** How much of a one-shot sweep one sample is. */
+    double shotStep (double bpm) const noexcept
+    {
+        static constexpr double bars[] { 1.0, 2.0, 4.0, 8.0, 16.0 };
+        return bpm / 60.0 / sr / (4.0 * bars[(size_t) juce::jlimit (0, 4, pi (length))]);
+    }
+    /** One sample of a one-shot sweep. Returns its strength: up starts hidden and ends at full strength, down the other way round. */
+    float shotOn (bool up, double step) noexcept
+    {
+        const float x01 = (float) std::min (1.0, shotAt), edge = 1.0f / (0.01f * (float) sr); // it begins and ends within 10 ms
+        const float strength = std::sqrt (up ? x01 : 1.0f - x01);
+        shotWet += juce::jlimit (-edge, edge, (shotAt < 1.0 ? strength : 0.0f) - shotWet);
+        shotAt = std::min (1.0, shotAt + step);
+        return strength;
+    }
+    void travelOn (float hz) noexcept
+    {
+        travel += hz / (float) sr;
+        travel -= std::floor (travel);
+    }
+
     /** Endless and one-shot sweeps: combs that only ever go one way. */
     void travelling (const ProcessContext& c, int n, int nch, int way, float hz, float phaseOff, float ageAmt, int st, float dryDelay,
                      const Ramp& dep, const Ramp& fbAmt, const Ramp& centre) noexcept
     {
         auto& b = c.main;
-        const bool shot = way == shotUp || way == shotDown, up = way == endlessUp || way == shotUp;
+        const bool shot = isShot (way), up = way == endlessUp || way == shotUp;
         const bool started = pb (startSweep);
         if (shot && started && ! wasStarted)
             shotAt = 0.0;
         if (! shot || ! started)
             shotAt = 1.0;
         wasStarted = shot && started;
-        static constexpr double bars[] { 1.0, 2.0, 4.0, 8.0, 16.0 };
-        const double shotStep = c.bpm / 60.0 / sr / (4.0 * bars[(size_t) juce::jlimit (0, 4, pi (length))]);
+        const double step = shotStep (c.bpm);
         const float shortest = 0.0001f * (float) sr, longest = 0.022f * (float) sr;
-        const float edge = 1.0f / (0.01f * (float) sr); // a one-shot begins and ends within 10 ms
         const int apart = loops.getCount();
         const float hiss = hissOf (st, ageAmt);
 
@@ -422,18 +488,11 @@ private:
             const float x01 = (float) std::min (1.0, shotAt);
             if (shot)
             {
-                // Up starts hidden and ends at full strength; Down the other way round.
-                const float strength = up ? std::sqrt (x01) : std::sqrt (1.0f - x01);
-                shotWet += juce::jlimit (-edge, edge, (shotAt < 1.0 ? strength : 0.0f) - shotWet);
+                grow = 0.4f + 0.6f * shotOn (up, step);
                 loud = shotWet;
-                grow = 0.4f + 0.6f * strength;
-                shotAt = std::min (1.0, shotAt + shotStep);
             }
             else
-            {
-                travel += hz / (float) sr;
-                travel -= std::floor (travel);
-            }
+                travelOn (hz);
 
             for (int ch = 0; ch < nch; ++ch)
             {
@@ -587,8 +646,7 @@ public:
         chainRate.store ((float) sr / (float) chains.getCount(), std::memory_order_relaxed);
 
         Settings now = settings();
-        const float hz = pb (sync) ? (float) (c.bpm / 60.0 / noteDivisionBeats (pi (note))) : p (rate);
-        const float phaseStep = now.endless ? hz / (float) sr : (float) (hz / sr);
+        const float step = phaseStep (c.bpm, now.endless);
         const float fbTo = p (feedback) / 100.0f, followAmt = p (follow) / 100.0f, fall = p (followFall);
         if (fresh)
         {
@@ -622,7 +680,7 @@ public:
             const int len = std::min (chunk, n - start);
             const float share = 1.0f / (float) len;
             for (int k = 0; k < len; ++k)
-                advancePhase (now.endless, phaseStep);
+                advancePhase (now.endless, step);
             if (followAmt != 0.0f)
             {
                 float peak = 0.0f;
@@ -675,6 +733,21 @@ public:
             shown.gain[k].store (now.endless ? gains[2 * k] : (k == 0 ? 1.0f : 0.0f), std::memory_order_relaxed);
         }
         shown.sharp.store (sharpIn, std::memory_order_relaxed);
+    }
+
+    /** The sweep goes on. */
+    void rest (const ProcessContext& c) noexcept override
+    {
+        const int n = c.main.getNumSamples();
+        const bool isEndless = pi (style) == endless;
+        const float step = phaseStep (c.bpm, isEndless);
+        for (int i = 0; i < n; ++i)
+            advancePhase (isEndless, step);
+        if (p (follow) != 0.0f)
+            for (int left = n; left > 0; left -= chunk) // in the same steps as process(), or the rounding differs
+                playing.update (0.0f, std::min (chunk, left), p (followFall), sr);
+        chains.skip (n);
+        level.rest (n, pb (autoGain));
     }
 
     bool changedSinceV1() const noexcept override { return true; } // D83
@@ -736,6 +809,13 @@ private:
         s.offset = p (stereo) / 360.0f;
         s.sharp = p (sharp) / 100.0f;
         return s;
+    }
+
+    /** How much of a sweep one sample is. */
+    float phaseStep (double bpm, bool isEndless) const noexcept
+    {
+        const float hz = pb (sync) ? (float) (bpm / 60.0 / noteDivisionBeats (pi (note))) : p (rate);
+        return isEndless ? hz / (float) sr : (float) (hz / sr);
     }
 
     void advancePhase (bool isEndless, float step) noexcept

@@ -275,6 +275,19 @@ public:
         inDelayPos = (inDelayPos + n) % inDelay.getNumSamples();
     }
 
+    bool canRest() const noexcept override
+    {
+        const auto free = [] (const dsp::Compressor& comp) { return comp.hasLetGo(); };
+        return limiter.hasLetGo() && (pb (glueMulti) ? std::all_of (bandComp.begin(), bandComp.end(), free) : free (glueComp));
+    }
+    void rest (const ProcessContext& c) noexcept override
+    {
+        const float keep = std::pow (dynSlow(), (float) c.main.getNumSamples());
+        for (int k = 0; k < 2; ++k)
+            if (pb (d1on + 4 * k) || pi (dListen) == k + 1)
+                dyn[(size_t) k].slow *= keep;
+    }
+
     //==========================================================================
     void messageThreadTick (juce::AudioProcessorValueTreeState& state) override
     {
@@ -504,6 +517,8 @@ private:
         void reset() { detector.reset(); cut.reset(); fast = slow = gainDb = 0.0f; }
     };
 
+    float dynSlow() const noexcept { return dsp::msToCoeff (1500.0f, sr); }
+
     /** Returns true when a band is being soloed (Listen). */
     bool dynamicEq (juce::AudioBuffer<float>& b, int n, int nch) noexcept
     {
@@ -511,7 +526,7 @@ private:
         const bool any = pb (d1on) || pb (d2on) || listen > 0;
         if (! any)
             return false;
-        const float att = dsp::msToCoeff (5.0f, sr), rel = dsp::msToCoeff (120.0f, sr), slowC = dsp::msToCoeff (1500.0f, sr);
+        const float att = dsp::msToCoeff (5.0f, sr), rel = dsp::msToCoeff (120.0f, sr), slowC = dynSlow();
         for (int k = 0; k < 2; ++k)
         {
             auto& d = dyn[(size_t) k];

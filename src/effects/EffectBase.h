@@ -6,6 +6,7 @@
 #include "GrownChoice.h"
 #include <algorithm>
 #include <atomic>
+#include <bit>
 
 namespace afax
 {
@@ -51,6 +52,16 @@ public:
     }
 
     const std::vector<ParamSpec>& getUiParams() const final { return ui; }
+
+    std::uint64_t getControlsState() const noexcept final { return stateOf (raw, (std::uint64_t) getSound()); }
+    /** Sums up what parameters are set to in one number that is another one when any of them has moved. */
+    static std::uint64_t stateOf (const std::vector<std::atomic<float>*>& params, std::uint64_t start) noexcept
+    {
+        std::uint64_t sum = 14695981039346656037u ^ start; // FNV-1a
+        for (const auto* param : params)
+            sum = (sum ^ std::bit_cast<std::uint32_t> (param->load (std::memory_order_relaxed))) * 1099511628211u;
+        return sum;
+    }
 
     /** Loudness for the status line: "--" until there is signal to measure. */
     static juce::String lufsText (float lufs) { return lufs > -69.0f ? juce::String (lufs, 1) : juce::String ("--"); }

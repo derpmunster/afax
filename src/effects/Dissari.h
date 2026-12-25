@@ -266,6 +266,12 @@ public:
         outLevel.apply (b, n, nch, p (level));
     }
 
+    void rest (const ProcessContext& c) noexcept override
+    {
+        if (pb (autoGain))
+            autoGainState.rest (c.main.getNumSamples());
+    }
+
     void messageThreadTick (juce::AudioProcessorValueTreeState& state) override { ownCabinet.tick (state); }
     /** The user's cabinet recording (message thread). */
     CabinetFile& getOwnCabinet() noexcept { return ownCabinet; }

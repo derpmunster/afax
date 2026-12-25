@@ -140,6 +140,30 @@ public:
         clock.store ((double) live.now() / sr, std::memory_order_relaxed);
     }
 
+    /** `n` samples of silence that the effect rested through, once everything in here is silent. The pieces are cut as ever,
+        because where one starts depends on those before it, but nobody plays them. */
+    void rest (int n, const Settings& settings) noexcept
+    {
+        for (int k = 0; n > 0; n -= k)
+        {
+            const std::int64_t start = live.now();
+            const int within = (int) (start % chunk);
+            if (within == 0)
+                plan (settings);
+            k = std::min (n, chunk - within);
+            if (now.mode == Mode::voice)
+                marks.rest (start, k);
+            else
+                hits.rest (start, k);
+            colour.rest (k);
+            live.skip (k);
+            for (auto& s : streams)
+                for (auto& g : s.grains)
+                    g.on = g.on && ! g.isOver (live.now());
+        }
+        clock.store ((double) live.now() / sr, std::memory_order_relaxed);
+    }
+
     /** The note that comes in and the note that goes out right now, in Hz. 0: there is none. */
     float getNoteIn() const noexcept { return noteIn; }
     float getNoteOut() const noexcept { return noteOut; }
@@ -197,6 +221,7 @@ private:
         int filter = 0;
 
         double placeAt (double time) const noexcept { return place + (time - origin) * speed; }
+        bool isOver (std::int64_t time) const noexcept { return (double) time >= std::min (end, stop); }
     };
 
     /** One voice: the sound itself, or its double on the sides. */
@@ -824,7 +849,10 @@ private:
             energy += here[i] * here[i];
         while (last >= -r && (b + last + usable > newest || (double) (b + last) * step > newestPlace))
             --last;
-        for (int d0 = -r; d0 <= last; d0 += Slide::steps)
+        const bool silent = energy <= 1.0e-9f; // then it fits as well everywhere, and stays as close as it can
+        if (silent && last >= -r)
+            off = std::min (0, last);
+        for (int d0 = -r; d0 <= last && ! silent; d0 += Slide::steps)
         {
             const Slide slide (here, there + r + d0, usable);
             for (int d = d0; d <= std::min (d0 + Slide::steps - 1, last); ++d)
@@ -1047,8 +1075,7 @@ private:
     void play (Grain& g, float* left, float* right, int n, std::int64_t begin) const noexcept
     {
         const int from = std::max (0, (int) std::ceil (std::max (g.start - (double) begin, -1.0)));
-        const double last = std::min (g.end, g.stop);
-        const int to = std::min (n, (int) std::ceil (std::min (last - (double) begin, (double) n)));
+        const int to = std::min (n, (int) std::ceil (std::min (std::min (g.end, g.stop) - (double) begin, (double) n)));
         const double coming = 1.0 / g.fadeIn, going = 1.0 / g.fadeOut, away = 1.0 / g.stopFade;
         const auto& memory = g.fromKept ? kept : live;
         const auto keptEnd = (double) (kept.now() - SoundMemory::reach);
@@ -1063,7 +1090,7 @@ private:
                              * share ((g.stop - t) * away, 1.0f);
             out.set (i, out[i] + fade * memory.read (std::min (g.placeAt (t), g.fromKept ? keptEnd : t - SoundMemory::reach), g.filter));
         }
-        g.on = (double) (begin + n) < last;
+        g.on = ! g.isOver (begin + n);
     }
 
     /** How loud a grain is `x` of the way through a fade. Two grains that have nothing in common would be

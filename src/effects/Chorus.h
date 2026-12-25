@@ -236,9 +236,7 @@ public:
                 Four wet;
                 for (auto& v : choir)
                 {
-                    v.gain += v.gainStep;
-                    v.delay[0] += v.delayStep[0];
-                    v.delay[1] += v.delayStep[1];
+                    v.goOn();
                     if (! v.heard)
                         continue;
                     const Four gain = choose (v.gain > 1.0e-4f, v.gain, 0.0f);
@@ -271,6 +269,19 @@ public:
         shownClock.store (sweep.takeClock, std::memory_order_relaxed);
     }
 
+    /** The voices go on moving. */
+    void rest (const ProcessContext& c) noexcept override
+    {
+        for (int i = 0; i < c.main.getNumSamples(); ++i)
+        {
+            if (counter == 0)
+                updateVoices (sweep.style);
+            counter = (counter + 1) % controlStep;
+            for (auto& v : choir)
+                v.goOn();
+        }
+    }
+
     double getTailSeconds() const override { return 1.0; }
 
     juce::String getStatusText() const override
@@ -298,6 +309,12 @@ private:
     /** Four voices, which are played together. */
     struct Voices
     {
+        void goOn() noexcept
+        {
+            gain += gainStep;
+            delay[0] += delayStep[0];
+            delay[1] += delayStep[1];
+        }
         Four gain, gainStep;
         Four delay[2], delayStep[2]; // samples, left and right
         bool heard = false;

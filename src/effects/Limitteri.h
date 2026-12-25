@@ -115,6 +115,9 @@ public:
         clippedNow.store (std::max (clipper.takeReduction(), clippedNow.load() - 12.0f * (float) (n / sr))); // falls 12 dB a second, to be read
     }
 
+    bool canRest() const noexcept override { return limiter.hasLetGo(); }
+    void rest (const ProcessContext& c) noexcept override { clipper.rest (c.main.getNumSamples()); }
+
     void messageThreadTick (juce::AudioProcessorValueTreeState& state) override
     {
         const bool learning = pb (learn);

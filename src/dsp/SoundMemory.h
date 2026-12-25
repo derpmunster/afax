@@ -108,6 +108,9 @@ public:
         ++written;
     }
 
+    /** `n` samples of silence, while everything in here is silent already. */
+    void skip (int n) noexcept { written += n; }
+
     /** Takes over what another memory of the same size or larger knows from `first` on, and goes on from there. */
     void copy (const SoundMemory& other, std::int64_t first) noexcept
     {

@@ -189,6 +189,8 @@ public:
         grNow.store (comp.takeGainReduction());
     }
 
+    bool canRest() const noexcept override { return comp.hasLetGo(); }
+
     int getLatencySamples() const override { return latency.load(); }
     bool usesSidechain() const override { return true; }
     bool hasGainReductionMeter() const override { return true; }

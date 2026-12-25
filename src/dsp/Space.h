@@ -101,22 +101,20 @@ public:
 
     void step (float speed, float grain) noexcept
     {
-        const float before = phase;
-        phase += 1.0f / grain;
-        // Each head jumps back while it is silent. No two grains line up, so there is no steady buzz.
-        if (before < 0.5f && phase >= 0.5f)
-            jitter[1] = rng.next() * jitterSamples;
-        if (phase >= 1.0f)
-        {
-            phase -= 1.0f;
-            jitter[0] = rng.next() * jitterSamples;
-        }
+        turn (grain);
         const float second = phase >= 0.5f ? phase - 0.5f : phase + 0.5f;
         const float s = std::sin (pi * phase);
         gain[0] = s * s;
         gain[1] = 1.0f - gain[0];
         offset[0] = (speed - 1.0f) * grain * (0.5f - phase) + jitter[0];
         offset[1] = (speed - 1.0f) * grain * (0.5f - second) + jitter[1];
+    }
+
+    /** The same for `n` samples nobody hears: where the heads are is worked out with the next one. */
+    void rest (float grain, int n) noexcept
+    {
+        for (; n > 0; --n)
+            turn (grain);
     }
 
     float read (const DelayLine& line, int ch, float base) const noexcept
@@ -127,6 +125,20 @@ public:
     float jitterSamples = 0.0f;
 
 private:
+    void turn (float grain) noexcept
+    {
+        const float before = phase;
+        phase += 1.0f / grain;
+        // Each head jumps back while it is silent. No two grains line up, so there is no steady buzz.
+        if (before < 0.5f && phase >= 0.5f)
+            jitter[1] = rng.next() * jitterSamples;
+        if (phase >= 1.0f)
+        {
+            phase -= 1.0f;
+            jitter[0] = rng.next() * jitterSamples;
+        }
+    }
+
     Noise rng;
     float phase = 0.0f;
     std::array<float, 2> offset {}, gain { 0.0f, 1.0f }, jitter {};

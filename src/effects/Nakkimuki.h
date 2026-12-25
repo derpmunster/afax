@@ -313,6 +313,14 @@ public:
             after.measure (b, nch, n, v.f1, v.f2);
     }
 
+    /** Auto Gain forgets, and the tone of Sub Note turns on: an octave below the note, it depends on that which half of the wave comes first. */
+    void rest (const ProcessContext& c) noexcept override
+    {
+        const int n = c.main.getNumSamples();
+        lastGain = (pb (autoGain) ? ag.rest (n) : 1.0f) * dsp::dbToGain (p (level));
+        cores[lastHigh ? 1 : 0].rest (lastHigh ? 2 * n : n);
+    }
+
     /** How loud the lows, mids and highs are going in and coming out, in dB below full scale,
         split where Source splits them. Measured only while somebody keeps asking. Any thread. */
     struct BandLevels { std::array<float, 3> in, out; };
@@ -413,6 +421,17 @@ private:
             without = a + keep * (without - a);
             with = b + keep * (with - b);
             return std::sqrt ((with + 1.0e-6f) / (without + 1.0e-6f));
+        }
+
+        void rest (int num) noexcept
+        {
+            if (! subOn)
+                return;
+            for (int i = 0; i < num; ++i)
+                sub.process (0.0f);
+            const float keep = std::exp (earPace * (float) num);
+            without *= keep;
+            with *= keep;
         }
     };
 

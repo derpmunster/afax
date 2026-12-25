@@ -167,7 +167,7 @@ private:
     // Audio thread:
     void takePending() noexcept;
     void processPart (juce::AudioBuffer<float>&, const juce::AudioBuffer<float>* key, double bpm, double beats) noexcept;
-    void runUnit (AfaxProcessor&, juce::AudioBuffer<float>&, const juce::AudioBuffer<float>* key, double bpm, double beats) noexcept;
+    void runUnit (AfaxProcessor&, juce::AudioBuffer<float>&, const juce::AudioBuffer<float>* key, double bpm, double beats, bool alone) noexcept;
 
     AfaxProcessor& mainEffect;
     Unit mainUnit; // points at mainEffect, owns nothing

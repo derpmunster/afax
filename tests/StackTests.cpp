@@ -614,8 +614,8 @@ TEST_CASE ("Effects with nothing to do rest, and nobody hears it", "[stack]")
     int resting = 0, awake = 0;
     const auto rested = play (true, resting), never = play (false, awake);
     CHECK (awake == 0);
-    CHECK (resting == 6); // all but the flanger, whose sweep goes on
-    CHECK (difference (rested, never) < 5.0e-5f); // -86 dB, from meters and followers that stood still while resting
+    CHECK (resting == 7); // the flanger too: its sweep goes on meanwhile (see RestTests.cpp)
+    CHECK (difference (rested, never) < 1.0e-5f);
 }
 
 TEST_CASE ("A long reverb rings out before it rests", "[stack]")

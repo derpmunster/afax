@@ -66,6 +66,9 @@ private:
     float* const right;
 };
 
+/** Where a countdown that starts again at `every` when it gets to 0 is `n` samples later. */
+inline int countedDown (int left, int n, int every) noexcept { return juce::negativeAwareModulo (left - n - 1, every) + 1; }
+
 /** Fast deterministic noise (xorshift32), output in [-1, 1). */
 struct Noise
 {
@@ -643,15 +646,19 @@ public:
         return y;
     }
 
-    /** The next sample without the value of this one, for a movement nobody hears right now. */
-    void advance (double sampleRate, float rateHz) noexcept
+    /** The next sample, or the one after `n`, without the value of this one, for a movement nobody hears right now.
+        It gets there step by step: rounded in one go, it would come out somewhere else than process() does. */
+    void advance (double sampleRate, float rateHz, int n = 1) noexcept
     {
-        phase += (float) (rateHz / sampleRate);
-        if (phase >= 1.0f)
+        for (const auto step = (float) (rateHz / sampleRate); n > 0; --n)
         {
-            phase -= std::floor (phase);
-            randomCurrent = randomTarget;
-            randomTarget = noise.next();
+            phase += step;
+            if (phase >= 1.0f)
+            {
+                phase -= std::floor (phase);
+                randomCurrent = randomTarget;
+                randomTarget = noise.next();
+            }
         }
     }
 
@@ -663,6 +670,13 @@ private:
     float randomCurrent = 0.0f, randomTarget = 0.0f;
     Noise noise;
 };
+
+/** A phase (0 to 1) one step on. */
+inline Four turned (Four phase, Four step) noexcept
+{
+    phase += step;
+    return choose (phase < 1.0f, phase, phase - 1.0f);
+}
 
 /** Four sine LFOs in one. The phases go from 0 to 1. */
 class SineLfos
@@ -676,10 +690,10 @@ public:
         advance (step);
         return sineOfTurns (choose (at < 1.0f, at, at - 1.0f));
     }
-    void advance (Four step) noexcept
+    void advance (Four step, int n = 1) noexcept
     {
-        phase += step;
-        phase = choose (phase < 1.0f, phase, phase - 1.0f);
+        for (; n > 0; --n)
+            phase = turned (phase, step);
     }
 
 private:
@@ -837,6 +851,8 @@ public:
         return gain;
     }
     float current() const noexcept { return gain; }
+    /** The same for a block of silence that the effect rested through. */
+    float rest (int numSamples) noexcept { return update (0.0f, 0.0f, numSamples); }
 
     /** Forget what the sound was like and measure afresh: after a jump in level that isn't part of
         the playing, such as another filter model. The average grows back to its usual length. */
@@ -898,6 +914,7 @@ public:
     /** Is it the first one's turn, as many times a second as at 44.1 or 48 kHz? */
     bool isFirst() const noexcept { return turn == 0; }
     void next() noexcept { turn = turn + 1 < count ? turn + 1 : 0; }
+    void skip (int samples) noexcept { turn = (turn + samples) % count; }
 
     // Those that take part.
     auto begin() noexcept { return parts.begin(); }
@@ -928,16 +945,22 @@ public:
     /** After it. */
     void after (juce::AudioBuffer<float>& b, int n, int numChannels, bool on) noexcept
     {
-        const float wanted = follow.update (inRms, blockRms (b, n), n);
-        const float rise = dbToGain (risePerBlock * (float) n / (float) block);
-        const float to = on ? std::min (wanted, std::max (1.0f, last) * rise) : 1.0f;
-        if (std::abs (last - 1.0f) > 1.0e-6f || std::abs (to - 1.0f) > 1.0e-6f)
+        const float from = last;
+        move (follow.update (inRms, blockRms (b, n), n), n, on);
+        if (std::abs (from - 1.0f) > 1.0e-6f || std::abs (last - 1.0f) > 1.0e-6f)
             for (int ch = 0; ch < numChannels; ++ch)
-                b.applyGainRamp (ch, 0, n, last, to);
-        last = to;
+                b.applyGainRamp (ch, 0, n, from, last);
     }
+    /** Both for a block of silence that the effect rested through. */
+    void rest (int n, bool on) noexcept { move (follow.update (0.0f, 0.0f, n), n, on); }
 
 private:
+    void move (float wanted, int n, bool on) noexcept
+    {
+        const float rise = dbToGain (risePerBlock * (float) n / (float) block);
+        last = on ? std::min (wanted, std::max (1.0f, last) * rise) : 1.0f;
+    }
+
     AutoGain follow;
     int block = 1;
     float inRms = 0.0f, last = 1.0f, risePerBlock = 0.0f;

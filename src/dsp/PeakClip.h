@@ -110,6 +110,9 @@ public:
         now = most;
     }
 
+    /** `n` samples of silence that the effect rested through. */
+    void rest (int n) noexcept { recent *= std::pow (forget, (float) n); }
+
     /** The most dB taken off a peak since the last call. */
     float takeReduction() noexcept { return gainToDb (std::exchange (deepest, 1.0f)); }
 

@@ -220,6 +220,7 @@ public:
                     core.clear();
         }
 
+        const Pace pace = paceFor (c.bpm);
         const bool feed = analyserWanted.load (std::memory_order_relaxed) && ! analyser.empty();
         int wp = analyserPos.load (std::memory_order_relaxed);
 
@@ -245,7 +246,8 @@ public:
             if (--controlCountdown < 0)
             {
                 controlCountdown = turns * controlStep - 1;
-                updateControl (c.bpm, env, tA, tB, useB);
+                move (pace);
+                tune (env, tA, tB, useB);
             }
 
             float xl = L[i];
@@ -342,6 +344,44 @@ public:
                     d[i] *= gStart + (gEnd - gStart) * (float) (i + 1) / (float) n;
             }
         outLevel.apply (b, n, nch, p (level));
+    }
+
+    /** LFO, sequencer, envelope and the tones of Ring Mod and Shift go on. */
+    void rest (const ProcessContext& c) noexcept override
+    {
+        const int n = c.main.getNumSamples();
+        const int tA = juce::jlimit (0, numTypes - 1, pi (type)), tB = juce::jlimit (0, numTypes - 1, pi (typeB));
+        const bool useB = pi (routing) != single, turning = tA >= ringMod || (useB && tB >= ringMod);
+        const Pace pace = paceFor (c.bpm);
+        float untuned = -1.0f;
+        for (int i = 0; i < n; ++i)
+        {
+            const float env = envelope.process (0.0f, 0);
+            if (--controlCountdown < 0)
+            {
+                controlCountdown = turns * controlStep - 1;
+                move (pace);
+                if (turning)
+                    tune (env, tA, tB, useB);
+                else
+                    untuned = env;
+            }
+            if (turning)
+                for (size_t ch = 0; ch < 2; ++ch)
+                {
+                    coresA[ch].carrier.turn (coefA[ch].turn);
+                    coresB[ch].carrier.turn (coefB[ch].turn);
+                }
+        }
+        if (untuned >= 0.0f) // the last time in this block is enough
+            tune (untuned, tA, tB, useB);
+        for (auto* bank : { &coresA, &coresB })
+            for (auto& core : *bank)
+                core.skip (n);
+
+        lastGain = pb (autoGain) ? ag.rest (n) : 1.0f;
+        if (pb (autoGain) && ! isFromV1())
+            lastGain = std::min (lastGain, agByEar.rest (n));
     }
 
     juce::String getStatusText() const override
@@ -491,6 +531,13 @@ private:
             std::fill (comb.begin(), comb.end(), 0.0f);
             combPos = clock = 0;
             carrier.reset();
+        }
+        /** `n` samples of silence later. */
+        void skip (int n) noexcept
+        {
+            clock = (clock + n) & (dsp::InTurns<Memory>::most - 1);
+            if (! comb.empty())
+                combPos = (combPos + n) % (int) comb.size();
         }
     };
 
@@ -764,26 +811,37 @@ private:
         }
     }
 
-    void updateControl (double bpm, float env, int tA, int tB, bool useB)
+    /** What moves by itself does so once every `controlStep` samples: how far, during this block. */
+    struct Pace
+    {
+        double lfoStep = 0.0, stepSamples = 1.0; // of the LFO's cycle; a step of the sequencer
+        float knob = 1.0f, lfo = 1.0f, glide = 1.0f; // how much of the way to where it should be
+    };
+    Pace paceFor (double bpm) const noexcept
     {
         const double dt = (double) (turns * controlStep) / sr;
+        const auto part = [dt] (double seconds) { return (float) (1.0 - std::exp (-dt / seconds)); };
+        Pace k;
+        k.lfoStep = (pb (lfoSync) ? bpm / 60.0 / noteDivisionBeats (pi (lfoNote)) : (double) p (lfoRate)) * dt;
+        k.stepSamples = std::max (1.0, noteDivisionBeats (pi (seqNote)) * 60.0 / std::max (20.0, bpm) * sr);
+        k.knob = part (0.015);
+        k.lfo = part (0.002);
+        k.glide = part (0.002 + (p (seqGlide) / 100.0) * k.stepSamples / sr * 0.6);
+        return k;
+    }
 
+    void move (const Pace& pace) noexcept
+    {
         // Cutoff knob, smoothed in octaves so sweeps are even.
         const float target = std::log2 (p (cutoff));
         if (smoothedCutoff < 0.0f)
             smoothedCutoff = target;
-        smoothedCutoff += (target - smoothedCutoff) * (float) (1.0 - std::exp (-dt / 0.015));
-
-        // Envelope follower: -40 dBFS .. 0 dBFS maps to 0..1.
-        const float envDb = dsp::gainToDb (std::max (env, 1.0e-6f));
-        const float e = juce::jlimit (0.0f, 1.0f, (envDb + 40.0f) / 40.0f);
+        smoothedCutoff += (target - smoothedCutoff) * pace.knob;
 
         // LFO
-        const double hz = pb (lfoSync) ? bpm / 60.0 / noteDivisionBeats (pi (lfoNote)) : (double) p (lfoRate);
         const double before = lfoPhase;
-        lfoPhase += hz * dt;
+        lfoPhase += pace.lfoStep;
         const double stereoOffset = p (lfoStereo) / 360.0;
-        const int shape = pi (lfoShape);
         for (int ch = 0; ch < 2; ++ch)
         {
             const double off = ch == 1 ? stereoOffset : 0.0;
@@ -795,20 +853,32 @@ private:
         }
         if (lfoPhase > 1.0e6)
             lfoPhase -= std::floor (lfoPhase);
+        for (int ch = 0; ch < 2; ++ch)
+        {
+            // Square and random steps jump; a 2 ms smoother keeps those jumps from clicking.
+            const float lfoNow = lfoValue (pi (lfoShape), lfoPhase + (ch == 1 ? stereoOffset : 0.0), ch);
+            lfoSmoothed[(size_t) ch] += (lfoNow - lfoSmoothed[(size_t) ch]) * pace.lfo;
+        }
 
         // Sequencer
         const int numSteps = 2 + pi (seqSteps);
-        const double stepSamples = std::max (1.0, noteDivisionBeats (pi (seqNote)) * 60.0 / std::max (20.0, bpm) * sr);
         seqClock += turns * controlStep;
-        const int stepIndex = (int) std::fmod (std::floor (seqClock / stepSamples), (double) numSteps);
+        const int stepIndex = (int) std::fmod (std::floor (seqClock / pace.stepSamples), (double) numSteps);
         const int ready = pi (pattern);
         const float stepTarget = ready > 0 ? patternStep (ready, stepIndex) : p (step1 + stepIndex) / 100.0f;
-        const double glideTime = 0.002 + (p (seqGlide) / 100.0) * stepSamples / sr * 0.6;
         if (seqValue < 0.0f)
             seqValue = stepTarget;
-        seqValue += (stepTarget - seqValue) * (float) (1.0 - std::exp (-dt / glideTime));
+        seqValue += (stepTarget - seqValue) * pace.glide;
         if (seqClock > 1.0e12)
             seqClock = 0.0;
+    }
+
+    /** Tunes the filters to where everything is now. */
+    void tune (float env, int tA, int tB, bool useB) noexcept
+    {
+        // Envelope follower: -40 dBFS .. 0 dBFS maps to 0..1.
+        const float envDb = dsp::gainToDb (std::max (env, 1.0e-6f));
+        const float e = juce::jlimit (0.0f, 1.0f, (envDb + 40.0f) / 40.0f);
 
         const float envOct = p (envAmount) / 100.0f * 4.0f * e;
         const float seqOct = p (seqAmount) / 100.0f * 4.0f * seqValue;
@@ -819,9 +889,6 @@ private:
 
         for (int ch = 0; ch < 2; ++ch)
         {
-            // Square and random steps jump; a 2 ms smoother keeps those jumps from clicking.
-            const float lfoNow = lfoValue (shape, lfoPhase + (ch == 1 ? stereoOffset : 0.0), ch);
-            lfoSmoothed[(size_t) ch] += (lfoNow - lfoSmoothed[(size_t) ch]) * (float) (1.0 - std::exp (-dt / 0.002));
             const float oct = smoothedCutoff + envOct + seqOct + depth * lfoSmoothed[(size_t) ch] + (ch == 0 ? -spreadOct : spreadOct);
             const float hzA = std::exp2 (juce::jlimit (4.0f, 14.3f, oct));
             makeCoef (coefA[(size_t) ch], tA, hzA, p (resonance) / 100.0f, drive01);

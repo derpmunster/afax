@@ -13,38 +13,6 @@ namespace
     const juce::Identifier mainProp { "main" }, onProp { "on" }, selectedProp { "selected" }, numberProp { "n" }, unitProp { "unit" }, idProp { "id" };
     constexpr const char* fileExtension = ".afaxstack";
 
-    /** Effects that may stop working while they have nothing to do. All they remember fades with the
-        sound. Not here: whatever runs on a clock (a sweep would come back at another place), makes
-        sound of its own, or measures a whole song. */
-    bool mayRest (EffectId id)
-    {
-        switch (id)
-        {
-            case EffectId::iikuu:
-            case EffectId::moltibandi:
-            case EffectId::presoori:
-            case EffectId::diilei:
-            case EffectId::riiverbi:
-            case EffectId::dissari:
-            case EffectId::nakkimuki:
-            case EffectId::diiassari:
-            case EffectId::takakontti:
-                return true;
-            case EffectId::masteri:
-            case EffectId::flainsari:
-            case EffectId::feisseri:
-            case EffectId::bittikrassari:
-            case EffectId::limitteri:
-            case EffectId::chorus:
-            case EffectId::loyly:
-            case EffectId::suodatin:
-            case EffectId::peikko:
-            case EffectId::count:
-                break;
-        }
-        return false;
-    }
-
     bool quieterThan (const juce::AudioBuffer<float>& b, int numSamples, float limit) noexcept
     {
         for (int ch = 0; ch < b.getNumChannels(); ++ch)
@@ -769,27 +737,24 @@ void Stack::process (juce::AudioBuffer<float>& main, const juce::AudioBuffer<flo
     }
 }
 
-void Stack::runUnit (AfaxProcessor& unit, juce::AudioBuffer<float>& buffer, const juce::AudioBuffer<float>* key, double bpm, double beats) noexcept
+/** Lets one effect play a block, or rest once there has been nothing to do for a while. */
+void Stack::runUnit (AfaxProcessor& unit, juce::AudioBuffer<float>& buffer, const juce::AudioBuffer<float>* key, double bpm, double beats, bool alone) noexcept
 {
     const int n = buffer.getNumSamples();
-    auto& rest = unit.idle;
-    const bool quiet = quieterThan (buffer, n, 1.0e-9f) && (key == nullptr || quieterThan (*key, n, 1.0e-9f));
-    if (rest.resting.load (std::memory_order_relaxed))
+    auto& idle = unit.idle;
+    const bool nothingToDo = restingAllowed.load (std::memory_order_relaxed) && quieterThan (buffer, n, 1.0e-9f)
+                             && (key == nullptr || ! unit.hearsKey() || quieterThan (*key, n, 1.0e-9f)) && ! unit.settingsMoved (bpm);
+    if (idle.resting.load (std::memory_order_relaxed))
     {
-        if (quiet && restingAllowed.load (std::memory_order_relaxed))
-        {
-            buffer.clear();
-            return;
-        }
-        unit.stopResting();
-        unit.settleControls();
+        if (nothingToDo)
+            return unit.rest (buffer, bpm, beats);
+        unit.wakeUp();
     }
-    unit.processUnit (buffer, key, bpm, beats, false);
+    unit.processUnit (buffer, key, bpm, beats, alone);
 
-    rest.quietFor = quiet && quieterThan (buffer, n, 1.0e-7f) ? juce::jmin (rest.quietFor + n, 1 << 30) : 0;
-    if ((double) rest.quietFor > restSeconds * rate && restingAllowed.load (std::memory_order_relaxed) && mayRest (unit.getActiveEffect())
-        && ! unit.isMoving() && (double) rest.quietFor > unit.getUnitTail() * rate + unit.getUnitLatency())
-        rest.resting.store (true);
+    idle.quietFor = nothingToDo && quieterThan (buffer, n, 1.0e-7f) ? juce::jmin (idle.quietFor + n, 1 << 30) : 0;
+    if (idle.quietFor > juce::jmax (restSeconds, unit.getUnitTail()) * rate + unit.getUnitLatency() && unit.canRest())
+        idle.resting.store (true);
 }
 
 void Stack::processPart (juce::AudioBuffer<float>& buffer, const juce::AudioBuffer<float>* key, double bpm, double beats) noexcept
@@ -810,7 +775,7 @@ void Stack::processPart (juce::AudioBuffer<float>& buffer, const juce::AudioBuff
     if (chain.units.size() == 1 && chain.units[0] == &mainEffect) // exactly as it was before there were chains
     {
         gate (0);
-        mainEffect.processUnit (buffer, key, bpm, beats, true);
+        runUnit (mainEffect, buffer, key, bpm, beats, true);
         gate (1);
         return;
     }
@@ -845,7 +810,7 @@ void Stack::processPart (juce::AudioBuffer<float>& buffer, const juce::AudioBuff
             itsKey = part (chain.keyBuffer, 0, n);
         }
         gate (k);
-        runUnit (unit, buffer, usesKey ? &itsKey : nullptr, bpm, beats - late * beatsPerSample);
+        runUnit (unit, buffer, usesKey ? &itsKey : nullptr, bpm, beats - late * beatsPerSample, false);
         late += unit.getUnitLatency();
     }
     gate ((int) chain.units.size());

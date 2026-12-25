@@ -57,6 +57,9 @@ public:
             }
     }
 
+    /** `n` samples of silence that the effect rested through. */
+    void rest (int n) noexcept { wait = countedDown (wait, n, updateEvery); }
+
     /** True every 32 samples: time to call set() for each band, then refresh(). */
     bool due() noexcept
     {

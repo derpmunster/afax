@@ -137,6 +137,9 @@ public:
         return g;
     }
 
+    /** The gain is back where it is without a sound, to -140 dB. */
+    bool hasLetGo() const noexcept { return largest (set.autoRelease ? max (fast, slow) : fast) < 1.0e-6f; }
+
     /** Rough makeup gain that brings typical material back to its input level. */
     static float autoMakeupDb (const Settings& s) noexcept
     {
@@ -376,6 +379,8 @@ public:
     }
 
     float takeGainReduction() noexcept { return std::max (0.0f, -gainToDb (std::exchange (lowest, 1.0f))); }
+    /** The gain is back as far as it goes. */
+    bool hasLetGo() const noexcept { return paths[0].hasLetGo (relC) && (! apart || paths[1].hasLetGo (relC)); }
 
 private:
     void publishLatency() noexcept { latency.store (lookahead + (truePeak ? TruePeakDetector::latency : 0), std::memory_order_relaxed); }
@@ -417,7 +422,7 @@ private:
             ++sampleIndex;
 
             // Instant attack, smooth release.
-            released = held < released ? held : held + release * (released - held);
+            released = held < released ? held : towards (held, release);
 
             // Moving average over the lookahead.
             boxSum += released - box[(size_t) boxPos];
@@ -426,10 +431,14 @@ private:
             return (float) (boxSum / lookahead);
         }
 
+        /** A slow release stops a little below 1 (0.004 dB at 300 ms), where a step is too small for the last digit. */
+        bool hasLetGo (float release) const noexcept { return towards (1.0f, release) <= released; }
         /** Within -120 dB. */
         bool agreesWith (const GainPath& other) const noexcept { return std::abs (released - other.released) < 1.0e-6f; }
 
     private:
+        float towards (float held, float release) const noexcept { return held + release * (released - held); }
+
         std::vector<float> holdVal, box;
         std::vector<long long> holdIdx;
         int head = 0, tail = 0, boxPos = 0;

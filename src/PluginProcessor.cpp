@@ -167,6 +167,13 @@ void AfaxProcessor::findParameters()
 
     jassert (parent != nullptr || mainOnParam != nullptr);
 
+    for (auto* id : { ParamIDs::effect, ParamIDs::inGain, ParamIDs::outGain, ParamIDs::mix, ParamIDs::bypass, ParamIDs::delta, ParamIDs::gainMatch, ParamIDs::mainOn,
+                      ParamIDs::trim, ParamIDs::focus, ParamIDs::focusLow, ParamIDs::focusHigh, ParamIDs::focusPart, ParamIDs::focusWhen, ParamIDs::focusListen })
+        sharedParams.push_back (state.getRawParameterValue (id));
+    for (auto* id : ParamIDs::movement)
+        sharedParams.push_back (state.getRawParameterValue (id));
+    std::erase (sharedParams, nullptr); // an added effect has no switch for the main one
+
     for (auto& e : host.all())
         if (e != nullptr)
             e->attach (state);
@@ -379,13 +386,39 @@ void AfaxProcessor::flushUnit() noexcept
     hasPlayed = false;
 }
 
-/** After a rest, the controls are where they were set meanwhile. */
-void AfaxProcessor::settleControls() noexcept
+/** Something was set to another value, or the tempo changed, since the last call. */
+bool AfaxProcessor::settingsMoved (double bpm) noexcept
 {
-    inGain.setCurrentAndTargetValue (gainOf (*inGainParam));
-    outGain.setCurrentAndTargetValue (gainOf (*outGainParam));
-    trimGain.setCurrentAndTargetValue (canFocus (getSelectedEffect()) ? gainOf (*trimParam) : 1.0f);
-    mix.setCurrentAndTargetValue (mixParam->get() / 100.0f * movement.getMixScale());
+    const auto now = EffectBase::stateOf (sharedParams, host.get ((int) getSelectedEffect()).getControlsState() + (auditioning.load() ? 1 : 0));
+    const bool moved = now != idle.settings || ! juce::exactlyEqual (bpm, idle.bpm);
+    idle.settings = now;
+    idle.bpm = bpm;
+    return moved;
+}
+
+/** One block without any work: only what runs on a clock goes on. */
+void AfaxProcessor::rest (juce::AudioBuffer<float>& buffer, double bpm, double beats) noexcept
+{
+    buffer.clear();
+    idle.restedFor += buffer.getNumSamples();
+    if (! stopped)
+        host.rest ({ buffer, nullptr, bpm, getMain().isNonRealtime(), beats });
+}
+
+void AfaxProcessor::wakeUp() noexcept
+{
+    const double keep = std::exp (-(double) idle.restedFor / (matchSeconds * getSampleRate())); // Level Match would have heard silence
+    matchDryPow *= keep;
+    matchFxPow *= keep;
+    blendGain.setCurrentAndTargetValue (host.get (host.getActiveIndex()).getBlendGain (mix.getTargetValue() * wetAmount.getTargetValue()));
+    stopResting();
+}
+
+void AfaxProcessor::stopResting() noexcept
+{
+    idle.quietFor = 0;
+    idle.restedFor = 0;
+    idle.resting.store (false);
 }
 
 /** The effect's own switch. Returns false while it isn't to be heard. */
@@ -643,7 +676,7 @@ void AfaxProcessor::updateLevelMatch (const juce::AudioBuffer<float>& fx, int nu
         fxPow += dsp::energy (fx.getReadPointer (ch), numSamples);
     }
     const double count = (double) juce::jmax (1, numSamples * numChannels);
-    const double a = 1.0 - std::exp (-(double) numSamples / (1.5 * getSampleRate()));
+    const double a = 1.0 - std::exp (-(double) numSamples / (matchSeconds * getSampleRate()));
     matchDryPow += a * (dryPow / count - matchDryPow);
     matchFxPow += a * (fxPow / count - matchFxPow);
 

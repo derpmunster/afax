@@ -236,6 +236,14 @@ public:
         freqNow.store (f);
     }
 
+    bool canRest() const noexcept override { return grEnv + midsEnv < 1.0e-6f; }
+    void rest (const ProcessContext& c) noexcept override
+    {
+        const int n = c.main.getNumSamples();
+        filters.skip (n);
+        untilLook = juce::negativeAwareModulo (untilLook - n, filters.getCount() * lookEvery);
+    }
+
     bool changedSinceV1() const noexcept override { return true; } // D84
     int getLatencySamples() const override { return latency.load(); }
     bool usesSidechain() const override { return true; }

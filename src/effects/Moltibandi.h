@@ -252,6 +252,16 @@ public:
         grNow.store (worst);
     }
 
+    bool canRest() const noexcept override
+    {
+        return dsp::largest (env) < 1.0e-5f && dsp::largest (dsp::abs (gainDb) + dsp::abs (densityGain)) < 1.0e-6f; // long releases take their time
+    }
+    void rest (const ProcessContext& c) noexcept override
+    {
+        if (pb (autoGain))
+            lastGain = ag.rest (c.main.getNumSamples());
+    }
+
     bool usesSidechain() const override { return true; }
     bool changedInV1() const noexcept override { return true; }
     int getCrossovers (float* hz) const noexcept override

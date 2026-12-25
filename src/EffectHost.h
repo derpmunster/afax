@@ -42,6 +42,10 @@ public:
         `scratch` must have at least as many channels/samples as `context.main`. */
     void process (const ProcessContext& context, int target, bool nonRealtime, juce::AudioBuffer<float>& scratch) noexcept;
 
+    /** Audio thread: the active effect may rest, and what it does meanwhile (see Effect::canRest). */
+    bool canRest (int target) const noexcept;
+    void rest (const ProcessContext& context) noexcept { effects[(size_t) activeIndex.load()]->rest (context); }
+
     /** Message thread: run `fn (effect)` on the active effect if it is prepared, holding the
         lock that prepareToPlay()/releaseAll() take, so a host preparing or releasing on
         another thread can never free the effect's memory while `fn` uses it. */

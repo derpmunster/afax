@@ -3,7 +3,11 @@
 //   afax_audit [--loop mix.wav] stack                          chains against separate instances: CPU, resting, memory
 //   afax_audit [--loop mix.wav] cost [rate=96000] [block=64] [key|stacks|name ...]   CPU, slowest blocks and memory of every
 //                                                               default, preset and stack, or only of some effects or names;
-//                                                               seconds=0.2 passes=1 is enough for a profiler
+//                                                               seconds=0.2 passes=1 is enough for a profiler; silence=12
+//                                                               measures what they take when the track has been silent for so long
+//   afax_audit [--loop mix.wav] rest [rate=96000] [block=64] [silence=60] [part=1/4] [key|stacks|name ...]   music, a pause of 20
+//                                                               seconds and the music again: when each sound rests, and how far
+//                                                               it is from never having rested once the music is back
 //   afax_audit [--loop mix.wav] fx [key or name=value ...]      CPU, level, latency, aliasing, zipper noise, mono, tail; of some
 //                                                               effects only, or with other settings than the defaults
 //   afax_audit [--loop mix.wav] rates [key ...]                 how much an effect's sound differs at 44.1 and 96 kHz from 48 kHz;
@@ -455,7 +459,7 @@ int main (int argc, char** argv)
     {
         // What each sound costs, at 48 kHz in blocks of 64 unless told otherwise: processor time in % of one core, the
         // slowest block in a hundred and the slowest of all in % of the time it has, and heap memory (Linux only).
-        double rate = 48000.0, seconds = 3.0;
+        double rate = 48000.0, seconds = 3.0, silence = 0.0;
         int size = 64, passes = 3;
         juce::StringArray kinds, wanted, names;
         for (int e = 0; e < numEffects; ++e)
@@ -471,6 +475,8 @@ int main (int argc, char** argv)
                 seconds = a.fromFirstOccurrenceOf ("=", false, false).getDoubleValue();
             else if (a.startsWith ("passes="))
                 passes = a.fromFirstOccurrenceOf ("=", false, false).getIntValue();
+            else if (a.startsWith ("silence="))
+                silence = a.fromFirstOccurrenceOf ("=", false, false).getDoubleValue();
             else
                 (a == "stacks" || kinds.contains (a) ? wanted : names).add (a);
         }
@@ -480,7 +486,7 @@ int main (int argc, char** argv)
             if (! names.isEmpty() && std::none_of (names.begin(), names.end(), [&] (const juce::String& n) { return name.containsIgnoreCase (n); }))
                 return;
             // Three times the same, and the shortest time for each block: what the computer does besides doesn't count.
-            const int settle = (int) (seconds / 3.0 * rate / size);
+            const int settle = (int) (seconds / 3.0 * rate / size), silent = (int) (silence * rate / size);
             std::vector<double> times ((size_t) (3 * settle), 1.0);
             long kilobytes = 0;
             for (int pass = 0; pass < passes; ++pass)
@@ -495,10 +501,12 @@ int main (int argc, char** argv)
                 kilobytes = (heapInUse() - before) / 1024;
                 juce::AudioBuffer<float> b (2, size);
                 juce::MidiBuffer midi;
-                for (int i = -settle; i < 3 * settle; ++i) // a second to settle, then three
+                for (int i = -settle - silent; i < 3 * settle; ++i) // a second to settle, then three
                 {
                     for (int ch = 0; ch < 2; ++ch)
-                        b.copyFrom (ch, 0, mixLoop, ch, ((i + settle) * size) % (mixLoop.getNumSamples() - size), size);
+                        b.copyFrom (ch, 0, mixLoop, ch, ((i + settle + silent) * size) % (mixLoop.getNumSamples() - size), size);
+                    if (silent > 0 && i >= -silent)
+                        b.clear();
                     const auto start = std::chrono::steady_clock::now();
                     r.p.processBlock (b, midi);
                     const double took = std::chrono::duration<double> (std::chrono::steady_clock::now() - start).count();
@@ -526,6 +534,82 @@ int main (int argc, char** argv)
         if (wanted.isEmpty() || wanted.contains ("stacks"))
             for (const auto& stack : getStackPresets())
                 measure ("stack of " + juce::String (stack.steps.size()), juce::String (juce::CharPointer_UTF8 (stack.name)), [&] (AfaxProcessor& p) { p.getStack().load (stack); });
+    }
+    if (mode == "rest")
+    {
+        // An effect stops working while there is nothing to hear. Nobody may hear that it did.
+        double rate = 48000.0, silence = 20.0;
+        int size = 256, part = 0, parts = 1, number = 0;
+        juce::StringArray kinds, wanted, names;
+        for (int e = 0; e < numEffects; ++e)
+            kinds.add (key ((EffectId) e));
+        for (int k = 2; k < argc; ++k)
+        {
+            const juce::String a (argv[k]), value = a.fromFirstOccurrenceOf ("=", false, false);
+            if (a.startsWith ("rate="))
+                rate = value.getDoubleValue();
+            else if (a.startsWith ("block="))
+                size = value.getIntValue();
+            else if (a.startsWith ("silence="))
+                silence = value.getDoubleValue();
+            else if (a.startsWith ("part="))
+            {
+                part = value.getIntValue() - 1;
+                parts = value.fromFirstOccurrenceOf ("/", false, false).getIntValue();
+            }
+            else
+                (a == "stacks" || kinds.contains (a) ? wanted : names).add (a);
+        }
+        std::cout << "sound\trests after s\tdifference dB\tlargest dBFS\tname\n";
+        auto measure = [&] (const juce::String& kind, const juce::String& name, const std::function<void (AfaxProcessor&)>& load)
+        {
+            if (! names.isEmpty() && std::none_of (names.begin(), names.end(), [&] (const juce::String& n) { return name.containsIgnoreCase (n); }))
+                return;
+            if (number++ % parts != part)
+                return;
+            const int music = (int) (4.0 * rate), pause = (int) (silence * rate);
+            juce::AudioBuffer<float> after[2];
+            double asleep = -1.0;
+            for (const bool allowed : { true, false })
+            {
+                Rig r (rate, size);
+                load (r.p);
+                giveItsSound (r.p);
+                r.p.serviceEffects();
+                r.p.prepareToPlay (rate, size);
+                auto& stack = r.p.getStack();
+                stack.setRestingAllowed (allowed);
+                r.run (&mixLoop, music);
+                r.run (nullptr, pause, nullptr, 0, [&] (int pos)
+                {
+                    if (asleep < 0.0 && stack.getNumResting() == stack.size())
+                        asleep = pos / rate;
+                });
+                auto& out = after[allowed ? 0 : 1];
+                out.setSize (2, music);
+                r.run (&mixLoop, music, &out, music);
+            }
+            juce::AudioBuffer<float> off (after[0]);
+            for (int ch = 0; ch < 2; ++ch)
+                off.addFrom (ch, 0, after[1], ch, 0, off.getNumSamples(), -1.0f);
+            const double most = peakDb (off);
+            std::cout << kind << "\t" << (asleep < 0.0 ? juce::String ("never") : juce::String (asleep, 1)) << "\t"
+                      << (most < -199.0 ? juce::String ("same") : juce::String (rmsDb (off) - rmsDb (after[1]), 1)) << "\t" << juce::String (most, 1) << "\t" << name << std::endl;
+        };
+        for (int e = 0; e < numEffects; ++e)
+        {
+            const auto id = (EffectId) e;
+            if (! wanted.isEmpty() && ! wanted.contains (key (id)))
+                continue;
+            measure (key (id), "(default)", [&] (AfaxProcessor& p) { setP (p, ParamIDs::effect, (float) id); });
+            Rig list (48000, 256);
+            for (auto& en : list.p.getPresets().getEntries (id))
+                if (en.kind == PresetManager::Entry::Kind::factory)
+                    measure (key (id), en.name, [&] (AfaxProcessor& p) { setP (p, ParamIDs::effect, (float) id); p.getPresets().load (en); });
+        }
+        if (wanted.isEmpty() || wanted.contains ("stacks"))
+            for (const auto& stack : getStackPresets())
+                measure ("stack of " + juce::String ((int) stack.steps.size()), stack.name, [&] (AfaxProcessor& p) { p.getStack().load (stack); });
     }
     if (mode == "stack")
     {

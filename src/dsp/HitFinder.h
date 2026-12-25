@@ -63,13 +63,21 @@ public:
                 rise = std::max (rise, now - before);
         }
         steps = steps + 1 == memory * 1000000 ? 0 : steps + 1;
-        loudest = std::max (level, loudest - 12.0f * (float) every / sr);
+        forget (level);
         const double here = (double) (place + 1 - 2 * every);
         if (rise > jump && here - newest().place > 0.035 * sr)
         {
             hits[(size_t) (count % (std::int64_t) hits.size())] = { here, level };
             ++count;
         }
+    }
+
+    /** `n` samples of silence from `place` on, that nobody listens to: no hits in them. */
+    void rest (std::int64_t place, int n) noexcept
+    {
+        for (; n > 0; --n)
+            if (due (++place))
+                forget (-90.0f);
     }
 
     std::int64_t numHits() const noexcept { return count; }
@@ -82,6 +90,8 @@ public:
     static constexpr int kept = 32;
 
 private:
+    void forget (float level) noexcept { loudest = std::max (level, loudest - 12.0f * (float) every / sr); }
+
     static constexpr int memory = 54; // 18 ms
     float sr = 48000.0f, loudest = -90.0f, jump = 6.0f;
     int every = 16, steps = 0;

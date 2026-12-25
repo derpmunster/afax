@@ -76,6 +76,18 @@ public:
         }
     }
 
+    /** `n` samples of silence from `place` on, that nobody listens to: there is no note in them. */
+    void rest (std::int64_t place, int n) noexcept
+    {
+        for (; n > 0; --n, ++place)
+            if (due (place) && ++untilSearch >= hop)
+            {
+                untilSearch = 0;
+                lastPeriod = 0.0f;
+                finds[(size_t) (found++ % (std::int64_t) finds.size())] = { (double) place };
+            }
+    }
+
     /** Places marks up to `place` as far as the sound that has come in allows. */
     void reach (const SoundMemory& sound, double place) noexcept
     {

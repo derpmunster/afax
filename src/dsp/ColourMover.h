@@ -75,7 +75,7 @@ public:
     {
         out = 0;
         forget();
-        rest();
+        flatten();
     }
 
     /** The sound that comes in starts anew. What plays keeps its colour for the moment. */
@@ -88,6 +88,9 @@ public:
     }
 
     void release() { heard = {}; }
+
+    /** `n` samples of silence, in and out: it has no colour. */
+    void rest (int n) noexcept { out += n; }
 
     /** The sound as it comes in, sample number `place`. With `keep` off, what it remembers stays. */
     void listen (float mono, std::int64_t place, bool keep) noexcept
@@ -144,7 +147,7 @@ private:
 
     static float centre (int b) noexcept { return 80.0f * std::exp2 (0.5f * (float) b); }
 
-    void rest() noexcept
+    void flatten() noexcept
     {
         flat = true;
         gains = {};
@@ -183,7 +186,7 @@ private:
         if (! any)
         {
             if (! flat)
-                rest();
+                flatten();
             return;
         }
         flat = false;

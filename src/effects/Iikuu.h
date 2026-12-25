@@ -254,6 +254,16 @@ public:
         tameShown.store (taming);
     }
 
+    void rest (const ProcessContext& c) noexcept override
+    {
+        const int n = c.main.getNumSamples();
+        untilUpdate = dsp::countedDown (untilUpdate, n, updateEvery);
+        if (wasRooming)
+            room.rest (n);
+        if (wasTaming)
+            harsh.rest (n);
+    }
+
     bool usesSidechain() const override { return true; }
     bool isWarning() const override { return keyWatch.isMissing(); }
     juce::String getStatusText() const override
