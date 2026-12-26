@@ -80,6 +80,7 @@ namespace
             t[(size_t) EffectId::peikko] = R { { "formant", 0.0f, 1.0f, 0.6f, any, ownNote }, { "formant", 0.0f, 0.0f, 0.6f, any, otherNote }, { "scatter", 0.0f }, { "spread", 0.0f },
                                                { "grain", 10.0f, 0.6f, 0.4f, any, { "mode", choice ({ 0 }) } },
                                                { "mix", 0.0f, 1.0f, 0.0f, 100.0f, otherNote }, { "mix", 0.0f, 1.0f, 0.0f, 100.0f, { "freeze", choice ({ 1 }) } },
+                                               { "mix", 0.0f, 1.0f, 0.0f, 100.0f, { "repeat", choice ({ 1, 2, 3, 4 }) } },
                                                { "mix", 0.0f, 1.0f, 0.0f, 100.0f, { "melody", choice ({ 1, 2 }) }, { "mode", choice ({ 0 }) } } };
             t[(size_t) EffectId::takakontti] = R { { "boost", 0.0f }, { "presence", 0.0f, 1.0f, 0.6f }, { "even", 0.0f }, { "level", 0.0f } };
             return t;

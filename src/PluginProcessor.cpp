@@ -333,6 +333,18 @@ static void dropBrokenSamples (juce::AudioBuffer<float>& b) noexcept
     }
 }
 
+/** Hosts that say nothing about bars get four quarter notes from the start of the song on. */
+static SongBars barsOf (const juce::AudioPlayHead::PositionInfo& pos) noexcept
+{
+    SongBars bars;
+    bars.playing = pos.getIsPlaying();
+    if (const auto sig = pos.getTimeSignature(); sig.hasValue() && sig->numerator > 0 && sig->denominator > 0)
+        bars.length = 4.0 * sig->numerator / sig->denominator;
+    if (const auto start = pos.getPpqPositionOfLastBarStart(); start.hasValue() && bars.playing)
+        bars.offset = *start - bars.length * std::round (*start / bars.length); // not 0 after a bar of another length
+    return bars;
+}
+
 void AfaxProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer&)
 {
     juce::ScopedNoDenormals noDenormals;
@@ -356,6 +368,7 @@ void AfaxProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBu
                 bpm = *b;
             if (auto ppq = pos->getPpqPosition(); ppq.hasValue() && pos->getIsPlaying())
                 songBeats = *ppq;
+            songBars = barsOf (*pos);
         }
     const double beatsPerSample = bpm / (60.0 * juce::jmax (1.0, getSampleRate()));
 
@@ -401,7 +414,7 @@ void AfaxProcessor::rest (juce::AudioBuffer<float>& buffer, double bpm, double b
 {
     idle.restedFor += buffer.getNumSamples();
     if (! stopped)
-        host.rest ({ buffer, nullptr, bpm, getMain().isNonRealtime(), beats });
+        host.rest ({ buffer, nullptr, bpm, getMain().isNonRealtime(), beats, getMain().songBars });
 }
 
 void AfaxProcessor::wakeUp() noexcept
@@ -501,7 +514,7 @@ void AfaxProcessor::processUnit (juce::AudioBuffer<float>& buffer, const juce::A
 
     if (! stopped)
     {
-        processEffect ({ buffer, sidechain, bpm, getMain().isNonRealtime(), beats });
+        processEffect ({ buffer, sidechain, bpm, getMain().isNonRealtime(), beats, getMain().songBars });
         idle.quiet = idle.quiet && buffer.getMagnitude (0, numSamples) <= Stack::silence; // also behind Bypass or Mix 0 %
     }
     mix.setTargetValue (mixParam->get() / 100.0f * movement.getMixScale());
@@ -630,7 +643,7 @@ void AfaxProcessor::processEffect (const ProcessContext& block) noexcept
     {
         const int n = juce::jmin (Movement::stepSamples, numSamples - pos);
         juce::AudioBuffer<float> main (block.main.getArrayOfWritePointers(), block.main.getNumChannels(), pos, n);
-        ProcessContext step { main, nullptr, block.bpm, block.nonRealtime, block.beats + pos * beatsPerSample };
+        ProcessContext step { main, nullptr, block.bpm, block.nonRealtime, block.beats + pos * beatsPerSample, block.bars };
         juce::AudioBuffer<float> key;
         if (block.sidechain != nullptr)
         {

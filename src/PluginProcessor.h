@@ -208,6 +208,7 @@ private:
     juce::AudioProcessorValueTreeState state;
     Movement movement { state, host.all() };
     double songBeats = 0.0; // where the next block starts when the host doesn't say
+    SongBars songBars;      // the main effect's are those of the whole chain
 
     juce::AudioParameterChoice* effectParam = nullptr;
     juce::AudioParameterFloat* inGainParam = nullptr;

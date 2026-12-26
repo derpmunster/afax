@@ -110,6 +110,14 @@ public:
                 break;
             }
 
+            case FPD_SetTimeSig:
+                if (const auto* sig = (const TTimeSigInfo*) value; sig != nullptr && sig->StepsPerBar > 0 && sig->StepsPerBeat > 0)
+                {
+                    stepsPerBar = sig->StepsPerBar;
+                    stepsPerBeat = sig->StepsPerBeat;
+                }
+                break;
+
             case FPD_SetPlaying:
                 playing = value != 0;
                 break;
@@ -314,6 +322,7 @@ private:
         info.setIsPlaying (playing.load());
         if (songBeats >= 0.0)
             info.setPpqPosition (songBeats);
+        info.setTimeSignature (juce::AudioPlayHead::TimeSignature { stepsPerBar.load(), 4 * stepsPerBeat.load() }); // FL counts in steps
         return info;
     }
 
@@ -446,6 +455,7 @@ private:
     juce::MidiBuffer midi;
     std::atomic<float> bpm { 120.0f };
     std::atomic<bool> playing { false };
+    std::atomic<int> stepsPerBar { 16 }, stepsPerBeat { 4 };
     double songBeats = -1.0; // where the block being processed starts; audio thread only
     int reportedLatency = 0;
 

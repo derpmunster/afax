@@ -12,6 +12,8 @@ const std::vector<FactoryPreset>& getPeikkoPresets()
     constexpr auto e = EffectId::peikko;
     auto to = [] (const char* control) { return (float) Movement::targetFor (control); };
     // Mode: 0 Voice, 1 Drums, 2 Texture. Melody: 0 Own, 1 Nearest Note, 2 One Note. Grain at 10 is Auto.
+    // Repeat: 1 a beat, 2 half a bar, 3 a bar, 4 two bars. When: 0 every 2nd time, 1 every 4th, 2 three times out of 4,
+    // 3 and 4 at the end of 4 and 8 bars, 5 Hold. Scatter By: 0 grains, then 1/16, 1/8 and 1/4 notes.
     // Motion's settings: source 0 shape, 1 input level, 2 sidechain. Shapes: 0 sine, 1 triangle, 2 rising,
     // 3 falling, 4 square, 5 random steps, 6 random drift. Lengths: 9 = 1/4, 12 = 1/2, 14 to 16 = 1, 2, 4 bars.
     // The depth is a share of the knob's whole way, so 25 on Pitch is one octave from top to bottom.
@@ -38,7 +40,10 @@ const std::vector<FactoryPreset>& getPeikkoPresets()
         { e, "Vocal: Every Note Snapped", { { "melody", 1.0f }, { "glide", 0.0f } }, P::character },
         { e, "Vocal: Gently in Tune", { { "melody", 1.0f }, { "glide", 110.0f } }, P::fix },
         { e, "Vocal: Held Vowels", { { "grain", 170.0f }, { "spread", 25.0f } }, P::transform },
-        { e, "Vocal: Words Fall Apart", { { "grain", 110.0f }, { "scatter", 85.0f }, { "spread", 40.0f } }, P::transform },
+        { e, "Vocal: Words Fall Apart", { { "scatter", 80.0f }, { "scatterby", 2.0f }, { "spread", 40.0f } }, P::transform },
+        { e, "Vocal: Last Half Bar Repeat", { { "repeat", 2.0f } }, P::transform },
+        { e, "Vocal: Last Word of the Bar Again", { { "repeat", 1.0f }, { "repeatwhen", 1.0f } }, P::transform },
+        { e, "Vocal: Chopped on the Eighths", { { "scatter", 45.0f }, { "scatterby", 2.0f } }, P::transform },
         { e, "Vocal: Louder Is Smaller",
           { { "formant", -4.0f }, { "motion", 1.0f }, { "motion_source", 1.0f }, { "motion_target", to ("peikko.formant") }, { "motion_depth", 40.0f },
             { "motion_speed", 120.0f } }, P::character },
@@ -61,6 +66,7 @@ const std::vector<FactoryPreset>& getPeikkoPresets()
             { "motion_shape", 4.0f } }, P::transform },
 
         // Drums
+        { e, "Drums: Last Bar Repeat", { { "mode", 1.0f }, { "repeat", 3.0f } }, P::transform },
         { e, "Drums: Kit for Goblins", { { "mode", 1.0f }, { "pitch", 8.0f } }, P::transform },
         { e, "Drums: Second Drummer, Bigger Drums", { { "mode", 1.0f }, { "pitch", -8.0f }, { "spread", 30.0f }, { "mix", 48.0f } }, P::character },
         { e, "Drums: Same Pitch, Deeper Shells", { { "mode", 1.0f }, { "formant", -6.0f } }, P::character },
@@ -84,7 +90,10 @@ const std::vector<FactoryPreset>& getPeikkoPresets()
         { e, "Guitar: Baritone", { { "mode", 2.0f }, { "pitch", -5.0f }, { "formant", -2.0f } }, P::transform },
         { e, "Keys: Piano in a Doll's House", { { "mode", 2.0f }, { "pitch", 12.0f }, { "formant", 6.0f } }, P::transform },
         { e, "Synth: Weight an Octave Below", { { "mode", 2.0f }, { "pitch", -12.0f }, { "formant", -2.0f }, { "mix", 42.0f } }, P::fit },
-        { e, "Synth: Pad in Splinters", { { "mode", 2.0f }, { "grain", 35.0f }, { "scatter", 85.0f }, { "spread", 70.0f } }, P::transform },
+        { e, "Synth: Pad in Splinters", { { "mode", 2.0f }, { "scatter", 85.0f }, { "scatterby", 1.0f }, { "spread", 70.0f } }, P::transform },
+        { e, "Synth: Notes in a New Order", { { "mode", 2.0f }, { "scatter", 60.0f }, { "scatterby", 2.0f } }, P::transform },
+        { e, "Synth: Arpeggio Rewritten", { { "mode", 2.0f }, { "scatter", 50.0f }, { "scatterby", 1.0f } }, P::transform },
+        { e, "Keys: Chords Trade Places", { { "mode", 2.0f }, { "scatter", 60.0f }, { "scatterby", 3.0f } }, P::transform },
         { e, "Strings: More Chairs", { { "mode", 2.0f }, { "scatter", 22.0f }, { "spread", 75.0f } }, P::fit },
         { e, "Brass & Winds: Section From One Horn", { { "mode", 2.0f }, { "scatter", 12.0f }, { "spread", 90.0f }, { "formant", -1.0f } }, P::fit },
         { e, "Ambient: Cloud From Any Chord", { { "mode", 2.0f }, { "grain", 220.0f }, { "scatter", 75.0f }, { "spread", 100.0f } }, P::transform },
@@ -95,15 +104,26 @@ const std::vector<FactoryPreset>& getPeikkoPresets()
         { e, "Cinematic: Mountain Wakes Up",
           { { "mode", 2.0f }, { "pitch", -12.0f }, { "formant", -6.0f }, { "grain", 180.0f }, { "scatter", 30.0f }, { "spread", 50.0f } }, P::transform },
         { e, "Shoegaze: Wall Behind the Wall", { { "mode", 2.0f }, { "grain", 300.0f }, { "scatter", 55.0f }, { "spread", 90.0f }, { "mix", 62.0f } }, P::character },
+        // Repeats that do what they say. In Texture the sound passes through whole, whatever it is.
+        { e, "Rhythmic: Last Bar Repeat", { { "mode", 2.0f }, { "repeat", 3.0f } }, P::transform },
+        { e, "Rhythmic: Last Bar, Three More Times", { { "mode", 2.0f }, { "repeat", 3.0f }, { "repeatwhen", 2.0f } }, P::transform },
+        { e, "Rhythmic: Last Two Bars Repeat", { { "mode", 2.0f }, { "repeat", 4.0f } }, P::transform },
+        { e, "Rhythmic: Last Half Bar Repeat", { { "mode", 2.0f }, { "repeat", 2.0f } }, P::transform },
+        { e, "Rhythmic: Last Beat Repeat", { { "mode", 2.0f }, { "repeat", 1.0f } }, P::transform },
+        { e, "Rhythmic: Beat Repeat at the End of Each Bar", { { "mode", 2.0f }, { "repeat", 1.0f }, { "repeatwhen", 1.0f } }, P::transform },
+        { e, "Rhythmic: Bar Repeat Every Four Bars", { { "mode", 2.0f }, { "repeat", 3.0f }, { "repeatwhen", 3.0f } }, P::transform },
+        { e, "Rhythmic: Bar Repeat Every Eight Bars", { { "mode", 2.0f }, { "repeat", 3.0f }, { "repeatwhen", 4.0f } }, P::transform },
         { e, "Rhythmic: Every Other Beat an Octave Up",
           { { "mode", 2.0f }, { "pitch", 6.0f }, { "motion", 1.0f }, { "motion_target", to ("peikko.pitch") }, { "motion_depth", -25.0f }, { "motion_note", 12.0f }, { "motion_shape", 4.0f } },
           P::transform },
         { e, "Rhythmic: Every Other Beat in Pieces",
-          { { "mode", 2.0f }, { "scatter", 50.0f }, { "spread", 40.0f }, { "motion", 1.0f }, { "motion_target", to ("peikko.scatter") }, { "motion_depth", -100.0f }, { "motion_note", 12.0f },
+          { { "mode", 2.0f }, { "scatter", 50.0f }, { "scatterby", 1.0f }, { "spread", 40.0f }, { "motion", 1.0f }, { "motion_target", to ("peikko.scatter") }, { "motion_depth", -100.0f }, { "motion_note", 12.0f },
             { "motion_shape", 4.0f } }, P::transform },
         { e, "Rhythmic: Drums Reshuffled Every Other Bar",
           { { "mode", 1.0f }, { "scatter", 50.0f }, { "motion", 1.0f }, { "motion_target", to ("peikko.scatter") }, { "motion_depth", -100.0f }, { "motion_note", 15.0f }, { "motion_shape", 4.0f } },
           P::transform },
+        { e, "FX: Hold the Last Bar", { { "mode", 2.0f }, { "repeat", 3.0f }, { "repeatwhen", 5.0f } }, P::transform },
+        { e, "FX: Hold the Last Beat", { { "mode", 2.0f }, { "repeat", 1.0f }, { "repeatwhen", 5.0f } }, P::transform },
         { e, "FX: Vocal Siren Over Two Bars",
           { { "motion", 1.0f }, { "motion_target", to ("peikko.pitch") }, { "motion_depth", 50.0f }, { "motion_note", 15.0f }, { "motion_shape", 1.0f } }, P::transform },
         { e, "FX: Sinking Into the Bog",

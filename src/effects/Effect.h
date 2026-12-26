@@ -11,6 +11,13 @@
 namespace afax
 {
 
+/** Where the bars of the song lie, and whether the host plays it. */
+struct SongBars
+{
+    double length = 4.0, offset = 0.0; // in quarter notes: how long a bar is, and where one of them starts
+    bool playing = false;              // also false when the host doesn't say
+};
+
 /** Audio handed to an effect for one block. */
 struct ProcessContext
 {
@@ -19,9 +26,10 @@ struct ProcessContext
     double bpm = 120.0;                            // host tempo (120 when unknown)
     bool nonRealtime = false;                      // offline render: blocking and allocating are fine
     double beats = 0.0;                            // song position of the first sample, in quarter notes; runs on when the host is stopped
+    SongBars bars {};
 
     /** The same moment with other audio in it. */
-    ProcessContext with (juce::AudioBuffer<float>& otherMain) const { return { otherMain, sidechain, bpm, nonRealtime, beats }; }
+    ProcessContext with (juce::AudioBuffer<float>& otherMain) const { return { otherMain, sidechain, bpm, nonRealtime, beats, bars }; }
 };
 
 /** A control shown in the editor. Simple controls appear by default; the rest
