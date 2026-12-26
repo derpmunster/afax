@@ -33,6 +33,9 @@ namespace
         { nullptr, "Jazz, cinematic, ambient and dub", "Jazz|Cinematic|Ambient|Lo-Fi|Reggae" },
     };
 
+    /** How the names of the stacks for NiilBongo's kits begin. They have menus of their own. */
+    constexpr const char* niilBongo = "Drums: NiilBongo ";
+
     void addEffects (juce::PopupMenu& m, int firstId, int ticked = -1)
     {
         for (const auto& info : getAllEffects())
@@ -490,6 +493,13 @@ juce::PopupMenu ChainBar::makeStacksMenu() const
 {
     juce::PopupMenu m;
     const auto& all = getStackPresets();
+    auto addStack = [&all] (juce::PopupMenu& menu, size_t i, const juce::String& shown)
+    {
+        juce::PopupMenu::Item item (shown);
+        item.itemID = stackFirst + (int) i;
+        item.shortcutKeyDescription = juce::String (all[i].steps.size()) + " effects";
+        menu.addItem (std::move (item));
+    };
     for (const auto& group : stackGroups)
     {
         if (group.header != nullptr)
@@ -499,15 +509,29 @@ juce::PopupMenu ChainBar::makeStacksMenu() const
         for (size_t i = 0; i < all.size(); ++i)
         {
             const auto name = juce::String::fromUTF8 (all[i].name);
-            if (! categories.contains (name.upToFirstOccurrenceOf (": ", false, false)))
-                continue;
-            juce::PopupMenu::Item item (name);
-            item.itemID = stackFirst + (int) i;
-            item.shortcutKeyDescription = juce::String (all[i].steps.size()) + " effects";
-            sub.addItem (std::move (item));
+            if (categories.contains (name.upToFirstOccurrenceOf (": ", false, false)) && ! name.startsWith (niilBongo))
+                addStack (sub, i, name);
         }
         m.addSubMenu (group.name, sub);
     }
+    // NiilBongo's kits, each with its tracks in order: "Drums: NiilBongo House 1, Kicks and Subs"
+    std::vector<std::pair<juce::String, juce::PopupMenu>> kits;
+    for (size_t i = 0; i < all.size(); ++i)
+    {
+        const auto name = juce::String::fromUTF8 (all[i].name);
+        if (! name.startsWith (niilBongo))
+            continue;
+        const auto track = name.fromFirstOccurrenceOf (niilBongo, false, false);
+        const auto kit = track.upToFirstOccurrenceOf (", ", false, false).upToLastOccurrenceOf (" ", false, false);
+        if (kits.empty() || kits.back().first != kit)
+            kits.push_back ({ kit, {} });
+        addStack (kits.back().second, i, track.fromFirstOccurrenceOf (kit + " ", false, false));
+    }
+    juce::PopupMenu multitrack;
+    for (const auto& [kit, tracks] : kits)
+        multitrack.addSubMenu (kit, tracks);
+    m.addSectionHeader ("One stack for each track");
+    m.addSubMenu ("NiilBongo's multitrack kits", multitrack);
     m.addSeparator();
     listedFiles = stack.getUserFiles();
     juce::PopupMenu mine;

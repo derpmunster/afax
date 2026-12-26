@@ -654,10 +654,20 @@ TEST_CASE ("Every ready-made stack loads, plays and is saved", "[stack]")
         const auto out = r.run (in);
         CHECK (isFinite (out));
     }
-    CHECK (names.size() >= 193);
+    CHECK (names.size() >= 389);
     for (auto* drum : { "Kick", "Snare", "Hats", "Cymbals", "Percussion" })
         for (auto* genre : { "Pop", "Hip-Hop", "Trap", "Rock", "Metal", "Funk", "Jazz", "Reggae", "House", "Techno", "Drum and Bass", "Lo-Fi" })
             CHECK (std::count_if (names.begin(), names.end(), [&] (const juce::String& n) { return n.startsWith (juce::String (drum) + ": " + genre + ", "); }) == 1);
+
+    // NiilBongo's multitrack kits: one for each of the eight tracks, and none for a track that is empty in the kit
+    for (auto* kit : { "House", "Techno", "Trance", "DnB", "Tech DnB", "Jungle", "Hip-Hop", "Trap", "Synthwave", "Electro", "Breakbeat", "Lo-fi Chill", "Pop Rock", "GM Acoustic", "Metal", "Jazz",
+                       "Latin", "Afro", "Middle Eastern", "Indian", "Orchestral", "Foley", "Metal and Bells", "Synthetic", "Cinematic Acoustic" })
+        for (int track = 1; track <= 8; ++track)
+        {
+            INFO (kit << " " << track);
+            const bool empty = track == 8 && juce::StringArray ({ "Breakbeat", "Pop Rock", "GM Acoustic", "Metal" }).contains (kit);
+            CHECK (std::count_if (names.begin(), names.end(), [&] (const juce::String& n) { return n.startsWith ("Drums: NiilBongo " + juce::String (kit) + " " + juce::String (track) + ", "); }) == (empty ? 0 : 1));
+        }
 
     const auto effects = effectsOf (stack);
     const auto unit = stack.getLayout().back();
