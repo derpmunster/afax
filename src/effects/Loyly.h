@@ -40,7 +40,7 @@ public:
         addFloat (g, "tone", "Tone", -100.0f, 100.0f, 0.0f, Unit::percent, true);
         addFloat (g, "wobble", "Wobble", 0.0f, 100.0f, 0.0f, Unit::percent, true);
         addBool (g, "autogain", "Auto Gain", true, true);
-        setGroup ("Colour");
+        setGroup ("Color");
         addFloat (g, "bias", "Even Harmonics", 0.0f, 100.0f, 35.0f, Unit::percent, false);
         addFloat (g, "body", "Body", 0.0f, 100.0f, 30.0f, Unit::percent, false);
         addFloat (g, "age", "Age", 0.0f, 100.0f, 20.0f, Unit::percent, false);
@@ -50,15 +50,15 @@ public:
         addFloat (g, "flutter", "Flutter", 0.0f, 100.0f, 35.0f, Unit::percent, false);
         addFloat (g, "drift", "Stereo Drift", 0.0f, 100.0f, 30.0f, Unit::percent, false);
         // v0.5.0 (appended): High runs the analog stage at twice the sample rate.
-        setGroup ("Colour");
+        setGroup ("Color");
         addChoice (g, "quality", "Quality", { "Eco", "High (2x)" }, 0, false);
         // v0.7.0 (appended). Projects saved before 0.7.0 load with Character Depth at 0 % (see legacyDefaults).
         setVersionHint (3);
         setGroup ({});
         addFloat (g, "worn", "Worn", 0.0f, 100.0f, 0.0f, Unit::percent, true);
-        setGroup ("Colour");
+        setGroup ("Color");
         addFloat (g, "chardepth", "Character Depth", 0.0f, 100.0f, 100.0f, Unit::percent, false);
-        orderUiGroups ({ juce::String(), "Colour", "Grain and wobble" });
+        orderUiGroups ({ juce::String(), "Color", "Grain and wobble" });
     }
 
     void prepare (const juce::dsp::ProcessSpec& spec) override

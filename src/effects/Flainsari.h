@@ -616,7 +616,7 @@ public:
         addFloat (g, "depth", "Depth", 0.0f, 100.0f, 70.0f, Unit::percent, true);
         addFloat (g, "feedback", "Feedback", -95.0f, 95.0f, 40.0f, Unit::percent, true);
         addChoice (g, "stages", "Stages", { "2", "4", "6", "8", "12", "16", "24" }, 1, true);
-        addFloat (g, "centre", "Centre", 100.0f, 5000.0f, 800.0f, Unit::Hz, true, 800.0f);
+        addFloat (g, "centre", "Center", 100.0f, 5000.0f, 800.0f, Unit::Hz, true, 800.0f);
         addChoice (g, "style", "Style", { "Vintage", "Modern", "Endless" }, 0, true);
         addBool (g, "sync", "Sync", false, false);
         addChoice (g, "note", "Note", noteDivisionNames(), 14, false);

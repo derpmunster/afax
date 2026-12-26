@@ -84,7 +84,7 @@ Stereo handling: ÄfÄX runs in mono or stereo (input layout = output layout). M
 ### Why would a producer want this?
 
 - **Lo-fi character:** Murskaaja (bitcrusher), Löyly (tape, vinyl, grain, wobble) and Räyhääjä's Radio Speaker cabinet turn clean sounds into dusty, crunchy, nostalgic ones.
-- **Vocal telephone and radio effects:** Iikuu **FX: Telephone**, Suodatin **Basic: Band-Pass Telephone**, Murskaaja **FX: Phone Line** and Räyhääjä **Vocal: Megaphone** give you four flavours of "voice through a bad speaker".
+- **Vocal telephone and radio effects:** Iikuu **FX: Telephone**, Suodatin **Basic: Band-Pass Telephone**, Murskaaja **FX: Phone Line** and Räyhääjä **Vocal: Megaphone** give you four flavors of "voice through a bad speaker".
 - **Experimental sound design:** Suodatin's step sequencer and Vowel filter, Väpättäjä's Through-Zero flanger and rotary speaker, Piu-Pau's endless phaser and Kaikuu/Kaivo's Freeze turn any source into motion and texture.
 
 > **Try This:** Put ÄfÄX on a vocal, choose Iikuu and load **FX: Telephone**. Then switch the effect menu to Suodatin and load **Basic: Band-Pass Telephone**. Same job, two different phones. For the whole trick, open **Stacks** and load **Vocal: Telephone Call**.
@@ -133,7 +133,7 @@ The **first effect you loaded** has all its controls in your DAW's list, as befo
 | **Effect name** (`effect`) | It's a menu: click the name to put another of the 18 effects in this place. | Choice 0–17, default Iikuu. Only the chosen effect allocates memory. 30 ms crossfade on switch. | Automate it for a drop: EQ in the verse, Räyhääjä in the chorus. |
 | **‹ Preset box ›** | Shows the loaded preset. Click it to open the preset browser (below). The arrows step to the previous/next preset, and stay inside the filters you set in the browser. | Loading a preset is one undo step. | Step through *Start Here* with the arrows while the track plays. |
 | **Save** | Saves your settings as a user preset. Give it a Purpose and a Source, and the browser's filters find it too. | `.afaxpreset` files in `Documents/AfAX/Presets/<effect>/`. | — |
-| **Bypass** (`bypass`) | You hear the dry input: the whole chain is out. The faceplate loses its signal colour, so you can see it from across the room. | Ramps the wet amount to 0, delay-compensated. Default Off. | Use with Level Match on for honest A/B. |
+| **Bypass** (`bypass`) | You hear the dry input: the whole chain is out. The faceplate loses its signal color, so you can see it from across the room. | Ramps the wet amount to 0, delay-compensated. Default Off. | Use with Level Match on for honest A/B. |
 
 ### Status line
 
@@ -149,9 +149,9 @@ Click the preset name to open the list over the controls. The track keeps playin
 | Element | What it does |
 |---|---|
 | **Search** | Finds words in the name, source or purpose, in any order: "vocal hall", "lo-fi drums". |
-| **All / Transform / Character / Fit / Fix** | What you want the preset to do: turn the sound into something else, add colour, help it sit in the mix, or repair a problem. |
+| **All / Transform / Character / Fit / Fix** | What you want the preset to do: turn the sound into something else, add color, help it sit in the mix, or repair a problem. |
 | **Sources** | One instrument, genre or job. |
-| **Star, Favourites** | Click a star to keep a preset, and Favourites to see only those. Favourites are shared by all your projects. |
+| **Star, Favorites** | Click a star to keep a preset, and Favorites to see only those. Favorites are shared by all your projects. |
 | **Done** (or Esc, Enter) | Closes the list and keeps the loaded preset. |
 
 *Start Here* presets come first. **Level Match works while the list is open**, so a preset can't win by being louder. It goes back to how you had it when you close the list, and it never affects a bounce.
@@ -247,7 +247,7 @@ The bead on the knob shows where the control is right now. The knob itself, and 
 | Control | At 0 / low | In the middle | At max | Best for | If you automate it | Don't |
 |---|---|---|---|---|---|---|
 | **Input** (`in_gain`) | −24 dB: the effect barely gets fed. Distortion goes clean, compressors stop working. | 0 dB: as you recorded it. | +24 dB: everything non-linear goes wild. Compressors clamp, crushers and drives scream. | Gain-staging drives and compressors | Input rides on Räyhääjä/Nakkimuki = drive builds. | Use Input as a volume knob. Use Output. |
-| **Mix** (`mix`) | Dry only. | 50 %: parallel processing. You keep the punch and get the colour. | Fully wet. | Everything; essential on drums and buses | Mix 0→100 % over 8 bars is the simplest transition in the plugin. | Forget that loading a preset resets Mix. |
+| **Mix** (`mix`) | Dry only. | 50 %: parallel processing. You keep the punch and get the color. | Fully wet. | Everything; essential on drums and buses | Mix 0→100 % over 8 bars is the simplest transition in the plugin. | Forget that loading a preset resets Mix. |
 | **Output** (`out_gain`) | −24 dB | 0 dB | +24 dB | Final level | — | Push the output into red and blame the effect. |
 | **Delta** | — | — | — | Checking what an EQ cut, de-esser or compressor removes | — | Leave it on and bounce. You'll print only the difference. |
 | **Level Match** | — | — | — | A/B, preset shopping | — | Leave it on while you set a limiter's loudness: it will undo the loudness you just added. |
@@ -259,7 +259,7 @@ Each table lists the **Simple-view** controls with exact ranges and defaults fro
 ---
 
 #### Iikuu (Parametric EQ) · key `iikuu`
-Six bands (Low Cut, Low shelf, Low Mid, High Mid, High shelf, High Cut), plus two spare bands for detail work. Each band can be Bell, Low/High Shelf, Low/High Cut, Notch or Band Pass, run on Stereo, Mid, Side, Left or Right, and be made **dynamic**. The analyser shows the sound after the EQ as a filled shape and before it as a dashed line. **Best on:** everything.
+Six bands (Low Cut, Low shelf, Low Mid, High Mid, High shelf, High Cut), plus two spare bands for detail work. Each band can be Bell, Low/High Shelf, Low/High Cut, Notch or Band Pass, run on Stereo, Mid, Side, Left or Right, and be made **dynamic**. The analyzer shows the sound after the EQ as a filled shape and before it as a dashed line. **Best on:** everything.
 
 | Control | ID | Range (default) | Low → Mid → High |
 |---|---|---|---|
@@ -360,9 +360,9 @@ A single-band compressor with five characters and an external sidechain. **Best 
 | Threshold | `presoori.threshold` | −60 to 0 dB (−18) | 0: does nothing → −18: working → −40: everything compressed |
 | Ratio | `presoori.ratio` | 1:1 to ∞:1 (4:1) | 1.5:1 gentle → 4:1 controlled → 20:1+ limiting |
 | Attack | `presoori.attack` | 0.05–200 ms (10) | 0.05 ms: kills transients → 10 → 50+ ms: lets the punch through, more snap |
-| Release | `presoori.release` | 5 ms–2 s (120 ms) | 5 ms: distorts lows, pumps → 120 → 1 s: slow, smooth, levelling |
+| Release | `presoori.release` | 5 ms–2 s (120 ms) | 5 ms: distorts lows, pumps → 120 → 1 s: slow, smooth, leveling |
 | Gain | `presoori.makeup` | −12 to +24 dB (0) | Added on top of Auto Gain |
-| Character | `presoori.character` | Clean / Opto / FET / VCA / Vari-Mu (Clean) | Clean: transparent · Opto: smooth vocal levelling · FET: bite with built-in saturation · VCA: punchy bus · Vari-Mu: soft, warm glue |
+| Character | `presoori.character` | Clean / Opto / FET / VCA / Vari-Mu (Clean) | Clean: transparent · Opto: smooth vocal leveling · FET: bite with built-in saturation · VCA: punchy bus · Vari-Mu: soft, warm glue |
 
 Advanced: **Knee** (0–24 dB, 6), **Auto Gain** (On), **Auto Release** (Off), **Peak/RMS** (0–100 %, 0), **Stereo Link** (0–100 %, 100), **Lookahead** (0–10 ms, 0; adds latency), **Sidechain** (Internal/External), **SC High-Pass** (20–1000 Hz, 20), **Saturation** (0–100 %, 0).
 New in v0.6.0, all off until you use them:
@@ -465,7 +465,7 @@ Advanced: **Sync**, **Note** (default 1/1), **Stereo Phase** (0–180, 45; it wa
 | Depth | `feisseri.depth` | 0–100 % (70) | sweep range |
 | Feedback | `feisseri.feedback` | −95 to +95 % (40) | 0: gentle → 40 → 90: peaky, vocal, whistly |
 | Stages | `feisseri.stages` | 2/4/6/8/12/16/24 (4) | 2: subtle → 4: classic pedal → 24: deep, jet-like with many notches |
-| Centre | `feisseri.centre` | 100 Hz–5 kHz (800) | where the sweep sits: low = throaty, high = airy |
+| Center | `feisseri.centre` | 100 Hz–5 kHz (800) | where the sweep sits: low = throaty, high = airy |
 | Style | `feisseri.style` | Vintage / Modern / Endless (Vintage) | Vintage: warm pedal · Modern: clean · Endless: rises forever |
 | Follow | `feisseri.follow` | −100 to +100 % (0) | +: harder notes push the sweep up · −: they push it down. Works at any input level |
 | Sharp | `feisseri.sharp` | 0–100 % (0) | 0: the classic phaser → 50: vowels appear → 100: thin, whistling notches |
@@ -598,7 +598,7 @@ Up to 8 voices, plus models of classic hardware: Poly 60 I/II/I+II, Poly 8, Blue
 | Timing | `chorus.timing` | 0–100 % (40) | Double only: how loosely the doubles follow. 10: a tight, careful take → 40 → 100: a sloppy crowd, up to 28 ms late |
 
 Advanced: **Delay** (2–30 ms, 10), **Feedback** (−80 to +80 %, 0), **Tone** (1–20 kHz, 12 kHz), **Low Cut** (20–1000 Hz, 120), **Drift** (0–100 %, 20), **Warmth** (0–100 %, 10), **Sync**, **Note** (1/1), **Kill Dry**.
-**Double:** every voice is two separate takes, one on each side, that wander in time and pitch on their own. The original stays alone in the middle, so the centre is as solid as before, and in mono nothing hollows out. Depth sets how far out of tune, Rate how restless. Voices 1 is a classic double, 2 a quad-tracked guitar, 8 a crowd.
+**Double:** every voice is two separate takes, one on each side, that wander in time and pitch on their own. The original stays alone in the middle, so the center is as solid as before, and in mono nothing hollows out. Depth sets how far out of tune, Rate how restless. Voices 1 is a classic double, 2 a quad-tracked guitar, 8 a crowd.
 **Don't:** chorus the bass below 120 Hz. Keep Low Cut up so the low end stays mono and solid.
 
 ---
@@ -616,7 +616,7 @@ Analog stages (Tube, Tape, Console, Transformer, Vinyl), music-following grain, 
 | Worn | `loyly.worn` | 0–100 % (0) | the state of the machine: 0 hi-fi → 25 a tired tape → 60 the tone sags and the sound drops out → 100 barely working |
 | Auto Gain | `loyly.autogain` | Off/On (On) | warmer ≠ louder |
 
-Advanced, *Colour*: **Even Harmonics** (0–100 %, 35), **Body** (0–100 %, 30), **Age** (0–100 %, 20), **Quality** (Eco / High 2x: the analog stages run oversampled, cleaner top end), **Character Depth** (0–100 %, 100; how much of the character's own tone comes through. Projects saved before v0.7.0 load with 0 %, which is how the characters sounded then). *Grain and wobble*: **Crackle** (0–100 %, 0; soft ticks that stay below the music, fewer and quieter at low settings), **Grain Tone** (1–16 kHz, 6 kHz), **Flutter** (0–100 %, 35), **Stereo Drift** (0–100 %, 30).
+Advanced, *Color*: **Even Harmonics** (0–100 %, 35), **Body** (0–100 %, 30), **Age** (0–100 %, 20), **Quality** (Eco / High 2x: the analog stages run oversampled, cleaner top end), **Character Depth** (0–100 %, 100; how much of the character's own tone comes through. Projects saved before v0.7.0 load with 0 %, which is how the characters sounded then). *Grain and wobble*: **Crackle** (0–100 %, 0; soft ticks that stay below the music, fewer and quieter at low settings), **Grain Tone** (1–16 kHz, 6 kHz), **Flutter** (0–100 %, 35), **Stereo Drift** (0–100 %, 30).
 **Don't:** use Wobble or Worn on the master. Pitch drift on a whole mix sounds like a fault, not a vibe.
 
 ---
@@ -695,7 +695,7 @@ Advanced: **Original Bass** (On): off takes out the deep lows and leaves the ove
 - Every preset has a purpose (Transform, Character, Fit or Fix) and a source, which the preset browser filters by.
 - **Start Here:** 10 to 12 presets per effect (Maisteri has one per loudness target, Kuri-Kalle has genres). The name says what they are for, e.g. *Start Here: Vocal, Clear in a Busy Mix*.
 - **Ethereal:** search the browser for "ethereal" in Kaivo and Kaikuu for 28 long, spacious presets: vocals, pads, guitars, piano and transitions.
-- Presets are levelled on dry test sounds: on the source they are made for, they stay within 1.5 dB of the input. Send, Sidechain and FX presets, limiters, de-essers and plain filters can differ more, because that is their job. Click **Set Level** first so your track arrives at the level they expect.
+- Presets are leveled on dry test sounds: on the source they are made for, they stay within 1.5 dB of the input. Send, Sidechain and FX presets, limiters, de-essers and plain filters can differ more, because that is their job. Click **Set Level** first so your track arrives at the level they expect.
 - *Default* at the top of the list = all controls at default.
 - One preset load = one undo step. Ctrl+Z gets your old settings back.
 - **Send:** presets turn on Kill Dry (or set a low Mix) and are meant for a return track. On an insert they'll sound wrong: too wet, or nearly dry.
@@ -710,7 +710,7 @@ Advanced: **Original Bass** (On): off takes out the deep lows and leaves the ove
 | Kick, more punch | Nakkimuki › **Kick: Big Lard Thump** | Nakkimuki › Kick: Lo-Fi Soft Thud (softens it) |
 | Snare, ring removal | Iikuu › **Drums: Snare, Remove Ring** | Iikuu › Drums: Snare, Body and Crack (boosts, doesn't remove) |
 | Lead vocal, clean EQ | Iikuu › **Vocal: Clean and Present** | Iikuu › FX: Telephone (telephone band only) |
-| Lead vocal, levelling | PaineKompura › **Vocal: Leveler** | PaineKompura › Vocal: Catch the Peaks (fast peak control, not levelling) |
+| Lead vocal, leveling | PaineKompura › **Vocal: Leveler** | PaineKompura › Vocal: Catch the Peaks (fast peak control, not leveling) |
 | Vocal sibilance | Shhh! › **Vocal: Bright Voice** / **Vocal: Deep Voice** (by voice) | Shhh! › Cymbals: Tamer (tuned for cymbals) |
 | Vocal, lo-fi but clear | Löyly › **Vocal: Lo-Fi Bedroom** | Murskaaja › Vocal: Radio Robot (destroys intelligibility) |
 | Vocal, telephone | Iikuu › **FX: Telephone** or Suodatin › **Basic: Band-Pass Telephone** | Murskaaja › FX: Dropouts (glitches out words) |
@@ -858,7 +858,7 @@ If you play live through ÄfÄX, avoid those settings on the record-armed track.
 The DSP is identical in every host. Two real differences: FL shows effect names without umlauts, and the FL native plugin and the VST3 are separate plugins (a project keeps the one it was made with). Tempo-synced controls (Kaikuu Note, Sync on Väpättäjä/Piu-Pau/Monistaja/Suodatin) follow the host tempo. Motion's shapes, Murskaaja's Beat Glitch and its synced Wobble also follow the song position, so they repeat exactly. If a host reports none, ÄfÄX uses 120 BPM and counts from when it started.
 
 **Mono or stereo? What happens to the stereo image?**
-Both work: mono in = mono out, stereo in = stereo out. On mono, Width, Stereo Phase and Stereo Drift have nothing to widen, and Suodatin's Stereo and Mid/Side routings fall back to Single. Widening controls: Maisteri Width and Low/Mid/High Width (keeps bass mono below Mono Bass), Kaikuu Width/Ping-Pong/L/R Offset, Kaivo Width, Monistaja Width, Peikko Spread, Löyly Stereo Drift, Iikuu per-band Mid/Side/Left/Right. Shhh! can work on the middle or the sides only (Part). Nakkimuki's Mono Bass (on by default) keeps its low end centred, and Takakontti has a Mono Bass switch too (off by default).
+Both work: mono in = mono out, stereo in = stereo out. On mono, Width, Stereo Phase and Stereo Drift have nothing to widen, and Suodatin's Stereo and Mid/Side routings fall back to Single. Widening controls: Maisteri Width and Low/Mid/High Width (keeps bass mono below Mono Bass), Kaikuu Width/Ping-Pong/L/R Offset, Kaivo Width, Monistaja Width, Peikko Spread, Löyly Stereo Drift, Iikuu per-band Mid/Side/Left/Right. Shhh! can work on the middle or the sides only (Part). Nakkimuki's Mono Bass (on by default) keeps its low end centered, and Takakontti has a Mono Bass switch too (off by default).
 
 **How heavy is it on CPU?**
 Only the effects in the chain run, and the others hold no audio memory. Eight effects in one ÄfÄX need less CPU than eight ÄfÄX with one effect each, and an added effect takes about a quarter of the memory of another instance. An effect goes to sleep after five seconds of silence, once its tail has ended, and takes next to nothing until the sound comes back. Its sweeps go on meanwhile, so you can't hear that it slept. Effects that hiss, and those with Motion on, stay awake. At 48 kHz with 64-sample buffers, every effect's default settings measured under 2 % of one core on our test machine. The heavier ones are Kaivo (8-line reverb network), Maisteri (a full mastering chain, more with Linear EQ Phase), Peikko (more with Spread up), Räyhääjä at **Best (4×)** quality, Suodatin in Serial/Parallel routings with non-linear types (runs at 2× internally), and Monistaja with 8 voices. To reduce: Räyhääjä Quality → Good (2×), Nakkimuki and Löyly Quality → Eco, fewer Monistaja Voices, Suodatin Routing → Single, and put reverb on one send instead of on every track.
@@ -898,7 +898,7 @@ Latencies add up along the chain, and ÄfÄX reports the sum to your DAW, which 
 | **GUI** | 900×684 base, resizable 75–200 % |
 | **State** | Parameters, Simple/Advanced view, preset name and versions 1–4 of every effect in the chain are saved with your project |
 | **Built with** | JUCE 8 (C++20); CLAP via clap-juce-extensions |
-| **Licence** | Freeware: free for personal and commercial use. You may share the unmodified official downloads. No selling, repackaging or rebranding. Source published for reference, not open source. See LICENSE.txt |
+| **License** | Freeware: free for personal and commercial use. You may share the unmodified official downloads. No selling, repackaging or rebranding. Source published for reference, not open source. See LICENSE.txt |
 | **Code signing** | The installers are not signed with a paid certificate (see Installation) |
 | **Credits** | Made by derpmunster |
 | **Website** | [eetusalin.fi/projects/afax](https://eetusalin.fi/projects/afax/) · Downloads: [github.com/derpmunster/afax/releases](https://github.com/derpmunster/afax/releases) |

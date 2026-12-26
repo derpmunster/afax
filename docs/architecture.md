@@ -100,3 +100,7 @@ A fix that changes how something sounds must not change a song that is finished.
 - `EffectId` order and `EffectInfo::key` strings (tested).
 - Every parameter ID once released. Choice lists that must grow use `GrownChoice` (`addChoice` with `releasedChoices`), so old positions stay where they were.
 - `stateVersion`: bump and migrate in `setStateInformation` when the state format changes.
+
+## Spelling
+
+Everything people read is in US English (color, center, favorite). IDs, saved keys and file names keep the spelling they were born with: `feisseri.centre`, `Favourites.txt`. A factory preset that gets a new name goes into `renamedPresets` in `src/Presets.h`, so that projects, stacks and favorites with the old name still find it. `tests/SpellingTests.cpp` guards both.

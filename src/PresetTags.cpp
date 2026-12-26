@@ -98,7 +98,7 @@ bool PresetFilter::matches (const PresetManager::Entry& e) const
     if (favouritesOnly && ! e.favourite)
         return false;
 
-    const auto text = searchable (e.name + " " + e.source + " " + purposeName (e.purpose));
+    const auto text = searchable (e.name + " " + e.nameBefore + " " + e.source + " " + purposeName (e.purpose));
     for (const auto& word : juce::StringArray::fromTokens (searchable (search), " ,:", ""))
         if (word.isNotEmpty() && ! text.contains (word))
             return false;
@@ -127,6 +127,18 @@ void PresetFavourites::reload()
     if (file.existsAsFile())
         keys.addLines (file.loadFileAsString());
     keys.removeEmptyStrings();
+
+    // A star given under a preset's old name stays with the preset.
+    for (const auto& r : renamedPresets)
+    {
+        PresetManager::Entry before, now;
+        before.kind = now.kind = PresetManager::Entry::Kind::factory;
+        before.name = juce::String::fromUTF8 (r.before);
+        now.name = juce::String::fromUTF8 (r.now);
+        if (const int i = keys.indexOf (keyFor (r.effect, before)); i >= 0)
+            keys.set (i, keyFor (r.effect, now));
+    }
+    keys.removeDuplicates (false);
 }
 
 bool PresetFavourites::contains (EffectId id, const PresetManager::Entry& e) const

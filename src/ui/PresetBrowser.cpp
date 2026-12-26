@@ -16,7 +16,7 @@ PresetBrowser::PresetBrowser (AfaxProcessor& p, EffectId id, PresetFilter& f) : 
 
     static const std::array<PresetPurpose, 5> order { PresetPurpose::none, PresetPurpose::transform, PresetPurpose::character,
                                                       PresetPurpose::fit, PresetPurpose::fix };
-    static const std::array<const char*, 5> tips { "Every preset", "Turns the sound into something else", "Adds colour",
+    static const std::array<const char*, 5> tips { "Every preset", "Turns the sound into something else", "Adds color",
                                                    "Helps the sound sit in the mix", "Repairs a problem" };
     for (size_t i = 0; i < purposes.size(); ++i)
     {
@@ -49,7 +49,7 @@ PresetBrowser::PresetBrowser (AfaxProcessor& p, EffectId id, PresetFilter& f) : 
     addAndMakeVisible (source);
 
     favourites.setClickingTogglesState (true);
-    favourites.setTooltip ("Show only the presets you have starred. Favourites are shared by all your projects.");
+    favourites.setTooltip ("Show only the presets you have starred. Favorites are shared by all your projects.");
     favourites.setToggleState (filter.favouritesOnly, juce::dontSendNotification);
     favourites.onClick = [this] { filter.favouritesOnly = favourites.getToggleState(); filterChanged(); };
     addAndMakeVisible (favourites);
@@ -152,7 +152,7 @@ juce::String PresetBrowser::getNameForRow (int row)
 
 juce::String PresetBrowser::getTooltipForRow (int)
 {
-    return "Click to load. Click the star to keep it as a favourite.";
+    return "Click to load. Click the star to keep it as a favorite.";
 }
 
 bool PresetBrowser::keyPressed (const juce::KeyPress& key, juce::Component* from)
@@ -240,7 +240,7 @@ void PresetBrowser::paint (juce::Graphics& g)
     {
         g.setColour (findColour (Theme::inkId));
         g.setFont (type::medium (type::value));
-        g.drawText (filter.favouritesOnly ? "No favourites here yet. Click a star in the list to add one."
+        g.drawText (filter.favouritesOnly ? "No favorites here yet. Click a star in the list to add one."
                                           : "Nothing matches. Clear the search or pick All.",
                     list.getBounds(), juce::Justification::centred);
     }
