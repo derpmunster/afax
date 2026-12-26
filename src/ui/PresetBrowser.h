@@ -59,7 +59,7 @@ private:
     std::array<juce::TextButton, 5> purposes; // All, Transform, Character, Fit, Fix
     juce::ComboBox source;
     juce::StringArray sources;
-    juce::TextButton favourites { "Favourites" }, done { "Done" };
+    juce::TextButton favourites { "Favorites" }, done { "Done" };
     juce::ListBox list;
     juce::Rectangle<int> hintArea;
 };

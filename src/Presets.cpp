@@ -1090,7 +1090,7 @@ static const std::vector<FactoryPreset>& getEarlierPresets()
         { E::riiverbi, "Guitar: Blues Bar Room", { { "mode", 0.0f }, { "size", 40.0f }, { "decay", 1.0f }, { "predelay", 12.0f }, { "damping", 4500.0f }, { "level", 25.0f } } },
         { E::riiverbi, "Guitar: Nylon Classical Hall", { { "mode", 1.0f }, { "size", 65.0f }, { "decay", 2.0f }, { "predelay", 20.0f }, { "damping", 7500.0f }, { "level", 22.0f } } },
         { E::riiverbi, "Keys: Rhodes Velvet Plate", { { "mode", 2.0f }, { "size", 55.0f }, { "decay", 2.2f }, { "predelay", 25.0f }, { "damping", 5000.0f }, { "level", 30.0f } } },
-        { E::riiverbi, "Keys: Upright Piano Parlour", { { "mode", 3.0f }, { "size", 35.0f }, { "decay", 1.1f }, { "predelay", 8.0f }, { "level", 20.0f } } },
+        { E::riiverbi, "Keys: Upright Piano Parlor", { { "mode", 3.0f }, { "size", 35.0f }, { "decay", 1.1f }, { "predelay", 8.0f }, { "level", 20.0f } } },
         { E::riiverbi, "Bass: Synth Bass Glue", { { "mode", 0.0f }, { "size", 15.0f }, { "decay", 0.3f }, { "predelay", 0.0f }, { "lowcut", 300.0f }, { "level", 12.0f } } },
         { E::riiverbi, "Vocal: Choir, Stone Church", { { "mode", 1.0f }, { "size", 100.0f }, { "decay", 6.0f }, { "predelay", 30.0f }, { "damping", 6000.0f }, { "level", 35.0f } } },
         { E::riiverbi, "Electronic: Hardstyle Lead Arena", { { "mode", 4.0f }, { "size", 85.0f }, { "decay", 3.0f }, { "predelay", 50.0f }, { "level", 30.0f }, { "duck", 50.0f } } },
@@ -2125,6 +2125,14 @@ PresetPurpose purposeFromName (const juce::String& name)
     return PresetPurpose::none;
 }
 
+juce::String currentPresetName (EffectId id, const juce::String& savedName)
+{
+    for (const auto& r : renamedPresets)
+        if (r.effect == id && savedName == juce::String::fromUTF8 (r.before))
+            return juce::String::fromUTF8 (r.now);
+    return savedName;
+}
+
 std::vector<PresetManager::Entry> PresetManager::getEntries (EffectId id) const
 {
     std::vector<Entry> entries;
@@ -2138,6 +2146,9 @@ std::vector<PresetManager::Entry> PresetManager::getEntries (EffectId id) const
         {
             Entry e;
             e.name = juce::String::fromUTF8 (factory[(size_t) i].name);
+            for (const auto& r : renamedPresets)
+                if (r.effect == id && e.name == juce::String::fromUTF8 (r.now))
+                    e.nameBefore = juce::String::fromUTF8 (r.before);
             e.kind = Entry::Kind::factory;
             e.factoryIndex = i;
             e.source = e.name.upToFirstOccurrenceOf (": ", false, false);
@@ -2222,8 +2233,9 @@ bool PresetManager::load (const Entry& e)
     return true;
 }
 
-bool PresetManager::loadFactory (EffectId id, const juce::String& name)
+bool PresetManager::loadFactory (EffectId id, const juce::String& savedName)
 {
+    const auto name = currentPresetName (id, savedName);
     const auto& factory = getFactoryPresets();
     for (int i = 0; i < (int) factory.size(); ++i)
         if (factory[(size_t) i].effect == id && name == juce::String::fromUTF8 (factory[(size_t) i].name))

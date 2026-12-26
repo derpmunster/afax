@@ -751,8 +751,10 @@ void AfaxProcessor::setStateInformation (const void* data, int sizeInBytes)
             tree.removeProperty ("uiAdvanced", nullptr);
             if (getActiveEditor() == nullptr) // an open window stays as it is
                 windowScale.store ((float) extras.getProperty (windowScaleProp, 0.0f));
-            presets.setCurrentName (extras.getProperty ("preset", PresetManager::defaultName).toString());
             lines.fromValueTree (extras.getChildWithName ("LINES"));
+            const auto preset = extras.getProperty ("preset", PresetManager::defaultName).toString();
+            const auto effectShown = (EffectId) juce::roundToInt ((float) tree.getChildWithProperty ("id", ParamIDs::effect).getProperty ("value", 0.0f));
+            presets.setCurrentName (currentPresetName (effectShown, preset));
             state.replaceState (tree);
             stack->fromValueTree (extras.getChildWithName (Stack::treeType));
         }
@@ -847,7 +849,7 @@ bool AfaxProcessor::fromSound (const juce::ValueTree& sound, bool undoable)
                 set (*ranged, v.isValid() && std::isfinite (plain) ? ranged->convertTo0to1 (ranged->getNormalisableRange().getRange().clipValue (plain))
                                                                    : ranged->getDefaultValue());
             }
-    presets.setCurrentName (sound.getProperty (presetProp, PresetManager::defaultName).toString());
+    presets.setCurrentName (currentPresetName (id, sound.getProperty (presetProp, PresetManager::defaultName).toString()));
     return true;
 }
 

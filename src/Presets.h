@@ -35,6 +35,15 @@ const juce::StringArray& presetCategories();
 juce::String purposeName (PresetPurpose); // "Transform"..., empty for none
 PresetPurpose purposeFromName (const juce::String&);
 
+/** Factory presets whose name has changed. Projects, stacks and favorites saved with the old
+    name still find them, and so does a search for it. */
+struct RenamedPreset { EffectId effect; const char* before; const char* now; };
+inline constexpr RenamedPreset renamedPresets[] { { EffectId::riiverbi, "Keys: Upright Piano Parlour", "Keys: Upright Piano Parlor" }, // 1.1 and older
+                                                  { EffectId::feisseri, "Rhythmic: Centre in Random Steps", "Rhythmic: Center in Random Steps" } };
+
+/** Today's name of a preset that may have been saved under an older one. */
+juce::String currentPresetName (EffectId, const juce::String& savedName);
+
 /** Settings that didn't exist when a project or a user's preset was saved take their default,
     except the ones in this list, which keep the old sound: projects from before v0.5.0 had no
     Auto Gain on MultiKompro or Suodatin, those from before v0.6.0 none on Väpättäjä or Piu-Pau,
@@ -58,6 +67,7 @@ public:
     {
         enum class Kind { init, factory, user };
         juce::String name;
+        juce::String nameBefore; // the old name of a renamed factory preset, or empty
         Kind kind = Kind::init;
         int factoryIndex = -1;
         juce::File file;

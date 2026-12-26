@@ -5,9 +5,9 @@ One plugin, eighteen effects, up to eight of them in a chain. Pick an effect fro
 | Effect | What it is | Faceplate |
 |---|---|---|
 | Iikuu | Parametric EQ | IQ test |
-| MultiKompro | Multiband compressor | Recycling centre |
+| MultiKompro | Multiband compressor | Recycling center |
 | Maisteri | Mastering suite | University |
-| PaineKompura | Single-band compressor | Tyre compressor |
+| PaineKompura | Single-band compressor | Tire compressor |
 | Kaikuu | Delay | Submarine |
 | Kaivo | Reverb | A well |
 | Väpättäjä | Retro flanger | Propeller cap |
@@ -75,8 +75,8 @@ The FL SDK headers belong to Image-Line and are downloaded at configure time, no
 
 [docs/BUILD_PROMPT.md](docs/BUILD_PROMPT.md) is the full spec an autonomous coding agent works from.
 
-## Licence
+## License
 
 ÄfÄX is **freeware**: free to download and use for personal and commercial work, with no royalties. You may share the unmodified installers and zips. Selling it, or changing and redistributing it, needs written permission. The source is published so you can see how it works and build it yourself, but it is not open source. Full terms are in [LICENSE.txt](LICENSE.txt).
 
-ÄfÄX is built with JUCE under the JUCE 8 Starter licence. Other third-party components and their licences are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+ÄfÄX is built with JUCE under the JUCE 8 Starter license. Other third-party components and their licenses are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

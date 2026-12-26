@@ -98,7 +98,7 @@ const std::vector<FactoryPreset>& getMovementPresets()
         { E::feisseri, "Funk: Clavinet Chatter",
           { { "stages", 1.0f }, { "style", 0.0f }, { "depth", 10.0f }, { "centre", 600.0f }, { "feedback", 55.0f }, { "follow", 70.0f }, { "sharp", 35.0f },
             { "followfall", 90.0f }, { "stereo", 0.0f } }, P::character },
-        { E::feisseri, "Rhythmic: Centre in Random Steps",
+        { E::feisseri, "Rhythmic: Center in Random Steps",
           { { "stages", 3.0f }, { "style", 1.0f }, { "depth", 0.0f }, { "centre", 1000.0f }, { "feedback", 55.0f }, { "sharp", 40.0f }, { "motion", 1.0f },
             { "motion_target", to ("feisseri.centre") }, { "motion_depth", 60.0f }, { "motion_note", 3.0f }, { "motion_shape", 5.0f } }, P::transform },
         { E::feisseri, "Soul: Slow Lean Into the Note",
