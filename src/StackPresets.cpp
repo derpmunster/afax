@@ -862,6 +862,14 @@ const std::vector<StackPreset>& getStackPresets()
             { E::presoori, "Funk: Pocket" },
             { E::loyly, "Drums: Tape Bus Glue" },
             { E::riiverbi, "Drums: Percussion, Wooden Room", { { "out_gain", -3.5f } } } } },
+        { "Drums: Cinematic, Whole Kit", "drums_cinematic",
+          {
+            { E::iikuu, "Drums: Bus Polish", { { "b2freq", 58.0f }, { "b2gain", 3.0f }, { "b3freq", 320.0f }, { "b3gain", -2.5f }, { "b4gain", 1.5f }, { "b5gain", 2.0f } } },
+            { E::moltibandi, "Drums: Glue, Keep the Snap" },
+            { E::nakkimuki, "Drums: Thick Kit", { { "fat", 20.0f }, { "grease", 20.0f }, { "monobass", 0.0f } } },
+            { E::takakontti, "Start Here: Drums, Bigger From Below", { { "frequency", 45.0f }, { "boost", 5.0f } } },
+            { E::riiverbi, "Cinematic: Trailer Hit Hall", { { "decay", 4.5f }, { "predelay", 30.0f }, { "level", 48.0f }, { "lowcut", 80.0f }, { "width", 130.0f }, { "duck", 35.0f } } },
+            { E::limitteri, "Drums: Bus Peak Shaver", { { "gain", 0.0f }, { "out_gain", -2.6f } } } } },
     };
     return presets;
 }

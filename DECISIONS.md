@@ -391,3 +391,10 @@ In Drums, Scatter plays another of the last ten hits in place of the one that co
 **How it was checked.** With *Start Here: Drums, Loop in a New Order*, all 18 main hits in three bars of the Amen break stay in place, and with 1.0 it was 4 of 18. On a rock beat it is 15 of 15 instead of 11, and on a loose breakbeat 11 of 12 instead of 5. The one that moves there is a kick under the tail of another one, which Peikko doesn't hear as a hit of its own. Two tests play a two-step beat at 44.1, 48 and 96 kHz and congas at four tempos.
 
 Projects, versions, presets and stacks from 1.0 keep their order of hits, to the last bit. The three factory presets with Scatter on drums have the new one, and no stack uses them. Along the way, a hit that is swapped in from more than 1.4 seconds ago gets the right level at 88.2 kHz and up, in new instances.
+
+## D110: One stack for a whole kit on one track, per genre (Eetu, 2026-12-26)
+(D104 to D109 are kept for work on other branches.) "Single-channel drum stacks for a whole kit on one track. One for cinematic is a must." They are called "Drums: genre, Whole Kit", like the genre stacks for single drums. The cinematic one comes first, and the other genres follow once Eetu has heard it.
+
+**The cinematic one** has six effects: an equalizer that clears the boxy range, a gentle multiband compressor, Nakkimuki, Takakontti at 45 Hz, a 4.5-second Kaivo arena and a limiter. The reverb ducks under the hits, so a fast tom roll stays readable and the tail comes up in the gaps. Nakkimuki's Mono Bass is off, so wide booms stay wide: the first draft, with it on and a narrower reverb, lost 7 dB of width.
+
+**What it is tested on:** no loop had film drums, so `make_drum_loops.py` and `make_wide_loops.py` now make four: booms with toms, taikos, timpani and slow trailer hits. `afax_preset_check in.wav --play out.wav "<stack>"` plays a whole recording through one stack, for clips.
