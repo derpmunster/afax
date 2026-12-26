@@ -953,6 +953,47 @@ const std::vector<StackPreset>& getStackPresets()
             { E::presoori, "Hip-Hop: Lo-Fi Squash", { { "mix", 60.0f } } },
             { E::riiverbi, "Hip-Hop: Lo-Fi Bedroom", { { "level", 14.0f }, { "early", 100.0f }, { "diffusion", 100.0f } } },
             { E::limitteri, "Drums: Bus Peak Shaver", { { "gain", 0.0f }, { "out_gain", -3.4f } } } } },
+        // NiilBongo's kits, one stack for each of the eight tracks of its multitrack layout (D111)
+        { "Drums: NiilBongo House 1, Kicks and Subs", "kick_machine",
+          {
+            { E::iikuu, "Drums: Kick, Click and Thump", { { "b2gain", 1.5f }, { "b3gain", -3.0f }, { "b4gain", 2.0f } } },
+            { E::takakontti, "Start Here: Kick, More Weight", { { "boost", 3.0f }, { "frequency", 50.0f }, { "level", -1.5f } } },
+            { E::limitteri, "Drums: Spikes Off, Body Stays", { { "gain", 2.0f }, { "clip", 2.0f }, { "out_gain", -2.7f } } } } },
+        { "Drums: NiilBongo House 2, Snares", "snare_machine",
+          {
+            { E::iikuu, "Drums: Snare, Body and Crack" },
+            { E::presoori, "Drums: Snare Crack" },
+            { E::riiverbi, "Electronic: Short Club Room", { { "level", 16.0f }, { "early", 100.0f }, { "diffusion", 100.0f }, { "out_gain", 1.1f } } } } },
+        { "Drums: NiilBongo House 3, Claps and Snaps", "snare_machine",
+          {
+            { E::nakkimuki, "Snare: Trap Clap Snap", { { "fat", 30.0f }, { "lard", 40.0f } } },
+            { E::chorus, "Drums: Clap Crowd" },
+            { E::riiverbi, "Electronic: House Clap Room", { { "level", 24.0f }, { "early", 100.0f }, { "diffusion", 100.0f }, { "out_gain", 0.4f } } } } },
+        { "Drums: NiilBongo House 4, Side Sticks and Rims", "perc_machine",
+          {
+            { E::iikuu, "Drums: Percussion Shine" },
+            { E::diilei, "Electronic: Minimal Click Echo", { { "level", 14.0f }, { "feedback", 25.0f } } },
+            { E::riiverbi, "Electronic: Short Club Room", { { "level", 18.0f }, { "early", 100.0f }, { "diffusion", 100.0f }, { "out_gain", -1.4f } } } } },
+        { "Drums: NiilBongo House 5, Toms", "perc_live",
+          {
+            { E::iikuu, "Drums: Toms, Big and Clear" },
+            { E::presoori, "Drums: Toms, Big Boom" },
+            { E::riiverbi, "Electronic: Short Club Room", { { "decay", 1.4f }, { "level", 20.0f }, { "lowcut", 150.0f }, { "early", 100.0f }, { "diffusion", 100.0f }, { "out_gain", 0.4f } } } } },
+        { "Drums: NiilBongo House 6, Hats", "hats_machine",
+          {
+            { E::iikuu, "Drums: Hi-Hats, Clean Sparkle" },
+            { E::diiassari, "Hats: Tamer" },
+            { E::riiverbi, "Electronic: Short Club Room", { { "level", 8.0f }, { "early", 100.0f }, { "diffusion", 100.0f }, { "out_gain", 1.5f } } } } },
+        { "Drums: NiilBongo House 7, Cymbals", "cymbals_machine",
+          {
+            { E::diiassari, "Drums: Overheads Sizzle Control" },
+            { E::presoori, "Drums: Overheads, Gentle" },
+            { E::riiverbi, "Electronic: Short Club Room", { { "decay", 1.4f }, { "level", 14.0f }, { "early", 100.0f }, { "diffusion", 100.0f }, { "out_gain", 0.7f } } } } },
+        { "Drums: NiilBongo House 8, Percussion and Effects", "perc_machine",
+          {
+            { E::iikuu, "Drums: Percussion Shine" },
+            { E::presoori, "Drums: Bus Glue", { { "mix", 50.0f } } },
+            { E::riiverbi, "Electronic: Short Club Room", { { "level", 16.0f }, { "early", 100.0f }, { "diffusion", 100.0f }, { "out_gain", -0.9f } } } } },
     };
     return presets;
 }
