@@ -415,6 +415,8 @@ namespace
             { "peikko.melody", "Voice only. Own keeps the melody, Nearest Note tunes it, and One Note sings it all on one note." },
             { "peikko.note", "The note that One Note sings. C4 is middle C, which FL Studio calls C5." },
             { "peikko.glide", "How slowly the voice slides to its new note. Short is a robot, long is a lazy singer." },
+            { "peikko.repeat", "Plays the last beat, half bar, bar or two bars again, in time with the song." },
+            { "peikko.repeatwhen", "When it repeats. Until Off goes on until you switch Repeat off. The others come at the same place in every phrase." },
 
             // Takakontti
             { "takakontti.boost", "How much deeper it gets: lifts the lows around Frequency." },

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "EffectBase.h"
+#include "dsp/BarRepeat.h"
 #include "dsp/Grains.h"
 
 namespace afax
@@ -10,13 +11,18 @@ namespace afax
     the sound apart into grains (dsp::GrainShifter).
 
     A singer an octave up is still the same person, and Formant alone makes a goblin or a giant of them.
-    The grains can also be held, come from further back, or stand still altogether: Freeze. */
+    The grains can also be held, come from further back, or stand still altogether: Freeze.
+
+    Behind all that, Repeat plays the last beat or bar once more, just as it came out (dsp::BarRepeat). There
+    a host that is late to automate it has the latency to catch up, and nothing in what comes again is left to chance. */
 class Peikko final : public EffectBase
 {
 public:
     Peikko() : EffectBase (EffectId::peikko) {}
 
-    enum P { mode, formant, pitch, fine, grain, scatter, spread, freeze, melody, note, glide, numParams };
+    enum P { mode, formant, pitch, fine, grain, scatter, spread, freeze, melody, note, glide,
+             repeat, repeatWhen, // v1.2.0
+             numParams };
 
     void addParameters (juce::AudioProcessorParameterGroup& g) override
     {
@@ -35,16 +41,31 @@ public:
         addChoice (g, "melody", "Melody", { "Own", "Nearest Note", "One Note" }, 0, false);
         addFloat (g, "note", "Note", 24.0f, 84.0f, 57.0f, Unit::note, false, 0.0f, 1.0f);
         addFloat (g, "glide", "Glide", 0.0f, 500.0f, 30.0f, Unit::ms, false, 80.0f);
+        // v1.2.0 (appended).
+        setVersionHint (6);
+        setGroup ("Repeat");
+        addChoice (g, "repeat", "Repeat", dsp::BarRepeat::lengthNames(), 0, true);
+        addChoice (g, "repeatwhen", "Repeat When", dsp::BarRepeat::whenNames(), dsp::BarRepeat::untilOff, true);
     }
 
     void prepare (const juce::dsp::ProcessSpec& spec) override
     {
-        shifter.prepare (spec.sampleRate);
+        sr = spec.sampleRate;
+        shifter.prepare (sr);
+        repeater.prepare (sr);
         latency.store (shifter.getLatencySamples());
     }
 
-    void release() override { shifter.release(); }
-    void reset() override { shifter.reset(); }
+    void release() override
+    {
+        shifter.release();
+        repeater.release();
+    }
+    void reset() override
+    {
+        shifter.reset();
+        repeater.reset();
+    }
 
     void process (const ProcessContext& c) override
     {
@@ -65,21 +86,28 @@ public:
                 done += n;
             }
 
+        repeater.process (left, stereo ? b.getWritePointer (1) : nullptr, b.getNumSamples(), repeats (c));
+
         noteIn.store (shifter.getNoteIn());
         noteOut.store (shifter.getNoteOut());
         frozen.store (shifter.isFrozen());
     }
 
     bool changedSinceV1() const noexcept override { return true; } // D103
-    bool canRest() const noexcept override { return ! shifter.isFrozen(); }
-    void rest (const ProcessContext& c) noexcept override { shifter.rest (c.main.getNumSamples(), settings (c.main.getNumChannels() > 1)); }
+    bool canRest() const noexcept override { return ! shifter.isFrozen() && repeater.isSilent (pi (repeat)); }
+    void rest (const ProcessContext& c) noexcept override
+    {
+        shifter.rest (c.main.getNumSamples(), settings (c.main.getNumChannels() > 1));
+        repeater.rest (c.main.getNumSamples(), repeats (c));
+    }
 
     int getLatencySamples() const override { return latency.load(); }
-    double getTailSeconds() const override { return pb (freeze) ? 120.0 : 0.2; }
+    double getTailSeconds() const override { return pb (freeze) || (pi (repeat) != dsp::BarRepeat::off && pi (repeatWhen) == dsp::BarRepeat::untilOff) ? 120.0 : pi (repeat) != dsp::BarRepeat::off ? 2.0 * dsp::BarRepeat::longest : 0.2; }
 
     float getBlendGain (float mix) const noexcept override
     {
-        return 1.0f / std::sqrt (juce::square (1.0f - mix) + juce::square (mix) + 2.0f * mix * (1.0f - mix) * shifter.getLikeness());
+        const float likeness = (repeater.isRepeating() ? 0.5f : 1.0f) * shifter.getLikeness(); // a bar ago may have been the same, or not
+        return 1.0f / std::sqrt (juce::square (1.0f - mix) + juce::square (mix) + 2.0f * mix * (1.0f - mix) * likeness);
     }
 
     std::pair<float, float> getNotes() const override { return { noteIn.load(), noteOut.load() }; }
@@ -99,6 +127,7 @@ public:
             says.insert (0, pi (melody) == 1 ? juce::String ("On the nearest note") : "All on " + noteName (juce::roundToInt (p (note))));
         if (p (scatter) >= 1.0f)
             says.add (pi (mode) == (int) Shifter::Mode::drums ? "hits in a new order" : "in loose pieces");
+        says.add (repeatText());
         says.removeEmptyStrings();
         const auto text = says.joinIntoString (", ");
         return text.substring (0, 1).toUpperCase() + text.substring (1);
@@ -129,7 +158,31 @@ public:
                                  : "sized like a giant";
     }
 
+    dsp::BarRepeat::State getRepeatState() const noexcept { return repeater.getState(); }
+
 private:
+    /** "Repeats the last bar"; nothing while Repeat is off. */
+    juce::String repeatText() const
+    {
+        using R = dsp::BarRepeat;
+        if (pi (repeat) == R::off)
+            return {};
+        const auto length = repeater.getLength() == R::off ? pi (repeat) : (int) repeater.getLength(); // a slow song may have room for less
+        const auto what = R::lengthNames()[length].toLowerCase();
+        switch (repeater.getState())
+        {
+            case R::State::repeating: return "repeats the " + what;
+            case R::State::waiting:   return "waits for something to repeat";
+            case R::State::idle:      break;
+        }
+        return "will repeat the " + what;
+    }
+
+    dsp::BarRepeat::Settings repeats (const ProcessContext& c) const noexcept
+    {
+        return { pi (repeat), pi (repeatWhen), c.bpm, c.beats - shifter.getLatencySamples() * c.bpm / (60.0 * sr), c.meter };
+    }
+
     using Shifter = dsp::GrainShifter;
 
     Shifter::Settings settings (bool stereo) const noexcept
@@ -149,7 +202,9 @@ private:
         return s;
     }
 
+    double sr = 48000.0;
     Shifter shifter;
+    dsp::BarRepeat repeater;
     std::atomic<int> latency { 0 };
     std::atomic<float> noteIn { 0.0f }, noteOut { 0.0f };
     std::atomic<bool> frozen { false };

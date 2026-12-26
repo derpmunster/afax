@@ -1,6 +1,7 @@
 #pragma once
 
 #include "EffectRegistry.h"
+#include "dsp/Meter.h"
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <juce_dsp/juce_dsp.h>
 #include <array>
@@ -19,9 +20,10 @@ struct ProcessContext
     double bpm = 120.0;                            // host tempo (120 when unknown)
     bool nonRealtime = false;                      // offline render: blocking and allocating are fine
     double beats = 0.0;                            // song position of the first sample, in quarter notes; runs on when the host is stopped
+    dsp::Meter meter {};                           // how the song counts, and whether it plays
 
     /** The same moment with other audio in it. */
-    ProcessContext with (juce::AudioBuffer<float>& otherMain) const { return { otherMain, sidechain, bpm, nonRealtime, beats }; }
+    ProcessContext with (juce::AudioBuffer<float>& otherMain) const { return { otherMain, sidechain, bpm, nonRealtime, beats, meter }; }
 };
 
 /** A control shown in the editor. Simple controls appear by default; the rest
