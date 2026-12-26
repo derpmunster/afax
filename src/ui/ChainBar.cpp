@@ -515,7 +515,6 @@ juce::PopupMenu ChainBar::makeStacksMenu() const
         m.addSubMenu (group.name, sub);
     }
     // NiilBongo's kits, each with its tracks in order: "Drums: NiilBongo House 1, Kicks and Subs"
-    m.addSectionHeader ("For NiilBongo's tracks");
     std::vector<std::pair<juce::String, juce::PopupMenu>> kits;
     for (size_t i = 0; i < all.size(); ++i)
     {
@@ -528,8 +527,11 @@ juce::PopupMenu ChainBar::makeStacksMenu() const
             kits.push_back ({ kit, {} });
         addStack (kits.back().second, i, track.fromFirstOccurrenceOf (kit + " ", false, false));
     }
+    juce::PopupMenu multitrack;
     for (const auto& [kit, tracks] : kits)
-        m.addSubMenu (kit + " kit", tracks);
+        multitrack.addSubMenu (kit, tracks);
+    m.addSectionHeader ("One stack for each track");
+    m.addSubMenu ("NiilBongo's multitrack kits", multitrack);
     m.addSeparator();
     listedFiles = stack.getUserFiles();
     juce::PopupMenu mine;

@@ -953,7 +953,7 @@ const std::vector<StackPreset>& getStackPresets()
             { E::presoori, "Hip-Hop: Lo-Fi Squash", { { "mix", 60.0f } } },
             { E::riiverbi, "Hip-Hop: Lo-Fi Bedroom", { { "level", 14.0f }, { "early", 100.0f }, { "diffusion", 100.0f } } },
             { E::limitteri, "Drums: Bus Peak Shaver", { { "gain", 0.0f }, { "out_gain", -3.4f } } } } },
-        // NiilBongo's kits, one stack for each of the eight tracks of its multitrack layout (D111)
+        // NiilBongo's kits, one stack for each track of its multitrack layout (D111)
         { "Drums: NiilBongo House 1, Kicks and Subs", "kick_machine",
           {
             { E::iikuu, "Drums: Kick, Click and Thump", { { "b2gain", 1.5f }, { "b3gain", -3.0f }, { "b4gain", 2.0f } } },
@@ -963,37 +963,987 @@ const std::vector<StackPreset>& getStackPresets()
           {
             { E::iikuu, "Drums: Snare, Body and Crack" },
             { E::presoori, "Drums: Snare Crack" },
-            { E::riiverbi, "Electronic: Short Club Room", { { "level", 16.0f }, { "early", 100.0f }, { "diffusion", 100.0f }, { "out_gain", 1.1f } } } } },
+            { E::riiverbi, "Electronic: Short Club Room", { { "early", 100.0f }, { "diffusion", 100.0f }, { "level", 16.0f }, { "out_gain", -0.2f } } } } },
         { "Drums: NiilBongo House 3, Claps and Snaps", "snare_machine",
           {
             { E::nakkimuki, "Snare: Trap Clap Snap", { { "fat", 30.0f }, { "lard", 40.0f } } },
             { E::chorus, "Drums: Clap Crowd" },
-            { E::riiverbi, "Electronic: House Clap Room", { { "level", 24.0f }, { "early", 100.0f }, { "diffusion", 100.0f }, { "out_gain", 0.4f } } } } },
-        { "Drums: NiilBongo House 4, Side Sticks and Rims", "perc_machine",
-          {
-            { E::iikuu, "Drums: Percussion Shine" },
-            { E::diilei, "Electronic: Minimal Click Echo", { { "level", 14.0f }, { "feedback", 25.0f } } },
-            { E::riiverbi, "Electronic: Short Club Room", { { "level", 18.0f }, { "early", 100.0f }, { "diffusion", 100.0f }, { "out_gain", -1.4f } } } } },
-        { "Drums: NiilBongo House 5, Toms", "perc_live",
+            { E::riiverbi, "Electronic: House Clap Room", { { "level", 24.0f }, { "early", 100.0f }, { "diffusion", 100.0f }, { "out_gain", 0.3f } } } } },
+        { "Drums: NiilBongo House 4, Toms", "perc_live",
           {
             { E::iikuu, "Drums: Toms, Big and Clear" },
-            { E::presoori, "Drums: Toms, Big Boom" },
-            { E::riiverbi, "Electronic: Short Club Room", { { "decay", 1.4f }, { "level", 20.0f }, { "lowcut", 150.0f }, { "early", 100.0f }, { "diffusion", 100.0f }, { "out_gain", 0.4f } } } } },
-        { "Drums: NiilBongo House 6, Hats", "hats_machine",
+            { E::presoori, "Drums: Toms, Big Boom", { { "mix", 60.0f } } },
+            { E::riiverbi, "Electronic: Short Club Room", { { "early", 100.0f }, { "diffusion", 100.0f }, { "level", 20.0f }, { "decay", 1.4f }, { "lowcut", 150.0f }, { "out_gain", 0.5f } } } } },
+        { "Drums: NiilBongo House 5, Hats", "hats_machine",
           {
             { E::iikuu, "Drums: Hi-Hats, Clean Sparkle" },
             { E::diiassari, "Hats: Tamer" },
-            { E::riiverbi, "Electronic: Short Club Room", { { "level", 8.0f }, { "early", 100.0f }, { "diffusion", 100.0f }, { "out_gain", 1.5f } } } } },
-        { "Drums: NiilBongo House 7, Cymbals", "cymbals_machine",
+            { E::riiverbi, "Electronic: Short Club Room", { { "early", 100.0f }, { "diffusion", 100.0f }, { "level", 8.0f }, { "out_gain", 1.5f } } } } },
+        { "Drums: NiilBongo House 6, Cymbals", "cymbals_machine",
           {
             { E::diiassari, "Drums: Overheads Sizzle Control" },
             { E::presoori, "Drums: Overheads, Gentle" },
-            { E::riiverbi, "Electronic: Short Club Room", { { "decay", 1.4f }, { "level", 14.0f }, { "early", 100.0f }, { "diffusion", 100.0f }, { "out_gain", 0.7f } } } } },
-        { "Drums: NiilBongo House 8, Percussion and Effects", "perc_machine",
+            { E::riiverbi, "Electronic: Short Club Room", { { "early", 100.0f }, { "diffusion", 100.0f }, { "level", 14.0f }, { "decay", 1.4f }, { "out_gain", 0.8f } } } } },
+        { "Drums: NiilBongo House 7, Percussion", "perc_machine",
           {
             { E::iikuu, "Drums: Percussion Shine" },
             { E::presoori, "Drums: Bus Glue", { { "mix", 50.0f } } },
-            { E::riiverbi, "Electronic: Short Club Room", { { "level", 16.0f }, { "early", 100.0f }, { "diffusion", 100.0f }, { "out_gain", -0.9f } } } } },
+            { E::riiverbi, "Electronic: Short Club Room", { { "early", 100.0f }, { "diffusion", 100.0f }, { "level", 16.0f }, { "out_gain", -0.8f } } } } },
+        { "Drums: NiilBongo House 8, Hits and Effects", "perc_machine",
+          {
+            { E::iikuu, "Drums: Percussion Shine", { { "b1freq", 35.0f } } },
+            { E::diilei, "Electronic: Minimal Click Echo", { { "level", 14.0f }, { "feedback", 25.0f } } },
+            { E::riiverbi, "Electronic: Short Club Room", { { "early", 100.0f }, { "diffusion", 100.0f }, { "level", 20.0f }, { "decay", 1.4f }, { "out_gain", -1.0f } } } } },
+        { "Drums: NiilBongo Techno 1, Kicks and Subs", "kick_machine",
+          {
+            { E::iikuu, "Drums: Kick, Click and Thump", { { "b2gain", 2.0f }, { "b3gain", -2.0f } } },
+            { E::dissari, "Techno: Distorted Kick", { { "mix", 30.0f } } },
+            { E::limitteri, "Drums: Spikes Off, Body Stays", { { "gain", 2.0f }, { "clip", 2.0f }, { "out_gain", -2.5f } } } } },
+        { "Drums: NiilBongo Techno 2, Snares", "snare_machine",
+          {
+            { E::dissari, "Drums: Snare Crack", { { "mix", 50.0f } } },
+            { E::presoori, "Drums: Snare Crack" },
+            { E::riiverbi, "Electronic: Techno Warehouse", { { "mode", 1.0f }, { "decay", 1.6f }, { "early", 100.0f }, { "diffusion", 100.0f }, { "level", 14.0f }, { "out_gain", -0.8f } } } } },
+        { "Drums: NiilBongo Techno 3, Claps and Snaps", "snare_machine",
+          {
+            { E::nakkimuki, "Snare: Trap Clap Snap", { { "fat", 30.0f }, { "lard", 40.0f } } },
+            { E::chorus, "Drums: Clap Crowd" },
+            { E::riiverbi, "Electronic: Techno Warehouse", { { "mode", 1.0f }, { "decay", 1.6f }, { "early", 100.0f }, { "diffusion", 100.0f }, { "level", 18.0f }, { "out_gain", 0.7f } } } } },
+        { "Drums: NiilBongo Techno 4, Toms", "perc_live",
+          {
+            { E::iikuu, "Drums: Toms, Big and Clear" },
+            { E::presoori, "Drums: Toms, Big Boom", { { "mix", 60.0f } } },
+            { E::riiverbi, "Electronic: Techno Warehouse", { { "mode", 1.0f }, { "decay", 1.6f }, { "early", 100.0f }, { "diffusion", 100.0f }, { "level", 16.0f }, { "lowcut", 150.0f }, { "out_gain", 0.8f } } } } },
+        { "Drums: NiilBongo Techno 5, Hats", "hats_machine",
+          {
+            { E::iikuu, "Drums: Hi-Hats, Clean Sparkle" },
+            { E::diiassari, "Hats: Tamer" },
+            { E::riiverbi, "Electronic: Techno Warehouse", { { "mode", 1.0f }, { "decay", 1.6f }, { "early", 100.0f }, { "diffusion", 100.0f }, { "level", 7.0f }, { "out_gain", 1.6f } } } } },
+        { "Drums: NiilBongo Techno 6, Cymbals", "cymbals_machine",
+          {
+            { E::diiassari, "Drums: Overheads Sizzle Control" },
+            { E::presoori, "Drums: Overheads, Gentle" },
+            { E::riiverbi, "Electronic: Techno Warehouse", { { "mode", 1.0f }, { "decay", 1.6f }, { "early", 100.0f }, { "diffusion", 100.0f }, { "level", 11.0f }, { "out_gain", 0.9f } } } } },
+        { "Drums: NiilBongo Techno 7, Percussion", "perc_machine",
+          {
+            { E::iikuu, "Drums: Percussion Shine" },
+            { E::diilei, "Electronic: Minimal Click Echo", { { "level", 14.0f }, { "feedback", 25.0f } } },
+            { E::riiverbi, "Electronic: Techno Warehouse", { { "mode", 1.0f }, { "decay", 1.6f }, { "early", 100.0f }, { "diffusion", 100.0f }, { "level", 14.0f }, { "out_gain", -0.7f } } } } },
+        { "Drums: NiilBongo Techno 8, Hits and Effects", "perc_machine",
+          {
+            { E::iikuu, "Drums: Percussion Shine", { { "b1freq", 35.0f } } },
+            { E::loyly, "Techno: Warm Console Drive", { { "warmth", 60.0f } } },
+            { E::limitteri, "Basic: Peak Catcher" },
+            { E::riiverbi, "Electronic: Techno Warehouse", { { "mode", 1.0f }, { "decay", 1.6f }, { "early", 100.0f }, { "diffusion", 100.0f }, { "level", 18.0f }, { "out_gain", -1.3f } } } } },
+        { "Drums: NiilBongo Trance 1, Kicks and Subs", "kick_machine",
+          {
+            { E::iikuu, "Drums: Kick, Click and Thump", { { "b2gain", 2.0f }, { "b3gain", -3.0f }, { "b4gain", 2.5f } } },
+            { E::nakkimuki, "Kick: Four-on-the-Floor Punch", { { "fat", 35.0f } } },
+            { E::limitteri, "Drums: Spikes Off, Body Stays", { { "gain", 2.0f }, { "clip", 2.0f }, { "out_gain", -2.0f } } } } },
+        { "Drums: NiilBongo Trance 2, Snares", "snare_machine",
+          {
+            { E::iikuu, "Drums: Snare, Body and Crack" },
+            { E::presoori, "Drums: Snare Crack" },
+            { E::riiverbi, "Electronic: Trance Breakdown", { { "mode", 1.0f }, { "decay", 1.8f }, { "early", 100.0f }, { "diffusion", 100.0f }, { "level", 16.0f }, { "out_gain", -0.1f } } } } },
+        { "Drums: NiilBongo Trance 3, Claps and Snaps", "snare_machine",
+          {
+            { E::nakkimuki, "Snare: Trap Clap Snap", { { "fat", 30.0f }, { "lard", 40.0f } } },
+            { E::chorus, "Drums: Clap Crowd" },
+            { E::riiverbi, "Electronic: Trance Breakdown", { { "mode", 1.0f }, { "decay", 1.8f }, { "early", 100.0f }, { "diffusion", 100.0f }, { "level", 20.0f }, { "out_gain", 0.4f } } } } },
+        { "Drums: NiilBongo Trance 4, Toms", "perc_live",
+          {
+            { E::iikuu, "Drums: Toms, Big and Clear" },
+            { E::presoori, "Drums: Toms, Big Boom", { { "mix", 60.0f } } },
+            { E::riiverbi, "Electronic: Trance Breakdown", { { "mode", 1.0f }, { "decay", 1.8f }, { "early", 100.0f }, { "diffusion", 100.0f }, { "level", 18.0f }, { "lowcut", 150.0f }, { "out_gain", 0.9f } } } } },
+        { "Drums: NiilBongo Trance 5, Hats", "hats_machine",
+          {
+            { E::iikuu, "Drums: Hi-Hats, Clean Sparkle" },
+            { E::diiassari, "Hats: Tamer" },
+            { E::riiverbi, "Electronic: Trance Breakdown", { { "mode", 1.0f }, { "decay", 1.8f }, { "early", 100.0f }, { "diffusion", 100.0f }, { "level", 7.0f }, { "out_gain", 0.6f } } } } },
+        { "Drums: NiilBongo Trance 6, Cymbals", "cymbals_machine",
+          {
+            { E::diiassari, "Drums: Overheads Sizzle Control" },
+            { E::presoori, "Drums: Overheads, Gentle" },
+            { E::riiverbi, "Electronic: Trance Breakdown", { { "mode", 1.0f }, { "decay", 1.8f }, { "early", 100.0f }, { "diffusion", 100.0f }, { "level", 14.0f }, { "out_gain", 0.8f } } } } },
+        { "Drums: NiilBongo Trance 7, Percussion", "perc_machine",
+          {
+            { E::iikuu, "Drums: Percussion Shine" },
+            { E::presoori, "Drums: Bus Glue", { { "mix", 50.0f } } },
+            { E::riiverbi, "Electronic: Trance Breakdown", { { "mode", 1.0f }, { "decay", 1.8f }, { "early", 100.0f }, { "diffusion", 100.0f }, { "level", 14.0f }, { "out_gain", -0.8f } } } } },
+        { "Drums: NiilBongo Trance 8, Hits and Effects", "perc_machine",
+          {
+            { E::iikuu, "Drums: Percussion Shine", { { "b1freq", 35.0f } } },
+            { E::diilei, "Electronic: Trance Pluck Cascade", { { "level", 12.0f }, { "feedback", 25.0f } } },
+            { E::riiverbi, "Electronic: Trance Breakdown", { { "mode", 1.0f }, { "decay", 1.8f }, { "early", 100.0f }, { "diffusion", 100.0f }, { "level", 20.0f }, { "out_gain", -0.2f } } } } },
+        { "Drums: NiilBongo DnB 1, Kicks and Subs", "kick_machine",
+          {
+            { E::iikuu, "Drums: Kick, Click and Thump", { { "b2gain", 2.0f }, { "b3gain", -3.0f }, { "b4gain", 2.5f } } },
+            { E::takakontti, "Start Here: Kick, More Weight", { { "boost", 3.0f }, { "frequency", 52.0f }, { "level", -1.5f } } },
+            { E::limitteri, "Drums: Spikes Off, Body Stays", { { "gain", 2.0f }, { "clip", 2.0f }, { "out_gain", -3.1f } } } } },
+        { "Drums: NiilBongo DnB 2, Snares", "snare_machine",
+          {
+            { E::iikuu, "Drums: Snare, Body and Crack" },
+            { E::presoori, "Electronic: Drum and Bass Snap", { { "mix", 60.0f } } },
+            { E::riiverbi, "Electronic: Drum and Bass Air", { { "early", 100.0f }, { "diffusion", 100.0f }, { "level", 12.0f }, { "out_gain", 0.5f } } } } },
+        { "Drums: NiilBongo DnB 3, Claps and Snaps", "snare_machine",
+          {
+            { E::presoori, "Drums: Snare Crack" },
+            { E::chorus, "Drums: Clap Crowd" },
+            { E::riiverbi, "Electronic: Drum and Bass Air", { { "early", 100.0f }, { "diffusion", 100.0f }, { "level", 16.0f }, { "out_gain", -0.2f } } } } },
+        { "Drums: NiilBongo DnB 4, Toms", "perc_live",
+          {
+            { E::iikuu, "Drums: Toms, Big and Clear" },
+            { E::presoori, "Drums: Toms, Big Boom", { { "mix", 60.0f } } },
+            { E::riiverbi, "Electronic: Drum and Bass Air", { { "early", 100.0f }, { "diffusion", 100.0f }, { "level", 16.0f }, { "lowcut", 150.0f }, { "out_gain", 2.2f } } } } },
+        { "Drums: NiilBongo DnB 5, Hats", "hats_machine",
+          {
+            { E::iikuu, "Drums: Hi-Hats, Clean Sparkle" },
+            { E::diiassari, "Hats: Tamer" },
+            { E::riiverbi, "Electronic: Drum and Bass Air", { { "early", 100.0f }, { "diffusion", 100.0f }, { "level", 6.0f }, { "out_gain", 0.6f } } } } },
+        { "Drums: NiilBongo DnB 6, Cymbals", "cymbals_machine",
+          {
+            { E::diiassari, "Drums: Overheads Sizzle Control" },
+            { E::presoori, "Drums: Overheads, Gentle" },
+            { E::riiverbi, "Electronic: Drum and Bass Air", { { "early", 100.0f }, { "diffusion", 100.0f }, { "level", 10.0f }, { "out_gain", 1.1f } } } } },
+        { "Drums: NiilBongo DnB 7, Percussion", "perc_machine",
+          {
+            { E::iikuu, "Drums: Percussion Shine" },
+            { E::presoori, "Drums: Bus Glue", { { "mix", 50.0f } } },
+            { E::riiverbi, "Electronic: Drum and Bass Air", { { "early", 100.0f }, { "diffusion", 100.0f }, { "level", 12.0f }, { "out_gain", -0.8f } } } } },
+        { "Drums: NiilBongo DnB 8, Hits and Effects", "perc_machine",
+          {
+            { E::iikuu, "Drums: Percussion Shine", { { "b1freq", 35.0f } } },
+            { E::dissari, "Drums: Tape Crush", { { "mix", 25.0f } } },
+            { E::riiverbi, "Electronic: Drum and Bass Air", { { "early", 100.0f }, { "diffusion", 100.0f }, { "level", 16.0f }, { "out_gain", -0.1f } } } } },
+        { "Drums: NiilBongo Tech DnB 1, Kicks and Subs", "kick_machine",
+          {
+            { E::iikuu, "Drums: Kick, Click and Thump", { { "b2gain", 2.0f }, { "b3gain", -4.0f }, { "b4gain", 3.0f } } },
+            { E::dissari, "Drums: Kick Saturation", { { "mix", 40.0f } } },
+            { E::limitteri, "Drums: Spikes Off, Body Stays", { { "gain", 2.0f }, { "clip", 2.0f }, { "out_gain", -2.5f } } } } },
+        { "Drums: NiilBongo Tech DnB 2, Snares", "snare_machine",
+          {
+            { E::iikuu, "Drums: Snare, Body and Crack" },
+            { E::dissari, "Drums: Snare Crack", { { "mix", 35.0f } } },
+            { E::riiverbi, "Electronic: Drum and Bass Air", { { "early", 100.0f }, { "diffusion", 100.0f }, { "decay", 0.7f }, { "level", 11.0f }, { "out_gain", -0.3f } } } } },
+        { "Drums: NiilBongo Tech DnB 3, Claps and Snaps", "snare_machine",
+          {
+            { E::presoori, "Drums: Snare Crack" },
+            { E::chorus, "Drums: Clap Crowd" },
+            { E::riiverbi, "Electronic: Drum and Bass Air", { { "early", 100.0f }, { "diffusion", 100.0f }, { "decay", 0.7f }, { "level", 14.0f }, { "out_gain", -0.2f } } } } },
+        { "Drums: NiilBongo Tech DnB 4, Toms", "perc_live",
+          {
+            { E::iikuu, "Drums: Toms, Big and Clear" },
+            { E::presoori, "Drums: Toms, Big Boom", { { "mix", 60.0f } } },
+            { E::riiverbi, "Electronic: Drum and Bass Air", { { "early", 100.0f }, { "diffusion", 100.0f }, { "decay", 0.7f }, { "level", 14.0f }, { "lowcut", 150.0f }, { "out_gain", 1.0f } } } } },
+        { "Drums: NiilBongo Tech DnB 5, Hats", "hats_machine",
+          {
+            { E::iikuu, "Drums: Hi-Hats, Clean Sparkle" },
+            { E::nakkimuki, "Hats: Tight Tick" },
+            { E::diiassari, "Hats: Tamer" },
+            { E::riiverbi, "Electronic: Drum and Bass Air", { { "early", 100.0f }, { "diffusion", 100.0f }, { "decay", 0.7f }, { "level", 5.0f }, { "out_gain", -1.1f } } } } },
+        { "Drums: NiilBongo Tech DnB 6, Cymbals", "cymbals_machine",
+          {
+            { E::diiassari, "Drums: Overheads Sizzle Control" },
+            { E::presoori, "Drums: Overheads, Gentle" },
+            { E::riiverbi, "Electronic: Drum and Bass Air", { { "early", 100.0f }, { "diffusion", 100.0f }, { "decay", 0.7f }, { "level", 9.0f }, { "out_gain", 0.9f } } } } },
+        { "Drums: NiilBongo Tech DnB 7, Percussion", "perc_machine",
+          {
+            { E::iikuu, "Drums: Percussion Shine" },
+            { E::presoori, "Drums: Bus Glue", { { "mix", 50.0f } } },
+            { E::riiverbi, "Electronic: Drum and Bass Air", { { "early", 100.0f }, { "diffusion", 100.0f }, { "decay", 0.7f }, { "level", 11.0f }, { "out_gain", -0.8f } } } } },
+        { "Drums: NiilBongo Tech DnB 8, Hits and Effects", "perc_machine",
+          {
+            { E::iikuu, "Drums: Percussion Shine", { { "b1freq", 35.0f } } },
+            { E::dissari, "Drums: Tape Crush", { { "mix", 40.0f } } },
+            { E::riiverbi, "Electronic: Drum and Bass Air", { { "early", 100.0f }, { "diffusion", 100.0f }, { "decay", 0.7f }, { "level", 14.0f }, { "out_gain", -0.5f } } } } },
+        { "Drums: NiilBongo Jungle 1, Kicks and Subs", "kick_machine",
+          {
+            { E::iikuu, "Drums: Kick, Click and Thump", { { "b2gain", 2.0f }, { "b3gain", -2.0f } } },
+            { E::loyly, "Drums: Boom Bap Dust", { { "grain", 10.0f }, { "crackle", 0.0f } } },
+            { E::limitteri, "Drums: Spikes Off, Body Stays", { { "gain", 2.0f }, { "clip", 2.0f }, { "out_gain", -2.6f } } } } },
+        { "Drums: NiilBongo Jungle 2, Snares", "snare_machine",
+          {
+            { E::iikuu, "Drums: Snare, Body and Crack" },
+            { E::nakkimuki, "Drums: Breakbeat Grease", { { "fat", 30.0f }, { "grease", 40.0f }, { "lard", 25.0f } } },
+            { E::riiverbi, "Reggae: Dub Chamber", { { "decay", 1.4f }, { "early", 100.0f }, { "diffusion", 100.0f }, { "level", 12.0f } } } } },
+        { "Drums: NiilBongo Jungle 3, Claps and Snaps", "snare_machine",
+          {
+            { E::presoori, "Drums: Snare Crack" },
+            { E::chorus, "Drums: Clap Crowd" },
+            { E::riiverbi, "Reggae: Dub Chamber", { { "decay", 1.4f }, { "early", 100.0f }, { "diffusion", 100.0f }, { "level", 16.0f }, { "out_gain", -0.2f } } } } },
+        { "Drums: NiilBongo Jungle 4, Toms", "perc_live",
+          {
+            { E::iikuu, "Drums: Toms, Big and Clear" },
+            { E::presoori, "Drums: Toms, Big Boom", { { "mix", 60.0f } } },
+            { E::riiverbi, "Reggae: Dub Chamber", { { "decay", 1.4f }, { "early", 100.0f }, { "diffusion", 100.0f }, { "level", 14.0f }, { "lowcut", 150.0f }, { "out_gain", 2.3f } } } } },
+        { "Drums: NiilBongo Jungle 5, Hats", "hats_machine",
+          {
+            { E::iikuu, "Drums: Hi-Hats, Clean Sparkle" },
+            { E::bittikrassari, "Start Here: Hats, Softer and Older", { { "mix", 30.0f } } },
+            { E::riiverbi, "Reggae: Dub Chamber", { { "decay", 1.4f }, { "early", 100.0f }, { "diffusion", 100.0f }, { "level", 6.0f }, { "out_gain", 3.8f } } } } },
+        { "Drums: NiilBongo Jungle 6, Cymbals", "cymbals_machine",
+          {
+            { E::diiassari, "Drums: Overheads Sizzle Control" },
+            { E::presoori, "Drums: Overheads, Gentle" },
+            { E::riiverbi, "Reggae: Dub Chamber", { { "decay", 1.4f }, { "early", 100.0f }, { "diffusion", 100.0f }, { "level", 11.0f }, { "out_gain", 0.9f } } } } },
+        { "Drums: NiilBongo Jungle 7, Percussion", "perc_machine",
+          {
+            { E::iikuu, "Drums: Percussion Shine", { { "b1freq", 70.0f } } },
+            { E::loyly, "Drums: Tape Bus Glue" },
+            { E::riiverbi, "Reggae: Dub Chamber", { { "decay", 1.4f }, { "early", 100.0f }, { "diffusion", 100.0f }, { "level", 14.0f }, { "out_gain", -0.6f } } } } },
+        { "Drums: NiilBongo Jungle 8, Hits and Effects", "perc_machine",
+          {
+            { E::iikuu, "Drums: Percussion Shine", { { "b1freq", 35.0f } } },
+            { E::diilei, "Reggae: Classic Dub Throw", { { "level", 18.0f }, { "feedback", 35.0f } } },
+            { E::riiverbi, "Reggae: Dub Chamber", { { "decay", 1.4f }, { "early", 100.0f }, { "diffusion", 100.0f }, { "level", 16.0f }, { "out_gain", -0.2f } } } } },
+        { "Drums: NiilBongo Hip-Hop 1, Kicks and Subs", "kick_machine",
+          {
+            { E::iikuu, "Drums: Kick Punch" },
+            { E::nakkimuki, "Drums: Hip-Hop Knock", { { "fat", 40.0f }, { "lard", 40.0f } } },
+            { E::limitteri, "Drums: Spikes Off, Body Stays", { { "gain", 2.0f }, { "clip", 2.0f }, { "out_gain", -1.3f } } } } },
+        { "Drums: NiilBongo Hip-Hop 2, Snares", "snare_machine",
+          {
+            { E::iikuu, "Drums: Snare, Body and Crack" },
+            { E::bittikrassari, "Drums: Crunchy Snare", { { "mix", 40.0f } } },
+            { E::presoori, "Drums: Snare Crack" },
+            { E::riiverbi, "Hip-Hop: Boom Bap Snare Room", { { "early", 100.0f }, { "diffusion", 100.0f }, { "level", 13.0f }, { "out_gain", -1.1f } } } } },
+        { "Drums: NiilBongo Hip-Hop 3, Claps and Snaps", "snare_machine",
+          {
+            { E::presoori, "Drums: Snare Crack" },
+            { E::chorus, "Drums: Clap Crowd" },
+            { E::riiverbi, "Hip-Hop: Boom Bap Snare Room", { { "early", 100.0f }, { "diffusion", 100.0f }, { "level", 14.0f }, { "out_gain", -0.3f } } } } },
+        { "Drums: NiilBongo Hip-Hop 4, Toms", "perc_live",
+          {
+            { E::iikuu, "Drums: Toms, Big and Clear" },
+            { E::presoori, "Drums: Toms, Big Boom", { { "mix", 60.0f } } },
+            { E::riiverbi, "Hip-Hop: Boom Bap Snare Room", { { "early", 100.0f }, { "diffusion", 100.0f }, { "level", 15.0f }, { "lowcut", 150.0f }, { "out_gain", 1.7f } } } } },
+        { "Drums: NiilBongo Hip-Hop 5, Hats", "hats_machine",
+          {
+            { E::iikuu, "Drums: Hi-Hats, Clean Sparkle" },
+            { E::bittikrassari, "Start Here: Hats, Softer and Older", { { "mix", 35.0f } } },
+            { E::riiverbi, "Hip-Hop: Boom Bap Snare Room", { { "early", 100.0f }, { "diffusion", 100.0f }, { "level", 6.0f }, { "out_gain", 4.5f } } } } },
+        { "Drums: NiilBongo Hip-Hop 6, Cymbals", "cymbals_machine",
+          {
+            { E::diiassari, "Drums: Overheads Sizzle Control" },
+            { E::presoori, "Drums: Overheads, Gentle" },
+            { E::loyly, "Drums: Tape Bus Glue", { { "mix", 50.0f } } },
+            { E::riiverbi, "Hip-Hop: Boom Bap Snare Room", { { "early", 100.0f }, { "diffusion", 100.0f }, { "level", 11.0f }, { "out_gain", 1.7f } } } } },
+        { "Drums: NiilBongo Hip-Hop 7, Percussion", "perc_machine",
+          {
+            { E::iikuu, "Drums: Percussion Shine" },
+            { E::loyly, "Drums: Tape Bus Glue" },
+            { E::riiverbi, "Hip-Hop: Boom Bap Snare Room", { { "early", 100.0f }, { "diffusion", 100.0f }, { "level", 13.0f }, { "out_gain", -0.8f } } } } },
+        { "Drums: NiilBongo Hip-Hop 8, Hits and Effects", "perc_machine",
+          {
+            { E::iikuu, "Drums: Percussion Shine", { { "b1freq", 35.0f } } },
+            { E::bittikrassari, "Sampler: 40k Hip-Hop Classic", { { "mix", 60.0f } } },
+            { E::riiverbi, "Hip-Hop: Boom Bap Snare Room", { { "early", 100.0f }, { "diffusion", 100.0f }, { "level", 14.0f }, { "out_gain", -1.0f } } } } },
+        { "Drums: NiilBongo Trap 1, Kicks and Subs", "kick_machine",
+          {
+            { E::iikuu, "Drums: Kick, Deep 808" },
+            { E::dissari, "Hip-Hop: 808 Tube Heat", { { "mix", 40.0f } } },
+            { E::limitteri, "Drums: Spikes Off, Body Stays", { { "gain", 1.0f }, { "clip", 2.0f }, { "out_gain", -0.7f } } } } },
+        { "Drums: NiilBongo Trap 2, Snares", "snare_machine",
+          {
+            { E::iikuu, "Drums: Snare, Body and Crack" },
+            { E::presoori, "Drums: Snare Crack" },
+            { E::riiverbi, "Hip-Hop: Dark Trap Hall", { { "decay", 1.8f }, { "predelay", 25.0f }, { "early", 100.0f }, { "diffusion", 100.0f }, { "level", 13.0f } } } } },
+        { "Drums: NiilBongo Trap 3, Claps and Snaps", "snare_machine",
+          {
+            { E::nakkimuki, "Snare: Trap Clap Snap", { { "fat", 40.0f }, { "lard", 40.0f } } },
+            { E::chorus, "Drums: Clap Crowd" },
+            { E::riiverbi, "Hip-Hop: Dark Trap Hall", { { "decay", 1.8f }, { "predelay", 25.0f }, { "early", 100.0f }, { "diffusion", 100.0f }, { "level", 16.0f }, { "out_gain", 0.1f } } } } },
+        { "Drums: NiilBongo Trap 4, Toms", "perc_live",
+          {
+            { E::iikuu, "Drums: Toms, Big and Clear" },
+            { E::presoori, "Drums: Toms, Big Boom", { { "mix", 60.0f } } },
+            { E::riiverbi, "Hip-Hop: Dark Trap Hall", { { "decay", 1.8f }, { "predelay", 25.0f }, { "early", 100.0f }, { "diffusion", 100.0f }, { "level", 15.0f }, { "lowcut", 150.0f }, { "out_gain", 1.9f } } } } },
+        { "Drums: NiilBongo Trap 5, Hats", "hats_machine",
+          {
+            { E::iikuu, "Drums: Hi-Hats, Clean Sparkle" },
+            { E::nakkimuki, "Hats: Trap Roll Punch" },
+            { E::diiassari, "Hats: Tamer" },
+            { E::riiverbi, "Hip-Hop: Dark Trap Hall", { { "decay", 1.8f }, { "predelay", 25.0f }, { "early", 100.0f }, { "diffusion", 100.0f }, { "level", 5.0f }, { "out_gain", -0.6f } } } } },
+        { "Drums: NiilBongo Trap 6, Cymbals", "cymbals_machine",
+          {
+            { E::diiassari, "Drums: Overheads Sizzle Control" },
+            { E::presoori, "Drums: Overheads, Gentle" },
+            { E::riiverbi, "Hip-Hop: Dark Trap Hall", { { "decay", 1.8f }, { "predelay", 25.0f }, { "early", 100.0f }, { "diffusion", 100.0f }, { "level", 12.0f }, { "out_gain", 0.9f } } } } },
+        { "Drums: NiilBongo Trap 7, Percussion", "perc_machine",
+          {
+            { E::iikuu, "Drums: Percussion Shine" },
+            { E::diilei, "Percussion: Wide Bounce", { { "level", 12.0f }, { "feedback", 20.0f } } },
+            { E::riiverbi, "Hip-Hop: Dark Trap Hall", { { "decay", 1.8f }, { "predelay", 25.0f }, { "early", 100.0f }, { "diffusion", 100.0f }, { "level", 15.0f }, { "out_gain", -1.4f } } } } },
+        { "Drums: NiilBongo Trap 8, Hits and Effects", "perc_machine",
+          {
+            { E::iikuu, "Drums: Percussion Shine", { { "b1freq", 35.0f } } },
+            { E::presoori, "Drums: Bus Glue", { { "mix", 50.0f } } },
+            { E::riiverbi, "Hip-Hop: Dark Trap Hall", { { "decay", 1.8f }, { "predelay", 25.0f }, { "early", 100.0f }, { "diffusion", 100.0f }, { "level", 20.0f }, { "out_gain", -0.9f } } } } },
+        { "Drums: NiilBongo Synthwave 1, Kicks and Subs", "kick_machine",
+          {
+            { E::iikuu, "Drums: Kick Punch" },
+            { E::nakkimuki, "Kick: Four-on-the-Floor Punch", { { "fat", 35.0f } } },
+            { E::limitteri, "Drums: Spikes Off, Body Stays", { { "gain", 2.0f }, { "clip", 2.0f }, { "out_gain", -1.3f } } } } },
+        { "Drums: NiilBongo Synthwave 2, Snares", "snare_machine",
+          {
+            { E::iikuu, "Drums: Snare, Body and Crack" },
+            { E::presoori, "Drums: Snare Crack" },
+            { E::riiverbi, "Start Here: Drums, Big Gated Eighties", { { "level", 26.0f }, { "early", 100.0f }, { "diffusion", 100.0f }, { "out_gain", -0.5f } } } } },
+        { "Drums: NiilBongo Synthwave 3, Claps and Snaps", "snare_machine",
+          {
+            { E::presoori, "Drums: Snare Crack" },
+            { E::chorus, "Drums: Clap Crowd" },
+            { E::riiverbi, "Electronic: Synthwave Plate", { { "decay", 1.8f }, { "early", 100.0f }, { "diffusion", 100.0f }, { "level", 20.0f } } } } },
+        { "Drums: NiilBongo Synthwave 4, Toms", "perc_live",
+          {
+            { E::iikuu, "Drums: Toms, Big and Clear" },
+            { E::presoori, "Drums: Toms, Big Boom", { { "mix", 60.0f } } },
+            { E::riiverbi, "Start Here: Drums, Big Gated Eighties", { { "level", 24.0f }, { "lowcut", 150.0f }, { "early", 100.0f }, { "diffusion", 100.0f }, { "out_gain", 1.7f } } } } },
+        { "Drums: NiilBongo Synthwave 5, Hats", "hats_machine",
+          {
+            { E::iikuu, "Drums: Hi-Hats, Clean Sparkle" },
+            { E::diiassari, "Hats: Tamer" },
+            { E::riiverbi, "Electronic: Synthwave Plate", { { "decay", 1.8f }, { "early", 100.0f }, { "diffusion", 100.0f }, { "level", 7.0f }, { "out_gain", 1.0f } } } } },
+        { "Drums: NiilBongo Synthwave 6, Cymbals", "cymbals_machine",
+          {
+            { E::diiassari, "Drums: Overheads Sizzle Control" },
+            { E::chorus, "Drums: Overheads, Wider" },
+            { E::riiverbi, "Electronic: Synthwave Plate", { { "decay", 1.8f }, { "early", 100.0f }, { "diffusion", 100.0f }, { "level", 14.0f }, { "out_gain", 1.2f } } } } },
+        { "Drums: NiilBongo Synthwave 7, Percussion", "perc_machine",
+          {
+            { E::iikuu, "Drums: Percussion Shine" },
+            { E::presoori, "Drums: Bus Glue", { { "mix", 50.0f } } },
+            { E::riiverbi, "Electronic: Synthwave Plate", { { "decay", 1.8f }, { "early", 100.0f }, { "diffusion", 100.0f }, { "level", 16.0f }, { "out_gain", -1.0f } } } } },
+        { "Drums: NiilBongo Synthwave 8, Hits and Effects", "perc_machine",
+          {
+            { E::iikuu, "Drums: Percussion Shine", { { "b1freq", 35.0f } } },
+            { E::loyly, "Electronic: Synthwave VHS Tape", { { "mix", 35.0f } } },
+            { E::riiverbi, "Electronic: Synthwave Plate", { { "decay", 1.8f }, { "early", 100.0f }, { "diffusion", 100.0f }, { "level", 20.0f }, { "out_gain", 1.0f } } } } },
+        { "Drums: NiilBongo Electro 1, Kicks and Subs", "kick_machine",
+          {
+            { E::iikuu, "Drums: Kick, Deep 808" },
+            { E::dissari, "Hip-Hop: 808 Tube Heat", { { "mix", 30.0f } } },
+            { E::limitteri, "Drums: Spikes Off, Body Stays", { { "gain", 1.0f }, { "clip", 2.0f }, { "out_gain", -0.1f } } } } },
+        { "Drums: NiilBongo Electro 2, Snares", "snare_machine",
+          {
+            { E::iikuu, "Drums: Snare, Body and Crack" },
+            { E::presoori, "Drums: Snare Crack" },
+            { E::riiverbi, "Electronic: Short Club Room", { { "early", 100.0f }, { "diffusion", 100.0f }, { "decay", 0.9f }, { "level", 14.0f }, { "out_gain", -1.1f } } } } },
+        { "Drums: NiilBongo Electro 3, Claps and Snaps", "snare_machine",
+          {
+            { E::presoori, "Drums: Snare Crack" },
+            { E::chorus, "Drums: Clap Crowd" },
+            { E::riiverbi, "Electronic: Short Club Room", { { "early", 100.0f }, { "diffusion", 100.0f }, { "decay", 0.9f }, { "level", 18.0f }, { "out_gain", -0.3f } } } } },
+        { "Drums: NiilBongo Electro 4, Toms", "perc_live",
+          {
+            { E::iikuu, "Drums: Toms, Big and Clear" },
+            { E::presoori, "Drums: Toms, Big Boom", { { "mix", 60.0f } } },
+            { E::riiverbi, "Electronic: Short Club Room", { { "early", 100.0f }, { "diffusion", 100.0f }, { "decay", 0.9f }, { "level", 16.0f }, { "lowcut", 150.0f }, { "out_gain", 0.7f } } } } },
+        { "Drums: NiilBongo Electro 5, Hats", "hats_machine",
+          {
+            { E::iikuu, "Drums: Hi-Hats, Clean Sparkle" },
+            { E::bittikrassari, "Drums: Hi-Hat Sizzle", { { "mix", 30.0f } } },
+            { E::diiassari, "Hats: Tamer" },
+            { E::riiverbi, "Electronic: Short Club Room", { { "early", 100.0f }, { "diffusion", 100.0f }, { "decay", 0.9f }, { "level", 6.0f }, { "out_gain", 1.3f } } } } },
+        { "Drums: NiilBongo Electro 6, Cymbals", "cymbals_machine",
+          {
+            { E::diiassari, "Drums: Overheads Sizzle Control" },
+            { E::presoori, "Drums: Overheads, Gentle" },
+            { E::riiverbi, "Electronic: Short Club Room", { { "early", 100.0f }, { "diffusion", 100.0f }, { "decay", 0.9f }, { "level", 12.0f }, { "out_gain", 0.8f } } } } },
+        { "Drums: NiilBongo Electro 7, Percussion", "perc_machine",
+          {
+            { E::iikuu, "Drums: Percussion Shine" },
+            { E::presoori, "Drums: Bus Glue", { { "mix", 50.0f } } },
+            { E::riiverbi, "Electronic: Short Club Room", { { "early", 100.0f }, { "diffusion", 100.0f }, { "decay", 0.9f }, { "level", 13.0f }, { "out_gain", -0.8f } } } } },
+        { "Drums: NiilBongo Electro 8, Hits and Effects", "perc_machine",
+          {
+            { E::iikuu, "Drums: Percussion Shine", { { "b1freq", 35.0f } } },
+            { E::diilei, "Electronic: Minimal Click Echo", { { "level", 16.0f }, { "feedback", 30.0f } } },
+            { E::riiverbi, "Electronic: Short Club Room", { { "early", 100.0f }, { "diffusion", 100.0f }, { "decay", 0.9f }, { "level", 18.0f }, { "out_gain", -1.2f } } } } },
+        { "Drums: NiilBongo Breakbeat 1, Kicks and Subs", "kick_live",
+          {
+            { E::iikuu, "Drums: Kick Punch" },
+            { E::presoori, "Drums: Kick, More Click" },
+            { E::limitteri, "Drums: Spikes Off, Body Stays", { { "gain", 2.0f }, { "clip", 2.0f }, { "out_gain", -3.5f } } } } },
+        { "Drums: NiilBongo Breakbeat 2, Snares", "snare_live",
+          {
+            { E::iikuu, "Drums: Snare, Body and Crack" },
+            { E::nakkimuki, "Drums: Breakbeat Grease", { { "fat", 30.0f }, { "grease", 40.0f }, { "lard", 25.0f } } },
+            { E::riiverbi, "Rock: Garage", { { "early", 100.0f }, { "diffusion", 100.0f }, { "level", 12.0f }, { "out_gain", 0.2f } } } } },
+        { "Drums: NiilBongo Breakbeat 3, Claps and Snaps", "snare_live",
+          {
+            { E::presoori, "Drums: Snare Crack" },
+            { E::chorus, "Drums: Clap Crowd" },
+            { E::riiverbi, "Rock: Garage", { { "early", 100.0f }, { "diffusion", 100.0f }, { "level", 14.0f }, { "out_gain", -1.6f } } } } },
+        { "Drums: NiilBongo Breakbeat 4, Toms", "perc_live",
+          {
+            { E::iikuu, "Drums: Toms, Big and Clear" },
+            { E::presoori, "Drums: Toms, Big Boom", { { "mix", 60.0f } } },
+            { E::riiverbi, "Rock: Garage", { { "early", 100.0f }, { "diffusion", 100.0f }, { "level", 14.0f }, { "lowcut", 150.0f }, { "out_gain", 0.9f } } } } },
+        { "Drums: NiilBongo Breakbeat 5, Hats", "hats_live",
+          {
+            { E::iikuu, "Drums: Hi-Hats, Clean Sparkle" },
+            { E::diiassari, "Hats: Tamer" },
+            { E::riiverbi, "Rock: Garage", { { "early", 100.0f }, { "diffusion", 100.0f }, { "level", 6.0f }, { "out_gain", 0.3f } } } } },
+        { "Drums: NiilBongo Breakbeat 6, Cymbals", "cymbals_live",
+          {
+            { E::diiassari, "Drums: Overheads Sizzle Control" },
+            { E::loyly, "Drums: Tape Bus Glue" },
+            { E::riiverbi, "Rock: Garage", { { "early", 100.0f }, { "diffusion", 100.0f }, { "level", 10.0f }, { "out_gain", 0.1f } } } } },
+        { "Drums: NiilBongo Breakbeat 7, Percussion", "perc_live",
+          {
+            { E::iikuu, "Drums: Percussion Shine", { { "b1freq", 35.0f } } },
+            { E::loyly, "Drums: Console Punch" },
+            { E::limitteri, "Basic: Peak Catcher" },
+            { E::riiverbi, "Rock: Garage", { { "early", 100.0f }, { "diffusion", 100.0f }, { "level", 13.0f }, { "out_gain", -0.7f } } } } },
+        { "Drums: NiilBongo Lo-fi Chill 1, Kicks and Subs", "kick_machine",
+          {
+            { E::nakkimuki, "Kick: Lo-Fi Soft Thud", { { "fat", 40.0f }, { "lard", 40.0f } } },
+            { E::bittikrassari, "Sampler: 40k Hip-Hop Classic", { { "mix", 50.0f } } },
+            { E::loyly, "Drums: Tape Bus Glue", { { "out_gain", -0.9f } } } } },
+        { "Drums: NiilBongo Lo-fi Chill 2, Snares", "snare_machine",
+          {
+            { E::iikuu, "Drums: Snare, Fat Lo-Fi" },
+            { E::bittikrassari, "Sampler: Pitched-Down Grit", { { "mix", 35.0f } } },
+            { E::limitteri, "Basic: Peak Catcher" },
+            { E::riiverbi, "Hip-Hop: Lo-Fi Bedroom", { { "early", 100.0f }, { "diffusion", 100.0f }, { "level", 12.0f }, { "out_gain", -0.2f } } } } },
+        { "Drums: NiilBongo Lo-fi Chill 3, Claps and Snaps", "snare_machine",
+          {
+            { E::iikuu, "Drums: Snare, Fat Lo-Fi" },
+            { E::loyly, "Drums: Tape Bus Glue" },
+            { E::riiverbi, "Hip-Hop: Lo-Fi Bedroom", { { "early", 100.0f }, { "diffusion", 100.0f }, { "level", 14.0f }, { "out_gain", -0.7f } } } } },
+        { "Drums: NiilBongo Lo-fi Chill 4, Toms", "perc_live",
+          {
+            { E::iikuu, "Drums: Toms, Big and Clear" },
+            { E::presoori, "Drums: Bus Glue", { { "mix", 50.0f } } },
+            { E::riiverbi, "Hip-Hop: Lo-Fi Bedroom", { { "early", 100.0f }, { "diffusion", 100.0f }, { "level", 14.0f }, { "lowcut", 150.0f }, { "out_gain", 1.1f } } } } },
+        { "Drums: NiilBongo Lo-fi Chill 5, Hats", "hats_machine",
+          {
+            { E::nakkimuki, "Hats: Dusty Lo-Fi Hats", { { "grease", 30.0f } } },
+            { E::loyly, "Drums: Tape Bus Glue" },
+            { E::riiverbi, "Hip-Hop: Lo-Fi Bedroom", { { "early", 100.0f }, { "diffusion", 100.0f }, { "level", 6.0f }, { "out_gain", -0.3f } } } } },
+        { "Drums: NiilBongo Lo-fi Chill 6, Cymbals", "cymbals_machine",
+          {
+            { E::iikuu, "Drums: Overheads, Smooth" },
+            { E::loyly, "Drums: Tape Bus Glue" },
+            { E::riiverbi, "Hip-Hop: Lo-Fi Bedroom", { { "early", 100.0f }, { "diffusion", 100.0f }, { "level", 10.0f }, { "out_gain", 0.8f } } } } },
+        { "Drums: NiilBongo Lo-fi Chill 7, Percussion", "perc_machine",
+          {
+            { E::iikuu, "Drums: Percussion Shine", { { "b1freq", 70.0f } } },
+            { E::loyly, "Drums: Tape Bus Glue" },
+            { E::riiverbi, "Hip-Hop: Lo-Fi Bedroom", { { "early", 100.0f }, { "diffusion", 100.0f }, { "level", 13.0f }, { "out_gain", -0.9f } } } } },
+        { "Drums: NiilBongo Lo-fi Chill 8, Hits and Effects", "perc_machine",
+          {
+            { E::iikuu, "Drums: Percussion Shine", { { "b1freq", 35.0f } } },
+            { E::loyly, "Drums: Lo-Fi Loop Wobble", { { "mix", 45.0f } } },
+            { E::riiverbi, "Hip-Hop: Lo-Fi Bedroom", { { "early", 100.0f }, { "diffusion", 100.0f }, { "level", 14.0f }, { "out_gain", 0.9f } } } } },
+        { "Drums: NiilBongo Pop Rock 1, Kicks and Subs", "kick_live",
+          {
+            { E::iikuu, "Drums: Kick, Click and Thump", { { "b2gain", 2.0f } } },
+            { E::presoori, "Drums: Kick, More Click" },
+            { E::limitteri, "Drums: Spikes Off, Body Stays", { { "gain", 2.0f }, { "clip", 2.0f }, { "out_gain", -3.6f } } } } },
+        { "Drums: NiilBongo Pop Rock 2, Snares", "snare_live",
+          {
+            { E::iikuu, "Drums: Snare, Body and Crack" },
+            { E::nakkimuki, "Snare: Fat Backbeat", { { "fat", 30.0f }, { "lard", 30.0f } } },
+            { E::riiverbi, "Drums: Live Kit Room", { { "early", 100.0f }, { "diffusion", 100.0f }, { "level", 14.0f }, { "out_gain", -1.2f } } } } },
+        { "Drums: NiilBongo Pop Rock 3, Claps and Snaps", "snare_live",
+          {
+            { E::presoori, "Drums: Snare Crack" },
+            { E::chorus, "Drums: Clap Crowd" },
+            { E::riiverbi, "Drums: Live Kit Room", { { "early", 100.0f }, { "diffusion", 100.0f }, { "level", 15.0f }, { "out_gain", -0.2f } } } } },
+        { "Drums: NiilBongo Pop Rock 4, Toms", "perc_live",
+          {
+            { E::iikuu, "Drums: Toms, Big and Clear" },
+            { E::presoori, "Drums: Toms, Big Boom", { { "mix", 60.0f } } },
+            { E::riiverbi, "Drums: Live Kit Room", { { "early", 100.0f }, { "diffusion", 100.0f }, { "level", 15.0f }, { "lowcut", 120.0f }, { "out_gain", 1.3f } } } } },
+        { "Drums: NiilBongo Pop Rock 5, Hats", "hats_live",
+          {
+            { E::iikuu, "Drums: Hi-Hats, Clean Sparkle" },
+            { E::diiassari, "Hats: Tamer" },
+            { E::riiverbi, "Drums: Live Kit Room", { { "early", 100.0f }, { "diffusion", 100.0f }, { "level", 6.0f }, { "out_gain", 1.0f } } } } },
+        { "Drums: NiilBongo Pop Rock 6, Cymbals", "cymbals_live",
+          {
+            { E::iikuu, "Drums: Overheads, Smooth" },
+            { E::presoori, "Drums: Overheads, Gentle" },
+            { E::riiverbi, "Drums: Live Kit Room", { { "early", 100.0f }, { "diffusion", 100.0f }, { "level", 10.0f }, { "out_gain", 0.7f } } } } },
+        { "Drums: NiilBongo Pop Rock 7, Percussion", "perc_live",
+          {
+            { E::iikuu, "Drums: Percussion Shine", { { "b1freq", 35.0f } } },
+            { E::presoori, "Drums: Bus Glue", { { "mix", 50.0f } } },
+            { E::riiverbi, "Drums: Live Kit Room", { { "early", 100.0f }, { "diffusion", 100.0f }, { "level", 13.0f }, { "out_gain", -1.6f } } } } },
+        { "Drums: NiilBongo GM Acoustic 1, Kicks and Subs", "kick_live",
+          {
+            { E::iikuu, "Drums: Kick, Click and Thump", { { "b2gain", 1.5f }, { "b3gain", -2.0f } } },
+            { E::presoori, "Jazz: Barely There" },
+            { E::limitteri, "Drums: Spikes Off, Body Stays", { { "gain", 2.0f }, { "clip", 2.0f }, { "out_gain", -4.0f } } } } },
+        { "Drums: NiilBongo GM Acoustic 2, Snares", "snare_live",
+          {
+            { E::iikuu, "Drums: Snare, Body and Crack" },
+            { E::presoori, "Drums: Snare Crack" },
+            { E::riiverbi, "Drums: Tight Room", { { "early", 100.0f }, { "diffusion", 100.0f }, { "level", 14.0f }, { "out_gain", -1.6f } } } } },
+        { "Drums: NiilBongo GM Acoustic 3, Claps and Snaps", "snare_live",
+          {
+            { E::presoori, "Drums: Snare Crack" },
+            { E::chorus, "Drums: Clap Crowd" },
+            { E::riiverbi, "Drums: Tight Room", { { "early", 100.0f }, { "diffusion", 100.0f }, { "level", 15.0f }, { "out_gain", -1.1f } } } } },
+        { "Drums: NiilBongo GM Acoustic 4, Toms", "perc_live",
+          {
+            { E::iikuu, "Drums: Toms, Big and Clear" },
+            { E::presoori, "Drums: Toms, Big Boom", { { "mix", 60.0f } } },
+            { E::riiverbi, "Drums: Tight Room", { { "early", 100.0f }, { "diffusion", 100.0f }, { "level", 15.0f }, { "lowcut", 120.0f }, { "out_gain", 1.5f } } } } },
+        { "Drums: NiilBongo GM Acoustic 5, Hats", "hats_live",
+          {
+            { E::iikuu, "Drums: Hi-Hats, Clean Sparkle" },
+            { E::diiassari, "Hats: Tamer" },
+            { E::riiverbi, "Drums: Tight Room", { { "early", 100.0f }, { "diffusion", 100.0f }, { "level", 7.0f }, { "out_gain", 0.9f } } } } },
+        { "Drums: NiilBongo GM Acoustic 6, Cymbals", "cymbals_live",
+          {
+            { E::iikuu, "Drums: Overheads, Smooth" },
+            { E::presoori, "Drums: Overheads, Gentle" },
+            { E::riiverbi, "Drums: Tight Room", { { "early", 100.0f }, { "diffusion", 100.0f }, { "level", 10.0f }, { "out_gain", 0.7f } } } } },
+        { "Drums: NiilBongo GM Acoustic 7, Percussion", "perc_live",
+          {
+            { E::iikuu, "Drums: Percussion Shine", { { "b1freq", 35.0f } } },
+            { E::presoori, "Jazz: Barely There" },
+            { E::riiverbi, "Drums: Tight Room", { { "early", 100.0f }, { "diffusion", 100.0f }, { "level", 14.0f }, { "out_gain", -1.9f } } } } },
+        { "Drums: NiilBongo Metal 1, Kicks and Subs", "kick_live",
+          {
+            { E::iikuu, "Drums: Kick, Metal Click" },
+            { E::nakkimuki, "Kick: Metal Double Kick", { { "fat", 35.0f }, { "lard", 30.0f } } },
+            { E::limitteri, "Drums: Spikes Off, Body Stays", { { "gain", 2.0f }, { "clip", 2.0f }, { "out_gain", -2.3f } } } } },
+        { "Drums: NiilBongo Metal 2, Snares", "snare_live",
+          {
+            { E::iikuu, "Drums: Snare, Remove Ring" },
+            { E::dissari, "Drums: Snare Crack", { { "mix", 35.0f } } },
+            { E::presoori, "Drums: Snare Crack" },
+            { E::riiverbi, "Metal: Tight and Huge", { { "mode", 1.0f }, { "early", 100.0f }, { "diffusion", 100.0f }, { "level", 13.0f }, { "out_gain", 0.3f } } } } },
+        { "Drums: NiilBongo Metal 3, Claps and Snaps", "snare_live",
+          {
+            { E::presoori, "Drums: Snare Crack" },
+            { E::chorus, "Drums: Clap Crowd" },
+            { E::riiverbi, "Metal: Tight and Huge", { { "mode", 1.0f }, { "early", 100.0f }, { "diffusion", 100.0f }, { "level", 13.0f }, { "out_gain", -0.6f } } } } },
+        { "Drums: NiilBongo Metal 4, Toms", "perc_live",
+          {
+            { E::iikuu, "Drums: Toms, Big and Clear" },
+            { E::presoori, "Drums: Toms, Big Boom", { { "mix", 60.0f } } },
+            { E::riiverbi, "Metal: Tight and Huge", { { "mode", 1.0f }, { "early", 100.0f }, { "diffusion", 100.0f }, { "level", 13.0f }, { "lowcut", 120.0f }, { "out_gain", 1.9f } } } } },
+        { "Drums: NiilBongo Metal 5, Hats", "hats_live",
+          {
+            { E::nakkimuki, "Hats: Tight Tick" },
+            { E::diiassari, "Hats: Tamer" },
+            { E::riiverbi, "Metal: Tight and Huge", { { "mode", 1.0f }, { "early", 100.0f }, { "diffusion", 100.0f }, { "level", 5.0f }, { "out_gain", -0.7f } } } } },
+        { "Drums: NiilBongo Metal 6, Cymbals", "cymbals_live",
+          {
+            { E::diiassari, "Cymbals: Tamer" },
+            { E::moltibandi, "Drums: Tame Cymbals" },
+            { E::riiverbi, "Metal: Tight and Huge", { { "mode", 1.0f }, { "early", 100.0f }, { "diffusion", 100.0f }, { "level", 8.0f }, { "out_gain", 0.8f } } } } },
+        { "Drums: NiilBongo Metal 7, Percussion", "perc_live",
+          {
+            { E::iikuu, "Drums: Percussion Shine", { { "b1freq", 35.0f } } },
+            { E::presoori, "Drums: Bus Glue", { { "mix", 50.0f } } },
+            { E::riiverbi, "Metal: Tight and Huge", { { "mode", 1.0f }, { "early", 100.0f }, { "diffusion", 100.0f }, { "level", 11.0f }, { "out_gain", -1.6f } } } } },
+        { "Drums: NiilBongo Jazz 1, Kicks", "kick_live",
+          {
+            { E::iikuu, "Drums: Kick Punch", { { "b2gain", 1.5f }, { "b4gain", 1.0f } } },
+            { E::presoori, "Jazz: Barely There" },
+            { E::limitteri, "Basic: Peak Catcher" },
+            { E::riiverbi, "Drums: Brush Kit Jazz Room", { { "early", 100.0f }, { "diffusion", 100.0f }, { "level", 8.0f }, { "lowcut", 120.0f }, { "out_gain", -1.9f } } } } },
+        { "Drums: NiilBongo Jazz 2, Snares", "snare_live",
+          {
+            { E::iikuu, "Drums: Snare, Body and Crack", { { "b3gain", 1.0f } } },
+            { E::presoori, "Jazz: Barely There" },
+            { E::riiverbi, "Drums: Brush Kit Jazz Room", { { "early", 100.0f }, { "diffusion", 100.0f }, { "level", 14.0f }, { "out_gain", -2.0f } } } } },
+        { "Drums: NiilBongo Jazz 3, Snaps", "snare_live",
+          {
+            { E::presoori, "Jazz: Barely There" },
+            { E::loyly, "Drums: Tape Bus Glue" },
+            { E::riiverbi, "Drums: Brush Kit Jazz Room", { { "early", 100.0f }, { "diffusion", 100.0f }, { "level", 16.0f }, { "out_gain", -4.1f } } } } },
+        { "Drums: NiilBongo Jazz 4, Toms", "perc_live",
+          {
+            { E::iikuu, "Drums: Toms, Big and Clear" },
+            { E::presoori, "Jazz: Barely There" },
+            { E::riiverbi, "Drums: Brush Kit Jazz Room", { { "early", 100.0f }, { "diffusion", 100.0f }, { "level", 15.0f }, { "lowcut", 100.0f }, { "out_gain", -0.5f } } } } },
+        { "Drums: NiilBongo Jazz 5, Hats", "hats_live",
+          {
+            { E::iikuu, "Drums: Overheads, Smooth" },
+            { E::presoori, "Jazz: Barely There" },
+            { E::riiverbi, "Drums: Brush Kit Jazz Room", { { "early", 100.0f }, { "diffusion", 100.0f }, { "level", 9.0f }, { "out_gain", -1.6f } } } } },
+        { "Drums: NiilBongo Jazz 6, Cymbals", "cymbals_live",
+          {
+            { E::iikuu, "Drums: Overheads, Smooth" },
+            { E::loyly, "Drums: Tape Bus Glue" },
+            { E::riiverbi, "Drums: Brush Kit Jazz Room", { { "early", 100.0f }, { "diffusion", 100.0f }, { "level", 11.0f }, { "out_gain", 0.5f } } } } },
+        { "Drums: NiilBongo Jazz 7, Percussion", "perc_live",
+          {
+            { E::iikuu, "Drums: Percussion Shine", { { "b1freq", 70.0f } } },
+            { E::presoori, "Jazz: Barely There" },
+            { E::riiverbi, "Drums: Brush Kit Jazz Room", { { "early", 100.0f }, { "diffusion", 100.0f }, { "level", 15.0f }, { "out_gain", -2.8f } } } } },
+        { "Drums: NiilBongo Jazz 8, Brushes", "snare_live",
+          {
+            { E::iikuu, "Drums: Overheads, Smooth" },
+            { E::presoori, "Jazz: Barely There" },
+            { E::riiverbi, "Drums: Brush Kit Jazz Room", { { "early", 100.0f }, { "diffusion", 100.0f }, { "level", 14.0f }, { "out_gain", -0.2f } } } } },
+        { "Drums: NiilBongo Latin 1, Surdos", "kick_live",
+          {
+            { E::iikuu, "Drums: Kick Punch" },
+            { E::loyly, "Drums: Transformer Thump" },
+            { E::riiverbi, "Drums: Percussion, Wooden Room", { { "lowcut", 150.0f }, { "early", 100.0f }, { "diffusion", 100.0f }, { "level", 10.0f }, { "out_gain", -1.3f } } } } },
+        { "Drums: NiilBongo Latin 2, Congas and Bongos", "perc_live",
+          {
+            { E::iikuu, "Drums: Percussion Shine", { { "b1freq", 35.0f } } },
+            { E::presoori, "Jazz: Barely There" },
+            { E::riiverbi, "Drums: Percussion, Wooden Room", { { "lowcut", 150.0f }, { "early", 100.0f }, { "diffusion", 100.0f }, { "level", 15.0f }, { "out_gain", -1.8f } } } } },
+        { "Drums: NiilBongo Latin 3, Slaps and Touches", "perc_live",
+          {
+            { E::iikuu, "Drums: Percussion Shine", { { "b1freq", 70.0f } } },
+            { E::loyly, "Drums: Tape Bus Glue" },
+            { E::riiverbi, "Drums: Percussion, Wooden Room", { { "lowcut", 150.0f }, { "early", 100.0f }, { "diffusion", 100.0f }, { "level", 14.0f }, { "out_gain", -1.2f } } } } },
+        { "Drums: NiilBongo Latin 4, Wood", "perc_live",
+          {
+            { E::iikuu, "Drums: Percussion Shine" },
+            { E::presoori, "Drums: Bus Glue", { { "mix", 50.0f } } },
+            { E::riiverbi, "Drums: Percussion, Wooden Room", { { "lowcut", 150.0f }, { "early", 100.0f }, { "diffusion", 100.0f }, { "level", 15.0f }, { "out_gain", -1.0f } } } } },
+        { "Drums: NiilBongo Latin 5, Shakers and Scrapers", "hats_live",
+          {
+            { E::iikuu, "Drums: Hi-Hats, Clean Sparkle" },
+            { E::diiassari, "Hats: Tamer" },
+            { E::riiverbi, "Drums: Percussion, Wooden Room", { { "lowcut", 150.0f }, { "early", 100.0f }, { "diffusion", 100.0f }, { "level", 9.0f }, { "out_gain", 1.8f } } } } },
+        { "Drums: NiilBongo Latin 6, Bells", "perc_machine",
+          {
+            { E::iikuu, "Drums: Percussion Shine" },
+            { E::diiassari, "Hats: Tamer" },
+            { E::riiverbi, "Drums: Percussion, Wooden Room", { { "lowcut", 150.0f }, { "early", 100.0f }, { "diffusion", 100.0f }, { "level", 11.0f }, { "out_gain", -0.3f } } } } },
+        { "Drums: NiilBongo Latin 7, Timbales", "perc_live",
+          {
+            { E::iikuu, "Drums: Percussion Shine", { { "b1freq", 70.0f } } },
+            { E::presoori, "Funk: Pocket", { { "mix", 50.0f } } },
+            { E::riiverbi, "Drums: Percussion, Wooden Room", { { "lowcut", 150.0f }, { "early", 100.0f }, { "diffusion", 100.0f }, { "level", 15.0f }, { "out_gain", -2.4f } } } } },
+        { "Drums: NiilBongo Latin 8, Cuicas and Whistle", "perc_live",
+          {
+            { E::iikuu, "Drums: Percussion Shine", { { "b1freq", 35.0f } } },
+            { E::diilei, "Percussion: Wide Bounce", { { "level", 10.0f }, { "feedback", 15.0f } } },
+            { E::riiverbi, "Drums: Percussion, Wooden Room", { { "lowcut", 150.0f }, { "early", 100.0f }, { "diffusion", 100.0f }, { "level", 16.0f }, { "out_gain", -0.6f } } } } },
+        { "Drums: NiilBongo Afro 1, Low Drums", "kick_live",
+          {
+            { E::iikuu, "Drums: Kick Punch" },
+            { E::takakontti, "Start Here: Kick, More Weight", { { "boost", 2.0f }, { "frequency", 60.0f }, { "level", -1.0f } } },
+            { E::riiverbi, "Drums: Percussion, Wooden Room", { { "lowcut", 150.0f }, { "early", 100.0f }, { "diffusion", 100.0f }, { "decay", 1.0f }, { "level", 11.0f }, { "out_gain", -0.8f } } } } },
+        { "Drums: NiilBongo Afro 2, Djembes and Drums", "perc_live",
+          {
+            { E::iikuu, "Drums: Percussion Shine", { { "b1freq", 35.0f } } },
+            { E::presoori, "Jazz: Barely There" },
+            { E::riiverbi, "Drums: Percussion, Wooden Room", { { "lowcut", 150.0f }, { "early", 100.0f }, { "diffusion", 100.0f }, { "decay", 1.0f }, { "level", 15.0f }, { "out_gain", -1.6f } } } } },
+        { "Drums: NiilBongo Afro 3, Slaps and Touches", "perc_live",
+          {
+            { E::iikuu, "Drums: Percussion Shine", { { "b1freq", 70.0f } } },
+            { E::loyly, "Drums: Tape Bus Glue" },
+            { E::riiverbi, "Drums: Percussion, Wooden Room", { { "lowcut", 150.0f }, { "early", 100.0f }, { "diffusion", 100.0f }, { "decay", 1.0f }, { "level", 14.0f }, { "out_gain", -1.5f } } } } },
+        { "Drums: NiilBongo Afro 4, Wood and Claps", "perc_live",
+          {
+            { E::iikuu, "Drums: Percussion Shine" },
+            { E::presoori, "Drums: Bus Glue", { { "mix", 50.0f } } },
+            { E::riiverbi, "Drums: Percussion, Wooden Room", { { "lowcut", 150.0f }, { "early", 100.0f }, { "diffusion", 100.0f }, { "decay", 1.0f }, { "level", 15.0f }, { "out_gain", -1.1f } } } } },
+        { "Drums: NiilBongo Afro 5, Shakers", "hats_live",
+          {
+            { E::iikuu, "Drums: Hi-Hats, Clean Sparkle" },
+            { E::diiassari, "Hats: Tamer" },
+            { E::riiverbi, "Drums: Percussion, Wooden Room", { { "lowcut", 150.0f }, { "early", 100.0f }, { "diffusion", 100.0f }, { "decay", 1.0f }, { "level", 9.0f }, { "out_gain", 2.3f } } } } },
+        { "Drums: NiilBongo Afro 6, Bells", "perc_machine",
+          {
+            { E::iikuu, "Drums: Percussion Shine" },
+            { E::diiassari, "Hats: Tamer" },
+            { E::riiverbi, "Drums: Percussion, Wooden Room", { { "lowcut", 150.0f }, { "early", 100.0f }, { "diffusion", 100.0f }, { "decay", 1.0f }, { "level", 12.0f }, { "out_gain", -0.1f } } } } },
+        { "Drums: NiilBongo Afro 7, Balafons and Log Drums", "perc_live",
+          {
+            { E::iikuu, "Drums: Percussion Shine", { { "b1freq", 70.0f } } },
+            { E::loyly, "Drums: Tape Bus Glue" },
+            { E::riiverbi, "Drums: Percussion, Wooden Room", { { "lowcut", 150.0f }, { "early", 100.0f }, { "diffusion", 100.0f }, { "decay", 1.0f }, { "level", 16.0f }, { "out_gain", -0.1f } } } } },
+        { "Drums: NiilBongo Afro 8, Talking Drums and Udus", "perc_live",
+          {
+            { E::iikuu, "Drums: Percussion Shine", { { "b1freq", 35.0f } } },
+            { E::chorus, "Percussion: Two Players", { { "mix", 50.0f } } },
+            { E::riiverbi, "Drums: Percussion, Wooden Room", { { "lowcut", 150.0f }, { "early", 100.0f }, { "diffusion", 100.0f }, { "decay", 1.0f }, { "level", 16.0f }, { "out_gain", 0.2f } } } } },
+        { "Drums: NiilBongo Middle Eastern 1, Low Drums", "kick_live",
+          {
+            { E::iikuu, "Drums: Kick Punch" },
+            { E::loyly, "Drums: Transformer Thump" },
+            { E::riiverbi, "Drums: Percussion, Wooden Room", { { "lowcut", 150.0f }, { "early", 100.0f }, { "diffusion", 100.0f }, { "decay", 1.2f }, { "level", 12.0f }, { "out_gain", -0.2f } } } } },
+        { "Drums: NiilBongo Middle Eastern 2, Frame Drums and Naqqaras", "perc_live",
+          {
+            { E::iikuu, "Drums: Percussion Shine", { { "b1freq", 35.0f } } },
+            { E::presoori, "Jazz: Barely There" },
+            { E::riiverbi, "Drums: Percussion, Wooden Room", { { "lowcut", 150.0f }, { "early", 100.0f }, { "diffusion", 100.0f }, { "decay", 1.2f }, { "level", 16.0f }, { "out_gain", -2.0f } } } } },
+        { "Drums: NiilBongo Middle Eastern 3, Slaps and Touches", "perc_live",
+          {
+            { E::iikuu, "Drums: Percussion Shine", { { "b1freq", 70.0f } } },
+            { E::presoori, "Drums: Snare Crack", { { "mix", 40.0f } } },
+            { E::riiverbi, "Drums: Percussion, Wooden Room", { { "lowcut", 150.0f }, { "early", 100.0f }, { "diffusion", 100.0f }, { "decay", 1.2f }, { "level", 15.0f }, { "out_gain", -1.9f } } } } },
+        { "Drums: NiilBongo Middle Eastern 4, Wood and Claps", "perc_live",
+          {
+            { E::iikuu, "Drums: Percussion Shine" },
+            { E::presoori, "Drums: Bus Glue", { { "mix", 50.0f } } },
+            { E::riiverbi, "Drums: Percussion, Wooden Room", { { "lowcut", 150.0f }, { "early", 100.0f }, { "diffusion", 100.0f }, { "decay", 1.2f }, { "level", 16.0f }, { "out_gain", -1.6f } } } } },
+        { "Drums: NiilBongo Middle Eastern 5, Shakers", "hats_live",
+          {
+            { E::iikuu, "Drums: Hi-Hats, Clean Sparkle" },
+            { E::diiassari, "Hats: Tamer" },
+            { E::riiverbi, "Drums: Percussion, Wooden Room", { { "lowcut", 150.0f }, { "early", 100.0f }, { "diffusion", 100.0f }, { "decay", 1.2f }, { "level", 10.0f }, { "out_gain", 1.2f } } } } },
+        { "Drums: NiilBongo Middle Eastern 6, Bells and Zills", "perc_machine",
+          {
+            { E::iikuu, "Drums: Percussion Shine" },
+            { E::diiassari, "Hats: Tamer" },
+            { E::riiverbi, "Drums: Percussion, Wooden Room", { { "lowcut", 150.0f }, { "early", 100.0f }, { "diffusion", 100.0f }, { "decay", 1.2f }, { "level", 14.0f }, { "out_gain", -1.3f } } } } },
+        { "Drums: NiilBongo Middle Eastern 7, Riq", "perc_live",
+          {
+            { E::iikuu, "Drums: Percussion Shine", { { "b1freq", 70.0f } } },
+            { E::presoori, "Jazz: Barely There" },
+            { E::riiverbi, "Drums: Percussion, Wooden Room", { { "lowcut", 150.0f }, { "early", 100.0f }, { "diffusion", 100.0f }, { "decay", 1.2f }, { "level", 15.0f }, { "out_gain", -2.4f } } } } },
+        { "Drums: NiilBongo Middle Eastern 8, Davul and Rolls", "perc_live",
+          {
+            { E::iikuu, "Drums: Percussion Shine", { { "b1freq", 35.0f } } },
+            { E::loyly, "Drums: Tape Bus Glue" },
+            { E::riiverbi, "Drums: Percussion, Wooden Room", { { "lowcut", 150.0f }, { "early", 100.0f }, { "diffusion", 100.0f }, { "decay", 1.2f }, { "level", 17.0f }, { "out_gain", -2.1f } } } } },
+        { "Drums: NiilBongo Indian 1, Low Drums", "kick_live",
+          {
+            { E::iikuu, "Drums: Kick Punch" },
+            { E::loyly, "Drums: Transformer Thump" },
+            { E::riiverbi, "Drums: Percussion, Wooden Room", { { "lowcut", 150.0f }, { "early", 100.0f }, { "diffusion", 100.0f }, { "decay", 1.1f }, { "level", 11.0f } } } } },
+        { "Drums: NiilBongo Indian 2, Tablas and Drums", "perc_live",
+          {
+            { E::iikuu, "Drums: Percussion Shine", { { "b1freq", 35.0f } } },
+            { E::presoori, "Jazz: Barely There" },
+            { E::riiverbi, "Drums: Percussion, Wooden Room", { { "lowcut", 150.0f }, { "early", 100.0f }, { "diffusion", 100.0f }, { "decay", 1.1f }, { "level", 15.0f }, { "out_gain", -2.0f } } } } },
+        { "Drums: NiilBongo Indian 3, Slaps and Touches", "perc_live",
+          {
+            { E::iikuu, "Drums: Percussion Shine", { { "b1freq", 70.0f } } },
+            { E::presoori, "Drums: Snare Crack", { { "mix", 40.0f } } },
+            { E::riiverbi, "Drums: Percussion, Wooden Room", { { "lowcut", 150.0f }, { "early", 100.0f }, { "diffusion", 100.0f }, { "decay", 1.1f }, { "level", 14.0f }, { "out_gain", -1.9f } } } } },
+        { "Drums: NiilBongo Indian 4, Clay and Wood", "perc_live",
+          {
+            { E::iikuu, "Drums: Percussion Shine", { { "b1freq", 70.0f } } },
+            { E::loyly, "Drums: Tape Bus Glue" },
+            { E::riiverbi, "Drums: Percussion, Wooden Room", { { "lowcut", 150.0f }, { "early", 100.0f }, { "diffusion", 100.0f }, { "decay", 1.1f }, { "level", 15.0f }, { "out_gain", -1.2f } } } } },
+        { "Drums: NiilBongo Indian 5, Shakers", "hats_live",
+          {
+            { E::iikuu, "Drums: Hi-Hats, Clean Sparkle" },
+            { E::diiassari, "Hats: Tamer" },
+            { E::riiverbi, "Drums: Percussion, Wooden Room", { { "lowcut", 150.0f }, { "early", 100.0f }, { "diffusion", 100.0f }, { "decay", 1.1f }, { "level", 9.0f }, { "out_gain", 2.0f } } } } },
+        { "Drums: NiilBongo Indian 6, Bells and Manjiras", "perc_machine",
+          {
+            { E::iikuu, "Drums: Percussion Shine" },
+            { E::diiassari, "Hats: Tamer" },
+            { E::riiverbi, "Drums: Percussion, Wooden Room", { { "lowcut", 150.0f }, { "early", 100.0f }, { "diffusion", 100.0f }, { "decay", 1.1f }, { "level", 14.0f }, { "out_gain", -0.7f } } } } },
+        { "Drums: NiilBongo Indian 7, Mridangam", "perc_live",
+          {
+            { E::iikuu, "Drums: Percussion Shine", { { "b1freq", 35.0f } } },
+            { E::loyly, "Drums: Tape Bus Glue" },
+            { E::riiverbi, "Drums: Percussion, Wooden Room", { { "lowcut", 150.0f }, { "early", 100.0f }, { "diffusion", 100.0f }, { "decay", 1.1f }, { "level", 15.0f }, { "out_gain", -1.1f } } } } },
+        { "Drums: NiilBongo Indian 8, Kanjira and Damru", "perc_live",
+          {
+            { E::iikuu, "Drums: Percussion Shine", { { "b1freq", 35.0f } } },
+            { E::presoori, "Jazz: Barely There" },
+            { E::riiverbi, "Drums: Percussion, Wooden Room", { { "lowcut", 150.0f }, { "early", 100.0f }, { "diffusion", 100.0f }, { "decay", 1.1f }, { "level", 16.0f }, { "out_gain", -2.2f } } } } },
+        { "Drums: NiilBongo Orchestral 1, Bass Drums", "kick_live",
+          {
+            { E::iikuu, "Drums: Kick Punch" },
+            { E::loyly, "Drums: Transformer Thump" },
+            { E::riiverbi, "Cinematic: Trailer Hit Hall", { { "mode", 1.0f }, { "damping", 7000.0f }, { "bassmult", 1.0f }, { "lowcut", 80.0f }, { "predelay", 20.0f }, { "early", 100.0f }, { "diffusion", 100.0f }, { "decay", 2.4f }, { "level", 18.0f }, { "out_gain", -1.3f } } } } },
+        { "Drums: NiilBongo Orchestral 2, Timpani and Concert Toms", "perc_live",
+          {
+            { E::iikuu, "Drums: Toms, Big and Clear" },
+            { E::presoori, "Jazz: Barely There" },
+            { E::riiverbi, "Cinematic: Trailer Hit Hall", { { "mode", 1.0f }, { "damping", 7000.0f }, { "bassmult", 1.0f }, { "lowcut", 80.0f }, { "predelay", 20.0f }, { "early", 100.0f }, { "diffusion", 100.0f }, { "decay", 2.4f }, { "level", 20.0f }, { "out_gain", -0.5f } } } } },
+        { "Drums: NiilBongo Orchestral 3, Snares", "snare_live",
+          {
+            { E::iikuu, "Drums: Snare, Body and Crack", { { "b3gain", 1.0f } } },
+            { E::presoori, "Jazz: Barely There" },
+            { E::riiverbi, "Cinematic: Trailer Hit Hall", { { "mode", 1.0f }, { "damping", 7000.0f }, { "bassmult", 1.0f }, { "lowcut", 80.0f }, { "predelay", 20.0f }, { "early", 100.0f }, { "diffusion", 100.0f }, { "decay", 2.4f }, { "level", 18.0f }, { "out_gain", -2.2f } } } } },
+        { "Drums: NiilBongo Orchestral 4, Wood", "perc_live",
+          {
+            { E::iikuu, "Drums: Percussion Shine" },
+            { E::presoori, "Jazz: Barely There" },
+            { E::riiverbi, "Cinematic: Trailer Hit Hall", { { "mode", 1.0f }, { "damping", 7000.0f }, { "bassmult", 1.0f }, { "lowcut", 80.0f }, { "predelay", 20.0f }, { "early", 100.0f }, { "diffusion", 100.0f }, { "decay", 2.4f }, { "level", 20.0f }, { "out_gain", -2.6f } } } } },
+        { "Drums: NiilBongo Orchestral 5, Shakers", "hats_live",
+          {
+            { E::iikuu, "Drums: Hi-Hats, Clean Sparkle" },
+            { E::diiassari, "Hats: Tamer" },
+            { E::riiverbi, "Cinematic: Trailer Hit Hall", { { "mode", 1.0f }, { "damping", 7000.0f }, { "bassmult", 1.0f }, { "lowcut", 80.0f }, { "predelay", 20.0f }, { "early", 100.0f }, { "diffusion", 100.0f }, { "decay", 2.4f }, { "level", 16.0f }, { "out_gain", 0.7f } } } } },
+        { "Drums: NiilBongo Orchestral 6, Cymbals and Gongs", "cymbals_live",
+          {
+            { E::iikuu, "Drums: Overheads, Smooth", { { "b1freq", 30.0f } } },
+            { E::presoori, "Drums: Overheads, Gentle" },
+            { E::riiverbi, "Cinematic: Trailer Hit Hall", { { "mode", 1.0f }, { "damping", 7000.0f }, { "bassmult", 1.0f }, { "lowcut", 80.0f }, { "predelay", 20.0f }, { "early", 100.0f }, { "diffusion", 100.0f }, { "decay", 2.4f }, { "level", 16.0f }, { "out_gain", 0.5f } } } } },
+        { "Drums: NiilBongo Orchestral 7, Tuned Bars and Bells", "perc_live",
+          {
+            { E::iikuu, "Drums: Overheads, Smooth", { { "b1freq", 30.0f } } },
+            { E::chorus, "Percussion: Two Players", { { "mix", 30.0f } } },
+            { E::riiverbi, "Cinematic: Trailer Hit Hall", { { "mode", 1.0f }, { "damping", 7000.0f }, { "bassmult", 1.0f }, { "lowcut", 80.0f }, { "predelay", 20.0f }, { "early", 100.0f }, { "diffusion", 100.0f }, { "decay", 2.4f }, { "level", 20.0f }, { "out_gain", 1.4f } } } } },
+        { "Drums: NiilBongo Orchestral 8, Hits and Effects", "perc_live",
+          {
+            { E::iikuu, "Drums: Percussion Shine", { { "b1freq", 35.0f } } },
+            { E::presoori, "Jazz: Barely There" },
+            { E::riiverbi, "Cinematic: Trailer Hit Hall", { { "mode", 1.0f }, { "damping", 7000.0f }, { "bassmult", 1.0f }, { "lowcut", 80.0f }, { "predelay", 20.0f }, { "early", 100.0f }, { "diffusion", 100.0f }, { "decay", 2.4f }, { "level", 20.0f }, { "out_gain", -3.0f } } } } },
+        { "Drums: NiilBongo Foley 1, Low Thumps", "kick_live",
+          {
+            { E::iikuu, "Drums: Kick Punch" },
+            { E::loyly, "Drums: Transformer Thump" },
+            { E::riiverbi, "Drums: Tight Room", { { "early", 100.0f }, { "diffusion", 100.0f }, { "level", 10.0f }, { "out_gain", -0.9f } } } } },
+        { "Drums: NiilBongo Foley 2, Knocks and Taps", "perc_machine",
+          {
+            { E::iikuu, "Drums: Percussion Shine", { { "b1freq", 70.0f } } },
+            { E::presoori, "Drums: Snare Crack", { { "mix", 50.0f } } },
+            { E::riiverbi, "Drums: Tight Room", { { "early", 100.0f }, { "diffusion", 100.0f }, { "level", 14.0f }, { "out_gain", -1.2f } } } } },
+        { "Drums: NiilBongo Foley 3, Claps and Snaps", "snare_live",
+          {
+            { E::iikuu, "Drums: Snare, Body and Crack" },
+            { E::presoori, "Drums: Snare Crack", { { "mix", 40.0f } } },
+            { E::riiverbi, "Drums: Tight Room", { { "early", 100.0f }, { "diffusion", 100.0f }, { "level", 15.0f }, { "out_gain", -1.9f } } } } },
+        { "Drums: NiilBongo Foley 4, Wood and Sticks", "perc_machine",
+          {
+            { E::iikuu, "Drums: Percussion Shine" },
+            { E::presoori, "Drums: Bus Glue", { { "mix", 50.0f } } },
+            { E::riiverbi, "Drums: Tight Room", { { "early", 100.0f }, { "diffusion", 100.0f }, { "level", 13.0f }, { "out_gain", -0.8f } } } } },
+        { "Drums: NiilBongo Foley 5, Rustles and Shakes", "hats_live",
+          {
+            { E::iikuu, "Drums: Hi-Hats, Clean Sparkle" },
+            { E::diiassari, "Hats: Tamer" },
+            { E::riiverbi, "Drums: Tight Room", { { "early", 100.0f }, { "diffusion", 100.0f }, { "level", 9.0f }, { "out_gain", 1.1f } } } } },
+        { "Drums: NiilBongo Foley 6, Metal and Glass", "perc_machine",
+          {
+            { E::iikuu, "Drums: Percussion Shine" },
+            { E::diiassari, "Hats: Tamer" },
+            { E::riiverbi, "Drums: Tight Room", { { "early", 100.0f }, { "diffusion", 100.0f }, { "level", 13.0f }, { "out_gain", -1.0f } } } } },
+        { "Drums: NiilBongo Foley 7, Bottle and Rubber Notes", "perc_live",
+          {
+            { E::iikuu, "Drums: Percussion Shine", { { "b1freq", 35.0f } } },
+            { E::loyly, "Drums: Tape Bus Glue" },
+            { E::riiverbi, "Drums: Tight Room", { { "early", 100.0f }, { "diffusion", 100.0f }, { "level", 15.0f }, { "out_gain", -0.9f } } } } },
+        { "Drums: NiilBongo Foley 8, Effects", "perc_live",
+          {
+            { E::iikuu, "Drums: Percussion Shine", { { "b1freq", 35.0f } } },
+            { E::loyly, "Drums: Tape Bus Glue" },
+            { E::riiverbi, "Drums: Tight Room", { { "early", 100.0f }, { "diffusion", 100.0f }, { "level", 16.0f }, { "out_gain", -2.1f } } } } },
+        { "Drums: NiilBongo Metal and Bells 1, Low Booms", "kick_live",
+          {
+            { E::iikuu, "Drums: Kick Punch" },
+            { E::takakontti, "Start Here: Kick, More Weight", { { "boost", 2.0f }, { "frequency", 50.0f }, { "level", -1.0f } } },
+            { E::riiverbi, "Cinematic: Trailer Hit Hall", { { "mode", 1.0f }, { "damping", 7000.0f }, { "bassmult", 1.0f }, { "lowcut", 80.0f }, { "predelay", 20.0f }, { "early", 100.0f }, { "diffusion", 100.0f }, { "decay", 2.0f }, { "level", 16.0f }, { "out_gain", -1.1f } } } } },
+        { "Drums: NiilBongo Metal and Bells 2, Big Metal Hits", "perc_machine",
+          {
+            { E::iikuu, "Drums: Percussion Shine", { { "b1freq", 70.0f } } },
+            { E::presoori, "Drums: Bus Glue", { { "mix", 50.0f } } },
+            { E::riiverbi, "Cinematic: Trailer Hit Hall", { { "mode", 1.0f }, { "damping", 7000.0f }, { "bassmult", 1.0f }, { "lowcut", 80.0f }, { "predelay", 20.0f }, { "early", 100.0f }, { "diffusion", 100.0f }, { "decay", 2.0f }, { "level", 17.0f }, { "out_gain", -0.1f } } } } },
+        { "Drums: NiilBongo Metal and Bells 3, Small Metal Hits", "perc_machine",
+          {
+            { E::iikuu, "Drums: Percussion Shine" },
+            { E::diiassari, "Hats: Tamer" },
+            { E::riiverbi, "Cinematic: Trailer Hit Hall", { { "mode", 1.0f }, { "damping", 7000.0f }, { "bassmult", 1.0f }, { "lowcut", 80.0f }, { "predelay", 20.0f }, { "early", 100.0f }, { "diffusion", 100.0f }, { "decay", 2.0f }, { "level", 16.0f }, { "out_gain", -0.3f } } } } },
+        { "Drums: NiilBongo Metal and Bells 4, Cowbells and Triangles", "perc_machine",
+          {
+            { E::iikuu, "Drums: Percussion Shine" },
+            { E::diiassari, "Hats: Tamer" },
+            { E::riiverbi, "Cinematic: Trailer Hit Hall", { { "mode", 1.0f }, { "damping", 7000.0f }, { "bassmult", 1.0f }, { "lowcut", 80.0f }, { "predelay", 20.0f }, { "early", 100.0f }, { "diffusion", 100.0f }, { "decay", 2.0f }, { "level", 16.0f }, { "out_gain", -0.3f } } } } },
+        { "Drums: NiilBongo Metal and Bells 5, Chimes and Jingles", "hats_live",
+          {
+            { E::iikuu, "Drums: Hi-Hats, Clean Sparkle" },
+            { E::diiassari, "Hats: Tamer" },
+            { E::riiverbi, "Cinematic: Trailer Hit Hall", { { "mode", 1.0f }, { "damping", 7000.0f }, { "bassmult", 1.0f }, { "lowcut", 80.0f }, { "predelay", 20.0f }, { "early", 100.0f }, { "diffusion", 100.0f }, { "decay", 2.0f }, { "level", 14.0f }, { "out_gain", 0.6f } } } } },
+        { "Drums: NiilBongo Metal and Bells 6, Gongs and Sheets", "cymbals_live",
+          {
+            { E::iikuu, "Drums: Overheads, Smooth", { { "b1freq", 30.0f } } },
+            { E::presoori, "Drums: Overheads, Gentle" },
+            { E::riiverbi, "Cinematic: Trailer Hit Hall", { { "mode", 1.0f }, { "damping", 7000.0f }, { "bassmult", 1.0f }, { "lowcut", 80.0f }, { "predelay", 20.0f }, { "early", 100.0f }, { "diffusion", 100.0f }, { "decay", 2.0f }, { "level", 15.0f }, { "out_gain", 0.5f } } } } },
+        { "Drums: NiilBongo Metal and Bells 7, Bells", "perc_machine",
+          {
+            { E::iikuu, "Drums: Overheads, Smooth", { { "b1freq", 30.0f } } },
+            { E::loyly, "Drums: Tape Bus Glue", { { "mix", 50.0f } } },
+            { E::riiverbi, "Cinematic: Trailer Hit Hall", { { "mode", 1.0f }, { "damping", 7000.0f }, { "bassmult", 1.0f }, { "lowcut", 80.0f }, { "predelay", 20.0f }, { "early", 100.0f }, { "diffusion", 100.0f }, { "decay", 2.0f }, { "level", 18.0f }, { "out_gain", 0.4f } } } } },
+        { "Drums: NiilBongo Metal and Bells 8, Springs and Chains", "perc_machine",
+          {
+            { E::iikuu, "Drums: Percussion Shine", { { "b1freq", 35.0f } } },
+            { E::loyly, "Drums: Tape Bus Glue" },
+            { E::riiverbi, "Cinematic: Trailer Hit Hall", { { "mode", 1.0f }, { "damping", 7000.0f }, { "bassmult", 1.0f }, { "lowcut", 80.0f }, { "predelay", 20.0f }, { "early", 100.0f }, { "diffusion", 100.0f }, { "decay", 2.0f }, { "level", 18.0f }, { "out_gain", -2.5f } } } } },
+        { "Drums: NiilBongo Synthetic 1, Kicks and Subs", "kick_machine",
+          {
+            { E::iikuu, "Drums: Kick, Click and Thump", { { "b2gain", 1.5f }, { "b3gain", -3.0f } } },
+            { E::takakontti, "Start Here: Kick, More Weight", { { "boost", 3.0f }, { "frequency", 50.0f }, { "level", -1.5f } } },
+            { E::limitteri, "Drums: Spikes Off, Body Stays", { { "gain", 2.0f }, { "clip", 2.0f }, { "out_gain", -2.6f } } } } },
+        { "Drums: NiilBongo Synthetic 2, Snare and Noise", "snare_machine",
+          {
+            { E::iikuu, "Drums: Snare, Body and Crack" },
+            { E::presoori, "Drums: Snare Crack" },
+            { E::riiverbi, "Electronic: Short Club Room", { { "early", 100.0f }, { "diffusion", 100.0f }, { "level", 15.0f }, { "out_gain", -1.1f } } } } },
+        { "Drums: NiilBongo Synthetic 3, Zaps", "perc_live",
+          {
+            { E::iikuu, "Drums: Percussion Shine", { { "b1freq", 70.0f } } },
+            { E::presoori, "Drums: Bus Glue", { { "mix", 50.0f } } },
+            { E::riiverbi, "Electronic: Short Club Room", { { "early", 100.0f }, { "diffusion", 100.0f }, { "level", 15.0f }, { "out_gain", -1.3f } } } } },
+        { "Drums: NiilBongo Synthetic 4, Clicks and Blips", "perc_machine",
+          {
+            { E::iikuu, "Drums: Percussion Shine" },
+            { E::diilei, "Electronic: Minimal Click Echo", { { "level", 14.0f }, { "feedback", 25.0f } } },
+            { E::riiverbi, "Electronic: Short Club Room", { { "early", 100.0f }, { "diffusion", 100.0f }, { "level", 15.0f }, { "out_gain", -1.1f } } } } },
+        { "Drums: NiilBongo Synthetic 5, Toms", "perc_live",
+          {
+            { E::iikuu, "Drums: Toms, Big and Clear" },
+            { E::presoori, "Drums: Toms, Big Boom", { { "mix", 60.0f } } },
+            { E::riiverbi, "Electronic: Short Club Room", { { "early", 100.0f }, { "diffusion", 100.0f }, { "level", 16.0f }, { "lowcut", 150.0f }, { "out_gain", 2.0f } } } } },
+        { "Drums: NiilBongo Synthetic 6, Shakers", "hats_live",
+          {
+            { E::iikuu, "Drums: Hi-Hats, Clean Sparkle" },
+            { E::diiassari, "Hats: Tamer" },
+            { E::riiverbi, "Electronic: Short Club Room", { { "early", 100.0f }, { "diffusion", 100.0f }, { "level", 9.0f }, { "out_gain", 2.3f } } } } },
+        { "Drums: NiilBongo Synthetic 7, Tuned Percussion", "perc_machine",
+          {
+            { E::iikuu, "Drums: Percussion Shine", { { "b1freq", 70.0f } } },
+            { E::chorus, "Percussion: Two Players", { { "mix", 40.0f } } },
+            { E::riiverbi, "Electronic: Short Club Room", { { "early", 100.0f }, { "diffusion", 100.0f }, { "level", 18.0f }, { "out_gain", -1.0f } } } } },
+        { "Drums: NiilBongo Synthetic 8, Effects", "perc_machine",
+          {
+            { E::iikuu, "Drums: Percussion Shine", { { "b1freq", 35.0f } } },
+            { E::presoori, "Drums: Bus Glue", { { "mix", 50.0f } } },
+            { E::riiverbi, "Electronic: Short Club Room", { { "early", 100.0f }, { "diffusion", 100.0f }, { "level", 20.0f }, { "decay", 1.4f }, { "out_gain", -0.9f } } } } },
+        { "Drums: NiilBongo Cinematic Acoustic 1, Giant and Bass Drums", "kick_live",
+          {
+            { E::iikuu, "Drums: Kick Punch", { { "b3gain", -2.0f } } },
+            { E::takakontti, "Start Here: Kick, More Weight", { { "boost", 4.0f }, { "frequency", 42.0f }, { "level", -1.5f } } },
+            { E::riiverbi, "Cinematic: Trailer Hit Hall", { { "mode", 1.0f }, { "damping", 7000.0f }, { "bassmult", 1.0f }, { "lowcut", 80.0f }, { "predelay", 20.0f }, { "early", 100.0f }, { "diffusion", 100.0f }, { "decay", 4.0f }, { "duck", 25.0f }, { "width", 130.0f }, { "level", 24.0f }, { "out_gain", -0.4f } } } } },
+        { "Drums: NiilBongo Cinematic Acoustic 2, Taikos, Toms, Frame Drums", "perc_live",
+          {
+            { E::iikuu, "Drums: Toms, Big and Clear" },
+            { E::nakkimuki, "Drums: Thick Kit", { { "fat", 20.0f }, { "grease", 20.0f }, { "monobass", 0.0f } } },
+            { E::riiverbi, "Cinematic: Trailer Hit Hall", { { "mode", 1.0f }, { "damping", 7000.0f }, { "bassmult", 1.0f }, { "lowcut", 80.0f }, { "predelay", 20.0f }, { "early", 100.0f }, { "diffusion", 100.0f }, { "decay", 4.0f }, { "duck", 25.0f }, { "width", 130.0f }, { "level", 30.0f }, { "out_gain", 0.9f } } } } },
+        { "Drums: NiilBongo Cinematic Acoustic 3, Timpani", "perc_live",
+          {
+            { E::iikuu, "Drums: Toms, Big and Clear" },
+            { E::presoori, "Jazz: Barely There" },
+            { E::riiverbi, "Cinematic: Trailer Hit Hall", { { "mode", 1.0f }, { "damping", 7000.0f }, { "bassmult", 1.0f }, { "lowcut", 80.0f }, { "predelay", 20.0f }, { "early", 100.0f }, { "diffusion", 100.0f }, { "decay", 4.0f }, { "duck", 25.0f }, { "width", 130.0f }, { "level", 28.0f }, { "out_gain", -0.7f } } } } },
+        { "Drums: NiilBongo Cinematic Acoustic 4, Sticks and Wood", "perc_live",
+          {
+            { E::iikuu, "Drums: Percussion Shine", { { "b1freq", 70.0f } } },
+            { E::presoori, "Drums: Snare Crack", { { "mix", 40.0f } } },
+            { E::riiverbi, "Cinematic: Trailer Hit Hall", { { "mode", 1.0f }, { "damping", 7000.0f }, { "bassmult", 1.0f }, { "lowcut", 80.0f }, { "predelay", 20.0f }, { "early", 100.0f }, { "diffusion", 100.0f }, { "decay", 4.0f }, { "duck", 25.0f }, { "width", 130.0f }, { "level", 26.0f }, { "out_gain", -1.4f } } } } },
+        { "Drums: NiilBongo Cinematic Acoustic 5, Steel and Doors", "perc_machine",
+          {
+            { E::iikuu, "Drums: Percussion Shine", { { "b1freq", 35.0f } } },
+            { E::loyly, "Drums: Tape Bus Glue" },
+            { E::riiverbi, "Cinematic: Trailer Hit Hall", { { "mode", 1.0f }, { "damping", 7000.0f }, { "bassmult", 1.0f }, { "lowcut", 80.0f }, { "predelay", 20.0f }, { "early", 100.0f }, { "diffusion", 100.0f }, { "decay", 4.0f }, { "duck", 25.0f }, { "width", 130.0f }, { "level", 28.0f }, { "out_gain", -1.3f } } } } },
+        { "Drums: NiilBongo Cinematic Acoustic 6, Cymbals and Tam-tam", "cymbals_live",
+          {
+            { E::iikuu, "Drums: Overheads, Smooth", { { "b1freq", 30.0f } } },
+            { E::presoori, "Drums: Overheads, Gentle" },
+            { E::riiverbi, "Cinematic: Trailer Hit Hall", { { "mode", 1.0f }, { "damping", 7000.0f }, { "bassmult", 1.0f }, { "lowcut", 80.0f }, { "predelay", 20.0f }, { "early", 100.0f }, { "diffusion", 100.0f }, { "decay", 4.0f }, { "duck", 25.0f }, { "width", 130.0f }, { "level", 24.0f }, { "out_gain", 0.7f } } } } },
+        { "Drums: NiilBongo Cinematic Acoustic 7, Piano, Strings and Bell", "perc_live",
+          {
+            { E::iikuu, "Drums: Percussion Shine", { { "b1freq", 35.0f } } },
+            { E::loyly, "Drums: Tape Bus Glue" },
+            { E::riiverbi, "Cinematic: Trailer Hit Hall", { { "mode", 1.0f }, { "damping", 7000.0f }, { "bassmult", 1.0f }, { "lowcut", 80.0f }, { "predelay", 20.0f }, { "early", 100.0f }, { "diffusion", 100.0f }, { "decay", 4.0f }, { "duck", 25.0f }, { "width", 130.0f }, { "level", 30.0f }, { "out_gain", -1.1f } } } } },
+        { "Drums: NiilBongo Cinematic Acoustic 8, Bowed Metal", "cymbals_live",
+          {
+            { E::iikuu, "Drums: Overheads, Smooth", { { "b1freq", 30.0f } } },
+            { E::presoori, "Drums: Overheads, Gentle" },
+            { E::riiverbi, "Cinematic: Trailer Hit Hall", { { "mode", 1.0f }, { "damping", 7000.0f }, { "bassmult", 1.0f }, { "lowcut", 80.0f }, { "predelay", 20.0f }, { "early", 100.0f }, { "diffusion", 100.0f }, { "decay", 4.0f }, { "duck", 25.0f }, { "width", 130.0f }, { "level", 28.0f }, { "out_gain", 1.1f } } } } },
     };
     return presets;
 }
