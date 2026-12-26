@@ -391,3 +391,24 @@ In Drums, Scatter plays another of the last ten hits in place of the one that co
 **How it was checked.** With *Start Here: Drums, Loop in a New Order*, all 18 main hits in three bars of the Amen break stay in place, and with 1.0 it was 4 of 18. On a rock beat it is 15 of 15 instead of 11, and on a loose breakbeat 11 of 12 instead of 5. The one that moves there is a kick under the tail of another one, which Peikko doesn't hear as a hit of its own. Two tests play a two-step beat at 44.1, 48 and 96 kHz and congas at four tempos.
 
 Projects, versions, presets and stacks from 1.0 keep their order of hits, to the last bit. The three factory presets with Scatter on drums have the new one, and no stack uses them. Along the way, a hit that is swapped in from more than 1.4 seconds ago gets the right level at 88.2 kHz and up, in new instances.
+
+## D104: Peikko repeats the last bar, and Scatter keeps the rhythm (Eetu, 2026-12-26)
+Eetu's notes on 1.1: Scatter "works somewhat, but only well in the drum presets. Tune it, and add presets with simple, predictable results, such as 'last bar repeat'". Scatter could never do that: it picks by chance, from 2 seconds back at most.
+
+**Repeat** (`src/dsp/BarRepeat.h`) plays what came out exactly one beat, half bar, bar or two bars ago, so a beat 2 is always replaced by a beat 2. It comes after everything else in Peikko, for two reasons. What comes again is what was heard, with nothing left to chance. And Peikko is 40 ms late anyway, so an automation that a host sends a block early or late still lands on the beat: a switch within 60 ms before a beat waits for it. Each change is an 8 ms crossfade that is over a millisecond before the beat, so attacks stay whole.
+
+**Why not Murskaaja's Beat Glitch?** That one repeats the first slice of a window, at most 4 seconds, counts every bar as 4/4 and works on what comes in. Changing it would change old projects.
+
+**A piece that goes round for ever** needs no more memory than its own length: meanwhile the memory records what comes out. Repeats of a phrase that are no longer than what they repeat leave the memory listening to the input, or bar 4 would play bar 2's repeat.
+
+**The song's place.** `ProcessContext` now has a `dsp::Meter`: the length of a bar and a beat, where the bars begin, and whether the song plays. In 6/8 a beat is a dotted quarter, and half a bar is always whole beats. FL's own format gets the time signature, too.
+- When the song stops, the repeat ends; when it starts, nothing from before comes again. With Until Off on from the start, one round plays first.
+- A jump by whole bars keeps going, any other jump starts afresh. A short loop in the host counts on, or bar 4 of 4 would never come while somebody works on a one-bar pattern.
+- A bar in which nothing played doesn't take the place of one in which something does, so a singer's entry is never muted.
+- Hosts that report their place in rough steps are followed gently.
+
+**Memory:** 8.2 seconds, two bars at 60 BPM. Where that isn't enough, the next shorter length plays, and the status line says which. It is always there, because a switch in an automation needs the bar before it. Peikko takes 6.4 MB instead of 3.3 at 48 kHz, and no more processor time to speak of (0.51 % of a core instead of 0.50).
+
+**Scatter's presets.** Measured on the stand-in loops: how much of the rhythm of a sound (the rises of its level) is left. In Texture it is 85 to 97 % at Scatter 15, 50 to 71 % at 25, and next to nothing at 50, except on pads. In Voice it is about 80 % at 50 and 22 to 46 % at 85. So eight presets for voices, synths, strings and chords went down to at most 30 in Texture and 52 in Voice, or 40 for *Glitter Above the Clouds*, which lies beside the sound itself. The two ambient clouds stay as they were, because washing the rhythm away is their job, and so do the two presets that stacks use. The control itself is unchanged.
+
+**How it was checked.** Projects from 1.1 keep their sound: with Repeat off, the default and 71 presets of Peikko gave the same samples as 1.1, bit for bit, on two loops. `tests/RepeatTests.cpp` follows every sample from input to output at 61 to 174 BPM, 44.1 to 96 kHz, in six time signatures, down to 10 BPM, through jumps, loops, stops and tempo changes.

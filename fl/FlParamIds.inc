@@ -474,3 +474,5 @@
 "takakontti.level",
 "takakontti.original",
 "takakontti.monobass",
+"peikko.repeat",
+"peikko.repeatwhen",

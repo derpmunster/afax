@@ -114,6 +114,11 @@ public:
                 playing = value != 0;
                 break;
 
+            case FPD_SetTimeSig:
+                if (const auto* sig = reinterpret_cast<const TTimeSigInfo*> (value); sig != nullptr && sig->StepsPerBar > 0 && sig->StepsPerBeat > 0)
+                    beatsPerBar = juce::jlimit (1, 32, juce::roundToInt ((double) sig->StepsPerBar / sig->StepsPerBeat));
+                break;
+
             case FPD_GetParamInfo:
                 if (auto* p = param (index))
                     return (p->isDiscrete() ? PI_CantInterpolate : 0)
@@ -312,6 +317,7 @@ private:
         PositionInfo info;
         info.setBpm ((double) bpm.load());
         info.setIsPlaying (playing.load());
+        info.setTimeSignature (TimeSignature { beatsPerBar.load(), 4 });
         if (songBeats >= 0.0)
             info.setPpqPosition (songBeats);
         return info;
@@ -446,6 +452,7 @@ private:
     juce::MidiBuffer midi;
     std::atomic<float> bpm { 120.0f };
     std::atomic<bool> playing { false };
+    std::atomic<int> beatsPerBar { 4 };
     double songBeats = -1.0; // where the block being processed starts; audio thread only
     int reportedLatency = 0;
 

@@ -454,7 +454,8 @@ int main (int argc, char** argv)
         for (int k = 3; k + 1 < argc; k += 2) vals.push_back (std::make_pair (a + "." + juce::String (argv[k]), (float) std::atof (argv[k + 1])));
         runCase (id, vals);
     }
-    // wav <effect> <out.wav> <seconds> [name=value ...]: the loop through one setting, for a closer look.
+    // wav <effect> <out.wav> <seconds> [name=value ...]: the loop through one setting, for a closer look. bpm=137 plays it from
+    // beat 0 of a song at that tempo, and name@8=value turns a control at beat 8.
     if (mode == "cost")
     {
         // What each sound costs, at 48 kHz in blocks of 64 unless told otherwise: processor time in % of one core, the
@@ -671,9 +672,34 @@ int main (int argc, char** argv)
             if (key ((EffectId) e) == argv[2])
                 id = (EffectId) e;
         r.select (id);
+        struct Song final : juce::AudioPlayHead
+        {
+            juce::Optional<PositionInfo> getPosition() const override
+            {
+                PositionInfo info;
+                info.setBpm (bpm);
+                info.setPpqPosition (beats);
+                info.setIsPlaying (true);
+                return info;
+            }
+            double bpm = 0.0, beats = 0.0;
+        } song;
+        struct Turn { double beat; juce::String name; float value; };
+        std::vector<Turn> turns;
         for (int k = 5; k < argc; ++k)
         {
             const juce::String setting (argv[k]), name = setting.upToFirstOccurrenceOf ("=", false, false);
+            if (name == "bpm")
+            {
+                song.bpm = setting.fromFirstOccurrenceOf ("=", false, false).getDoubleValue();
+                continue;
+            }
+            if (name.contains ("@"))
+            {
+                turns.push_back ({ name.fromFirstOccurrenceOf ("@", false, false).getDoubleValue(), key (id) + "." + name.upToFirstOccurrenceOf ("@", false, false),
+                                   setting.fromFirstOccurrenceOf ("=", false, false).getFloatValue() });
+                continue;
+            }
             if (name == "sound") // 0 as in a project from before v1.0.0, 1 as in one from v1.0.0
             {
                 r.p.getEffectHost().get ((int) id).setSound (setting.endsWith ("=0") ? Effect::Sound::beforeV1 : Effect::Sound::v1);
@@ -684,7 +710,19 @@ int main (int argc, char** argv)
         r.p.prepareToPlay (48000, 512);
         const int len = juce::roundToInt (48000 * std::atof (argv[4]));
         juce::AudioBuffer<float> o (2, len);
-        r.run (&mixLoop, len, &o);
+        if (song.bpm > 0.0)
+            r.p.setPlayHead (&song);
+        r.run (&mixLoop, len, &o, 0, [&] (int pos)
+        {
+            song.beats = pos * song.bpm / (60.0 * 48000.0);
+            for (auto& t : turns)
+                if (t.name.isNotEmpty() && song.beats + 512 * song.bpm / (60.0 * 48000.0) > t.beat) // with the block it falls into, as hosts do
+                {
+                    setP (r.p, t.name, t.value);
+                    t.name.clear();
+                }
+        });
+        r.p.setPlayHead (nullptr);
         juce::File out (juce::File::getCurrentWorkingDirectory().getChildFile (argv[3]));
         out.deleteFile();
         std::unique_ptr<juce::OutputStream> stream = std::make_unique<juce::FileOutputStream> (out);
