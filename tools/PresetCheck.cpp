@@ -9,6 +9,10 @@
 //   afax_preset_check wide --wide --presets [--all] [--jobs i/n] [effect key or part of a name ...]   (every preset on
 //                                                         every loop of its kind)
 //
+//   afax_preset_check in.wav --play out.wav "Rock: Drum Room"   (a recording through one stack, for clips: 6 dB down, starts together
+//                                                         with the input and has four seconds of tail; 5.level=30 after the name
+//                                                         changes a setting of the fifth effect, and 5=off leaves it out)
+//
 // Rules (docs/prompts/LONG_RUN.md): loudness within 1.5 dB of the input, peaks never above
 // 0 dBFS when the input peaks at -6 dBFS, no more than 3 dB lost in mono, an audible change,
 // and no near-copies. With Amount at another setting than 100 %, the level may move by 3 dB,
@@ -496,6 +500,44 @@ void checkOn (Player& player, const juce::String& name, const juce::String& loop
     }
 }
 
+/** A recording, as it is, through one ready-made stack. */
+int playStack (const juce::File& input, const juce::File& output, juce::AudioFormatManager& formats, juce::StringArray wanted)
+{
+    std::unique_ptr<juce::AudioFormatReader> reader (formats.createReaderFor (input));
+    if (reader == nullptr || reader->sampleRate != sr)
+    {
+        std::cout << input.getFullPathName() << " has to be a 48 kHz recording\n";
+        return 1;
+    }
+    for (auto stack : getStackPresets())
+        if (juce::String::fromUTF8 (stack.name) == wanted[0])
+        {
+            for (int k = wanted.size(); --k > 0;) // from the last effect, so that leaving one out moves none of the others
+            {
+                const auto step = (size_t) (wanted[k].getIntValue() - 1);
+                const auto to = wanted[k].fromFirstOccurrenceOf ("=", false, false);
+                if (step >= stack.steps.size())
+                    continue;
+                if (to == "off")
+                    stack.steps.erase (stack.steps.begin() + (std::ptrdiff_t) step);
+                else
+                {
+                    wanted.set (k, wanted[k].fromFirstOccurrenceOf (".", false, false).upToFirstOccurrenceOf ("=", false, false));
+                    stack.steps[step].changes.push_back ({ wanted[k].toRawUTF8(), to.getFloatValue() });
+                }
+            }
+            Player player (stack);
+            const int late = player.p.getLatencySamples(), length = (int) reader->lengthInSamples + (int) (4.0 * sr);
+            Buffer in (2, length + late + block);
+            in.clear();
+            reader->read (&in, 0, (int) reader->lengthInSamples, 0, true, true);
+            writeWav (output, part (player.play (in, in), late, length));
+            return 0;
+        }
+    std::cout << "no stack is called " << wanted[0] << "\n";
+    return 1;
+}
+
 /** Every stack, or every preset, on every loop of its kind in the folder (tools/reel/make_wide_loops.py). */
 int checkWide (const juce::File& folder, juce::AudioFormatManager& formats, bool presets, bool all, int job, int jobs, const juce::StringArray& wanted)
 {
@@ -549,7 +591,7 @@ int main (int argc, char** argv)
     bool all = false, stacks = false, wide = false, presets = false;
     int job = 0, jobs = 1;
     juce::StringArray wanted;
-    juce::String wavFolder;
+    juce::String wavFolder, playTo;
     for (int k = 2; k < argc; ++k)
     {
         const juce::String a (argv[k]);
@@ -563,6 +605,8 @@ int main (int argc, char** argv)
             presets = true;
         else if (a == "--wav" && k + 1 < argc)
             wavFolder = argv[++k];
+        else if (a == "--play" && k + 1 < argc)
+            playTo = argv[++k];
         else if (a == "--amount" && k + 1 < argc)
         {
             amount = juce::String (argv[++k]).getDoubleValue();
@@ -582,6 +626,8 @@ int main (int argc, char** argv)
 
     juce::AudioFormatManager formats;
     formats.registerBasicFormats();
+    if (playTo.isNotEmpty())
+        return playStack (folder, juce::File::getCurrentWorkingDirectory().getChildFile (playTo), formats, wanted);
     if (wide)
         return checkWide (folder, formats, presets, all, job % jobs, jobs, wanted);
     std::map<juce::String, Buffer> loops;
