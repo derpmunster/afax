@@ -5,7 +5,7 @@
     for d in *.deb; do dpkg-deb -x $d kits; done
     python3 tools/reel/make_drum_loops.py kits loops
 
-Writes whole kits on one track, drums_cinematic (booms, big toms, impacts and cymbals), drums_live and
+Writes whole kits on one track, drums_cinematic (booms, big toms and cymbals), drums_live and
 drums_machine, and kick, snare, hats,
 cymbals and perc, each as _live (an acoustic kit, for pop, rock, metal, funk, jazz
 and reggae) and _machine (samples and drum machines, for the rest). 120 BPM, four bars, 48 kHz stereo.
@@ -51,7 +51,7 @@ loop("perc_live", [(0, E + "EE_Conga_1.flac", 1), (.75, E + "EE_Conga_2.flac", .
 loop("perc_machine", [(0, S + "elec_wood.flac", 1), (.5, S + "elec_tick.flac", .6), (.75, S + "elec_blip.flac", .5), (1.25, S + "tabla_na.flac", .8), (2, S + "elec_wood.flac", .8),
                       (2.25, S + "perc_snap.flac", .7), (2.75, S + "drum_cowbell.flac", .4), (3, S + "tabla_ghe2.flac", .9), (3.5, S + "elec_pop.flac", .6)])
 T = [F + f"Tom{n}-4.wav" for n in ("Low", "Mid", "High")]
-loop("drums_cinematic", [(0, S + "misc_cineboom.flac", .8), (0, S + "drum_bass_hard.flac", 1), (0, F + "Crash18-3.wav", .4), (8, S + "perc_impact1.flac", .8), (8, S + "drum_bass_hard.flac", 1)]
+loop("drums_cinematic", [(0, S + "misc_cineboom.flac", .8), (0, S + "drum_bass_hard.flac", 1), (0, F + "Crash18-3.wav", .4), (8, F + "TomLow-4.wav", .9), (8, F + "Kick-4.wav", .6), (8, S + "drum_bass_hard.flac", 1)]
      + [(bar + beat, T[t], gain) for bar in (0, 4, 8) for beat, t, gain in ((1.5, 0, .7), (2, 0, .9), (2.75, 1, .5), (3, 0, .8), (3.5, 1, .6))]
      + [(12 + i / 4, T[(0, 0, 1, 1, 0, 1, 2, 2)[i % 8]], .45 + .035 * i) for i in range(16)]
      + [(bar + 2, F + "Snare-4.wav", .5) for bar in (0, 4, 8)], 4)

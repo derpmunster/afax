@@ -170,7 +170,7 @@ taiko = [(bar + i / 4, .5, 36 + 5 * (i % 3 == 0), 118 if i % 8 in (0, 3, 6) else
 timpani = [(bar + b, 1.5, n, v) for bar in (0, 8) for b, n, v in ((0, 38, 120), (1.5, 38, 90), (2, 45, 105), (4, 41, 115), (6, 38, 100))] + [(14 + i / 8, .12, 38, 60 + 4 * i) for i in range(16)]
 write("drums_cinematictaiko", play((116, taiko)) + lay([(0, S + "drum_bass_hard.flac", .8), (0, F + "Crash18-3.wav", .3)], 8))
 write("drums_cinematictimpani", play((47, timpani)) + lay([(0, F + "China-3.wav", .3), (4, F + "Crash18-2.wav", .4), (6, F + "Snare-3.wav", .3)], 8))
-write("drums_cinematichits", lay([(0, S + "misc_cineboom.flac", 1), (0, S + "perc_impact2.flac", .7), (4, F + "TomLow-4.wav", .9), (4.5, F + "TomLow-3.wav", .6), (6, S + "perc_impact1.flac", .8), (7, F + "TomMid-4.wav", .7)], 8))
+write("drums_cinematichits", lay([(0, S + "misc_cineboom.flac", 1), (0, S + "drum_bass_hard.flac", .8), (4, F + "TomLow-4.wav", .9), (4.5, F + "TomLow-3.wav", .6), (6, F + "Kick-4.wav", .8), (6, F + "TomLow-4.wav", .7), (7, F + "TomMid-4.wav", .7)], 8))
 
 band = play((33, line(.5)), (0, held()), (48, held(12, 60)))
 for name, beat in (("rock", "drums_rock"), ("house", "drums_house"), ("break", "drums_breakbeat")):
