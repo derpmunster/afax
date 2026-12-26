@@ -22,12 +22,14 @@ add_executable(afax_tests
     V110Tests.cpp
     EveryRateTests.cpp
     PeikkoTests.cpp
+    RepeatTests.cpp
     TakakonttiTests.cpp
     V060SpaceTests.cpp
     V060MixTests.cpp
     V060PresetTests.cpp
     LookTests.cpp
     StackTests.cpp
+    SpellingTests.cpp
     RestTests.cpp
     SilenceTests.cpp
     StressTests.cpp)

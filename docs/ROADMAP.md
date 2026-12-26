@@ -41,7 +41,7 @@ Off, all three leave every preset and default as in PR 12.
 | --- | --- | --- |
 | Kaivo | Bloom, Shimmer, Echo In, Gate, Reverse, Long | done |
 | Kaikuu | Smear, Reverse, resonant filter, octave/fifth, Patterns, feedback below 0 dBFS | done |
-| Iikuu | Make Room, Tame, Listen, Auto Gain, 8 bands, before/after analyser | done |
+| Iikuu | Make Room, Tame, Listen, Auto Gain, 8 bands, before/after analyzer | done |
 | MultiKompro | Attack and Release per band, Density, level at heavy settings | done |
 | PaineKompura | Punch, Sidechain Listen, gain-reduction history | done |
 | Räyhääjä | Clean Low, own cabinet file | done |
@@ -281,3 +281,10 @@ Brief: `docs/prompts/INSTALLER_1_0.md` (approved by Eetu, 2026-12-22). From here
 | 5. The window with eight effects at every size | done: it remembers its size (D86) and rests while nothing plays (D87); a long name fits its tile; opening it or going to another effect takes about 5 ms |
 | 6. Effects on silent tracks | done: every effect rests in silence, also when it is alone, and takes 0.01 to 0.1 % of a core instead of 0.1 to 1.2 %. A typical stack takes 0.08 % instead of 0.47 %. Its sweeps go on meanwhile, so nobody hears that it rested (D101). Found on the way: clicks when playback starts, or when a control is turned while nothing plays. They are gone, in old projects too (D102) |
 | Peikko's Scatter on drums | done: it leaves the main kick and snare in place and swaps the hits in between (Eetu, 2026-12-25). Projects from 1.0 keep their order of hits (D103) |
+
+## After v1.1.0: Eetu's test notes (2026-12-26)
+
+| Item | Status |
+| --- | --- |
+| Peikko repeats the last beat, half bar, bar or two bars, in time with the song (D104) | done, 11 presets; waiting for Eetu to hear the clips |
+| Peikko's Scatter presets for voices, synths and pads keep the rhythm (D104) | done, eight presets; waiting for Eetu to hear the clips |

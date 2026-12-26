@@ -5,7 +5,8 @@
     for d in *.deb; do dpkg-deb -x $d kits; done
     python3 tools/reel/make_drum_loops.py kits loops
 
-Writes drums_cinematic, a whole kit of booms, big toms, impacts and cymbals on one track, and kick, snare, hats,
+Writes whole kits on one track, drums_cinematic (booms, big toms, impacts and cymbals), drums_live and
+drums_machine, and kick, snare, hats,
 cymbals and perc, each as _live (an acoustic kit, for pop, rock, metal, funk, jazz
 and reggae) and _machine (samples and drum machines, for the rest). 120 BPM, four bars, 48 kHz stereo.
 The recordings are GPL (Hydrogen) and CC0 (Sonic Pi). They are only listened to by the test: nothing here
@@ -54,3 +55,8 @@ loop("drums_cinematic", [(0, S + "misc_cineboom.flac", .8), (0, S + "drum_bass_h
      + [(bar + beat, T[t], gain) for bar in (0, 4, 8) for beat, t, gain in ((1.5, 0, .7), (2, 0, .9), (2.75, 1, .5), (3, 0, .8), (3.5, 1, .6))]
      + [(12 + i / 4, T[(0, 0, 1, 1, 0, 1, 2, 2)[i % 8]], .45 + .035 * i) for i in range(16)]
      + [(bar + 2, F + "Snare-4.wav", .5) for bar in (0, 4, 8)], 4)
+HAT, OPEN = [F + f"HiHatClosed-{n}.wav" for n in (3, 1)], F + "HiHatOpen-2.wav"
+loop("drums_live", [(0, F + "Kick-4.wav", 1), (1.5, F + "Kick-3.wav", .7), (2, F + "Kick-4.wav", .9), (1, F + "Snare-4.wav", .9), (3, F + "Snare-4.wav", .85), (2.75, F + "Snare-0.wav", .2)]
+     + [(i / 2, HAT[i % 2], .35 - .12 * (i % 2)) for i in range(7)] + [(3.5, OPEN, .3)])
+loop("drums_machine", [(0, S + "bd_haus.flac", 1), (1.75, S + "bd_808.flac", .8), (2.5, S + "bd_haus.flac", .8), (1, S + "sn_dolf.flac", .7), (3, S + "sn_dolf.flac", .7)]
+     + [(i / 4, S + "drum_cymbal_closed.flac", (.3, .12, .22, .12)[i % 4]) for i in range(14)] + [(3.5, S + "drum_cymbal_open.flac", .2)])

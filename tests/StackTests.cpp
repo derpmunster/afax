@@ -654,7 +654,7 @@ TEST_CASE ("Every ready-made stack loads, plays and is saved", "[stack]")
         const auto out = r.run (in);
         CHECK (isFinite (out));
     }
-    CHECK (names.size() >= 181);
+    CHECK (names.size() >= 193);
     for (auto* drum : { "Kick", "Snare", "Hats", "Cymbals", "Percussion" })
         for (auto* genre : { "Pop", "Hip-Hop", "Trap", "Rock", "Metal", "Funk", "Jazz", "Reggae", "House", "Techno", "Drum and Bass", "Lo-Fi" })
             CHECK (std::count_if (names.begin(), names.end(), [&] (const juce::String& n) { return n.startsWith (juce::String (drum) + ": " + genre + ", "); }) == 1);

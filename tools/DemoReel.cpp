@@ -387,7 +387,7 @@ public:
                           { "depth", { { 1.8f, 25 }, { 2.6f, 70 } } },
                           { "style", { { 0, 9 }, { 2, 0 } }, true } },
                .picture = K::stereo, .show = { "level", "voices", "width", "depth" },
-               .notes = { "A second take, then eight of them,", "from the centre out to both sides" },
+               .notes = { "A second take, then eight of them,", "from the center out to both sides" },
                .fact = [] (const Take& t) { return juce::String (juce::roundToInt (outsideCentre (t.after, t.settled))) + " % to the sides, from " + juce::String (juce::roundToInt (outsideCentre (t.before, t.settled))) + " %"; } });
 
         add ({ .section = "Transform", .title = "Heavier with every turn", .source = "drums", .audio = loop ("drums"),

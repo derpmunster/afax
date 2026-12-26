@@ -14,7 +14,7 @@ set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
 
 option(AFAX_BUILD_TESTS "Build unit tests" ON)
 option(AFAX_BUILD_CLAP "Build the CLAP format" ON)
-option(AFAX_LTO "Link-time optimisation (turn off for quick test builds)" ON)
+option(AFAX_LTO "Link-time optimization (turn off for quick test builds)" ON)
 
 include(FetchContent)
 set(FETCHCONTENT_QUIET OFF)

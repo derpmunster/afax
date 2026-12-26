@@ -1,18 +1,18 @@
 # Look and feel
 
-ÄfÄX is **one instrument with eighteen faceplates**. The controls sit in the same places on every effect; the plate, its colours and one working instrument change. The full brief is [docs/prompts/DESIGN.md](prompts/DESIGN.md).
+ÄfÄX is **one instrument with eighteen faceplates**. The controls sit in the same places on every effect; the plate, its colors and one working instrument change. The full brief is [docs/prompts/DESIGN.md](prompts/DESIGN.md).
 
 Screenshots of every effect are in [docs/gallery](gallery). To make them again on Linux: `xvfb-run -a build/afax_screenshots docs/gallery`.
 
 ## Rules
 - **One typeface**, IBM Plex Sans Condensed, in four sizes and three weights (`src/ui/Type.h`).
-- **Eight colours per faceplate** in `src/effects/EffectRegistry.cpp`; every tint is mixed from them in `src/ui/Theme.cpp`. The signal colour marks only what is on or sounding.
+- **Eight colors per faceplate** in `src/effects/EffectRegistry.cpp`; every tint is mixed from them in `src/ui/Theme.cpp`. The signal color marks only what is on or sounding.
 - **Flat.** No glows, gradients, drop shadows, pills, faded pictures behind the controls, or decoration that means nothing. A texture may carry the theme only where text stays readable.
 - **One main control** per effect is larger than the rest (`mainControlOf` in `src/ui/Look.cpp`).
 - **A knob shows what you set; a bead on its ring shows what it does.** While Amount or Motion hold a control somewhere else, the bead travels there and the pointer stays.
-- **The chain along the top is neutral.** The strip is near black on every effect (`ChainBar::Colours`), and each tile wears its own effect's header colour. The chosen one has a white frame, one that is off is grey with an empty square.
+- **The chain along the top is neutral.** The strip is near black on every effect (`ChainBar::Colours`), and each tile wears its own effect's header color. The chosen one has a white frame, one that is off is gray with an empty square.
 - **Instruments tell the truth.** An object from the theme shows one real value, beside a graph of the real sound or setting. Nothing moves by itself.
-- **Humour lives in the words and the object**, never in the controls: "Pencils down (bypassed)", "Out for coffee (bypassed)".
+- **Humor lives in the words and the object**, never in the controls: "Pencils down (bypassed)", "Out for coffee (bypassed)".
 - Everything lines up on a 24 px margin at 900 × 684 (84 for the chain, 600 for the effect), and scales as one drawing from 75 % to 200 %.
 
 `tests/LookTests.cpp` checks contrast (7:1 for text, 4.5:1 for quiet text, 3:1 for signals), that no label or menu entry is cut off, and that no two controls overlap, for every effect in both views.
@@ -20,7 +20,7 @@ Screenshots of every effect are in [docs/gallery](gallery). To make them again o
 ## The eighteen
 | Effect | Theme | Object | What it shows | Graph | Header edge |
 |---|---|---|---|---|---|
-| Monistaja | Office | An office copier | One sheet in the tray for every voice; the scanning light follows the chorus | Pitch of each voice | The printer's colour bar |
+| Monistaja | Office | An office copier | One sheet in the tray for every voice; the scanning light follows the chorus | Pitch of each voice | The printer's color bar |
 | Kaikuu | Submarine | A sonar screen in a brass port | The sweep follows the delay time; each echo is a contact | The echoes, their level and timing | A riveted brass strip |
 | Kaivo | A well | A cut through a stone well | The bucket hangs deeper the longer the decay | How the sound fades | A rope |
 | Väpättäjä | Propeller cap | The cap, with its propeller | The propeller turns once per sweep | The notches of the comb right now | A red band |
@@ -30,8 +30,8 @@ Screenshots of every effect are in [docs/gallery](gallery). To make them again o
 | Nakkimuki | The nakkimuki itself | A striped cup of little hot dogs | It fills with Fat | The waveform after fattening | A line of mustard |
 | Kuri-Kalle | Accountant | An adding machine with its paper tape | It prints how much was cut | The level, with the cut part in red | Green-bar ledger paper with punched edges |
 | Shhh! | Isolation room | A "Quiet please" studio sign | It turns red while something is hushed | The level, with the hushed part on top | Acoustic foam |
-| PaineKompura | Tyre compressor | A pressure dial, 0 to 20 dB | The needle is the gain reduction | Level and reduction over five seconds, with the threshold to drag | A chrome line |
-| MultiKompro | Recycling centre | A press with three sorted bales | Each bale gets flatter with its band's reduction | What is taken off each band | The three sorting colours |
+| PaineKompura | Tire compressor | A pressure dial, 0 to 20 dB | The needle is the gain reduction | Level and reduction over five seconds, with the threshold to drag | A chrome line |
+| MultiKompro | Recycling center | A press with three sorted bales | Each bale gets flatter with its band's reduction | What is taken off each band | The three sorting colors |
 | Maisteri | University | A book in green cloth | The curve is the instrument | Tonal balance and EQ | Two gold foil lines and a red ribbon |
 | Iikuu | IQ test | Squared exam paper | The curve is the answer | Spectrum before and after, and EQ | The red margin |
 | Löyly | Smoke sauna | A stove with stones and a thermometer | Warmth heats it from 60 to 110 °C; Grain makes the steam rise | The waveform, warmed | The edge of the bench |

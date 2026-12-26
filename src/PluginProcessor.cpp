@@ -349,6 +349,7 @@ void AfaxProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBu
 
     // Synced shapes follow the song while it plays, and run on at its tempo while it stands still.
     double bpm = 120.0;
+    meter = {};
     if (auto* ph = getPlayHead())
         if (auto pos = ph->getPosition())
         {
@@ -356,6 +357,8 @@ void AfaxProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBu
                 bpm = *b;
             if (auto ppq = pos->getPpqPosition(); ppq.hasValue() && pos->getIsPlaying())
                 songBeats = *ppq;
+            const auto signature = pos->getTimeSignature().orFallback (juce::AudioPlayHead::TimeSignature { 4, 4 });
+            meter = dsp::Meter::from (signature.numerator, signature.denominator, pos->getPpqPositionOfLastBarStart().orFallback (0.0), pos->getIsPlaying());
         }
     const double beatsPerSample = bpm / (60.0 * juce::jmax (1.0, getSampleRate()));
 
@@ -401,7 +404,7 @@ void AfaxProcessor::rest (juce::AudioBuffer<float>& buffer, double bpm, double b
 {
     idle.restedFor += buffer.getNumSamples();
     if (! stopped)
-        host.rest ({ buffer, nullptr, bpm, getMain().isNonRealtime(), beats });
+        host.rest ({ buffer, nullptr, bpm, getMain().isNonRealtime(), beats, getMain().meter });
 }
 
 void AfaxProcessor::wakeUp() noexcept
@@ -501,7 +504,7 @@ void AfaxProcessor::processUnit (juce::AudioBuffer<float>& buffer, const juce::A
 
     if (! stopped)
     {
-        processEffect ({ buffer, sidechain, bpm, getMain().isNonRealtime(), beats });
+        processEffect ({ buffer, sidechain, bpm, getMain().isNonRealtime(), beats, getMain().meter });
         idle.quiet = idle.quiet && buffer.getMagnitude (0, numSamples) <= Stack::silence; // also behind Bypass or Mix 0 %
     }
     mix.setTargetValue (mixParam->get() / 100.0f * movement.getMixScale());
@@ -630,7 +633,7 @@ void AfaxProcessor::processEffect (const ProcessContext& block) noexcept
     {
         const int n = juce::jmin (Movement::stepSamples, numSamples - pos);
         juce::AudioBuffer<float> main (block.main.getArrayOfWritePointers(), block.main.getNumChannels(), pos, n);
-        ProcessContext step { main, nullptr, block.bpm, block.nonRealtime, block.beats + pos * beatsPerSample };
+        ProcessContext step { main, nullptr, block.bpm, block.nonRealtime, block.beats + pos * beatsPerSample, block.meter };
         juce::AudioBuffer<float> key;
         if (block.sidechain != nullptr)
         {
@@ -751,8 +754,10 @@ void AfaxProcessor::setStateInformation (const void* data, int sizeInBytes)
             tree.removeProperty ("uiAdvanced", nullptr);
             if (getActiveEditor() == nullptr) // an open window stays as it is
                 windowScale.store ((float) extras.getProperty (windowScaleProp, 0.0f));
-            presets.setCurrentName (extras.getProperty ("preset", PresetManager::defaultName).toString());
             lines.fromValueTree (extras.getChildWithName ("LINES"));
+            const auto preset = extras.getProperty ("preset", PresetManager::defaultName).toString();
+            const auto effectShown = (EffectId) juce::roundToInt ((float) tree.getChildWithProperty ("id", ParamIDs::effect).getProperty ("value", 0.0f));
+            presets.setCurrentName (currentPresetName (effectShown, preset));
             state.replaceState (tree);
             stack->fromValueTree (extras.getChildWithName (Stack::treeType));
         }
@@ -847,7 +852,7 @@ bool AfaxProcessor::fromSound (const juce::ValueTree& sound, bool undoable)
                 set (*ranged, v.isValid() && std::isfinite (plain) ? ranged->convertTo0to1 (ranged->getNormalisableRange().getRange().clipValue (plain))
                                                                    : ranged->getDefaultValue());
             }
-    presets.setCurrentName (sound.getProperty (presetProp, PresetManager::defaultName).toString());
+    presets.setCurrentName (currentPresetName (id, sound.getProperty (presetProp, PresetManager::defaultName).toString()));
     return true;
 }
 
