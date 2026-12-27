@@ -108,6 +108,7 @@ public:
         waveform, // level over time
         spectrum, // every pitch over time
         stereo,   // where the sound sits between left and right, over time
+        melody,   // the note that is sung over time, on the lines of the key
         change,   // what the effect adds and takes away at every pitch, right now
         balance   // the mix from low to high against where finished songs lie, right now
     };
@@ -139,7 +140,51 @@ public:
             onAt[(size_t) x] = on[(size_t) juce::jlimit (0, (int) on.size() - 1, sampleAt (x + 0.5f) / frameSamples)];
         if (kind == Kind::waveform)      paintWaveform (before, after, onAt);
         else if (kind == Kind::spectrum) paintSpectrum (before, after, onAt);
-        else                             paintStereo (before, after, onAt);
+        else if (kind == Kind::stereo)   paintStereo (before, after, onAt);
+        else                             paintMelody (before, after, onAt);
+    }
+
+    /** The note that sounds at a moment, in MIDI notes; less than 0 if there is none. One voice only. */
+    static float noteAt (const Stereo& s, int at)
+    {
+        constexpr int every = 4, window = 480, shortest = 12, longest = 150; // at 12 kHz: 80 to 1000 Hz
+        std::array<float, window + longest + 2> x {};
+        const int first = at - every * (window + longest) / 2;
+        if (first < 0 || first + every * (int) x.size() >= s.size())
+            return -1.0f;
+        for (size_t i = 0; i < x.size(); ++i)
+            for (int k = 0; k < every; ++k)
+                x[i] += 0.125f * (s.l[(size_t) (first + every * (int) i + k)] + s.r[(size_t) (first + every * (int) i + k)]);
+        std::array<float, longest + 2> match {};
+        float best = 0.0f;
+        for (int shift = shortest - 1; shift <= longest + 1; ++shift)
+        {
+            float a = 0.0f, b = 0.0f, both = 0.0f;
+            for (int i = 0; i < window; ++i)
+            {
+                const float p = x[(size_t) i], q = x[(size_t) (i + shift)];
+                a += p * p;
+                b += q * q;
+                both += p * q;
+            }
+            if (a < 1.0e-5f * window) // silence: 50 dB down
+                return -1.0f;
+            match[(size_t) shift] = both / std::sqrt (a * b + 1.0e-12f);
+            if (shift >= shortest && shift <= longest)
+                best = std::max (best, match[(size_t) shift]);
+        }
+        if (best < 0.85f)
+            return -1.0f;
+        for (int shift = shortest; shift <= longest; ++shift) // the first peak that is nearly the best: not an octave below
+        {
+            const float l = match[(size_t) shift - 1], m = match[(size_t) shift], r = match[(size_t) shift + 1];
+            if (m >= 0.95f * best && m >= l && m >= r)
+            {
+                const float peak = (float) shift + 0.5f * (l - r) / std::min (-1.0e-6f, l - 2.0f * m + r);
+                return 69.0f + 12.0f * std::log2 ((float) sampleRateOf12k / peak / 440.0f);
+            }
+        }
+        return -1.0f;
     }
 
     Kind getKind() const { return kind; }
@@ -172,6 +217,7 @@ public:
         g.fillRect (x + at - 1, y - 6, 3, height + 12);
     }
 
+    static constexpr float sampleRateOf12k = 12000.0f;
     static constexpr float lowest = 45.0f, highest = 16000.0f;
 
 private:
@@ -315,6 +361,45 @@ private:
             }
         }
         paintMaps (maps[0], maps[1], on, 34.0f, false);
+    }
+
+    //==============================================================================
+    void paintMelody (const Stereo& before, const Stereo& after, const std::vector<char>& on)
+    {
+        std::vector<float> notes[2];
+        float low = 200.0f, high = 0.0f;
+        for (int which = 0; which < 2; ++which)
+        {
+            for (int x = 0; x < width; ++x)
+                notes[which].push_back (noteAt (which == 0 ? before : after, sampleAt ((float) x + 0.5f)));
+            for (int x = 1; x + 1 < width; ++x) // a single stray one is not a note
+                if (const float n = notes[which][(size_t) x]; n > 0.0f && std::abs (n - notes[which][(size_t) x - 1]) < 1.0f && std::abs (n - notes[which][(size_t) x + 1]) < 1.0f)
+                {
+                    low = std::min (low, n);
+                    high = std::max (high, n);
+                }
+        }
+        low = std::floor (low) - 1.0f;
+        high = std::ceil (high) + 1.0f;
+        const float step = (float) height / (high - low);
+        juce::Graphics gs (still), gp (played);
+        for (auto* g : { &gs, &gp })
+        {
+            g->fillAll (colours.ground);
+            g->setColour (blend (colours.ground, colours.before, 0.22f));
+            for (float n = low + 1.0f; n < high; n += 1.0f)
+                g->fillRect (0.0f, (high - n) * step - 0.5f, (float) width, 1.0f);
+        }
+        const auto line = [&] (juce::Graphics& g, const std::vector<float>& of, juce::Colour c, float thick, bool onlyOn)
+        {
+            g.setColour (c);
+            for (int x = 1; x < width; ++x)
+                if (const float a = of[(size_t) x - 1], b = of[(size_t) x]; a > 0.0f && b > 0.0f && std::abs (a - b) < 7.0f && (! onlyOn || on[(size_t) x]))
+                    g.drawLine ((float) x - 1.0f, (high - a) * step, (float) x, (high - b) * step, thick);
+        };
+        line (gs, notes[0], blend (colours.ground, colours.before, 0.6f), 3.0f, false);
+        line (gp, notes[0], blend (colours.ground, colours.before, 0.8f), 3.0f, false);
+        line (gp, notes[1], colours.after, 5.0f, true);
     }
 
     //==============================================================================

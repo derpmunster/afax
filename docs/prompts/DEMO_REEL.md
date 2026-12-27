@@ -1,28 +1,28 @@
 # ÄfÄX demo reel prompt: show the whole family
 
-2026-12-22. Asked for by Eetu; the living copy is [this Claude Doc](https://claude.ai/artifact/75ZzPGjhDCB47PCCNyMcks). It made reel v8 for v0.7.0 and, with Peikko added, reel v10 for v0.8.0 (v9 with smoother reverb tails). v13 for v1.0.0 follows what Eetu said on 2026-12-23. v14 adds Takakontti, the 18th effect, at 1:14 and on the drums of the closing song ("Yes for Takakontti in demo reel"; D100), and leaves the rest of v13 as it was. Its times are used here:
+2026-12-22. Asked for by Eetu; the living copy is [this Claude Doc](https://claude.ai/artifact/75ZzPGjhDCB47PCCNyMcks). It made reel v8 for v0.7.0 and, with Peikko added, reel v10 for v0.8.0 (v9 with smoother reverb tails). v13 for v1.0.0 follows what Eetu said on 2026-12-23. v14 adds Takakontti, the 18th effect, at 1:14 and on the drums of the closing song ("Yes for Takakontti in demo reel"; D100), and leaves the rest of v13 as it was. v15 for v1.3.0 adds Viritys, the 19th effect, at 1:50 and on the voice of the closing song, and leaves every other scene as it was. Its times are used here:
 
 - Real guitarists play at 0:42 and 1:26 ("a guitar part that sounds better and more like natural playing"), and a piano in a hall at 1:02 ("a piano bit with reverb"; D66).
-- The opening is gentler ("The effects at the start of the reel distort the sound maybe a bit too much"), and Kaikuu's echoes at 2:06 are brighter (D58).
+- The opening is gentler ("The effects at the start of the reel distort the sound maybe a bit too much"), and Kaikuu's echoes at 2:22 are brighter (D58).
 - Peikko's scene on the drums is gone ("not on beat or usable"; D67).
 - Väpättäjä shows its two new styles, a rotary speaker under a rock organ at 0:30 and a classic pedal on a loud guitar at 0:54 ("needs to sound more like a leslie/classic flanger than a phaser"; D68).
 - Nakkimuki plays on the drums again at 1:42 ("should go back to drums").
-- Maisteri saves a bad mix at 3:36 ("let's use a badly mixed track and showcase how the plugin makes it sound better"; D69).
+- Maisteri saves a bad mix at 3:52 ("let's use a badly mixed track and showcase how the plugin makes it sound better"; D69).
 
 `tools/DemoReel.cpp` carries it out.
 
 ## The brief
 
-You are a producer with records to your name, and ÄfÄX is your plugin family. You have about four and a half minutes to show other producers what all 18 effects can do. They watch on a phone or a laptop, and they decide in the first ten seconds whether to stay.
+You are a producer with records to your name, and ÄfÄX is your plugin family. You have almost five minutes to show other producers what all 19 effects can do. They watch on a phone or a laptop, and they decide in the first ten seconds whether to stay.
 
 The reel has to do four things:
 
-- **Show the whole family.** Every one of the 18 effects gets its own scene with sound. None of them is only a name in a list.
+- **Show the whole family.** Every one of the 19 effects gets its own scene with sound. None of them is only a name in a list.
 - **Keep the knobs moving.** In every scene at least two controls slide, far enough to hear and to see.
 - **Be dramatic.** Take each effect to the place where it changes the sound completely.
 - **Make small differences visible.** Where a change is subtle, switch it off and on several times and draw on the screen what it changed.
 
-It ends with one song that uses all 18 at once, so that people hear the family work together and see where to get it.
+It ends with one song that uses all 19 at once, so that people hear the family work together and see where to get it.
 
 ## Rules for the sound
 
@@ -43,6 +43,7 @@ It ends with one song that uses all 18 at once, so that people hear the family w
 - Under the window runs a picture of the real sound, before and after on top of each other, drawn from that scene's own audio:
   - the **waveform** for the compressor, the limiter and cut-up beats
   - the **spectrum over time** for the filter, flanger, phaser, distortion, tape, crushing, de-esser and reverb
+  - the **sung note**, on a line for every semitone, for pitch correction
   - the **stereo field** for chorus and ping-pong echoes
   - **what was added and taken away**, from low to high, for the EQ, fattener, bass booster and multiband
   - **the balance of the mix**, from low to high, for mastering: against the range where finished songs lie, red where it falls outside
@@ -52,7 +53,7 @@ It ends with one song that uses all 18 at once, so that people hear the family w
 
 ## Shot list
 
-Twenty-two scenes and one song, 138 bars at 120 BPM, 4 minutes 36 seconds. Each scene opens dry, except the hook.
+Twenty-three scenes and one song, 146 bars at 120 BPM, 4 minutes 52 seconds. Each scene opens dry, except the hook.
 
 | Start | Effect | Plays | What moves | What it shows |
 | --- | --- | --- | --- | --- |
@@ -67,26 +68,27 @@ Twenty-two scenes and one song, 138 bars at 120 BPM, 4 minutes 36 seconds. Each 
 | 1:26 | Piu-Pau | A strummed guitar | Feedback, Rate up to 6 Hz, Centre, Sharp | Liquid first, then a ray gun |
 | 1:34 | Monistaja | One dry voice | Level, Voices 1 to 8, Width, Depth | One singer becomes a choir, with the width measured |
 | 1:42 | Nakkimuki | Drums | Fat, then Grease, then Lard | Heavier with every turn, at the same loudness, measured |
-| 1:50 | Murskaaja with Focus | Drums, keys, chops | Bits and Rate; then both edges of Focus | Crush only the highs, everything, only the lows |
-| 1:58 | Kaikuu | Vocal chops, then silence | Echo Level, Feedback to 108 %, Filter Freq, Smear | Tape echoes that go on after the music |
-| 2:10 | Kaivo | Warm pad, then silence | Reverb Level, Size, Bloom, Shimmer | A bright 48 second reverb, left to ring |
-| 2:24 | Kaivo | One voice, then silence | Echo In, Decay, Shimmer | Echoes inside the reverb |
-| 2:38 | Kaikuu into Kaivo | Keys, then silence | Smear, both levels, Bloom; Motion on Shimmer | A delay into a long reverb |
-| 2:52 | Iikuu | A raw mix | Low Cut and High Cut to a telephone and back, then Low Mid and High | Less mud, more air, off and on twice |
-| 3:04 | PaineKompura | Drums | Threshold, Ratio, Gain, Release | Lower peaks at the same loudness, off and on twice |
-| 3:16 | Shhh! | A voice full of S sounds | Threshold, Max Reduction | Only the S gets quieter; Delta plays what was taken |
-| 3:28 | MultiKompro | Keys, pad, chops | Amount from 0 to 150 % | One knob turns a whole setting |
-| 3:36 | Maisteri | A badly mixed song: muddy, dull and narrow | The gain of band 2 takes the mud out; then Tone and Air, Width, Glue and Loudness | The mix moves to where finished songs lie, step by step; then off and on |
-| 3:52 | Kuri-Kalle | A raw mix | Gain and Clip, then Output | The only scene that gets louder, and says by how much |
-| 4:00 | All eighteen | One song | Two more effects come on in every bar for nine bars, Takakontti on the drums and Peikko first; a held voice, then four bars of everything | The whole family at work at once |
-| 4:28 | End card | The last reverb rings out |  | Every effect by name and type, the number of presets, the address |
+| 1:50 | Viritys | One singer, bent out of tune | Correct 0 to 100 %, then Speed 60 to 0 ms, then Flutter and Mumble | Every note moves to its line, first gently, then in hard steps, measured in cents |
+| 2:06 | Murskaaja with Focus | Drums, keys, chops | Bits and Rate; then both edges of Focus | Crush only the highs, everything, only the lows |
+| 2:14 | Kaikuu | Vocal chops, then silence | Echo Level, Feedback to 108 %, Filter Freq, Smear | Tape echoes that go on after the music |
+| 2:26 | Kaivo | Warm pad, then silence | Reverb Level, Size, Bloom, Shimmer | A bright 48 second reverb, left to ring |
+| 2:40 | Kaivo | One voice, then silence | Echo In, Decay, Shimmer | Echoes inside the reverb |
+| 2:54 | Kaikuu into Kaivo | Keys, then silence | Smear, both levels, Bloom; Motion on Shimmer | A delay into a long reverb |
+| 3:08 | Iikuu | A raw mix | Low Cut and High Cut to a telephone and back, then Low Mid and High | Less mud, more air, off and on twice |
+| 3:20 | PaineKompura | Drums | Threshold, Ratio, Gain, Release | Lower peaks at the same loudness, off and on twice |
+| 3:32 | Shhh! | A voice full of S sounds | Threshold, Max Reduction | Only the S gets quieter; Delta plays what was taken |
+| 3:44 | MultiKompro | Keys, pad, chops | Amount from 0 to 150 % | One knob turns a whole setting |
+| 3:52 | Maisteri | A badly mixed song: muddy, dull and narrow | The gain of band 2 takes the mud out; then Tone and Air, Width, Glue and Loudness | The mix moves to where finished songs lie, step by step; then off and on |
+| 4:08 | Kuri-Kalle | A raw mix | Gain and Clip, then Output | The only scene that gets louder, and says by how much |
+| 4:16 | All nineteen | One song | Two more effects come on in every bar for nine bars, Takakontti on the drums, Viritys and Peikko on the voice first; a held voice, then four bars of everything | The whole family at work at once |
+| 4:44 | End card | The last reverb rings out |  | Every effect by name and type, the number of presets, the address |
 
 ## The music
 
 Two scripts fill the folder of loops that the reel plays, all at 120 BPM in A:
 
 - `tools/reel/make_standin_loops.py` makes the drums, bass, synth, keys, pad, voices and a rock organ: one sine for each wheel of the real instrument, a click for each key, and a small amplifier that growls.
-- `tools/reel/make_recorded_loops.py` fetches the recordings and cuts them to four bars: strumming from [GuitarSet](https://zenodo.org/records/3371780), a blues riff from [Guitar-TECHS](https://zenodo.org/records/14963133) (both [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), so the end card names them), and a piano phrase played with the [University of Iowa's Steinway](https://theremin.music.uiowa.edu/MISpiano.html) (free for any use). It also plays the bass guitar, a line written for the reel, with Frank Wen's FluidR3 soundfont (MIT licence). Every struck note starts in time and keeps its own speed. Nothing is stretched.
+- `tools/reel/make_recorded_loops.py` fetches the recordings and cuts them to four bars: strumming from [GuitarSet](https://zenodo.org/records/3371780), a blues riff from [Guitar-TECHS](https://zenodo.org/records/14963133) (both [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), so the end card names them), and a piano phrase played with the [University of Iowa's Steinway](https://theremin.music.uiowa.edu/MISpiano.html) (free for any use), and a singer from [VocalSet](https://zenodo.org/records/1193957) (CC BY 4.0), whom it bends out of tune for Viritys. It also plays the bass guitar, a line written for the reel, with Frank Wen's FluidR3 soundfont (MIT licence). Every struck note starts in time and keeps its own speed. Nothing is stretched.
 
 `tools/DemoReel.cpp` mixes them. For Maisteri it makes a bad mix on purpose: 6 dB too much around 270 Hz, the highs 7 dB down, and a third of the width. For Takakontti it turns the drums and the bass guitar down by 11 dB below 150 Hz, as a laptop would play them.
 

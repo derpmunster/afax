@@ -1,11 +1,11 @@
 // Renders the ÄfÄX demo reel: about four and a half minutes at 120 BPM, cut on bar lines, that plays real
 // source loops through the real plugin code while the editor is filmed at 30 fps.
 //
-// The script follows docs/prompts/DEMO_REEL.md (Eetu, 2026-12-22): every one of the 18 effects gets
+// The script follows docs/prompts/DEMO_REEL.md (Eetu, 2026-12-22): every one of the 19 effects gets
 // a scene with sound, at least two controls slide in each, the changes are dramatic, and where one
 // is subtle the effect goes off and on and the picture under the window shows what it did. Every
 // reel shows long, ethereal reverb, also with delay, and lets it ring out after the music stops.
-// It ends with one song that uses all 18 at once.
+// It ends with one song that uses all 19 at once.
 //
 // While an effect is on, its scene is as loud as the untouched source in the same bars, within 1 LU
 // (ITU-R BS.1770, K-weighted). Only the limiter's scene gets louder, and says by how much.
@@ -42,7 +42,7 @@ constexpr int videoW = 1920, videoH = 1080;
 const juce::String afaxName = juce::String::fromUTF8 ("\xc3\x84" "f" "\xc3\x84" "X");
 const juce::String siteUrl = "eetusalin.fi/projects/afax/";
 
-constexpr const char* loopNames[] { "drums", "bass", "keys", "pad", "synth", "organ", "strums", "riff", "bassguitar", "piano", "vocal", "vocalchop", "sibilant" };
+constexpr const char* loopNames[] { "drums", "bass", "keys", "pad", "synth", "organ", "strums", "riff", "bassguitar", "piano", "singer", "vocal", "vocalchop", "sibilant" };
 
 /** Other people's recordings in the film. Their licence asks for these names wherever it is shown. */
 struct Credit
@@ -54,6 +54,8 @@ constexpr Credit credits[] {
       "https://zenodo.org/records/3371780", "shortened, retimed and retuned" },
     { "electric guitar riff", "Guitar-TECHS", "Hegel Pedroza et al.", "Hegel Emmanuel Pedroza Villalobos, Termeh Taheri, Wallace Abreu, Ryan Corey, Iran R. Roman",
       "https://zenodo.org/records/14963133", "shortened, retimed, retuned and brightened" },
+    { "singer", "VocalSet", "Julia Wilkins et al.", "Julia Wilkins, Prem Seetharaman, Alison Wahl, Bryan Pardo",
+      "https://zenodo.org/records/1193957", "shortened, retuned and bent out of tune" },
 };
 constexpr const char *creditLicence = "CC BY 4.0", *creditLicenceUrl = "https://creativecommons.org/licenses/by/4.0/";
 
@@ -100,6 +102,20 @@ struct Take
     std::vector<char> on;   // for every video frame: is the effect heard?
     std::vector<char> settled {}; // the same, over the last two bars of music: what the scene ends up with
 };
+
+/** How far the notes are from the nearest semitone, in cents: the middle of all the moments where the effect is on. */
+int outOfTune (const Stereo& s, const std::vector<char>& on)
+{
+    std::vector<float> off;
+    for (size_t f = 0; f < on.size(); ++f)
+        if (on[f])
+            if (const float n = SoundPicture::noteAt (s, (int) f * frameSamples); n > 0.0f)
+                off.push_back (100.0f * std::abs (n - std::round (n)));
+    if (off.empty())
+        return 0;
+    std::nth_element (off.begin(), off.begin() + (std::ptrdiff_t) (off.size() / 2), off.end());
+    return juce::roundToInt (off[off.size() / 2]);
+}
 
 struct Scene
 {
@@ -396,6 +412,17 @@ public:
                .picture = K::change, .show = { "fat", "grease", "lard" },
                .notes = { "First Fat, then Grease, then Lard" },
                .fact = [] (const Take& t) { return signedDb (bandLevel (t.after, t.settled, 90, 700) - bandLevel (t.before, t.settled, 90, 700)) + " of body, just as loud"; } });
+
+        add ({ .section = "Transform", .title = "Every note where it belongs", .source = "one singer, out of tune", .audio = loop ("singer"),
+               .fx = { E::viritys, {}, { { "key", 4 }, { "scale", 1 }, { "correct", 0 }, { "speed", 60 }, { "trills", 90 } } },
+               .dryBars = 2, .wetBars = 6, .bars = { 0, 1, 0, 1, 2, 3, 0, 1 },
+               .moves = { { "correct", { { 0, 0 }, { 0.8f, 100 } } },
+                          { "speed", { { 0, 60 }, { 1.9f, 60 }, { 2.5f, 0 } } },
+                          { "flutter", { { 0, 0 }, { 4, 1 } }, true },
+                          { "mumble", { { 4, 0 }, { 4.8f, 55 } } } },
+               .picture = K::melody, .show = { "correct", "speed", "flutter", "mumble" },
+               .notes = { "First gently, then in hard steps,", "then Flutter steps on every slide" },
+               .fact = [] (const Take& t) { return juce::String (outOfTune (t.before, t.on)) + " cents out of tune before, " + juce::String (outOfTune (t.after, t.on)) + " after"; } });
 
         add ({ .section = "Transform", .title = "Crush only what you choose", .source = "drums, keys and vocal chops", .audio = of (beatLoop),
                .fx = { E::bittikrassari, {}, { { "bits", 16 }, { "rate", 48000 }, { "focus", 1 }, { "focus_low", 1500 }, { "focus_high", 20000 } } },
@@ -1284,6 +1311,7 @@ private:
             const char* heading = scene.picture == K::waveform ? "The waveform, before and after"
                                   : scene.picture == K::spectrum ? "The sound over time, low notes at the bottom, highs at the top"
                                   : scene.picture == K::stereo ? "Where the sound sits: left at the top, right at the bottom"
+                                  : scene.picture == K::melody ? "The note that is sung, on one line for every semitone"
                                   : scene.picture == K::balance ? "The balance of the mix, from low to high"
                                   : "What the effect adds and takes away, from low to high";
             juce::Rectangle<int> line (margin, laneY - 36, laneWidth, 30);
@@ -1291,7 +1319,7 @@ private:
             using Legend = std::vector<std::pair<juce::Colour, const char*>>;
             const auto legend = scene.picture == K::change ? Legend { { colours.accent, "Taken away" }, { colours.after, "Added" } }
                                 : scene.picture == K::balance ? Legend { { colours.accent, "Too much or too little" }, { colours.after, "The mix" }, { colours.pale(), "Where finished songs lie" } }
-                                : scene.picture == K::stereo ? Legend { { colours.after, "After" }, { colours.before, "Before" } }
+                                : scene.picture == K::stereo || scene.picture == K::melody ? Legend { { colours.after, "After" }, { colours.before, "Before" } }
                                 : Legend { { colours.accent, "Taken away" }, { colours.after, "After" }, { colours.before, "Before" } };
             for (auto& [colour, name] : legend)
             {
@@ -1438,6 +1466,7 @@ private:
                                             { { "beat", { { 3.5f, 1 }, { 7, 3 }, { 10, 1 } }, true }, { "rate", { { 3.5f, 48000 }, { 4, 14000 }, { 11, 14000 }, { 11.9f, 5000 } } } }));
         t.back().players.back().rideBars = 2.0f;
         t.push_back ({ "Vocal", l ("vocal"), 0.9f, { -1, -1, 0, 1 }, {} });
+        t.back().players.push_back (plugin ({ E::viritys, "Start Here: Vocal, Third Above in Key", { { "key", 9 }, { "scale", 2 } } }, 1));
         // Peikko sings along an octave above, and holds the last vowel through the silence before the drop.
         t.back().players.push_back (plugin ({ E::peikko, "Pop: Vocal Sparkle an Octave Above" }, 1.5f,
                                             { { "mix", { { 1.5f, 0 }, { 1.8f, 45 }, { songFreeze, 45 }, { 9.6f, 100 }, { dropBar, 100 }, { dropBar + 0.1f, 45 } } },
@@ -1848,7 +1877,7 @@ public:
                << (s.getsLouder ? juce::String ("louder on purpose") : juce::String (l.levelGap, 1) + " LU") << " |\n";
         }
         if (finale.end > 0)
-            md << "| " << clock (finale.start, false) << " | 1 raw, 9 with two more plugins in each, 4 with all | One song, all " << numEffects << " | The raw mix, then two more plugins in every bar | drums, bass, vocal chops, vocal, synth, keys | all " << numEffects << " | "
+            md << "| " << clock (finale.start, false) << " | 1 raw, 9 with two or three more plugins in each, 4 with all | One song, all " << numEffects << " | The raw mix, then two more plugins in every bar | drums, bass, vocal chops, vocal, synth, keys | all " << numEffects << " | "
                << finale.settings.joinIntoString ("<br>") << " | each matched by itself | " << juce::String (finale.levelGap, 1) << " LU |\n";
         md << "\n## Credits\n\n";
         for (const auto& c : credits)

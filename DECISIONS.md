@@ -450,3 +450,6 @@ Eetu's notes on 1.1: Scatter "works somewhat, but only well in the drum presets.
 
 ## D113: Mumble is a mouth, not a filter (2026-12-27)
 The sound that Eetu asked for is hard tuning on a voice that hardly opens its mouth. Hard tuning alone sounds like pop. Mumble adds the rest in one control: each wave is mixed with the ones just before it, so vowels run into each other; the highs step back; S sounds and breath get quieter; and soft words come up while loud ones go down. The end of a word still fades, because lifting it as well brought up the noise of the room.
+
+## D114: Demo reel v15 has Viritys (2026-12-28)
+A scene of its own at 1:50, and the voice of the closing song. Every other scene is v14's. The singer is from VocalSet (CC BY 4.0), bent out of tune on purpose, and the screen says so. A new kind of picture draws the sung note before and after, measured from the scene's own sound. It waits for Eetu's yes before it goes into `release-assets/`.
