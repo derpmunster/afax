@@ -83,6 +83,165 @@ private:
     float smooth = 0.0f, away = 0.0f, held = 0.0f;
 };
 
+/** Holds one note for as long as the singer means one note, whatever the voice does around it.
+
+    It moves on when the voice has gone somewhere else and stays there, or leaps. A slow drift, a scoop and a vibrato
+    are not another note. A vibrato is told by its even swings, a few in a second: getMiddle() is the pitch without it,
+    so whoever tunes by that leaves the vibrato as it was sung. */
+class NoteHolder
+{
+public:
+    void reset() noexcept { *this = {}; }
+
+    /** A consonant: what comes next may be another note from its first wave on. */
+    void newWord() noexcept { starts = true; }
+
+    /** `sung` in MIDI notes, `seconds` since the last call. Returns the note. */
+    int next (float sung, float seconds, int allowed) noexcept
+    {
+        time += seconds;
+        held += seconds;
+        word += seconds;
+        if (starts)
+        {
+            starts = false;
+            word = 0.0f;
+            count = 0;
+            smooth = sung;
+            sliding = note < 0 || std::abs (sung - (float) note) > 0.4f;
+        }
+        if (note < 0)
+        {
+            smooth = usual = top = bottom = middle = goal = turn = before = sung;
+            topTime = bottomTime = turnTime = time;
+        }
+        smooth += (1.0f - std::exp (-seconds / 0.006f)) * (sung - smooth);
+        past[(size_t) (count++ % past.size())] = { time, smooth };
+        followVibrato (seconds);
+
+        if (sliding && word < 0.09f && rangeOver (0.02f) > 0.25f) // sliding up to its first note: too early to say which
+        {
+            change (NoteChooser::nearest (smooth, allowed), smooth);
+            return note;
+        }
+        const float now = swinging ? middle : smooth;
+        if (sliding)
+        {
+            sliding = false;
+            change (NoteChooser::nearest (now, allowed), now);
+            return note;
+        }
+        const int wanted = NoteChooser::nearest (now, allowed);
+        if (note < 0 || ! NoteChooser::isAllowed (note, allowed))
+        {
+            change (wanted, now);
+            return note;
+        }
+        if (wanted == note)
+        {
+            away = 0.0f;
+            usual += (1.0f - std::exp (-seconds / 0.25f)) * (now - usual);
+            return note;
+        }
+        away += seconds;
+        const float beyond = std::abs (now - (float) note) - std::abs (now - (float) wanted);
+        const bool wentThere = std::abs (now - usual) > 0.7f || beyond > 0.5f; // and didn't just drift over the middle
+        const bool stays = swinging ? away > 0.06f : rangeOver (0.07f) < 0.22f;
+        const bool leapt = beyond > 1.3f && rangeOver (beyond > 3.0f ? 0.02f : 0.045f) < 0.3f;
+        if ((wentThere && stays) || leapt || (beyond > 1.0f && away > 0.12f))
+            change (wanted, now);
+        return note;
+    }
+
+    float getHeld() const noexcept { return held; }
+    /** A word has begun and is still on the way to its first note. Nobody should tune that slide. */
+    bool isSliding() const noexcept { return sliding; }
+    /** The middle that the vibrato swings around, and how sure it is that this is a vibrato, 0 to 1. */
+    float getMiddle() const noexcept { return middle; }
+    float getVibrato() const noexcept { return sure; }
+
+private:
+    void change (int to, float now) noexcept
+    {
+        note = to;
+        usual = now;
+        away = held = 0.0f;
+    }
+
+    /** How far the voice moved within the last `seconds`; a lot if it hasn't sung that long. */
+    float rangeOver (float seconds) const noexcept
+    {
+        float low = smooth, high = smooth;
+        for (size_t k = 1; k <= std::min (count, past.size()); ++k)
+        {
+            const auto& p = past[(count - k) % past.size()];
+            low = std::min (low, p.second);
+            high = std::max (high, p.second);
+            if (time - p.first >= seconds)
+                return high - low;
+        }
+        return count >= past.size() ? high - low : 100.0f;
+    }
+
+    void followVibrato (float seconds) noexcept
+    {
+        if (smooth > top)
+        {
+            top = smooth;
+            topTime = time;
+        }
+        if (smooth < bottom)
+        {
+            bottom = smooth;
+            bottomTime = time;
+        }
+        const float back = juce::jlimit (0.07f, 0.5f, 0.25f * swing);
+        if (rising && smooth < top - back)
+            turned (top, topTime);
+        else if (! rising && smooth > bottom + back)
+            turned (bottom, bottomTime);
+        if (time - turnTime > 0.22f) // it stopped
+            swing = 0.0f;
+        // Or the voice went on to another note.
+        if (juce::exactlyEqual (swing, 0.0f) || std::abs (smooth - goal) > 0.75f * swing + 0.35f)
+            even = 0;
+        swinging = even >= 2;
+        if (swinging)
+            middle += (1.0f - std::exp (-seconds / (sure > 0.05f ? 0.05f : 0.001f))) * (goal - middle);
+        sure += (1.0f - std::exp (-seconds / (swinging ? 0.05f : 0.025f))) * ((swinging ? 1.0f : 0.0f) - sure);
+    }
+
+    void turned (float value, float when) noexcept
+    {
+        const float wide = std::abs (value - turn), took = when - turnTime;
+        const bool fits = took > 0.045f && took < 0.17f && wide > 0.18f && wide < 3.5f;
+        even = fits ? (even == 0 || (wide < 2.5f * swing && swing < 2.5f * wide) ? even + 1 : 1) : 0;
+        goal = even >= 2 ? 0.25f * (before + 2.0f * turn + value) : 0.5f * (turn + value);
+        swing = wide;
+        before = turn;
+        turn = value;
+        turnTime = when;
+        rising = ! rising;
+        top = bottom = smooth;
+        topTime = bottomTime = time;
+    }
+
+    int note = -1;
+    bool starts = true, sliding = true;
+    float word = 0.0f; // how long it has been sung
+    float time = 0.0f, held = 0.0f, away = 0.0f, smooth = 0.0f;
+    float usual = 0.0f; // where the voice has been on this note
+    std::array<std::pair<float, float>, 128> past {};
+    size_t count = 0;
+
+    float top = 0.0f, bottom = 0.0f, topTime = 0.0f, bottomTime = 0.0f; // since the last turn
+    bool rising = true;
+    float before = 0.0f, turn = 0.0f, turnTime = 0.0f, swing = 0.0f; // the last two turns
+    int even = 0; // swings in a row that look alike
+    bool swinging = false;
+    float goal = 0.0f, middle = 0.0f, sure = 0.0f;
+};
+
 /** Which key a tune is in, from how long each of the twelve notes was sung (Krumhansl and Kessler's key profiles). */
 struct KeyGuess
 {
@@ -142,7 +301,8 @@ public:
         float correct = 1.0f;    // 0..1, how far
         float humanize = 0.0f;   // 0..1, held notes are pulled more slowly, so their vibrato stays
         float tolerance = 0.0f;  // semitones: this much out of tune is left alone
-        float trills = 0.3f;     // 0..1, how easily it jumps to the next note
+        bool flutter = false;    // jumps between notes on slides and vibrato, instead of holding one
+        float trills = 0.3f;     // 0..1, how easily it jumps with flutter
         float size = 0.0f;       // semitones the resonances go up
         float transpose = 0.0f;  // semitones, after the tuning
         float vibrato = 0.0f;    // semitones, up and down
@@ -191,7 +351,7 @@ public:
             level[(size_t) v].snap (v == 0 ? 1.0f : 0.0f);
             levels[(size_t) v] = level[(size_t) v].now;
         }
-        chooser.reset();
+        forget();
         bend = 0.0f;
         turn = 0.0;
         noteIn = noteOut = 0.0f;
@@ -256,6 +416,8 @@ public:
     /** The note that comes in and the note that goes out right now, in Hz. 0: there is none. */
     float getNoteIn() const noexcept { return noteIn; }
     float getNoteOut() const noexcept { return noteOut; }
+    /** The note it holds the voice to, in MIDI notes; -1 while there is none. */
+    int getNote() const noexcept { return noteIn > 0.0f && (now.flutter || ! holder.isSliding()) ? note : -1; }
     /** How much of the sound that came in still is in the one that goes out, 0 to 1. */
     float getLikeness() const noexcept { return match.getLikeness (0.7f); }
 
@@ -305,6 +467,7 @@ private:
         bool glides = false;   // `extra` is that of the note before this one
         bool sang = false;     // the newest grain has a note
         double moved = 0.0;    // WaveMarks::Mark::moved of it
+        double lasted = 0.0;   // samples from the last wave with a note to this one
     };
 
     static double ratio (double semitones) noexcept { return std::exp2 (semitones / 12.0); }
@@ -543,34 +706,39 @@ private:
         {
             noteIn = noteOut = 0.0f;
             breath += wave.period / (float) sr;
+            if (breath > 0.015f)
+                holder.newWord();
             if (breath > 0.06f) // the next word starts afresh; a T in the middle of one doesn't
             {
-                chooser.reset();
+                forget();
                 bend = 0.0f;
             }
         }
         voices[(size_t) number].glides = false;
+        voices[(size_t) number].lasted = 0.0;
         return wave.period;
     }
 
     /** How long after this wave the next one comes. */
     double stepFor (int number, const WaveMarks::Mark& wave) noexcept
     {
-        const float seconds = wave.period / (float) sr;
+        auto& mine = voices[(size_t) number];
+        const auto seconds = (float) ((mine.lasted > 0.0 ? mine.lasted : wave.period) / sr); // since the wave before
         if (number == 0)
             tune (midiOf (sr / wave.period), seconds);
 
         double semitones = bend + wobble + now.transpose;
         if (number > 0)
         {
-            auto& s = voices[(size_t) number];
-            const int melody = std::max (0, chooser.get()), interval = intervals[(size_t) number - 1];
+            auto& s = mine;
+            const int melody = std::max (0, note), interval = intervals[(size_t) number - 1];
             const auto wanted = (float) (harmonyNote (melody, interval, now.notes) - melody);
             s.extra = s.glides ? s.extra + (1.0f - std::exp (-seconds / 0.012f)) * (wanted - s.extra) : wanted;
             s.glides = true;
             semitones += s.extra + 0.05f * driftAt ((double) live.now() / sr * 1.3 + 40.0 * number); // two people
         }
         const double step = wave.period / juce::jlimit (0.125, 8.0, ratio (semitones));
+        mine.lasted = step;
         if (number == 0)
         {
             noteIn = (float) sr / wave.period;
@@ -583,8 +751,22 @@ private:
     void tune (float sung, float seconds) noexcept
     {
         breath = 0.0f;
-        const int note = chooser.next (sung, seconds, now.notes, now.trills);
-        const float held = chooser.getHeld(), out = (float) note - sung;
+        float held;
+        if (now.flutter)
+        {
+            holder.reset();
+            note = chooser.next (sung, seconds, now.notes, now.trills);
+            held = chooser.getHeld();
+        }
+        else // it listens to the newest wave, which plays a moment later: so it knows sooner where the voice is going
+        {
+            chooser.reset();
+            const auto& ahead = marks.newest();
+            note = holder.next (ahead.note ? midiOf (sr / ahead.period) : sung, seconds, now.notes);
+            held = holder.getHeld();
+            sung += holder.getVibrato() * (holder.getMiddle() - sung); // the vibrato stays as it was sung
+        }
+        const float out = ! now.flutter && holder.isSliding() ? 0.0f : (float) note - sung;
         const float wanted = now.correct * std::copysign (std::max (0.0f, std::abs (out) - now.tolerance), out);
         // Held notes: the vibrato comes in after about a fifth of a second, and from there on the pull is slower.
         const float settled = juce::jlimit (0.0f, 1.0f, (held - 0.12f) / 0.25f);
@@ -596,6 +778,13 @@ private:
         if (held < seconds) // every note starts straight
             turn = 0.0;
         wobble = now.vibrato * juce::jlimit (0.0f, 1.0f, (held - 0.2f) / 0.35f) * (float) std::sin (juce::MathConstants<double>::twoPi * turn);
+    }
+
+    void forget() noexcept
+    {
+        chooser.reset();
+        holder.reset();
+        note = -1;
     }
 
     void playVoice (int number, float* left, float* right, int n, std::int64_t begin) noexcept
@@ -645,6 +834,8 @@ private:
     std::array<Glide, maxVoices> level {};      // per chunk
     std::array<float, maxVoices> levels {};     // where it was a chunk ago
     NoteChooser chooser;
+    NoteHolder holder;
+    int note = -1;
     float bend = 0.0f, wobble = 0.0f, breath = 0.0f;
     double turn = 0.0; // of the vibrato
     float noteIn = 0.0f, noteOut = 0.0f;

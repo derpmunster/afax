@@ -482,6 +482,7 @@
 "viritys.speed",
 "viritys.correct",
 "viritys.humanize",
+"viritys.flutter",
 "viritys.formant",
 "viritys.mumble",
 "viritys.harmony",

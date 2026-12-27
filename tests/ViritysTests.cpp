@@ -126,33 +126,92 @@ TEST_CASE ("Viritys keeps to the key", "[viritys]")
     CHECK (noteOf (part (own.run (sing (1.0, [] (double) { return 62.8; })), 0.6, 0.2)) == Approx (65.0).margin (0.02));
 }
 
-TEST_CASE ("Viritys at Speed 0 sings in steps, and holds on to a note without Trills", "[viritys]")
+TEST_CASE ("Viritys at Speed 0 sings a slide in steps", "[viritys]")
 {
-    // A slide over five semitones, and a vibrato of 0.65 semitones around a note, which crosses the middle to the next one.
-    Moped slide ({ { "speed", 0.0f } });
-    const auto out = slide.run (sing (2.5, [] (double t) { return 57.0 + 2.0 * t; }));
-    double furthest = 0.0;
-    int onNote = 0, all = 0;
-    for (double t = 0.3; t < 2.3; t += 0.05, ++all)
+    for (bool flutter : { false, true })
     {
-        const double note = noteOf (part (out, t, 0.05)), off = std::abs (note - std::round (note));
-        furthest = std::max (furthest, note);
-        onNote += off < 0.04 ? 1 : 0;
+        INFO ("Flutter " << (flutter ? "on" : "off"));
+        Moped slide ({ { "speed", 0.0f }, { "flutter", flutter ? 1.0f : 0.0f } });
+        const auto out = slide.run (sing (2.5, [] (double t) { return 57.0 + 2.0 * t; }));
+        double furthest = 0.0;
+        int onNote = 0, all = 0;
+        for (double t = 0.3; t < 2.3; t += 0.05, ++all)
+        {
+            const double note = noteOf (part (out, t, 0.05)), off = std::abs (note - std::round (note));
+            furthest = std::max (furthest, note);
+            onNote += off < 0.04 ? 1 : 0;
+        }
+        CHECK (onNote > 0.7 * all); // the others have a step in them
+        CHECK (furthest == Approx (61.5).margin (0.6));
     }
-    CHECK (onNote > 0.7 * all); // the others have a step in them
-    CHECK (furthest == Approx (61.5).margin (0.6));
+}
 
-    auto jumps = [] (float trills)
+TEST_CASE ("Viritys holds one note through a vibrato and lets it swing, unless Flutter is on", "[viritys]")
+{
+    // Sung 0.2 sharp, and as wide as opera: it crosses the middle to the notes on both sides.
+    for (double wide : { 0.3, 0.62, 1.1 })
+        for (double hz : { 4.6, 5.5, 6.8 })
+        {
+            INFO (wide << " semitones, " << hz << " Hz");
+            const auto voice = sing (3.0, [=] (double t) { return 60.2 + wide * std::sin (twoPi * hz * t); });
+            auto notes = [&] (bool flutter)
+            {
+                Moped r ({ { "speed", 0.0f }, { "flutter", flutter ? 1.0f : 0.0f }, { "trills", 100.0f } });
+                const auto out = r.run (voice);
+                std::vector<double> n;
+                for (double t = 1.0; t < 2.9; t += 0.01)
+                    n.push_back (noteOf (part (out, t, 0.032)));
+                return n;
+            };
+            const auto held = notes (false);
+            const auto [low, high] = std::minmax_element (held.begin(), held.end());
+            double middle = 0.0, fastest = 0.0;
+            for (size_t k = 0; k < held.size(); ++k)
+            {
+                middle += held[k] / (double) held.size();
+                if (k > 0)
+                    fastest = std::max (fastest, std::abs (held[k] - held[k - 1]));
+            }
+            CHECK (middle == Approx (60.0).margin (0.08));
+            CHECK (*high - *low > 1.4 * wide); // of 2, less what a reading of 45 ms evens out
+            CHECK (*high - *low < 2.4 * wide);
+            CHECK (fastest < 0.01 * twoPi * hz * wide * 1.3 + 0.05); // it swings, it doesn't jump
+            if (wide > 0.5)
+            {
+                const auto jumping = notes (true);
+                int steps = 0;
+                for (size_t k = 1; k < jumping.size(); ++k)
+                    steps += std::abs (jumping[k] - jumping[k - 1]) > 0.2 ? 1 : 0;
+                CHECK (steps > 15);
+            }
+        }
+}
+
+TEST_CASE ("Viritys holds one note while the singer wanders around it, and still follows the tune", "[viritys]")
+{
+    // Out of tune by up to 0.6 either way, slowly, with a little shaking on top.
+    Moped wander ({ { "speed", 0.0f } });
+    const auto out = wander.run (sing (4.0, [] (double t) { return 60.0 + 0.6 * std::sin (twoPi * 0.4 * t) + 0.05 * std::sin (twoPi * 9.0 * t); }));
+    for (double t = 0.4; t < 3.9; t += 0.05)
+        CHECK (noteOf (part (out, t, 0.045)) == Approx (60.0).margin (0.06));
+
+    // Half and whole steps at 200 ms a note, each sung 0.2 flat, slurred over 40 ms.
+    const std::array<int, 10> tune { 60, 62, 64, 65, 64, 62, 60, 59, 60, 67 };
+    Moped r ({ { "speed", 0.0f } });
+    const auto sung = sing (2.2, [&] (double t)
     {
-        Moped r ({ { "speed", 0.0f }, { "trills", trills } });
-        const auto sung = r.run (sing (2.0, [] (double t) { return 60.0 + 0.62 * std::sin (twoPi * 5.5 * t); }));
-        int away = 0;
-        for (double t = 0.4; t < 1.9; t += 0.03)
-            away += std::abs (noteOf (part (sung, t, 0.045)) - 60.0) > 0.2 ? 1 : 0;
-        return away;
-    };
-    CHECK (jumps (0.0f) == 0);
-    CHECK (jumps (100.0f) > 8);
+        const double at = t / 0.2;
+        const int k = std::min (9, (int) at), before = std::max (0, k - 1);
+        const double way = std::min (1.0, (at - k) * 5.0);
+        return tune[(size_t) before] + way * (tune[(size_t) k] - tune[(size_t) before]) - 0.2;
+    });
+    const auto tuned = r.run (sung);
+    const double late = r.fx().getLatencySamples() / rate;
+    for (size_t k = 0; k < tune.size(); ++k)
+    {
+        INFO ("note " << k);
+        CHECK (noteOf (part (tuned, 0.2 * (double) k + 0.13 + late, 0.05)) == Approx (tune[k]).margin (0.05));
+    }
 }
 
 TEST_CASE ("Viritys: Speed, Correct, Tolerance and Humanize leave as much of the singer as they say", "[viritys]")
@@ -170,11 +229,11 @@ TEST_CASE ("Viritys: Speed, Correct, Tolerance and Humanize leave as much of the
     CHECK (noteWith ({ { "speed", 300.0f } }, 0.12) < 59.85); // on its way
     CHECK (noteWith ({ { "speed", 300.0f } }, 1.8) == Approx (60.0).margin (0.02));
 
-    // A vibrato around a note that is 0.3 flat: Humanize brings it up and lets it swing.
+    // Shaking around a note that is 0.2 flat, too fast for a vibrato: Humanize brings it up and lets it shake.
     auto swing = [] (float speed, float humanize)
     {
         Moped r ({ { "speed", speed }, { "humanize", humanize } });
-        const auto out = r.run (sing (3.0, [] (double t) { return 59.8 + 0.25 * std::sin (twoPi * 5.5 * t); }));
+        const auto out = r.run (sing (3.0, [] (double t) { return 59.8 + 0.25 * std::sin (twoPi * 13.0 * t); }));
         double low = 1000.0, high = 0.0;
         for (double t = 2.0; t < 2.8; t += 0.02)
         {

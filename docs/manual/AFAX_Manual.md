@@ -693,16 +693,17 @@ Sings in tune, whether the singer did or not. *Viritys* is Finnish for tuning, a
 | Find Key | `viritys.findkey` | Off/On (Off) | listens to the voice, sets Key and Scale, and switches itself off |
 | Speed | `viritys.speed` | 0–400 ms (40) | how long the way to the note takes: 0 hard steps → 15 radio tight → 40 to 80 natural → 200+ only held notes are tuned |
 | Correct | `viritys.correct` | 0–100 % (100) | how far it goes: 50 half of the way, 100 all the way |
-| Humanize | `viritys.humanize` | 0–100 % (0) | lets held notes keep their own vibrato and small slides: 30 livelier → 60 natural |
+| Humanize | `viritys.humanize` | 0–100 % (0) | lets held notes keep their small slides and unsteadiness: 30 livelier → 60 natural |
+| Flutter | `viritys.flutter` | Off/On (Off) | Off holds one note for as long as the singer means one, and a vibrato comes through as it was sung. On jumps rapidly between notes on every slide and vibrato, as in mumble rap |
 | Formant | `viritys.formant` | −12 to +12 st (0) | the size of the singer: −3 bigger → 0 → +3 smaller. The note stays |
 | Mumble | `viritys.mumble` | 0–100 % (0) | closes the mouth: 25 softer → 55 slurred → 100 half asleep. Vowels run into each other, S sounds and breath step back, and every word is about as loud |
 | Harmony | `viritys.harmony` | Off / Octave Below / Octave Above / Third Below / Third Above / Fifth Above / Third and Fifth / Two Octaves (Off) | other voices that sing along. Thirds and fifths follow the scale, so they stay in key |
 | Harmony Level | `viritys.harmonylevel` | −30 to 0 dB (−8) | how loud the other voices are: −14 felt → −8 heard → 0 as loud as the lead |
 
-Advanced: **Vibrato** (0–100 cents, 0) and **Vibrato Rate** (3–9 Hz, 5.5) add a vibrato to held notes. **Voice** (Any, Low Voice, High Voice, Instrument): choose who is singing if you hear a note jump by an octave. **Live** (Off): 10 ms late instead of 35, for singing through it. **Tolerance** (0–50 cents, 0): notes that are off by less are left alone. **Trills** (0–100 %, 35): how easily it jumps to the next note; high makes slides flutter, low holds on. **Transpose** (−12 to +12 st, 0). **A4** (425–455 Hz, 440). **My Notes** (C to B): the allowed notes when Scale is My Notes.
+Advanced: **Vibrato** (0–100 cents, 0) and **Vibrato Rate** (3–9 Hz, 5.5) add a vibrato to held notes. **Voice** (Any, Low Voice, High Voice, Instrument): choose who is singing if you hear a note jump by an octave. **Live** (Off): 10 ms late instead of 35, for singing through it. **Tolerance** (0–50 cents, 0): notes that are off by less are left alone. **Trills** (0–100 %, 35): how easily Flutter jumps to the next note. **Transpose** (−12 to +12 st, 0). **A4** (425–455 Hz, 440). **My Notes** (C to B): the allowed notes when Scale is My Notes.
 **Set the key first.** Switch Find Key on and play the verse or the chorus: it needs a few seconds of singing. It can mistake a key for its relative, such as A minor for C major. For tuning that makes no difference, because the notes are the same. Presets leave Key, Scale, A4, My Notes and Live as they are, so you can try them all in your song.
-**The mumble rap sound** is three things: Speed at 0, singing or rapping that slides between notes, and a mouth that hardly opens. Start with **Start Here: Vocal, Mumble Rap**, or load the stack **Hip-Hop: Mumble Rap, Ready to Record**, which adds the de-esser, compressor, echo and reverb. Record with long vowels and lazy slides: the more the voice moves, the more there is to step.
-**The natural sound:** Speed 35 or slower, Humanize 40 or more. If a slide you like turns into a step, lower Trills.
+**The mumble rap sound** is four things: Speed at 0, Flutter on, singing or rapping that slides between notes, and a mouth that hardly opens. For the calmer kind, where every note is held, switch Flutter off. Start with **Start Here: Vocal, Mumble Rap**, or load the stack **Hip-Hop: Mumble Rap, Ready to Record**, which adds the de-esser, compressor, echo and reverb. Record with long vowels and lazy slides: the more the voice moves, the more there is to step.
+**The natural sound:** Speed 35 or slower, Humanize 40 or more. Leave Flutter off.
 **Where in the chain:** first, before compressors, distortion, delay and reverb. It needs to hear one clean voice.
 Breath and S sounds pass through untouched. The voice comes 35 ms late (10 with Live), and the DAW evens that out.
 **Which one, Viritys or Peikko?** Viritys knows the key of the song and makes a voice sing it. Peikko moves everything by the same distance, and also takes drums and chords.
@@ -856,8 +857,8 @@ All recipes except 9 start from a factory preset. Values in brackets are the pre
 
 **15. Mumble rap, the whole chain**
 - **Source:** one rapped or sung take, dry · **Routing:** insert
-- **Start:** Viritys › **Start Here: Vocal, Mumble Rap** [Speed 0, Trills 45, Mumble 55, Formant −1], then Shhh! › **Vocal: Male Rap**, PaineKompura › **Vocal: Rap, Locked In**, Kaikuu › **Vocal: Trap, Triplet Echo** and Kaivo › **Hip-Hop: Trap Vocal Space**. The stack **Hip-Hop: Mumble Rap, Ready to Record** loads all five.
-- **Tweak:** switch Find Key on and play the take once. Then Mumble → 80 % for less words and more mood, Trills → 80 % for more flutter. Set Harmony to Octave Below on the ad-libs.
+- **Start:** Viritys › **Start Here: Vocal, Mumble Rap** [Speed 0, Flutter on, Trills 45, Mumble 55, Formant −1], then Shhh! › **Vocal: Male Rap**, PaineKompura › **Vocal: Rap, Locked In**, Kaikuu › **Vocal: Trap, Triplet Echo** and Kaivo › **Hip-Hop: Trap Vocal Space**. The stack **Hip-Hop: Mumble Rap, Ready to Record** loads all five.
+- **Tweak:** switch Find Key on and play the take once. Then Mumble → 80 % for less words and more mood, Trills → 80 % for more jumps, or Flutter off to hold every note. Set Harmony to Octave Below on the ad-libs.
 
 > **Try This:** Recipe 4 on a clean 808 loop. Ten seconds, guaranteed grin.
 

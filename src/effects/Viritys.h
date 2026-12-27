@@ -15,7 +15,7 @@ class Viritys final : public EffectBase
 public:
     Viritys() : EffectBase (EffectId::viritys) {}
 
-    enum P { key, scale, findKey, speed, correct, humanize,
+    enum P { key, scale, findKey, speed, correct, humanize, flutter,
              formant, mumble, harmony, harmonyLevel, vibrato, vibratoRate, voice, live,
              tolerance, trills, transpose, a4,
              firstNote, numParams = firstNote + 12 };
@@ -33,6 +33,7 @@ public:
         addFloat (g, "speed", "Speed", 0.0f, 400.0f, 40.0f, Unit::ms, true, 60.0f);
         addFloat (g, "correct", "Correct", 0.0f, 100.0f, 100.0f, Unit::percent, true);
         addFloat (g, "humanize", "Humanize", 0.0f, 100.0f, 0.0f, Unit::percent, true);
+        addBool (g, "flutter", "Flutter", false, true);
         setGroup ("Voice");
         addFloat (g, "formant", "Formant", -12.0f, 12.0f, 0.0f, Unit::interval, true);
         addFloat (g, "mumble", "Mumble", 0.0f, 100.0f, 0.0f, Unit::percent, true);
@@ -238,6 +239,7 @@ private:
         s.correct = 0.01f * p (correct);
         s.humanize = 0.01f * p (humanize);
         s.tolerance = 0.01f * p (tolerance);
+        s.flutter = pb (flutter);
         s.trills = 0.01f * p (trills);
         s.size = p (formant);
         s.transpose = std::round (p (transpose)); // Motion plays it like keys

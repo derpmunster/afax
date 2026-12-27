@@ -436,7 +436,9 @@ Eetu's notes on 1.1: Scatter "works somewhat, but only well in the drum presets.
 
 **How it works** (`src/dsp/Tuner.h`). The voice is cut into its single waves with the marks that Peikko uses, and the waves are laid out again at the distance of the wanted note. The waves themselves aren't stretched, so the singer keeps their size, and Formant changes only that. Where there is no note, or nothing to correct, the waves go back to exactly where they were. The marks move a little to find the best place to cut, which put held notes up to 17 cents off; that is now measured and taken out again, and held notes are within about a cent.
 
-**Which note.** The nearest allowed one, but it holds on to the note it has until the voice is clearly closer to the next. Trills sets how clearly.
+**Which note** (Eetu, 2026-12-27, after the first clips). "Instead of doing rapid variations between notes when one sustained note is being attempted by the source, either select one note that best matches, if we detect attempt at vibrato, incur that. that mumble rap-like rapid cacophony should also be possible, but toggleable." So it holds one note until the voice has gone somewhere else and stays there, or leaps. A slow drift isn't another note. Even swings, 3 to 11 of them in a second, are a vibrato: it tunes the middle of them, and the vibrato comes through as it was sung, also at Speed 0. It listens to the newest wave, which plays a moment later, so it knows sooner where the voice is going. A word that slides up to its first note is left as sung until it gets there. On the take from the clip it plays 34 notes; before, it played 309.
+
+**Flutter** brings the rapid jumping back. It is off, and on in the presets for mumble rap. Trills sets how easily it jumps.
 
 **Late by 35 ms, or 10 with Live.** The longer wait hears more of a low voice before it has to choose, so fewer notes jump by an octave.
 
