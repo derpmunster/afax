@@ -1,6 +1,6 @@
 # ÄfÄX demo reel prompt: show the whole family
 
-2026-12-22. Asked for by Eetu; the living copy is [this Claude Doc](https://claude.ai/artifact/75ZzPGjhDCB47PCCNyMcks). It made reel v8 for v0.7.0 and, with Peikko added, reel v10 for v0.8.0 (v9 with smoother reverb tails). v13 for v1.0.0 follows what Eetu said on 2026-12-23. v14 adds Takakontti, the 18th effect, at 1:14 and on the drums of the closing song ("Yes for Takakontti in demo reel"; D100), and leaves the rest of v13 as it was. v15 for v1.3.0 adds Viritys, the 19th effect, at 1:50 and on the voice of the closing song, and leaves every other scene as it was. Its times are used here:
+2026-12-22. Asked for by Eetu; the living copy is [this Claude Doc](https://claude.ai/artifact/75ZzPGjhDCB47PCCNyMcks). It made reel v8 for v0.7.0 and, with Peikko added, reel v10 for v0.8.0 (v9 with smoother reverb tails). v13 for v1.0.0 follows what Eetu said on 2026-12-23. v14 adds Takakontti, the 18th effect, at 1:14 and on the drums of the closing song ("Yes for Takakontti in demo reel"; D100), and leaves the rest of v13 as it was. v15 for v1.3.0 adds Viritys, the 19th effect, at 1:50 and on the voice of the closing song, and leaves every other scene as it was. v16 puts the stacks before the closing song ("we need stacks in the demo reel", "quick cuts to each channel", "and then on off for the whole stack"; D115). Its times are used here:
 
 - Real guitarists play at 0:42 and 1:26 ("a guitar part that sounds better and more like natural playing"), and a piano in a hall at 1:02 ("a piano bit with reverb"; D66).
 - The opening is gentler ("The effects at the start of the reel distort the sound maybe a bit too much"), and Kaikuu's echoes at 2:22 are brighter (D58).
@@ -13,7 +13,7 @@
 
 ## The brief
 
-You are a producer with records to your name, and ÄfÄX is your plugin family. You have almost five minutes to show other producers what all 19 effects can do. They watch on a phone or a laptop, and they decide in the first ten seconds whether to stay.
+You are a producer with records to your name, and ÄfÄX is your plugin family. You have almost six minutes to show other producers what all 19 effects can do. They watch on a phone or a laptop, and they decide in the first ten seconds whether to stay.
 
 The reel has to do four things:
 
@@ -22,13 +22,13 @@ The reel has to do four things:
 - **Be dramatic.** Take each effect to the place where it changes the sound completely.
 - **Make small differences visible.** Where a change is subtle, switch it off and on several times and draw on the screen what it changed.
 
-It ends with one song that uses all 19 at once, so that people hear the family work together and see where to get it.
+Before the end it shows the stacks: one that grows on a voice, and eight at once on the tracks of a drum kit. It ends with one song that uses all 19 at once, so that people hear the family work together and see where to get it.
 
 ## Rules for the sound
 
 - One bar dry, then at least three bars with the effect. The effect starts on the same bar that was just heard dry, so the ear compares like with like.
 - Dry and wet are equally loud, within 1 LU. The limiter is the one exception: there the level rises on purpose, and the screen says by how much.
-- Cut on bar lines only. A scene lasts eight seconds or more.
+- Cut on bar lines only. A scene lasts eight seconds or more. Inside the kit's scene each track gets one bar of its own, half of it dry.
 - Long, bright reverb every time: on its own, with echoes inside it, and after a delay. The music stops and the tail rings out.
 - The music uses chord tones only. No clicks, and nothing that could pass for a pitch fault.
 - Every sound could go straight into a song. It lands on the beat, and drums keep their snare on 2 and 4.
@@ -53,7 +53,7 @@ It ends with one song that uses all 19 at once, so that people hear the family w
 
 ## Shot list
 
-Twenty-three scenes and one song, 146 bars at 120 BPM, 4 minutes 52 seconds. Each scene opens dry, except the hook.
+Twenty-five scenes and one song, 171 bars at 120 BPM, 5 minutes 42 seconds. Each scene opens dry, except the hook.
 
 | Start | Effect | Plays | What moves | What it shows |
 | --- | --- | --- | --- | --- |
@@ -80,15 +80,18 @@ Twenty-three scenes and one song, 146 bars at 120 BPM, 4 minutes 52 seconds. Eac
 | 3:44 | MultiKompro | Keys, pad, chops | Amount from 0 to 150 % | One knob turns a whole setting |
 | 3:52 | Maisteri | A badly mixed song: muddy, dull and narrow | The gain of band 2 takes the mud out; then Tone and Air, Width, Glue and Loudness | The mix moves to where finished songs lie, step by step; then off and on |
 | 4:08 | Kuri-Kalle | A raw mix | Gain and Clip, then Output | The only scene that gets louder, and says by how much |
-| 4:16 | All nineteen | One song | Two more effects come on in every bar for nine bars, Takakontti on the drums, Viritys and Peikko on the voice first; a held voice, then four bars of everything | The whole family at work at once |
-| 4:44 | End card | The last reverb rings out |  | Every effect by name and type, the number of presets, the address |
+| 4:16 | A stack of five | One singer, out of tune, then silence | One more effect comes on in every bar: Viritys, PaineKompura, Räyhääjä, Kaikuu, Kaivo | The window with its chain; a dry voice becomes a cloud |
+| 4:34 | Eight stacks | NiilBongo's Synthwave multitrack kit | Two bars of the dry kit; a bar for each track, half dry and half through its stack; then all eight on, off, on, off, on | A stack for every track, and what they do together |
+| 5:06 | All nineteen | One song | Two more effects come on in every bar for nine bars, Takakontti on the drums, Viritys and Peikko on the voice first; a held voice, then four bars of everything | The whole family at work at once |
+| 5:34 | End card | The last reverb rings out |  | Every effect by name and type, the number of presets, the address |
 
 ## The music
 
-Two scripts fill the folder of loops that the reel plays, all at 120 BPM in A:
+Three scripts fill the folder of loops that the reel plays, all at 120 BPM in A:
 
 - `tools/reel/make_standin_loops.py` makes the drums, bass, synth, keys, pad, voices and a rock organ: one sine for each wheel of the real instrument, a click for each key, and a small amplifier that growls.
 - `tools/reel/make_recorded_loops.py` fetches the recordings and cuts them to four bars: strumming from [GuitarSet](https://zenodo.org/records/3371780), a blues riff from [Guitar-TECHS](https://zenodo.org/records/14963133) (both [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), so the end card names them), and a piano phrase played with the [University of Iowa's Steinway](https://theremin.music.uiowa.edu/MISpiano.html) (free for any use), and a singer from [VocalSet](https://zenodo.org/records/1193957) (CC BY 4.0), whom it bends out of tune for Viritys. It also plays the bass guitar, a line written for the reel, with Frank Wen's FluidR3 soundfont (MIT licence). Every struck note starts in time and keeps its own speed. Nothing is stretched.
+- `tools/reel/make_kit_loops.py` plays the Synthwave kit of NiilBongo, Eetu's drum synth, with each of its eight tracks in a file of its own. It needs a checkout of the TapparSAW repository.
 
 `tools/DemoReel.cpp` mixes them. For Maisteri it makes a bad mix on purpose: 6 dB too much around 270 Hz, the highs 7 dB down, and a third of the width. For Takakontti it turns the drums and the bass guitar down by 11 dB below 150 Hz, as a laptop would play them.
 

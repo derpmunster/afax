@@ -1,11 +1,12 @@
-// Renders the ÄfÄX demo reel: about four and a half minutes at 120 BPM, cut on bar lines, that plays real
+// Renders the ÄfÄX demo reel: almost six minutes at 120 BPM, cut on bar lines, that plays real
 // source loops through the real plugin code while the editor is filmed at 30 fps.
 //
 // The script follows docs/prompts/DEMO_REEL.md (Eetu, 2026-12-22): every one of the 19 effects gets
 // a scene with sound, at least two controls slide in each, the changes are dramatic, and where one
 // is subtle the effect goes off and on and the picture under the window shows what it did. Every
 // reel shows long, ethereal reverb, also with delay, and lets it ring out after the music stops.
-// It ends with one song that uses all 19 at once.
+// Then come the stacks: one built up on a voice, and eight at work on the eight tracks of a NiilBongo
+// kit. It ends with one song that uses all 19 at once.
 //
 // While an effect is on, its scene is as loud as the untouched source in the same bars, within 1 LU
 // (ITU-R BS.1770, K-weighted). Only the limiter's scene gets louder, and says by how much.
@@ -13,16 +14,18 @@
 // Usage: afax_demo_reel <output-dir> --loops <folder> [--audio-only | --stills] [--only 3,7]
 //   <folder> holds the loops that loopNames lists, as .wav at 120 BPM in A, cut on bar lines
 //   (any rate or format ffmpeg reads). tools/reel/make_recorded_loops.py writes the guitars, the bass
-//   guitar and the piano from recordings, tools/reel/make_standin_loops.py stand-ins for the rest.
+//   guitar and the piano from recordings, tools/reel/make_kit_loops.py the kit from NiilBongo, and
+//   tools/reel/make_standin_loops.py stand-ins for the rest.
 //   Writes afax-demo-reel.mp4 (with chapters), afax-demo-reel.wav, afax-demo-reel-audio.mp3,
 //   timings.json, chapters.vtt, timings.txt, cue-sheet.md, a presets/ folder with one .afaxpreset
 //   file per plugin in a scene, and a few stills. Needs ffmpeg on the PATH.
 //   --audio-only skips the pictures (seconds instead of minutes). --stills draws only one frame per
 //   second, into stills/, to look the pictures over before the film is made. --only renders just those
-//   scenes (1 = the first; the finale comes after the last).
+//   scenes (1 = the first; the kit and the finale come after the last).
 #include "Movement.h"
 #include "PluginEditor.h"
 #include "PluginProcessor.h"
+#include "StackPresets.h"
 #include "reel/SoundPicture.h"
 #include "ui/Pictograms.h"
 #include "ui/Type.h"
@@ -42,7 +45,11 @@ constexpr int videoW = 1920, videoH = 1080;
 const juce::String afaxName = juce::String::fromUTF8 ("\xc3\x84" "f" "\xc3\x84" "X");
 const juce::String siteUrl = "eetusalin.fi/projects/afax/";
 
-constexpr const char* loopNames[] { "drums", "bass", "keys", "pad", "synth", "organ", "strums", "riff", "bassguitar", "piano", "singer", "vocal", "vocalchop", "sibilant" };
+constexpr const char* loopNames[] { "drums", "bass", "keys", "pad", "synth", "organ", "strums", "riff", "bassguitar", "piano", "singer", "vocal", "vocalchop", "sibilant",
+                                    "kit1", "kit2", "kit3", "kit4", "kit5", "kit6", "kit7", "kit8" };
+
+constexpr const char* kitName = "Synthwave"; // the kit of NiilBongo, Eetu's drum synth, that tools/reel/make_kit_loops.py plays
+constexpr double kitPeakDb = -2.5;           // how high the hits may go
 
 /** Other people's recordings in the film. Their licence asks for these names wherever it is shown. */
 struct Credit
@@ -92,7 +99,7 @@ struct Move
     juce::String param;
     std::vector<std::pair<float, float>> at;
     bool jumps = false; // from value to value instead of gliding
-    int plugin = 0;     // 1 = the second plugin of a pair
+    int plugin = 0;     // 1 = the second plugin of a pair; in a stack, the place in the chain
 };
 
 /** What a scene sounded like. */
@@ -124,6 +131,8 @@ struct Scene
     std::function<const Stereo& ()> audio;
     Setting fx;
     std::optional<Setting> second {};     // a second plugin after the first; both windows show
+    juce::String stack {};                // a ready-made stack instead: one window with the whole chain; `fx` names its first effect and what to change in it
+    std::vector<float> comesOn {};        // the bar where each effect of the stack is switched on (default: all at once)
     int dryBars = 1, wetBars = 3, tailBars = 0; // tail: the source is silent and the effect rings out
     std::vector<int> bars {};             // which bar of the loop each bar plays (default: the wet part starts over from the first)
     std::vector<Move> moves {};
@@ -541,6 +550,14 @@ public:
                .notes = { "First just as loud, with lower peaks. Clip", "trims the hits, then up to the ceiling" },
                .fact = [] (const Take& t) { return juce::String (juce::roundToInt (loudnessWhere (t.after, during (t.settled)) - loudnessWhere (t.before, during (t.settled)))) + " LU louder, and nothing over the ceiling"; },
                .getsLouder = true });
+
+        //----------------------------------------------------------------------
+        add ({ .section = "Stacks", .title = "Up to eight in one window", .source = "one singer, out of tune", .audio = loop ("singer"),
+               .fx = { E::viritys, {}, { { "key", 4 }, { "scale", 1 } } },
+               .stack = "Hip-Hop: Mumble Rap, Lost in the Haze", .comesOn = { 0, 1, 2, 3, 4 },
+               .wetBars = 6, .tailBars = 2,
+               .picture = K::spectrum,
+               .notes = { "One dry voice, one more effect in every bar.", "One of " + juce::String ((int) getStackPresets().size()) + " ready-made stacks" } });
     }
 
     //==========================================================================
@@ -569,11 +586,14 @@ public:
         for (size_t i = 0; i < scenes.size(); ++i)
             if (isWanted ((int) i + 1))
                 renderScene (scenes[i], (int) i + 1);
-        if (isWanted ((int) scenes.size() + 1))
+        if (isWanted (kitNumber()))
+            renderKit();
+        if (isWanted (kitNumber() + 1))
             renderFinale();
     }
 
 private:
+    int kitNumber() const { return (int) scenes.size() + 1; } // the scene with the kit; the song is the one after it
     bool isWanted (int number) const { return only.empty() || only.count (number) > 0; }
 
     //==========================================================================
@@ -588,7 +608,7 @@ private:
     }
 
     /** What the scene's effect gets to hear: one bar to warm up, the bars, and silence for the tail. */
-    static Stereo sourceOf (const Scene& s)
+    static Stereo sourceOf (const Scene& s, bool levelled = true)
     {
         const Stereo& loop = s.audio();
         const int played = s.dryBars + s.wetBars, loopBars = loop.size() / barSamples;
@@ -603,7 +623,8 @@ private:
         }
         if (s.tailBars > 0)
             softenJoin (in, (1 + played) * barSamples, 1920); // the music stops, but not with a click
-        in.gain ((float) juce::Decibels::decibelsToGain (sourceLufs - loudness (in, barSamples, (1 + played) * barSamples)));
+        if (levelled)
+            in.gain ((float) juce::Decibels::decibelsToGain (sourceLufs - loudness (in, barSamples, (1 + played) * barSamples)));
         return in;
     }
 
@@ -628,6 +649,41 @@ private:
     using Chain = std::vector<std::unique_ptr<AfaxProcessor>>;
     struct Moment { int frame; float bars; bool on, onlyChange; };
 
+    /** The ready-made stack that a scene plays. */
+    static const StackPreset& stackOf (const Scene& s)
+    {
+        for (const auto& p : getStackPresets())
+            if (juce::String::fromUTF8 (p.name) == s.stack)
+                return p;
+        std::fprintf (stderr, "unknown stack %s\n", s.stack.toRawUTF8());
+        std::exit (1);
+    }
+
+    /** The plugin that a move is about: one of the row, or an effect inside the stack. */
+    static AfaxProcessor& unitOf (const Scene& s, const Chain& chain, int index)
+    {
+        return s.stack.isEmpty() ? *chain[(size_t) index] : *chain[0]->getStack().getLayout()[(size_t) index];
+    }
+
+    /** Switches the stack's effects on, each at its bar, and shows the one that is new; when they come on together, each in turn. */
+    static void playStack (const Scene& s, AfaxProcessor& plugin, float bars)
+    {
+        auto& stack = plugin.getStack();
+        const auto units = stack.getLayout();
+        int shown = 0;
+        if (s.comesOn.empty())
+            shown = juce::jlimit (0, (int) units.size() - 1, (int) std::floor (bars / (float) s.wetBars * (float) units.size()));
+        else
+            for (int i = 0; i < (int) units.size(); ++i)
+            {
+                const bool on = bars >= s.comesOn[(size_t) i];
+                if (units[(size_t) i]->isUnitOn() != on)
+                    units[(size_t) i]->setUnitOnQuietly (on);
+                shown = on ? i : shown;
+            }
+        stack.select (shown);
+    }
+
     /** One video frame of a scene: sets every control for this moment and plays `buf` through the plugins.
         Frames below 0 warm up. `output` holds a level in dB for every frame, or is empty. */
     static Moment playFrame (const Scene& s, Chain& chain, int f, const std::vector<float>& output, juce::AudioBuffer<float>& buf)
@@ -639,10 +695,12 @@ private:
             setPlain (*p, ParamIDs::bypass, now.on ? 0.0f : 1.0f);
             setPlain (*p, ParamIDs::delta, now.onlyChange ? 1.0f : 0.0f);
         }
-        if (! s.getsLouder) // Output matches the level, and only while the effect is on: it works in bypass too
+        if (s.stack.isNotEmpty())
+            playStack (s, *chain[0], bars);
+        else if (! s.getsLouder) // Output matches the level, and only while the effect is on: it works in bypass too
             setPlain (*chain.back(), ParamIDs::outGain, now.on && ! output.empty() ? output[(size_t) f] : 0.0f);
         for (auto& m : s.moves)
-            if (auto* p = findParam (*chain[(size_t) m.plugin], (m.plugin == 0 ? s.fx : *s.second).effect, m.param))
+            if (auto& unit = unitOf (s, chain, m.plugin); auto* p = findParam (unit, unit.getSelectedEffect(), m.param))
                 p->setValueNotifyingHost (moveValue (m, *p, bars));
         juce::MidiBuffer midi;
         for (auto& p : chain)
@@ -654,7 +712,7 @@ private:
     {
         int n = 0;
         for (auto& p : chain)
-            n += p->getEffectHost().get ((int) p->getSelectedEffect()).getLatencySamples();
+            n += p->getStack().getLatencySamples();
         return n;
     }
 
@@ -924,9 +982,30 @@ private:
         return out;
     }
 
+    static std::unique_ptr<AfaxProcessor> makeStack (const Scene& s)
+    {
+        auto p = std::make_unique<AfaxProcessor>();
+        p->setNonRealtime (true);
+        p->setPlayConfigDetails (2, 2, sr, frameSamples);
+        p->getStack().load (stackOf (s));
+        for (auto& [name, v] : s.fx.values)
+            if (auto* param = findParam (*p, s.fx.effect, name))
+                param->setValueNotifyingHost (param->convertTo0to1 (v));
+        p->prepareToPlay (sr, frameSamples);
+        for (int k = 0; k < 4; ++k)
+            p->serviceEffects();
+        p->prepareToPlay (sr, frameSamples); // now with everything the presets asked for in place
+        return p;
+    }
+
     static Chain makeChain (const Scene& s)
     {
         Chain chain;
+        if (s.stack.isNotEmpty())
+        {
+            chain.push_back (makeStack (s));
+            return chain;
+        }
         chain.push_back (makeProcessor (s.fx));
         if (s.second)
             chain.push_back (makeProcessor (*s.second));
@@ -952,7 +1031,9 @@ private:
         log.scene = &s;
         log.start = framesWritten;
         log.wetStart = framesWritten + s.dryBars * barFrames;
-        const Take final = play (s, in, chain, output, [&] (const Moment& now) { film.shoot (now, number); });
+        Take final = play (s, in, chain, output, [&] (const Moment& now) { film.shoot (now, number); });
+        if (s.stack.isNotEmpty()) // its last effect has an Output of its own, so the level is matched after the plugin
+            applyLevel (final, output);
         if (mode != Mode::film)
             framesWritten += (int) final.on.size();
         log.end = framesWritten;
@@ -965,13 +1046,13 @@ private:
                 log.output = log.output.getUnionWith (output[(size_t) f]);
         std::tie (log.levelGap, log.worstGap) = levelGaps (final, matched (s));
         log.fact = s.fact != nullptr ? s.fact (take) : juce::String();
-        log.settings[0] = describe (*chain[0], s.fx.effect);
+        log.settings[0] = s.stack.isEmpty() ? describe (*chain[0], s.fx.effect) : describeStack (*chain[0], s);
         if (s.second)
             log.settings[1] = describe (*chain[1], s.second->effect);
         for (auto& m : s.moves)
-            if (auto* p = findParam (*chain[(size_t) m.plugin], (m.plugin == 0 ? s.fx : *s.second).effect, m.param))
+            if (auto& unit = unitOf (s, chain, m.plugin); auto* p = findParam (unit, unit.getSelectedEffect(), m.param))
             {
-                log.moves << "<br>**" << (m.plugin == 1 ? "Plugin 2, m" : "M") << "ove " << m.param << ":** ";
+                log.moves << "<br>**" << (m.plugin > 0 ? "Plugin " + juce::String (m.plugin + 1) + ", m" : juce::String ("M")) << "ove " << m.param << ":** ";
                 for (size_t k = 0; k < m.at.size(); ++k)
                     log.moves << (k ? ", " : "") << p->getText (p->convertTo0to1 (m.at[k].second), 64) << " at " << juce::String (m.at[k].first, 2) << " bars";
             }
@@ -1013,6 +1094,8 @@ private:
     struct Page
     {
         juce::Colour ground, ink, quiet, line, accent;
+        /** A stack belongs to no effect: the near black of the strip with the chain. */
+        Page() : ground (ChainBar::Colours::back), ink (ChainBar::Colours::ink), quiet (ChainBar::Colours::quiet), line (ground.interpolatedWith (ink, 0.26f)), accent (0xffff5a4f) {}
         explicit Page (EffectId id)
         {
             const Inks inks (getEffectInfo (id).palette, false);
@@ -1065,13 +1148,57 @@ private:
     {
         g.fillAll (page.ground);
         text (g, afaxName, { margin, 22, 120, 48 }, type::semibold (40.0f), page.ink, juce::Justification::bottomLeft);
-        text (g, beside, { margin + 116, 22, 700, 45 }, type::regular (28.0f), page.quiet, juce::Justification::bottomLeft);
+        text (g, beside, { margin + 116, 22, 1100, 45 }, type::regular (28.0f), page.quiet, juce::Justification::bottomLeft);
+    }
+
+    static void drawOnOff (juce::Graphics& g, const Page& page, juce::Rectangle<int> area, bool isOn, const juce::String& words)
+    {
+        for (bool on : { false, true })
+        {
+            auto block = area.removeFromLeft (112);
+            area.removeFromLeft (4);
+            const bool here = isOn == on;
+            g.setColour (here ? page.ink : page.line);
+            if (here) g.fillRect (block); else g.drawRect (block, 3);
+            text (g, on ? "On" : "Off", block, type::semibold (36.0f), here ? page.ground : page.quiet, juce::Justification::centred);
+        }
+        area.removeFromLeft (20);
+        text (g, words, area, type::regular (28.0f), page.quiet);
+    }
+
+    /** What the picture under the window shows, and its colours. */
+    static void drawLaneHeading (juce::Graphics& g, const Page& page, SoundPicture::Kind kind)
+    {
+        using K = SoundPicture::Kind;
+        const auto colours = page.lane();
+        const char* heading = kind == K::waveform ? "The waveform, before and after"
+                              : kind == K::spectrum ? "The sound over time, low notes at the bottom, highs at the top"
+                              : kind == K::stereo ? "Where the sound sits: left at the top, right at the bottom"
+                              : kind == K::melody ? "The note that is sung, on one line for every semitone"
+                              : kind == K::balance ? "The balance of the mix, from low to high"
+                              : "What the effect adds and takes away, from low to high";
+        juce::Rectangle<int> line (margin, laneY - 36, laneWidth, 30);
+        text (g, heading, line, type::regular (24.0f), page.quiet);
+        using Legend = std::vector<std::pair<juce::Colour, const char*>>;
+        const auto legend = kind == K::change ? Legend { { colours.accent, "Taken away" }, { colours.after, "Added" } }
+                            : kind == K::balance ? Legend { { colours.accent, "Too much or too little" }, { colours.after, "The mix" }, { colours.pale(), "Where finished songs lie" } }
+                            : kind == K::stereo || kind == K::melody ? Legend { { colours.after, "After" }, { colours.before, "Before" } }
+                            : Legend { { colours.accent, "Taken away" }, { colours.after, "After" }, { colours.before, "Before" } };
+        for (auto& [colour, name] : legend)
+        {
+            const auto font = type::regular (24.0f);
+            text (g, name, line.removeFromRight (juce::roundToInt (type::width (font, name)) + 4), font, page.quiet);
+            line.removeFromRight (8);
+            g.setColour (colour);
+            g.fillRect (line.removeFromRight (18).withSizeKeepingCentre (18, 18));
+            line.removeFromRight (24);
+        }
     }
 
     /** Films one scene: the plugin's window, the controls that move, and a picture of the sound. */
     struct Film
     {
-        Film (Reel& r, const Scene& s, const Take& take, Chain& c) : reel (r), scene (s), chain (c), page (s.fx.effect)
+        Film (Reel& r, const Scene& s, const Take& take, Chain& c) : reel (r), scene (s), chain (c), page (s.stack.isEmpty() ? Page (s.fx.effect) : Page())
         {
             if (reel.mode == Mode::audioOnly)
                 return;
@@ -1095,6 +1222,12 @@ private:
             for (auto& e : editors)
                 if (auto* view = viewOf (*e))
                 {
+                    if (scene.stack.isNotEmpty()) // the chain first: it changes which effect the window shows
+                    {
+                        auto& whole = dynamic_cast<AfaxEditor&> (*e);
+                        whole.getChainBar().refresh();
+                        view = &whole.getView();
+                    }
                     view->setClock ((double) (now.frame + barFrames) / fps); // instruments follow the film's clock
                     view->pollNow();
                 }
@@ -1108,7 +1241,9 @@ private:
             juce::Image frame (juce::Image::ARGB, videoW, videoH, true);
             juce::Graphics g (frame);
             drawTop (g, page, scene.section);
-            if (scene.second)
+            if (scene.stack.isNotEmpty())
+                drawStack (g, now);
+            else if (scene.second)
                 drawPair (g, now);
             else
                 drawSingle (g, now);
@@ -1118,7 +1253,7 @@ private:
                     drawTitle (g, page, a);
             if (reel.mode == Mode::film)
                 reel.writeFrame (frame);
-            const auto name = juce::String (number).paddedLeft ('0', 2) + "_" + effectKey (scene.fx.effect);
+            const auto name = juce::String (number).paddedLeft ('0', 2) + "_" + (scene.stack.isEmpty() ? effectKey (scene.fx.effect) : juce::String ("stack"));
             if (reel.mode == Mode::stills)
                 reel.saveStill (frame.rescaled (videoW / 2, videoH / 2), name + "_" + juce::String (now.frame / 30).paddedLeft ('0', 2));
             else if (now.frame == (scene.dryBars + 1) * barFrames + barFrames / 2)
@@ -1131,9 +1266,9 @@ private:
         {
             for (auto& m : scene.moves)
             {
-                const auto& s = m.plugin == 0 ? scene.fx : *scene.second;
-                const auto id = fullId (s.effect, m.param);
-                const float now = chain[(size_t) m.plugin]->getState().getParameter (id)->getValue();
+                auto& unit = unitOf (scene, chain, m.plugin);
+                const auto id = fullId (unit.getSelectedEffect(), m.param);
+                const float now = unit.getState().getParameter (id)->getValue();
                 auto& last = moved[{ m.plugin, id }];
                 if (last.value >= 0.0f && std::abs (now - last.value) > 0.0005f)
                     last.until = frame + (m.jumps ? 20 : 5);
@@ -1233,18 +1368,8 @@ private:
 
         void drawSwitch (juce::Graphics& g, juce::Rectangle<int> area, const Moment& now) const
         {
-            for (bool on : { false, true })
-            {
-                auto block = area.removeFromLeft (112);
-                area.removeFromLeft (4);
-                const bool here = now.on == on;
-                g.setColour (here ? page.ink : page.line);
-                if (here) g.fillRect (block); else g.drawRect (block, 3);
-                text (g, on ? "On" : "Off", block, type::semibold (36.0f), here ? page.ground : page.quiet, juce::Justification::centred);
-            }
-            area.removeFromLeft (20);
             const bool tail = now.bars >= (float) scene.wetBars;
-            text (g, now.onlyChange && now.on ? "Only what it takes away" : tail ? "The music has stopped" : now.on ? "With the effect" : "The untouched sound", area, type::regular (28.0f), page.quiet);
+            drawOnOff (g, page, area, now.on, now.onlyChange && now.on ? "Only what it takes away" : tail ? "The music has stopped" : now.on ? (scene.stack.isEmpty() ? "With the effect" : "With the stack") : "The untouched sound");
         }
 
         void drawSingle (juce::Graphics& g, const Moment& now) const
@@ -1281,6 +1406,42 @@ private:
             drawSwitch (g, { x, bottom - 68, w, 68 }, now);
         }
 
+        /** The whole window, with the chain along its top, and the effects in order beside it. */
+        void drawStack (juce::Graphics& g, const Moment& now) const
+        {
+            const auto beside = drawWholeWindow (g, *editors[0]);
+            const int x = beside.getX(), w = beside.getWidth(), bottom = beside.getBottom();
+            int y = top;
+            text (g, scene.title, { x, y - 6, w, 64 }, type::semibold (52.0f), page.ink);
+            y += 70;
+            for (auto& line : scene.notes)
+            {
+                text (g, line, { x, y, w, 38 }, type::regular (28.0f), page.ink);
+                y += 38;
+            }
+            y += 22;
+            const auto units = chain[0]->getStack().getLayout();
+            const int h = std::min (80, (bottom - 68 - 24 - y) / (int) units.size());
+            for (size_t i = 0; i < units.size(); ++i, y += h)
+            {
+                const auto& info = getEffectInfo (units[i]->getSelectedEffect());
+                const Page own (info.id);
+                const bool on = now.on && units[i]->isUnitOn();
+                auto row = juce::Rectangle<int> (x, y, w, h - 6);
+                g.setColour (on ? own.ground : page.line);
+                if (on) g.fillRect (row); else g.drawRect (row, 2);
+                const auto ink = on ? own.ink : page.quiet;
+                row.reduce (16, 0);
+                text (g, juce::String ((int) i + 1), row.removeFromLeft (34), type::semibold (30.0f), ink);
+                const auto sign = row.removeFromLeft (h - 22).withSizeKeepingCentre (h - 22, h - 22).toFloat();
+                drawPictogram (g, sign, info.id, ink, on ? own.accent : page.quiet, on ? own.ground : page.ground);
+                row.removeFromLeft (18);
+                text (g, juce::String::fromUTF8 (info.category.data(), (int) info.category.size()), row.removeFromRight (310), type::regular (26.0f), on ? own.quiet : page.quiet, juce::Justification::centredRight);
+                text (g, juce::String::fromUTF8 (info.displayName.data(), (int) info.displayName.size()), row, type::semibold (34.0f), ink);
+            }
+            drawSwitch (g, { x, bottom - 68, w, 68 }, now);
+        }
+
         /** Two plugins in a row, side by side. */
         void drawPair (juce::Graphics& g, const Moment& now) const
         {
@@ -1307,29 +1468,7 @@ private:
         void drawLane (juce::Graphics& g, const Moment& now) const
         {
             using K = SoundPicture::Kind;
-            const auto colours = page.lane();
-            const char* heading = scene.picture == K::waveform ? "The waveform, before and after"
-                                  : scene.picture == K::spectrum ? "The sound over time, low notes at the bottom, highs at the top"
-                                  : scene.picture == K::stereo ? "Where the sound sits: left at the top, right at the bottom"
-                                  : scene.picture == K::melody ? "The note that is sung, on one line for every semitone"
-                                  : scene.picture == K::balance ? "The balance of the mix, from low to high"
-                                  : "What the effect adds and takes away, from low to high";
-            juce::Rectangle<int> line (margin, laneY - 36, laneWidth, 30);
-            text (g, heading, line, type::regular (24.0f), page.quiet);
-            using Legend = std::vector<std::pair<juce::Colour, const char*>>;
-            const auto legend = scene.picture == K::change ? Legend { { colours.accent, "Taken away" }, { colours.after, "Added" } }
-                                : scene.picture == K::balance ? Legend { { colours.accent, "Too much or too little" }, { colours.after, "The mix" }, { colours.pale(), "Where finished songs lie" } }
-                                : scene.picture == K::stereo || scene.picture == K::melody ? Legend { { colours.after, "After" }, { colours.before, "Before" } }
-                                : Legend { { colours.accent, "Taken away" }, { colours.after, "After" }, { colours.before, "Before" } };
-            for (auto& [colour, name] : legend)
-            {
-                const auto font = type::regular (24.0f);
-                text (g, name, line.removeFromRight (juce::roundToInt (type::width (font, name)) + 4), font, page.quiet);
-                line.removeFromRight (8);
-                g.setColour (colour);
-                g.fillRect (line.removeFromRight (18).withSizeKeepingCentre (18, 18));
-                line.removeFromRight (24);
-            }
+            drawLaneHeading (g, page, scene.picture);
             picture->draw (g, margin, laneY, now.frame * frameSamples);
             if (scene.picture == K::stereo)
                 for (bool right : { false, true })
@@ -1625,9 +1764,264 @@ private:
         for (auto& p : players)
             finale.settings.add (p.track + ": **" + effectFull (p.scene->fx.effect) + "** " + (p.scene->fx.preset.isNotEmpty() ? presetShort (p.scene->fx.preset) + ". " : "")
                                  + describe (*p.chain[0], p.scene->fx.effect));
-        std::fprintf (stderr, "%2d %-15s all %d against none %+4.1f LU, worst bar %+4.1f LU\n", (int) scenes.size() + 1, "The song", numEffects, gaps.first, gaps.second);
+        std::fprintf (stderr, "%2d %-15s all %d against none %+4.1f LU, worst bar %+4.1f LU\n", kitNumber() + 1, "The song", numEffects, gaps.first, gaps.second);
         if (std::abs (gaps.first) > 1.0)
             std::fprintf (stderr, "   WARNING: misses the level match\n");
+    }
+
+    //==========================================================================
+    // The kit: eight tracks of NiilBongo's Synthwave kit, each through the ready-made stack for it
+
+    static constexpr int kitTracks = 8, kitIntro = 2, kitAll = kitIntro + kitTracks, kitBars = kitAll + 6;
+
+    struct KitTrack
+    {
+        juce::String name;
+        Scene scene {};
+        Stereo in;
+        Take take;
+        float fader = 1.0f, match = 1.0f; // while it plays alone
+        Chain chain {};
+        std::unique_ptr<juce::AudioProcessorEditor> editor {};
+        AfaxEditor& window() const { return dynamic_cast<AfaxEditor&> (*editor); }
+    };
+
+    /** First the dry kit, then a bar for each track by itself, half of it dry, and then the whole kit, off and on. */
+    void renderKit()
+    {
+        std::vector<KitTrack> tracks;
+        const juce::String prefix = juce::String ("Drums: NiilBongo ") + kitName + " ";
+        for (const auto& preset : getStackPresets())
+            if (const auto name = juce::String::fromUTF8 (preset.name); name.startsWith (prefix))
+            {
+                const int t = (int) tracks.size();
+                tracks.emplace_back();
+                tracks.back().name = name.fromFirstOccurrenceOf (", ", false, false);
+                auto& s = tracks.back().scene;
+                s.stack = name;
+                s.fx.effect = preset.steps[0].effect;
+                s.audio = [this, t] () -> const Stereo& { return loops["kit" + juce::String (t + 1)]; };
+                s.dryBars = 0;
+                s.wetBars = kitBars;
+                s.bars = { 8, 9, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 10, 11, 11 }; // off and on play the same bar
+                const float alone = (float) (kitIntro + t), all = (float) kitAll;
+                s.off = { { 0.0f, alone + 0.5f }, { alone + 1.0f, all }, { all + 2.0f, all + 3.0f }, { all + 4.0f, all + 5.0f } };
+            }
+        if ((int) tracks.size() != kitTracks)
+        {
+            std::fprintf (stderr, "the kit has %d stacks, not %d\n", (int) tracks.size(), kitTracks);
+            return;
+        }
+        for (auto& t : tracks)
+        {
+            t.in = sourceOf (t.scene, false); // at NiilBongo's own level, which its stacks are made for
+            auto chain = makeChain (t.scene);
+            t.take = play (t.scene, t.in, chain, {}, nullptr);
+        }
+
+        // Alone, a track is as loud as every other scene, unless its hits would stand out. The stacks keep the
+        // balance of the kit, so the whole kit gets one level for all of them.
+        const int frames = kitBars * barFrames, half = barSamples / 2;
+        const auto db = [] (double d) { return (float) juce::Decibels::decibelsToGain (d); };
+        const auto wholeKit = [&tracks] (bool after)
+        {
+            Stereo sum (kitBars * barSamples);
+            for (auto& t : tracks)
+                sum = mix ({ { &sum, 1.0f }, { after ? &t.take.after : &t.take.before, 1.0f } });
+            return sum;
+        };
+        for (int i = 0; i < kitTracks; ++i)
+        {
+            auto& t = tracks[(size_t) i];
+            const int from = (kitIntro + i) * barSamples, wet = from + half, to = from + barSamples;
+            t.match = db (loudness (t.take.before, wet, to) - loudness (t.take.after, wet, to));
+            float peak = 0.0f;
+            for (int k = from; k < to; ++k)
+                for (const auto* ch : { &t.take.after.l, &t.take.after.r })
+                    peak = std::max (peak, std::abs ((*ch)[(size_t) k]) * (k < wet ? 1.0f : t.match));
+            t.fader = std::min (db (sourceLufs - loudness (t.take.before, from, to)), db (kitPeakDb) / peak);
+            std::fprintf (stderr, "   %-20s Output %+5.1f dB, alone at %.1f LUFS\n", t.name.toRawUTF8(), juce::Decibels::gainToDecibels (t.match),
+                          loudness (t.take.before, from, to) + juce::Decibels::gainToDecibels (t.fader));
+        }
+        const auto& on = tracks[0].take.on;
+        const auto playsAll = [&on] (int f) { return f >= kitAll * barFrames && on[(size_t) f] != 0; };
+        const Stereo dryKit = wholeKit (false), wetKit = wholeKit (true);
+        const float kitMatch = db (integrated (framePowers (dryKit), playsAll) - integrated (framePowers (wetKit), playsAll));
+        const auto peakOfAll = [] (const Stereo& kitSum)
+        {
+            float peak = 0.0f;
+            for (const auto* ch : { &kitSum.l, &kitSum.r })
+                for (int i = 0; i < kitSum.size(); ++i)
+                    if (i < kitIntro * barSamples || i >= kitAll * barSamples)
+                        peak = std::max (peak, std::abs ((*ch)[(size_t) i]));
+            return peak;
+        };
+        // One gain sets the whole film by its loudest peak, so the hits of the kit must not be that peak.
+        const float kitFader = std::min (db (sourceLufs - loudness (dryKit, kitAll * barSamples)), db (kitPeakDb) / std::max (peakOfAll (dryKit), kitMatch * peakOfAll (wetKit)));
+
+        // How loud a track is in each half bar.
+        const auto gainAt = [&] (int track, int halfBar, bool after)
+        {
+            const int bar = halfBar / 2;
+            const auto& t = tracks[(size_t) track];
+            const bool isOn = after && halfBar < kitBars * 2 && t.take.on[(size_t) (halfBar * barFrames / 2)] != 0;
+            if (bar < kitIntro || bar >= kitAll)
+                return kitFader * (isOn ? kitMatch : 1.0f);
+            return bar - kitIntro == track ? t.fader * (isOn ? t.match : 1.0f) : 0.0f;
+        };
+        Take take { Stereo (frames * frameSamples), Stereo (frames * frameSamples), std::vector<char> ((size_t) frames) };
+        for (int t = 0; t < kitTracks; ++t)
+        {
+            const auto& own = tracks[(size_t) t].take;
+            for (bool after : { false, true })
+            {
+                const auto& from = after ? own.after : own.before;
+                auto& to = after ? take.after : take.before;
+                for (int i = 0; i < to.size(); ++i)
+                {
+                    constexpr int turn = 96; // the faders move just before the beat, so that no hit loses its start
+                    const int h = i / half, left = half - i % half;
+                    float g = gainAt (t, h, after);
+                    if (left < turn && h + 1 < kitBars * 2)
+                        g += (gainAt (t, h + 1, after) - g) * (1.0f - (float) left / (float) turn);
+                    to.l[(size_t) i] += g * from.l[(size_t) i];
+                    to.r[(size_t) i] += g * from.r[(size_t) i];
+                }
+            }
+            for (int f = 0; f < frames; ++f)
+                take.on[(size_t) f] = (char) (take.on[(size_t) f] != 0 || own.on[(size_t) f] != 0);
+        }
+
+        kit.start = framesWritten;
+        kit.wet = framesWritten + kitIntro * barFrames + barFrames / 2;
+        if (mode != Mode::audioOnly)
+            filmKit (tracks, take);
+        if (mode != Mode::film)
+            framesWritten += frames;
+        kit.end = framesWritten;
+        addAudio (take, 480);
+        const auto gaps = levelGaps (take, playsAll);
+        kit.levelGap = gaps.first;
+        for (auto& t : tracks)
+        {
+            auto chain = makeChain (t.scene);
+            kit.settings.add ("**" + t.name + "**: " + describeStack (*chain[0], t.scene));
+        }
+        std::fprintf (stderr, "%2d %-15s all eight tracks against none %+4.1f LU, worst bar %+4.1f LU\n", kitNumber(), "The kit", gaps.first, gaps.second);
+    }
+
+    void filmKit (std::vector<KitTrack>& tracks, const Take& take)
+    {
+        const Page page;
+        const SoundPicture picture (SoundPicture::Kind::spectrum, take.before, take.after, take.on, laneWidth, laneHeight, page.lane(), 12.0f);
+        Song song;
+        int effects = 0;
+        for (auto& t : tracks)
+        {
+            t.chain = makeChain (t.scene);
+            t.chain[0]->setPlayHead (&song);
+            t.editor.reset (t.chain[0]->createEditor());
+            t.editor->setSize (AfaxEditor::baseWidth, AfaxEditor::baseHeight);
+            effects += t.chain[0]->getStack().size();
+        }
+        juce::AudioBuffer<float> buf (2, frameSamples);
+        for (int f = -barFrames; f < kitBars * barFrames; ++f)
+        {
+            const float bars = (float) f / (float) barFrames;
+            const int alone = f >= kitIntro * barFrames && f < kitAll * barFrames ? f / barFrames - kitIntro : -1; // the track that plays by itself
+            song.beats = 4.0 * f / barFrames;
+            for (int i = 0; i < kitTracks; ++i)
+            {
+                auto& t = tracks[(size_t) i];
+                auto& stack = t.chain[0]->getStack();
+                readFrame (t.in, (f + barFrames) * frameSamples + latencyOf (t.chain), buf);
+                playFrame (t.scene, t.chain, f, {}, buf);
+                // By itself a track shows all its effects within its bar; in the kit the windows turn a page every bar.
+                stack.select (alone == i ? (int) ((bars - std::floor (bars)) * (float) stack.size()) : (std::max (0, f) / barFrames) % stack.size());
+                t.window().getChainBar().refresh();
+                t.window().getView().setClock ((double) (f + barFrames) / fps);
+                t.window().getView().pollNow();
+                if (f % 3 != 2)
+                    t.chain[0]->serviceEffects();
+            }
+            if (f < 0 || (mode == Mode::stills && f % 30 != 20))
+                continue;
+
+            juce::Image frame (juce::Image::ARGB, videoW, videoH, true);
+            juce::Graphics g (frame);
+            const bool isOn = take.on[(size_t) f] != 0;
+            if (alone >= 0)
+            {
+                drawTop (g, page, "Stacks");
+                drawKitTrack (g, page, tracks, alone, isOn);
+            }
+            else
+            {
+                drawTop (g, page, juce::String ("Stacks: NiilBongo's ") + kitName + " kit, " + juce::String (effects) + " effects on eight tracks");
+                drawOnOff (g, page, { videoW - margin - 560, 16, 560, 54 }, isOn, isOn ? "All eight stacks" : "The dry kit");
+                constexpr int columns = kitTracks / 2, gap = 12, w = (laneWidth - (columns - 1) * gap) / columns, h = (EditorView::baseHeight * 6 / 5 - gap) / 2;
+                for (int i = 0; i < kitTracks; ++i)
+                {
+                    juce::Rectangle<int> area (margin + (i % columns) * (w + gap), top + (i / columns) * (h + gap), w, h);
+                    auto caption = area.removeFromTop (36);
+                    g.setColour (isOn ? page.ink : page.line);
+                    g.fillRect (caption);
+                    text (g, juce::String (i + 1) + "  " + tracks[(size_t) i].name, caption.reduced (10, 0), type::semibold (25.0f), isOn ? page.ground : page.ink);
+                    const float scale = (float) w / (float) AfaxEditor::baseWidth;
+                    g.drawImageAt (tracks[(size_t) i].editor->createComponentSnapshot ({ 0, 0, AfaxEditor::baseWidth, juce::roundToInt ((float) area.getHeight() / scale) }, true, scale), area.getX(), area.getY());
+                }
+            }
+            drawLaneHeading (g, page, SoundPicture::Kind::spectrum);
+            picture.draw (g, margin, laneY, f * frameSamples);
+            if (mode == Mode::film)
+                writeFrame (frame);
+            if (mode == Mode::stills)
+                saveStill (frame.rescaled (videoW / 2, videoH / 2), juce::String (kitNumber()) + "_kit_" + juce::String (f / 30).paddedLeft ('0', 2));
+            else if (f == (kitIntro + 1) * barFrames + barFrames * 3 / 4 || f == (kitAll + 1) * barFrames)
+                saveStill (frame, juce::String (kitNumber()) + "_kit_" + juce::String (f / barFrames));
+        }
+        for (auto& t : tracks)
+            t.chain[0]->setPlayHead (nullptr);
+    }
+
+    /** One track's window, and beside it all eight tracks with the signs of their effects. */
+    static void drawKitTrack (juce::Graphics& g, const Page& page, const std::vector<KitTrack>& tracks, int which, bool isOn)
+    {
+        const auto beside = drawWholeWindow (g, *tracks[(size_t) which].editor);
+        const int x = beside.getX(), w = beside.getWidth(), bottom = beside.getBottom();
+        int y = top;
+        text (g, "Eight tracks, eight stacks", { x, y - 6, w, 64 }, type::semibold (52.0f), page.ink);
+        y += 70;
+        text (g, juce::String ("NiilBongo's ") + kitName + " kit. First dry, then through its stack", { x, y, w, 38 }, type::regular (28.0f), page.ink);
+        y += 38 + 22;
+        const int h = (bottom - 68 - 24 - y) / kitTracks;
+        for (int i = 0; i < kitTracks; ++i, y += h)
+        {
+            const auto& t = tracks[(size_t) i];
+            const bool here = i == which;
+            juce::Rectangle<int> row (x, y, w, h - 6);
+            g.setColour (here ? page.ink : page.line);
+            if (here && isOn) g.fillRect (row); else g.drawRect (row, here ? 4 : 2);
+            const auto ground = here && isOn ? page.ink : page.ground, ink = here && isOn ? page.ground : here ? page.ink : page.quiet;
+            row.reduce (16, 0);
+            text (g, juce::String (i + 1), row.removeFromLeft (34), type::semibold (30.0f), ink);
+            const auto units = t.chain[0]->getStack().getLayout();
+            auto signs = row.removeFromRight ((int) units.size() * 52);
+            for (auto& u : units)
+                drawPictogram (g, signs.removeFromLeft (52).withSizeKeepingCentre (38, 38).toFloat(), u->getSelectedEffect(), ink, ink, ground);
+            text (g, t.name, row, type::semibold (32.0f), ink);
+        }
+        drawOnOff (g, page, { x, bottom - 68, w, 68 }, isOn, isOn ? "With its stack" : "The untouched sound");
+    }
+
+    /** A window with its chain, as tall as the window of any other scene. Returns the space beside it. */
+    static juce::Rectangle<int> drawWholeWindow (juce::Graphics& g, juce::AudioProcessorEditor& editor)
+    {
+        constexpr int height = EditorView::baseHeight * 6 / 5;
+        const float scale = (float) height / (float) AfaxEditor::baseHeight;
+        g.drawImageAt (editor.createComponentSnapshot (editor.getLocalBounds(), true, scale), margin, top);
+        const int x = margin + (int) (AfaxEditor::baseWidth * scale) + 44;
+        return { x, top, videoW - margin - x, height };
     }
 
     struct Player
@@ -1683,9 +2077,9 @@ private:
         if (mode == Mode::film)
             writeFrame (frame);
         if (mode == Mode::stills)
-            saveStill (frame.rescaled (videoW / 2, videoH / 2), juce::String (scenes.size() + 1) + "_finale_" + juce::String (f / 30).paddedLeft ('0', 2));
+            saveStill (frame.rescaled (videoW / 2, videoH / 2), juce::String (kitNumber() + 1) + "_finale_" + juce::String (f / 30).paddedLeft ('0', 2));
         else if (f == 5 * barFrames || f == 12 * barFrames || f == (songBars + 2) * barFrames)
-            saveStill (frame, juce::String (scenes.size() + 1) + "_finale_" + juce::String (f / barFrames));
+            saveStill (frame, juce::String (kitNumber() + 1) + "_finale_" + juce::String (f / barFrames));
     }
 
     static void drawTile (juce::Graphics& g, juce::Rectangle<int> area, const Player& p, int f)
@@ -1780,13 +2174,18 @@ public:
         std::vector<Clip> clips;
         for (auto& l : logs)
         {
-            clips.push_back ({ l.scene->section, l.scene->title, effectFull (l.scene->fx.effect), presetShort (l.scene->fx.preset), {}, {}, l.start, l.wetStart, l.end });
+            if (l.scene->stack.isNotEmpty())
+                clips.push_back ({ l.scene->section, l.scene->title, juce::String ((int) stackOf (*l.scene).steps.size()) + " effects in a stack", l.scene->stack, {}, {}, l.start, l.wetStart, l.end });
+            else
+                clips.push_back ({ l.scene->section, l.scene->title, effectFull (l.scene->fx.effect), presetShort (l.scene->fx.preset), {}, {}, l.start, l.wetStart, l.end });
             if (l.scene->second)
             {
                 clips.back().effect2 = effectFull (l.scene->second->effect);
                 clips.back().preset2 = presetShort (l.scene->second->preset);
             }
         }
+        if (kit.end > 0)
+            clips.push_back ({ "Stacks", "Eight tracks, eight stacks", "a stack on every track", juce::String ("NiilBongo ") + kitName + " 1 to 8", {}, {}, kit.start, kit.wet, kit.end });
         if (finale.end > 0)
         {
             const juce::String all = "all " + juce::String (numEffects);
@@ -1868,6 +2267,10 @@ public:
                 settings << "<br>**Then plugin 2:** " << (s.second->preset.isNotEmpty() ? "Preset " + s.second->preset + ". " : juce::String()) << l.settings[1];
                 effect << " into " << effectFull (s.second->effect);
             }
+            if (s.stack.isNotEmpty())
+                effect = "Stack: " + s.stack;
+            for (size_t i = 0; i < s.comesOn.size(); ++i)
+                settings << (i == 0 ? "<br>**Switched on** at " : ", ") << juce::String (s.comesOn[i], 0) << (i + 1 == s.comesOn.size() ? " bars" : "");
             settings << l.moves;
             for (auto& [word, stretches] : { std::pair { "Off again", &s.off }, { "Delta on", &s.delta } })
                 for (auto& [from, to] : *stretches)
@@ -1879,6 +2282,9 @@ public:
                << (s.getsLouder ? juce::String ("moves, see settings") : juce::String (l.output.getStart(), 1) + " to " + juce::String (l.output.getEnd(), 1) + " dB") << " | "
                << (s.getsLouder ? juce::String ("louder on purpose") : juce::String (l.levelGap, 1) + " LU") << " |\n";
         }
+        if (kit.end > 0)
+            md << "| " << clock (kit.start, false) << " | " << kitIntro << " dry, 8 with one track each, half dry and half through its stack, 6 with all: two on, then off and on twice | Stacks | Eight tracks, eight stacks | NiilBongo's "
+               << kitName << " kit | Stacks: Drums: NiilBongo " << kitName << " 1 to 8 | " << kit.settings.joinIntoString ("<br>") << " | one level for the whole kit, one for each track alone | " << juce::String (kit.levelGap, 1) << " LU |\n";
         if (finale.end > 0)
             md << "| " << clock (finale.start, false) << " | 1 raw, 9 with two or three more plugins in each, 4 with all | One song, all " << numEffects << " | The raw mix, then two more plugins in every bar | drums, bass, vocal chops, vocal, synth, keys | all " << numEffects << " | "
                << finale.settings.joinIntoString ("<br>") << " | each matched by itself | " << juce::String (finale.levelGap, 1) << " LU |\n";
@@ -1889,6 +2295,17 @@ public:
     }
 
 private:
+    /** The effects of a stack, in order, each with its controls. */
+    static juce::String describeStack (AfaxProcessor& p, const Scene& s)
+    {
+        juce::StringArray parts;
+        const auto units = p.getStack().getLayout();
+        for (size_t i = 0; i < units.size(); ++i)
+            parts.add ("**" + effectFull (units[i]->getSelectedEffect()) + "** " + juce::String::fromUTF8 (stackOf (s).steps[i].preset) + ". "
+                       + describe (*units[i], units[i]->getSelectedEffect()));
+        return parts.joinIntoString ("<br>");
+    }
+
     /** Every control of the effect that differs from its default, and the shared ones in use. */
     static juce::String describe (AfaxProcessor& p, EffectId id)
     {
@@ -1921,6 +2338,13 @@ private:
     /** Saves each scene's settings as a user preset file, so it loads in any DAW. */
     void savePresetFiles (Chain& chain, const Scene& scene, int number) const
     {
+        if (scene.stack.isNotEmpty())
+        {
+            auto& stack = chain[0]->getStack();
+            stack.setUserFolder (outDir.getChildFile ("presets").getChildFile ("Stacks"));
+            stack.saveFile (juce::String (number).paddedLeft ('0', 2) + " " + scene.title + " (" + presetShort (scene.stack) + ")");
+            return;
+        }
         for (size_t i = 0; i < chain.size(); ++i)
         {
             const auto& s = i == 0 ? scene.fx : *scene.second;
@@ -1945,6 +2369,12 @@ private:
         double levelGap = 0.0;
         juce::StringArray settings;
     } finale;
+    struct
+    {
+        int start = 0, wet = 0, end = 0;
+        double levelGap = 0.0;
+        juce::StringArray settings;
+    } kit;
     Stereo reel, untouched;
 };
 } // namespace
