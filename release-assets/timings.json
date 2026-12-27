@@ -1,16 +1,17 @@
 {
   "title": "ÄfÄX demo reel",
-  "duration": 276.00,
+  "duration": 342.00,
   "bpm": 120,
   "note": "Times are in seconds. wetStart marks the effect switching on; before it, a clip plays its source untouched. While an effect is on, it is as loud as the untouched source, within 1 LU, except the limiter, which gets louder on purpose.",
   "sections": [
     { "name": "Hook", "start": 0.00, "end": 8.00 },
-    { "name": "Transform", "start": 8.00, "end": 118.00 },
-    { "name": "Ethereal space", "start": 118.00, "end": 172.00 },
-    { "name": "Fit", "start": 172.00, "end": 216.00 },
-    { "name": "Finish", "start": 216.00, "end": 240.00 },
-    { "name": "One song, all 18", "start": 240.00, "end": 268.00 },
-    { "name": "Outro", "start": 268.00, "end": 276.00 }
+    { "name": "Transform", "start": 8.00, "end": 134.00 },
+    { "name": "Ethereal space", "start": 134.00, "end": 188.00 },
+    { "name": "Fit", "start": 188.00, "end": 232.00 },
+    { "name": "Finish", "start": 232.00, "end": 256.00 },
+    { "name": "Stacks", "start": 256.00, "end": 306.00 },
+    { "name": "One song, all 19", "start": 306.00, "end": 334.00 },
+    { "name": "Outro", "start": 334.00, "end": 342.00 }
   ],
   "clips": [
     { "section": "Hook", "title": "Cut up on the beat", "effect": "Murskaaja (Bitcrusher)", "start": 0.00, "wetStart": 0.00, "end": 8.00 },
@@ -24,22 +25,26 @@
     { "section": "Transform", "title": "Liquid, then a ray gun", "effect": "Piu-Pau (Phaser)", "start": 86.00, "wetStart": 88.00, "end": 94.00 },
     { "section": "Transform", "title": "One singer becomes a choir", "effect": "Monistaja (Chorus)", "start": 94.00, "wetStart": 96.00, "end": 102.00 },
     { "section": "Transform", "title": "Heavier with every turn", "effect": "Nakkimuki (Fattener)", "start": 102.00, "wetStart": 104.00, "end": 110.00 },
-    { "section": "Transform", "title": "Crush only what you choose", "effect": "Murskaaja (Bitcrusher)", "start": 110.00, "wetStart": 112.00, "end": 118.00 },
-    { "section": "Ethereal space", "title": "Echoes that run away", "effect": "Kaikuu (Delay)", "start": 118.00, "wetStart": 120.00, "end": 130.00 },
-    { "section": "Ethereal space", "title": "Four times the distance", "effect": "Kaivo (Reverb)", "preset": "Ethereal, Four Times the Distance", "start": 130.00, "wetStart": 132.00, "end": 144.00 },
-    { "section": "Ethereal space", "title": "Echoes into heaven", "effect": "Kaivo (Reverb)", "preset": "Ethereal, Echoes Into Heaven", "start": 144.00, "wetStart": 146.00, "end": 158.00 },
-    { "section": "Ethereal space", "title": "A tide of light", "effect": "Kaikuu (Delay)", "preset": "Ethereal, Piano Ripples", "effect2": "Kaivo (Reverb)", "preset2": "Ethereal, Single Notes Forever", "start": 158.00, "wetStart": 160.00, "end": 172.00 },
-    { "section": "Fit", "title": "Shape it until it fits", "effect": "Iikuu (Parametric EQ)", "start": 172.00, "wetStart": 174.00, "end": 184.00 },
-    { "section": "Fit", "title": "Everything under pressure", "effect": "PaineKompura (Compressor)", "start": 184.00, "wetStart": 186.00, "end": 196.00 },
-    { "section": "Fit", "title": "Only the S gets quieter", "effect": "Shhh! (De-Esser)", "start": 196.00, "wetStart": 200.00, "end": 208.00 },
-    { "section": "Fit", "title": "One knob turns them all", "effect": "MultiKompro (Multiband Compressor)", "start": 208.00, "wetStart": 210.00, "end": 216.00 },
-    { "section": "Finish", "title": "Saving a bad mix", "effect": "Maisteri (Mastering Suite)", "preset": "Streaming -14", "start": 216.00, "wetStart": 220.00, "end": 232.00 },
-    { "section": "Finish", "title": "Louder, and never over", "effect": "Kuri-Kalle (Hard Limiter)", "start": 232.00, "wetStart": 234.00, "end": 240.00 },
-    { "section": "One song, all 18", "title": "The raw mix, then two more plugins in every bar", "start": 240.00, "wetStart": 242.00, "end": 268.00 },
-    { "section": "Outro", "title": "All 18 effects, download", "start": 268.00, "wetStart": 268.00, "end": 276.00 }
+    { "section": "Transform", "title": "Every note where it belongs", "effect": "Viritys (Pitch Correction)", "start": 110.00, "wetStart": 114.00, "end": 126.00 },
+    { "section": "Transform", "title": "Crush only what you choose", "effect": "Murskaaja (Bitcrusher)", "start": 126.00, "wetStart": 128.00, "end": 134.00 },
+    { "section": "Ethereal space", "title": "Echoes that run away", "effect": "Kaikuu (Delay)", "start": 134.00, "wetStart": 136.00, "end": 146.00 },
+    { "section": "Ethereal space", "title": "Four times the distance", "effect": "Kaivo (Reverb)", "preset": "Ethereal, Four Times the Distance", "start": 146.00, "wetStart": 148.00, "end": 160.00 },
+    { "section": "Ethereal space", "title": "Echoes into heaven", "effect": "Kaivo (Reverb)", "preset": "Ethereal, Echoes Into Heaven", "start": 160.00, "wetStart": 162.00, "end": 174.00 },
+    { "section": "Ethereal space", "title": "A tide of light", "effect": "Kaikuu (Delay)", "preset": "Ethereal, Piano Ripples", "effect2": "Kaivo (Reverb)", "preset2": "Ethereal, Single Notes Forever", "start": 174.00, "wetStart": 176.00, "end": 188.00 },
+    { "section": "Fit", "title": "Shape it until it fits", "effect": "Iikuu (Parametric EQ)", "start": 188.00, "wetStart": 190.00, "end": 200.00 },
+    { "section": "Fit", "title": "Everything under pressure", "effect": "PaineKompura (Compressor)", "start": 200.00, "wetStart": 202.00, "end": 212.00 },
+    { "section": "Fit", "title": "Only the S gets quieter", "effect": "Shhh! (De-Esser)", "start": 212.00, "wetStart": 216.00, "end": 224.00 },
+    { "section": "Fit", "title": "One knob turns them all", "effect": "MultiKompro (Multiband Compressor)", "start": 224.00, "wetStart": 226.00, "end": 232.00 },
+    { "section": "Finish", "title": "Saving a bad mix", "effect": "Maisteri (Mastering Suite)", "preset": "Streaming -14", "start": 232.00, "wetStart": 236.00, "end": 248.00 },
+    { "section": "Finish", "title": "Louder, and never over", "effect": "Kuri-Kalle (Hard Limiter)", "start": 248.00, "wetStart": 250.00, "end": 256.00 },
+    { "section": "Stacks", "title": "Up to eight in one window", "effect": "5 effects in a stack", "preset": "Hip-Hop: Mumble Rap, Lost in the Haze", "start": 256.00, "wetStart": 258.00, "end": 274.00 },
+    { "section": "Stacks", "title": "Eight tracks, eight stacks", "effect": "a stack on every track", "preset": "NiilBongo Synthwave 1 to 8", "start": 274.00, "wetStart": 279.00, "end": 306.00 },
+    { "section": "One song, all 19", "title": "The raw mix, then two more plugins in every bar", "start": 306.00, "wetStart": 308.00, "end": 334.00 },
+    { "section": "Outro", "title": "All 19 effects, download", "start": 334.00, "wetStart": 334.00, "end": 342.00 }
   ],
   "credits": [
     { "heard": "strummed guitar", "work": "GuitarSet", "by": "Qingyang Xi, Rachel M. Bittner, Johan Pauwels, Xuzhou Ye, Juan P. Bello", "source": "https://zenodo.org/records/3371780", "licence": "CC BY 4.0", "licenceUrl": "https://creativecommons.org/licenses/by/4.0/", "changes": "shortened, retimed and retuned" },
-    { "heard": "electric guitar riff", "work": "Guitar-TECHS", "by": "Hegel Emmanuel Pedroza Villalobos, Termeh Taheri, Wallace Abreu, Ryan Corey, Iran R. Roman", "source": "https://zenodo.org/records/14963133", "licence": "CC BY 4.0", "licenceUrl": "https://creativecommons.org/licenses/by/4.0/", "changes": "shortened, retimed, retuned and brightened" }
+    { "heard": "electric guitar riff", "work": "Guitar-TECHS", "by": "Hegel Emmanuel Pedroza Villalobos, Termeh Taheri, Wallace Abreu, Ryan Corey, Iran R. Roman", "source": "https://zenodo.org/records/14963133", "licence": "CC BY 4.0", "licenceUrl": "https://creativecommons.org/licenses/by/4.0/", "changes": "shortened, retimed, retuned and brightened" },
+    { "heard": "singer", "work": "VocalSet", "by": "Julia Wilkins, Prem Seetharaman, Alison Wahl, Bryan Pardo", "source": "https://zenodo.org/records/1193957", "licence": "CC BY 4.0", "licenceUrl": "https://creativecommons.org/licenses/by/4.0/", "changes": "shortened, retuned and bent out of tune" }
   ]
 }
