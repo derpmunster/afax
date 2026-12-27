@@ -428,3 +428,23 @@ Eetu's notes on 1.1: Scatter "works somewhat, but only well in the drum presets.
 **One room for each kit.** A multitrack kit opens dry, so its stacks share one Kaivo room (with the dense start of D110 and never the Arena) in different amounts: none or next to none on most kicks, little on the hats, most on claps, toms and effects. The colour follows the genre: the machine kits are punchy, Lo-fi Chill and Hip-Hop are sampled and taped, Jazz is barely touched, Synthwave has gated snares and toms, and the cinematic and orchestral kits are in a hall.
 
 **Set on the real kits.** All 25 were rendered from NiilBongo's own source as multitrack kits, 12 bars with every pad playing, each track on its own output. Almost every stack is as loud as its dry track within 1 dB (the largest difference is 1.5 dB), and a whole kit through its stacks within 0.5 dB, so the balance of the kit stays. The recipes and the program that writes them into `StackPresets.cpp` are in the project's files (`afax/stacking/niilbongo-all-kits`).
+
+## D112: Viritys corrects the pitch in real time (Eetu, 2026-12-27)
+"Real time pitch-correction inspired by autotune and melodyne, where we can also produce the mumble rap autotune sound." It is the 19th effect. Eetu chose the name, Finnish for tuning and for souping up a moped, and the look, a tuned moped whose speedometer shows the note. The moped has no maker's name or badge.
+
+**Why not a mode of Peikko.** Peikko moves everything by a distance; Viritys has to know which note was meant. It needs a key, a scale, a speed and nothing about drums or chords.
+
+**How it works** (`src/dsp/Tuner.h`). The voice is cut into its single waves with the marks that Peikko uses, and the waves are laid out again at the distance of the wanted note. The waves themselves aren't stretched, so the singer keeps their size, and Formant changes only that. Where there is no note, or nothing to correct, the waves go back to exactly where they were. The marks move a little to find the best place to cut, which put held notes up to 17 cents off; that is now measured and taken out again, and held notes are within about a cent.
+
+**Which note.** The nearest allowed one, but it holds on to the note it has until the voice is clearly closer to the next. Trills sets how clearly.
+
+**Late by 35 ms, or 10 with Live.** The longer wait hears more of a low voice before it has to choose, so fewer notes jump by an octave.
+
+**Presets never set a key.** The key belongs to the song. Key, Scale, A4, My Notes and Live stay as they are when a factory preset is loaded. Your own presets and "Default" set everything.
+
+**Find Key** counts how long each of the twelve notes is sung and compares that with how major and minor songs use theirs. It may take a key for its relative, which has the same notes, so nothing is tuned differently.
+
+**What it can't do.** Melodyne lets you draw single notes after the recording. An effect that hears the song as it plays can't, so Viritys doesn't try.
+
+## D113: Mumble is a mouth, not a filter (2026-12-27)
+The sound that Eetu asked for is hard tuning on a voice that hardly opens its mouth. Hard tuning alone sounds like pop. Mumble adds the rest in one control: each wave is mixed with the ones just before it, so vowels run into each other; the highs step back; S sounds and breath get quieter; and soft words come up while loud ones go down. The end of a word still fades, because lifting it as well brought up the noise of the room.

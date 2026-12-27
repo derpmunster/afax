@@ -31,6 +31,7 @@ enum class EffectId : int
     suodatin,        // Filter, shown as Suodatin
     peikko,          // Pitch and formant, shown as Peikko
     takakontti,      // Bass booster
+    viritys,         // Pitch correction
     count
 };
 

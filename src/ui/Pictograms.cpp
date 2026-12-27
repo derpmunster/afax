@@ -406,6 +406,19 @@ void drawPictogram (juce::Graphics& g, juce::Rectangle<float> area, EffectId id,
             p.disc (24.0f, 26.5f, 2.8f);
             break;
         }
+        case EffectId::viritys: // a moped with a raised handlebar
+        {
+            p.ring (10.5f, 35.0f, 7.5f, 3.2f);
+            p.ring (37.5f, 35.0f, 7.5f, 3.2f);
+            p.line ({ { 37.5f, 35.0f }, { 31.0f, 10.0f }, { 24.0f, 6.0f } }, 3.0f, true);
+            p.line ({ { 10.5f, 35.0f }, { 23.0f, 34.0f } }, 3.0f, true);
+            p.poly ({ { 4.0f, 17.0f }, { 21.0f, 19.0f }, { 20.0f, 24.0f }, { 5.0f, 23.0f } });
+            p.colour (accent);
+            p.poly ({ { 19.0f, 17.5f }, { 31.5f, 14.0f }, { 34.0f, 22.0f }, { 23.0f, 25.0f } });
+            p.poly ({ { 16.0f, 27.0f }, { 28.0f, 27.0f }, { 26.0f, 37.0f }, { 18.0f, 37.0f } });
+            p.disc (38.0f, 13.0f, 4.2f);
+            break;
+        }
         case EffectId::count:
             break;
     }

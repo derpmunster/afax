@@ -183,6 +183,32 @@ const std::vector<StackPreset>& getStackPresets()
             { E::peikko, "Vocal: Gently in Tune" },
             { E::diilei, "Vocal: Trap, Triplet Echo" },
             { E::riiverbi, "Hip-Hop: Trap Vocal Space", { { "out_gain", -0.3f } } } } },
+        { "Hip-Hop: Mumble Rap, Ready to Record", "vocal",
+          {
+            { E::viritys, "Start Here: Vocal, Mumble Rap" },
+            { E::diiassari, "Vocal: Male Rap" },
+            { E::presoori, "Vocal: Rap, Locked In" },
+            { E::diilei, "Vocal: Trap, Triplet Echo" },
+            { E::riiverbi, "Hip-Hop: Trap Vocal Space", { { "out_gain", 0.0f } } } } },
+        { "Hip-Hop: Mumble Rap, Lost in the Haze", "vocal",
+          {
+            { E::viritys, "Hip-Hop: Mumble, Half Asleep" },
+            { E::presoori, "Vocal: Rap, Locked In" },
+            { E::dissari, "Vocal: Warm Tube Edge" },
+            { E::diilei, "Vocal: Ethereal, Octave Angels" },
+            { E::riiverbi, "Vocal: Ethereal, Echoes Into Heaven", { { "out_gain", 0.0f } } } } },
+        { "Pop: Tuned Hook, Radio Tight", "vocal",
+          {
+            { E::viritys, "Start Here: Vocal, Radio Tight" },
+            { E::iikuu, "Vocal: Clean and Present" },
+            { E::diiassari, "Start Here: Vocal, Everyday S" },
+            { E::presoori, "Vocal: Upfront Pop" },
+            { E::riiverbi, "Vocal: Pop Plate, Out of the Way", { { "out_gain", 0.0f } } } } },
+        { "Vocal: One Singer, Whole Choir", "vocal",
+          {
+            { E::viritys, "Vocal: Backing Singers From One Take" },
+            { E::chorus, "Vocal: Backing Stack" },
+            { E::riiverbi, "Vocal: Backing Choir", { { "out_gain", 0.0f } } } } },
         { "Hip-Hop: Boom Bap Loop", "drums",
           {
             { E::bittikrassari, "Hip-Hop: Boom Bap Sampler Glue" },

@@ -70,6 +70,7 @@ target_sources(AFAX PRIVATE
     src/FinishPresets.cpp
     src/PeikkoPresets.cpp
     src/TakakonttiPresets.cpp
+    src/ViritysPresets.cpp
     src/MovementPresets.cpp
     src/PresetTags.cpp
     src/PluginProcessor.cpp
@@ -87,6 +88,7 @@ target_sources(AFAX PRIVATE
     src/ui/faceplates/Forest.cpp
     src/ui/faceplates/Garage.cpp
     src/ui/faceplates/Ledger.cpp
+    src/ui/faceplates/Moped.cpp
     src/ui/faceplates/Office.cpp
     src/ui/faceplates/Quiet.cpp
     src/ui/faceplates/RayGun.cpp

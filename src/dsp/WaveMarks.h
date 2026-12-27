@@ -21,6 +21,8 @@ public:
         float period = 0.0f;  // samples to the next mark
         bool note = false;
         float level = 0.0f;   // RMS of the wave
+        double moved = 0.0;   // how far the marks up to this one have slid along the waves, to where those are quiet
+        float slide = 0.0f;   // the part of `period` that is such a slide, and not the note
     };
     static constexpr float lowestHz = 40.0f, highestHz = 1100.0f;
 
@@ -40,6 +42,13 @@ public:
     }
 
     void release() { piece = {}; }
+
+    /** Looks for notes between these two only: who knows the singer hears fewer wrong octaves, and sooner. */
+    void setRange (float lowHz, float highHz) noexcept
+    {
+        shortest = std::max (3, (int) (rate / std::min (highestHz, highHz)));
+        longest = std::min (maxShift, (int) std::ceil (rate / std::max (lowestHz, lowHz)));
+    }
 
     void reset() noexcept
     {
@@ -229,8 +238,10 @@ private:
         next.place = from.place + period;
         next.note = note;
         const float off = middle (sound, next.place, (float) period, next.level);
-        if (note)
-            next.place += inNote ? juce::jlimit (-0.01 * period, 0.01 * period, 0.08 * off) : off; // a wave is cut where it is quiet
+        const double slide = ! note ? 0.0 : inNote ? juce::jlimit (-0.01 * period, 0.01 * period, 0.08 * off) : off; // a wave is cut where it is quiet
+        next.place += slide;
+        next.moved = from.moved + slide;
+        from.slide = (float) slide;
         next.period = (float) period;
         from.period = (float) (next.place - from.place);
         inNote = note;
