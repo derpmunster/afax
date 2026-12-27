@@ -1369,14 +1369,14 @@ private:
         const Page page (EffectId::loyly);
         g.beginTransparencyLayer (opacity);
         g.fillAll (page.ground);
-        text (g, afaxName, { margin, 44, laneWidth, 230 }, type::semibold (210.0f), page.ink);
-        text (g, juce::String (numEffects) + " effects and " + presetCount() + " presets, free", { margin + 8, 284, laneWidth, 74 }, type::regular (60.0f), page.ink);
-        text (g, "Download at " + siteUrl, { margin + 8, 362, laneWidth, 74 }, type::semibold (60.0f), page.ink);
-        text (g, "VST3, CLAP, AU and FL Studio, for Windows and Mac", { margin + 8, 448, laneWidth, 50 }, type::regular (36.0f), page.quiet);
+        text (g, afaxName, { margin, 24, laneWidth, 160 }, type::semibold (150.0f), page.ink);
+        text (g, juce::String (numEffects) + " effects and " + presetCount() + " presets, free", { margin + 8, 188, laneWidth, 66 }, type::regular (54.0f), page.ink);
+        text (g, "Download at " + siteUrl, { margin + 8, 256, laneWidth, 66 }, type::semibold (54.0f), page.ink);
+        text (g, "VST3, CLAP, AU and FL Studio, for Windows and Mac", { margin + 8, 330, laneWidth, 42 }, type::regular (32.0f), page.quiet);
         juce::StringArray players;
         for (const auto& c : credits)
             players.add (juce::String (c.work) + " (" + c.shortName + ")");
-        text (g, "Guitars: " + players.joinIntoString (" and ") + ", " + creditLicence + ", shortened and retimed", { margin + 8, 520, laneWidth, 40 }, type::regular (24.0f), page.quiet);
+        text (g, "Guitars and singer: " + players.joinIntoString (", ") + ", " + creditLicence + ", shortened and retuned", { margin + 8, 380, laneWidth, 36 }, type::regular (24.0f), page.quiet);
         constexpr int columns = 6, rows = (numEffects + columns - 1) / columns, gap = 12, w = (laneWidth - (columns - 1) * gap) / columns, h = 140;
         for (const auto& info : getAllEffects())
         {
@@ -1673,7 +1673,10 @@ private:
             // How many are on, where the last row ends.
             const auto on = std::count_if (players.begin(), players.end(), [] (auto& p) { return p.now.on; });
             auto rest = juce::Rectangle<int> (margin, top + (rows - 1) * (h + gap), laneWidth, h).withTrimmedLeft ((int) (order.size() - 1) % columns * (w + gap) + w + 48);
-            text (g, on == 0 ? juce::String ("The raw mix") : juce::String (on) + " of " + juce::String (numEffects) + " on", rest.withSizeKeepingCentre (rest.getWidth(), 130), type::semibold (120.0f), page.ink);
+            const auto count = [] (int n) { return n == 0 ? juce::String ("The raw mix") : juce::String (n) + " of " + juce::String (numEffects) + " on"; };
+            const float widest = std::max (type::width (type::semibold (100.0f), count (0)), type::width (type::semibold (100.0f), count (numEffects)));
+            const float size = std::min (120.0f, 100.0f * (float) (rest.getWidth() - 12) / widest);
+            text (g, count ((int) on), rest.withSizeKeepingCentre (rest.getWidth(), 130), type::semibold (size), page.ink);
         }
         if (card > 0.0f)
             drawEndCard (g, card);
