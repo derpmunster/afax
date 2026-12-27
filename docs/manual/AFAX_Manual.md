@@ -700,12 +700,12 @@ Sings in tune, whether the singer did or not. *Viritys* is Finnish for tuning, a
 | Harmony | `viritys.harmony` | Off / Octave Below / Octave Above / Third Below / Third Above / Fifth Above / Third and Fifth / Two Octaves (Off) | other voices that sing along. Thirds and fifths follow the scale, so they stay in key |
 | Harmony Level | `viritys.harmonylevel` | −30 to 0 dB (−8) | how loud the other voices are: −14 felt → −8 heard → 0 as loud as the lead |
 
-Advanced: **Vibrato** (0–100 cents, 0) and **Vibrato Rate** (3–9 Hz, 5.5) add a vibrato to held notes. **Voice** (Any, Low Voice, High Voice, Instrument): choose who is singing if you hear a note jump by an octave. **Live** (Off): 10 ms late instead of 35, for singing through it. **Tolerance** (0–50 cents, 0): notes that are off by less are left alone. **Trills** (0–100 %, 35): how easily Flutter jumps to the next note. **Transpose** (−12 to +12 st, 0). **A4** (425–455 Hz, 440). **My Notes** (C to B): the allowed notes when Scale is My Notes.
+Advanced: **Vibrato** (0–100 cents, 0) and **Vibrato Rate** (3–9 Hz, 5.5) add a vibrato to held notes. **Voice** (Any, Low Voice, High Voice, Instrument): choose who is singing if you hear a note jump by an octave. **Live** (Off): 10 ms late instead of 200, for singing through it. It then hears less of what comes next, so its notes are less steady: record with it and mix without it. **Tolerance** (0–50 cents, 0): notes that are off by less are left alone. **Trills** (0–100 %, 35): how easily Flutter jumps to the next note. **Transpose** (−12 to +12 st, 0). **A4** (425–455 Hz, 440). **My Notes** (C to B): the allowed notes when Scale is My Notes.
 **Set the key first.** Switch Find Key on and play the verse or the chorus: it needs a few seconds of singing. It can mistake a key for its relative, such as A minor for C major. For tuning that makes no difference, because the notes are the same. Presets leave Key, Scale, A4, My Notes and Live as they are, so you can try them all in your song.
 **The mumble rap sound** is four things: Speed at 0, Flutter on, singing or rapping that slides between notes, and a mouth that hardly opens. For the calmer kind, where every note is held, switch Flutter off. Start with **Start Here: Vocal, Mumble Rap**, or load the stack **Hip-Hop: Mumble Rap, Ready to Record**, which adds the de-esser, compressor, echo and reverb. Record with long vowels and lazy slides: the more the voice moves, the more there is to step.
 **The natural sound:** Speed 35 or slower, Humanize 40 or more. Leave Flutter off.
 **Where in the chain:** first, before compressors, distortion, delay and reverb. It needs to hear one clean voice.
-Breath and S sounds pass through untouched. The voice comes 35 ms late (10 with Live), and the DAW evens that out.
+Breath and S sounds pass through untouched. The voice comes 200 ms late, because Viritys listens ahead before it chooses a note. The DAW evens that out when a song plays. To hear yourself while you sing, switch Live on (10 ms).
 **Which one, Viritys or Peikko?** Viritys knows the key of the song and makes a voice sing it. Peikko moves everything by the same distance, and also takes drums and chords.
 **Don't:** play chords or a whole song into it. It listens for one note at a time.
 
@@ -878,7 +878,7 @@ Only these add latency, and ÄfÄX reports it to your DAW so it compensates auto
 | Effect | Latency (from the code) |
 |---|---|
 | Peikko | 40 ms (1920 samples at 48 kHz), always: it has to hear a whole piece before it can play it |
-| Viritys | 35 ms (1680 samples at 48 kHz), or 10 ms (480) with Live |
+| Viritys | 200 ms (9600 samples at 48 kHz), or 10 ms (480) with Live |
 | Kuri-Kalle | Lookahead (default 2 ms ≈ 96 samples at 48 kHz), plus 24 samples when True Peak is on and 16 for Clip, which is always in the path. Punchy ≥ 1 ms, Safe ≥ 3 ms |
 | Maisteri | Lookahead (default 1.5 ms = 72 samples at 48 kHz) + 24 samples true-peak detection. Linear EQ Phase adds about 21 ms (1023 samples at 48 kHz); Quality High (2x) adds a few samples more. The host compensates automatically. |
 | Löyly | 1.5 ms (72 samples at 48 kHz), always; Quality High (2x) adds a few samples |

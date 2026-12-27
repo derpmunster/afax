@@ -203,7 +203,7 @@ const std::vector<StackPreset>& getStackPresets()
             { E::iikuu, "Vocal: Clean and Present" },
             { E::diiassari, "Start Here: Vocal, Everyday S" },
             { E::presoori, "Vocal: Upfront Pop" },
-            { E::riiverbi, "Vocal: Pop Plate, Out of the Way", { { "out_gain", 0.0f } } } } },
+            { E::riiverbi, "Vocal: Pop Plate, Out of the Way", { { "out_gain", 1.2f } } } } },
         { "Vocal: One Singer, Whole Choir", "vocal",
           {
             { E::viritys, "Vocal: Backing Singers From One Take" },

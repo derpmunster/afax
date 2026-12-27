@@ -446,7 +446,7 @@ namespace
             { "viritys.vibrato", "Adds a vibrato to held notes. The hard sound with a slow vibrato is a classic." },
             { "viritys.vibratorate", "How fast that vibrato is." },
             { "viritys.voice", "Who is singing. Choose Low or High Voice if you hear notes jump by an octave, Instrument for a bass or a lead." },
-            { "viritys.live", "For singing through it: 10 ms late instead of 35. Mixing sounds a little smoother without it." },
+            { "viritys.live", "For singing through it: 10 ms late instead of 200. Without it, it picks steadier notes." },
             { "viritys.note0", "Allows the note C. Used when Scale is My Notes." },
             { "viritys.note1", "Allows the note C#. Used when Scale is My Notes." },
             { "viritys.note2", "Allows the note D. Used when Scale is My Notes." },

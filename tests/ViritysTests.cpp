@@ -214,6 +214,29 @@ TEST_CASE ("Viritys holds one note while the singer wanders around it, and still
     }
 }
 
+TEST_CASE ("Viritys doesn't waver between two notes when the voice is halfway between them", "[viritys]")
+{
+    for (const double swing : { 0.0, 1.0 }) // straight, and with a vibrato
+    {
+        Moped r ({ { "speed", 0.0f } });
+        const auto out = r.run (sing (5.0, [swing] (double t)
+        {
+            return 60.5 + 0.12 * std::sin (twoPi * 1.3 * t) + 0.08 * std::sin (twoPi * 3.1 * t) + swing * std::sin (twoPi * 5.5 * t);
+        }));
+        int changes = 0;
+        double before = -1.0;
+        for (double t = 0.5; t < 4.6; t += 0.0909) // half a swing
+        {
+            const double held = 0.5 * (noteOf (part (out, t, 0.04)) + noteOf (part (out, t + 0.0909, 0.04)));
+            if (before > 0.0 && std::abs (held - before) > 0.6)
+                ++changes;
+            before = held;
+        }
+        INFO ("a vibrato of " << swing);
+        CHECK (changes <= 1);
+    }
+}
+
 TEST_CASE ("Viritys: Speed, Correct, Tolerance and Humanize leave as much of the singer as they say", "[viritys]")
 {
     const auto flat = [] (double) { return 59.7; };
@@ -376,7 +399,7 @@ TEST_CASE ("Viritys Find Key hears which key a tune is in and sets it", "[virity
 TEST_CASE ("Viritys Live is 10 ms late and still in tune", "[viritys]")
 {
     Moped r ({ { "speed", 0.0f } });
-    CHECK (r.p.getLatencySamples() == Approx (0.035 * rate).margin (1.0));
+    CHECK (r.p.getLatencySamples() == Approx (0.200 * rate).margin (1.0));
     r.set ("viritys.live", 1.0f);
     r.run (silence (4800));
     CHECK (r.p.getLatencySamples() == Approx (0.010 * rate).margin (1.0));

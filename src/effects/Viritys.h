@@ -225,7 +225,7 @@ public:
         return s == chromatic ? juce::String ("All 12 notes") : s == myNotes ? juce::String ("My notes") : keyNames()[pi (key)] + " " + names[s];
     }
 
-    static constexpr double studioLatency = 0.035, liveLatency = 0.010;
+    static constexpr double studioLatency = 0.200, liveLatency = 0.010;
 
 private:
     static constexpr int piece = 32;

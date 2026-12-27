@@ -26,6 +26,16 @@ public:
     };
     static constexpr float lowestHz = 40.0f, highestHz = 1100.0f;
 
+    /** One search: what was heard around `centre`. They come 250 times a second. */
+    struct Find
+    {
+        double centre = 0.0;
+        float period = 0.0f, clarity = 0.0f, hiss = 0.0f;
+        float power = 0.0f; // of the sound since the search before
+        bool isNote() const noexcept { return period > 0.0f && clarity > (hiss > 0.4f ? 0.75f : 0.5f); }
+    };
+    static constexpr double secondsBetweenFinds = 0.004;
+
     void prepare (double sampleRate)
     {
         sr = (float) sampleRate;
@@ -105,6 +115,9 @@ public:
                 return;
     }
 
+    std::int64_t numFinds() const noexcept { return found; }
+    const Find& getFind (std::int64_t k) const noexcept { return finds[(size_t) (k % (std::int64_t) finds.size())]; }
+
     const Mark& newest() const noexcept { return get (count - 1); }
     std::int64_t numMarks() const noexcept { return count; }
     const Mark& get (std::int64_t k) const noexcept { return marks[(size_t) (k % (std::int64_t) marks.size())]; }
@@ -129,7 +142,6 @@ public:
 
 private:
     static constexpr int maxShift = 225, size = 2 * maxShift + 16, hop = 32;
-    struct Find { double centre = 0.0; float period = 0.0f, clarity = 0.0f, hiss = 0.0f; };
 
     /** The note in the sound so far. */
     void search (double place) noexcept
@@ -177,6 +189,7 @@ private:
         Find f;
         f.hiss = hissSum / (sum + 1.0e-12f);
         f.centre = place;
+        f.power = sum / (float) (hop * every);
         if (chosen > 0)
         {
             const float shift = (float) chosen + peakBetween (match[(size_t) chosen - 1], match[(size_t) chosen], match[(size_t) chosen + 1]);
