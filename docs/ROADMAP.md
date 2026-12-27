@@ -295,9 +295,11 @@ Brief: `docs/prompts/INSTALLER_1_0.md` (approved by Eetu, 2026-12-22). From here
 
 | Item | Status |
 | --- | --- |
-| Pitch correction in real time, from unheard to hard steps (D112). Eetu chose the name and the moped | done, waits for Eetu's ears |
-| The mumble rap sound: Mumble, and two stacks (D113) | done, waits for Eetu's ears |
+| Pitch correction in real time, from unheard to hard steps (D112). Eetu chose the name and the moped | done, heard by Eetu |
+| The mumble rap sound: Mumble, and two stacks (D113) | done, heard by Eetu |
 | Harmonies in the key, Find Key, Live (D112) | done |
 | Presets and stacks | 47 presets and four stacks |
-| Held notes, against the note they should be on | 0.1 to 0.2 cents (middle of ten recorded singers), 95 % within about 1 cent |
-| Notes that jump by an octave, ten singers | none to 0.4 %, with Live up to 1.3 % |
+| Held notes, against the note they should be on | 0.1 to 0.2 cents (middle of ten recorded singers), 95 % within about 2 cents (one singer 6) |
+| Notes that jump by an octave, ten singers | 0.2 % of the time, with Live 0.6 % (mean) |
+| Quick jumps in hard tune (Eetu's second listen) | no loud note under 0.1 s in 25 takes; heard and liked by Eetu (2026-12-28) |
+| Version number, release notes | done |
