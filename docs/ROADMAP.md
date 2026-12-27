@@ -282,9 +282,11 @@ Brief: `docs/prompts/INSTALLER_1_0.md` (approved by Eetu, 2026-12-22). From here
 | 6. Effects on silent tracks | done: every effect rests in silence, also when it is alone, and takes 0.01 to 0.1 % of a core instead of 0.1 to 1.2 %. A typical stack takes 0.08 % instead of 0.47 %. Its sweeps go on meanwhile, so nobody hears that it rested (D101). Found on the way: clicks when playback starts, or when a control is turned while nothing plays. They are gone, in old projects too (D102) |
 | Peikko's Scatter on drums | done: it leaves the main kick and snare in place and swaps the hits in between (Eetu, 2026-12-25). Projects from 1.0 keep their order of hits (D103) |
 
-## After v1.1.0: Eetu's test notes (2026-12-26)
+## v1.2.0: Eetu's test notes (2026-12-26)
 
 | Item | Status |
 | --- | --- |
-| Peikko repeats the last beat, half bar, bar or two bars, in time with the song (D104) | done, 11 presets; waiting for Eetu to hear the clips |
-| Peikko's Scatter presets for voices, synths and pads keep the rhythm (D104) | done, eight presets; waiting for Eetu to hear the clips |
+| Peikko repeats the last beat, half bar, bar or two bars, in time with the song (D104) | done, 11 presets; heard and tried in FL Studio by Eetu (2026-12-27) |
+| Peikko's Scatter presets for voices, synths and pads keep the rhythm (D104) | done, eight presets; tried in FL Studio by Eetu (2026-12-27) |
+| Whole-kit stacks for cinematic and 12 genres (D110) | done, 13 stacks; heard and tried by Eetu |
+| Stacks for every track of NiilBongo's 25 multitrack kits (D111) | done, 196 stacks; tried in FL Studio by Eetu, up to 13 % CPU for a full set |
