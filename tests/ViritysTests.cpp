@@ -148,7 +148,8 @@ TEST_CASE ("Viritys at Speed 0 sings a slide in steps", "[viritys]")
 
 TEST_CASE ("Viritys holds one note through a vibrato and lets it swing, unless Flutter is on", "[viritys]")
 {
-    // Sung 0.2 sharp, and as wide as opera: it crosses the middle to the notes on both sides.
+    // Sung 0.2 sharp, and as wide as opera: it crosses the middle to the notes on both sides. What swings by more than
+    // half a semitone each way is kept to that.
     for (double wide : { 0.3, 0.62, 1.1 })
         for (double hz : { 4.6, 5.5, 6.8 })
         {
@@ -173,7 +174,8 @@ TEST_CASE ("Viritys holds one note through a vibrato and lets it swing, unless F
                     fastest = std::max (fastest, std::abs (held[k] - held[k - 1]));
             }
             CHECK (middle == Approx (60.0).margin (0.08));
-            CHECK (*high - *low > 1.4 * wide); // of 2, less what a reading of 45 ms evens out
+            CHECK (*high - *low > 1.4 * std::min (0.5, wide)); // of 2, less what a reading of 45 ms evens out
+            CHECK (*high - *low < 1.3);
             CHECK (*high - *low < 2.4 * wide);
             CHECK (fastest < 0.01 * twoPi * hz * wide * 1.3 + 0.05); // it swings, it doesn't jump
             if (wide > 0.5)
@@ -235,6 +237,78 @@ TEST_CASE ("Viritys doesn't waver between two notes when the voice is halfway be
         INFO ("a vibrato of " << swing);
         CHECK (changes <= 1);
     }
+}
+
+TEST_CASE ("Viritys stays in its octave when the voice is rough", "[viritys]")
+{
+    // Every other wave is quieter, as in a growl, and the lowest overtone comes and goes: half a wave, a wave and two waves
+    // look nearly the same then. A little breath goes with it.
+    for (float speed : { 0.0f, 10.0f, 40.0f })
+        for (double note : { 46.2, 53.8, 60.3 })
+        {
+            INFO ("sung " << note << ", Speed " << speed);
+            Buffer voice (2, (int) (rate * 4.0));
+            juce::Random random (7);
+            double phase = 0.0;
+            for (int i = 0; i < voice.getNumSamples(); ++i)
+            {
+                const double t = i / rate;
+                phase += hzOf (note + 0.2 * std::sin (twoPi * 0.7 * t)) / rate;
+                const double growl = 0.22 * std::max (0.0, std::sin (twoPi * 0.9 * t)), thin = 0.5 + 0.45 * std::sin (twoPi * 0.63 * t);
+                const double v = thin * std::sin (twoPi * phase) + std::sin (twoPi * 2.0 * phase + 1.0) + 0.3 * std::sin (twoPi * 3.0 * phase)
+                               + 0.4 * std::sin (twoPi * 4.0 * phase + 2.0) + 0.1 * std::sin (twoPi * 7.0 * phase);
+                const auto x = (float) (0.12 * (v * (1.0 + growl * std::cos (juce::MathConstants<double>::pi * phase)) + 0.06 * (random.nextDouble() - 0.5)));
+                voice.setSample (0, i, x);
+                voice.setSample (1, i, x);
+            }
+            Moped r ({ { "speed", speed } });
+            r.run (voice); // twice: what comes first doesn't matter here
+            int wrong = 0, all = 0;
+            for (int at = 0; at + 512 <= voice.getNumSamples(); at += 512, ++all)
+            {
+                auto block = part (voice, at / rate, 512 / rate);
+                juce::MidiBuffer midi;
+                r.p.processBlock (block, midi);
+                const auto [in, out] = r.fx().getNotes();
+                wrong += at > rate && (in <= 0.0f || std::abs (12.0 * std::log2 (in / hzOf (note))) > 2.0) ? 1 : 0;
+                wrong += at > rate && (out <= 0.0f || std::abs (12.0 * std::log2 (out / hzOf (note))) > 2.0) ? 1 : 0;
+            }
+            CHECK (wrong == 0);
+        }
+}
+
+TEST_CASE ("Viritys glides where the voice slides and holds the note where it only slips", "[viritys]")
+{
+    // The most the pitch moves in a hundredth of a second, and the furthest it gets from `held`.
+    const auto listen = [] (float speed, const std::function<double (double)>& sung, double from, double to, double held)
+    {
+        Moped r ({ { "speed", speed } });
+        const auto out = r.run (sing (3.0, sung));
+        const double late = r.fx().getLatencySamples() / rate;
+        double before = -1.0, jump = 0.0, off = 0.0;
+        for (double t = from; t < to; t += 0.01)
+        {
+            const double n = noteOf (part (out, t + late, 0.045));
+            if (before > 0.0)
+                jump = std::max (jump, std::abs (n - before));
+            off = std::max (off, std::abs (n - held));
+            before = n;
+        }
+        return std::pair { jump, off };
+    };
+
+    // Up by eight semitones in a quarter of a second: 0.33 in a hundredth of a second.
+    const auto slide = [] (double t) { return 52.1 + 8.0 * juce::jlimit (0.0, 1.0, (t - 1.0) * 4.0); };
+    CHECK (listen (0.0f, slide, 0.8, 1.6, 56.0).first < 1.1);
+    CHECK (listen (10.0f, slide, 0.8, 1.6, 56.0).first < 0.8);
+
+    // Three semitones down and back within a tenth of a second, as at a B or a G.
+    const auto slip = [] (double t) { return 57.1 - (std::abs (t - 1.5) < 0.05 ? 3.0 * (0.5 + 0.5 * std::cos (twoPi * (t - 1.5) * 10.0)) : 0.0); };
+    CHECK (listen (0.0f, slip, 1.2, 1.8, 57.0).second < 0.4);
+
+    // An uneven wobble isn't a vibrato.
+    const auto wobble = [] (double t) { return 57.2 + 0.7 * std::sin (twoPi * 1.7 * t) * std::sin (twoPi * (3.1 * t + 0.6 * std::sin (twoPi * 0.9 * t))); };
+    CHECK (listen (0.0f, wobble, 0.5, 2.7, 57.0).second < 0.6);
 }
 
 TEST_CASE ("Viritys: Speed, Correct, Tolerance and Humanize leave as much of the singer as they say", "[viritys]")

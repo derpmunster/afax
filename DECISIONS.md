@@ -456,3 +456,18 @@ A scene of its own at 1:50, and the voice of the closing song. Every other scene
 
 ## D115: Demo reel v16 shows the stacks (2026-12-28)
 Eetu: "we need stacks in the demo reel", "let's use the niilbongo multikits", "quick cuts to each channel", "and then on off for the whole stack". Two scenes before the closing song: *Hip-Hop: Mumble Rap, Lost in the Haze* comes on one effect per bar on the reel's singer, and NiilBongo's Synthwave kit plays on eight tracks, each through its own ready-made stack. The kit goes in at the level NiilBongo gives it, because its stacks were set at that level; a track that plays alone is turned up or down after its stack, dry and wet alike, and the whole kit gets one level for all eight stacks. The two existing plugins in a row (Kaikuu into Kaivo) stay as they were. Approved by Eetu on 2026-12-28 (card "Approve the new demo reel with stacks and publish 1.3?").
+
+## D116: Viritys keeps its calm with a rough voice (Eetu, 2026-12-28)
+Eetu sang into 1.3: "there are still a lot of artifacts and sudden jumps with bad vocals I recorded", and wants them "smoothed out without any jumps". The recordings are Eetu's own and stay out of the repository. 1.3 had only been measured on trained singers. On the four takes it was an octave off for 3 % of the time, and at Speed 10 it made 62 jumps in the pitch that nobody sang; now it is 0.3 % and 26.
+
+**Wrong octaves.** A rough voice repeats after half a wave or after two waves almost as well as after one. `WaveMarks` used to decide on the spot. Now it keeps several ways to hear every moment and takes the way through all of them that jumps the least (`setLooksBack`), and corrects the last moments when that changes. Only Viritys uses it, so Peikko sounds as before. With a Speed above 0 every short mistake used to throw the voice an octave away for a moment, which was probably most of the artifacts.
+
+**Slides glide.** A note was held until the voice was nearer to the next one, so a scoop of eight semitones came out as two or three steps. Now the voice is never held more than 1.6 semitones away from where it is (more where the scale has larger gaps), and a long, fast slide passes as it was sung. A slip of a tenth of a second that comes back, as at a B or a G, is still held flat.
+
+**From note to note it takes a moment**: six times Speed, at most a tenth of a second, around the moment when the voice changes. At Speed 0 it is still a step, because that is the sound of hard tuning.
+
+**A wobble isn't a vibrato.** A vibrato now needs three even swings in a row, and comes through at up to half a semitone each way. A wider one is narrowed to that.
+
+**Single waves** that are more than 0.15 semitones off the ones around them are put right at once, whatever Speed says; they are what makes a voice sound torn. **The harmonies** follow what the first voice did at the same place, not what it does by the time they sing.
+
+Projects made with 1.3 sound smoother with the same settings. There is no switch for the old way: it was a fault, and 1.3 was a day old.

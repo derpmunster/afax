@@ -53,6 +53,11 @@ public:
 
     void release() { piece = {}; }
 
+    /** Hears a find again once it is known how the voice went on. A rough voice comes again after half a wave or after two
+        of them almost as well as after one; the way through all of that which jumps the least is the one that was sung.
+        So the finds of the last moment may still change with every new one. */
+    void setLooksBack (bool on) noexcept { looksBack = on; }
+
     /** Looks for notes between these two only: who knows the singer hears fewer wrong octaves, and sooner. */
     void setRange (float lowHz, float highHz) noexcept
     {
@@ -68,6 +73,8 @@ public:
         due.reset();
         past = {};
         finds = {};
+        ways = {};
+        usual = loudest = 0.0f;
         marks = {};
         head = untilSearch = 0;
         found = 0;
@@ -104,6 +111,8 @@ public:
                 untilSearch = 0;
                 lastPeriod = 0.0f;
                 finds[(size_t) (found++ % (std::int64_t) finds.size())] = { (double) place };
+                if (looksBack)
+                    goOn ({}, 1, (double) place);
             }
     }
 
@@ -172,6 +181,39 @@ private:
             }
         }
         auto peak = [&] (int k) { return match[(size_t) k] > 0.0f && match[(size_t) k] >= match[(size_t) k - 1] && match[(size_t) k] >= match[(size_t) k + 1]; };
+        if (looksBack)
+        {
+            Find heard;
+            heard.hiss = hissSum / (sum + 1.0e-12f);
+            heard.power = sum / (float) (hop * every);
+            finds[(size_t) (found++ % (std::int64_t) finds.size())] = heard;
+            loudest = std::max (0.9995f * loudest, heard.power);
+            const float below = 10.0f * std::log10 ((loudest + 1.0e-12f) / (heard.power + 1.0e-12f));
+            const float doubt = juce::jlimit (0.0f, 0.4f, 0.015f * (below - 32.0f)) + (heard.hiss > 0.4f ? 0.25f : 0.0f);
+            std::array<Way, maxWays> all {};
+            size_t n = 1;
+            for (int k = shortest; k <= longest; ++k)
+                if (peak (k) && match[(size_t) k] > 0.3f)
+                {
+                    Way w;
+                    const float shift = (float) k + peakBetween (match[(size_t) k - 1], match[(size_t) k], match[(size_t) k + 1]);
+                    w.period = shift * (float) every;
+                    w.clarity = match[(size_t) k];
+                    w.centre = place - 0.5 * (double) ((float) std::max (k, least) + shift) * every;
+                    w.cost = 1.0f - w.clarity + 2.0f * std::max (0.0f, 0.5f - w.clarity) + 0.1f * std::log2 (shift / (float) shortest) + doubt;
+                    if (usual > 0.0f)
+                        w.cost += 0.12f * std::max (0.0f, std::abs (std::log2 (w.period / usual)) - 0.7f);
+                    size_t to = n;
+                    if (n == all.size()) // no room: the worst one goes
+                        to = (size_t) (std::max_element (all.begin() + 1, all.end(), [] (const Way& a, const Way& b) { return a.cost < b.cost; }) - all.begin());
+                    else
+                        ++n;
+                    if (to == n - 1 || all[to].cost > w.cost)
+                        all[to] = w;
+                }
+            goOn (all, n, place);
+            return;
+        }
         // Longer shifts match as well: they are whole multiples of the wave. The shortest good one is the
         // wave, unless a slightly longer one goes on where the last search left off.
         float best = 0.0f;
@@ -199,6 +241,76 @@ private:
         }
         lastPeriod = f.clarity > 0.6f ? f.period / (float) every : 0.0f;
         finds[(size_t) (found++ % (std::int64_t) finds.size())] = f;
+    }
+
+    /** One way to hear a find: as a note of this period or, the first one, as no note. */
+    struct Way
+    {
+        double centre = 0.0;
+        float period = 0.0f, clarity = 0.0f;
+        float cost = 0.0f; // of the best way here
+        size_t from = 0;
+    };
+    static constexpr size_t maxWays = 7;
+    struct Ways
+    {
+        std::array<Way, maxWays> all {};
+        size_t n = 1, chosen = 0;
+    };
+    Ways& waysOf (std::int64_t k) noexcept { return ways[(size_t) (k % (std::int64_t) ways.size())]; }
+
+    /** The newest find can be heard in these `n` ways. Says how it and the ones before were meant. */
+    void goOn (std::array<Way, maxWays> all, size_t n, double place) noexcept
+    {
+        const std::int64_t newest = found - 1;
+        all[0].centre = place;
+        all[0].cost = 0.95f;
+        if (newest > 0)
+        {
+            const auto& before = waysOf (newest - 1);
+            for (size_t j = 0; j < n; ++j)
+            {
+                auto& w = all[j];
+                float least = 1.0e9f;
+                for (size_t i = 0; i < before.n; ++i)
+                {
+                    const auto& b = before.all[i];
+                    float change = 0.0f;
+                    if ((i == 0) != (j == 0))
+                        change = 0.35f; // a voice doesn't come and go all the time
+                    else if (j > 0)
+                        if (const float far = std::abs (std::log2 (w.period / b.period)); far > 0.05f)
+                            change = 0.25f + 0.6f * std::min (1.2f, far);
+                    if (b.cost + change < least)
+                    {
+                        least = b.cost + change;
+                        w.from = i;
+                    }
+                }
+                w.cost += least;
+            }
+        }
+        const auto best = (size_t) (std::min_element (all.begin(), all.begin() + (std::ptrdiff_t) n, [] (const Way& a, const Way& b) { return a.cost < b.cost; }) - all.begin());
+        const float least = all[best].cost;
+        for (auto& w : all)
+            w.cost -= least;
+        waysOf (newest) = { all, n, maxWays };
+        size_t way = best;
+        for (std::int64_t k = newest; k > newest - (std::int64_t) ways.size() && k >= 0; --k)
+        {
+            auto& w = waysOf (k);
+            if (w.chosen == way)
+                break; // from here on back nothing is new
+            w.chosen = way;
+            auto& f = finds[(size_t) (k % (std::int64_t) finds.size())];
+            f.period = w.all[way].period;
+            f.clarity = w.all[way].clarity;
+            f.centre = w.all[way].centre;
+            way = w.all[way].from;
+        }
+        if (newest >= 25) // where the voice usually is
+            if (const auto& f = finds[(size_t) ((newest - 25) % (std::int64_t) finds.size())]; f.period > 0.0f && f.clarity > 0.8f)
+                usual = usual > 0.0f ? usual * std::pow (f.period / usual, 0.004f) : f.period;
     }
 
     /** The note around a place. One search in between that hears another note than the two beside it is wrong. */
@@ -236,7 +348,7 @@ private:
         const float plain = 0.005f * sr;
         const auto ready = (double) (sound.now() - 2);
         const auto guess = findNear (from.place + 0.5 * (inNote ? from.period : plain));
-        const bool note = guess.period > 0.0f && guess.clarity > (inNote ? 0.45f : 0.55f) + (guess.hiss > 0.4f ? 0.25f : 0.0f);
+        const bool note = looksBack ? guess.period > 0.0f : guess.period > 0.0f && guess.clarity > (inNote ? 0.45f : 0.55f) + (guess.hiss > 0.4f ? 0.25f : 0.0f);
         double period = plain * (1.0f + 0.2f * randomAt (count)); // uneven, so breath doesn't get a pitch
         if (note)
         {
@@ -328,6 +440,9 @@ private:
     float sum = 0.0f, hissSum = 0.0f, lastPeriod = 0.0f;
     std::array<Find, 128> finds {};
     std::int64_t found = 0;
+    std::array<Ways, 128> ways {};
+    float usual = 0.0f, loudest = 0.0f; // the period the voice mostly has, and its power
+    bool looksBack = false;
     std::array<Mark, 1024> marks {};
     std::int64_t count = 1;
     bool inNote = false;

@@ -101,7 +101,7 @@ public:
         hold = ahead > 0.17 ? 40 : 25; // who can't look ahead is wrong more often, and has to get away from it
         count = 0;
         played = decided = current = -1;
-        since = -1000;
+        since = start = -1000;
         cost = {};
         loudest = 0.0f;
         now = {};
@@ -114,14 +114,9 @@ public:
         loudest = std::max (loudest * 0.9985f, power); // 3 seconds for 20 dB
         auto& p = at (count);
         p = { place, sung >= 0.0f ? sung : -1.0f };
-        if (sung >= 0.0f)
-        {
-            const float below = -10.0f * std::log10 ((power + 1.0e-12f) / (loudest + 1.0e-12f));
-            p.weight = juce::jlimit (0.03f, 1.0f, (45.0f - below) / 15.0f);
-            if (count > 2 && at (count - 2).sung >= 0.0f) // on its way it says little about where it is going
-                p.weight /= 1.0f + juce::square ((sung - at (count - 2).sung) / (2.0f * seconds) / 25.0f);
-        }
+        p.loud = juce::jlimit (0.03f, 1.0f, (45.0f + 10.0f * std::log10 ((power + 1.0e-12f) / (loudest + 1.0e-12f))) / 15.0f);
         ++count;
+        weigh (count - 1);
         if (count > around)
         {
             decided = count - 1 - around;
@@ -147,8 +142,20 @@ public:
         }
     }
 
-    /** Looks at the moment `place`. */
-    void look (double place) noexcept
+    /** The pitch `ago` points before the newest one was heard wrong. */
+    void change (std::int64_t ago, double place, float sung) noexcept
+    {
+        const std::int64_t i = count - 1 - ago;
+        if (i < oldest() || i <= decided || i < 0)
+            return;
+        at (i).place = place;
+        at (i).sung = sung >= 0.0f ? sung : -1.0f;
+        weigh (i);
+    }
+    static constexpr std::int64_t canChange = 22;
+
+    /** Looks at the moment `place`. From one note to the next takes `glide` seconds. */
+    void look (double place, float glide) noexcept
     {
         now = {};
         if (count == 0)
@@ -162,10 +169,10 @@ public:
         {
             const std::int64_t before = played;
             played = i;
-            if (isNewWord (before))
+            if (isNewWord (before) || leaps (before, i))
             {
                 at (i).note = mostFrom (i);
-                since = i;
+                since = start = i;
             }
             else if (current >= 0 && at (i).note != current && (i - since < hold || ! lasts (i)))
                 at (i).note = (std::uint8_t) current; // only on the way to somewhere else
@@ -175,14 +182,33 @@ public:
                 settleOn (at (i).note);
             }
             holdOn();
+            for (std::int64_t k = std::max (before + 1, oldest()); k <= i; ++k)
+                at (k).was = (std::uint8_t) current;
         }
         now.note = current + lowest;
+        now.way = wayAt (i, glide);
+        now.sung = sungAround (i);
         followVibrato (i);
+        if (! now.vibrato)
+        {
+            now.comesBack = comesBack (i);
+            now.slide = now.comesBack ? 0.0f : slideAt (i);
+        }
     }
 
     int getNote() const noexcept { return now.note; }
     bool isVibrato() const noexcept { return now.vibrato; }
     float getMiddle() const noexcept { return now.middle; }
+    /** How far the vibrato swings to each side, in semitones. */
+    float getDepth() const noexcept { return now.depth; }
+    /** Is the voice sliding a long way, faster than from note to note? 0..1 */
+    float getSlide() const noexcept { return now.slide; }
+    /** The note, or on the way from one to the next what lies between them. */
+    float getWay() const noexcept { return now.way; }
+    /** What is sung here, without what a single wave is off; less than 0 if that isn't clear. */
+    float getSung() const noexcept { return now.sung; }
+    /** Is the voice only away from its note for a moment? */
+    bool isAway() const noexcept { return now.comesBack; }
 
 private:
     static constexpr int lowest = 21, numNotes = 90;
@@ -193,21 +219,32 @@ private:
     struct Point
     {
         double place = 0.0;
-        float sung = -1.0f, weight = 0.0f, middle = -1.0f;
-        std::uint8_t note = 0;
+        float sung = -1.0f, loud = 0.0f, weight = 0.0f, middle = -1.0f;
+        std::uint8_t note = 0, was = 0; // the note now, and the one that was played
         std::array<std::uint8_t, numNotes> from {}; // the best note before, for each note here
     };
     struct Now
     {
         int note = -1;
+        float way = 0.0f, sung = -1.0f;
         bool vibrato = false;
-        float middle = 0.0f;
+        float middle = 0.0f, depth = 0.0f, slide = 0.0f;
+        bool comesBack = false;
     };
     struct Turn
     {
         int when = 0;
         float sung = 0.0f;
     };
+
+    /** How much the pitch at point `i` says about the note. */
+    void weigh (std::int64_t i) noexcept
+    {
+        auto& p = at (i);
+        p.weight = p.sung >= 0.0f ? p.loud : 0.0f;
+        if (p.sung >= 0.0f && i > 2 && at (i - 2).sung >= 0.0f) // on its way it says little about where it is going
+            p.weight /= 1.0f + juce::square ((p.sung - at (i - 2).sung) / (2.0f * seconds) / 25.0f);
+    }
 
     Point& at (std::int64_t k) noexcept { return points[(size_t) (k % (std::int64_t) points.size())]; }
     std::int64_t oldest() const noexcept { return std::max<std::int64_t> (0, count - (std::int64_t) points.size()); }
@@ -301,7 +338,9 @@ private:
         return true;
     }
 
-    /** The note that takes up most of the time from here to `hold` later. */
+    /** The note that a word begins on: the one that takes up most of the time from here to `hold` later, or the one
+        beside it if that is nearer to what is sung there. The way through the notes comes from the word before, so it
+        may have stayed where it was. */
     std::uint8_t mostFrom (std::int64_t i) noexcept
     {
         std::array<std::uint8_t, numNotes> times {};
@@ -309,6 +348,14 @@ private:
         for (std::int64_t k = i; k <= std::min (count - 1, i + hold); ++k)
             if (at (k).sung >= 0.0f && ++times[at (k).note] > times[best])
                 best = at (k).note;
+        std::array<float, 3> off {};
+        for (std::int64_t k = i; k <= std::min (count - 1, i + hold); ++k)
+            if (const auto& p = at (k); p.sung >= 0.0f && p.note == best)
+                for (int n = 0; n < 3; ++n)
+                    off[(size_t) n] += p.weight * std::min (3.0f, std::abs (p.sung - (float) (best + lowest + n - 1)));
+        for (int n : { 0, 2 })
+            if (off[(size_t) n] < 0.8f * off[1] && best + n > 0 && best + n - 1 < numNotes && NoteChooser::isAllowed (best + lowest + n - 1, allowedNotes))
+                return (std::uint8_t) (best + n - 1);
         return best;
     }
 
@@ -319,6 +366,12 @@ private:
             if (k >= oldest() && at (k).sung >= 0.0f)
                 return false;
         return true;
+    }
+
+    /** Is the pitch somewhere else altogether from one point to the other? Then what came before was a noise. */
+    bool leaps (std::int64_t a, std::int64_t b) noexcept
+    {
+        return a >= oldest() && at (a).sung >= 0.0f && at (b).sung >= 0.0f && std::abs (at (a).sung - at (b).sung) > 4.0f;
     }
 
     /** A new note begins to play. Going back would be another change, whatever spoke for the old one before. */
@@ -334,6 +387,88 @@ private:
             if (n != note)
                 cost[(size_t) k] = std::max (cost[(size_t) k], least + 3.0f * price);
         }
+    }
+
+    /** The middle one of the pitches around point `i`. */
+    float sungAround (std::int64_t i) noexcept
+    {
+        std::array<float, 7> line {};
+        size_t n = 0;
+        for (std::int64_t k = std::max (oldest(), i - 3); k <= std::min (count - 1, i + 3); ++k)
+            if (at (k).sung >= 0.0f)
+                line[n++] = at (k).sung;
+        if (n < 4)
+            return -1.0f;
+        std::sort (line.begin(), line.begin() + (std::ptrdiff_t) n);
+        return n % 2 != 0 ? line[n / 2] : 0.5f * (line[n / 2 - 1] + line[n / 2]);
+    }
+
+    /** The notes around point `i`, evened out over `glide` seconds. */
+    float wayAt (std::int64_t i, float glide) noexcept
+    {
+        const auto reach = (int) std::min<std::int64_t> ((std::int64_t) (0.5f * glide / seconds + 0.5f), count - 1 - i);
+        float sum = (float) current, all = 1.0f, ahead = (float) current;
+        bool back = true, on = true;
+        for (int k = 1; k < reach; ++k)
+        {
+            const float weight = 0.5f + 0.5f * std::cos (juce::MathConstants<float>::pi * (float) k / (float) reach);
+            const auto n = i + k;
+            on = on && at (n).sung >= 0.0f;
+            if (on && (float) at (n).note != ahead && lasts (n))
+                ahead = (float) at (n).note;
+            back = back && i - k >= oldest() && at (i - k).sung >= 0.0f && i - k > start;
+            sum += weight * (ahead + (back ? (float) at (i - k).was : (float) current));
+            all += 2.0f * weight;
+        }
+        return sum / all + (float) lowest;
+    }
+
+    /** Was the voice on its note just before point `i`, and will it be again soon? */
+    bool comesBack (std::int64_t i) noexcept
+    {
+        const auto finds = [&] (int step)
+        {
+            for (std::int64_t k = i; std::abs (k - i) < 38 && k >= oldest() && k < count; k += step)
+            {
+                const auto& p = at (k);
+                if (p.sung < 0.0f || std::abs (p.sung - (float) now.note) > 5.0f || (k > i && p.note + lowest != now.note))
+                    return false;
+                if (std::abs (p.sung - (float) now.note) < 0.8f)
+                    return true;
+            }
+            return false;
+        };
+        return finds (-1) && finds (1);
+    }
+
+    /** How much of a slide the pitch at point `i` belongs to: 1 when the voice moves by several semitones at one go. */
+    float slideAt (std::int64_t i) noexcept
+    {
+        const auto sung = [&] (std::int64_t k) { return k >= oldest() && k < count ? at (k).sung : -1.0f; };
+        if (sung (i) < 0.0f)
+            return 0.0f;
+        std::int64_t a = i, b = i;
+        while (i - a < 4 && sung (a - 1) >= 0.0f)
+            --a;
+        while (b - i < 4 && sung (b + 1) >= 0.0f)
+            ++b;
+        if (b - a < 3)
+            return 0.0f;
+        const float slope = (sung (b) - sung (a)) / (seconds * (float) (b - a)), up = slope > 0.0f ? 1.0f : -1.0f;
+        const auto goes = [&] (int step) // how far it goes that way without turning back
+        {
+            float furthest = 0.0f;
+            for (std::int64_t k = i + step; std::abs (k - i) < 64 && sung (k) >= 0.0f; k += step)
+            {
+                const float far = up * (float) step * (sung (k) - sung (i));
+                if (far < furthest - 0.3f)
+                    break;
+                furthest = std::max (furthest, far);
+            }
+            return furthest;
+        };
+        const float far = goes (1) + goes (-1);
+        return juce::jlimit (0.0f, 1.0f, (far - 2.5f) / 1.5f) * juce::jlimit (0.0f, 1.0f, (std::abs (slope) - 8.0f) / 14.0f);
     }
 
     /** Finds the swings around point `i`, within its note. */
@@ -389,12 +524,14 @@ private:
             const auto swing = [&] (int k) { return std::abs (turns[(size_t) k + 1].sung - turns[(size_t) k].sung); };
             const auto fits = [&] (int k)
             {
-                const float took = seconds * (float) (turns[(size_t) k + 1].when - turns[(size_t) k].when);
-                return took > 0.045f && took < 0.17f && swing (k) > 0.18f && swing (k) < 3.5f;
+                const float time = seconds * (float) (turns[(size_t) k + 1].when - turns[(size_t) k].when);
+                return time > 0.045f && time < 0.17f && swing (k) > 0.18f && swing (k) < 3.5f;
             };
-            while (b + 1 < numTurns && fits (b) && (b == a || (swing (b) < 2.6f * swing (b - 1) && swing (b - 1) < 2.6f * swing (b))))
+            const auto took = [&] (int k) { return (float) (turns[(size_t) k + 1].when - turns[(size_t) k].when); };
+            const auto even = [] (float x, float y, float times) { return x < times * y && y < times * x; };
+            while (b + 1 < numTurns && fits (b) && (b == a || (even (swing (b), swing (b - 1), 2.0f) && even (took (b), took (b - 1), 1.8f))))
                 ++b;
-            if (b - a >= (swing (a) > 0.5f ? 2 : 3) && vibratoBetween (line, n, turns, a, b, here))
+            if (b - a >= 3 && vibratoBetween (line, n, turns, a, b, here))
                 return;
             a = std::max (a + 1, b);
         }
@@ -409,10 +546,16 @@ private:
             const float before = k > a ? turn (k - 1).sung : turn (k + 1).sung, after = k < b ? turn (k + 1).sung : turn (k - 1).sung;
             return 0.25f * (before + 2.0f * turn (k).sung + after);
         };
-        float middle = 0.0f;
+        const auto depthAt = [&] (int k)
+        {
+            const float before = k > a ? std::abs (turn (k).sung - turn (k - 1).sung) : 0.0f, after = k < b ? std::abs (turn (k + 1).sung - turn (k).sung) : 0.0f;
+            return 0.5f * std::max (before, after);
+        };
+        float middle = 0.0f, depth = 0.0f;
         if (here <= turn (a).when)
         {
             middle = middleAt (a);
+            depth = depthAt (a);
             const bool above = turn (a).sung > middle;
             for (int k = turn (a).when; k >= here; --k)
                 if ((line[(size_t) k] > middle) != above)
@@ -421,6 +564,7 @@ private:
         else if (here >= turn (b).when)
         {
             middle = middleAt (b);
+            depth = depthAt (b);
             const bool above = turn (b).sung > middle;
             for (int k = turn (b).when; k <= std::min (here, n - 1); ++k)
                 if ((line[(size_t) k] > middle) != above)
@@ -433,16 +577,18 @@ private:
                 ++k;
             const float part = (float) (here - turn (k).when) / (float) (turn (k + 1).when - turn (k).when);
             middle = middleAt (k) + part * (middleAt (k + 1) - middleAt (k));
+            depth = depthAt (k) + part * (depthAt (k + 1) - depthAt (k));
         }
         now.vibrato = true;
         now.middle = middle;
+        now.depth = depth;
         return true;
     }
 
     static constexpr float back = 0.09f; // semitones: less than this isn't a turn
 
     std::array<Point, 128> points {};
-    std::int64_t count = 0, played = -1, decided = -1, since = -1000;
+    std::int64_t count = 0, played = -1, decided = -1, since = -1000, start = -1000;
     std::array<float, numNotes> cost {};
     float loudest = 0.0f;
     int hold = 40; // the shortest note: 0.16 seconds
@@ -526,6 +672,7 @@ public:
         sr = sampleRate;
         live.prepare (sampleRate, 0.6);
         marks.prepare (sampleRate);
+        marks.setLooksBack (true);
         match.prepare (sampleRate, 1.5f);
         for (auto& g : level)
             g.prepare (sampleRate / chunk, 20.0f);
@@ -563,6 +710,8 @@ public:
         told = 0;
         forget();
         bend = 0.0f;
+        led = {};
+        leading = 0;
         turn = 0.0;
         noteIn = noteOut = 0.0f;
         first = true;
@@ -723,17 +872,15 @@ private:
         if (first || ! juce::exactlyEqual (before.lowestHz, s.lowestHz) || ! juce::exactlyEqual (before.highestHz, s.highestHz))
             marks.setRange (s.lowestHz, s.highestHz);
         first = false;
+        widest = widestStep (s.notes);
 
         gain = gainTo;
         gainTo = match.update (chunk, LoudnessMatch::Held::nothing, false);
         for (told = std::max (told, marks.numFinds() - 100); told + 1 < marks.numFinds(); ++told) // the newest has to wait for its neighbor
         {
-            const auto& f = marks.getFind (told);
-            float period = f.period;
-            if (told > 0) // one that hears another note than the two beside it is wrong
-                if (const float a = marks.getFind (told - 1).period, b = marks.getFind (told + 1).period; std::min (a, b) > 0.0f)
-                    period = std::max (std::min (a, b), std::min (std::max (a, b), period));
-            path.add (f.centre, f.isNote() && period > 0.0f ? midiOf (sr / period) : -1.0f, f.power, s.notes);
+            for (std::int64_t ago = std::min (told, NotePath::canChange) - 1; ago >= 0; --ago) // what was heard may have become clearer
+                path.change (ago, marks.getFind (told - 1 - ago).centre, sungAt (told - 1 - ago));
+            path.add (marks.getFind (told).centre, sungAt (told), marks.getFind (told).power, s.notes);
         }
         const auto wanted = intervalsOf (s.harmony);
         const double end = (double) live.now() + chunk;
@@ -762,6 +909,18 @@ private:
             }
             planVoice (v, end);
         }
+    }
+
+    /** The pitch of a find in MIDI notes; less than 0 if there is none. One that is off the two beside it is wrong. */
+    float sungAt (std::int64_t k) const noexcept
+    {
+        float period = marks.getFind (k).period;
+        if (period <= 0.0f)
+            return -1.0f;
+        if (k > 0)
+            if (const float a = marks.getFind (k - 1).period, b = marks.getFind (k + 1).period; std::min (a, b) > 0.0f)
+                period = std::max (std::min (a, b), std::min (std::max (a, b), period));
+        return midiOf (sr / period);
     }
 
     /** Decides which grains start within the next chunk. */
@@ -942,11 +1101,17 @@ private:
         auto& mine = voices[(size_t) number];
         const auto seconds = (float) ((mine.lasted > 0.0 ? mine.lasted : wave.period) / sr); // since the wave before
         if (number == 0)
-            tune (midiOf (sr / wave.period), seconds, wave.place);
-
-        double semitones = bend + wobble + now.transpose;
-        if (number > 0)
         {
+            tune (midiOf (sr / wave.period), seconds, wave.place);
+            led[(size_t) (++leading % (std::int64_t) led.size())] = { wave.place, bend + shake + wobble };
+        }
+
+        double semitones = now.transpose;
+        if (number == 0)
+            semitones += bend + shake + wobble;
+        else
+        {
+            semitones += bendAt (wave.place);
             auto& s = mine;
             const int melody = std::max (0, note), interval = intervals[(size_t) number - 1];
             const auto wanted = (float) (harmonyNote (melody, interval, now.notes) - melody);
@@ -964,11 +1129,21 @@ private:
         return step;
     }
 
+    /** How far the first voice was moved at this place. The others get there later, when it may have gone on already. */
+    float bendAt (double place) const noexcept
+    {
+        const Led* nearest = &led[(size_t) (leading % (std::int64_t) led.size())];
+        for (const auto& l : led)
+            if (std::abs (l.place - place) < std::abs (nearest->place - place))
+                nearest = &l;
+        return nearest->bend;
+    }
+
     /** The heart of it: how far this wave is moved, in semitones (`bend`), and the vibrato that is added (`wobble`). */
     void tune (float sung, float seconds, double place) noexcept
     {
         breath = 0.0f;
-        float held;
+        float held, off = 0.0f;
         if (now.flutter)
         {
             note = chooser.next (sung, seconds, now.notes, now.trills);
@@ -977,7 +1152,7 @@ private:
         else
         {
             chooser.reset();
-            path.look (place);
+            path.look (place, 0.001f * std::min (100.0f, 6.0f * now.speedMs));
             if (const int to = path.getNote(); to != note)
             {
                 note = to;
@@ -985,22 +1160,51 @@ private:
             }
             holding += seconds;
             held = holding;
-            swing += (1.0f - std::exp (-seconds / 0.012f)) * ((path.isVibrato() ? path.getMiddle() - sung : 0.0f) - swing);
+            // A single wave that is far off the ones around it is what makes a voice rough, and no Speed is fast enough for it.
+            if (const float around = path.getSung(); around >= 0.0f && std::abs (sung - around) < 7.0f)
+            {
+                off = sung - around - juce::jlimit (-0.15f, 0.15f, sung - around);
+                sung -= off;
+            }
+            // A vibrato stays as it was sung, but no wider than half a semitone each way: more is a wobble.
+            const float keep = path.isVibrato() ? std::min (1.0f, 0.5f / std::max (0.01f, path.getDepth())) : 0.0f;
+            swing += (1.0f - std::exp (-seconds / 0.012f)) * (keep * (path.getMiddle() - sung) - swing);
             if (path.isVibrato() || std::abs (swing) > 0.01f)
-                sung += swing; // the vibrato stays as it was sung
+                sung += swing;
         }
-        const float out = (float) note - sung;
+        float out = (now.flutter ? (float) note : path.getWay()) - sung;
+        if (! now.flutter)
+        {
+            // A voice that leaves its note for good isn't held back by more than this, and one that slides there takes its time.
+            const float reach = path.isAway() ? 6.0f : (0.5f * widest + 1.1f) * (1.0f - path.getSlide());
+            reached += (1.0f - std::exp (-seconds / 0.012f)) * (reach - reached);
+            out = juce::jlimit (-reached, reached, out);
+        }
         const float wanted = now.correct * std::copysign (std::max (0.0f, std::abs (out) - now.tolerance), out);
         // Held notes: the vibrato comes in after about a fifth of a second, and from there on the pull is slower.
         const float settled = juce::jlimit (0.0f, 1.0f, (held - 0.12f) / 0.25f);
         const float ms = now.speedMs + 350.0f * now.humanize * now.humanize * settled;
         bend += (ms < 0.5f ? 1.0f : 1.0f - std::exp (-1000.0f * seconds / ms)) * (wanted - bend);
+        shake = -now.correct * off;
 
         turn += seconds * now.vibratoHz * (1.0 + 0.06 * driftAt ((double) live.now() / sr * 2.0));
         turn -= std::floor (turn);
         if (held < seconds) // every note starts straight
             turn = 0.0;
         wobble = now.vibrato * juce::jlimit (0.0f, 1.0f, (held - 0.2f) / 0.35f) * (float) std::sin (juce::MathConstants<double>::twoPi * turn);
+    }
+
+    /** The most semitones from one of these notes to the next. */
+    static float widestStep (int allowed) noexcept
+    {
+        int widest = 0, last = -1;
+        for (int k = 0; k < 24; ++k)
+            if (NoteChooser::isAllowed (k, allowed) || (allowed & NoteChooser::anyNote) == 0)
+            {
+                widest = last >= 0 ? std::max (widest, k - last) : 0;
+                last = k;
+            }
+        return (float) widest;
     }
 
     void forget() noexcept
@@ -1060,9 +1264,17 @@ private:
     NotePath path;
     std::int64_t told = 0; // finds that `path` knows
     float holding = 0.0f, swing = 0.0f;
+    float widest = 1.0f, reached = 0.0f; // semitones
     int note = -1;
-    float bend = 0.0f, wobble = 0.0f, breath = 0.0f;
+    float bend = 0.0f, shake = 0.0f, wobble = 0.0f, breath = 0.0f;
     double turn = 0.0; // of the vibrato
+    struct Led
+    {
+        double place = 0.0;
+        float bend = 0.0f;
+    };
+    std::array<Led, 32> led {}; // what the first voice did last
+    std::int64_t leading = 0;
     float noteIn = 0.0f, noteOut = 0.0f;
     Settings now;
     bool first = true;
