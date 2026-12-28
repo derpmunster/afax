@@ -244,13 +244,13 @@ The bead on the knob shows where the control is right now. The knob itself, and 
 
 ### 4.1 The shared controls
 
-| Control | At 0 / low | In the middle | At max | Best for | If you automate it | Don't |
+| Control | At 0 / low | In the middle | At max | Best for | If you automate it | Good to know |
 |---|---|---|---|---|---|---|
-| **Input** (`in_gain`) | −24 dB: the effect barely gets fed. Distortion goes clean, compressors stop working. | 0 dB: as you recorded it. | +24 dB: everything non-linear goes wild. Compressors clamp, crushers and drives scream. | Gain-staging drives and compressors | Input rides on Räyhääjä/Nakkimuki = drive builds. | Use Input as a volume knob. Use Output. |
-| **Mix** (`mix`) | Dry only. | 50 %: parallel processing. You keep the punch and get the color. | Fully wet. | Everything; essential on drums and buses | Mix 0→100 % over 8 bars is the simplest transition in the plugin. | Forget that loading a preset resets Mix. |
-| **Output** (`out_gain`) | −24 dB | 0 dB | +24 dB | Final level | — | Push the output into red and blame the effect. |
-| **Delta** | — | — | — | Checking what an EQ cut, de-esser or compressor removes | — | Leave it on and bounce. You'll print only the difference. |
-| **Level Match** | — | — | — | A/B, preset shopping | — | Leave it on while you set a limiter's loudness: it will undo the loudness you just added. |
+| **Input** (`in_gain`) | −24 dB: the effect barely gets fed. Distortion goes clean, compressors stop working. | 0 dB: as you recorded it. | +24 dB: everything non-linear goes wild. Compressors clamp, crushers and drives scream. | Gain-staging drives and compressors | Input rides on Räyhääjä/Nakkimuki = drive builds. | Input changes how hard the effect works. For plain volume, Output is the better knob. |
+| **Mix** (`mix`) | Dry only. | 50 %: parallel processing. You keep the punch and get the color. | Fully wet. | Everything; essential on drums and buses | Mix 0→100 % over 8 bars is the simplest transition in the plugin. | Loading a preset resets Mix, so set it afterwards. |
+| **Output** (`out_gain`) | −24 dB | 0 dB | +24 dB | Final level | — | If the sound breaks up, check first that the output isn't in the red. |
+| **Delta** | — | — | — | Checking what an EQ cut, de-esser or compressor removes | — | Turn it off before you bounce, or you'll print only the difference. |
+| **Level Match** | — | — | — | A/B, preset shopping | — | Turn it off while you set a limiter's loudness, because it undoes the loudness you just added. |
 
 ### 4.2 The 19 effects
 
@@ -284,7 +284,7 @@ New in v0.6.0, all off until you use them:
 
 **Fit a synth under a vocal:** put Iikuu on the synth, route the vocal to the sidechain input, and raise Make Room until the words are clear. If the status line says **No key**, the vocal isn't arriving.
 **Automate:** High Cut from 2 kHz to 22 kHz = the classic "filter opens into the drop".
-**Don't:** boost more than +6 dB with a narrow Q on a vocal. Make it dynamic instead (see the "(Dynamic)" presets).
+**Good to know:** Boosting more than +6 dB with a narrow Q can get harsh on a vocal. A dynamic boost is usually smoother (see the "(Dynamic)" presets).
 
 ---
 
@@ -311,7 +311,7 @@ New in v0.6.0, all off until you use them:
 
 **Try this:** set the three Amounts to 0 and turn up only Density. It is the quickest way to make a thin loop feel finished.
 Auto Gain now keeps the level at any setting. Before v0.6.0 the heaviest settings came out up to 21 dB too quiet.
-**Don't:** raise Upward on a noisy recording. It lifts the noise too.
+**Good to know:** Upward lifts the noise too, so noisy recordings do better with less of it.
 
 ---
 
@@ -348,7 +348,7 @@ A full mastering chain in a fixed order: clean-up (DC and sub filter) → 4-band
 - **Output:** Dither (Off/16-bit/24-bit), Dither Shape (Flat/Shaped). Only dither when you export at that bit depth.
 
 27 extra presets cover genres (e.g. Pop: Iskelmä, Hip-Hop, EDM, Rock, Acoustic, Orchestral, Podcast) and a **Start Here: <target>** preset for every Target.
-**Don't:** master into Maisteri and then Kuri-Kalle with both pushing loudness. Pick one. Maisteri leaves deliberate clipping to Kuri-Kalle.
+**Good to know:** Maisteri into Kuri-Kalle works best when only one of them pushes the loudness. Maisteri leaves deliberate clipping to Kuri-Kalle.
 
 ---
 
@@ -373,7 +373,7 @@ New in v0.6.0, all off until you use them:
 | Sidechain Listen | `presoori.sclisten` | Off/On (Off) | Plays what the compressor reacts to. Turn SC High-Pass until only the part you want triggers it, then switch it off |
 
 **The history graph** above the controls shows the last five seconds: the level the compressor hears rises from the bottom, and the gain reduction hangs from the top in yellow (the full height is 24 dB). Drag the pale line to set the Threshold right where the loud parts start.
-**Don't:** use a "Sidechain: … (needs key input)" preset without routing a sidechain into ÄfÄX. Without a key it does nothing and the status line says **No key**. (Before v0.6.0 it compressed on its own input instead.)
+**Good to know:** The "Sidechain: … (needs key input)" presets need a sidechain routed into ÄfÄX. Without a key they do nothing and the status line says **No key**. (Before v0.6.0 they compressed on their own input instead.)
 
 ---
 
@@ -403,7 +403,7 @@ New in v0.6.0, all off until you use them:
 | Echo Filter, Filter Freq, Resonance | `diilei.filter`, `diilei.filterfreq`, `diilei.filterreso` | Off / Low-Pass / Band-Pass / High-Pass (Off), 80 Hz–12 kHz (1 kHz), 0–100 % (40) | A resonant filter on the echoes. With Low-Pass and High-Pass, a plain copy of it sits in the loop, so the repeats darken or thin out without dying early. With Band-Pass, each repeat sounds more like the filter's own note |
 
 Nothing in the loop adds gain, so Feedback alone decides how long the echoes live. Above 95 % Feedback, runaway echoes stop at full scale instead of clipping your track. Pattern plays forwards even when Reverse is on.
-**Don't:** leave Kill Dry off on a send. Use the "Send: … Echo Only" preset.
+**Good to know:** On a send, Kill Dry works best on. The "Send: … Echo Only" preset has it set for you.
 
 ---
 
@@ -430,7 +430,7 @@ New in v0.6.0, all off until you use them:
 | Long (4x) | `riiverbi.long` | Off/On (Off) | The tail lasts four times what Decay says, up to 80 seconds |
 | Tail Shape, Tail Length | `riiverbi.tail`, `riiverbi.taillength` | Natural / Gated / Reverse, 80–2000 ms (400) | Gated: full, then stops, like an 80s snare. Reverse: swells, then stops. Both react the same to quiet and loud hits. They use Tail Length instead of Decay |
 | Echo In, Echo Note, Echo Repeats | `riiverbi.echoin`, `riiverbi.echonote`, `riiverbi.echorepeats` | 0–100 % (0), 1/16–1/1 (1/8D), 0–95 % (45) | Echoes in time with the song that play into the reverb: delay and reverb in one instance |
-**Don't:** set Low Cut to 20 Hz on a vocal reverb. Mud. Start at 200–250 Hz.
+**Good to know:** A vocal reverb gets muddy with Low Cut at 20 Hz. 200–250 Hz is a good place to start.
 
 ---
 
@@ -452,7 +452,7 @@ Jet, tape, 70s studio and through-zero flanging, a rotary speaker, a pedal with 
 Advanced: **Sync**, **Note** (default 1/1), **Stereo Phase** (0–180, 45; it was 90 before v0.7.0, but in mono 45 keeps far more of the sweep), **LFO Shape** (Sine/Triangle/Random; for Back and Forth), **Age** (0–100 %, 20; darkens, adds noise in Studio 70s), **Auto Gain** (On; Off in projects saved before v0.6.0) keeps a deep sweep as loud as the input.
 **The rotary speaker:** set Style to Rotary and play the Rotor switch, or automate it: Slow under the verse, Fast on the last chord. A horn turns for the highs and a drum for the lows. The horn takes about a second to change speed and the drum about four, as in the heavy wooden cabinets behind electric organs. Depth is how strongly it swings, Stereo Phase the angle between the two microphones, and Feedback at 0 % the purest sound. Sweep and LFO Shape rest in this style, because a rotor only goes round. There is no dry sound in it, so blend with Mix if you want some.
 **A riser that ends on the drop:** Sweep One-Shot Up, Length 4 bars, and automate Start to switch on exactly four bars before the drop. The dry sound is back on the downbeat.
-**Don't:** use Feedback near ±95 % on full mixes. It whistles. Keep it under 60 % on buses.
+**Good to know:** Feedback near ±95 % whistles on full mixes. Under 60 % is a comfortable range on buses.
 
 ---
 
@@ -471,7 +471,7 @@ Advanced: **Sync**, **Note** (default 1/1), **Stereo Phase** (0–180, 45; it wa
 | Sharp | `feisseri.sharp` | 0–100 % (0) | 0: the classic phaser → 50: vowels appear → 100: thin, whistling notches |
 
 Advanced: **Sync**, **Note** (1/1), **Stereo Phase** (0–180, 90), **Auto Gain** (On; Off in projects saved before v0.6.0), **Follow Fall** (20–2000 ms, 200; how quickly Follow lets go).
-**Don't:** use 24 stages with heavy feedback on bass. It eats the fundamental.
+**Good to know:** 24 stages with heavy feedback eat the fundamental of a bass. Fewer stages or less feedback keep it solid.
 
 ---
 
@@ -498,7 +498,7 @@ New in v0.6.0, all off until you use them:
 With Clean Low, keep **Mix** at 100 %: the split turns the phase around its frequency, so blending the dry sound back in thins the bass.
 
 **Your own cabinet:** press **Load cabinet** at the bottom, or drop a file on the strip. It takes speaker recordings (impulse responses) as WAV, AIFF or FLAC; the first half second is used and the level is evened out for you. The file's path is saved with the project and with your own presets, so keep the file where it is. If it is missing, the strip says so and the built-in Cabinet plays instead.
-**Don't:** put Fuzz or Rectify at full Drive on a lead vocal at 100 % Mix. Intelligibility goes first. Use Mix 30–45 %.
+**Good to know:** On a lead vocal, Fuzz or Rectify at full Drive and 100 % Mix makes the words hard to follow. Mix at 30–45 % keeps them clear.
 
 ---
 
@@ -518,7 +518,7 @@ Bit depth and sample-rate reduction, wobble, noise, four converter models (Free,
 
 Advanced: **Wobble Rate** (0.05–20 Hz, 2), **Quantizer** (Linear / Mu-law / Soft Input), **Anti-Alias** (Off), **Smooth Output** (Off), **Jitter** (0–100 %, 0), **Glitch** (0–100 %, 30; how often Broken Digital breaks), **Slice** (1/64 to 4 bars, 1/16; the length of each piece), **Gate Pattern** (Straight, Off-Beat, Gallop, Trance, Stabs, Double, Broken, Long and Short), **Wobble Sync** (Off) and **Wobble Note** (1/8).
 **Beat Glitch only:** set Bits to 16 and Rate to 48 kHz, and Murskaaja cuts without crushing. It follows the song position, so the glitches land in the same place every time, also in a bounce. Bars are counted in 4/4.
-**Don't:** go below 6 bits on a vocal at 100 % Mix unless you want a robot. Keep it at 10–12 bits, or use Mix 50–70 %.
+**Good to know:** Below 6 bits at 100 % Mix, a vocal turns into a robot. For a clearer voice, try 10–12 bits, or Mix at 50–70 %.
 
 ---
 
@@ -540,7 +540,7 @@ Advanced: **Low Drive, Mid Drive, Exciter, Sub Weight, Squash** (each 0–200 %,
 The bars on the faceplate show how loud the lows, mids and highs are before and after.
 Since v0.5.0 Ceiling Clip no longer adds about 3 dB to everything, so Nakkimuki at its default is as loud as the input. Older projects get the corrected level too.
 Since v0.8.0 the top end is no longer dulled and every Source is tuned on real recordings. Older projects get this too: basses and kicks come out 1 to 3 dB brighter.
-**Don't:** leave Source on Drums when it's on a vocal. Switch to Vocal (or use **Vocal: Upfront**).
+**Good to know:** On a vocal, Source sounds best on Vocal instead of Drums (or start from **Vocal: Upfront**).
 
 ---
 
@@ -560,7 +560,7 @@ Lookahead true-peak limiter with loudness targets and Learn Gain. **Best on:** t
 Advanced: **Lookahead** (0.5–10 ms, 2; = latency), **True Peak** (On), **Stereo Link** (0–100 %, 100: both sides are turned down together. Lower keeps a hit on the left from ducking the right), **Dither** (Off / 16-bit / 24-bit).
 **Loud without the pumping:** raise Gain until the gain reduction passes 4 dB, then raise Clip until it is back under 3. On our test mix at −9 LUFS, 3 dB of Clip took the limiter from 7 dB of work to 2.5.
 **Loudness figures:** the ledger beside the graph reads the finished sound, as in Maisteri. Click it at the top of the song to start afresh.
-**Don't:** add Dither on anything but your final export.
+**Good to know:** Dither is made for your final export. Everywhere else it can stay off.
 
 ---
 
@@ -580,7 +580,7 @@ Advanced: **Auto-Track** (On), **Mids Frequency** (1.5–6 kHz, 3.2: where Harsh
 **Detection:** Relative suits a voice on its own, sung quietly or loudly. Absolute goes by level. **Full Mix** finds the singer's S in a finished song and leaves the hats alone.
 **Part:** Mid works on the middle only, where the singer usually is, and doesn't touch the sides. Side is the other way round, for cymbals that spit.
 **A sharp singer in a finished song:** load **Mix Bus: Sharp Singer, Finished Song**, turn on Listen and set Threshold so that you hear only "sss".
-**Don't:** forget Listen is on. You'll hear only the removed esses, not your vocal.
+**Good to know:** While Listen is on, you hear only the removed esses, not your vocal. Turn it off when you have finished setting up.
 
 ---
 
@@ -599,7 +599,7 @@ Up to 8 voices, plus models of classic hardware: Poly 60 I/II/I+II, Poly 8, Blue
 
 Advanced: **Delay** (2–30 ms, 10), **Feedback** (−80 to +80 %, 0), **Tone** (1–20 kHz, 12 kHz), **Low Cut** (20–1000 Hz, 120), **Drift** (0–100 %, 20), **Warmth** (0–100 %, 10), **Sync**, **Note** (1/1), **Kill Dry**.
 **Double:** every voice is two separate takes, one on each side, that wander in time and pitch on their own. The original stays alone in the middle, so the center is as solid as before, and in mono nothing hollows out. Depth sets how far out of tune, Rate how restless. Voices 1 is a classic double, 2 a quad-tracked guitar, 8 a crowd.
-**Don't:** chorus the bass below 120 Hz. Keep Low Cut up so the low end stays mono and solid.
+**Good to know:** A bass stays mono and solid when Low Cut keeps the chorus above 120 Hz.
 
 ---
 
@@ -617,7 +617,7 @@ Analog stages (Tube, Tape, Console, Transformer, Vinyl), music-following grain, 
 | Auto Gain | `loyly.autogain` | Off/On (On) | warmer ≠ louder |
 
 Advanced, *Color*: **Even Harmonics** (0–100 %, 35), **Body** (0–100 %, 30), **Age** (0–100 %, 20), **Quality** (Eco / High 2x: the analog stages run oversampled, cleaner top end), **Character Depth** (0–100 %, 100; how much of the character's own tone comes through. Projects saved before v0.7.0 load with 0 %, which is how the characters sounded then). *Grain and wobble*: **Crackle** (0–100 %, 0; soft ticks that stay below the music, fewer and quieter at low settings), **Grain Tone** (1–16 kHz, 6 kHz), **Flutter** (0–100 %, 35), **Stereo Drift** (0–100 %, 30).
-**Don't:** use Wobble or Worn on the master. Pitch drift on a whole mix sounds like a fault, not a vibe.
+**Good to know:** Wobble and Worn suit single tracks better than the master. Pitch drift on a whole mix sounds like a fault, not a vibe.
 
 ---
 
@@ -636,7 +636,7 @@ Two filters (A, and B tuned relative to A) in five routings. 21 types: Poly, Lad
 
 Advanced: *Routing* **Routing** (Single / Serial / Parallel / Stereo A-left B-right / Mid-Side), **A/B Balance**, **Stereo Spread** (±24 st). *Filter B* **B Type, B Offset** (±48 st, +12), **B Resonance**. *Envelope* **Attack, Release, Sensitivity, Sidechain**. *LFO* **Shape** (7 shapes), **Sync, Note, Stereo Phase**. *Sequencer* **Amount, Steps** (2–8), **Step Length**, **Glide**, **Step 1–8**, **Pattern** (Own Steps, Rise, Fall, Arch, Zigzag, Stairs, Off-Beats, Pump, Trance, Gallop, Acid; anything but Own Steps replaces the Step knobs). **Formant** (±12 st, 0): a bigger or smaller voice saying the same vowel. **Level** (−24 to +12 dB, 0). **Auto Gain** (On; Off in projects saved before v0.5.0) keeps a filtered sound about as loud as the input, and catches up at once when you change the Type.
 **Ring Mod and Shift:** Ring Mod multiplies the sound by a tone at Cutoff. Shift moves every frequency by the same number of Hz, a twentieth of Cutoff, and the status line shows it. Under 10 Hz with Resonance up and Mix near 50 %, it becomes an endless spiral.
-**Don't:** turn Drive and Resonance up together on a full mix. When the check-engine lamp lights, back off.
+**Good to know:** Drive and Resonance add up quickly on a full mix. When the check-engine lamp lights, turn one of them down.
 
 ---
 
@@ -661,7 +661,7 @@ Advanced: **Fine** (−100 to +100 cents, 0). For Voice only: **Melody** (Own ke
 **Repeat:** the quickest way in is the preset **Rhythmic: Last Bar Repeat**: bars 1 to 3 play as they are, and bar 4 plays bar 3 again. Pick a short Repeat and a long When for a fill: Last Beat with Last Bar of 4 plays one beat four times. To do it by hand, leave When at Until Off and automate Repeat: switch it on where the repeat should begin and off where the song should go on. A switch that comes just before a beat waits for the beat. If Repeat is on when playback starts, one round plays first. Repeat follows your DAW's tempo and time signature and only works while the song plays. Below 60 BPM (in 4/4) there is room for one bar, so Last 2 Bars repeats one. Pitch, Scatter and the rest are in what comes again, exactly as you heard them.
 **Freeze:** switched on in silence it waits for the next sound, and if a pad is just opening up it waits until it has. Automate it for a breakdown.
 Peikko is always as loud as what goes in, and always 40 ms late. The DAW evens that out, but don't sing through it live.
-**Don't:** play chords into Voice. It listens for one note, and a chord makes it stumble. That's what Texture is for.
+**Good to know:** Voice listens for one note at a time, and a chord makes it stumble. For chords, there is Texture.
 
 ---
 
@@ -679,7 +679,7 @@ More bass with three knobs. *Takakontti* is Finnish for a car's boot, and that's
 Advanced: **Original Bass** (On): off takes out the deep lows and leaves the overtones, for a phone or to make room for a kick. **Mono Bass** (Off): puts the lowest notes in the middle.
 **Finding Frequency:** turn Boost up high, sweep Frequency until the bass blooms, then turn Boost back down.
 **Which one, Takakontti or Nakkimuki?** Takakontti lifts the bass and leaves the rest of the sound alone. Nakkimuki thickens and saturates all of it, and its Sub Note can play a low note that isn't there.
-**Don't:** boost and forget the meter. 6 dB more bass needs up to 6 dB more room, so turn Level down when Out goes into the red.
+**Good to know:** 6 dB more bass needs up to 6 dB more room, so keep an eye on the meter and turn Level down when Out goes into the red.
 
 ---
 
@@ -707,7 +707,7 @@ Advanced: **Vibrato** (0–100 cents, 0) and **Vibrato Rate** (3–9 Hz, 5.5) ad
 **Where in the chain:** first, before compressors, distortion, delay and reverb. It needs to hear one clean voice.
 Breath and S sounds pass through untouched. The voice comes 200 ms late, because Viritys listens ahead before it chooses a note. The DAW evens that out when a song plays. To hear yourself while you sing, switch Live on (10 ms).
 **Which one, Viritys or Peikko?** Viritys knows the key of the song and makes a voice sing it. Peikko moves everything by the same distance, and also takes drums and chords.
-**Don't:** play chords or a whole song into it. It listens for one note at a time.
+**Good to know:** Viritys listens for one note at a time, so it suits a single voice or instrument better than chords or a whole song.
 
 > **Try This (whole section):** On any effect, set Mix to 0 %, then slowly bring it up while watching Level Match's readout. The point where it starts to sound "different" rather than "louder" is usually your Mix setting.
 
