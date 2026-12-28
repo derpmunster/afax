@@ -31,47 +31,44 @@ const std::vector<StackPreset>& getStackPresets()
           {
             { E::iikuu, "Vocal: Warm and Close", { { "b5gain", 0.0f } } },
             { E::diiassari, "Start Here: Vocal, Everyday S", { { "threshold", -13.0f }, { "range", 6.0f } } },
-            { E::presoori, "Vocal: Gentle and Natural" },
-            { E::loyly, "Vocal: Warm Tube Glow", { { "grain", 0.0f }, { "warmth", 25.0f }, { "tone", 0.0f }, { "out_gain", -0.5f } } } } },
+            { E::presoori, "Vocal: Gentle and Natural", { { "out_gain", -0.6f } } } } },
         { "Vocal: Natural, in a Small Room", "vocal",
           {
             { E::iikuu, "Vocal: Tame Mud (Dynamic)" },
             { E::presoori, "Vocal: Gentle and Natural" },
-            { E::riiverbi, "Vocal: Intimate Room", { { "out_gain", -0.3f } } } } },
+            { E::riiverbi, "Vocal: Intimate Room", { { "out_gain", -0.4f } } } } },
         { "Vocal: Bright and Airy", "vocal",
           {
             { E::diiassari, "Vocal: Breathy Pop, Soft Touch", { { "threshold", -12.0f } } },
             { E::presoori, "Vocal: Leveler" },
-            { E::iikuu, "Vocal: Airy Pop" },
+            { E::iikuu, "Vocal: Airy Pop", { { "b5gain", 3.0f } } },
             { E::riiverbi, "Vocal: Plate", { { "level", 16.0f }, { "out_gain", 0.5f } } } } },
         { "Vocal: Warm Tape and Slapback", "vocal",
           {
             { E::presoori, "Vocal: Leveler" },
-            { E::loyly, "Vocal: Tape Silk", { { "grain", 0.0f }, { "age", 8.0f }, { "tone", 0.0f } } },
+            { E::loyly, "Vocal: Tape Silk", { { "grain", 0.0f }, { "age", 8.0f }, { "tone", 0.0f }, { "warmth", 25.0f } } },
             { E::diilei, "Vocal: Slapback", { { "level", 20.0f }, { "tone", 4000.0f } } },
-            { E::riiverbi, "Vocal: Intimate Room", { { "level", 12.0f }, { "out_gain", -0.6f } } } } },
+            { E::riiverbi, "Vocal: Intimate Room", { { "level", 12.0f }, { "out_gain", -0.5f } } } } },
         { "Vocal: Ballad, Long but Clear", "vocal",
           {
             { E::iikuu, "Vocal: Clean and Present", { { "b4gain", 1.5f } } },
             { E::diiassari, "Start Here: Vocal, Everyday S", { { "threshold", -13.0f }, { "range", 6.0f } } },
             { E::presoori, "Vocal: Leveler" },
-            { E::diilei, "Vocal: Ballad, Long and Soft", { { "level", 16.0f } } },
+            { E::diilei, "Vocal: Ballad, Long and Soft", { { "level", 14.0f }, { "mod", 0.0f } } },
             { E::riiverbi, "Vocal: Ballad Hall", { { "level", 20.0f }, { "duck", 45.0f }, { "out_gain", -0.2f } } } } },
         { "Vocal: Wide Lead, Still Centered", "vocal",
           {
             { E::iikuu, "Vocal: Clean and Present" },
             { E::diiassari, "Start Here: Vocal, Everyday S", { { "threshold", -13.0f }, { "range", 6.0f } } },
-            { E::presoori, "Vocal: Upfront Pop" },
-            { E::chorus, "Vocal: Lead, Tight Double", { { "level", 28.0f } } },
-            { E::riiverbi, "Vocal: Pop Plate, Out of the Way", { { "level", 18.0f }, { "out_gain", 0.3f } } } } },
+            { E::presoori, "Vocal: Leveler" },
+            { E::chorus, "Vocal: Invisible Thickener" },
+            { E::riiverbi, "Vocal: Pop Plate, Out of the Way", { { "level", 18.0f }, { "out_gain", -0.1f } } } } },
         { "Vocal: Over Loud Guitars", "vocal",
           {
-            { E::iikuu, "Vocal: Rap Upfront", { { "b5gain", 1.0f } } },
-            { E::presoori, "Vocal: Catch the Peaks" },
+            { E::iikuu, "Vocal: Clean and Present", { { "b1freq", 110.0f }, { "b4gain", 2.5f }, { "b5gain", 1.0f } } },
             { E::presoori, "Vocal: Leveler", { { "threshold", -20.0f }, { "ratio", 2.0f } } },
-            { E::dissari, "Vocal: Tube Warmth, Subtle" },
             { E::diilei, "Vocal: Slapback", { { "level", 14.0f } } },
-            { E::riiverbi, "Vocal: Plate", { { "level", 12.0f }, { "decay", 1.2f }, { "out_gain", -2.0f } } } } },
+            { E::riiverbi, "Vocal: Plate", { { "level", 12.0f }, { "decay", 1.2f }, { "out_gain", -0.9f } } } } },
         { "Vocal: Harmonies, Smooth Together", "vocal",
           {
             { E::iikuu, "Vocal: Choir Blend" },
@@ -82,8 +79,7 @@ const std::vector<StackPreset>& getStackPresets()
           {
             { E::iikuu, "Vocal: Soften Harshness (Dynamic)", { { "b5gain", 0.0f } } },
             { E::diiassari, "Vocal: Harsh Sibilance Fix", { { "threshold", -18.0f }, { "range", 9.0f } } },
-            { E::presoori, "Vocal: Gentle and Natural" },
-            { E::loyly, "Vocal: Warm Tube Glow", { { "grain", 0.0f }, { "warmth", 25.0f }, { "tone", 0.0f }, { "out_gain", -0.4f } } } } },
+            { E::presoori, "Vocal: Gentle and Natural", { { "out_gain", -0.5f } } } } },
         // More for voices
         { "Vocal: Tucked-In Backings", "vocal",
           {
