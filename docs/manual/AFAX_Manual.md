@@ -730,7 +730,7 @@ Breath and S sounds pass through untouched. The voice comes 200 ms late, because
 
 ### Quick reference: which preset for which job
 
-| Source / Job | ✅ Use this preset | ❌ Not this one (why) |
+| Source / Job | Works well | Not a good fit (why) |
 |---|---|---|
 | Drum loop, thicker | Nakkimuki › **Drums: Thick Kit** | Nakkimuki › Mix Bus: Little Extra (too gentle, Mix Bus source) |
 | Drum loop, lo-fi | Murskaaja › **Drums: Lo-Fi Break** | Murskaaja › Console: Arcade Drums (8-bit console, much harsher) |
