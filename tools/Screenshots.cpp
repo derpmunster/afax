@@ -215,7 +215,7 @@ int main (int argc, char** argv)
             auto* view = dynamic_cast<afax::EditorView*> (editor->getChildComponent (0));
             if (extra == "browser")
                 view->showPresetBrowser (true);
-            const bool sung = info.id == afax::EffectId::peikko && processor.getState().getRawParameterValue ("peikko.mode")->load() < 0.5f;
+            const bool sung = info.id == afax::EffectId::viritys || (info.id == afax::EffectId::peikko && processor.getState().getRawParameterValue ("peikko.mode")->load() < 0.5f);
             renderTestSignal (processor, view, 6.0, sung); // long enough to fill the level history
 
             if (extra == "windows")

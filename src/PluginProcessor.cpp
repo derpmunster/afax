@@ -231,7 +231,7 @@ void AfaxProcessor::prepareUnit (double sampleRate, int samplesPerBlock, int mai
     host.prepareToPlay (spec, (int) getSelectedEffect());
 
     dryBuffer.setSize (mainChannels, samplesPerBlock, false, false, true);
-    dryDelay.setMaxSamples ((int) std::ceil (sampleRate * 0.05) + 64, juce::jmax (1, mainChannels));
+    dryDelay.setMaxSamples ((int) std::ceil (sampleRate * maxLatencySeconds) + 64, juce::jmax (1, mainChannels));
     fadeBuffer.setSize (mainChannels, samplesPerBlock, false, false, true);
     for (auto& f : dryTurn)
         f.reset();
@@ -241,7 +241,7 @@ void AfaxProcessor::prepareUnit (double sampleRate, int samplesPerBlock, int mai
     turnCount = 0;
 
     restBuffer.setSize (mainChannels, samplesPerBlock, false, false, true);
-    restDelay.setMaxSamples ((int) std::ceil (sampleRate * 0.05) + 64, juce::jmax (1, mainChannels));
+    restDelay.setMaxSamples ((int) std::ceil (sampleRate * maxLatencySeconds) + 64, juce::jmax (1, mainChannels));
     focusSplit.prepare (sampleRate);
     setLevel.prepare (sampleRate);
     movement.prepare (sampleRate);

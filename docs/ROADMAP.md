@@ -290,3 +290,16 @@ Brief: `docs/prompts/INSTALLER_1_0.md` (approved by Eetu, 2026-12-22). From here
 | Peikko's Scatter presets for voices, synths and pads keep the rhythm (D104) | done, eight presets; tried in FL Studio by Eetu (2026-12-27) |
 | Whole-kit stacks for cinematic and 12 genres (D110) | done, 13 stacks; heard and tried by Eetu |
 | Stacks for every track of NiilBongo's 25 multitrack kits (D111) | done, 196 stacks; tried in FL Studio by Eetu, up to 13 % CPU for a full set |
+
+## v1.3.0: Viritys, the 19th effect (2026-12-27)
+
+| Item | Status |
+| --- | --- |
+| Pitch correction in real time, from unheard to hard steps (D112). Eetu chose the name and the moped | done, heard by Eetu |
+| The mumble rap sound: Mumble, and two stacks (D113) | done, heard by Eetu |
+| Harmonies in the key, Find Key, Live (D112) | done |
+| Presets and stacks | 47 presets and four stacks |
+| Held notes, against the note they should be on | 0.1 to 0.2 cents (middle of ten recorded singers), 95 % within about 2 cents (one singer 6) |
+| Notes that jump by an octave, ten singers | 0.2 % of the time, with Live 0.6 % (mean) |
+| Quick jumps in hard tune (Eetu's second listen) | no loud note under 0.1 s in 25 takes; heard and liked by Eetu (2026-12-28) |
+| Version number, release notes | done |

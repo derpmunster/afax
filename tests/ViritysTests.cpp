@@ -1,0 +1,444 @@
+// Viritys (v1.3.0): in tune to the cent, the same singer, the hard steps, harmonies in the key, Mumble, Find Key, Live.
+#include "TestRig.h"
+#include "Presets.h"
+#include "effects/Viritys.h"
+#include <catch2/catch_approx.hpp>
+#include <functional>
+
+using namespace afax;
+using namespace afax::test;
+using Catch::Approx;
+
+namespace
+{
+    constexpr double twoPi = juce::MathConstants<double>::twoPi, rate = 48000.0;
+    using Buffer = juce::AudioBuffer<float>;
+
+    double hzOf (double midi) { return 440.0 * std::exp2 ((midi - 69.0) / 12.0); }
+
+    /** Somebody singing "aah" on the note that `midi` says for each moment. The resonances stay where they are. */
+    Buffer sing (double seconds, const std::function<double (double)>& midi, double sr = rate, float amp = 0.2f)
+    {
+        Buffer b (2, (int) (sr * seconds));
+        b.clear();
+        double phase = 0.0;
+        for (int i = 0; i < b.getNumSamples(); ++i)
+        {
+            const double f = hzOf (midi (i / sr));
+            phase += f / sr;
+            double v = 0.0;
+            for (int h = 1; h * f < 5000.0; ++h)
+            {
+                double strength = 0.03;
+                for (auto [centre, width, height] : { std::array { 700.0, 130.0, 1.0 }, { 1150.0, 150.0, 0.7 }, { 2700.0, 250.0, 0.25 } })
+                    strength += height / (1.0 + juce::square ((h * f - centre) / width));
+                v += strength * std::sin (twoPi * h * phase + 0.4 * h * h);
+            }
+            for (int ch = 0; ch < 2; ++ch)
+                b.setSample (ch, i, amp * (float) v);
+        }
+        return b;
+    }
+
+    Buffer part (const Buffer& b, double from, double seconds, double sr = rate)
+    {
+        Buffer out (2, (int) (sr * seconds));
+        for (int ch = 0; ch < 2; ++ch)
+            out.copyFrom (ch, 0, b, ch, (int) (sr * from), out.getNumSamples());
+        return out;
+    }
+
+    /** The note of a sound that stands still, in MIDI notes: how long it takes to repeat itself. */
+    double noteOf (const Buffer& b, double sr = rate)
+    {
+        const auto* x = b.getReadPointer (0);
+        const int n = b.getNumSamples(), longest = (int) (sr / 50.0);
+        std::vector<double> alike;
+        for (int lag = 0; lag <= longest + 1; ++lag)
+        {
+            double cross = 0.0, energy = 1.0e-9;
+            for (int i = 0; i + longest + 1 < n; ++i)
+            {
+                cross += (double) x[i] * x[i + lag];
+                energy += (double) x[i + lag] * x[i + lag];
+            }
+            alike.push_back (cross / std::sqrt (energy));
+        }
+        const int shortest = (int) (sr / 1000.0);
+        const double best = *std::max_element (alike.begin() + shortest, alike.end());
+        for (int lag = shortest; lag <= longest; ++lag)
+        {
+            const auto k = (size_t) lag;
+            if (alike[k] > 0.93 * best && alike[k] >= alike[k - 1] && alike[k] >= alike[k + 1])
+                return 69.0 + 12.0 * std::log2 (sr / (lag + 0.5 * (alike[k - 1] - alike[k + 1]) / (alike[k - 1] - 2.0 * alike[k] + alike[k + 1])) / 440.0);
+        }
+        return 0.0;
+    }
+
+    double toneDb (const Buffer& b, double hz)
+    {
+        std::complex<double> sum;
+        const int n = b.getNumSamples();
+        for (int i = 0; i < n; ++i)
+            sum += (double) b.getSample (0, i) * (0.5 - 0.5 * std::cos (twoPi * i / n)) * std::polar (1.0, -twoPi * hz * i / rate);
+        return 20.0 * std::log10 (4.0 * std::abs (sum) / n + 1.0e-10);
+    }
+
+    struct Moped : Rig
+    {
+        explicit Moped (std::vector<std::pair<const char*, float>> settings, double sampleRate = rate) : Rig (EffectId::viritys, sampleRate)
+        {
+            for (const auto& [name, value] : settings)
+                set (juce::String ("viritys.") + name, value);
+            fx().reset();
+        }
+        Viritys& fx() { return static_cast<Viritys&> (p.getEffectHost().get ((int) EffectId::viritys)); }
+    };
+} // namespace
+
+TEST_CASE ("Viritys brings a wrong note to the right one, to the cent", "[viritys]")
+{
+    for (double sr : { 44100.0, 48000.0, 96000.0 })
+        for (auto [sung, wanted] : { std::pair { 45.37, 45.0 }, { 57.3, 57.0 }, { 63.62, 64.0 }, { 72.45, 72.0 } })
+        {
+            INFO (sung << " at " << sr << " Hz");
+            Moped r ({ { "speed", 0.0f } }, sr);
+            const double midi = sung;
+            const auto out = r.run (sing (1.0, [midi] (double) { return midi; }, sr));
+            CHECK (noteOf (part (out, 0.6, 0.2, sr), sr) == Approx (wanted).margin (0.02));
+        }
+}
+
+TEST_CASE ("Viritys keeps to the key", "[viritys]")
+{
+    for (auto [key, scale, sung, wanted] : { std::tuple { 0, (int) Viritys::major, 61.4, 62.0 }, { 0, (int) Viritys::minorPentatonic, 61.2, 60.0 },
+                                             { 9, (int) Viritys::minor, 56.3, 57.0 }, { 2, (int) Viritys::major, 60.6, 61.0 } })
+    {
+        INFO ("key " << key << ", scale " << scale << ", sung " << sung);
+        Moped r ({ { "speed", 0.0f }, { "key", (float) key }, { "scale", (float) scale } });
+        const double midi = sung;
+        CHECK (noteOf (part (r.run (sing (1.0, [midi] (double) { return midi; })), 0.6, 0.2)) == Approx (wanted).margin (0.02));
+    }
+
+    Moped own ({ { "speed", 0.0f }, { "scale", (float) Viritys::myNotes } });
+    for (int k = 0; k < 12; ++k)
+        own.set ("viritys.note" + juce::String (k), k == 5 ? 1.0f : 0.0f); // F only
+    CHECK (noteOf (part (own.run (sing (1.0, [] (double) { return 62.8; })), 0.6, 0.2)) == Approx (65.0).margin (0.02));
+}
+
+TEST_CASE ("Viritys at Speed 0 sings a slide in steps", "[viritys]")
+{
+    for (bool flutter : { false, true })
+    {
+        INFO ("Flutter " << (flutter ? "on" : "off"));
+        Moped slide ({ { "speed", 0.0f }, { "flutter", flutter ? 1.0f : 0.0f } });
+        const auto out = slide.run (sing (2.5, [] (double t) { return 57.0 + 2.0 * t; }));
+        double furthest = 0.0;
+        int onNote = 0, all = 0;
+        for (double t = 0.3; t < 2.3; t += 0.05, ++all)
+        {
+            const double note = noteOf (part (out, t, 0.05)), off = std::abs (note - std::round (note));
+            furthest = std::max (furthest, note);
+            onNote += off < 0.04 ? 1 : 0;
+        }
+        CHECK (onNote > 0.7 * all); // the others have a step in them
+        CHECK (furthest == Approx (61.5).margin (0.6));
+    }
+}
+
+TEST_CASE ("Viritys holds one note through a vibrato and lets it swing, unless Flutter is on", "[viritys]")
+{
+    // Sung 0.2 sharp, and as wide as opera: it crosses the middle to the notes on both sides.
+    for (double wide : { 0.3, 0.62, 1.1 })
+        for (double hz : { 4.6, 5.5, 6.8 })
+        {
+            INFO (wide << " semitones, " << hz << " Hz");
+            const auto voice = sing (3.0, [=] (double t) { return 60.2 + wide * std::sin (twoPi * hz * t); });
+            auto notes = [&] (bool flutter)
+            {
+                Moped r ({ { "speed", 0.0f }, { "flutter", flutter ? 1.0f : 0.0f }, { "trills", 100.0f } });
+                const auto out = r.run (voice);
+                std::vector<double> n;
+                for (double t = 1.0; t < 2.9; t += 0.01)
+                    n.push_back (noteOf (part (out, t, 0.032)));
+                return n;
+            };
+            const auto held = notes (false);
+            const auto [low, high] = std::minmax_element (held.begin(), held.end());
+            double middle = 0.0, fastest = 0.0;
+            for (size_t k = 0; k < held.size(); ++k)
+            {
+                middle += held[k] / (double) held.size();
+                if (k > 0)
+                    fastest = std::max (fastest, std::abs (held[k] - held[k - 1]));
+            }
+            CHECK (middle == Approx (60.0).margin (0.08));
+            CHECK (*high - *low > 1.4 * wide); // of 2, less what a reading of 45 ms evens out
+            CHECK (*high - *low < 2.4 * wide);
+            CHECK (fastest < 0.01 * twoPi * hz * wide * 1.3 + 0.05); // it swings, it doesn't jump
+            if (wide > 0.5)
+            {
+                const auto jumping = notes (true);
+                int steps = 0;
+                for (size_t k = 1; k < jumping.size(); ++k)
+                    steps += std::abs (jumping[k] - jumping[k - 1]) > 0.2 ? 1 : 0;
+                CHECK (steps > 15);
+            }
+        }
+}
+
+TEST_CASE ("Viritys holds one note while the singer wanders around it, and still follows the tune", "[viritys]")
+{
+    // Out of tune by up to 0.6 either way, slowly, with a little shaking on top.
+    Moped wander ({ { "speed", 0.0f } });
+    const auto out = wander.run (sing (4.0, [] (double t) { return 60.0 + 0.6 * std::sin (twoPi * 0.4 * t) + 0.05 * std::sin (twoPi * 9.0 * t); }));
+    for (double t = 0.4; t < 3.9; t += 0.05)
+        CHECK (noteOf (part (out, t, 0.045)) == Approx (60.0).margin (0.06));
+
+    // Half and whole steps at 200 ms a note, each sung 0.2 flat, slurred over 40 ms.
+    const std::array<int, 10> tune { 60, 62, 64, 65, 64, 62, 60, 59, 60, 67 };
+    Moped r ({ { "speed", 0.0f } });
+    const auto sung = sing (2.2, [&] (double t)
+    {
+        const double at = t / 0.2;
+        const int k = std::min (9, (int) at), before = std::max (0, k - 1);
+        const double way = std::min (1.0, (at - k) * 5.0);
+        return tune[(size_t) before] + way * (tune[(size_t) k] - tune[(size_t) before]) - 0.2;
+    });
+    const auto tuned = r.run (sung);
+    const double late = r.fx().getLatencySamples() / rate;
+    for (size_t k = 0; k < tune.size(); ++k)
+    {
+        INFO ("note " << k);
+        CHECK (noteOf (part (tuned, 0.2 * (double) k + 0.13 + late, 0.05)) == Approx (tune[k]).margin (0.05));
+    }
+}
+
+TEST_CASE ("Viritys doesn't waver between two notes when the voice is halfway between them", "[viritys]")
+{
+    for (const double swing : { 0.0, 1.0 }) // straight, and with a vibrato
+    {
+        Moped r ({ { "speed", 0.0f } });
+        const auto out = r.run (sing (5.0, [swing] (double t)
+        {
+            return 60.5 + 0.12 * std::sin (twoPi * 1.3 * t) + 0.08 * std::sin (twoPi * 3.1 * t) + swing * std::sin (twoPi * 5.5 * t);
+        }));
+        int changes = 0;
+        double before = -1.0;
+        for (double t = 0.5; t < 4.6; t += 0.0909) // half a swing
+        {
+            const double held = 0.5 * (noteOf (part (out, t, 0.04)) + noteOf (part (out, t + 0.0909, 0.04)));
+            if (before > 0.0 && std::abs (held - before) > 0.6)
+                ++changes;
+            before = held;
+        }
+        INFO ("a vibrato of " << swing);
+        CHECK (changes <= 1);
+    }
+}
+
+TEST_CASE ("Viritys: Speed, Correct, Tolerance and Humanize leave as much of the singer as they say", "[viritys]")
+{
+    const auto flat = [] (double) { return 59.7; };
+    auto noteWith = [&] (std::vector<std::pair<const char*, float>> settings, double from)
+    {
+        Moped r (settings);
+        return noteOf (part (r.run (sing (2.0, flat)), from, 0.12));
+    };
+    CHECK (noteWith ({ { "speed", 0.0f }, { "correct", 50.0f } }, 1.0) == Approx (59.85).margin (0.02));
+    CHECK (noteWith ({ { "speed", 0.0f }, { "correct", 0.0f } }, 1.0) == Approx (59.7).margin (0.02));
+    CHECK (noteWith ({ { "speed", 0.0f }, { "tolerance", 40.0f } }, 1.0) == Approx (59.7).margin (0.02));
+    CHECK (noteWith ({ { "speed", 0.0f }, { "tolerance", 10.0f } }, 1.0) == Approx (59.9).margin (0.02));
+    CHECK (noteWith ({ { "speed", 300.0f } }, 0.12) < 59.85); // on its way
+    CHECK (noteWith ({ { "speed", 300.0f } }, 1.8) == Approx (60.0).margin (0.02));
+
+    // Shaking around a note that is 0.2 flat, too fast for a vibrato: Humanize brings it up and lets it shake.
+    auto swing = [] (float speed, float humanize)
+    {
+        Moped r ({ { "speed", speed }, { "humanize", humanize } });
+        const auto out = r.run (sing (3.0, [] (double t) { return 59.8 + 0.25 * std::sin (twoPi * 13.0 * t); }));
+        double low = 1000.0, high = 0.0;
+        for (double t = 2.0; t < 2.8; t += 0.02)
+        {
+            const double n = noteOf (part (out, t, 0.045));
+            low = std::min (low, n);
+            high = std::max (high, n);
+        }
+        return std::pair { 0.5 * (low + high), high - low };
+    };
+    const auto [hardMiddle, hard] = swing (0.0f, 0.0f);
+    const auto [softMiddle, soft] = swing (0.0f, 100.0f);
+    CHECK (hard < 0.03);
+    CHECK (soft > 0.33); // of 0.5, a little less because each reading takes a quarter of a turn
+    CHECK (hardMiddle == Approx (60.0).margin (0.02));
+    CHECK (softMiddle == Approx (60.0).margin (0.06));
+}
+
+TEST_CASE ("Viritys with Correct at zero gives the voice back as it was", "[viritys]")
+{
+    Moped r ({ { "correct", 0.0f } });
+    const auto in = sing (4.0, [] (double t) { return 57.0 + 0.3 * std::sin (twoPi * 0.7 * t); });
+    const auto out = r.run (in);
+    const int late = r.fx().getLatencySamples();
+    double off = 0.0, all = 0.0;
+    for (int i = 3 * 48000; i < in.getNumSamples() - late; ++i)
+    {
+        off += juce::square ((double) out.getSample (0, i + late) - in.getSample (0, i));
+        all += juce::square ((double) in.getSample (0, i));
+    }
+    CHECK (10.0 * std::log10 (off / all) < -25.0);
+}
+
+TEST_CASE ("Viritys leaves breath and S sounds alone, and the level", "[viritys]")
+{
+    for (float speed : { 0.0f, 60.0f })
+    {
+        Moped r ({ { "speed", speed } });
+        const auto hiss = noise (rate, 2.0, 0.1f, 5);
+        CHECK (rmsDb (r.run (hiss), 24000) == Approx (rmsDb (hiss, 24000)).margin (0.4));
+        const auto voice = sing (3.0, [] (double t) { return 55.4 + (t > 1.5 ? 4.0 : 0.0); });
+        CHECK (rmsDb (r.run (voice), 48000) == Approx (rmsDb (voice, 48000)).margin (0.8));
+    }
+}
+
+TEST_CASE ("Viritys Formant changes the singer and not the note", "[viritys]")
+{
+    auto middle = [] (float formant)
+    {
+        Moped r ({ { "speed", 0.0f }, { "formant", formant } });
+        const auto out = part (r.run (sing (1.5, [] (double) { return 50.2; })), 1.0, 0.3);
+        CHECK (noteOf (out) == Approx (50.0).margin (0.03));
+        double sum = 0.0, all = 0.0;
+        for (int h = 2; h < 34; ++h)
+        {
+            const double hz = h * hzOf (50.0), power = std::pow (10.0, 0.1 * toneDb (out, hz));
+            sum += power * 12.0 * std::log2 (hz);
+            all += power;
+        }
+        return sum / all;
+    };
+    const double own = middle (0.0f);
+    CHECK (middle (6.0f) - own == Approx (6.0).margin (2.0));
+    CHECK (middle (-6.0f) - own == Approx (-6.0).margin (2.0));
+}
+
+TEST_CASE ("Viritys harmonies stay in the key", "[viritys]")
+{
+    using T = dsp::Tuner;
+    const int cMajor = Viritys::notesOf (Viritys::major);
+    CHECK (T::harmonyNote (60, 3, cMajor) == 64);  // C and E
+    CHECK (T::harmonyNote (62, 3, cMajor) == 65);  // D and F
+    CHECK (T::harmonyNote (60, -3, cMajor) == 57); // C and A
+    CHECK (T::harmonyNote (60, 5, cMajor) == 67);
+    CHECK (T::harmonyNote (71, 5, cMajor) == 77);  // B and F: a small fifth
+    CHECK (T::harmonyNote (60, -12, cMajor) == 48);
+
+    // D in C major with a third and a fifth: F and A, next to a D that is louder than both.
+    Moped r ({ { "speed", 0.0f }, { "scale", (float) Viritys::major }, { "harmony", (float) T::Harmony::thirdAndFifth }, { "harmonylevel", 0.0f } });
+    const auto out = part (r.run (sing (2.0, [] (double) { return 62.2; })), 1.0, 0.8);
+    for (double note : { 62.0, 65.0, 69.0 })
+        CHECK (std::max (toneDb (out, hzOf (note)), toneDb (out, 2.0 * hzOf (note))) > -50.0);
+    CHECK (toneDb (out, hzOf (66.0)) < toneDb (out, hzOf (65.0)) - 15.0); // no F sharp
+
+    auto off = part (r.run (sing (1.0, [] (double) { return 62.2; })), 0.5, 0.4);
+    r.set ("viritys.harmony", 0.0f);
+    r.run (sing (1.0, [] (double) { return 62.2; }));
+    off = part (r.run (sing (1.0, [] (double) { return 62.2; })), 0.5, 0.4);
+    CHECK (toneDb (off, hzOf (65.0)) < -70.0);
+}
+
+TEST_CASE ("Viritys Mumble hushes S sounds, dulls the voice and evens out the words", "[viritys]")
+{
+    // Loud and soft words in turn, with an S after each.
+    Buffer in = sing (6.0, [] (double) { return 50.0; });
+    const auto hiss = noise (rate, 6.0, 0.12f, 3);
+    juce::dsp::IIR::Filter<float> high (juce::dsp::IIR::Coefficients<float>::makeHighPass (rate, 5000.0f));
+    for (int i = 0; i < in.getNumSamples(); ++i)
+    {
+        const double t = std::fmod (i / rate, 1.0);
+        const bool soft = ((int) (i / rate) & 1) != 0, s = t > 0.6 && t < 0.8;
+        const float word = t < 0.55 ? (soft ? 0.35f : 1.0f) * (float) std::min ({ 1.0, t / 0.02, (0.55 - t) / 0.02 }) : 0.0f;
+        const float h = high.processSample (hiss.getSample (0, i));
+        for (int ch = 0; ch < 2; ++ch)
+            in.setSample (ch, i, word * in.getSample (ch, i) + (s ? h : 0.0f));
+    }
+    auto measure = [&] (float mumble)
+    {
+        Moped r ({ { "speed", 0.0f }, { "mumble", mumble } });
+        const auto out = r.run (in);
+        const double late = r.fx().getLatencySamples() / rate;
+        auto level = [&] (double from, double to) { return rmsDb (part (out, from + late, to - from), 0); };
+        return std::array { level (4.2, 4.5) - level (5.2, 5.5), level (4.66, 4.78) - level (4.2, 4.5) };
+    };
+    const auto off = measure (0.0f), full = measure (100.0f);
+    CHECK (off[0] == Approx (9.1).margin (0.8));
+    CHECK (full[0] < off[0] - 3.0); // the soft word came closer
+    CHECK (full[1] < off[1] - 8.0); // the S stepped back
+}
+
+TEST_CASE ("Viritys Find Key hears which key a tune is in and sets it", "[viritys]")
+{
+    // The tunes start and end on their key's own note, as tunes do.
+    for (auto [root, isMinor] : { std::pair { 7, false }, { 9, true } })
+    {
+        INFO (Viritys::keyNames()[root] << (isMinor ? " minor" : " major"));
+        const std::vector<int> steps = isMinor ? std::vector { 0, 3, 7, 5, 3, 2, 0, 0, 7, 8, 7, 3, 2, 0, 0, 0 } : std::vector { 0, 4, 7, 5, 4, 2, 0, 0, 7, 9, 7, 4, 2, 0, 0, 0 };
+        const int key = root;
+        const auto tune = sing (8.0, [&] (double t) { return 48.1 + key + steps[(size_t) std::min (15, (int) (2.0 * t))]; });
+        Moped r ({ { "key", 3.0f } });
+        r.run (sing (3.0, [] (double) { return 61.0; })); // this was sung before it was switched on
+        r.set ("viritys.findkey", 1.0f);
+        r.run (tune);
+        r.run (tune);
+        CHECK (r.get ("viritys.findkey") == 0.0f);
+        CHECK ((int) r.get ("viritys.key") == root);
+        CHECK ((int) r.get ("viritys.scale") == (isMinor ? Viritys::minor : Viritys::major));
+    }
+}
+
+TEST_CASE ("Viritys Live is 10 ms late and still in tune", "[viritys]")
+{
+    Moped r ({ { "speed", 0.0f } });
+    CHECK (r.p.getLatencySamples() == Approx (0.200 * rate).margin (1.0));
+    r.set ("viritys.live", 1.0f);
+    r.run (silence (4800));
+    CHECK (r.p.getLatencySamples() == Approx (0.010 * rate).margin (1.0));
+    for (double sung : { 45.3, 57.3, 69.4 })
+        CHECK (noteOf (part (r.run (sing (1.0, [sung] (double) { return sung; })), 0.6, 0.2)) == Approx (std::round (sung)).margin (0.02));
+}
+
+TEST_CASE ("Viritys presets leave the key of the song alone", "[viritys][presets]")
+{
+    Moped r ({ { "key", 9.0f }, { "scale", (float) Viritys::minor }, { "a4", 442.0f }, { "speed", 200.0f } });
+    for (const auto& entry : r.p.getPresets().getEntries (EffectId::viritys))
+        if (entry.name == "Start Here: Vocal, Tuned Hard")
+            REQUIRE (r.p.getPresets().load (entry));
+    CHECK (r.get ("viritys.key") == 9.0f);
+    CHECK (r.get ("viritys.scale") == (float) Viritys::minor);
+    CHECK (r.get ("viritys.a4") == Approx (442.0f));
+    CHECK (r.get ("viritys.speed") == Approx (0.0f).margin (0.001));
+    r.p.getPresets().loadDefault (EffectId::viritys);
+    CHECK (r.get ("viritys.key") == 0.0f);
+}
+
+TEST_CASE ("Viritys doesn't depend on the buffer size", "[viritys]")
+{
+    const auto in = sing (1.5, [] (double t) { return 57.0 + 1.5 * std::sin (twoPi * 1.1 * t); });
+    std::array<Buffer, 2> outs;
+    for (int k = 0; k < 2; ++k)
+    {
+        Moped r ({ { "speed", 5.0f }, { "mumble", 60.0f }, { "harmony", 6.0f } });
+        outs[(size_t) k].makeCopyOf (in);
+        const int size = k == 0 ? 256 : 77;
+        for (int pos = 0; pos < in.getNumSamples(); pos += size)
+        {
+            const int n = std::min (size, in.getNumSamples() - pos);
+            Buffer b (outs[(size_t) k].getArrayOfWritePointers(), 2, pos, n);
+            r.fx().process ({ b, nullptr });
+        }
+    }
+    float most = 0.0f;
+    for (int i = 0; i < in.getNumSamples(); ++i)
+        most = std::max (most, std::abs (outs[0].getSample (0, i) - outs[1].getSample (0, i)));
+    CHECK (most < 1.0e-5f);
+}

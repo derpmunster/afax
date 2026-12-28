@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Loops with real players for the ÄfÄX demo reel: strums.wav, riff.wav, bassguitar.wav and piano.wav.
+"""Loops with real players for the ÄfÄX demo reel: strums.wav, riff.wav, bassguitar.wav,
+piano.wav and singer.wav.
 
     python3 tools/reel/make_recorded_loops.py <loops folder> [<folder for the downloads>]
 
@@ -12,8 +13,10 @@ make_standin_loops.py filled.
               single notes of the fingered bass in Frank Wen's FluidR3 soundfont, which has the MIT licence
   piano.wav   a soft phrase (Am7, Fmaj7, Cmaj7, G6), written for the reel and played with single notes
               of the University of Iowa's Steinway, which are free for any use
+  singer.wav  two phrases of "Dona nobis pacem" (traditional) in E: VocalSet, female singer 2, bent out of
+              tune here by up to 60 cents, slowly, so that there is something to put right
 
-Both guitar sets are licensed under CC BY 4.0: whoever shows the film has to name the players. The
+The guitar sets and VocalSet are licensed under CC BY 4.0: whoever shows the film has to name the players. The
 reel does that on its end card, in timings.json and in the cue sheet (`credits` in tools/DemoReel.cpp).
 
 Needs numpy, scipy and ffmpeg, and for the bass guitar fluidsynth and fluid-soundfont-gm (apt). The
@@ -34,6 +37,7 @@ BARS = 4
 
 GUITARSET = "https://zenodo.org/api/records/3371780/files/audio_mono-pickup_mix.zip/content"
 GUITAR_TECHS = "https://zenodo.org/api/records/14963133/files/P3_music.zip/content"
+VOCALSET = "https://zenodo.org/api/records/1193957/files/VocalSet.zip/content"
 STEINWAY = "https://theremin.music.uiowa.edu/sound%20files/MIS/Piano_Other/piano/Piano.{}.aiff"
 SOUNDFONT, FINGERED_BASS = "/usr/share/sounds/sf2/FluidR3_GM.sf2", 33
 
@@ -250,13 +254,39 @@ def piano(folder):
     out = signal.sosfilt(signal.butter(2, 35, "highpass", fs=SR, output="sos"), out[:size], axis=0)
     return shelf(out, 1800, 0.7, "highpass")                                 # opens the lid
 
+def singer(folder):
+    """The two phrases start on bars 1 and 3. A semitone down from F, as a slightly slower tape would play it."""
+    import re
+    path = os.path.join(folder, "f2_dona_straight.wav")
+    if not os.path.exists(path):
+        with zipfile.ZipFile(io.BufferedReader(RemoteFile(VOCALSET), 1 << 20)) as z:
+            member = next(n for n in z.namelist() if re.search(r"FULL/.*/f2_dona_straight\.wav$", n) and "__MACOSX" not in n)
+            data = z.read(member)
+        with open(path, "wb") as f:
+            f.write(data)
+    x = load(path, 1, 10)[:, 0]
+    wander = np.random.default_rng(4).uniform(-1, 1, 12)
+    wander = 60 * np.where(np.abs(wander) < 0.45, np.sign(wander) * 0.45, wander)
+    cents = np.interp(np.arange(int(12 * SR)) / SR, np.arange(12) * 1.25, wander) - 100
+    place = np.cumsum(2 ** (cents / 1200))
+    x = np.interp(place[place < len(x) - 1], np.arange(len(x)), x)
+    out = np.zeros(int(BARS * BAR * SR))
+    for start, end, at in ((0.28, 4.05, 0.0), (4.80, 7.80, 2 * BAR)):
+        first, last = (int(np.searchsorted(place, t * SR)) for t in (start, end))
+        piece = x[first:last][:int(2 * BAR * SR)].copy()
+        up, down = int(0.02 * SR), int(0.12 * SR)
+        piece[:up] *= np.linspace(0, 1, up)
+        piece[-down:] *= np.cos(np.linspace(0, np.pi / 2, down))
+        out[int(at * SR):][:len(piece)] += piece
+    return out
+
 def main():
     if len(sys.argv) < 2:
         sys.exit(__doc__)
     out = sys.argv[1]
     sources = sys.argv[2] if len(sys.argv) > 2 else os.path.join(out, "sources")
     os.makedirs(sources, exist_ok=True)
-    for make in (strums, riff, bassguitar, piano):
+    for make in (strums, riff, bassguitar, piano, singer):
         x = make(sources)
         x = np.stack([x, x], 1) if x.ndim == 1 else x
         wavfile.write(os.path.join(out, make.__name__ + ".wav"), SR, (x * 0.5 / np.abs(x).max()).astype(np.float32))

@@ -428,3 +428,31 @@ Eetu's notes on 1.1: Scatter "works somewhat, but only well in the drum presets.
 **One room for each kit.** A multitrack kit opens dry, so its stacks share one Kaivo room (with the dense start of D110 and never the Arena) in different amounts: none or next to none on most kicks, little on the hats, most on claps, toms and effects. The colour follows the genre: the machine kits are punchy, Lo-fi Chill and Hip-Hop are sampled and taped, Jazz is barely touched, Synthwave has gated snares and toms, and the cinematic and orchestral kits are in a hall.
 
 **Set on the real kits.** All 25 were rendered from NiilBongo's own source as multitrack kits, 12 bars with every pad playing, each track on its own output. Almost every stack is as loud as its dry track within 1 dB (the largest difference is 1.5 dB), and a whole kit through its stacks within 0.5 dB, so the balance of the kit stays. The recipes and the program that writes them into `StackPresets.cpp` are in the project's files (`afax/stacking/niilbongo-all-kits`).
+
+## D112: Viritys corrects the pitch in real time (Eetu, 2026-12-27)
+"Real time pitch-correction inspired by autotune and melodyne, where we can also produce the mumble rap autotune sound." It is the 19th effect. Eetu chose the name, Finnish for tuning and for souping up a moped, and the look, a tuned moped whose speedometer shows the note. The moped has no maker's name or badge.
+
+**Why not a mode of Peikko.** Peikko moves everything by a distance; Viritys has to know which note was meant. It needs a key, a scale, a speed and nothing about drums or chords.
+
+**How it works** (`src/dsp/Tuner.h`). The voice is cut into its single waves with the marks that Peikko uses, and the waves are laid out again at the distance of the wanted note. The waves themselves aren't stretched, so the singer keeps their size, and Formant changes only that. Where there is no note, or nothing to correct, the waves go back to exactly where they were. The marks move a little to find the best place to cut, which put held notes up to 17 cents off; that is now measured and taken out again, and held notes are within about a cent.
+
+**Which note** (Eetu, 2026-12-27, after the first clips). "Instead of doing rapid variations between notes when one sustained note is being attempted by the source, either select one note that best matches, if we detect attempt at vibrato, incur that. that mumble rap-like rapid cacophony should also be possible, but toggleable." Then, about the second clips: "there are still some quick jumps there, let's aim to get rid of most of them." So it looks 0.2 seconds ahead and finds the row of notes that explains the melody best, where every new note costs something. No note is shorter than 0.16 seconds, except at the end of a word. A slide past other notes, a drift, a note that is hit too high at first: none of them is a new note. Even swings, 3 to 11 of them in a second, are a vibrato: it tunes the middle of them, and the vibrato comes through as it was sung, also at Speed 0. On 25 takes of ten singers, no loud note is shorter than a tenth of a second.
+
+**Flutter** brings the rapid jumping back. It is off, and on in the presets for mumble rap. Trills sets how easily it jumps.
+
+**Late by 200 ms, or 10 with Live.** What a singer means shows only a moment later. While a song plays, the DAW evens it out; for singing through it there is Live, which holds its notes less well.
+
+**Presets never set a key.** The key belongs to the song. Key, Scale, A4, My Notes and Live stay as they are when a factory preset is loaded. Your own presets and "Default" set everything.
+
+**Find Key** counts how long each of the twelve notes is sung and compares that with how major and minor songs use theirs. It may take a key for its relative, which has the same notes, so nothing is tuned differently.
+
+**What it can't do.** Melodyne lets you draw single notes after the recording. An effect that hears the song as it plays can't, so Viritys doesn't try.
+
+## D113: Mumble is a mouth, not a filter (2026-12-27)
+The sound that Eetu asked for is hard tuning on a voice that hardly opens its mouth. Hard tuning alone sounds like pop. Mumble adds the rest in one control: each wave is mixed with the ones just before it, so vowels run into each other; the highs step back; S sounds and breath get quieter; and soft words come up while loud ones go down. The end of a word still fades, because lifting it as well brought up the noise of the room.
+
+## D114: Demo reel v15 has Viritys (2026-12-28)
+A scene of its own at 1:50, and the voice of the closing song. Every other scene is v14's. The singer is from VocalSet (CC BY 4.0), bent out of tune on purpose, and the screen says so. A new kind of picture draws the sung note before and after, measured from the scene's own sound. It never went into `release-assets/`: v16 took its place.
+
+## D115: Demo reel v16 shows the stacks (2026-12-28)
+Eetu: "we need stacks in the demo reel", "let's use the niilbongo multikits", "quick cuts to each channel", "and then on off for the whole stack". Two scenes before the closing song: *Hip-Hop: Mumble Rap, Lost in the Haze* comes on one effect per bar on the reel's singer, and NiilBongo's Synthwave kit plays on eight tracks, each through its own ready-made stack. The kit goes in at the level NiilBongo gives it, because its stacks were set at that level; a track that plays alone is turned up or down after its stack, dry and wet alike, and the whole kit gets one level for all eight stacks. The two existing plugins in a row (Kaikuu into Kaivo) stay as they were. Approved by Eetu on 2026-12-28 (card "Approve the new demo reel with stacks and publish 1.3?").

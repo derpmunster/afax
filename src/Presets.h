@@ -27,6 +27,7 @@ const std::vector<FactoryPreset>& getMovementPresets();  // so is this
 const std::vector<FactoryPreset>& getFinishPresets();    // and this
 const std::vector<FactoryPreset>& getPeikkoPresets();    // and this
 const std::vector<FactoryPreset>& getTakakonttiPresets(); // and this
+const std::vector<FactoryPreset>& getViritysPresets();    // and this
 
 /** Every factory preset is named "<Category>: <name>", with the category from this
     list. Frozen in v0.5.0: add categories only when nothing here fits. */
@@ -43,6 +44,9 @@ inline constexpr RenamedPreset renamedPresets[] { { EffectId::riiverbi, "Keys: U
 
 /** Today's name of a preset that may have been saved under an older one. */
 juce::String currentPresetName (EffectId, const juce::String& savedName);
+
+/** What belongs to the song and the singer, not to the sound: factory presets leave it alone unless they set it themselves. */
+bool keptByFactoryPresets (const juce::String& paramId);
 
 /** Settings that didn't exist when a project or a user's preset was saved take their default,
     except the ones in this list, which keep the old sound: projects from before v0.5.0 had no
@@ -102,7 +106,7 @@ private:
     juce::File getFavouritesFile() const { return userRoot.getChildFile ("Favourites.txt"); }
 
     using Values = std::vector<std::pair<juce::String, float>>; // full parameter ID -> plain value
-    void apply (EffectId, const Values&, const juce::String& name, Effect::Sound);
+    void apply (EffectId, const Values&, const juce::String& name, Effect::Sound, bool isFactory);
 
     juce::AudioProcessorValueTreeState& state;
     UndoHistory& undo;

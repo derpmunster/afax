@@ -9,7 +9,7 @@
 
 ### What is ÄfÄX?
 
-ÄfÄX (say it "ef-ax", like a Finn saying "FX") is one plugin that holds 18 audio effects, up to eight of them in a chain: EQ, compressors, a mastering chain, delay, reverb, flanger, phaser, distortion, bitcrusher, a fattener, a limiter, a de-esser, chorus, analog warmth, a filter and a pitch and voice changer. You pick an effect from the menu at the top, add more with **+ Add effect**, or load a ready-made **stack**. Only the effects in the chain use CPU and memory. Every effect has a short Simple view, a full Advanced view and its own folder of factory presets named after the job they do.
+ÄfÄX (say it "ef-ax", like a Finn saying "FX") is one plugin that holds 19 audio effects, up to eight of them in a chain: EQ, compressors, a mastering chain, delay, reverb, flanger, phaser, distortion, bitcrusher, a fattener, a limiter, a de-esser, chorus, analog warmth, a filter and a pitch and voice changer. You pick an effect from the menu at the top, add more with **+ Add effect**, or load a ready-made **stack**. Only the effects in the chain use CPU and memory. Every effect has a short Simple view, a full Advanced view and its own folder of factory presets named after the job they do.
 
 ### Quick Start in 30 seconds
 
@@ -58,7 +58,7 @@ Close your DAW first, click through the pages, and open the DAW again. Everythin
 
 ### The 2am explanation
 
-Think of ÄfÄX as a rack with 18 units to choose from and room for eight of them. It opens with one. Need an EQ? Iikuu. Need grit? Räyhääjä. Want another effect after it? Click **+ Add effect**, and the sound goes through both, from left to right. Only the effects in the chain use CPU and memory, and one that has nothing to do goes to sleep.
+Think of ÄfÄX as a rack with 19 units to choose from and room for eight of them. It opens with one. Need an EQ? Iikuu. Need grit? Räyhääjä. Want another effect after it? Click **+ Add effect**, and the sound goes through both, from left to right. Only the effects in the chain use CPU and memory, and one that has nothing to do goes to sleep.
 
 The "advanced but simple" bit comes from the two views. **Simple** shows the 5 to 7 controls you'll touch 90 % of the time. **Advanced** shows every control, grouped in rows. The controls always sit in the same places, and every effect has its own faceplate, so you can tell at a glance which one is open: Monistaja is an office copier, Kaikuu a submarine's sonar, Kaivo a well, Maisteri a university book, Peikko a troll in the forest, Takakontti a subwoofer in a car boot, and so on.
 
@@ -130,7 +130,7 @@ The **first effect you loaded** has all its controls in your DAW's list, as befo
 
 | Element | What it does | Technical | Try This |
 |---|---|---|---|
-| **Effect name** (`effect`) | It's a menu: click the name to put another of the 18 effects in this place. | Choice 0–17, default Iikuu. Only the chosen effect allocates memory. 30 ms crossfade on switch. | Automate it for a drop: EQ in the verse, Räyhääjä in the chorus. |
+| **Effect name** (`effect`) | It's a menu: click the name to put another of the 19 effects in this place. | Choice 0–18, default Iikuu. Only the chosen effect allocates memory. 30 ms crossfade on switch. | Automate it for a drop: EQ in the verse, Räyhääjä in the chorus. |
 | **‹ Preset box ›** | Shows the loaded preset. Click it to open the preset browser (below). The arrows step to the previous/next preset, and stay inside the filters you set in the browser. | Loading a preset is one undo step. | Step through *Start Here* with the arrows while the track plays. |
 | **Save** | Saves your settings as a user preset. Give it a Purpose and a Source, and the browser's filters find it too. | `.afaxpreset` files in `Documents/AfAX/Presets/<effect>/`. | — |
 | **Bypass** (`bypass`) | You hear the dry input: the whole chain is out. The faceplate loses its signal color, so you can see it from across the room. | Ramps the wet amount to 0, delay-compensated. Default Off. | Use with Level Match on for honest A/B. |
@@ -252,7 +252,7 @@ The bead on the knob shows where the control is right now. The knob itself, and 
 | **Delta** | — | — | — | Checking what an EQ cut, de-esser or compressor removes | — | Leave it on and bounce. You'll print only the difference. |
 | **Level Match** | — | — | — | A/B, preset shopping | — | Leave it on while you set a limiter's loudness: it will undo the loudness you just added. |
 
-### 4.2 The 18 effects
+### 4.2 The 19 effects
 
 Each table lists the **Simple-view** controls with exact ranges and defaults from the code, and what they sound like low → mid → high. The other controls are named under each table; full ranges are in the Preset Reference appendix and `inventory.md`.
 
@@ -681,6 +681,34 @@ Advanced: **Original Bass** (On): off takes out the deep lows and leaves the ove
 **Which one, Takakontti or Nakkimuki?** Takakontti lifts the bass and leaves the rest of the sound alone. Nakkimuki thickens and saturates all of it, and its Sub Note can play a low note that isn't there.
 **Don't:** boost and forget the meter. 6 dB more bass needs up to 6 dB more room, so turn Level down when Out goes into the red.
 
+---
+
+#### Viritys (Pitch Correction) · key `viritys`
+Sings in tune, whether the singer did or not. *Viritys* is Finnish for tuning, and also for what a teenager does to a moped. It listens for the note, picks the nearest one that your song allows, and moves the voice there while the singer stays the same person. Slow it is a repair that nobody hears; at 0 ms it is the hard, stepped sound of modern pop and rap; with **Mumble** it is the melodic mumble rap sound. On the speedometer the thin hand is the note that was sung and the big hand the note that comes out. **Best on:** one voice at a time, and also basses, guitar leads and synth leads that play one note at a time.
+
+| Control | ID | Range (default) | Low → Mid → High |
+|---|---|---|---|
+| Key | `viritys.key` | C to B (C) | the key of your song |
+| Scale | `viritys.scale` | Chromatic / Major / Minor / Harmonic Minor / Major Pentatonic / Minor Pentatonic / Blues / Dorian / Phrygian / Lydian / Mixolydian / My Notes (Chromatic) | which notes are allowed. Chromatic is all twelve: it works in every song, but a note that is more than half a semitone off lands on the wrong neighbor |
+| Find Key | `viritys.findkey` | Off/On (Off) | listens to the voice, sets Key and Scale, and switches itself off |
+| Speed | `viritys.speed` | 0–400 ms (40) | how long the way to the note takes: 0 hard steps → 15 radio tight → 40 to 80 natural → 200+ only held notes are tuned |
+| Correct | `viritys.correct` | 0–100 % (100) | how far it goes: 50 half of the way, 100 all the way |
+| Humanize | `viritys.humanize` | 0–100 % (0) | lets held notes keep their small slides and unsteadiness: 30 livelier → 60 natural |
+| Flutter | `viritys.flutter` | Off/On (Off) | Off holds one note for as long as the singer means one, and a vibrato comes through as it was sung. On jumps rapidly between notes on every slide and vibrato, as in mumble rap |
+| Formant | `viritys.formant` | −12 to +12 st (0) | the size of the singer: −3 bigger → 0 → +3 smaller. The note stays |
+| Mumble | `viritys.mumble` | 0–100 % (0) | closes the mouth: 25 softer → 55 slurred → 100 half asleep. Vowels run into each other, S sounds and breath step back, and every word is about as loud |
+| Harmony | `viritys.harmony` | Off / Octave Below / Octave Above / Third Below / Third Above / Fifth Above / Third and Fifth / Two Octaves (Off) | other voices that sing along. Thirds and fifths follow the scale, so they stay in key |
+| Harmony Level | `viritys.harmonylevel` | −30 to 0 dB (−8) | how loud the other voices are: −14 felt → −8 heard → 0 as loud as the lead |
+
+Advanced: **Vibrato** (0–100 cents, 0) and **Vibrato Rate** (3–9 Hz, 5.5) add a vibrato to held notes. **Voice** (Any, Low Voice, High Voice, Instrument): choose who is singing if you hear a note jump by an octave. **Live** (Off): 10 ms late instead of 200, for singing through it. It then hears less of what comes next, so its notes are less steady: record with it and mix without it. **Tolerance** (0–50 cents, 0): notes that are off by less are left alone. **Trills** (0–100 %, 35): how easily Flutter jumps to the next note. **Transpose** (−12 to +12 st, 0). **A4** (425–455 Hz, 440). **My Notes** (C to B): the allowed notes when Scale is My Notes.
+**Set the key first.** Switch Find Key on and play the verse or the chorus: it needs a few seconds of singing. It can mistake a key for its relative, such as A minor for C major. For tuning that makes no difference, because the notes are the same. Presets leave Key, Scale, A4, My Notes and Live as they are, so you can try them all in your song.
+**The mumble rap sound** is four things: Speed at 0, Flutter on, singing or rapping that slides between notes, and a mouth that hardly opens. For the calmer kind, where every note is held, switch Flutter off. Start with **Start Here: Vocal, Mumble Rap**, or load the stack **Hip-Hop: Mumble Rap, Ready to Record**, which adds the de-esser, compressor, echo and reverb. Record with long vowels and lazy slides: the more the voice moves, the more there is to step.
+**The natural sound:** Speed 35 or slower, Humanize 40 or more. Leave Flutter off.
+**Where in the chain:** first, before compressors, distortion, delay and reverb. It needs to hear one clean voice.
+Breath and S sounds pass through untouched. The voice comes 200 ms late, because Viritys listens ahead before it chooses a note. The DAW evens that out when a song plays. To hear yourself while you sing, switch Live on (10 ms).
+**Which one, Viritys or Peikko?** Viritys knows the key of the song and makes a voice sing it. Peikko moves everything by the same distance, and also takes drums and chords.
+**Don't:** play chords or a whole song into it. It listens for one note at a time.
+
 > **Try This (whole section):** On any effect, set Mix to 0 %, then slowly bring it up while watching Level Match's readout. The point where it starts to sound "different" rather than "louder" is usually your Mix setting.
 
 
@@ -733,6 +761,9 @@ Advanced: **Original Bass** (On): off takes out the deep lows and leaves the ove
 | Keys, slow swirl | Piu-Pau › **Keys: Slow Swirl** | Piu-Pau › FX: Endless Rise (barber-pole riser) |
 | Vocal, sung twice | Monistaja › **Start Here: Vocal, Sung Twice** | Monistaja › Vocal: Backing, Stacked Eight High (a crowd, not a double) |
 | Vocal, a harmony without a singer | Peikko › **Pop: Vocal Fifth Above the Hook** or **R&B: Vocal Fourth Below, Tucked In** | Peikko › Start Here: Vocal, Goblin (another creature, not a harmony) |
+| Vocal, in tune and nobody notices | Viritys › **Start Here: Vocal, Nobody Will Notice** | Viritys › Start Here: Vocal, Tuned Hard (everybody notices) |
+| Vocal, hard autotune | Viritys › **Start Here: Vocal, Tuned Hard** | Peikko › Melody Nearest Note (doesn't know your key) |
+| Vocal, mumble rap | Viritys › **Start Here: Vocal, Mumble Rap** | Murskaaja › Vocal: Radio Robot (harsh, not lazy) |
 | Vocal, deeper but the same tune | Peikko › **Start Here: Vocal, Same Tune, Bigger Singer** | Peikko › Hip-Hop: Vocal Hook, Octave Down (moves the tune too) |
 | Thin kick, real sub | Nakkimuki › **Kick: Thin Sample, Real Chest** | Iikuu › a low shelf (there is nothing down there to turn up) |
 | S sounds in a finished song | Shhh! › **Mix Bus: Sharp Singer, Finished Song** | Shhh! › Vocal: Bright Voice (made for a voice on its own, hits the hats too) |
@@ -824,6 +855,11 @@ All recipes except 9 start from a factory preset. Values in brackets are the pre
 - **Start:** Nakkimuki › **Kick: Thin Sample, Real Chest** [Kick, Fat 30, Grease 5, Lard 40, Sub Note 100]
 - **Tweak:** Sub Note down until it sits with the bass. If the two fight, set Sub Octave to Same or One Down, whichever leaves the bass its own place.
 
+**15. Mumble rap, the whole chain**
+- **Source:** one rapped or sung take, dry · **Routing:** insert
+- **Start:** Viritys › **Start Here: Vocal, Mumble Rap** [Speed 0, Flutter on, Trills 45, Mumble 55, Formant −1], then Shhh! › **Vocal: Male Rap**, PaineKompura › **Vocal: Rap, Locked In**, Kaikuu › **Vocal: Trap, Triplet Echo** and Kaivo › **Hip-Hop: Trap Vocal Space**. The stack **Hip-Hop: Mumble Rap, Ready to Record** loads all five.
+- **Tweak:** switch Find Key on and play the take once. Then Mumble → 80 % for less words and more mood, Trills → 80 % for more jumps, or Flutter off to hold every note. Set Harmony to Octave Below on the ad-libs.
+
 > **Try This:** Recipe 4 on a clean 808 loop. Ten seconds, guaranteed grin.
 
 
@@ -842,6 +878,7 @@ Only these add latency, and ÄfÄX reports it to your DAW so it compensates auto
 | Effect | Latency (from the code) |
 |---|---|
 | Peikko | 40 ms (1920 samples at 48 kHz), always: it has to hear a whole piece before it can play it |
+| Viritys | 200 ms (9600 samples at 48 kHz), or 10 ms (480) with Live |
 | Kuri-Kalle | Lookahead (default 2 ms ≈ 96 samples at 48 kHz), plus 24 samples when True Peak is on and 16 for Clip, which is always in the path. Punchy ≥ 1 ms, Safe ≥ 3 ms |
 | Maisteri | Lookahead (default 1.5 ms = 72 samples at 48 kHz) + 24 samples true-peak detection. Linear EQ Phase adds about 21 ms (1023 samples at 48 kHz); Quality High (2x) adds a few samples more. The host compensates automatically. |
 | Löyly | 1.5 ms (72 samples at 48 kHz), always; Quality High (2x) adds a few samples |
@@ -887,7 +924,7 @@ Latencies add up along the chain, and ÄfÄX reports the sum to your DAW, which 
 | | |
 |---|---|
 | **Product** | ÄfÄX (file name AfAX), version {{VERSION}} |
-| **Effects** | 18, up to eight at a time in one chain |
+| **Effects** | 19, up to eight at a time in one chain |
 | **Parameters** | {{PARAMS}} ({{GLOBAL_PARAMS}} global + {{EFFECT_PARAMS}} effect), all automatable |
 | **Factory presets** | {{PRESETS}}, and {{STACKS}} stacks |
 | **Formats** | Windows x64: VST3, CLAP, FL Studio native · macOS (Universal: Apple Silicon + Intel, macOS 11+): VST3, AU, CLAP |

@@ -2071,7 +2071,7 @@ const std::vector<FactoryPreset>& getFactoryPresets()
     static const auto all = []
     {
         auto list = getStartHerePresets();
-        for (const auto* more : { &getFinishPresets(), &getPeikkoPresets(), &getTakakonttiPresets(), &getMovementPresets(), &getEarlierPresets() })
+        for (const auto* more : { &getFinishPresets(), &getPeikkoPresets(), &getTakakonttiPresets(), &getViritysPresets(), &getMovementPresets(), &getEarlierPresets() })
             list.insert (list.end(), more->begin(), more->end());
         return list;
     }();
@@ -2186,6 +2186,14 @@ bool PresetManager::toggleFavourite (EffectId id, const Entry& e)
     return PresetFavourites (getFavouritesFile()).toggle (id, e);
 }
 
+bool keptByFactoryPresets (const juce::String& paramId)
+{
+    if (! paramId.startsWith ("viritys."))
+        return false;
+    const auto name = paramId.fromFirstOccurrenceOf (".", false, false);
+    return name == "key" || name == "scale" || name == "a4" || name == "live" || name.startsWith ("note");
+}
+
 bool PresetManager::load (const Entry& e)
 {
     auto* effectParam = dynamic_cast<juce::AudioParameterChoice*> (state.getParameter (ParamIDs::effect));
@@ -2229,7 +2237,7 @@ bool PresetManager::load (const Entry& e)
             state.state.setProperty (CabinetFile::pathProperty, xml->getStringAttribute ("cabinetFile"), nullptr);
     }
 
-    apply (id, values, e.name, sound);
+    apply (id, values, e.name, sound, e.kind == Entry::Kind::factory);
     return true;
 }
 
@@ -2249,9 +2257,9 @@ bool PresetManager::loadFactory (EffectId id, const juce::String& savedName)
     return false;
 }
 
-void PresetManager::loadDefault (EffectId id) { apply (id, {}, defaultName, Effect::Sound::latest); }
+void PresetManager::loadDefault (EffectId id) { apply (id, {}, defaultName, Effect::Sound::latest, false); }
 
-void PresetManager::apply (EffectId id, const Values& values, const juce::String& name, Effect::Sound sound)
+void PresetManager::apply (EffectId id, const Values& values, const juce::String& name, Effect::Sound sound, bool isFactory)
 {
     const UndoHistory::ScopedGroup group (undo, "Preset: " + name);
     auto set = [] (juce::AudioProcessorParameter& p, float normalised)
@@ -2265,6 +2273,7 @@ void PresetManager::apply (EffectId id, const Values& values, const juce::String
     UndoHistory::changeSound (undo, *effects[(size_t) id], sound);
 
     const auto prefix = keyOf (id) + ".";
+    auto isSet = [&values] (const juce::String& pid) { return std::any_of (values.begin(), values.end(), [&pid] (const auto& v) { return v.first == pid; }); };
     auto plainFor = [&values] (const juce::String& pid, juce::RangedAudioParameter& p)
     {
         for (const auto& [vid, v] : values)
@@ -2275,7 +2284,8 @@ void PresetManager::apply (EffectId id, const Values& values, const juce::String
 
     for (auto* p : state.processor.getParameters())
         if (auto* ranged = dynamic_cast<juce::RangedAudioParameter*> (p))
-            if (ranged->getParameterID().startsWith (prefix) || isShared (ranged->getParameterID()))
+            if ((ranged->getParameterID().startsWith (prefix) || isShared (ranged->getParameterID()))
+                && ! (isFactory && keptByFactoryPresets (ranged->getParameterID()) && ! isSet (ranged->getParameterID())))
                 set (*ranged, plainFor (ranged->getParameterID(), *ranged));
 
     setCurrentName (name);

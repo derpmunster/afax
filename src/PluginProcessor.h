@@ -115,7 +115,7 @@ public:
     AfaxProcessor& getMain() noexcept { return parent != nullptr ? *parent : *this; }
     Stack& getStack() noexcept { return *getMain().stack; }
 
-    static constexpr double maxLatencySeconds = 0.05; // of one effect
+    static constexpr double maxLatencySeconds = 0.2; // of one effect
 
     void prepareUnit (double sampleRate, int blockSize, int channels);
     void releaseUnit();
