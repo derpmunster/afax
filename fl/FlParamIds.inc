@@ -509,5 +509,6 @@
 "viritys.note11",
 "presoori.tubetime",
 "presoori.midside",
+"bittikrassari.trick",
 "viritys.shortest",
 "viritys.strict",
