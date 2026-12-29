@@ -27,6 +27,7 @@ add_executable(afax_tests
     EchoMachineTests.cpp
     TakakonttiTests.cpp
     ViritysTests.cpp
+    TuiskeTests.cpp
     OldHallTests.cpp
     LampTests.cpp
     V060SpaceTests.cpp

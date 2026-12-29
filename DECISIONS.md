@@ -505,6 +505,25 @@ Number 1 of the vintage gear suggestions. The five characters from before are on
 ## D119: Controls that a model doesn't have step aside (2026-12-29)
 The originals had few controls. A knob that does nothing would be a lie, so it is left out in Simple and faint in Advanced, where everything keeps its place. A knob between two fixed positions keeps standing where it was put, and the bead on its ring shows the position in use. Tube Time appears only with Tube Bus. Mid/Side works with every character and is off by default.
 
+## D120: Tuiske, vocal air (Eetu, 2026-12-29)
+The vintage gear research proposed "Avanto (Vocal Air)", after the engineers of the 1970s who ran voices through the encoding half of a tape noise reduction system. Eetu: "Instead of Avanto; Tuiske, blizzard theme." It is the 20th effect. The maker of the original isn't named in the plugin.
+
+**How it works** (`src/effects/Tuiske.h`). As in the original, the sound itself is never turned up or down. A copy of each band is added to it, and the copy stops growing once its band is louder than Reach: `copy = band × most / (1 + level / Reach)`. A breath can come up by 15 dB while a shout gets less than 1 dB, and since only the small copy is ever moved, there is next to no distortion. The bands overlap above 9 kHz, also as in the original, so Air and Presence add up. The filters lie between a plain high-pass and a shelf (`s² + 0.7 s`): a high-pass added to its own sound would dig a hole below its corner.
+
+**More than a copy.**
+- **S Guard.** An S and a breath are both bright; only the S is loud. On twelve voices from VocalSet at Air 60 and Presence 20, breaths come up by about 7 dB above 9 kHz and S sounds by 2 to 3, against 3.5 to 5 without the guard. It only holds back the lift. Turning an S down is Shhh!'s job.
+- **Follow Level.** Reach and Hiss Floor count from how loud the track usually is, an average over the last three seconds of playing without the pauses. Without it, every recording level would need a preset of its own.
+- **Hiss Floor.** What is quieter than that is the noise of the room, and stays down.
+- **Crush** is one band, pressed from both sides towards the usual level. The first wave of a hit after a pause is held at a ceiling, or a kick would come through 6 dB over full scale.
+
+No latency, no oversampling, 0.2 % of a core (0.5 % with Crush).
+
+## D121: The windsock (2026-12-29)
+A blizzard is white on white, so the plate is the color of ice and the one strong thing on it is a red and white windsock. It fills with what is added at the top right now, and the snow flies as hard as that: on an S both drop for a moment. Nothing moves in silence. The drift on the ground is Crush. Bypassed, the sky is clear and the sock hangs.
+
+## D122: Presets and stacks for Tuiske (2026-12-29)
+35 presets: 9 starting points, 13 for voices, and 13 for guitars, piano, strings, cymbals, rooms and whole songs. Three stacks: *Vocal: Expensive Air, Small Plate*, *Vocal: Whispered in Your Ear* and *Vocal: Ethereal, Lost in the Blizzard*. The everyday stacks of D116 stay as Eetu approved them.
+
 ## D123: Shortest Note, a hard rule against jumps (Eetu, 2026-12-29)
 Eetu heard D117's first version: "improved, the goal is no artifact jumps or stutters at all, we can maybe do it as a hard rule on a slider, forbid jumps shorter than a given value", and "Let's go at least 32nd notes there, as some talented singers can do very rapid runs".
 

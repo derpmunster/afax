@@ -15,6 +15,7 @@
 #include "Riiverbi.h"
 #include "Suodatin.h"
 #include "Takakontti.h"
+#include "Tuiske.h"
 #include "Viritys.h"
 
 namespace afax
@@ -54,6 +55,7 @@ namespace
         add<Peikko> (result, only);
         add<Takakontti> (result, only);
         add<Viritys> (result, only);
+        add<Tuiske> (result, only);
 
         for (size_t i = 0; i < result.size(); ++i)
             jassert (result[i] == nullptr || (size_t) result[i]->getId() == i);

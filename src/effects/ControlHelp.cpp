@@ -469,6 +469,20 @@ namespace
             { "viritys.note9", "Allows the note A. Switch it, or click it on the dial, and it is your choice whatever the key says." },
             { "viritys.note10", "Allows the note A#. Switch it, or click it on the dial, and it is your choice whatever the key says." },
             { "viritys.note11", "Allows the note B. Switch it, or click it on the dial, and it is your choice whatever the key says." },
+            // Tuiske
+            { "tuiske.air", "Lifts the breath and the shine at the top of quiet sounds. Loud ones stay as they are." },
+            { "tuiske.presence", "The same from 3 kHz up: quiet words get clearer. It also adds to Air." },
+            { "tuiske.body", "The same for the warm middle: soft words come closer." },
+            { "tuiske.crush", "Presses the whole sound to one level, room and breath included. Made for room mics and wild vocals." },
+            { "tuiske.guard", "Tells an S from a breath, and lifts the S less. Turn it up if S sounds get sharp." },
+            { "tuiske.level", "Volume after the lift." },
+            { "tuiske.reach", "How loud a sound may be and still be lifted. Higher reaches full words, lower only breath and tails." },
+            { "tuiske.follow", "Judges quiet and loud by how loud your track usually is, so it works at any recording level." },
+            { "tuiske.floor", "Sounds quieter than this are noise and aren't lifted. Turn it up if hiss comes up in the pauses." },
+            { "tuiske.recovery", "How soon the lift is back after a loud sound. Short is livelier, long is smoother." },
+            { "tuiske.airfreq", "Where Air starts. Higher is finer, lower is brighter." },
+            { "tuiske.presencefreq", "Where Presence starts, and where Body ends." },
+            { "tuiske.lows", "The same below 100 Hz, for a kick's tail or a room. Leave it at zero for a voice." },
         };
         return t;
     }

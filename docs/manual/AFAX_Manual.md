@@ -9,7 +9,7 @@
 
 ### What is ÄfÄX?
 
-ÄfÄX (say it "ef-ax", like a Finn saying "FX") is one plugin that holds 19 audio effects, up to eight of them in a chain: EQ, compressors, a mastering chain, delay, reverb, flanger, phaser, distortion, bitcrusher, a fattener, a limiter, a de-esser, chorus, analog warmth, a filter and a pitch and voice changer. You pick an effect from the menu at the top, add more with **+ Add effect**, or load a ready-made **stack**. Only the effects in the chain use CPU and memory. Every effect has a short Simple view, a full Advanced view and its own folder of factory presets named after the job they do.
+ÄfÄX (say it "ef-ax", like a Finn saying "FX") is one plugin that holds 20 audio effects, up to eight of them in a chain: EQ, compressors, a mastering chain, delay, reverb, flanger, phaser, distortion, bitcrusher, a fattener, a limiter, a de-esser, chorus, analog warmth, a filter, a pitch and voice changer, pitch correction and vocal air. You pick an effect from the menu at the top, add more with **+ Add effect**, or load a ready-made **stack**. Only the effects in the chain use CPU and memory. Every effect has a short Simple view, a full Advanced view and its own folder of factory presets named after the job they do.
 
 ### Quick Start in 30 seconds
 
@@ -58,7 +58,7 @@ Close your DAW first, click through the pages, and open the DAW again. Everythin
 
 ### The 2am explanation
 
-Think of ÄfÄX as a rack with 19 units to choose from and room for eight of them. It opens with one. Need an EQ? Iikuu. Need grit? Räyhääjä. Want another effect after it? Click **+ Add effect**, and the sound goes through both, from left to right. Only the effects in the chain use CPU and memory, and one that has nothing to do goes to sleep.
+Think of ÄfÄX as a rack with 20 units to choose from and room for eight of them. It opens with one. Need an EQ? Iikuu. Need grit? Räyhääjä. Want another effect after it? Click **+ Add effect**, and the sound goes through both, from left to right. Only the effects in the chain use CPU and memory, and one that has nothing to do goes to sleep.
 
 The "advanced but simple" bit comes from the two views. **Simple** shows the 5 to 7 controls you'll touch 90 % of the time. **Advanced** shows every control, grouped in rows. The controls always sit in the same places, and every effect has its own faceplate, so you can tell at a glance which one is open: Monistaja is an office copier, Kaikuu a submarine's sonar, Kaivo a well, Maisteri a university book, Peikko a troll in the forest, Takakontti a subwoofer in a car boot, and so on.
 
@@ -130,7 +130,7 @@ The **first effect you loaded** has all its controls in your DAW's list, as befo
 
 | Element | What it does | Technical | Try This |
 |---|---|---|---|
-| **Effect name** (`effect`) | It's a menu: click the name to put another of the 19 effects in this place. | Choice 0–18, default Iikuu. Only the chosen effect allocates memory. 30 ms crossfade on switch. | Automate it for a drop: EQ in the verse, Räyhääjä in the chorus. |
+| **Effect name** (`effect`) | It's a menu: click the name to put another of the 20 effects in this place. | Choice 0–19, default Iikuu. Only the chosen effect allocates memory. 30 ms crossfade on switch. | Automate it for a drop: EQ in the verse, Räyhääjä in the chorus. |
 | **‹ Preset box ›** | Shows the loaded preset. Click it to open the preset browser (below). The arrows step to the previous/next preset, and stay inside the filters you set in the browser. | Loading a preset is one undo step. | Step through *Start Here* with the arrows while the track plays. |
 | **Save** | Saves your settings as a user preset. Give it a Purpose and a Source, and the browser's filters find it too. | `.afaxpreset` files in `Documents/AfAX/Presets/<effect>/`. | — |
 | **Bypass** (`bypass`) | You hear the dry input: the whole chain is out. The faceplate loses its signal color, so you can see it from across the room. | Ramps the wet amount to 0, delay-compensated. Default Off. | Use with Level Match on for honest A/B. |
@@ -252,7 +252,7 @@ The bead on the knob shows where the control is right now. The knob itself, and 
 | **Delta** | — | — | — | Checking what an EQ cut, de-esser or compressor removes | — | Turn it off before you bounce, or you'll print only the difference. |
 | **Level Match** | — | — | — | A/B, preset shopping | — | Turn it off while you set a limiter's loudness, because it undoes the loudness you just added. |
 
-### 4.2 The 19 effects
+### 4.2 The 20 effects
 
 Each table lists the **Simple-view** controls with exact ranges and defaults from the code, and what they sound like low → mid → high. The other controls are named under each table; full ranges are in the Preset Reference appendix and `inventory.md`.
 
@@ -771,6 +771,27 @@ Breath and S sounds pass through untouched. The voice comes 200 ms late, because
 **Which one, Viritys or Peikko?** Viritys knows the key of the song and makes a voice sing it. Peikko moves everything by the same distance, and also takes drums and chords.
 **Good to know:** Viritys listens for one note at a time, so it suits a single voice or instrument better than chords or a whole song.
 
+---
+
+#### Tuiske (Vocal Air) · key `tuiske`
+Brings out the breath and the shine of a voice without making it sharp. *Tuiske* is snow that the wind drives. It copies a trick from the 1970s, when engineers ran voices through half of a tape noise reduction system: what is quiet in the highs comes up, what is loud stays as it was. An equalizer would lift both. The windsock fills with what is being added right now. **Best on:** lead and backing vocals, spoken voices, acoustic guitar, strings, overheads and room mics.
+
+| Control | ID | Range (default) | Low → Mid → High |
+|---|---|---|---|
+| Air | `tuiske.air` | 0–100 % (50) | the top, from 9 kHz: 30 a little shine → 65 expensive → 100 breath in front of everything (up to 15 dB on the quietest sounds) |
+| Presence | `tuiske.presence` | 0–100 % (20) | from 3 kHz up: 10 hardly there → 40 clear words → 80 the full old trick. It adds to Air |
+| Body | `tuiske.body` | 0–100 % (0) | the same for 100 Hz to 3 kHz: soft words come closer |
+| Crush | `tuiske.crush` | 0–100 % (0) | presses the whole sound to one level from both sides: 30 even → 60 pumping → 90 a crushed room mic |
+| S Guard | `tuiske.guard` | 0–100 % (60) | tells an S from a breath and lifts the S less: 0 off → 100 an S gets almost nothing |
+| Level | `tuiske.level` | −24 to +12 dB (0) | volume after the lift |
+
+Advanced: **Reach** (−60 to 0 dB, −32): how loud a sound may be and still be lifted. Higher reaches full words, lower only breath and the ends of words. **Follow Level** (On): judges quiet and loud by how loud your track usually is, so a preset does the same to a quiet recording as to a loud one. Off goes by the level as it is, like the old units. **Hiss Floor** (−100 to −40 dB, −66): what is quieter is noise and isn't lifted. **Recovery** (20–500 ms, 80): how soon the lift is back after a loud sound. **Air From** (5–14 kHz, 9) and **Presence From** (1.5–5 kHz, 3). **Lows** (0–100 %, 0): the same below 100 Hz.
+**Where in the chain:** after an equalizer that cleans up, before the compressor and the reverb. If it stands behind a compressor, there is less quiet left to lift.
+**If S sounds get sharp:** S Guard up first, then Presence down. It never makes an S quieter than it was sung; that is what Shhh! is for.
+**If hiss comes up in the pauses:** Hiss Floor up, to −58 or so.
+**The old way:** the preset **Vocal: The Two Upper Bands** has the guard, the following and the hiss floor off.
+**Good to know:** it hardly changes how loud the track is, so listen to the ends of words and to the breaths, and use Bypass to hear the difference.
+
 > **Try This (whole section):** On any effect, set Mix to 0 %, then slowly bring it up while watching Level Match's readout. The point where it starts to sound "different" rather than "louder" is usually your Mix setting.
 
 
@@ -826,6 +847,7 @@ Breath and S sounds pass through untouched. The voice comes 200 ms late, because
 | Vocal, a harmony without a singer | Peikko › **Pop: Vocal Fifth Above the Hook** or **R&B: Vocal Fourth Below, Tucked In** | Peikko › Start Here: Vocal, Goblin (another creature, not a harmony) |
 | Vocal, in tune and nobody notices | Viritys › **Start Here: Vocal, Nobody Will Notice** | Viritys › Start Here: Vocal, Tuned Hard (everybody notices) |
 | Vocal, hard autotune | Viritys › **Start Here: Vocal, Tuned Hard** | Peikko › Melody Nearest Note (doesn't know your key) |
+| Vocal, breath and shine | Tuiske › **Start Here: Vocal, Expensive Air** | Iikuu › Vocal: Airy Pop (lifts the S sounds too) |
 | Vocal, mumble rap | Viritys › **Start Here: Vocal, Mumble Rap** | Murskaaja › Vocal: Radio Robot (harsh, not lazy) |
 | Vocal, deeper but the same tune | Peikko › **Start Here: Vocal, Same Tune, Bigger Singer** | Peikko › Hip-Hop: Vocal Hook, Octave Down (moves the tune too) |
 | Thin kick, real sub | Nakkimuki › **Kick: Thin Sample, Real Chest** | Iikuu › a low shelf (there is nothing down there to turn up) |
@@ -987,7 +1009,7 @@ Latencies add up along the chain, and ÄfÄX reports the sum to your DAW, which 
 | | |
 |---|---|
 | **Product** | ÄfÄX (file name AfAX), version {{VERSION}} |
-| **Effects** | 19, up to eight at a time in one chain |
+| **Effects** | 20, up to eight at a time in one chain |
 | **Parameters** | {{PARAMS}} ({{GLOBAL_PARAMS}} global + {{EFFECT_PARAMS}} effect), all automatable |
 | **Factory presets** | {{PRESETS}}, and {{STACKS}} stacks |
 | **Formats** | Windows x64: VST3, CLAP, FL Studio native · macOS (Universal: Apple Silicon + Intel, macOS 11+): VST3, AU, CLAP |

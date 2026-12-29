@@ -483,7 +483,7 @@ int main (int argc, char** argv)
         }
     }
     std::printf ("      %d effects, the last one is '%s'\n", (int) effects.size(), effects.back().first.c_str());
-    check (sound && effects.size() == 19, "all 19 effects play while FL switches between them");
+    check (sound && effects.size() == 20, "all 20 effects play while FL switches between them");
 
     {
         // PaineKompura with lookahead reports latency; external sidechain ducks.
