@@ -330,3 +330,13 @@ Brief: `docs/prompts/INSTALLER_1_0.md` (approved by Eetu, 2026-12-22). From here
 | Soft Tail: the highs go before the lows (D127) | done, "sound approved", Eetu 2026-12-29 |
 | Presets | 44, set on 82 recordings |
 | CPU | 0.1 to 0.2 % of one core |
+
+## After v1.3: Majakka, the 22nd effect (2026-12-29)
+
+| Item | Status |
+| --- | --- |
+| A tremolo in four styles: Harmonic, Optical, Tube and Pan (D165). Eetu approved the idea | built; name, look and sound wait for Eetu |
+| The speed and the depth follow how hard you play (D166) | built |
+| Rhythms like a lighthouse's (D167) | built |
+| Presets and stacks | 45 presets, set on 82 recordings, and three stacks |
+| CPU | 0.1 to 0.35 % of one core |

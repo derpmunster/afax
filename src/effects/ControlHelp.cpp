@@ -501,6 +501,24 @@ namespace
             { "portsari.high", "The gate doesn't hear anything higher than this. It works on top of Listen For." },
             { "portsari.scsource", "External: the sidechain input opens the gate instead of the sound itself. For a sub under a kick, or a pad chopped by a hi-hat." },
             { "portsari.sclisten", "Lets you hear what the gate hears, while you set Listen For and the limits." },
+
+            // Majakka
+            { "majakka.style", "Harmonic lets lows and highs take turns. Optical is a hard pulse, Tube a soft one that gets rough, and Pan goes from side to side." },
+            { "majakka.depth", "How far the sound goes down when the light has turned away. In Pan: how far to the sides." },
+            { "majakka.shape", "From a soft wave to on and off. The harder it is, the more exactly it opens on the beat." },
+            { "majakka.lean", "To the right, it comes quickly and goes slowly, like a plucked string. To the left, it swells and drops." },
+            { "majakka.flashes", "Leaves out some of the turns, for a rhythm: X X X -, X X - - or X - - X - - X -." },
+            { "majakka.rate", "Turns per second. With Sync on, Note sets it." },
+            { "majakka.sync", "Turns in time with the song." },
+            { "majakka.note", "How long one turn takes." },
+            { "majakka.start", "Moves the beam ahead or back, so that it points at you before or after the beat." },
+            { "majakka.touchspeed", "To the right, it turns faster when you play harder and winds down as the sound fades. To the left, the other way round." },
+            { "majakka.touchdepth", "To the right, loud notes shake more. To the left, they stay steady and the tremolo comes up as they fade." },
+            { "majakka.split", "Only in Harmonic: where the lows end and the highs begin." },
+            { "majakka.notch", "Only in Harmonic: how hollow it gets where lows and highs cross. That is what sounds like a phaser." },
+            { "majakka.drive", "Only in Harmonic and Tube: how rough it gets on the way down, and how much louder notes push through." },
+            { "majakka.width", "How far the right side is behind the left one. At 100 % they take turns." },
+            { "majakka.level", "How loud it comes out." },
         };
         return t;
     }

@@ -27,6 +27,7 @@ static const std::array<EffectInfo, numEffects> effects {{
     { EffectId::viritys,       "viritys",       "Viritys",                                      "Pitch Correction",       "Tuned moped",          { 0xfff2a04e, 0xff2a2320, 0xfffff3e2, 0xff160e0a, 0xff0f4470, 0xffc9cdd0, 0xff8f3a12, 0xff241a14 } },
     { EffectId::tuiske,        "tuiske",        "Tuiske",                                       "Vocal Air",              "Blizzard",             { 0xffd3e0e9, 0xff1d3247, 0xfff4f9fc, 0xff0f1d2b, 0xffb63a12, 0xfff8fbfd, 0xff5b7f99, 0xff1b2c3d } },
     { EffectId::portsari,      "portsari",      "Portsari",                                     "Gate",                   "Bouncer at the door",  { 0xff4b1c2c, 0xff17131a, 0xfff8ece6, 0xfff8ece6, 0xffff8fb0, 0xffcfa65a, 0xff7a4038, 0xffeadccb } },
+    { EffectId::majakka,       "majakka",       "Majakka",                                      "Tremolo",                "Lighthouse",           { 0xff14505e, 0xfff2ece0, 0xff12303a, 0xfff4f7f5, 0xffffd45e, 0xffd8402f, 0xff9bd6df, 0xfff2ece0 } },
 }};
 // clang-format on
 

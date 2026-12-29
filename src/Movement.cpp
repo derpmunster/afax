@@ -86,6 +86,7 @@ namespace
             t[(size_t) EffectId::viritys] = R { { "correct", 0.0f, 1.0f, 0.0f }, { "mumble", 0.0f }, { "vibrato", 0.0f }, { "formant", 0.0f, 1.0f, 0.3f } };
             t[(size_t) EffectId::tuiske] = R { { "air", 0.0f }, { "presence", 0.0f }, { "body", 0.0f }, { "lows", 0.0f }, { "crush", 0.0f }, { "level", 0.0f } };
             t[(size_t) EffectId::portsari] = R { { "range", 0.0f }, { "tail", 0.0f } };
+            t[(size_t) EffectId::majakka] = R { { "depth", 0.0f }, { "level", 0.0f } };
             return t;
         }();
         return all[(size_t) id];
@@ -117,6 +118,7 @@ namespace
             case EffectId::viritys:       return "formant";
             case EffectId::tuiske:        return "air";
             case EffectId::portsari:      return "range";
+            case EffectId::majakka:       return "rate";
             case EffectId::count:         break;
         }
         return "";

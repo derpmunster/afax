@@ -1,6 +1,6 @@
 # ÄfÄX
 
-One plugin, twenty-one effects, up to eight of them in a chain. Pick an effect from the selector and the sound engine and the whole look switch to it. Add more with one click, move them into order, or load one of 406 ready-made stacks. Every effect is deep under the hood but opens in a simple view.
+One plugin, twenty-two effects, up to eight of them in a chain. Pick an effect from the selector and the sound engine and the whole look switch to it. Add more with one click, move them into order, or load one of 409 ready-made stacks. Every effect is deep under the hood but opens in a simple view.
 
 | Effect | What it is | Faceplate |
 |---|---|---|
@@ -25,6 +25,7 @@ One plugin, twenty-one effects, up to eight of them in a chain. Pick an effect f
 | Viritys | Pitch correction in the key of the song, from unheard to hard steps; Mumble, harmonies and Find Key | A tuned moped |
 | Tuiske | Vocal air: lifts breath and shine in quiet sounds and leaves loud ones alone; tells an S from a breath; Crush | A windsock in a blizzard |
 | Portsari | Gate that listens for a kick, a snare or a voice; Duck, Expand, Soft Tail and Find Threshold | A disco door and its bouncer |
+| Majakka | Tremolo in four kinds (lows against highs, lamp, tube, side to side), in time or as fast as you play; Shape, Lean and rhythms | A lighthouse at night |
 
 Formats: **VST3** (Windows, macOS), a **native FL Studio plugin** (Windows), plus CLAP and AU (macOS).
 
@@ -32,7 +33,7 @@ The controls sit in the same places on every effect; the faceplate and its worki
 
 ## Status
 
-All 21 effects have a Simple and an Advanced view and 1,695 factory presets sorted by purpose and source, plus Amount (one knob for the whole setting), Motion (one control that moves by itself), user presets, four versions to compare, Level Match and undo/redo. See [PLAN.md](PLAN.md), [PROGRESS.md](PROGRESS.md) and [KNOWN_ISSUES.md](KNOWN_ISSUES.md).
+All 22 effects have a Simple and an Advanced view and 1,740 factory presets sorted by purpose and source, plus Amount (one knob for the whole setting), Motion (one control that moves by itself), user presets, four versions to compare, Level Match and undo/redo. See [PLAN.md](PLAN.md), [PROGRESS.md](PROGRESS.md) and [KNOWN_ISSUES.md](KNOWN_ISSUES.md).
 
 Screenshots of every effect are in [docs/gallery](docs/gallery). The demo reel (almost six minutes, attached to every numbered release; its brief is [docs/prompts/DEMO_REEL.md](docs/prompts/DEMO_REEL.md)) is rendered by `tools/DemoReel.cpp`: build the `afax_demo_reel` target and run `xvfb-run -a build/afax_demo_reel <folder> --loops <folder of dry loops>` on Linux (needs ffmpeg). `tools/reel/make_standin_loops.py` `tools/reel/make_recorded_loops.py` and `tools/reel/make_kit_loops.py` (which needs a checkout of NiilBongo) fill the folder of loops. It also writes the chapter timings for a website: `timings.json` (when each scene starts, when its effect comes on and when it ends), `chapters.vtt` (WebVTT chapters for an HTML5 video) and `timings.txt` (a plain list that also works as YouTube chapters); the MP4 carries the same chapters.
 
