@@ -1,12 +1,12 @@
-// Renders the ÄfÄX demo reel: almost six minutes at 120 BPM, cut on bar lines, that plays real
+// Renders the ÄfÄX demo reel: seven minutes at 120 BPM, cut on bar lines, that plays real
 // source loops through the real plugin code while the editor is filmed at 30 fps.
 //
-// The script follows docs/prompts/DEMO_REEL.md (Eetu, 2026-12-22): every one of the 19 effects gets
+// The script follows docs/prompts/DEMO_REEL.md (Eetu, 2026-12-22): every one of the 24 effects gets
 // a scene with sound, at least two controls slide in each, the changes are dramatic, and where one
 // is subtle the effect goes off and on and the picture under the window shows what it did. Every
 // reel shows long, ethereal reverb, also with delay, and lets it ring out after the music stops.
 // Then come the stacks: one built up on a voice, and eight at work on the eight tracks of a NiilBongo
-// kit. It ends with one song that uses all 19 at once.
+// kit. It ends with one song that uses all 24 at once.
 //
 // While an effect is on, its scene is as loud as the untouched source in the same bars, within 1 LU
 // (ITU-R BS.1770, K-weighted). Only the limiter's scene gets louder, and says by how much.
@@ -45,7 +45,7 @@ constexpr int videoW = 1920, videoH = 1080;
 const juce::String afaxName = juce::String::fromUTF8 ("\xc3\x84" "f" "\xc3\x84" "X");
 const juce::String siteUrl = "eetusalin.fi/projects/afax/";
 
-constexpr const char* loopNames[] { "drums", "bass", "keys", "pad", "synth", "organ", "strums", "riff", "bassguitar", "piano", "singer", "vocal", "vocalchop", "sibilant",
+constexpr const char* loopNames[] { "drums", "bass", "keys", "pad", "synth", "organ", "strums", "riff", "bassguitar", "piano", "singer", "ballad", "vocal", "vocalchop", "sibilant",
                                     "kit1", "kit2", "kit3", "kit4", "kit5", "kit6", "kit7", "kit8" };
 
 constexpr const char* kitName = "Synthwave"; // the kit of NiilBongo, Eetu's drum synth, that tools/reel/make_kit_loops.py plays
@@ -146,6 +146,8 @@ struct Scene
     float rideBars = 0.75f;               // how far the level match looks to each side
     float heldFrom = 1.0e6f;              // from this bar on the effect sings by itself: there is nothing to match, so the level stays
     float pictureRange = 12.0f;           // dB, for Kind::change
+    float quieter = 0.0f;                 // dB: for hits so tall that they would hold the whole film's level down
+    bool rings = false;                   // the source has a tail of its own: it plays on through the tail bars
 };
 
 /** Where a move is, 0..1 along the control's travel. Hands start and stop gently. */
@@ -254,6 +256,26 @@ double quieterWhereTaken (const Take& t, float low, float high)
     return 10.0 * std::log10 (std::max (1.0e-12, after) / std::max (1.0e-12, before));
 }
 
+/** How much the pauses between the hits sink against the hits, in dB. */
+double quieterBetween (const Take& t)
+{
+    const auto depth = [&t] (const Stereo& s)
+    {
+        std::vector<double> levels; // of every 20 ms
+        for (int i = 0; i + 960 <= s.size(); i += 960)
+            if (t.settled[(size_t) std::min ((int) t.settled.size() - 1, i / frameSamples)])
+            {
+                double sum = 1.0e-9;
+                for (int k = i; k < i + 960; ++k)
+                    sum += s.l[(size_t) k] * s.l[(size_t) k] + s.r[(size_t) k] * s.r[(size_t) k];
+                levels.push_back (10.0 * std::log10 (sum));
+            }
+        std::sort (levels.begin(), levels.end());
+        return levels[levels.size() * 19 / 20] - levels[levels.size() / 4];
+    };
+    return depth (t.after) - depth (t.before);
+}
+
 juce::String signedDb (double db) { return (db >= 0.0 ? "+" : "") + juce::String (db, 1) + " dB"; }
 
 
@@ -293,6 +315,24 @@ public:
         // Drums and a bass guitar as a laptop plays them: the lows are there, but far down.
         thinLoop = filtered (mix ({ { l ("drums"), 1.0f }, { l ("bassguitar"), 0.77f } }), { C::makeLowShelf (sr, 150.0f, 0.7071f, juce::Decibels::decibelsToGain (-11.0f)) });
         ampedRiff = recordedThrough (loops["riff"], { EffectId::dissari, {}, { { "character", 7 }, { "cabinet", 3 }, { "drive", 30 }, { "tone", 30 }, { "cleanlow", 80 } } });
+{
+            Stereo hits (4 * barSamples); // the groove of the kit: its kicks and its snares
+            const auto kit = mix ({ { l ("kit1"), 1.0f }, { l ("kit2"), 1.0f } });
+            for (int bar = 0; bar < 4; ++bar)
+                copyBar (kit, 8 + bar, hits, bar * barSamples);
+            hallKit = recordedThrough (hits, { EffectId::riiverbi, {}, { { "mode", 1 }, { "size", 85 }, { "decay", 3.0f }, { "predelay", 8 }, { "damping", 9000 }, { "level", 75 }, { "lowcut", 200 } } });
+        }
+        lowEnd = mix ({ { l ("drums"), 1.0f }, { l ("bassguitar"), 0.77f } });
+        {
+            // The guitar plays two bars, starts over, plays four, and then only the hall is left.
+            Stereo in (fogBars * barSamples);
+            for (int b = 0; b < 6; ++b)
+                copyBar (loops["strums"], b < 2 ? b : b - 2, in, b * barSamples);
+            softenJoin (in, 2 * barSamples, 480);
+            softenJoin (in, 6 * barSamples, 1920);
+            guitarInHall = recordedThrough (in, { EffectId::riiverbi, "Keys: Hall 1978, Piano Hangs in the Air", {} },
+                                            { { "level", { { 0, 34 }, { 5, 34 }, { 6, 100 } } }, { "decay", { { 0, 4 }, { 4.8f, 4 }, { 5.8f, 22 } } } }); // it opens on the last chord, so the chords don't pile up
+        }
         pianoInHall = recordedThrough (loops["piano"], { EffectId::riiverbi, "Keys: Grand Piano Hall", { { "decay", 3.6f }, { "level", 34 }, { "damping", 11000 } } });
     }
 
@@ -403,6 +443,18 @@ public:
                .picture = K::spectrum, .show = { "rate", "feedback", "centre", "sharp" },
                .notes = { "Up to 24 stages. Rate speeds up,", "then Sharp turns the notches into teeth" } });
 
+        add ({ .section = "Transform", .title = "The bouncer shuts the door", .source = "NiilBongo's kicks and snares in Kaivo's hall", .audio = of (hallKit),
+               .fx = { E::portsari, {}, { { "listenfor", 0 }, { "hysteresis", 4 }, { "threshold", -12 }, { "range", 0 }, { "hold", 230 }, { "release", 900 }, { "attack", 0.1f } } },
+               .dryBars = 2, .wetBars = 4, .bars = { 0, 1, 0, 1, 2, 3 },
+               .moves = { { "range", { { 0, 0 }, { 0.8f, 60 } } },
+                          { "release", { { 0.5f, 900 }, { 1.4f, 35 } } },
+                          { "hold", { { 2.6f, 230 }, { 3.2f, 45 } } } },
+               .off = { { 2, 2.5f } },
+               .picture = K::waveform, .show = { "range", "release", "hold", "threshold" },
+               .notes = { "The hall stops dead after every hit.", "Shorten Hold, and the drums are bone dry" },
+               .fact = [] (const Take& t) { return juce::String (juce::roundToInt (quieterBetween (t))) + " dB quieter between the hits"; },
+               .quieter = 1.8f });
+
         add ({ .section = "Transform", .title = "One singer becomes a choir", .source = "one dry voice", .audio = loop ("vocal"),
                .fx = { E::chorus, {}, { { "style", 9 }, { "voices", 0 }, { "level", 0 }, { "width", 0 }, { "depth", 25 }, { "rate", 0.8f }, { "timing", 45 }, { "lowcut", 150 }, { "delay", 18 } } },
                .wetBars = 3, .bars = { 0, 1, 0, 1 },
@@ -421,6 +473,17 @@ public:
                .picture = K::change, .show = { "fat", "grease", "lard" },
                .notes = { "First Fat, then Grease, then Lard" },
                .fact = [] (const Take& t) { return signedDb (bandLevel (t.after, t.settled, 90, 700) - bandLevel (t.before, t.settled, 90, 700)) + " of body, just as loud"; } });
+
+        add ({ .section = "Transform", .title = "Wide, then up the stairs", .source = "a piano, close and dry", .audio = loop ("piano"),
+               .fx = { E::hanuri, {}, { { "detune", 0 }, { "level", 0 }, { "delay", 22 }, { "offset", 9 }, { "age", 10 }, { "note", 7 }, { "lowcut", 200 }, { "tone", 9000 } } },
+               .dryBars = 2, .wetBars = 4, .tailBars = 1, .bars = { 0, 1, 0, 1, 2, 3 },
+               .moves = { { "level", { { 0, 0 }, { 0.6f, 85 }, { 1.95f, 85 }, { 2.1f, 45 }, { 3.0f, 45 }, { 4.0f, 70 } } },
+                          { "detune", { { 0.2f, 0 }, { 1.4f, 24 }, { 1.95f, 24 }, { 2.2f, 7 } } },
+                          { "sync", { { 0, 0 }, { 2, 1 } }, true },
+                          { "pitch", { { 0, 0 }, { 2, 12 } }, true },
+                          { "feedback", { { 2.0f, 0 }, { 2.8f, 65 }, { 3.4f, 65 }, { 4.0f, 80 } } } },
+               .picture = K::spectrum, .show = { "level", "detune", "pitch", "feedback" },
+               .notes = { "Two detuned voices, left and right. Then", "every echo climbs an octave, up and up" } });
 
         add ({ .section = "Transform", .title = "Every note where it belongs", .source = "one singer, out of tune", .audio = loop ("singer"),
                .fx = { E::viritys, {}, { { "key", 4 }, { "scale", 1 }, { "correct", 0 }, { "speed", 60 }, { "trills", 90 } } },
@@ -481,6 +544,20 @@ public:
                .picture = K::spectrum, .show = { "level", "smear", "2:level", "2:shimmer" },
                .notes = { "Two plugins in a row: a delay into a reverb.", "Motion moves Shimmer, up and down" } });
 
+        // The hall is in the source: when the guitar stops, the light still sweeps over what rings.
+        add ({ .section = "Ethereal space", .title = "A lighthouse over the bay", .source = "a strummed guitar in Kaivo's Hall 1978", .audio = of (guitarInHall),
+               .fx = { E::majakka, {}, { { "style", 0 }, { "depth", 0 }, { "rate", 2 }, { "notch", 60 }, { "drive", 15 }, { "note", 3 } } },
+               .dryBars = 2, .wetBars = 4, .tailBars = 3, .bars = { 0, 1, 2, 3, 4, 5, 6, 7, 8 },
+               .moves = { { "depth", { { 0, 0 }, { 0.7f, 85 }, { 2, 85 }, { 2.2f, 95 } } },
+                          { "rate", { { 0.4f, 2 }, { 1.8f, 8 }, { 3.0f, 8 }, { 3.2f, 5 }, { 4.0f, 5 }, { 5.6f, 0.8f } } },
+                          { "sync", { { 0, 0 }, { 2, 1 }, { 3, 0 } }, true },
+                          { "flashes", { { 0, 0 }, { 2, 3 }, { 3, 0 } }, true },
+                          { "shape", { { 1.9f, 0 }, { 2.0f, 45 }, { 3.0f, 45 }, { 3.1f, 20 } } },
+                          { "style", { { 0, 0 }, { 2, 2 }, { 3, 3 } }, true } },
+               .picture = K::stereo, .show = { "depth", "rate", "style", "shape" },
+               .notes = { "A swirl, a chop, then from side to side.", "The guitar stops, and the light slows down" },
+               .quieter = 1.6f, .rings = true });
+
         //----------------------------------------------------------------------
         add ({ .section = "Fit", .title = "Shape it until it fits", .source = "a raw mix", .audio = of (rawMix),
                .fx = { E::iikuu, {}, { { "b1slope", 3 }, { "b6slope", 3 }, { "b3freq", 320 }, { "b3q", 0.9f }, { "b5freq", 9000 }, { "b2freq", 70 }, { "autogain", 0 } } },
@@ -493,6 +570,18 @@ public:
                .notes = { "First a telephone, then the full range,", "then less mud and more air. Off, on, off, on" },
                .fact = [] (const Take& t) { return signedDb (bandLevel (t.after, t.settled, 200, 450) - bandLevel (t.before, t.settled, 200, 450)) + " of mud, "
                                                    + signedDb (bandLevel (t.after, t.settled, 7000, 16000) - bandLevel (t.before, t.settled, 7000, 16000)) + " of air"; } });
+
+        add ({ .section = "Fit", .title = "Snow in the air", .source = "one singer, close and dry", .audio = loop ("ballad"),
+               .fx = { E::tuiske, {}, { { "air", 0 }, { "presence", 0 }, { "guard", 80 }, { "reach", -36 } } },
+               .dryBars = 2, .wetBars = 6, .bars = { 0, 1, 0, 1, 2, 3, 0, 1 },
+               .moves = { { "air", { { 0, 0 }, { 0.9f, 90 }, { 4, 90 }, { 4.6f, 100 } } },
+                          { "presence", { { 0.8f, 0 }, { 1.6f, 55 } } },
+                          { "crush", { { 4.0f, 0 }, { 5.0f, 80 } } },
+                          { "body", { { 4.4f, 0 }, { 5.2f, 60 } } } },
+               .off = { { 2.5f, 3 }, { 3.5f, 4 } },
+               .picture = K::spectrum, .show = { "air", "presence", "crush", "body" },
+               .notes = { "Breath and air rise, loud notes stay.", "Then Crush brings the whole blizzard" },
+               .fact = [] (const Take& t) { return signedDb (bandLevel (t.after, t.settled, 9000, 18000) - bandLevel (t.before, t.settled, 9000, 18000)) + " of air above 9 kHz"; } });
 
         add ({ .section = "Fit", .title = "Everything under pressure", .source = "drums", .audio = loop ("drums"),
                .fx = { E::presoori, {}, { { "character", 2 }, { "threshold", -4 }, { "ratio", 3 }, { "attack", 5 }, { "release", 400 }, { "knee", 0 }, { "saturation", 30 }, { "makeup", 0 } } },
@@ -512,6 +601,24 @@ public:
                .picture = K::spectrum, .show = { "threshold", "range" },
                .notes = { "First with it on, then only what it", "takes away, then on again" },
                .fact = [] (const Take& t) { return "Every S " + juce::String (juce::roundToInt (-quieterWhereTaken (t, 4500, 10000))) + " dB quieter, the rest untouched"; } });
+
+        // Low and Low Cut together: each has its own shape, so the bottom rises and the mud beside it goes.
+        add ({ .section = "Fit", .title = "Old iron, warm kitchen", .source = "drums and bass guitar", .audio = of (lowEnd),
+               .fx = { E::hella, {}, { { "lowat", 3 }, { "highat", 4 }, { "midat", 1 }, { "drive", 10 } } },
+               .dryBars = 1, .wetBars = 5, .bars = { 0, 0, 1, 2, 2, 3 },
+               .moves = { { "low", { { 0, 0 }, { 0.8f, 11 }, { 2.1f, 11 }, { 2.6f, 14 } } },
+                          { "high", { { 0.4f, 0 }, { 1.1f, 8 } } },
+                          { "drive", { { 1.0f, 10 }, { 1.8f, 90 }, { 2.0f, 90 }, { 2.3f, 15 } } },
+                          { "model", { { 0, 1 }, { 2, 0 } }, true },
+                          { "lowcut", { { 2.1f, 0 }, { 2.9f, 9 } } } },
+               .off = { { 3, 3.5f }, { 4, 4.5f } },
+               .picture = K::change, .show = { "low", "lowcut", "high", "drive" },
+               .notes = { "The console first, driven hot. Then the tubes:", "Low up, Low Cut up, deep but never muddy" },
+               .fact = [] (const Take& t)
+               {
+                   const auto gain = [&t] (float low, float high) { return bandLevel (t.after, t.settled, low, high) - bandLevel (t.before, t.settled, low, high); };
+                   return signedDb (gain (180, 500)) + " of mud, " + signedDb (gain (6000, 14000)) + " of shine";
+               } });
 
         add ({ .section = "Fit", .title = "One knob turns them all", .source = "keys, pad and vocal chops", .audio = of (melody),
                .fx = { E::moltibandi, {}, { { "lowamount", 66 }, { "midamount", 66 }, { "highamount", 66 }, { "speed", 85 }, { "upward", 66 }, { "lowx", 120 }, { "highx", 2500 }, { "lowthr", -28 },
@@ -615,16 +722,16 @@ private:
         Stereo in ((1 + played + s.tailBars) * barSamples);
         const int start = loopBar (s, 0);
         copyBar (loop, (start + loopBars - 1) % loopBars, in, 0);
-        for (int b = 0; b < played; ++b)
+        for (int b = 0; b < played + (s.rings ? s.tailBars : 0); ++b)
         {
             copyBar (loop, loopBar (s, b) % loopBars, in, (b + 1) * barSamples);
             if (b > 0 && (loopBar (s, b - 1) + 1) % loopBars != loopBar (s, b) % loopBars)
                 softenJoin (in, (b + 1) * barSamples, 480);
         }
-        if (s.tailBars > 0)
+        if (s.tailBars > 0 && ! s.rings)
             softenJoin (in, (1 + played) * barSamples, 1920); // the music stops, but not with a click
         if (levelled)
-            in.gain ((float) juce::Decibels::decibelsToGain (sourceLufs - loudness (in, barSamples, (1 + played) * barSamples)));
+            in.gain ((float) juce::Decibels::decibelsToGain (sourceLufs - s.quieter - loudness (in, barSamples, (1 + played) * barSamples)));
         return in;
     }
 
@@ -965,7 +1072,7 @@ private:
 
     /** A loop with a plugin already on it, as it might come from the studio. It goes round once before
         it counts, so the reverb of the last bar rings into the first. */
-    static Stereo recordedThrough (const Stereo& loop, const Setting& s)
+    static Stereo recordedThrough (const Stereo& loop, const Setting& s, const std::vector<Move>& moves = {})
     {
         auto p = makeProcessor (s);
         Stereo out (loop.size());
@@ -975,6 +1082,9 @@ private:
             for (int at = 0; at + frameSamples <= loop.size(); at += frameSamples)
             {
                 readFrame (loop, at, buf);
+                for (auto& m : moves)
+                    if (auto* param = findParam (*p, s.effect, m.param))
+                        param->setValueNotifyingHost (moveValue (m, *param, (float) at / (float) barSamples));
                 p->processBlock (buf, midi);
                 std::copy_n (buf.getReadPointer (0), frameSamples, out.l.begin() + at);
                 std::copy_n (buf.getReadPointer (1), frameSamples, out.r.begin() + at);
@@ -1496,9 +1606,9 @@ private:
         g.fillAll (page.ground);
         text (g, afaxName, { margin, 170, laneWidth, 300 }, type::semibold (260.0f), page.ink);
         text (g, juce::String (numEffects) + " effects. One free plugin.", { margin + 10, 480, laneWidth - 10, 80 }, type::regular (60.0f), page.ink);
-        const float size = 84.0f, step = ((float) laneWidth - 20.0f - size) / (float) (numEffects - 1);
+        const float size = 62.0f, step = ((float) laneWidth - 20.0f - size) / (float) (numEffects - 1);
         for (const auto& info : getAllEffects())
-            drawPictogram (g, { (float) margin + 10.0f + step * (float) info.id, 830.0f, size, size }, info.id, page.ink, page.ink, page.ground);
+            drawPictogram (g, { (float) margin + 10.0f + step * (float) info.id, 850.0f, size, size }, info.id, page.ink, page.ink, page.ground);
         g.endTransparencyLayer();
     }
 
@@ -1595,10 +1705,12 @@ private:
         auto target = [] (const char* control) { return (float) Movement::targetFor (control); };
         std::vector<Track> t;
         t.push_back ({ "Drums", l ("drums"), 0.8f, { 0, 1, 2, 3 }, {} });
+        t.back().players.push_back (plugin ({ E::portsari, "Start Here: Drums, Tight and Dry", { { "threshold", -20 }, { "hysteresis", 2 } } }, 1.5f, { { "range", { { 1.5f, 0 }, { 2.3f, 30 } } } }));
         t.back().players.push_back (plugin ({ E::nakkimuki, "Start Here: Drums, Fat and Greasy", { { "high", 170 } } }, 2, { { "amount", { { 2, 0 }, { 3, 100 } } } }));
         t.back().players.push_back (plugin ({ E::presoori, "Start Here: Drums, Snap and Weight" }, 2.5f, { { "amount", { { 2.5f, 0 }, { 3.5f, 110 } } } }));
         t.back().players.push_back (plugin ({ E::takakontti, "Start Here: Kick, More Weight" }, 1, { { "boost", { { 1, 0 }, { 1.9f, 8 } } }, { "presence", { { 1, 0 }, { 1.9f, 30 } } } }));
         t.push_back ({ "Bass", l ("bass"), 0.4f, { 0, 1, 2, 3 }, {} });
+        t.back().players.push_back (plugin ({ E::hella, "Start Here: Bass, Deep and Clear" }, 2, { { "low", { { 2, 0 }, { 2.8f, 7 } } }, { "mid", { { 2, 0 }, { 2.8f, 3 } } } }));
         t.back().players.push_back (plugin ({ E::dissari, "Start Here: Bass, Growl With a Clean Bottom" }, 3, { { "amount", { { 3, 0 }, { 4, 110 } } } }));
         t.push_back ({ "Vocal chops", l ("vocalchop"), 0.6f, { 0, 1, -1, -1 }, {} });
         t.back().players.push_back (plugin ({ E::bittikrassari, {}, { { "bits", 9 }, { "rate", 14000 }, { "beatslice", 3 }, { "beatwhen", 2 }, { "beat", 1 } } }, 3.5f,
@@ -1613,6 +1725,7 @@ private:
                                               { "formant", { { 1.5f, 3 }, { songFreeze, 3 }, { dropBar, -12 }, { dropBar + 0.05f, 3 } } } }));
         t.back().players.back().heldFrom = songFreeze;
         t.back().players.push_back (plugin ({ E::diiassari, "Start Here: Vocal, Bright Pop Take" }, 4, { { "threshold", { { 4, 0 }, { 4.8f, -24 } } } }));
+        t.back().players.push_back (plugin ({ E::tuiske, "Start Here: Vocal, Expensive Air" }, 3, { { "air", { { 3, 0 }, { 3.8f, 65 } } }, { "presence", { { 3, 0 }, { 3.8f, 25 } } } }));
         t.back().players.push_back (plugin ({ E::chorus, "Start Here: Vocal, Sung Twice" }, 4.5f, { { "level", { { 4.5f, 0 }, { 5.3f, 80 } } } }));
         t.back().players.push_back (plugin ({ E::riiverbi, "Vocal: Ethereal, Echoes Into Heaven", { { "level", 32 }, { "duck", 20 } } }, 5,
                                             { { "level", { { 5, 0 }, { 5.8f, 32 }, { 13.8f, 32 }, { 15.2f, 100 } } }, { "decay", { { 12, 10 }, { 13.5f, 20 } } }, { "shimmer", { { 12.5f, 15 }, { 14, 45 } } } }));
@@ -1621,8 +1734,10 @@ private:
                                                                  { "motion_shape", 5 }, { "motion_depth", 45 }, { "motion", 1 } } },
                                             5.5f, { { "cutoff", { { 5.5f, 9000 }, { 6.2f, 700 }, { 8, 700 }, { 9.7f, 6000 }, { 10, 2600 }, { 13.8f, 9000 } } } }));
         t.back().players.push_back (plugin ({ E::flainsari, "Start Here: Synth, Rising Without End" }, 6, { { "amount", { { 6, 0 }, { 7, 100 } } } }));
+        t.back().players.push_back (plugin ({ E::hanuri, "Start Here: Keys, Slightly Apart" }, 5, { { "level", { { 5, 0 }, { 5.8f, 65 } } } }));
         t.push_back ({ "Keys", l ("keys"), 0.55f, { 0, 1, 2, 3 }, {} });
         t.back().players.push_back (plugin ({ E::feisseri, "Start Here: Keys, Electric Piano Sway" }, 6.5f, { { "amount", { { 6.5f, 0 }, { 7.3f, 120 } } } }));
+        t.back().players.push_back (plugin ({ E::majakka, "Start Here: Keys, Stage Piano Side to Side" }, 6, { { "depth", { { 6, 0 }, { 6.8f, 80 } } } }));
         t.back().players.push_back (plugin ({ E::diilei, "Keys: Ethereal, Piano Ripples" }, 7, { { "level", { { 7, 0 }, { 7.8f, 38 }, { 13.8f, 38 }, { 15.2f, 100 } } }, { "feedback", { { 12.5f, 60 }, { 14, 95 } } } }));
         t.push_back ({ "Whole mix", nullptr, 1.0f, {}, {} });
         t.back().players.push_back (plugin ({ E::iikuu, "Start Here: Mix, Smile Without Mud" }, 8, { { "b1freq", { { 8, 25 }, { 8.6f, 25 }, { 9.72f, 420 }, { 9.95f, 420 }, { 10, 25 } } } }));
@@ -2189,7 +2304,7 @@ public:
         if (finale.end > 0)
         {
             const juce::String all = "all " + juce::String (numEffects);
-            clips.push_back ({ "One song, " + all, "The raw mix, then two more plugins in every bar", {}, {}, {}, {}, finale.start, finale.wet, finale.card });
+            clips.push_back ({ "One song, " + all, "The raw mix, then two or three more plugins in every bar", {}, {}, {}, {}, finale.start, finale.wet, finale.card });
             clips.push_back ({ "Outro", "A" + all.substring (1) + " effects, download", {}, {}, {}, {}, finale.card, finale.card, finale.end });
         }
         struct Section { juce::String name; int start, end; };
@@ -2286,7 +2401,7 @@ public:
             md << "| " << clock (kit.start, false) << " | " << kitIntro << " dry, 8 with one track each, half dry and half through its stack, 6 with all: two on, then off and on twice | Stacks | Eight tracks, eight stacks | NiilBongo's "
                << kitName << " kit | Stacks: Drums: NiilBongo " << kitName << " 1 to 8 | " << kit.settings.joinIntoString ("<br>") << " | one level for the whole kit, one for each track alone | " << juce::String (kit.levelGap, 1) << " LU |\n";
         if (finale.end > 0)
-            md << "| " << clock (finale.start, false) << " | 1 raw, 9 with two or three more plugins in each, 4 with all | One song, all " << numEffects << " | The raw mix, then two more plugins in every bar | drums, bass, vocal chops, vocal, synth, keys | all " << numEffects << " | "
+            md << "| " << clock (finale.start, false) << " | 1 raw, 9 with two or three more plugins in each, 4 with all | One song, all " << numEffects << " | The raw mix, then two or three more plugins in every bar | drums, bass, vocal chops, vocal, synth, keys | all " << numEffects << " | "
                << finale.settings.joinIntoString ("<br>") << " | each matched by itself | " << juce::String (finale.levelGap, 1) << " LU |\n";
         md << "\n## Credits\n\n";
         for (const auto& c : credits)
@@ -2359,7 +2474,8 @@ private:
     Mode mode;
     std::set<int> only;
     std::map<juce::String, Stereo> loops;
-    Stereo hook, beatLoop, club, melody, rawMix, badMix, thinLoop, ampedRiff, pianoInHall;
+    Stereo hook, beatLoop, club, melody, rawMix, badMix, thinLoop, lowEnd, hallKit, ampedRiff, pianoInHall, guitarInHall;
+    static constexpr int fogBars = 9; // of guitarInHall: two bars, four more, and three where only the hall rings
     FILE* video = nullptr;
     int framesWritten = 0;
     std::vector<Log> logs;
