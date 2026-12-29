@@ -734,7 +734,7 @@ Breath and S sounds pass through untouched. The voice comes 200 ms late, because
 ---
 
 #### Portsari (Gate) · key `portsari`
-Decides who gets in. *Portsari* is Finnish for a bouncer. Loud enough, and the door opens; too quiet, and it stays shut. That takes the hi-hat out of a snare mic, the hum out of a guitar's pauses and the headphones out of a vocal, and it makes drums stop dead like they did in the 80s. The bouncer shows what is going on: arms crossed when it is shut, an arm out when somebody gets in. In the graph, everything that got in is colored; drag the line to set Threshold. **Best on:** single drums, room mics, vocals, guitars, noisy synths.
+Decides who gets in. *Portsari* is Finnish for a bouncer. Loud enough, and the door opens; too quiet, and it stays shut. That takes the hi-hat out of a snare mic, the hum out of a guitar's pauses and the headphones out of a vocal, and it makes drums stop dead like they did in the 80s. The bouncer shows what is going on: a gloved palm held up when it is shut, an arm out when somebody gets in. In the graph, everything that got in is colored; drag the line to set Threshold. **Best on:** single drums, room mics, vocals, guitars, noisy synths.
 
 | Control | ID | Range (default) | Low → Mid → High |
 |---|---|---|---|

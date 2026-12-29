@@ -9,7 +9,7 @@ namespace
     juce::Path svg (const char* d) { return juce::Drawable::parseSVGPath (d); }
 
     /** A nightclub's door from the street. It stands open as far as the gate does, and the bouncer lets people in
-        or folds the arms. */
+        or holds up a hand. */
     void drawDoor (juce::Graphics& g, juce::Rectangle<float> o, const Inks& inks, const Reading& r)
     {
         const juce::Graphics::ScopedSaveState save (g);
@@ -25,7 +25,7 @@ namespace
         auto stroke = [&] (const char* d, juce::Colour c, float w) { g.setColour (c); g.strokePath (svg (d), juce::PathStrokeType (w * s, juce::PathStrokeType::curved, juce::PathStrokeType::rounded), place); };
 
         const float opening = r.on ? r.as<Portsari>().getOpening() : 0.0f;
-        const juce::Colour black (0xff121015), polo (0xff1d1a22), fold (0xff3b3644), glove (0xff625d70), skin (0xffe2ab8a), street (0xff2a262d),
+        const juce::Colour black (0xff121015), polo (0xff1d1a22), fold (0xff3b3644), glove (0xff6d6779), cuff (0xffa39db0), skin (0xffe2ab8a), street (0xff2a262d),
                            brick (inks.third), mortar (brick.darker (0.35f)), light (0xffffd98a), leaf (0xff254a52), leafEdge (0xff3b6b74);
 
         // The wall and the street.
@@ -137,15 +137,18 @@ namespace
         else
         {
             stroke ("M137.5 54.4 L144.5 54.4", black, 1.3f);
-            stroke ("M124 97 L150 93", skin.darker (0.12f), 7.5f);
-            stroke ("M158 97 L132 94", skin, 7.5f);
-            stroke ("M123.5 78 L123 95", polo.brighter (0.1f), 10.0f);
-            stroke ("M158.5 78 L159 95", polo.brighter (0.1f), 10.0f);
-            stroke ("M138 94.7 L131 93.4", glove, 9.5f); // the gloves are on: nobody gets in
-            stroke ("M126.5 91 L132.5 92 M126.3 93.6 L132.2 94.6 M127 96.2 L132 97", black, 0.9f);
-            stroke ("M142 90 L141 100", glove.brighter (0.5f), 2.2f);
-            stroke ("M152.5 92 L156.5 89", glove, 8.5f);
-            stroke ("M154.6 86.6 L157.6 90.4 M157.2 85.4 L159.6 88.6", black, 0.9f);
+            stroke ("M159.5 94 L160 112", skin, 7.0f);
+            stroke ("M158.5 76 L159.5 93", polo, 10.5f);
+            stroke ("M157.2 110.5 L163 110.3", cuff, 2.4f);
+            disc (160.0f, 116.5f, 5.0f, glove);
+            // Stop: the palm of a glove, held out at whoever is next.
+            stroke ("M115 89 L109.5 84", skin, 8.0f);
+            stroke ("M124 77 L115.5 87.5", polo, 11.0f);
+            stroke ("M102.2 63 L101.2 54.5 M106.3 62 L106 51.5 M110.4 62 L110.9 52.5 M114.3 64 L115.6 56.5", glove, 3.7f);
+            stroke ("M114.5 74 L119.8 67.5", glove, 4.0f);
+            fill ("M100.3 62 L116.2 62 L116 75 Q115 81 111.5 82 L105.5 82 Q101.5 81 100.6 75Z", glove);
+            fill ("M102.5 66 L113.8 66 L113.4 74 Q108 79 103 74Z", cuff);
+            stroke ("M104.5 82.6 L112.5 82.6", cuff, 2.8f);
         }
     }
 } // namespace
