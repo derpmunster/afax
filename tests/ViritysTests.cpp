@@ -311,6 +311,95 @@ TEST_CASE ("Viritys glides where the voice slides and holds the note where it on
     CHECK (listen (0.0f, wobble, 0.5, 2.7, 57.0).second < 0.6);
 }
 
+TEST_CASE ("Viritys jumps to no note that is shorter than Shortest Note", "[viritys]")
+{
+    // A scale up and down in notes of this many milliseconds. Counts the notes that come out, and how long the shortest one is.
+    const auto run = [] (float shortest, double each)
+    {
+        const std::array<int, 16> scale { 60, 62, 64, 65, 67, 69, 71, 72, 74, 72, 71, 69, 67, 65, 64, 62 };
+        const auto tune = [&] (double t) // a singer takes a hundredth of a second from one note to the next
+        {
+            const double x = std::max (0.0, 1000.0 * (t - 0.5) / each), part = x - std::floor (x);
+            const auto at = [&] (int k) { return (double) scale[(size_t) (k % 16)]; };
+            const int k = std::min (32, (int) x);
+            return k == 32 ? 60.0 : at (k) + (at (k + 1) - at (k)) * juce::jlimit (0.0, 1.0, (part - 1.0) * each / 10.0 + 1.0);
+        };
+        Moped r ({ { "speed", 0.0f }, { "shortest", shortest } });
+        const auto voice = sing (0.5 + 0.032 * each + 0.8, tune);
+        int notes = 0, before = 0;
+        double since = 0.0, least = 10.0;
+        for (int at = 0; at + 64 <= voice.getNumSamples(); at += 64)
+        {
+            auto block = part (voice, at / rate, 64 / rate);
+            juce::MidiBuffer midi;
+            r.p.processBlock (block, midi);
+            const float hz = r.fx().getNotes().second;
+            const int note = hz > 0.0f ? juce::roundToInt (69.0 + 12.0 * std::log2 (hz / 440.0)) : 0;
+            const double off = hz > 0.0f ? std::abs (69.0 + 12.0 * std::log2 (hz / 440.0) - note) : 1.0;
+            if (note == before || off > 0.1)
+                continue;
+            if (before > 0 && notes > 0)
+                least = std::min (least, at / rate - since);
+            ++notes;
+            before = note;
+            since = at / rate;
+        }
+        return std::pair { notes, 1000.0 * least };
+    };
+
+    CHECK (run (60.0f, 62.5).first >= 29); // 32nd notes at 120 BPM: nearly all of them
+    CHECK (run (30.0f, 45.0).first >= 28);
+    CHECK (run (160.0f, 200.0).first >= 31);
+    for (float shortest : { 100.0f, 160.0f, 250.0f, 400.0f })
+        for (double each : { 62.5, 90.0, 130.0 })
+        {
+            INFO ("Shortest Note " << shortest << " ms, notes of " << each << " ms");
+            if (each < 0.8 * shortest)
+                CHECK (run (shortest, each).second > 0.8 * shortest);
+        }
+}
+
+TEST_CASE ("Viritys closes the holes in a word and passes over scraps of a note", "[viritys]")
+{
+    // The voice squeaks for 12 ms, rumbles for 16 ms without a note, and ends each word in 20 ms of something else.
+    Moped r ({ { "speed", 10.0f } });
+    auto voice = sing (4.0, [] (double t)
+                       {
+                           const double x = std::fmod (t, 0.8);
+                           return x > 0.3 && x < 0.312 ? 66.0 : x > 0.6 ? 49.0 : 57.3;
+                       });
+    juce::Random random (3);
+    float rumble = 0.0f;
+    for (int i = 0; i < voice.getNumSamples(); ++i)
+    {
+        const double x = std::fmod (i / rate, 0.8);
+        const bool hole = x > 0.45 && x < 0.466, quiet = x > 0.62;
+        rumble += 0.05f * (random.nextFloat() - 0.5f - rumble);
+        if (hole || quiet)
+            for (int ch = 0; ch < 2; ++ch)
+                voice.setSample (ch, i, (hole ? 1.0f : 0.001f) * rumble);
+    }
+    int silent = 0, off = 0, all = 0;
+    const double late = r.fx().getLatencySamples() / rate;
+    for (int at = 0; at + 64 <= voice.getNumSamples(); at += 64)
+    {
+        auto block = part (voice, at / rate, 64 / rate);
+        juce::MidiBuffer midi;
+        r.p.processBlock (block, midi);
+        const double t = at / rate - late, x = std::fmod (t, 0.8);
+        if (t < 0.8 || x < 0.02 || x > 0.7)
+            continue;
+        const float hz = r.fx().getNotes().second;
+        const double note = hz > 0.0f ? 69.0 + 12.0 * std::log2 (hz / 440.0) : 0.0;
+        ++all;
+        silent += x < 0.58 && hz <= 0.0f ? 1 : 0;
+        off += hz > 0.0f && std::abs (note - 57.0) > 0.5 ? 1 : 0;
+    }
+    CHECK (all > 1000);
+    CHECK (silent == 0);
+    CHECK (off == 0);
+}
+
 TEST_CASE ("Viritys: Speed, Correct, Tolerance and Humanize leave as much of the singer as they say", "[viritys]")
 {
     const auto flat = [] (double) { return 59.7; };

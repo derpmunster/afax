@@ -72,7 +72,7 @@ public:
         hiss.reset();
         due.reset();
         past = {};
-        finds = {};
+        finds = tidy = {};
         ways = {};
         usual = loudest = 0.0f;
         marks = {};
@@ -82,6 +82,7 @@ public:
         sum = hissSum = 0.0f;
         lastPeriod = 0.0f;
         inNote = false;
+        waveLength = 0.0f;
     }
 
     /** Listens to one more sample; `place` is where it lies in the memory. */
@@ -125,7 +126,7 @@ public:
     }
 
     std::int64_t numFinds() const noexcept { return found; }
-    const Find& getFind (std::int64_t k) const noexcept { return finds[(size_t) (k % (std::int64_t) finds.size())]; }
+    const Find& getFind (std::int64_t k) const noexcept { return (looksBack ? tidy : finds)[(size_t) (k % (std::int64_t) finds.size())]; }
 
     const Mark& newest() const noexcept { return get (count - 1); }
     std::int64_t numMarks() const noexcept { return count; }
@@ -191,7 +192,7 @@ private:
             const float below = 10.0f * std::log10 ((loudest + 1.0e-12f) / (heard.power + 1.0e-12f));
             const float doubt = juce::jlimit (0.0f, 0.4f, 0.015f * (below - 32.0f)) + (heard.hiss > 0.4f ? 0.25f : 0.0f);
             std::array<Way, maxWays> all {};
-            size_t n = 1;
+            size_t used = 1;
             for (int k = shortest; k <= longest; ++k)
                 if (peak (k) && match[(size_t) k] > 0.3f)
                 {
@@ -203,15 +204,15 @@ private:
                     w.cost = 1.0f - w.clarity + 2.0f * std::max (0.0f, 0.5f - w.clarity) + 0.1f * std::log2 (shift / (float) shortest) + doubt;
                     if (usual > 0.0f)
                         w.cost += 0.12f * std::max (0.0f, std::abs (std::log2 (w.period / usual)) - 0.7f);
-                    size_t to = n;
-                    if (n == all.size()) // no room: the worst one goes
+                    size_t to = used;
+                    if (used == all.size()) // no room: the worst one goes
                         to = (size_t) (std::max_element (all.begin() + 1, all.end(), [] (const Way& a, const Way& b) { return a.cost < b.cost; }) - all.begin());
                     else
-                        ++n;
-                    if (to == n - 1 || all[to].cost > w.cost)
+                        ++used;
+                    if (to == used - 1 || all[to].cost > w.cost)
                         all[to] = w;
                 }
-            goOn (all, n, place);
+            goOn (all, used, place);
             return;
         }
         // Longer shifts match as well: they are whole multiples of the wave. The shortest good one is the
@@ -308,10 +309,134 @@ private:
             f.centre = w.all[way].centre;
             way = w.all[way].from;
         }
+        tidyUp();
         if (newest >= 25) // where the voice usually is
             if (const auto& f = finds[(size_t) ((newest - 25) % (std::int64_t) finds.size())]; f.period > 0.0f && f.clarity > 0.8f)
                 usual = usual > 0.0f ? usual * std::pow (f.period / usual, 0.004f) : f.period;
     }
+
+    /** A part of the finds in which the pitch goes on without a leap. */
+    struct Piece
+    {
+        std::int64_t start = 0, end = 0;
+        float first = 0.0f, last = 0.0f; // the pitch at both ends, as log2 of the period
+        float worth = 0.0f;              // of the best row of pieces up to this one, in finds
+        int from = -1;                   // the one before it in that row
+        bool goesOn = false;             // where that one stopped
+    };
+
+    /** Takes out what no voice does: leaps for a moment, scraps of a note, and holes in the middle of a word. Of all the
+        pieces of pitch it keeps the row that explains the most with the fewest new beginnings. */
+    void tidyUp() noexcept
+    {
+        constexpr int window = 64;
+        const auto newest = found - 1, begin = std::max<std::int64_t> (0, newest - window + 1);
+        const auto raw = [&] (std::int64_t k) -> const Find& { return finds[(size_t) (k % (std::int64_t) finds.size())]; };
+        const auto out = [&] (std::int64_t k) -> Find& { return tidy[(size_t) (k % (std::int64_t) tidy.size())]; };
+        const auto noiseIn = [&] (std::int64_t a, std::int64_t b) // between two finds
+        {
+            float all = 0.0f;
+            for (std::int64_t k = a + 1; k < b; ++k)
+                all += raw (k).hiss;
+            return b > a + 1 ? all / (float) (b - a - 1) : 0.0f;
+        };
+        const auto middleOf = [] (auto&& find, std::int64_t a, std::int64_t b) // the median of up to five
+        {
+            std::array<float, 5> line {};
+            size_t used = 0;
+            for (std::int64_t k = a; k <= b && used < line.size(); ++k, ++used)
+            {
+                const float x = std::log2 (find (k).period);
+                size_t to = used;
+                for (; to > 0 && line[to - 1] > x; --to)
+                    line[to] = line[to - 1];
+                line[to] = x;
+            }
+            return line[used / 2];
+        };
+        std::array<Piece, window + 1> pieces {};
+        int n = 0;
+        if (begin > 0 && out (begin - 1).period > 0.0f) // what was there before
+        {
+            std::int64_t a = begin - 1;
+            while (a > std::max<std::int64_t> (0, begin - 5) && out (a - 1).period > 0.0f)
+                --a;
+            const float last = middleOf (out, a, begin - 1);
+            pieces[(size_t) n++] = { begin - 1, begin - 1, last, last, scrap };
+        }
+        const int old = n;
+        for (std::int64_t k = begin; k <= newest; ++k)
+            if (raw (k).period > 0.0f)
+            {
+                if (n > old && pieces[(size_t) n - 1].end == k - 1 && std::abs (std::log2 (raw (k).period / raw (k - 1).period)) < 0.1f)
+                    pieces[(size_t) n - 1].end = k;
+                else
+                    pieces[(size_t) n++] = { k, k };
+            }
+        int best = -1; // the piece that the best row ends with
+        for (int i = 0; i < n; ++i)
+        {
+            auto& p = pieces[(size_t) i];
+            if (i >= old)
+            {
+                p.first = middleOf (raw, p.start, p.end);
+                p.last = middleOf (raw, std::max (p.start, p.end - 4), p.end);
+                float length = 0.0f;
+                for (std::int64_t k = p.start; k <= p.end; ++k)
+                    length += juce::jlimit (0.25f, 1.0f, 2.0f * (raw (k).clarity - 0.3f));
+                // Who can't look ahead has to believe in a new word at once, and soon in a leap.
+                const bool alone = i == 0 || p.start - pieces[(size_t) i - 1].end > scrap;
+                const float anew = p.end < newest ? (float) scrap : alone ? 0.0f : 4.0f;
+                p.worth = (best >= 0 ? pieces[(size_t) best].worth : 0.0f) - anew;
+                p.from = best;
+                for (int j = i - 1; j >= 0 && p.start - pieces[(size_t) j].end <= scrap; --j)
+                    if (const auto& b = pieces[(size_t) j]; b.worth > p.worth && std::abs (p.first - b.last) < 0.125f + 0.02f * (float) (p.start - b.end - 1))
+                    {
+                        const float worth = b.worth - (float) (p.start - b.end - 1) * (noiseIn (b.end, p.start) > 0.4f ? 2.0f : 0.5f);
+                        if (worth <= p.worth)
+                            continue;
+                        p.worth = worth;
+                        p.from = j;
+                        p.goesOn = true;
+                    }
+                p.worth += length;
+            }
+            if (p.worth > 0.0f && (best < 0 || p.worth >= pieces[(size_t) best].worth))
+                best = i;
+        }
+        for (std::int64_t k = begin; k <= newest; ++k)
+        {
+            out (k) = raw (k);
+            out (k).period = 0.0f;
+        }
+        if (best >= 0) // a leap that may turn out to be none
+            for (std::int64_t k = std::max (newest - 5, pieces[(size_t) best].end + 1); k <= newest; ++k)
+                if (raw (k).period > 0.0f && k - pieces[(size_t) best].end <= scrap)
+                    out (k).period = std::exp2 (pieces[(size_t) best].last);
+        for (int i = best; i >= old; i = pieces[(size_t) i].from)
+        {
+            const auto& p = pieces[(size_t) i];
+            for (std::int64_t k = p.start; k <= p.end; ++k)
+                out (k).period = raw (k).period;
+            if (p.from < 0)
+                break;
+            const auto& before = pieces[(size_t) p.from];
+            const auto hole = p.start - before.end - 1;
+            if (hole > (p.goesOn ? scrap : 5))
+                continue;
+            if (noiseIn (before.end, p.start) > 0.4f)
+                continue; // a consonant
+            for (std::int64_t k = before.end + 1; k < p.start; ++k)
+            {
+                const auto part = (float) (k - before.end) / (float) (hole + 1);
+                auto& f = out (k);
+                f.period = std::exp2 (p.goesOn ? before.last + part * (p.first - before.last) : part < 0.5f ? before.last : p.first);
+                f.clarity = 0.5f;
+                f.centre = out (before.end).centre + (double) part * (raw (p.start).centre - out (before.end).centre);
+            }
+        }
+    }
+    static constexpr int scrap = 10; // finds: a note that is over in 40 ms was none
 
     /** The note around a place. One search in between that hears another note than the two beside it is wrong. */
     Find findNear (double place) const noexcept
@@ -321,7 +446,7 @@ private:
         double away = 1.0e12;
         for (std::int64_t k = last; k >= first; --k)
         {
-            const double d = std::abs (finds[(size_t) (k % (std::int64_t) finds.size())].centre - place);
+            const double d = std::abs (getFind (k).centre - place);
             if (d < away)
             {
                 away = d;
@@ -330,7 +455,7 @@ private:
             else if (d > away + 0.05 * sr)
                 break;
         }
-        auto find = [this] (std::int64_t k) -> const Find& { return finds[(size_t) (k % (std::int64_t) finds.size())]; };
+        auto find = [this] (std::int64_t k) -> const Find& { return getFind (k); };
         Find f = find (best);
         if (best > first && best < last)
         {
@@ -350,11 +475,13 @@ private:
         const auto guess = findNear (from.place + 0.5 * (inNote ? from.period : plain));
         const bool note = looksBack ? guess.period > 0.0f : guess.period > 0.0f && guess.clarity > (inNote ? 0.45f : 0.55f) + (guess.hiss > 0.4f ? 0.25f : 0.0f);
         double period = plain * (1.0f + 0.2f * randomAt (count)); // uneven, so breath doesn't get a pitch
+        if (looksBack && inNote)
+            period = waveLength; // the last wave of a word is as long as the one before
         if (note)
         {
             if (from.place + 1.5 * guess.period + 0.05 * guess.period + 3.0 > ready)
                 return false;
-            period = bestFit (sound, from.place, guess.period);
+            period = waveLength = bestFit (sound, from.place, guess.period);
         }
         else if (from.place + period + 0.5 * plain > ready)
             return false;
@@ -438,7 +565,7 @@ private:
     std::vector<float> piece; // for bestFit: the wave and the one after it
     int head = 0, untilSearch = 0;
     float sum = 0.0f, hissSum = 0.0f, lastPeriod = 0.0f;
-    std::array<Find, 128> finds {};
+    std::array<Find, 128> finds {}, tidy {};
     std::int64_t found = 0;
     std::array<Ways, 128> ways {};
     float usual = 0.0f, loudest = 0.0f; // the period the voice mostly has, and its power
@@ -446,6 +573,7 @@ private:
     std::array<Mark, 1024> marks {};
     std::int64_t count = 1;
     bool inNote = false;
+    float waveLength = 0.0f; // of the last wave with a note
 };
 
 } // namespace afax::dsp

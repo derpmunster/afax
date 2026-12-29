@@ -18,7 +18,8 @@ public:
     enum P { key, scale, findKey, speed, correct, humanize, flutter,
              formant, mumble, harmony, harmonyLevel, vibrato, vibratoRate, voice, live,
              tolerance, trills, transpose, a4,
-             firstNote, numParams = firstNote + 12 };
+             firstNote, shortest = firstNote + 12, // v1.4.0
+             numParams };
 
     enum Scale { chromatic, major, minor, harmonicMinor, majorPentatonic, minorPentatonic, blues, dorian, phrygian, lydian, mixolydian, myNotes, numScales };
 
@@ -51,6 +52,11 @@ public:
         setGroup ("My Notes");
         for (int k = 0; k < 12; ++k)
             addBool (g, "note" + juce::String (k), keyNames()[k], true, false);
+        // v1.4.0 (appended).
+        setVersionHint (8);
+        setGroup ("Tune");
+        addFloat (g, "shortest", "Shortest Note", 30.0f, 400.0f, 160.0f, Unit::ms, true, 120.0f);
+        showBehind ("shortest", "speed");
     }
 
     static const juce::StringArray& keyNames()
@@ -239,6 +245,7 @@ private:
         s.correct = 0.01f * p (correct);
         s.humanize = 0.01f * p (humanize);
         s.tolerance = 0.01f * p (tolerance);
+        s.shortestMs = p (shortest);
         s.flutter = pb (flutter);
         s.trills = 0.01f * p (trills);
         s.size = p (formant);

@@ -431,6 +431,7 @@ namespace
             { "viritys.key", "The key of your song. Find Key can listen and set it for you." },
             { "viritys.scale", "Which notes are allowed. Chromatic is all twelve: safe, but it also keeps wrong ones that are close." },
             { "viritys.speed", "How fast the voice is pulled to the note. 0 is the hard, stepped sound; 40 and up sounds natural." },
+            { "viritys.shortest", "It never jumps to a note shorter than this. Up for a rough take, down for fast runs: 60 ms is a 32nd note at 120 BPM." },
             { "viritys.correct", "How far it is pulled: 100 all the way to the note, 50 half of the way." },
             { "viritys.humanize", "Lets held notes breathe: their own vibrato stays, while short notes are still tuned quickly." },
             { "viritys.flutter", "Jumps rapidly between notes, as in mumble rap. Off holds one note, and lets a sung vibrato through." },

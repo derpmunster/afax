@@ -458,11 +458,11 @@ A scene of its own at 1:50, and the voice of the closing song. Every other scene
 Eetu: "we need stacks in the demo reel", "let's use the niilbongo multikits", "quick cuts to each channel", "and then on off for the whole stack". Two scenes before the closing song: *Hip-Hop: Mumble Rap, Lost in the Haze* comes on one effect per bar on the reel's singer, and NiilBongo's Synthwave kit plays on eight tracks, each through its own ready-made stack. The kit goes in at the level NiilBongo gives it, because its stacks were set at that level; a track that plays alone is turned up or down after its stack, dry and wet alike, and the whole kit gets one level for all eight stacks. The two existing plugins in a row (Kaikuu into Kaivo) stay as they were. Approved by Eetu on 2026-12-28 (card "Approve the new demo reel with stacks and publish 1.3?").
 
 ## D116: Viritys keeps its calm with a rough voice (Eetu, 2026-12-28)
-Eetu sang into 1.3: "there are still a lot of artifacts and sudden jumps with bad vocals I recorded", and wants them "smoothed out without any jumps". The recordings are Eetu's own and stay out of the repository. 1.3 had only been measured on trained singers. On the four takes it was an octave off for 3 % of the time, and at Speed 10 it made 62 jumps in the pitch that nobody sang; now it is 0.3 % and 26.
+Eetu sang into 1.3: "there are still a lot of artifacts and sudden jumps with bad vocals I recorded", and wants them "smoothed out without any jumps". The recordings are Eetu's own and stay out of the repository. 1.3 had only been measured on trained singers. On the four takes it was an octave off for 3 % of the time, and at Speed 10 it made 62 jumps in the pitch that nobody sang; now it is 0.1 % and 21, and what is left is mostly sung.
 
 **Wrong octaves.** A rough voice repeats after half a wave or after two waves almost as well as after one. `WaveMarks` used to decide on the spot. Now it keeps several ways to hear every moment and takes the way through all of them that jumps the least (`setLooksBack`), and corrects the last moments when that changes. Only Viritys uses it, so Peikko sounds as before. With a Speed above 0 every short mistake used to throw the voice an octave away for a moment, which was probably most of the artifacts.
 
-**Slides glide.** A note was held until the voice was nearer to the next one, so a scoop of eight semitones came out as two or three steps. Now the voice is never held more than 1.6 semitones away from where it is (more where the scale has larger gaps), and a long, fast slide passes as it was sung. A slip of a tenth of a second that comes back, as at a B or a G, is still held flat.
+**Slides glide.** A note was held until the voice was nearer to the next one, so a scoop of eight semitones came out as two or three steps. Now a long, fast slide passes as it was sung. Everything else is held to its note, however far off it is (D117); in Live, where nobody knows what comes next, by 1.6 semitones at most (more where the scale has larger gaps). A slip of a tenth of a second that comes back, as at a B or a G, is still held flat.
 
 **From note to note it takes a moment**: six times Speed, at most a tenth of a second, around the moment when the voice changes. At Speed 0 it is still a step, because that is the sound of hard tuning.
 
@@ -471,3 +471,14 @@ Eetu sang into 1.3: "there are still a lot of artifacts and sudden jumps with ba
 **Single waves** that are more than 0.15 semitones off the ones around them are put right at once, whatever Speed says; they are what makes a voice sound torn. **The harmonies** follow what the first voice did at the same place, not what it does by the time they sing.
 
 Projects made with 1.3 sound smoother with the same settings. There is no switch for the old way: it was a fault, and 1.3 was a day old.
+
+## D117: Shortest Note, a hard rule against jumps (Eetu, 2026-12-29)
+Eetu heard D116's first version: "improved, the goal is no artifact jumps or stutters at all, we can maybe do it as a hard rule on a slider, forbid jumps shorter than a given value", and "Let's go at least 32nd notes there, as some talented singers can do very rapid runs".
+
+**The control** goes from 30 to 400 ms and starts at 160, which was the fixed limit before. No note inside a word is shorter than 85 % of it, because singers aren't machines. At 60 ms, 32nd-note runs at 120 BPM come through, the turn at the top included; only an even back and forth counts as a vibrato then. A new word more than 2.5 semitones away may start sooner. With Flutter on the rule is off: rapid jumps are what that switch is for. It is in milliseconds, not in note lengths, because a voice slips just as long at every tempo.
+
+**The stutters** weren't notes at all, so the rule alone would not have caught them. The four takes had 272: gaps of a few milliseconds in the tuning, scraps of a note, and short leaps, most of them at the edges of words. `WaveMarks::tidyUp` now looks at the pitch as pieces and keeps the row of them that explains the most with the fewest new beginnings. A hole of up to 40 ms in a word is filled, unless it is a consonant; a piece shorter than that which belongs to nothing is left untuned. The last wave of a word used to get a made-up length, which was a wrong note of 5 ms at the end of every word. About 30 are left.
+
+**Speed starts sooner.** With 200 ms of warning, the pull begins up to 30 ms before the voice moves, so it is there in time instead of lagging behind and swinging past. It never reaches over a break in the voice. Below 100 ms, a word also begins on its note instead of being pulled there.
+
+**Presets:** *Fix: Rough Take, No Jumps* is new, and *R&B: Runs Stay Fast, Notes Land* now lets fast runs through.
