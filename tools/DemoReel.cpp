@@ -330,7 +330,8 @@ public:
                 copyBar (loops["strums"], b < 2 ? b : b - 2, in, b * barSamples);
             softenJoin (in, 2 * barSamples, 480);
             softenJoin (in, 6 * barSamples, 1920);
-            guitarInHall = recordedThrough (in, { EffectId::riiverbi, "Keys: Hall 1978, Piano Hangs in the Air", { { "level", 95 }, { "decay", 20 } } });
+            guitarInHall = recordedThrough (in, { EffectId::riiverbi, "Keys: Hall 1978, Piano Hangs in the Air", {} },
+                                            { { "level", { { 0, 34 }, { 5, 34 }, { 6, 100 } } }, { "decay", { { 0, 4 }, { 4.8f, 4 }, { 5.8f, 22 } } } }); // it opens on the last chord, so the chords don't pile up
         }
         pianoInHall = recordedThrough (loops["piano"], { EffectId::riiverbi, "Keys: Grand Piano Hall", { { "decay", 3.6f }, { "level", 34 }, { "damping", 11000 } } });
     }
@@ -1071,7 +1072,7 @@ private:
 
     /** A loop with a plugin already on it, as it might come from the studio. It goes round once before
         it counts, so the reverb of the last bar rings into the first. */
-    static Stereo recordedThrough (const Stereo& loop, const Setting& s)
+    static Stereo recordedThrough (const Stereo& loop, const Setting& s, const std::vector<Move>& moves = {})
     {
         auto p = makeProcessor (s);
         Stereo out (loop.size());
@@ -1081,6 +1082,9 @@ private:
             for (int at = 0; at + frameSamples <= loop.size(); at += frameSamples)
             {
                 readFrame (loop, at, buf);
+                for (auto& m : moves)
+                    if (auto* param = findParam (*p, s.effect, m.param))
+                        param->setValueNotifyingHost (moveValue (m, *param, (float) at / (float) barSamples));
                 p->processBlock (buf, midi);
                 std::copy_n (buf.getReadPointer (0), frameSamples, out.l.begin() + at);
                 std::copy_n (buf.getReadPointer (1), frameSamples, out.r.begin() + at);
