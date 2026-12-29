@@ -117,10 +117,10 @@ namespace
         fill ("M133 60.5 L141 66.5 L137 71 L130.5 63.5Z M149 60.5 L141 66.5 L145 71 L151.5 63.5Z", fold); // the collar
         disc (128.9f, 45.0f, 2.8f, skin);
         disc (153.1f, 45.0f, 2.8f, skin);
-        rect (127.5f, 73.0f, 27.0f, 14.0f, juce::Colour (0xffffd800)); // the tag that the job requires
+        rect (129.5f, 73.0f, 23.0f, 14.0f, juce::Colour (0xffffd800)); // the tag that the job requires
         g.setColour (black);
         g.setFont (type::semibold (15.0f * s));
-        g.drawText ("JV", box (127.5f, 73.0f, 27.0f, 14.0f), juce::Justification::centred, false);
+        g.drawText ("JV", box (129.5f, 73.0f, 23.0f, 14.0f), juce::Justification::centred, false);
         fill ("M129.5 40 Q129.5 28 141 28 Q152.5 28 152.5 40 L152 50 Q150.5 60 141 60 Q131.5 60 130 50Z", skin);
         fill ("M130.5 41 L151.5 41 L150.5 46.5 Q147 48.5 142.5 45.5 L139.5 45.5 Q135 48.5 131.5 46.5Z", black); // sunglasses at night
         stroke ("M154 46 Q157 52 153.5 57 Q152 60 153 64", juce::Colour (0xffefe6d6), 1.0f); // the earpiece
@@ -132,7 +132,6 @@ namespace
             disc (103.0f, 96.5f, 4.6f, skin);
             stroke ("M159.5 94 L160 114", skin, 7.0f);
             stroke ("M158.5 76 L159.5 93", polo, 10.5f);
-            stroke ("M153.6 78 L154.4 96", fold, 1.2f);
             disc (160.0f, 118.0f, 4.6f, skin);
         }
         else
