@@ -11,6 +11,7 @@
 #include "Moltibandi.h"
 #include "Nakkimuki.h"
 #include "Peikko.h"
+#include "Portsari.h"
 #include "Presoori.h"
 #include "Riiverbi.h"
 #include "Suodatin.h"
@@ -56,6 +57,7 @@ namespace
         add<Takakontti> (result, only);
         add<Viritys> (result, only);
         add<Tuiske> (result, only);
+        add<Portsari> (result, only);
 
         for (size_t i = 0; i < result.size(); ++i)
             jassert (result[i] == nullptr || (size_t) result[i]->getId() == i);

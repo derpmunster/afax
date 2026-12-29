@@ -76,6 +76,7 @@ target_sources(AFAX PRIVATE
     src/LampPresets.cpp
     src/EchoMachinePresets.cpp
     src/TuiskePresets.cpp
+    src/PortsariPresets.cpp
     src/MovementPresets.cpp
     src/PresetTags.cpp
     src/PluginProcessor.cpp
@@ -90,6 +91,7 @@ target_sources(AFAX PRIVATE
     src/ui/faceplates/Boot.cpp
     src/ui/faceplates/Cup.cpp
     src/ui/faceplates/Denim.cpp
+    src/ui/faceplates/Door.cpp
     src/ui/faceplates/Exam.cpp
     src/ui/faceplates/Forest.cpp
     src/ui/faceplates/Garage.cpp

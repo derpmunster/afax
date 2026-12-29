@@ -109,6 +109,8 @@ public:
     static constexpr int gainMomentsPerSecond = 100;
     virtual bool hasGainHistory() const { return false; }
     virtual unsigned readGainHistory (GainMoment* /*dest*/, int /*num*/) const { return 0; }
+    /** True when the history is that of a gate: it shows who got in, not how far the sound was turned down. */
+    virtual bool isGate() const { return false; }
 
     /** The note that comes in and the note that goes out right now, in Hz; 0 for none. Any thread. */
     virtual std::pair<float, float> getNotes() const { return {}; }

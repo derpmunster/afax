@@ -483,6 +483,24 @@ namespace
             { "tuiske.airfreq", "Where Air starts. Higher is finer, lower is brighter." },
             { "tuiske.presencefreq", "Where Presence starts, and where Body ends." },
             { "tuiske.lows", "The same below 100 Hz, for a kick's tail or a room. Leave it at zero for a voice." },
+
+            // Portsari
+            { "portsari.mode", "Gate lets loud sounds in and keeps quiet ones out. Duck makes room whenever something loud comes. Expand opens bit by bit." },
+            { "portsari.threshold", "How loud a sound has to be to get in. Or drag the line in the graph." },
+            { "portsari.find", "Switch it on and play the track: it sets Threshold between the hits and the bleed, then switches itself off." },
+            { "portsari.range", "How far the rest is turned down. 10 to 20 dB sounds natural; 80 dB shuts it out." },
+            { "portsari.hold", "How long the door stays open after a hit. With a short Release, this sets the length of the sound." },
+            { "portsari.release", "How long the door takes to fall shut." },
+            { "portsari.tail", "The highs go first and the lows ring on, like a door that falls shut on a loud room. Does nothing in Duck." },
+            { "portsari.listenfor", "What the gate listens for. The sound itself isn't filtered: choose Snare, and the snare opens it but the hi-hat doesn't." },
+            { "portsari.attack", "How long the door takes to open. Turn it up if a bass or a pad clicks." },
+            { "portsari.lookahead", "Opens the door a little before the hit, so nothing of it is lost. The whole sound comes later by as much." },
+            { "portsari.ratio", "Only in Expand: how much quieter a quiet sound gets. At 2:1, 10 dB below Threshold comes out 20 dB below." },
+            { "portsari.hysteresis", "How far below Threshold a sound has to fall before the door shuts. Turn it up if the gate chatters." },
+            { "portsari.low", "The gate doesn't hear anything lower than this. It works on top of Listen For." },
+            { "portsari.high", "The gate doesn't hear anything higher than this. It works on top of Listen For." },
+            { "portsari.scsource", "External: the sidechain input opens the gate instead of the sound itself. For a sub under a kick, or a pad chopped by a hi-hat." },
+            { "portsari.sclisten", "Lets you hear what the gate hears, while you set Listen For and the limits." },
         };
         return t;
     }

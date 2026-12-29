@@ -320,3 +320,13 @@ Brief: `docs/prompts/INSTALLER_1_0.md` (approved by Eetu, 2026-12-22). From here
 | --- | --- |
 | Vocal air that lifts breath and leaves loud words alone (D120). Eetu chose the name and the blizzard | done; "approved", Eetu 2026-12-29 |
 | Presets and stacks (D122) | 35 presets and three stacks |
+
+## After v1.3: Portsari, the 21st effect (2026-12-29)
+
+| Item | Status |
+| --- | --- |
+| A gate that listens for one instrument, with Duck and Expand (D125). Eetu approved the idea and the name | done, "sound approved", Eetu 2026-12-29 |
+| Find Threshold sets the line by listening (D126) | done |
+| Soft Tail: the highs go before the lows (D127) | done, "sound approved", Eetu 2026-12-29 |
+| Presets | 44, set on 82 recordings |
+| CPU | 0.1 to 0.2 % of one core |

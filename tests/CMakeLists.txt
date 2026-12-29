@@ -25,6 +25,7 @@ add_executable(afax_tests
     PeikkoTests.cpp
     RepeatTests.cpp
     EchoMachineTests.cpp
+    PortsariTests.cpp
     TakakonttiTests.cpp
     ViritysTests.cpp
     TuiskeTests.cpp

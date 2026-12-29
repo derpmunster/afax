@@ -9,7 +9,7 @@
 
 ### What is ÄfÄX?
 
-ÄfÄX (say it "ef-ax", like a Finn saying "FX") is one plugin that holds 20 audio effects, up to eight of them in a chain: EQ, compressors, a mastering chain, delay, reverb, flanger, phaser, distortion, bitcrusher, a fattener, a limiter, a de-esser, chorus, analog warmth, a filter, a pitch and voice changer, pitch correction and vocal air. You pick an effect from the menu at the top, add more with **+ Add effect**, or load a ready-made **stack**. Only the effects in the chain use CPU and memory. Every effect has a short Simple view, a full Advanced view and its own folder of factory presets named after the job they do.
+ÄfÄX (say it "ef-ax", like a Finn saying "FX") is one plugin that holds 21 audio effects, up to eight of them in a chain: EQ, compressors, a mastering chain, delay, reverb, flanger, phaser, distortion, bitcrusher, a fattener, a limiter, a de-esser, chorus, analog warmth, a filter, a pitch and voice changer, pitch correction, a gate and vocal air. You pick an effect from the menu at the top, add more with **+ Add effect**, or load a ready-made **stack**. Only the effects in the chain use CPU and memory. Every effect has a short Simple view, a full Advanced view and its own folder of factory presets named after the job they do.
 
 ### Quick Start in 30 seconds
 
@@ -58,7 +58,7 @@ Close your DAW first, click through the pages, and open the DAW again. Everythin
 
 ### The 2am explanation
 
-Think of ÄfÄX as a rack with 20 units to choose from and room for eight of them. It opens with one. Need an EQ? Iikuu. Need grit? Räyhääjä. Want another effect after it? Click **+ Add effect**, and the sound goes through both, from left to right. Only the effects in the chain use CPU and memory, and one that has nothing to do goes to sleep.
+Think of ÄfÄX as a rack with 21 units to choose from and room for eight of them. It opens with one. Need an EQ? Iikuu. Need grit? Räyhääjä. Want another effect after it? Click **+ Add effect**, and the sound goes through both, from left to right. Only the effects in the chain use CPU and memory, and one that has nothing to do goes to sleep.
 
 The "advanced but simple" bit comes from the two views. **Simple** shows the 5 to 7 controls you'll touch 90 % of the time. **Advanced** shows every control, grouped in rows. The controls always sit in the same places, and every effect has its own faceplate, so you can tell at a glance which one is open: Monistaja is an office copier, Kaikuu a submarine's sonar, Kaivo a well, Maisteri a university book, Peikko a troll in the forest, Takakontti a subwoofer in a car boot, and so on.
 
@@ -79,7 +79,7 @@ Input ───┤                                                  ▼
 | 5. Blend | `out = dry + mix × (wet − dry)`. Peikko turns the blend up by what the two lose when they are different notes, so a harmony at 50 % is as loud as either alone. Delta outputs only the difference. Bypass ramps the wet path to zero. | `processUnit()` |
 | 6. Output Gain | Sets the final level of the whole blend. It rests while Bypass is on, so you hear exactly what came in. | `processUnit()` |
 
-Stereo handling: ÄfÄX runs in mono or stereo (input layout = output layout). Most effects process left and right with linked settings, and many have their own stereo controls (Width, Stereo Phase, Stereo Link, per-band Mid/Side/Left/Right routing). An optional stereo **Sidechain** input feeds PaineKompura, Suodatin, MultiKompro and Shhh!, Iikuu's Make Room, the Duck of Kaikuu and Kaivo, and Motion on every effect. With Sidechain (or Duck Source) set to External and no key routed, those effects don't react at all, so nothing moves by surprise. PaineKompura, MultiKompro and Iikuu also say **No key** in the status line, so you know why.
+Stereo handling: ÄfÄX runs in mono or stereo (input layout = output layout). Most effects process left and right with linked settings, and many have their own stereo controls (Width, Stereo Phase, Stereo Link, per-band Mid/Side/Left/Right routing). An optional stereo **Sidechain** input feeds PaineKompura, Portsari, Suodatin, MultiKompro and Shhh!, Iikuu's Make Room, the Duck of Kaikuu and Kaivo, and Motion on every effect. With Sidechain (or Duck Source) set to External and no key routed, those effects don't react at all, so nothing moves by surprise. PaineKompura, MultiKompro and Iikuu also say **No key** in the status line, so you know why.
 
 ### Why would a producer want this?
 
@@ -130,7 +130,7 @@ The **first effect you loaded** has all its controls in your DAW's list, as befo
 
 | Element | What it does | Technical | Try This |
 |---|---|---|---|
-| **Effect name** (`effect`) | It's a menu: click the name to put another of the 20 effects in this place. | Choice 0–19, default Iikuu. Only the chosen effect allocates memory. 30 ms crossfade on switch. | Automate it for a drop: EQ in the verse, Räyhääjä in the chorus. |
+| **Effect name** (`effect`) | It's a menu: click the name to put another of the 21 effects in this place. | Choice 0–20, default Iikuu. Only the chosen effect allocates memory. 30 ms crossfade on switch. | Automate it for a drop: EQ in the verse, Räyhääjä in the chorus. |
 | **‹ Preset box ›** | Shows the loaded preset. Click it to open the preset browser (below). The arrows step to the previous/next preset, and stay inside the filters you set in the browser. | Loading a preset is one undo step. | Step through *Start Here* with the arrows while the track plays. |
 | **Save** | Saves your settings as a user preset. Give it a Purpose and a Source, and the browser's filters find it too. | `.afaxpreset` files in `Documents/AfAX/Presets/<effect>/`. | — |
 | **Bypass** (`bypass`) | You hear the dry input: the whole chain is out. The faceplate loses its signal color, so you can see it from across the room. | Ramps the wet amount to 0, delay-compensated. Default Off. | Use with Level Match on for honest A/B. |
@@ -252,7 +252,7 @@ The bead on the knob shows where the control is right now. The knob itself, and 
 | **Delta** | — | — | — | Checking what an EQ cut, de-esser or compressor removes | — | Turn it off before you bounce, or you'll print only the difference. |
 | **Level Match** | — | — | — | A/B, preset shopping | — | Turn it off while you set a limiter's loudness, because it undoes the loudness you just added. |
 
-### 4.2 The 20 effects
+### 4.2 The 21 effects
 
 Each table lists the **Simple-view** controls with exact ranges and defaults from the code, and what they sound like low → mid → high. The other controls are named under each table; full ranges are in the Preset Reference appendix and `inventory.md`.
 
@@ -792,6 +792,30 @@ Advanced: **Reach** (−60 to 0 dB, −32): how loud a sound may be and still be
 **The old way:** the preset **Vocal: The Two Upper Bands** has the guard, the following and the hiss floor off.
 **Good to know:** it hardly changes how loud the track is, so listen to the ends of words and to the breaths, and use Bypass to hear the difference.
 
+---
+
+#### Portsari (Gate) · key `portsari`
+Decides who gets in. *Portsari* is Finnish for a bouncer. Loud enough, and the door opens; too quiet, and it stays shut. That takes the hi-hat out of a snare mic, the hum out of a guitar's pauses and the headphones out of a vocal, and it makes drums stop dead like they did in the 80s. The bouncer shows what is going on: a gloved palm held up when it is shut, an arm out when somebody gets in. In the graph, everything that got in is colored; drag the line to set Threshold. **Best on:** single drums, room mics, vocals, guitars, noisy synths.
+
+| Control | ID | Range (default) | Low → Mid → High |
+|---|---|---|---|
+| Mode | `portsari.mode` | Gate / Duck / Expand (Gate) | Gate: loud sounds in, quiet ones out · Duck: the other way round, it makes room when something loud comes · Expand: opens bit by bit, the gentle one for voices |
+| Threshold | `portsari.threshold` | −70 to 0 dB (−36) | how loud a sound has to be: too low and the bleed gets in too, too high and soft notes stay outside |
+| Find Threshold | `portsari.find` | Off/On (Off) | play the track: after 3 to 10 seconds it puts Threshold between the hits and the bleed and switches itself off |
+| Range | `portsari.range` | 0–80 dB (40) | how far the rest is turned down: 10 to 20 natural → 40 clean → 80 silence |
+| Hold | `portsari.hold` | 0–1000 ms (40) | how long the door stays open after a hit: 20 to 60 tight drums → 200 to 300 the 80s stop, and the pauses between words |
+| Release | `portsari.release` | 5–4000 ms (150) | how long it takes to fall shut: 10 to 40 chopped → 100 to 200 drums → 400+ voices and pads |
+| Soft Tail | `portsari.tail` | 0–100 % (0) | the highs go first and the lows ring on, like a door that falls shut on a loud room. It makes a gated drum sound shorter instead of cut |
+| Listen For | `portsari.listenfor` | Anything / Kick / Snare / Toms / Hi-Hat / Vocal / Guitar (Anything) | what opens the door. The sound itself isn't filtered: with Snare the hi-hat can't open it, but the snare comes through whole |
+
+Advanced: **Attack** (0.05–100 ms, 0.3): turn it up if a bass or a pad clicks. **Lookahead** (0–10 ms, 2): opens a little before the hit; adds latency. **Expand Ratio** (1.2–10:1, 2): how much quieter a quiet sound gets in Expand. **Hysteresis** (0–20 dB, 4): how far below Threshold a sound has to fall before the door shuts; turn it up if the gate chatters. **Low Limit** (20–4000 Hz) and **High Limit** (100 Hz to 20 kHz): what the gate hears, on top of Listen For. **Sidechain** (Internal/External) and **Sidechain Listen** (hear what the gate hears).
+**Start with Find Threshold.** The presets are set for a track at a normal level, and every track has its own. If the status line says **Nobody gets in**, your track is quieter than the preset expects.
+**The 80s drum sound:** a big reverb first, then Portsari with **Start Here: Drums, 80s Stadium Stop**. The room is huge, and then it is gone. Hold sets how long it lasts. In a stack, put Kaivo before Portsari. (Kaivo's Gated tail does it too, but there only the reverb stops.)
+**Another track as the guest list:** set Sidechain to External and route a track in. A low sine that opens with the kick gives a thin kick a sub. A held pad that opens with the hi-hat plays the hat's rhythm. A reverb return that opens with the snare stops with it.
+**Ducking: Portsari or PaineKompura?** PaineKompura goes down more when the kick is louder. Portsari always goes down by Range, for as long as Hold says.
+**Where in the chain:** first, before compressors. A compressor brings the bleed up, and then the gate has a harder job.
+**Good to know:** a gate doesn't remove noise *under* a sound, only in its pauses.
+
 > **Try This (whole section):** On any effect, set Mix to 0 %, then slowly bring it up while watching Level Match's readout. The point where it starts to sound "different" rather than "louder" is usually your Mix setting.
 
 
@@ -849,6 +873,10 @@ Advanced: **Reach** (−60 to 0 dB, −32): how loud a sound may be and still be
 | Vocal, hard autotune | Viritys › **Start Here: Vocal, Tuned Hard** | Peikko › Melody Nearest Note (doesn't know your key) |
 | Vocal, breath and shine | Tuiske › **Start Here: Vocal, Expensive Air** | Iikuu › Vocal: Airy Pop (lifts the S sounds too) |
 | Vocal, mumble rap | Viritys › **Start Here: Vocal, Mumble Rap** | Murskaaja › Vocal: Radio Robot (harsh, not lazy) |
+| Snare mic full of hi-hat | Portsari › **Start Here: Snare, Keep the Hi-Hat Out** | Portsari › Drums: Loop, Chopped Short (listens to everything, so the hi-hat opens it) |
+| Drums, the big 80s room that stops | Portsari › **Start Here: Drums, 80s Stadium Stop** on a room mic or after a reverb | Portsari › Start Here: Drums, Tight and Dry (the opposite) |
+| Vocal, headphones in the pauses | Portsari › **Fix: Headphone Bleed on a Vocal** | Portsari › Vocal: Rap, Tight Pauses (cuts harder, for a clean take) |
+| Pad with the rhythm of the hats | Portsari › **Sidechain: Pad Chopped by the Hi-Hat (needs key input)** | Murskaaja › House: Stab Gate (a pattern, not your hats) |
 | Vocal, deeper but the same tune | Peikko › **Start Here: Vocal, Same Tune, Bigger Singer** | Peikko › Hip-Hop: Vocal Hook, Octave Down (moves the tune too) |
 | Thin kick, real sub | Nakkimuki › **Kick: Thin Sample, Real Chest** | Iikuu › a low shelf (there is nothing down there to turn up) |
 | S sounds in a finished song | Shhh! › **Mix Bus: Sharp Singer, Finished Song** | Shhh! › Vocal: Bright Voice (made for a voice on its own, hits the hats too) |
@@ -970,6 +998,7 @@ Only these add latency, and ÄfÄX reports it to your DAW so it compensates auto
 | Nakkimuki | Only with Quality High (2x): a few samples |
 | PaineKompura | Lookahead knob, 0–10 ms (default 0 = no latency) |
 | Shhh! | Lookahead knob, 0–5 ms (default 0 = no latency) |
+| Portsari | Lookahead knob, 0–10 ms (default 2 ms = 96 samples at 48 kHz; 0 = no latency) |
 | Väpättäjä | Only in Through-Zero style: equal to Manual (default 2.5 ms) |
 | Räyhääjä | A few samples from the 2×/4× oversampling filters |
 | All others | 0 |
@@ -992,7 +1021,7 @@ It waits for **Start**. Switch it on (or automate it) while the song plays. A pr
 Amount is away from 100 %, or Motion is on. The mark on the knob shows the value in use. Set Amount to 100 % and Motion off to hear exactly what the knobs say.
 
 **My sidechain preset does nothing special.**
-"Sidechain:" presets need a key signal routed into ÄfÄX's sidechain input. The ones marked *(needs key input)* on Kaikuu, Kaivo and Shhh! do nothing until a key arrives. Effects with a key input: Iikuu (Make Room), PaineKompura, Suodatin, MultiKompro, Shhh!, Kaikuu and Kaivo (Duck Source), and every effect while Motion's With is set to Sidechain.
+"Sidechain:" presets need a key signal routed into ÄfÄX's sidechain input. The ones marked *(needs key input)* on Kaikuu, Kaivo and Shhh! do nothing until a key arrives. Effects with a key input: Iikuu (Make Room), PaineKompura, Portsari, Suodatin, MultiKompro, Shhh!, Kaikuu and Kaivo (Duck Source), and every effect while Motion's With is set to Sidechain.
 
 **The latency grew when I added an effect.**
 Latencies add up along the chain, and ÄfÄX reports the sum to your DAW, which lines up the other tracks. An effect that is switched off keeps its latency. Remove it to get rid of it.
@@ -1009,7 +1038,7 @@ Latencies add up along the chain, and ÄfÄX reports the sum to your DAW, which 
 | | |
 |---|---|
 | **Product** | ÄfÄX (file name AfAX), version {{VERSION}} |
-| **Effects** | 20, up to eight at a time in one chain |
+| **Effects** | 21, up to eight at a time in one chain |
 | **Parameters** | {{PARAMS}} ({{GLOBAL_PARAMS}} global + {{EFFECT_PARAMS}} effect), all automatable |
 | **Factory presets** | {{PRESETS}}, and {{STACKS}} stacks |
 | **Formats** | Windows x64: VST3, CLAP, FL Studio native · macOS (Universal: Apple Silicon + Intel, macOS 11+): VST3, AU, CLAP |

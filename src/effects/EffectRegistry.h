@@ -33,6 +33,7 @@ enum class EffectId : int
     takakontti,      // Bass booster
     viritys,         // Pitch correction
     tuiske,          // Vocal air
+    portsari,        // Gate
     count
 };
 

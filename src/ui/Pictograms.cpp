@@ -432,6 +432,26 @@ void drawPictogram (juce::Graphics& g, juce::Rectangle<float> area, EffectId id,
             p.poly ({ { 37.0f, 12.4f }, { 44.0f, 13.8f }, { 44.0f, 18.2f }, { 37.0f, 19.6f } });
             break;
         }
+        case EffectId::portsari: // a bouncer with folded arms
+        {
+            p.disc (24.0f, 10.5f, 7.8f);
+            juce::Path coat;
+            coat.startNewSubPath (2.5f, 45.0f);
+            coat.lineTo (4.5f, 27.0f);
+            coat.quadraticTo (6.0f, 20.0f, 14.0f, 19.5f);
+            coat.lineTo (34.0f, 19.5f);
+            coat.quadraticTo (42.0f, 20.0f, 43.5f, 27.0f);
+            coat.lineTo (45.5f, 45.0f);
+            coat.closeSubPath();
+            p.fill (coat);
+            p.colour (accent);
+            p.rect (28.0f, 23.0f, 7.5f, 5.0f); // the tag
+            p.colour (ground);
+            p.line ({ { 9.0f, 38.0f }, { 28.0f, 32.0f } }, 2.4f, true);
+            p.line ({ { 39.0f, 38.0f }, { 20.0f, 32.0f } }, 2.4f, true);
+            p.rect (17.0f, 8.0f, 14.0f, 3.6f, 1.6f);
+            break;
+        }
         case EffectId::count:
             break;
     }

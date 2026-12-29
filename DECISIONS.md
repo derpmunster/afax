@@ -554,6 +554,31 @@ Eetu: "One thing I am thinking of is if a key is selected, autodisabling discord
 
 **What got worse:** in Live with Shortest Note at 60 ms, runs of half steps faster than 100 ms a note come through less often, because of the longer comparison. A creaking spot in one of Eetu's takes is now taken for the note an octave lower. That is how it repeats, and the tuning is the same either way. Projects from 1.3 may choose another note here and there.
 
+## D125: Portsari is a gate that knows whom to let in (Eetu, 2026-12-29)
+From the research into vintage studio gear: "Portsari sounds good." It is a gate with a bouncer at the door of a disco. *Portsari* is Finnish for a bouncer.
+
+**The bouncer's clothes** are Eetu's: black pants, a black polo and a small yellow tag on the left breast, a tight fit, and gloves and a palm held up while the door is shut. The tag should read JÄRJESTYKSENVALVOJA, but at the size of the picture nineteen letters are a gray line, so it says JV, as Eetu allowed.
+
+**It listens to a filtered copy.** What gets the door open is filtered; what goes through it isn't. Listen For names the usual cases (Kick, Snare, Toms, Hi-Hat, Vocal, Guitar) instead of two frequencies, and Low Limit and High Limit narrow it further. That is what keeps a hi-hat from opening a snare mic.
+
+**It measures the highest peak of the last few milliseconds, not an average.** The first version followed the wave with a falling curve, and a low note made the gate flutter in time with its own waves. The window is as long as half a wave of the lowest sound that is heard, so a steady note gives a steady level. After a pause the window starts again with the sound; without that, an effect that had rested shut up to 6 ms earlier or later than one that hadn't.
+
+**Three modes, one door.** Gate, Duck (the door shuts when something loud comes) and Expand (it opens bit by bit). PaineKompura still ducks like a compressor, by how loud the key is. Duck here always goes down by Range, however loud the key.
+
+**The sidechain** opens the door for another track: a sub under a kick, or a pad chopped by a hi-hat. With no key routed in, everybody gets in and the status line says so, because a silent track looks like a fault.
+
+**A graph of its own.** The graph that shows a compressor's reduction shows a gate's guests: the level is colored while the door is open.
+
+## D126: Find Threshold tries every threshold at once (2026-12-29)
+A gate has one number that no preset can know: how loud your track is. Find Threshold runs 71 small gates side by side, one for each dB, and counts how often each opens. Between the hits and the bleed there is a stretch where the count stays the same, and the line goes there, a little below the middle so that softer hits get in too. It needs 3 seconds of sound, and up to 10 when there is little to count. Then it switches itself off, like Find Key.
+
+If two seconds of sound go by and nobody gets in, the status line says so and names Find Threshold.
+
+The preset check has 44 presets on 82 recordings at three levels. A track that peaks at -18 dBFS doesn't open a gate that was set for a normal one, so the check doesn't count that against a gate.
+
+## D127: Soft Tail shuts the highs first (2026-12-29)
+A drum that is cut off sounds cut off because its highs stop. Turned down, a real drum loses them first and its body rings on. So Soft Tail splits the sound at 500 Hz while the door shuts, and lets the part above fall up to six times as fast. While the door is open the two halves add up to exactly the sound that came in.
+
 ## D130: Hall 1978 in Kaivo (Eetu, 2026-12-29)
 Number 4 of the vintage gear suggestions: the first digital halls of the late 1970s. (The numbers from D117 on that are missing here are in pull requests that were open at the same time.) It is the sixth choice in Space, without a maker's name, and has a network of its own, `src/dsp/OldHall.h`. The pre-delay, reflections, diffusers, Bloom, Shimmer, Echo In, Tail Shape, Duck and Freeze around it are the same for every space.
 
