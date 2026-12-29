@@ -515,3 +515,5 @@
 "feisseri.vibrato",
 "diilei.heads",
 "diilei.motor",
+"viritys.shortest",
+"viritys.strict",

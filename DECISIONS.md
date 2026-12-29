@@ -464,6 +464,21 @@ Eetu: "we need stacks in the demo reel", "let's use the niilbongo multikits", "q
 
 **"Subtle EQ and room tuning, maybe delay and chorus. Not formant or pitch changes" (Eetu, later that evening).** So the saturation went out, except for a light tape in the stack that is named after it; every compressor is a gentle leveler; the double in *Wide Lead* became a quiet chorus; and *Over Loud Guitars* lost its second compressor. A held vowel through each stack keeps its pitch within 2 cents and its formants where they were (dry, the same measurement moves by 1.2 cents).
 
+## D117: Viritys keeps its calm with a rough voice (Eetu, 2026-12-28)
+Eetu sang into 1.3: "there are still a lot of artifacts and sudden jumps with bad vocals I recorded", and wants them "smoothed out without any jumps". The recordings are Eetu's own and stay out of the repository. 1.3 had only been measured on trained singers. On the four takes it was an octave off for 3 % of the time, and at Speed 10 it made 62 jumps in the pitch that nobody sang; now it is 0.1 % and 21, and what is left is mostly sung.
+
+**Wrong octaves.** A rough voice repeats after half a wave or after two waves almost as well as after one. `WaveMarks` used to decide on the spot. Now it keeps several ways to hear every moment and takes the way through all of them that jumps the least (`setLooksBack`), and corrects the last moments when that changes. Only Viritys uses it, so Peikko sounds as before. With a Speed above 0 every short mistake used to throw the voice an octave away for a moment, which was probably most of the artifacts.
+
+**Slides glide.** A note was held until the voice was nearer to the next one, so a scoop of eight semitones came out as two or three steps. Now a long, fast slide passes as it was sung. Everything else is held to its note, however far off it is (D123); in Live, where nobody knows what comes next, by 1.6 semitones at most (more where the scale has larger gaps). A slip of a tenth of a second that comes back, as at a B or a G, is still held flat.
+
+**From note to note it takes a moment**: six times Speed, at most a tenth of a second, around the moment when the voice changes. At Speed 0 it is still a step, because that is the sound of hard tuning.
+
+**A wobble isn't a vibrato.** A vibrato now needs three even swings in a row, and comes through at up to half a semitone each way. A wider one is narrowed to that.
+
+**Single waves** that are more than 0.15 semitones off the ones around them are put right at once, whatever Speed says; they are what makes a voice sound torn. **The harmonies** follow what the first voice did at the same place, not what it does by the time they sing.
+
+Projects made with 1.3 sound smoother with the same settings. There is no switch for the old way: it was a fault, and 1.3 was a day old.
+
 ## D118: PaineKompura models six studio classics (Eetu, 2026-12-29)
 Number 1 of the vintage gear suggestions. The five characters from before are one engine with different numbers, and a blind listener wouldn't name the unit. The six new ones have an engine of their own (`src/dsp/ClassicCompressors.h`) and stand at the end of the Character list, without makers' names: Tube Opto, All Buttons, Tube Bus, Diode Bridge, Console Bus and Talkback Smash.
 
@@ -490,16 +505,35 @@ Number 1 of the vintage gear suggestions. The five characters from before are on
 ## D119: Controls that a model doesn't have step aside (2026-12-29)
 The originals had few controls. A knob that does nothing would be a lie, so it is left out in Simple and faint in Advanced, where everything keeps its place. A knob between two fixed positions keeps standing where it was put, and the bead on its ring shows the position in use. Tube Time appears only with Tube Bus. Mid/Side works with every character and is off by default.
 
-## D135: Murskaaja gets the 45-to-33 trick (Eetu, 2026-12-29)
-Number 9 of the vintage gear suggestions. Producers played a 33 rpm record at 45 into a 12-bit drum sampler to save memory, and tuned it back down on the machine. It is one switch, **45 to 33**, next to Model and off by default. (D116 to D134 are used or kept for work on other branches.)
+## D123: Shortest Note, a hard rule against jumps (Eetu, 2026-12-29)
+Eetu heard D117's first version: "improved, the goal is no artifact jumps or stutters at all, we can maybe do it as a hard rule on a slider, forbid jumps shorter than a given value", and "Let's go at least 32nd notes there, as some talented singers can do very rapid runs".
 
-**What it does.** The machine runs at one rate. A record that spins 1.35 times too fast (45 against 33 1/3) gets 1.35 times fewer samples for the same music: 19.3 kHz instead of 26.04. To get the pitch back, the machine plays some samples twice. So there are two clocks here: one stores a new value, the slower one, and one plays what was stored last. The filter in front of the converter moves down by the same factor, and the output filter stays where it was, so the grit of the repeats gets through. Nothing is shifted in pitch and nothing gets late.
+**The control** goes from 30 to 400 ms and starts at 160, which was the fixed limit before. No note inside a word is shorter than 85 % of it, because singers aren't machines. At 60 ms, 32nd-note runs at 120 BPM come through, the turn at the top included; only an even back and forth counts as a vibrato then. A new word more than 2.5 semitones away may start sooner. With Flutter on the rule is off: rapid jumps are what that switch is for. It is in milliseconds, not in note lengths, because a voice slips just as long at every tempo.
 
-**How rough it is.** A 1 kHz tone through the Sampler at 26.04 kHz has 14 dB more grit at 48 kHz than without the switch, and 11 dB more at 44.1, where the old sampler is a bit rougher by itself. With the switch the grit is within 0.6 dB from 44.1 to 192 kHz. The two clocks alone, without filters, are within about 2 dB of an ideal machine computed at 20 times the rate, so nothing finer is needed. An 11 kHz tone falls by about 9 dB.
+**The stutters** weren't notes at all, so the rule alone would not have caught them. The four takes had 272: gaps of a few milliseconds in the tuning, scraps of a note, and short leaps, most of them at the edges of words. `WaveMarks::tidyUp` now looks at the pitch as pieces and keeps the row of them that explains the most with the fewest new beginnings. A hole of up to 40 ms in a word is filled, unless it is a consonant; a piece shorter than that which belongs to nothing is left untuned. The last wave of a word used to get a made-up length, which was a wrong note of 5 ms at the end of every word. About 30 are left.
 
-**What is left out.** The machine could be tuned only in fixed steps, so real records came back slightly off pitch. An effect must stay in tune with the song. It works with every Model, because there is no reason to forbid it.
+**Speed starts sooner.** With 200 ms of warning, the pull begins up to 30 ms before the voice moves, so it is there in time instead of lagging behind and swinging past. It never reaches over a break in the voice. Below 100 ms, a word also begins on its note instead of being pulled there.
 
-**Old projects** keep their sound: the default and all 70 older presets of Murskaaja (44.1, 48 and 96 kHz) and all stacks give the same samples as main, bit for bit. Twelve presets are new. Nobody has compared it with the real machine. `tests/SpeedTrickTests.cpp` checks the clocks, the pitch, the tempo, the grit and that no old sound comes back.
+**Presets:** *Fix: Rough Take, No Jumps* is new, and *R&B: Runs Stay Fast, Notes Land* now lets fast runs through.
+
+## D124: Viritys prefers the notes of the key, and hears better (Eetu, 2026-12-29)
+Eetu: "One thing I am thinking of is if a key is selected, autodisabling discordant notes for the key", then "maybe the default should be highly prefer a note within the key, especially if it is the second most confident detected note". And: "Let's work on the detection algorithm overnight as well. Let's make it as accurate and resource efficient when detecting as possible."
+
+**Choosing a key takes effect at once.** Before, Key did nothing while Scale was Chromatic, and nothing said so. Now the menu says Any there, and picking a key sets Scale to Major or Minor, whichever fits what has been sung. The twelve note switches always show what is allowed, and a click on one, or on a note of the speedometer, makes the notes your own. All of that happens in the menus: a parameter that a project automates still does only what it always did.
+
+**A strong preference, not a ban.** The best note of the key wins over a better one outside it. A note outside gets through only where it stands still for an eighth of a second within 15 cents of its pitch, and the singer has been within 23 cents of some note lately (25 is what chance would give). On 74 songs sung by ordinary people (Tararira) that lets about 30 % of the time on real outside notes through, and puts 1.2 % of the rest of the time on a wrong one. A looser rule lets more of both through. **Strict Key** in Advanced never leaves the key. Live, Flutter and My Notes are always strict: Live can't wait an eighth of a second, and who picked the notes by hand meant it. Projects and presets saved before this open with Strict Key on, which is what they were made with.
+
+**Find Key** now compares the whole spread of the pitch, in quarters of a semitone, with how much music in each key uses each note (Albrecht and Shanahan 2013), instead of twelve sums with Krumhansl's profile. The right notes come out on 70 % of those songs instead of 54 %. It says "Not sure yet" until one key fits clearly better than the next; before, it set a wrong key with the same confidence as a right one.
+
+**Hearing.** The settings of `WaveMarks` for a rough voice were chosen by hand in D117. They are now searched against sung recordings whose pitch is known (vocadito, also made rough, bright, pressed and noisy, and synthetic voices), on one half of them and checked on the other, together with Eetu's takes. The biggest gain is a comparison over at least 10 ms instead of 4. The pitch is right within half a semitone for 97.0 % of the time instead of 96.1 %, an octave off for 0.2 % instead of 0.8 %, and breath is taken for a note less often. After a short break, a note no longer holds on when the voice comes back somewhere else.
+
+**Four faults behind the jumps that were left,** each with a test of its own. A breath that ran into a word without a gap kept its low note for a tenth of a second: from one moment to the next nobody gets that far, so it is another word. A creaking voice repeats after two waves instead of one, which is the same note an octave lower: the tuning dived by five semitones for 25 ms on the way there, and now doesn't move. A very rough voice seemed to be on its way somewhere all the time, so its pitch counted for nothing and the note before could stay for half a second. And at the end of a word the tuning let go for a moment when the voice fell by more than seven semitones.
+
+**Lighter.** Viritys needs 38 % less of the processor: the way through the notes is worked out four at a time and every other time, the filters before the search run only as often as it looks, and grains at their own speed skip the interpolation. Except for those filters the sound is the same to -130 dB.
+
+**What was tried and left out:** cheaper note changes (0.4 % more right notes, but more back and forth on Eetu's takes); a prior for the steps of the scale or for small steps in the melody; following the singer's own tuning; looking ahead only every third or fourth time (bad in Live). With the start of every note known in advance, 200 ms of warning gives 92 to 95 % right notes against 88 % now: most of what is left is in the singing.
+
+**What got worse:** in Live with Shortest Note at 60 ms, runs of half steps faster than 100 ms a note come through less often, because of the longer comparison. A creaking spot in one of Eetu's takes is now taken for the note an octave lower. That is how it repeats, and the tuning is the same either way. Projects from 1.3 may choose another note here and there.
 
 ## D130: Hall 1978 in Kaivo (Eetu, 2026-12-29)
 Number 4 of the vintage gear suggestions: the first digital halls of the late 1970s. (The numbers from D117 on that are missing here are in pull requests that were open at the same time.) It is the sixth choice in Space, without a maker's name, and has a network of its own, `src/dsp/OldHall.h`. The pre-delay, reflections, diffusers, Bloom, Shimmer, Echo In, Tail Shape, Duck and Freeze around it are the same for every space.
@@ -522,6 +556,17 @@ Number 4 of the vintage gear suggestions: the first digital halls of the late 19
 **Grain only exists here,** so it is left out in Simple and faint in Advanced with the other spaces (`usesControl()`, which came with the PaineKompura models). **Bass Below** works in every space and stands at the 250 Hz where it was fixed before.
 
 **Old projects** keep their sound: the default and all older presets of Kaivo and all stacks give the same samples as before, bit for bit.
+
+## D135: Murskaaja gets the 45-to-33 trick (Eetu, 2026-12-29)
+Number 9 of the vintage gear suggestions. Producers played a 33 rpm record at 45 into a 12-bit drum sampler to save memory, and tuned it back down on the machine. It is one switch, **45 to 33**, next to Model and off by default. (D116 to D134 are used or kept for work on other branches.)
+
+**What it does.** The machine runs at one rate. A record that spins 1.35 times too fast (45 against 33 1/3) gets 1.35 times fewer samples for the same music: 19.3 kHz instead of 26.04. To get the pitch back, the machine plays some samples twice. So there are two clocks here: one stores a new value, the slower one, and one plays what was stored last. The filter in front of the converter moves down by the same factor, and the output filter stays where it was, so the grit of the repeats gets through. Nothing is shifted in pitch and nothing gets late.
+
+**How rough it is.** A 1 kHz tone through the Sampler at 26.04 kHz has 14 dB more grit at 48 kHz than without the switch, and 11 dB more at 44.1, where the old sampler is a bit rougher by itself. With the switch the grit is within 0.6 dB from 44.1 to 192 kHz. The two clocks alone, without filters, are within about 2 dB of an ideal machine computed at 20 times the rate, so nothing finer is needed. An 11 kHz tone falls by about 9 dB.
+
+**What is left out.** The machine could be tuned only in fixed steps, so real records came back slightly off pitch. An effect must stay in tune with the song. It works with every Model, because there is no reason to forbid it.
+
+**Old projects** keep their sound: the default and all 70 older presets of Murskaaja (44.1, 48 and 96 kHz) and all stacks give the same samples as main, bit for bit. Twelve presets are new. Nobody has compared it with the real machine. `tests/SpeedTrickTests.cpp` checks the clocks, the pitch, the tempo, the grit and that no old sound comes back.
 
 ## D150: Piu-Pau gets a lamp (Eetu, 2026-12-29)
 Number 10 of the vintage gear suggestions: the phaser of the late sixties with a light bulb between four light-sensitive resistors. It is a new choice at the end of Style, called Lamp, without a maker's name, with its own engine in `src/dsp/LampPhaser.h`. (D117 to D149 are used or kept for work on other branches.)

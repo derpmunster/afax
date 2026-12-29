@@ -6,6 +6,7 @@
 #include "ui/FocusBar.h"
 #include "ui/KnobSlider.h"
 #include "ui/MotionBar.h"
+#include "ui/NoteDial.h"
 #include "ui/PresetBrowser.h"
 #include "ui/ParamPanel.h"
 #include "ui/ResponseCurve.h"
@@ -88,6 +89,9 @@ private:
     void refreshWorkflowButtons();
 
     void refreshTools();
+    /** Somebody picks a value of a menu or a switch. Is it more than that one control? Then the effect sets all of them, as one
+        step to undo. */
+    bool pick (const juce::String& controlId, int value);
 
     /** A button with a right-click: a Compare slot offers "copy here", Set Level goes back to zero. */
     struct LineButton final : public juce::TextButton
@@ -158,6 +162,7 @@ private:
     ParamButton motionButton { "Motion" };
     std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> motionAttachment;
     std::unique_ptr<MotionBar> motionBar;
+    std::unique_ptr<NoteDial> noteDial;
 
     Knob inKnob, mixKnob, outKnob;
 

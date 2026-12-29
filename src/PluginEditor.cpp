@@ -204,6 +204,7 @@ EditorView::~EditorView()
     maisteriStrip.reset();
     loudness.reset();
     gainHistory.reset();
+    noteDial.reset();
     cabinetStrip.reset();
     setLookAndFeel (nullptr);
 }
@@ -301,6 +302,7 @@ void EditorView::rebuildControls()
     cabinetStrip.reset();
     focusBar.reset();
     motionBar.reset();
+    noteDial.reset();
 
     auto& effect = processor.getEffectHost().get ((int) shownEffect);
     grShownDb = 0.0f;
@@ -341,7 +343,13 @@ void EditorView::rebuildControls()
         motionBar = std::make_unique<MotionBar> (processor, shownEffect);
         addAndMakeVisible (*motionBar);
     }
-    panel = std::make_unique<ParamPanel> (processor.getState(), effect.getUiParams(), advanced, mainControlOf (shownEffect));
+    if (auto* v = dynamic_cast<Viritys*> (&effect); v != nullptr && ! advanced)
+    {
+        noteDial = std::make_unique<NoteDial> (*v, [this] (const juce::String& id, int value) { return pick (id, value); });
+        addAndMakeVisible (*noteDial);
+    }
+    panel = std::make_unique<ParamPanel> (processor.getState(), effect, advanced, mainControlOf (shownEffect),
+                                          [this] (const juce::String& id, int value) { return pick (id, value); });
     panel->showMovement (effect);
     viewport.setViewedComponent (panel.get(), false);
     viewport.setViewPosition (0, 0);
@@ -358,6 +366,22 @@ void EditorView::rebuildControls()
     if (browser != nullptr)
         browser->toFront (false);
     repaint();
+}
+
+bool EditorView::pick (const juce::String& id, int value)
+{
+    auto& effect = processor.getEffectHost().get ((int) shownEffect);
+    auto& state = processor.getState();
+    const UndoHistory::ScopedGroup group (processor.getUndo(), state.getParameter (id)->getName (64)); // one step for all that goes with it
+    const bool all = effect.pick (id, value, [&state] (const juce::String& control, float plainValue)
+    {
+        auto* param = state.getParameter (control);
+        if (const float to = param->convertTo0to1 (plainValue); std::abs (to - param->getValue()) > 1.0e-6f)
+            UndoHistory::setAsGesture (*param, to);
+    });
+    if (all)
+        panel->showOthers (effect);
+    return all;
 }
 
 void EditorView::refreshTools()
@@ -472,6 +496,7 @@ void EditorView::timerCallback()
     if (motionBar != nullptr)
         motionBar->refresh();
     panel->showMovement (processor.getEffectHost().get ((int) shownEffect));
+    panel->showOthers (processor.getEffectHost().get ((int) shownEffect));
     refreshTools();
     refreshWorkflowButtons();
     if (processor.getPresets().getCurrentName() != shownPresetName)
@@ -932,6 +957,8 @@ void EditorView::layoutBody()
         areas.graph = strip.toFloat();
         if (gainHistory != nullptr)
             gainHistory->setBounds (strip);
+        if (noteDial != nullptr)
+            noteDial->setBounds (areas.object.toNearestInt());
     }
     else if (gainHistory != nullptr)
     {

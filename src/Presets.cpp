@@ -2204,7 +2204,7 @@ bool keptByFactoryPresets (const juce::String& paramId)
     if (! paramId.startsWith ("viritys."))
         return false;
     const auto name = paramId.fromFirstOccurrenceOf (".", false, false);
-    return name == "key" || name == "scale" || name == "a4" || name == "live" || name.startsWith ("note");
+    return name == "key" || name == "scale" || name == "a4" || name == "live" || name == "strict" || name.startsWith ("note");
 }
 
 bool PresetManager::load (const Entry& e)
