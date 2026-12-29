@@ -35,6 +35,7 @@ enum class EffectId : int
     tuiske,          // Vocal air
     portsari,        // Gate
     hanuri,          // Detune and pitch echo
+    majakka,         // Tremolo
     count
 };
 

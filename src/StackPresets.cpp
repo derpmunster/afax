@@ -190,6 +190,22 @@ const std::vector<StackPreset>& getStackPresets()
           {
             { E::diilei, "Guitar: Ethereal, Dotted Glow" },
             { E::riiverbi, "Guitar: Ethereal, Volume Swell Sky", { { "out_gain", -1.7f } } } } },
+        // With Majakka (D165).
+        { "Guitar: Brown Amp After Midnight", "guitar",
+          {
+            { E::loyly, "Guitar: Clean Amp Glow" },
+            { E::majakka, "Start Here: Guitar, Brown Amp Swirl" },
+            { E::riiverbi, "Guitar: Clean Electric, Plate Glow", { { "out_gain", 0.6f } } } } },
+        { "Keys: Stage Piano, Side to Side", "keys",
+          {
+            { E::presoori, "Keys: Piano, Gentle" },
+            { E::majakka, "Start Here: Keys, Stage Piano Side to Side" },
+            { E::riiverbi, "Keys: Rhodes Room", { { "out_gain", -1.1f } } } } },
+        { "Synth: Pad Around the Lighthouse", "pad",
+          {
+            { E::chorus, "Synth: Pad, Slow Ocean" },
+            { E::majakka, "Ambient: One Turn in Ten Seconds" },
+            { E::riiverbi, "Synth: Ethereal Pad, Northern Lights", { { "out_gain", -1.2f } } } } },
         { "Acoustic: Singer and Guitar", "guitar",
           {
             { E::iikuu, "Guitar: Acoustic, Strum Sparkle" },

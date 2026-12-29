@@ -7,10 +7,10 @@
 
 using namespace afax;
 
-TEST_CASE ("Registry lists all 22 effects in EffectId order", "[registry]")
+TEST_CASE ("Registry lists all 23 effects in EffectId order", "[registry]")
 {
     const auto& all = getAllEffects();
-    REQUIRE (all.size() == 22);
+    REQUIRE (all.size() == 23);
     for (size_t i = 0; i < all.size(); ++i)
         CHECK (static_cast<size_t> (all[i].id) == i);
 }
@@ -32,7 +32,7 @@ TEST_CASE ("Parameter-ID contract is frozen", "[registry][contract]")
     // Changing this list breaks saved projects. Append only.
     const char* expected[] = { "iikuu", "moltibandi", "masteri", "presoori", "diilei", "riiverbi", "flainsari",
                                "feisseri", "dissari", "bittikrassari", "nakkimuki", "limitteri", "diiassari", "chorus", "loyly",
-                               "suodatin", "peikko", "takakontti", "viritys", "tuiske", "portsari", "hanuri" };
+                               "suodatin", "peikko", "takakontti", "viritys", "tuiske", "portsari", "hanuri", "majakka" };
     const auto& all = getAllEffects();
     REQUIRE (all.size() == std::size (expected));
     for (size_t i = 0; i < all.size(); ++i)

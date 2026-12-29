@@ -467,6 +467,20 @@ void drawPictogram (juce::Graphics& g, juce::Rectangle<float> area, EffectId id,
                     p.disc (x, y, 1.9f);
             break;
         }
+        case EffectId::majakka: // a lighthouse with its beam
+        {
+            p.colour (accent);
+            p.poly ({ { 20.0f, 12.0f }, { 2.0f, 5.0f }, { 2.0f, 19.0f } });
+            p.poly ({ { 28.0f, 12.0f }, { 46.0f, 5.0f }, { 46.0f, 19.0f } });
+            p.colour (ink);
+            p.poly ({ { 17.0f, 7.5f }, { 24.0f, 1.5f }, { 31.0f, 7.5f } });
+            p.rect (20.0f, 7.5f, 8.0f, 9.0f);
+            p.rect (15.5f, 16.5f, 17.0f, 3.0f);
+            p.poly ({ { 18.0f, 21.5f }, { 30.0f, 21.5f }, { 30.8f, 28.0f }, { 17.2f, 28.0f } });
+            p.poly ({ { 16.7f, 32.0f }, { 31.3f, 32.0f }, { 32.2f, 39.0f }, { 15.8f, 39.0f } });
+            p.rect (8.0f, 42.0f, 32.0f, 4.0f);
+            break;
+        }
         case EffectId::count:
             break;
     }

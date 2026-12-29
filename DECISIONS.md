@@ -677,3 +677,29 @@ A summer dance by a lake. The bellows, the buttons and the lamps show real value
 
 ## D163: Presets and stacks for Hanuri (2026-12-29)
 47 presets and three stacks. No maker or model is named. All presets stay within the limits on 80 recordings at three levels.
+
+## D165: Majakka is a tremolo of four kinds (Eetu, 2026-12-29)
+Number 7 of the vintage gear suggestions ("Then follow up with the rest"). The name and the lighthouse were suggested by Claude. No effect was a tremolo before: Motion can move a level in time, but it can't split lows from highs or go from side to side. No maker is named in the plugin.
+
+| | What is known of the originals | Here |
+|---|---|---|
+| Harmonic | A low-pass and a high-pass go to two tubes whose bias moves in opposite directions. Where they cross, their phases differ, and a notch moves up and fades ([Premier Guitar on the 1959 to 1963 amplifiers](https://www.premierguitar.com/articles/the-59-63-fender-concert-vibrato-1)) | Two low-passes and two high-passes in a row. What neither of them has is the middle, and Notch says how much of it is taken away. With all of it, the notch sits where the ratio of the two gains puts it, so it moves with the beam |
+| Optical | A lamp that is on or off gives a nearly square pulse, open for most of the time ([Strymon's paper on amplifier tremolo](https://www.strymon.net/amplifier-tremolo-technology-white-paper/)) | The lamp lights below a line, the resistor follows in 4 ms and lets go in 16 |
+| Tube | The bias of the output tubes moves. Crossover distortion appears near silence (the same paper) | The formula of two tubes that work against each other, with a round bend at the bias. At Depth 0 it is the sound itself, but for rounding |
+| Pan | The stage piano's square tremolo became a pan in 1969 ([history of its effects](https://www.fenderrhodes.com/history/effects.html)) | Equal loudness on the way across. The side that the sound leaves hands over what it has, so a stereo sound loses nothing |
+
+**What is judgment,** because no figures were found or no unit was at hand: the 700 Hz of Split, the two times of the lamp's resistor, and how rough Drive gets.
+
+**The beat.** With a soft wave, the top comes on the beat. With a hard one, the opening edge does. Shape moves the turn from the one to the other, so a gate is open when the note starts.
+
+**Pitch.** Harmonic pulls a tone near Split by up to 16 cents, because the two halves differ in phase there. The old amplifiers did the same, which is why the control was called Vibrato. The test that no effect moves the pitch allows it 20 cents.
+
+**Loudness.** Harmonic and Pan stay as loud as the sound. Optical and Tube give back half of what they take, in dB.
+
+**No clicks.** Every gain goes through two smoothers of 1 ms, also in a square wave. A change of Style takes four times as long.
+
+## D166: Touch Speed and Touch Depth (2026-12-29)
+No old tremolo does this. The effect follows how hard you play against how hard you usually play (an average of the last seconds), so the knobs need no threshold and do the same to a quiet track. 9 dB louder is as fast as it gets, 2.8 times at 100 %. Touch Speed rests while Sync is on, because a turn that is in time can't also be faster.
+
+## D167: Flashes (2026-12-29)
+Real lighthouses are told apart by their rhythm. Flashes leaves out turns: 3 of 4, 2 of 4 or 3-3-2. The turns are counted from the start of the song, so a pattern of eight stays where it is.
