@@ -41,6 +41,7 @@ const Look& getLook (EffectId id)
         case EffectId::viritys:       return mopedLook;
         case EffectId::tuiske:        return blizzardLook;
         case EffectId::portsari:      return doorLook;
+        case EffectId::hella:         return stoveLook;
         case EffectId::count:         break;
     }
     return examLook;
@@ -68,6 +69,7 @@ juce::String mainControlOf (EffectId id)
         case EffectId::viritys:       return "viritys.speed";
         case EffectId::tuiske:        return "tuiske.air";
         case EffectId::portsari:      return "portsari.threshold";
+        case EffectId::hella:         return "hella.low";
         case EffectId::iikuu:
         case EffectId::moltibandi:
         case EffectId::masteri:

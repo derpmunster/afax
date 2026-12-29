@@ -651,3 +651,25 @@ Echo time goes from 1 ms to 4 s, which no machine did. The spring reverb of the 
 **Old projects** keep their sound: the default, all older presets of Kaikuu (44.1, 48 and 96 kHz) and all stacks give the same samples as main, bit for bit. Automation of Mode stays where it was (`GrownChoice`).
 
 **Processor time:** about 0.9 % of a core, against 0.6 % for the older modes. `tests/EchoMachineTests.cpp` checks places, pitch, motor, loudness, length, singing, Freeze, clicks and rest.
+
+## D170: Hella, two old equalizers (Eetu, 2026-12-29)
+Number 8 of the vintage gear suggestions; Eetu: "Then follow up with the rest." The name and the stove are the suggestion's. Makers' names stay out of the plugin. (D152 to D169 are kept for work on other branches.)
+
+**The low trick is a circuit, not a drawing** (`src/dsp/VintageEq.h`). The original loses 20 dB in resistors and makes them up with tubes. Low puts a resistor with a capacitor beside it under the output, Low Cut puts another pair in the way. Both corners belong to the same frequency but lie apart, so the two never cancel. The filters are worked out from that circuit with its ratio of 10 to 1; the poles and zeros of resistors and capacitors are real, so two one-pole steps play it exactly.
+
+| | Published | Here |
+|---|---|---|
+| Both knobs a quarter up | about +3 dB in the lows, a dip of about -2 dB (review in Sound on Sound, read off its plots) | +3.2 and -1.8 dB |
+| Where the dip is, from the lowest ring to the highest | about 250 Hz to 2 kHz | about 400 Hz to 2.1 kHz |
+| Treble, narrow against broad | up to 9 dB more | not copied: the knob says how many dB, at any Width |
+| Console: mid, shelves, high-pass | 0.36 to 7.2 kHz; 35 to 220 Hz and 12 kHz; 18 dB an octave from 50, 80, 160 or 300 Hz | the same places, and all rings work in both models |
+
+**What is judgment,** because no figures were found: how wide Console's Mid is (Q 0.9), how its shelves bend, and all of Drive. No schematic was at hand, so the capacitors were set to fit the review. Nobody has compared it with the real units.
+
+**Rings instead of free frequencies** are the point of it: Iikuu already does the rest. Both models have every ring, since a list that changes with the model would move the knobs of a preset.
+
+## D171: Hella's Drive (2026-12-29)
+Tube leans the curve to one side: second overtone, rising with the level, as the review measured. Console bends both sides alike, and gives the lows more push before the curve and takes the same away after it, so only their overtones grow, like a transformer. At 0 % the sound passes untouched, bit by bit up to rounding. No latency.
+
+## D172: Presets, stacks and the stove (2026-12-29)
+48 presets (10 to start with) and three stacks: *Vocal: Old Studio Chain*, *Bass: Tubes From End to End* and *Mix Bus: Two Old Racks*. In the window every ring glows with what its knob adds and goes blue with what it takes away, and the pot on Drive steams as far as the sound is bent.

@@ -33,6 +33,7 @@ const std::vector<FactoryPreset>& getHallPresets();       // and this
 const std::vector<FactoryPreset>& getLampPresets();       // and this
 const std::vector<FactoryPreset>& getEchoMachinePresets(); // and this
 const std::vector<FactoryPreset>& getTuiskePresets();     // and this
+const std::vector<FactoryPreset>& getHellaPresets();      // and this
 const std::vector<FactoryPreset>& getPortsariPresets();   // and this
 
 /** Every factory preset is named "<Category>: <name>", with the category from this

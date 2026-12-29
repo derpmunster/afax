@@ -77,6 +77,7 @@ target_sources(AFAX PRIVATE
     src/EchoMachinePresets.cpp
     src/TuiskePresets.cpp
     src/PortsariPresets.cpp
+    src/HellaPresets.cpp
     src/MovementPresets.cpp
     src/PresetTags.cpp
     src/PluginProcessor.cpp
@@ -103,6 +104,7 @@ target_sources(AFAX PRIVATE
     src/ui/faceplates/Recycling.cpp
     src/ui/faceplates/Sauna.cpp
     src/ui/faceplates/Site.cpp
+    src/ui/faceplates/Stove.cpp
     src/ui/faceplates/Sonar.cpp
     src/ui/faceplates/Tank.cpp
     src/ui/faceplates/Toy.cpp

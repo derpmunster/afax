@@ -330,3 +330,10 @@ Brief: `docs/prompts/INSTALLER_1_0.md` (approved by Eetu, 2026-12-22). From here
 | Soft Tail: the highs go before the lows (D127) | done, "sound approved", Eetu 2026-12-29 |
 | Presets | 44, set on 82 recordings |
 | CPU | 0.1 to 0.2 % of one core |
+
+## After v1.3: Hella, the 22nd effect (2026-12-29)
+
+| Item | Status |
+| --- | --- |
+| Two vintage equalizers with fixed rings, a low boost and cut that don't cancel, and Drive (D170, D171). Number 8 of the vintage gear suggestions | built, waits for Eetu's ears |
+| Presets and stacks (D172) | 48 presets, set on 82 recordings, and three stacks |
