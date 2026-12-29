@@ -304,12 +304,29 @@ Brief: `docs/prompts/INSTALLER_1_0.md` (approved by Eetu, 2026-12-22). From here
 | Quick jumps in hard tune (Eetu's second listen) | no loud note under 0.1 s in 25 takes; heard and liked by Eetu (2026-12-28) |
 | Version number, release notes | done |
 
-## After v1.3: Portsari, the 20th effect (2026-12-29)
+## Next version: Viritys on rough voices (2026-12-29)
 
 | Item | Status |
 | --- | --- |
-| A gate that listens for one instrument, with Duck and Expand (D125). Eetu approved the idea and the name | done, waits for Eetu's ears |
+| Fewer wrong octaves, slides glide, slips are held (D117) | done; "improved", Eetu 2026-12-28 |
+| Shortest Note: a hard rule against short jumps, down to 32nd notes and below (D123) | done; "approved", Eetu 2026-12-29 |
+| Gaps, scraps and leaps in the tuning of Eetu's four takes | 272 before, about 30 now, mostly slides and consonants |
+| A key is strongly preferred; Strict Key, notes on the dial, Find Key that says when it isn't sure (D124) | done; "approved", Eetu 2026-12-29 |
+| Better hearing and 38 % less CPU (D124) | done |
+
+## After v1.3.0: Tuiske, the 20th effect (2026-12-29)
+
+| Item | Status |
+| --- | --- |
+| Vocal air that lifts breath and leaves loud words alone (D120). Eetu chose the name and the blizzard | done; "approved", Eetu 2026-12-29 |
+| Presets and stacks (D122) | 35 presets and three stacks |
+
+## After v1.3: Portsari, the 21st effect (2026-12-29)
+
+| Item | Status |
+| --- | --- |
+| A gate that listens for one instrument, with Duck and Expand (D125). Eetu approved the idea and the name | done, "sound approved", Eetu 2026-12-29 |
 | Find Threshold sets the line by listening (D126) | done |
-| Soft Tail: the highs go before the lows (D127) | done, waits for Eetu's ears |
+| Soft Tail: the highs go before the lows (D127) | done, "sound approved", Eetu 2026-12-29 |
 | Presets | 44, set on 82 recordings |
 | CPU | 0.1 to 0.2 % of one core |

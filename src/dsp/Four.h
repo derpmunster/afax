@@ -88,6 +88,8 @@ inline Which operator< (Four a, Four b) noexcept { return { _mm_cmplt_ps (a.v, b
 inline Which operator> (Four a, Four b) noexcept { return { _mm_cmpgt_ps (a.v, b.v) }; }
 inline Which operator& (Which a, Which b) noexcept { return { _mm_and_ps (a.bits, b.bits) }; }
 inline Which operator| (Which a, Which b) noexcept { return { _mm_or_ps (a.bits, b.bits) }; }
+/** One bit for each of the four. */
+inline std::uint8_t bitsOf (Which w) noexcept { return (std::uint8_t) _mm_movemask_ps (w.bits); }
 inline bool anyOf (Which w) noexcept { return _mm_movemask_ps (w.bits) != 0; }
 /** `a` where it is true, `b` where it isn't. */
 inline Four choose (Which w, Four a, Four b) noexcept { return _mm_or_ps (_mm_and_ps (w.bits, a.v), _mm_andnot_ps (w.bits, b.v)); }
@@ -148,6 +150,11 @@ inline Which operator< (Four a, Four b) noexcept { return { vreinterpretq_f32_u3
 inline Which operator> (Four a, Four b) noexcept { return { vreinterpretq_f32_u32 (vcgtq_f32 (a.v, b.v)) }; }
 inline Which operator& (Which a, Which b) noexcept { return { vreinterpretq_f32_u32 (vandq_u32 (vreinterpretq_u32_f32 (a.bits), vreinterpretq_u32_f32 (b.bits))) }; }
 inline Which operator| (Which a, Which b) noexcept { return { vreinterpretq_f32_u32 (vorrq_u32 (vreinterpretq_u32_f32 (a.bits), vreinterpretq_u32_f32 (b.bits))) }; }
+inline std::uint8_t bitsOf (Which w) noexcept
+{
+    const std::uint32_t bit[4] { 1, 2, 4, 8 };
+    return (std::uint8_t) vaddvq_u32 (vandq_u32 (vreinterpretq_u32_f32 (w.bits), vld1q_u32 (bit)));
+}
 inline bool anyOf (Which w) noexcept { return vmaxvq_u32 (vreinterpretq_u32_f32 (w.bits)) != 0; }
 inline Four choose (Which w, Four a, Four b) noexcept { return vbslq_f32 (vreinterpretq_u32_f32 (w.bits), a.v, b.v); }
 inline Four min (Four a, Four b) noexcept { return vminnmq_f32 (a.v, b.v); }

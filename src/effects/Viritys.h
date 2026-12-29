@@ -1,6 +1,7 @@
 #pragma once
 
 #include "EffectBase.h"
+#include "dsp/KeyFinder.h"
 #include "dsp/Tuner.h"
 
 namespace afax
@@ -18,7 +19,8 @@ public:
     enum P { key, scale, findKey, speed, correct, humanize, flutter,
              formant, mumble, harmony, harmonyLevel, vibrato, vibratoRate, voice, live,
              tolerance, trills, transpose, a4,
-             firstNote, numParams = firstNote + 12 };
+             firstNote, shortest = firstNote + 12, strict, // v1.4.0
+             numParams };
 
     enum Scale { chromatic, major, minor, harmonicMinor, majorPentatonic, minorPentatonic, blues, dorian, phrygian, lydian, mixolydian, myNotes, numScales };
 
@@ -48,9 +50,17 @@ public:
         addFloat (g, "trills", "Trills", 0.0f, 100.0f, 35.0f, Unit::percent, false);
         addFloat (g, "transpose", "Transpose", -12.0f, 12.0f, 0.0f, Unit::interval, false, 0.0f, 1.0f);
         addFloat (g, "a4", "A4", 425.0f, 455.0f, 440.0f, Unit::Hz, false);
-        setGroup ("My Notes");
+        setGroup ("Notes");
         for (int k = 0; k < 12; ++k)
             addBool (g, "note" + juce::String (k), keyNames()[k], true, false);
+        // v1.4.0 (appended).
+        setVersionHint (8);
+        setGroup ("Tune");
+        addFloat (g, "shortest", "Shortest Note", 30.0f, 400.0f, 160.0f, Unit::ms, true, 120.0f);
+        showBehind ("shortest", "speed");
+        setGroup ("Fine Tuning");
+        addBool (g, "strict", "Strict Key", false, false);
+        showBehind ("strict", "a4");
     }
 
     static const juce::StringArray& keyNames()
@@ -79,6 +89,13 @@ public:
         }
     }
 
+    /** The notes of a scale on `root`. */
+    static int notesOf (int scale, int root) noexcept
+    {
+        const int bits = notesOf (scale);
+        return ((bits << root) | (bits >> (12 - root))) & dsp::NoteChooser::anyNote;
+    }
+
     /** The notes that it sings: bit 0 is C. Any thread. */
     int getAllowedNotes() const noexcept
     {
@@ -89,8 +106,7 @@ public:
                 bits |= pb (firstNote + k) ? 1 << k : 0;
             return bits;
         }
-        const int bits = notesOf (pi (scale)), up = pi (key);
-        return ((bits << up) | (bits >> (12 - up))) & dsp::NoteChooser::anyNote;
+        return notesOf (pi (scale), pi (key));
     }
 
     void prepare (const juce::dsp::ProcessSpec& spec) override
@@ -117,9 +133,7 @@ public:
         within = 0;
         noteIn.store (0.0f);
         noteOut.store (0.0f);
-        for (auto& s : sung)
-            s.store (0.0f);
-        listened.store (0.0f);
+        ear.forget();
     }
 
     void process (const ProcessContext& c) override
@@ -164,6 +178,46 @@ public:
 
     std::pair<float, float> getNotes() const override { return { noteIn.load(), noteOut.load() }; }
 
+    /** In Chromatic there is no key, and a note's switch says whether that note is allowed, whatever the scale. */
+    int getShown (const juce::String& control) const override
+    {
+        if (control == getControlId (key))
+            return pi (scale) == chromatic ? none : itself;
+        const int note = noteOf (control);
+        return note < 0 ? itself : dsp::NoteChooser::isAllowed (note, getAllowedNotes()) ? 1 : 0;
+    }
+
+    /** Choosing a key leaves out the notes that aren't in it, also when all twelve were allowed. A note switched by hand
+        makes the notes your own: those of the scale, with or without that one. */
+    bool pick (const juce::String& control, int value, const SetControl& set) override
+    {
+        const auto setNotes = [&] (int notes)
+        {
+            for (int k = 0; k < 12; ++k)
+                set (getControlId (firstNote + k), dsp::NoteChooser::isAllowed (k, notes) ? 1.0f : 0.0f);
+            set (getControlId (scale), (float) myNotes);
+            return true;
+        };
+        const int now = getAllowedNotes(), was = pi (scale), note = noteOf (control);
+        if (note >= 0)
+            return setNotes (value != 0 ? now | 1 << note : now & ~(1 << note));
+        if (control == getControlId (key) && (was == chromatic || was == myNotes))
+        {
+            set (control, (float) value);
+            set (getControlId (scale), (float) (soundsMinor (value, now) ? minor : major));
+            return true;
+        }
+        if (control == getControlId (scale) && value == myNotes)
+        {
+            int mine = 0;
+            for (int k = 0; k < 12; ++k)
+                mine |= pb (firstNote + k) ? 1 << k : 0;
+            if (mine == dsp::NoteChooser::anyNote) // nothing was left out yet: they start as what is allowed now
+                return setNotes (now);
+        }
+        return false;
+    }
+
     /** Find Key: once enough has been sung, sets Key and Scale and switches itself off. */
     void messageThreadTick (juce::AudioProcessorValueTreeState& state) override
     {
@@ -178,11 +232,8 @@ public:
             startOver.store (true);
             return;
         }
-        const float seconds = listened.load();
-        if (startOver.load() || seconds < 4.0f)
-            return;
-        const auto guess = guessKey();
-        if (guess.lead < 0.08f && seconds < 15.0f) // not sure yet
+        const auto guess = ear.guess();
+        if (startOver.load() || ! dsp::KeyFinder::isSure (guess, ear.getSeconds()))
             return;
         setParam (state, "key", (float) guess.root);
         setParam (state, "scale", (float) (guess.minor ? minor : major));
@@ -191,20 +242,20 @@ public:
     }
 
     /** What the tune so far sounds like. */
-    dsp::KeyGuess guessKey() const noexcept
-    {
-        std::array<float, 12> weights;
-        for (size_t k = 0; k < weights.size(); ++k)
-            weights[k] = sung[k].load();
-        return dsp::KeyGuess::from (weights);
-    }
+    dsp::KeyGuess guessKey() const noexcept { return ear.guess(); }
     /** Seconds of notes that Find Key has heard. */
-    float getSecondsHeard() const noexcept { return startOver.load() ? 0.0f : listened.load(); }
+    float getSecondsHeard() const noexcept { return startOver.load() ? 0.0f : ear.getSeconds(); }
 
     juce::String getStatusText() const override
     {
         if (pb (findKey))
-            return getSecondsHeard() < 0.1f ? juce::String ("Find Key: sing or play the track") : "Listening for the key, " + fixed (getSecondsHeard(), 0) + " s heard";
+        {
+            const float seconds = getSecondsHeard();
+            if (seconds < 8.0f)
+                return seconds < 0.1f ? juce::String ("Find Key: sing or play the track") : "Listening for the key, " + fixed (seconds, 0) + " s heard";
+            const auto guess = guessKey();
+            return "Not sure yet, maybe " + keyNames()[guess.root] + (guess.minor ? " Minor" : " Major") + ". Still listening, " + fixed (seconds, 0) + " s heard";
+        }
         juce::String text (keyText());
         const float in = noteIn.load(), out = noteOut.load();
         if (in > 0.0f && out > 0.0f)
@@ -230,15 +281,35 @@ public:
 private:
     static constexpr int piece = 32;
 
+    int noteOf (const juce::String& control) const
+    {
+        for (int k = 0; k < 12; ++k)
+            if (control == getControlId (firstNote + k))
+                return k;
+        return -1;
+    }
+
+    /** Is a tune on `root` minor rather than major? The notes that are allowed may tell, or else what was sung lately. */
+    bool soundsMinor (int root, int allowed) const noexcept
+    {
+        const auto shared = [&] (int scaleOf) { int n = 0; for (int bits = notesOf (scaleOf, root) & allowed; bits != 0; bits &= bits - 1) ++n; return n; };
+        if (const int more = shared (minor) - shared (major); more != 0)
+            return more > 0;
+        const auto sung = ear.getPitches();
+        return ear.getSeconds() >= 4.0f && dsp::KeyGuess::fit (sung, root, true) > dsp::KeyGuess::fit (sung, root, false);
+    }
+
     dsp::Tuner::Settings settings() const noexcept
     {
         dsp::Tuner::Settings s;
         s.notes = getAllowedNotes();
+        s.strict = pb (strict) || pi (scale) == myNotes; // who picks notes by hand means it
         s.a4 = p (a4);
         s.speedMs = p (speed);
         s.correct = 0.01f * p (correct);
         s.humanize = 0.01f * p (humanize);
         s.tolerance = 0.01f * p (tolerance);
+        s.shortestMs = p (shortest);
         s.flutter = pb (flutter);
         s.trills = 0.01f * p (trills);
         s.size = p (formant);
@@ -334,28 +405,13 @@ private:
         }
     }
 
-    /** Notes how long each of the twelve notes was sung, for Find Key. */
+    /** Listens for the key of the tune: Find Key asks for it, and so does a key that is picked without a scale. */
     void learn() noexcept
     {
-        if (set (findKey) < 0.5f)
-            return;
-        if (startOver.load())
-        {
-            for (auto& s : sung)
-                s.store (0.0f);
-            listened.store (0.0f);
-            startOver.store (false);
-        }
+        if (startOver.exchange (false))
+            ear.forget();
         const float hz = tuner.getNoteIn();
-        if (hz <= 0.0f)
-            return;
-        const float midi = 69.0f + 12.0f * std::log2 (hz / p (a4)), seconds = (float) piece / (float) sr;
-        const float low = std::floor (midi), part = midi - low;
-        const auto add = [&] (int note, float w) { auto& s = sung[(size_t) (((note % 12) + 12) % 12)]; s.store (s.load() + w); };
-        // A note halfway between two says little about either.
-        add ((int) low, seconds * juce::square (std::max (0.0f, 1.0f - 1.5f * part)));
-        add ((int) low + 1, seconds * juce::square (std::max (0.0f, 1.5f * part - 0.5f)));
-        listened.store (listened.load() + seconds);
+        ear.listen (hz > 0.0f ? 69.0f + 12.0f * std::log2 (hz / p (a4)) : -1.0f, (float) piece / (float) sr);
     }
 
     double sr = 48000.0;
@@ -375,8 +431,7 @@ private:
     float duck = 1.0f, duckTo = 1.0f, ride = 1.0f, rideTo = 1.0f;
 
     // Find Key
-    std::array<std::atomic<float>, 12> sung {};
-    std::atomic<float> listened { 0.0f };
+    dsp::KeyFinder ear;
     std::atomic<bool> startOver { false };
     bool wasFinding = false; // message thread
 };

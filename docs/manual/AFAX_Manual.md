@@ -9,7 +9,7 @@
 
 ### What is ÄfÄX?
 
-ÄfÄX (say it "ef-ax", like a Finn saying "FX") is one plugin that holds 20 audio effects, up to eight of them in a chain: EQ, compressors, a mastering chain, delay, reverb, flanger, phaser, distortion, bitcrusher, a fattener, a limiter, a de-esser, chorus, analog warmth, a filter, a pitch and voice changer, a pitch corrector and a gate. You pick an effect from the menu at the top, add more with **+ Add effect**, or load a ready-made **stack**. Only the effects in the chain use CPU and memory. Every effect has a short Simple view, a full Advanced view and its own folder of factory presets named after the job they do.
+ÄfÄX (say it "ef-ax", like a Finn saying "FX") is one plugin that holds 21 audio effects, up to eight of them in a chain: EQ, compressors, a mastering chain, delay, reverb, flanger, phaser, distortion, bitcrusher, a fattener, a limiter, a de-esser, chorus, analog warmth, a filter, a pitch and voice changer, pitch correction, a gate and vocal air. You pick an effect from the menu at the top, add more with **+ Add effect**, or load a ready-made **stack**. Only the effects in the chain use CPU and memory. Every effect has a short Simple view, a full Advanced view and its own folder of factory presets named after the job they do.
 
 ### Quick Start in 30 seconds
 
@@ -58,7 +58,7 @@ Close your DAW first, click through the pages, and open the DAW again. Everythin
 
 ### The 2am explanation
 
-Think of ÄfÄX as a rack with 20 units to choose from and room for eight of them. It opens with one. Need an EQ? Iikuu. Need grit? Räyhääjä. Want another effect after it? Click **+ Add effect**, and the sound goes through both, from left to right. Only the effects in the chain use CPU and memory, and one that has nothing to do goes to sleep.
+Think of ÄfÄX as a rack with 21 units to choose from and room for eight of them. It opens with one. Need an EQ? Iikuu. Need grit? Räyhääjä. Want another effect after it? Click **+ Add effect**, and the sound goes through both, from left to right. Only the effects in the chain use CPU and memory, and one that has nothing to do goes to sleep.
 
 The "advanced but simple" bit comes from the two views. **Simple** shows the 5 to 7 controls you'll touch 90 % of the time. **Advanced** shows every control, grouped in rows. The controls always sit in the same places, and every effect has its own faceplate, so you can tell at a glance which one is open: Monistaja is an office copier, Kaikuu a submarine's sonar, Kaivo a well, Maisteri a university book, Peikko a troll in the forest, Takakontti a subwoofer in a car boot, and so on.
 
@@ -130,7 +130,7 @@ The **first effect you loaded** has all its controls in your DAW's list, as befo
 
 | Element | What it does | Technical | Try This |
 |---|---|---|---|
-| **Effect name** (`effect`) | It's a menu: click the name to put another of the 20 effects in this place. | Choice 0–19, default Iikuu. Only the chosen effect allocates memory. 30 ms crossfade on switch. | Automate it for a drop: EQ in the verse, Räyhääjä in the chorus. |
+| **Effect name** (`effect`) | It's a menu: click the name to put another of the 21 effects in this place. | Choice 0–20, default Iikuu. Only the chosen effect allocates memory. 30 ms crossfade on switch. | Automate it for a drop: EQ in the verse, Räyhääjä in the chorus. |
 | **‹ Preset box ›** | Shows the loaded preset. Click it to open the preset browser (below). The arrows step to the previous/next preset, and stay inside the filters you set in the browser. | Loading a preset is one undo step. | Step through *Start Here* with the arrows while the track plays. |
 | **Save** | Saves your settings as a user preset. Give it a Purpose and a Source, and the browser's filters find it too. | `.afaxpreset` files in `Documents/AfAX/Presets/<effect>/`. | — |
 | **Bypass** (`bypass`) | You hear the dry input: the whole chain is out. The faceplate loses its signal color, so you can see it from across the room. | Ramps the wet amount to 0, delay-compensated. Default Off. | Use with Level Match on for honest A/B. |
@@ -252,7 +252,7 @@ The bead on the knob shows where the control is right now. The knob itself, and 
 | **Delta** | — | — | — | Checking what an EQ cut, de-esser or compressor removes | — | Turn it off before you bounce, or you'll print only the difference. |
 | **Level Match** | — | — | — | A/B, preset shopping | — | Turn it off while you set a limiter's loudness, because it undoes the loudness you just added. |
 
-### 4.2 The 20 effects
+### 4.2 The 21 effects
 
 Each table lists the **Simple-view** controls with exact ranges and defaults from the code, and what they sound like low → mid → high. The other controls are named under each table; full ranges are in the Preset Reference appendix and `inventory.md`.
 
@@ -398,7 +398,7 @@ The originals had fixed positions for many things, so controls that a classic do
 ---
 
 #### Kaikuu (Delay) · key `diilei`
-Stereo delay with tempo sync, ping-pong, ducking and Digital / Tape / BBD characters in the feedback loop. Echoes keep their pitch when the time changes (50 ms crossfade) unless you turn on Repitch. **Best on:** vocals, leads, guitars, on a send.
+Stereo delay with tempo sync, ping-pong, ducking, Digital / Tape / BBD characters in the feedback loop, and two machines with several heads and a motor. Echoes keep their pitch when the time changes (50 ms crossfade) unless you turn on Repitch. **Best on:** vocals, leads, guitars, on a send.
 
 | Control | ID | Range (default) | Low → Mid → High |
 |---|---|---|---|
@@ -408,7 +408,7 @@ Stereo delay with tempo sync, ping-pong, ducking and Digital / Tape / BBD charac
 | Echo Level | `diilei.level` | 0–100 % (50) | Echo volume. The dry signal stays (see Kill Dry) |
 | Tone | `diilei.tone` | 500 Hz–20 kHz (7 kHz) | 500 Hz: dark, dubby → 7k → 20k: bright, digital |
 | Duck | `diilei.duck` | 0–100 % (0) | 0: echoes always loud → 60: echoes hide while you sing, bloom in gaps |
-| Mode | `diilei.mode` | Digital / Tape / BBD (Tape) | Digital: clean · Tape: warm, saturated · BBD: dark (tone capped at 4.5 kHz), with a little noise |
+| Mode | `diilei.mode` | Digital / Tape / BBD, and Three-Head Tape / Drum Echo, see below (Tape) | Digital: clean · Tape: warm, saturated · BBD: dark (tone capped at 4.5 kHz), with a little noise |
 
 Advanced: **Time** (1–2000 ms, 375), **Ping-Pong**, **Low Cut** (20–2000 Hz, 120), **Modulation** (0–100 %, 0), **Saturation** (0–100 %, 20), **L/R Offset** (0–50 %, 0), **Width** (0–100 %, 100), **Freeze**, **Kill Dry**, **Repitch**, **Duck Source** (Internal/External: External ducks the echoes under the sidechain key, e.g. the lead vocal, while the delay sits on another track).
 
@@ -422,7 +422,23 @@ New in v0.6.0, all off until you use them:
 | Echo Pitch, Pitch Amount | `diilei.pitch`, `diilei.pitchamt` | Off / Octave Up / Fifth Up / Octave Down (Off), 0–100 % (50) | Each repeat is shifted again, so echoes climb or sink. Low amounts add a halo |
 | Echo Filter, Filter Freq, Resonance | `diilei.filter`, `diilei.filterfreq`, `diilei.filterreso` | Off / Low-Pass / Band-Pass / High-Pass (Off), 80 Hz–12 kHz (1 kHz), 0–100 % (40) | A resonant filter on the echoes. With Low-Pass and High-Pass, a plain copy of it sits in the loop, so the repeats darken or thin out without dying early. With Band-Pass, each repeat sounds more like the filter's own note |
 
-Nothing in the loop adds gain, so Feedback alone decides how long the echoes live. Above 95 % Feedback, runaway echoes stop at full scale instead of clipping your track. Pattern plays forwards even when Reverse is on.
+**The two machines** are at the end of the Mode menu. They have several playback heads and one motor:
+
+| Mode | What it is like | Reach for it on |
+|---|---|---|
+| Three-Head Tape | A 70s tape echo. The heads sit a little unevenly, at about 36, 69 and 100 % of the echo time, so the echoes stumble and thicken. The tape squashes the highs first, and gets duller the slower it runs | Dub, reggae, techno chords, surf guitar, snares |
+| Drum Echo | A 60s echo with a steel drum. Four heads at exact quarters of the echo time, thicker from its tubes. With the same Modulation it drifts about a third as much as tape | Slow lead guitar, organ, sequences |
+
+| Control | ID | Range (default) | What you hear |
+|---|---|---|---|
+| Heads | `diilei.heads` | All, 1 to 4 alone, pairs and threes (All) | Which heads play. The last one plays at the echo time, the others before it. The tape has no head 4. However many play, the echoes stay about as loud and last about as long |
+| Motor | `diilei.motor` | 20 ms–4 s (400 ms) | How long the motor takes to get to a new echo time. Short: a quick chirp. Long: the echoes slowly bend up or down |
+
+A change of Time, Note or tempo always bends the pitch of a machine's echoes, with Repitch on or off. Pattern does nothing here, because the heads are the rhythm. Reverse plays the whole echo time backwards at once. Above 100 % Feedback a machine soon sings by itself, but never above full scale. Turn Feedback down to make it stop.
+
+> **Try This:** Load **Reggae: Three Heads, Heavy Motor**, play one chord, and turn Note from 1/4D to 1/8 while it echoes. Then automate **Heads** to change the rhythm.
+
+Nothing in the loop adds gain up to 100 %, so Feedback alone decides how long the echoes live. Above 95 % Feedback, runaway echoes stop at full scale instead of clipping your track. Pattern plays forwards even when Reverse is on.
 **Good to know:** On a send, Kill Dry works best on. The "Send: … Echo Only" preset has it set for you.
 
 ---
@@ -432,7 +448,7 @@ Algorithmic reverb: early reflections, diffusion and an 8-line modulated feedbac
 
 | Control | ID | Range (default) | Low → Mid → High |
 |---|---|---|---|
-| Space | `riiverbi.mode` | Room / Hall / Plate / Chamber / Arena (Hall) | Room: small, lots of reflections · Hall · Plate: dense, bright, no early reflections · Chamber · Arena: huge, with a slap off the boards |
+| Space | `riiverbi.mode` | Room / Hall / Plate / Chamber / Arena / Hall 1978 (Hall) | Room: small, lots of reflections · Hall · Plate: dense, bright, no early reflections · Chamber · Arena: huge, with a slap off the boards · Hall 1978: an early digital hall, see below |
 | Size | `riiverbi.size` | 0–100 % (50) | 0: tight box → 50 → 100: cavernous |
 | Decay | `riiverbi.decay` | 0.2–20 s (2.2) | 0.3 s: ambience → 2.2 s: hall → 10 s+: endless pad |
 | Pre-delay | `riiverbi.predelay` | 0–250 ms (15) | 0: glued to the source → 30–60: vocal stays upfront, reverb behind → 150+: a separate echo |
@@ -450,6 +466,18 @@ New in v0.6.0, all off until you use them:
 | Long (4x) | `riiverbi.long` | Off/On (Off) | The tail lasts four times what Decay says, up to 80 seconds |
 | Tail Shape, Tail Length | `riiverbi.tail`, `riiverbi.taillength` | Natural / Gated / Reverse, 80–2000 ms (400) | Gated: full, then stops, like an 80s snare. Reverse: swells, then stops. Both react the same to quiet and loud hits. They use Tail Length instead of Decay |
 | Echo In, Echo Note, Echo Repeats | `riiverbi.echoin`, `riiverbi.echonote`, `riiverbi.echorepeats` | 0–100 % (0), 1/16–1/1 (1/8D), 0–95 % (45) | Echoes in time with the song that play into the reverb: delay and reverb in one instance |
+
+**Hall 1978** is modeled on the first digital halls that studios could buy. The other five spaces share one modern network. This one has a network of its own: one long loop, about a second around, whose lengths never stop wandering. Each time the sound goes round, its pitch bends a little differently, so a long tail turns into a soft choir instead of ringing. The highs last about twice as long as in Hall at the same Tone.
+
+| Control | ID | Range (default) | What you hear |
+|---|---|---|---|
+| Grain (Simple) | `riiverbi.grain` | 0–100 % (50) | Hall 1978 only: the rough arithmetic of the time. 0: open and clean → 50: a bandwidth of 10 kHz and a faint halo of noise that follows the tail → 100: dark and dusty |
+| Bass Below | `riiverbi.bassbelow` | 80–2000 Hz (250) | Bass Decay works on what is below this frequency, in every space. 500 with Bass Decay at 1.7: a warm, slow bottom |
+
+In Hall 1978, Modulation goes much deeper than in the other spaces: 30 is lush, 80 is a chorus in the tail.
+
+> **Try This:** Load **Ambient: Hall 1978, Never Quite Ends** on a single piano note or a guitar, and let it ring. Then turn Grain up slowly.
+
 **Good to know:** A vocal reverb gets muddy with Low Cut at 20 Hz. 200–250 Hz is a good place to start.
 
 ---
@@ -477,7 +505,7 @@ Advanced: **Sync**, **Note** (default 1/1), **Stereo Phase** (0–180, 45; it wa
 ---
 
 #### Piu-Pau (Phaser) · key `feisseri`
-2 to 24 allpass stages, OTA-style feedback and an Endless (barber-pole) mode. **Best on:** keys, guitars, pads, hats.
+2 to 24 allpass stages, OTA-style feedback, an Endless (barber-pole) mode and a 60s pedal with a light bulb inside. **Best on:** keys, guitars, pads, hats.
 
 | Control | ID | Range (default) | Low → Mid → High |
 |---|---|---|---|
@@ -486,11 +514,20 @@ Advanced: **Sync**, **Note** (default 1/1), **Stereo Phase** (0–180, 45; it wa
 | Feedback | `feisseri.feedback` | −95 to +95 % (40) | 0: gentle → 40 → 90: peaky, vocal, whistly |
 | Stages | `feisseri.stages` | 2/4/6/8/12/16/24 (4) | 2: subtle → 4: classic pedal → 24: deep, jet-like with many notches |
 | Center | `feisseri.centre` | 100 Hz–5 kHz (800) | where the sweep sits: low = throaty, high = airy |
-| Style | `feisseri.style` | Vintage / Modern / Endless (Vintage) | Vintage: warm pedal · Modern: clean · Endless: rises forever |
+| Style | `feisseri.style` | Vintage / Modern / Endless / Lamp (Vintage) | Vintage: warm pedal · Modern: clean · Endless: rises forever · Lamp: an uneven throb, see below |
 | Follow | `feisseri.follow` | −100 to +100 % (0) | +: harder notes push the sweep up · −: they push it down. Works at any input level |
 | Sharp | `feisseri.sharp` | 0–100 % (0) | 0: the classic phaser → 50: vowels appear → 100: thin, whistling notches |
 
-Advanced: **Sync**, **Note** (1/1), **Stereo Phase** (0–180, 90), **Auto Gain** (On; Off in projects saved before v0.6.0), **Follow Fall** (20–2000 ms, 200; how quickly Follow lets go).
+Advanced: **Sync**, **Note** (1/1), **Stereo Phase** (0–180, 90), **Auto Gain** (On; Off in projects saved before v0.6.0), **Follow Fall** (20–2000 ms, 200; how quickly Follow lets go), **Vibrato** (Off; `feisseri.vibrato`: leaves the dry sound out, so the pitch wobbles instead of the tone. Works in every style).
+
+**Lamp** works like the late-60s pedals that were built to imitate a rotating speaker. A light bulb shines on four light-sensitive resistors, and each of them moves a stage of its own. Two things make it limp instead of swirl:
+- The four stages sit far apart, so the two notches are wide and uneven.
+- The bulb lights up faster than it goes out. The sweep hurries up and dawdles down, and gets smaller when Rate is high, because the bulb can't keep up.
+
+For the classic sound, set Feedback and Stereo Phase to 0 and Rate between 1 and 2 Hz. Center moves all four stages together; 800 Hz is where the original has them. This style has no use for Stages and Sharp, so they step aside. Raise Stereo Phase and each side gets a bulb of its own.
+
+> **Try This:** Load **Psychedelic: Slow Lamp, Big Guitar** on a guitar with some drive before it. Then turn **Vibrato** on and Rate up to 5 Hz.
+
 **Good to know:** 24 stages with heavy feedback eat the fundamental of a bass. Fewer stages or less feedback keep it solid.
 
 ---
@@ -706,14 +743,15 @@ Advanced: **Original Bass** (On): off takes out the deep lows and leaves the ove
 ---
 
 #### Viritys (Pitch Correction) · key `viritys`
-Sings in tune, whether the singer did or not. *Viritys* is Finnish for tuning, and also for what a teenager does to a moped. It listens for the note, picks the nearest one that your song allows, and moves the voice there while the singer stays the same person. Slow it is a repair that nobody hears; at 0 ms it is the hard, stepped sound of modern pop and rap; with **Mumble** it is the melodic mumble rap sound. On the speedometer the thin hand is the note that was sung and the big hand the note that comes out. **Best on:** one voice at a time, and also basses, guitar leads and synth leads that play one note at a time.
+Sings in tune, whether the singer did or not. *Viritys* is Finnish for tuning, and also for what a teenager does to a moped. It listens for the note, picks the nearest one that your song allows, and moves the voice there while the singer stays the same person. Slow it is a repair that nobody hears; at 0 ms it is the hard, stepped sound of modern pop and rap; with **Mumble** it is the melodic mumble rap sound. On the speedometer the thin hand is the note that was sung and the big hand the note that comes out; click a note there to leave it out or allow it. **Best on:** one voice at a time, and also basses, guitar leads and synth leads that play one note at a time.
 
 | Control | ID | Range (default) | Low → Mid → High |
 |---|---|---|---|
-| Key | `viritys.key` | C to B (C) | the key of your song |
+| Key | `viritys.key` | C to B (C) | the key of your song. The menu says Any while all twelve notes are allowed. Choosing a key leaves out the notes that aren't in it, at once |
 | Scale | `viritys.scale` | Chromatic / Major / Minor / Harmonic Minor / Major Pentatonic / Minor Pentatonic / Blues / Dorian / Phrygian / Lydian / Mixolydian / My Notes (Chromatic) | which notes are allowed. Chromatic is all twelve: it works in every song, but a note that is more than half a semitone off lands on the wrong neighbor |
-| Find Key | `viritys.findkey` | Off/On (Off) | listens to the voice, sets Key and Scale, and switches itself off |
+| Find Key | `viritys.findkey` | Off/On (Off) | listens to the voice, sets Key and Scale once it is sure, and switches itself off |
 | Speed | `viritys.speed` | 0–400 ms (40) | how long the way to the note takes: 0 hard steps → 15 radio tight → 40 to 80 natural → 200+ only held notes are tuned |
+| Shortest Note | `viritys.shortest` | 30–400 ms (160) | it never jumps to a note that lasts less than this: 60 lets fast runs through (32nd notes at 120 BPM) → 160 holds slips and wobbles still → 250+ long, calm notes from a rough take |
 | Correct | `viritys.correct` | 0–100 % (100) | how far it goes: 50 half of the way, 100 all the way |
 | Humanize | `viritys.humanize` | 0–100 % (0) | lets held notes keep their small slides and unsteadiness: 30 livelier → 60 natural |
 | Flutter | `viritys.flutter` | Off/On (Off) | Off holds one note for as long as the singer means one, and a vibrato comes through as it was sung. On jumps rapidly between notes on every slide and vibrato, as in mumble rap |
@@ -722,14 +760,37 @@ Sings in tune, whether the singer did or not. *Viritys* is Finnish for tuning, a
 | Harmony | `viritys.harmony` | Off / Octave Below / Octave Above / Third Below / Third Above / Fifth Above / Third and Fifth / Two Octaves (Off) | other voices that sing along. Thirds and fifths follow the scale, so they stay in key |
 | Harmony Level | `viritys.harmonylevel` | −30 to 0 dB (−8) | how loud the other voices are: −14 felt → −8 heard → 0 as loud as the lead |
 
-Advanced: **Vibrato** (0–100 cents, 0) and **Vibrato Rate** (3–9 Hz, 5.5) add a vibrato to held notes. **Voice** (Any, Low Voice, High Voice, Instrument): choose who is singing if you hear a note jump by an octave. **Live** (Off): 10 ms late instead of 200, for singing through it. It then hears less of what comes next, so its notes are less steady: record with it and mix without it. **Tolerance** (0–50 cents, 0): notes that are off by less are left alone. **Trills** (0–100 %, 35): how easily Flutter jumps to the next note. **Transpose** (−12 to +12 st, 0). **A4** (425–455 Hz, 440). **My Notes** (C to B): the allowed notes when Scale is My Notes.
-**Set the key first.** Switch Find Key on and play the verse or the chorus: it needs a few seconds of singing. It can mistake a key for its relative, such as A minor for C major. For tuning that makes no difference, because the notes are the same. Presets leave Key, Scale, A4, My Notes and Live as they are, so you can try them all in your song.
+Advanced: **Vibrato** (0–100 cents, 0) and **Vibrato Rate** (3–9 Hz, 5.5) add a vibrato to held notes. **Voice** (Any, Low Voice, High Voice, Instrument): choose who is singing if you hear a note jump by an octave. **Live** (Off): 10 ms late instead of 200, for singing through it. It then hears less of what comes next, so its notes are less steady: record with it and mix without it. **Tolerance** (0–50 cents, 0): notes that are off by less are left alone. **Trills** (0–100 %, 35): how easily Flutter jumps to the next note. **Transpose** (−12 to +12 st, 0). **A4** (425–455 Hz, 440). **Strict Key** (Off): never sings a note outside the key, however clearly it was sung. **Notes** (C to B): a switch for each note, showing what the key allows. Switch one and Scale becomes My Notes: the notes you had, with or without that one.
+**Set the key first.** It helps more than any other control here: a voice that is off lands on a note of your song instead of the one beside it. Switch Find Key on and play the verse or the chorus. It takes from 4 seconds of held notes to half a minute, and says "Not sure yet" for as long as two keys fit about as well. It can mistake a key for its relative, such as A minor for C major. For tuning that makes no difference, because the notes are the same. Presets leave Key, Scale, A4, Strict Key, Notes and Live as they are, so you can try them all in your song.
+**Notes outside the key.** With a key set, a note that isn't in it only gets through if it is clearly meant: held for an eighth of a second or longer, right on the pitch, by a singer who has been in tune. Otherwise the nearest note of the key wins. If a blue note doesn't get through, allow it on the dial. If a wrong one does, switch Strict Key on. Live, Flutter and My Notes are always strict.
 **The mumble rap sound** is four things: Speed at 0, Flutter on, singing or rapping that slides between notes, and a mouth that hardly opens. For the calmer kind, where every note is held, switch Flutter off. Start with **Start Here: Vocal, Mumble Rap**, or load the stack **Hip-Hop: Mumble Rap, Ready to Record**, which adds the de-esser, compressor, echo and reverb. Record with long vowels and lazy slides: the more the voice moves, the more there is to step.
+**A rough take that jumps around:** turn Shortest Note up until it calms down, or start with the preset **Fix: Rough Take, No Jumps**. If fast runs or ornaments go missing, turn it down. A 32nd note lasts 7,500 divided by the tempo: 62 ms at 120 BPM, 44 ms at 170. Shortest Note does nothing while Flutter is on.
 **The natural sound:** Speed 35 or slower, Humanize 40 or more. Leave Flutter off.
 **Where in the chain:** first, before compressors, distortion, delay and reverb. It needs to hear one clean voice.
 Breath and S sounds pass through untouched. The voice comes 200 ms late, because Viritys listens ahead before it chooses a note. The DAW evens that out when a song plays. To hear yourself while you sing, switch Live on (10 ms).
 **Which one, Viritys or Peikko?** Viritys knows the key of the song and makes a voice sing it. Peikko moves everything by the same distance, and also takes drums and chords.
 **Good to know:** Viritys listens for one note at a time, so it suits a single voice or instrument better than chords or a whole song.
+
+---
+
+#### Tuiske (Vocal Air) · key `tuiske`
+Brings out the breath and the shine of a voice without making it sharp. *Tuiske* is snow that the wind drives. It copies a trick from the 1970s, when engineers ran voices through half of a tape noise reduction system: what is quiet in the highs comes up, what is loud stays as it was. An equalizer would lift both. The windsock fills with what is being added right now. **Best on:** lead and backing vocals, spoken voices, acoustic guitar, strings, overheads and room mics.
+
+| Control | ID | Range (default) | Low → Mid → High |
+|---|---|---|---|
+| Air | `tuiske.air` | 0–100 % (50) | the top, from 9 kHz: 30 a little shine → 65 expensive → 100 breath in front of everything (up to 15 dB on the quietest sounds) |
+| Presence | `tuiske.presence` | 0–100 % (20) | from 3 kHz up: 10 hardly there → 40 clear words → 80 the full old trick. It adds to Air |
+| Body | `tuiske.body` | 0–100 % (0) | the same for 100 Hz to 3 kHz: soft words come closer |
+| Crush | `tuiske.crush` | 0–100 % (0) | presses the whole sound to one level from both sides: 30 even → 60 pumping → 90 a crushed room mic |
+| S Guard | `tuiske.guard` | 0–100 % (60) | tells an S from a breath and lifts the S less: 0 off → 100 an S gets almost nothing |
+| Level | `tuiske.level` | −24 to +12 dB (0) | volume after the lift |
+
+Advanced: **Reach** (−60 to 0 dB, −32): how loud a sound may be and still be lifted. Higher reaches full words, lower only breath and the ends of words. **Follow Level** (On): judges quiet and loud by how loud your track usually is, so a preset does the same to a quiet recording as to a loud one. Off goes by the level as it is, like the old units. **Hiss Floor** (−100 to −40 dB, −66): what is quieter is noise and isn't lifted. **Recovery** (20–500 ms, 80): how soon the lift is back after a loud sound. **Air From** (5–14 kHz, 9) and **Presence From** (1.5–5 kHz, 3). **Lows** (0–100 %, 0): the same below 100 Hz.
+**Where in the chain:** after an equalizer that cleans up, before the compressor and the reverb. If it stands behind a compressor, there is less quiet left to lift.
+**If S sounds get sharp:** S Guard up first, then Presence down. It never makes an S quieter than it was sung; that is what Shhh! is for.
+**If hiss comes up in the pauses:** Hiss Floor up, to −58 or so.
+**The old way:** the preset **Vocal: The Two Upper Bands** has the guard, the following and the hiss floor off.
+**Good to know:** it hardly changes how loud the track is, so listen to the ends of words and to the breaths, and use Bypass to hear the difference.
 
 ---
 
@@ -810,6 +871,7 @@ Advanced: **Attack** (0.05–100 ms, 0.3): turn it up if a bass or a pad clicks.
 | Vocal, a harmony without a singer | Peikko › **Pop: Vocal Fifth Above the Hook** or **R&B: Vocal Fourth Below, Tucked In** | Peikko › Start Here: Vocal, Goblin (another creature, not a harmony) |
 | Vocal, in tune and nobody notices | Viritys › **Start Here: Vocal, Nobody Will Notice** | Viritys › Start Here: Vocal, Tuned Hard (everybody notices) |
 | Vocal, hard autotune | Viritys › **Start Here: Vocal, Tuned Hard** | Peikko › Melody Nearest Note (doesn't know your key) |
+| Vocal, breath and shine | Tuiske › **Start Here: Vocal, Expensive Air** | Iikuu › Vocal: Airy Pop (lifts the S sounds too) |
 | Vocal, mumble rap | Viritys › **Start Here: Vocal, Mumble Rap** | Murskaaja › Vocal: Radio Robot (harsh, not lazy) |
 | Snare mic full of hi-hat | Portsari › **Start Here: Snare, Keep the Hi-Hat Out** | Portsari › Drums: Loop, Chopped Short (listens to everything, so the hi-hat opens it) |
 | Drums, the big 80s room that stops | Portsari › **Start Here: Drums, 80s Stadium Stop** on a room mic or after a reverb | Portsari › Start Here: Drums, Tight and Dry (the opposite) |
@@ -976,7 +1038,7 @@ Latencies add up along the chain, and ÄfÄX reports the sum to your DAW, which 
 | | |
 |---|---|
 | **Product** | ÄfÄX (file name AfAX), version {{VERSION}} |
-| **Effects** | 20, up to eight at a time in one chain |
+| **Effects** | 21, up to eight at a time in one chain |
 | **Parameters** | {{PARAMS}} ({{GLOBAL_PARAMS}} global + {{EFFECT_PARAMS}} effect), all automatable |
 | **Factory presets** | {{PRESETS}}, and {{STACKS}} stacks |
 | **Formats** | Windows x64: VST3, CLAP, FL Studio native · macOS (Universal: Apple Silicon + Intel, macOS 11+): VST3, AU, CLAP |

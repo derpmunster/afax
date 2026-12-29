@@ -144,6 +144,7 @@ TEST_CASE ("Piu-Pau has its notches in the same places at every sample rate", "[
 {
     for (const float sharp : { 0.0f, 100.0f })
         checkEveryRate (EffectId::feisseri, { { "stages", 4 }, { "centre", 4000 }, { "depth", 20 }, { "rate", 0.02f }, { "feedback", 60 }, { "style", 1 }, { "sharp", sharp } }, 0.3);
+    checkEveryRate (EffectId::feisseri, { { "centre", 4000 }, { "depth", 0 }, { "feedback", 60 }, { "style", 3 } }, 0.3);
 }
 
 TEST_CASE ("Vapattaja rings at the same pitch at every sample rate", "[rates][flainsari]")

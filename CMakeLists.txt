@@ -72,6 +72,10 @@ target_sources(AFAX PRIVATE
     src/TakakonttiPresets.cpp
     src/ViritysPresets.cpp
     src/ClassicPresets.cpp
+    src/HallPresets.cpp
+    src/LampPresets.cpp
+    src/EchoMachinePresets.cpp
+    src/TuiskePresets.cpp
     src/PortsariPresets.cpp
     src/MovementPresets.cpp
     src/PresetTags.cpp
@@ -83,6 +87,7 @@ target_sources(AFAX PRIVATE
     src/ui/Instrument.cpp
     src/ui/Look.cpp
     src/ui/faceplates/Book.cpp
+    src/ui/faceplates/Blizzard.cpp
     src/ui/faceplates/Boot.cpp
     src/ui/faceplates/Cup.cpp
     src/ui/faceplates/Denim.cpp
@@ -106,6 +111,7 @@ target_sources(AFAX PRIVATE
     src/ui/ChainBar.cpp
     src/ui/FocusBar.cpp
     src/ui/MotionBar.cpp
+    src/ui/NoteDial.cpp
     src/ui/PresetBrowser.cpp
     src/ui/ResponseCurve.cpp
     src/ui/GainHistoryView.cpp

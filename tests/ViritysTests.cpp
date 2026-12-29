@@ -1,5 +1,6 @@
 // Viritys (v1.3.0): in tune to the cent, the same singer, the hard steps, harmonies in the key, Mumble, Find Key, Live.
 #include "TestRig.h"
+#include "PluginEditor.h"
 #include "Presets.h"
 #include "effects/Viritys.h"
 #include <catch2/catch_approx.hpp>
@@ -126,6 +127,188 @@ TEST_CASE ("Viritys keeps to the key", "[viritys]")
     CHECK (noteOf (part (own.run (sing (1.0, [] (double) { return 62.8; })), 0.6, 0.2)) == Approx (65.0).margin (0.02));
 }
 
+TEST_CASE ("Viritys sings a note outside the key only where it is clearly meant", "[viritys]")
+{
+    // C D E Eb D in C major, by somebody who is `off` semitones above every note.
+    const auto tune = [] (double off)
+    {
+        return [off] (double t) { return (t < 0.8 ? 60.0 : t < 1.6 ? 62.0 : t < 2.4 ? 64.0 : t < 3.2 ? 63.0 : 62.0) + off; };
+    };
+    const auto sings = [&] (double off, std::vector<std::pair<const char*, float>> more, double from)
+    {
+        std::vector<std::pair<const char*, float>> settings { { "speed", 0.0f }, { "scale", (float) Viritys::major } };
+        settings.insert (settings.end(), more.begin(), more.end());
+        Moped r (settings);
+        const auto out = r.run (sing (4.2, tune (off)));
+        return noteOf (part (out, from + r.p.getLatencySamples() / rate, 0.2));
+    };
+    CHECK (sings (0.08, {}, 2.7) == Approx (63.0).margin (0.03));
+    CHECK (sings (0.08, {}, 3.5) == Approx (62.0).margin (0.03));
+    // Who is this far off all the time could mean either: the key decides.
+    for (double off : { -0.4, 0.4 })
+    {
+        INFO ("off by " << off);
+        const double note = sings (off, {}, 2.7);
+        CHECK (std::abs (note - (off > 0.0 ? 64.0 : 62.0)) < 0.03);
+    }
+    // With Strict Key, with notes picked by hand, in Live and with Flutter it never leaves the key.
+    for (const char* name : { "strict", "live", "flutter" })
+    {
+        INFO (name);
+        const double note = sings (0.08, { { name, 1.0f } }, 2.7);
+        CHECK (std::min (std::abs (note - 62.0), std::abs (note - 64.0)) < 0.03);
+    }
+    std::vector<std::pair<const char*, float>> mine { { "scale", (float) Viritys::myNotes } };
+    for (const char* name : { "note1", "note3", "note6", "note8", "note10" })
+        mine.push_back ({ name, 0.0f });
+    CHECK (std::abs (sings (0.08, mine, 2.7) - 63.0) > 0.9);
+}
+
+TEST_CASE ("Viritys: a note outside the key is there from its start, in one piece", "[viritys]")
+{
+    // C E Eb C, half a second each. Every 5 ms the note it holds is written down.
+    Moped r ({ { "speed", 0.0f }, { "scale", (float) Viritys::major } });
+    const auto voice = sing (3.4, [] (double t) { return t < 1.0 ? 60.0 : t < 1.5 ? 64.0 : t < 2.0 ? 63.0 : 60.0; });
+    std::vector<int> notes;
+    for (int at = 0; at + 240 <= voice.getNumSamples(); at += 240)
+    {
+        auto block = part (voice, at / rate, 240 / rate);
+        juce::MidiBuffer none;
+        r.p.processBlock (block, none);
+        const float hz = r.fx().getNotes().second;
+        const double midi = hz > 0.0f ? 69.0 + 12.0 * std::log2 (hz / 440.0) : -1.0;
+        const int note = juce::roundToInt (midi);
+        if (note > 0 && std::abs (midi - note) < 0.1 && (notes.empty() || notes.back() != note))
+            notes.push_back (note);
+    }
+    CHECK (notes == std::vector { 60, 64, 63, 60 });
+}
+
+TEST_CASE ("Viritys: choosing a key takes effect at once, and a note switched by hand stays switched", "[viritys]")
+{
+    Moped r ({});
+    const auto pick = [&] (const char* control, int value)
+    {
+        const juce::String id = "viritys." + juce::String (control);
+        if (! r.fx().pick (id, value, [&] (const juce::String& other, float v) { r.set (other, v); }))
+            r.set (id, (float) value);
+    };
+    const int cMajor = 0b101010110101;
+    CHECK (r.fx().getAllowedNotes() == dsp::NoteChooser::anyNote);
+    CHECK (r.fx().getShown ("viritys.key") == Effect::none); // Chromatic has no key
+    pick ("key", 0); // the key it stood on already
+    CHECK (r.fx().getAllowedNotes() == cMajor);
+    CHECK (r.fx().getShown ("viritys.key") == Effect::itself);
+    CHECK (r.fx().getShown ("viritys.note1") == 0);
+    CHECK (r.fx().getShown ("viritys.note2") == 1);
+    pick ("scale", Viritys::minor);
+    pick ("key", 9); // A minor: a scale that was chosen stays
+    CHECK ((int) r.get ("viritys.scale") == Viritys::minor);
+    CHECK (r.fx().getAllowedNotes() == cMajor);
+
+    pick ("note10", 1); // and A#
+    CHECK ((int) r.get ("viritys.scale") == Viritys::myNotes);
+    CHECK (r.fx().getAllowedNotes() == (cMajor | 1 << 10));
+    pick ("note11", 0); // instead of B
+    CHECK (r.fx().getAllowedNotes() == ((cMajor | 1 << 10) & ~(1 << 11)));
+    pick ("key", 2); // D: with an F and no F# that is minor
+    CHECK ((int) r.get ("viritys.scale") == Viritys::minor);
+    CHECK (r.fx().getAllowedNotes() == ((cMajor | 1 << 10) & ~(1 << 11)));
+
+    // My Notes with nothing left out yet starts as what was allowed before. After that it is what it was.
+    Moped q ({ { "key", 7.0f }, { "scale", (float) Viritys::major } });
+    const int gMajor = q.fx().getAllowedNotes();
+    CHECK (q.fx().pick ("viritys.scale", Viritys::myNotes, [&] (const juce::String& id, float v) { q.set (id, v); }));
+    CHECK (q.fx().getAllowedNotes() == gMajor);
+    CHECK_FALSE (q.fx().pick ("viritys.scale", Viritys::myNotes, [&] (const juce::String& id, float v) { q.set (id, v); }));
+
+    // Out of all twelve notes it takes the mode that was sung.
+    Moped a ({});
+    const std::array<int, 8> minorTune { 0, 3, 7, 3, 8, 7, 3, 0 };
+    a.run (sing (8.0, [&] (double t) { return 57.0 + minorTune[(size_t) std::min (7, (int) t)]; }));
+    a.fx().pick ("viritys.key", 9, [&] (const juce::String& id, float v) { a.set (id, v); });
+    CHECK ((int) a.get ("viritys.scale") == Viritys::minor);
+}
+
+TEST_CASE ("Viritys: the menus, switches and the dial change the notes in one step, and show them", "[viritys]")
+{
+    juce::ScopedJuceInitialiser_GUI init;
+    AfaxProcessor p;
+    p.setPlayConfigDetails (2, 2, rate, 512);
+    p.prepareToPlay (rate, 512);
+    auto& state = p.getState();
+    const auto value = [&] (const char* name) { return (int) std::lround (state.getRawParameterValue ("viritys." + juce::String (name))->load()); };
+    auto* effect = state.getParameter (ParamIDs::effect);
+    effect->setValueNotifyingHost (effect->convertTo0to1 ((float) EffectId::viritys));
+    const auto find = [] (juce::Component& in, const juce::String& title, auto&& self) -> juce::Component*
+    {
+        for (auto* c : in.getChildren())
+            if (c->getTitle() == title && (dynamic_cast<juce::ComboBox*> (c) != nullptr || dynamic_cast<juce::Button*> (c) != nullptr))
+                return c;
+            else if (auto* found = self (*c, title, self))
+                return found;
+        return nullptr;
+    };
+    const auto withWindow = [&] (bool advanced, const std::function<void (EditorView&)>& f)
+    {
+        p.setUiAdvanced (advanced);
+        p.serviceEffects();
+        std::unique_ptr<juce::AudioProcessorEditor> editor (p.createEditor());
+        auto* view = dynamic_cast<EditorView*> (editor->getChildComponent (0));
+        REQUIRE (view != nullptr);
+        f (*view);
+    };
+    withWindow (true, [&] (EditorView& view)
+    {
+        auto* key = dynamic_cast<juce::ComboBox*> (find (view, "Key", find));
+        auto* cSharp = dynamic_cast<juce::Button*> (find (view, "C#", find));
+        REQUIRE (key != nullptr);
+        REQUIRE (cSharp != nullptr);
+        CHECK (key->getSelectedId() == 0);
+        CHECK (key->getTextWhenNothingSelected() == "Any");
+        CHECK (cSharp->getToggleState());
+        p.getUndo().clear();
+        key->setSelectedItemIndex (0, juce::sendNotificationSync); // C, which it stood on all along
+        CHECK (value ("scale") == Viritys::major);
+        CHECK (key->getText() == "C");
+        CHECK_FALSE (cSharp->getToggleState());
+        cSharp->setToggleState (true, juce::sendNotificationSync);
+        cSharp->onClick();
+        CHECK (value ("scale") == Viritys::myNotes);
+        CHECK (value ("note1") == 1);
+        CHECK (value ("note3") == 0);
+        CHECK (p.getUndo().undo()); // one step for all of it
+        CHECK (value ("scale") == Viritys::major);
+        CHECK (value ("note3") == 1);
+    });
+    withWindow (false, [&] (EditorView& view)
+    {
+        NoteDial* dial = nullptr;
+        for (auto* c : view.getChildren())
+            if (auto* d = dynamic_cast<NoteDial*> (c))
+                dial = d;
+        REQUIRE (dial != nullptr);
+        const auto place = NoteDial::Place::in (dial->getLocalBounds().toFloat());
+        const auto click = [&] (juce::Point<float> at)
+        {
+            const auto now = juce::Time::getCurrentTime();
+            dial->mouseUp ({ juce::Desktop::getInstance().getMainMouseSource(), at, juce::ModifierKeys (juce::ModifierKeys::leftButtonModifier), 0.0f, 0.0f, 0.0f, 0.0f, 0.0f,
+                             dial, dial, now, at, now, 1, false });
+        };
+        for (int k = 0; k < 12; ++k)
+            CHECK (place.noteAt (place.ofNote (k)) == k);
+        CHECK (place.noteAt (place.centre) == -1);
+        CHECK_FALSE (dial->hitTest (2, 2));
+        click (place.ofNote (11)); // C major without its B
+        CHECK (value ("scale") == Viritys::myNotes);
+        CHECK (value ("note11") == 0);
+        CHECK (value ("note0") == 1);
+        CHECK (value ("note1") == 0);
+        click (place.ofNote (11));
+        CHECK (value ("note11") == 1);
+    });
+}
+
 TEST_CASE ("Viritys at Speed 0 sings a slide in steps", "[viritys]")
 {
     for (bool flutter : { false, true })
@@ -148,7 +331,8 @@ TEST_CASE ("Viritys at Speed 0 sings a slide in steps", "[viritys]")
 
 TEST_CASE ("Viritys holds one note through a vibrato and lets it swing, unless Flutter is on", "[viritys]")
 {
-    // Sung 0.2 sharp, and as wide as opera: it crosses the middle to the notes on both sides.
+    // Sung 0.2 sharp, and as wide as opera: it crosses the middle to the notes on both sides. What swings by more than
+    // half a semitone each way is kept to that.
     for (double wide : { 0.3, 0.62, 1.1 })
         for (double hz : { 4.6, 5.5, 6.8 })
         {
@@ -173,7 +357,8 @@ TEST_CASE ("Viritys holds one note through a vibrato and lets it swing, unless F
                     fastest = std::max (fastest, std::abs (held[k] - held[k - 1]));
             }
             CHECK (middle == Approx (60.0).margin (0.08));
-            CHECK (*high - *low > 1.4 * wide); // of 2, less what a reading of 45 ms evens out
+            CHECK (*high - *low > 1.4 * std::min (0.5, wide)); // of 2, less what a reading of 45 ms evens out
+            CHECK (*high - *low < 1.3);
             CHECK (*high - *low < 2.4 * wide);
             CHECK (fastest < 0.01 * twoPi * hz * wide * 1.3 + 0.05); // it swings, it doesn't jump
             if (wide > 0.5)
@@ -234,6 +419,274 @@ TEST_CASE ("Viritys doesn't waver between two notes when the voice is halfway be
         }
         INFO ("a vibrato of " << swing);
         CHECK (changes <= 1);
+    }
+}
+
+TEST_CASE ("Viritys stays in its octave when the voice is rough", "[viritys]")
+{
+    // Every other wave is quieter, as in a growl, and the lowest overtone comes and goes: half a wave, a wave and two waves
+    // look nearly the same then. A little breath goes with it.
+    for (float speed : { 0.0f, 10.0f, 40.0f })
+        for (double note : { 46.2, 53.8, 60.3 })
+        {
+            INFO ("sung " << note << ", Speed " << speed);
+            Buffer voice (2, (int) (rate * 4.0));
+            juce::Random random (7);
+            double phase = 0.0;
+            for (int i = 0; i < voice.getNumSamples(); ++i)
+            {
+                const double t = i / rate;
+                phase += hzOf (note + 0.2 * std::sin (twoPi * 0.7 * t)) / rate;
+                const double growl = 0.22 * std::max (0.0, std::sin (twoPi * 0.9 * t)), thin = 0.5 + 0.45 * std::sin (twoPi * 0.63 * t);
+                const double v = thin * std::sin (twoPi * phase) + std::sin (twoPi * 2.0 * phase + 1.0) + 0.3 * std::sin (twoPi * 3.0 * phase)
+                               + 0.4 * std::sin (twoPi * 4.0 * phase + 2.0) + 0.1 * std::sin (twoPi * 7.0 * phase);
+                const auto x = (float) (0.12 * (v * (1.0 + growl * std::cos (juce::MathConstants<double>::pi * phase)) + 0.06 * (random.nextDouble() - 0.5)));
+                voice.setSample (0, i, x);
+                voice.setSample (1, i, x);
+            }
+            Moped r ({ { "speed", speed } });
+            r.run (voice); // twice: what comes first doesn't matter here
+            int wrong = 0, all = 0;
+            for (int at = 0; at + 512 <= voice.getNumSamples(); at += 512, ++all)
+            {
+                auto block = part (voice, at / rate, 512 / rate);
+                juce::MidiBuffer midi;
+                r.p.processBlock (block, midi);
+                const auto [in, out] = r.fx().getNotes();
+                wrong += at > rate && (in <= 0.0f || std::abs (12.0 * std::log2 (in / hzOf (note))) > 2.0) ? 1 : 0;
+                wrong += at > rate && (out <= 0.0f || std::abs (12.0 * std::log2 (out / hzOf (note))) > 2.0) ? 1 : 0;
+            }
+            CHECK (wrong == 0);
+        }
+}
+
+TEST_CASE ("Viritys glides where the voice slides and holds the note where it only slips", "[viritys]")
+{
+    // The most the pitch moves in a hundredth of a second, and the furthest it gets from `held`.
+    const auto listen = [] (float speed, const std::function<double (double)>& sung, double from, double to, double held)
+    {
+        Moped r ({ { "speed", speed } });
+        const auto out = r.run (sing (3.0, sung));
+        const double late = r.fx().getLatencySamples() / rate;
+        double before = -1.0, jump = 0.0, off = 0.0;
+        for (double t = from; t < to; t += 0.01)
+        {
+            const double n = noteOf (part (out, t + late, 0.045));
+            if (before > 0.0)
+                jump = std::max (jump, std::abs (n - before));
+            off = std::max (off, std::abs (n - held));
+            before = n;
+        }
+        return std::pair { jump, off };
+    };
+
+    // Up by eight semitones in a quarter of a second: 0.33 in a hundredth of a second.
+    const auto slide = [] (double t) { return 52.1 + 8.0 * juce::jlimit (0.0, 1.0, (t - 1.0) * 4.0); };
+    CHECK (listen (0.0f, slide, 0.8, 1.6, 56.0).first < 1.1);
+    CHECK (listen (10.0f, slide, 0.8, 1.6, 56.0).first < 0.8);
+
+    // Three semitones down and back within a tenth of a second, as at a B or a G.
+    const auto slip = [] (double t) { return 57.1 - (std::abs (t - 1.5) < 0.05 ? 3.0 * (0.5 + 0.5 * std::cos (twoPi * (t - 1.5) * 10.0)) : 0.0); };
+    CHECK (listen (0.0f, slip, 1.2, 1.8, 57.0).second < 0.4);
+
+    // An uneven wobble isn't a vibrato.
+    const auto wobble = [] (double t) { return 57.2 + 0.7 * std::sin (twoPi * 1.7 * t) * std::sin (twoPi * (3.1 * t + 0.6 * std::sin (twoPi * 0.9 * t))); };
+    CHECK (listen (0.0f, wobble, 0.5, 2.7, 57.0).second < 0.6);
+}
+
+TEST_CASE ("Viritys jumps to no note that is shorter than Shortest Note", "[viritys]")
+{
+    // A scale up and down in notes of this many milliseconds. Counts the notes that come out, and how long the shortest one is.
+    const auto run = [] (float shortest, double each)
+    {
+        const std::array<int, 16> scale { 60, 62, 64, 65, 67, 69, 71, 72, 74, 72, 71, 69, 67, 65, 64, 62 };
+        const auto tune = [&] (double t) // a singer takes a hundredth of a second from one note to the next
+        {
+            const double x = std::max (0.0, 1000.0 * (t - 0.5) / each), part = x - std::floor (x);
+            const auto at = [&] (int k) { return (double) scale[(size_t) (k % 16)]; };
+            const int k = std::min (32, (int) x);
+            return k == 32 ? 60.0 : at (k) + (at (k + 1) - at (k)) * juce::jlimit (0.0, 1.0, (part - 1.0) * each / 10.0 + 1.0);
+        };
+        Moped r ({ { "speed", 0.0f }, { "shortest", shortest } });
+        const auto voice = sing (0.5 + 0.032 * each + 0.8, tune);
+        int notes = 0, before = 0;
+        double since = 0.0, least = 10.0;
+        for (int at = 0; at + 64 <= voice.getNumSamples(); at += 64)
+        {
+            auto block = part (voice, at / rate, 64 / rate);
+            juce::MidiBuffer midi;
+            r.p.processBlock (block, midi);
+            const float hz = r.fx().getNotes().second;
+            const int note = hz > 0.0f ? juce::roundToInt (69.0 + 12.0 * std::log2 (hz / 440.0)) : 0;
+            const double off = hz > 0.0f ? std::abs (69.0 + 12.0 * std::log2 (hz / 440.0) - note) : 1.0;
+            if (note == before || off > 0.1)
+                continue;
+            if (before > 0 && notes > 0)
+                least = std::min (least, at / rate - since);
+            ++notes;
+            before = note;
+            since = at / rate;
+        }
+        return std::pair { notes, 1000.0 * least };
+    };
+
+    CHECK (run (60.0f, 62.5).first >= 29); // 32nd notes at 120 BPM: nearly all of them
+    CHECK (run (30.0f, 45.0).first >= 28);
+    CHECK (run (160.0f, 200.0).first >= 31);
+    for (float shortest : { 100.0f, 160.0f, 250.0f, 400.0f })
+        for (double each : { 62.5, 90.0, 130.0 })
+        {
+            INFO ("Shortest Note " << shortest << " ms, notes of " << each << " ms");
+            if (each < 0.8 * shortest)
+                CHECK (run (shortest, each).second > 0.8 * shortest);
+        }
+}
+
+TEST_CASE ("Viritys closes the holes in a word and passes over scraps of a note", "[viritys]")
+{
+    // The voice squeaks for 12 ms, rumbles for 16 ms without a note, and ends each word in 20 ms of something else.
+    Moped r ({ { "speed", 10.0f } });
+    auto voice = sing (4.0, [] (double t)
+                       {
+                           const double x = std::fmod (t, 0.8);
+                           return x > 0.3 && x < 0.312 ? 66.0 : x > 0.6 ? 49.0 : 57.3;
+                       });
+    juce::Random random (3);
+    float rumble = 0.0f;
+    for (int i = 0; i < voice.getNumSamples(); ++i)
+    {
+        const double x = std::fmod (i / rate, 0.8);
+        const bool hole = x > 0.45 && x < 0.466, quiet = x > 0.62;
+        rumble += 0.05f * (random.nextFloat() - 0.5f - rumble);
+        if (hole || quiet)
+            for (int ch = 0; ch < 2; ++ch)
+                voice.setSample (ch, i, (hole ? 1.0f : 0.001f) * rumble);
+    }
+    int silent = 0, off = 0, all = 0;
+    const double late = r.fx().getLatencySamples() / rate;
+    for (int at = 0; at + 64 <= voice.getNumSamples(); at += 64)
+    {
+        auto block = part (voice, at / rate, 64 / rate);
+        juce::MidiBuffer midi;
+        r.p.processBlock (block, midi);
+        const double t = at / rate - late, x = std::fmod (t, 0.8);
+        if (t < 0.8 || x < 0.02 || x > 0.7)
+            continue;
+        const float hz = r.fx().getNotes().second;
+        const double note = hz > 0.0f ? 69.0 + 12.0 * std::log2 (hz / 440.0) : 0.0;
+        ++all;
+        silent += x < 0.58 && hz <= 0.0f ? 1 : 0;
+        off += hz > 0.0f && std::abs (note - 57.0) > 0.5 ? 1 : 0;
+    }
+    CHECK (all > 1000);
+    CHECK (silent == 0);
+    CHECK (off == 0);
+}
+
+TEST_CASE ("Viritys starts a word on its own note when a low breath runs into it, however rough the voice", "[viritys]")
+{
+    // Nothing lies between the two, as on a rough take. The pitch moves by most of a semitone from one wave to the next.
+    for (int k = 0; k < 6; ++k)
+    {
+        INFO ("moved by " << 4 * k << " ms");
+        dsp::NotePath path;
+        path.reset();
+        path.setShortest (160.0f);
+        const int word = 120 + k, ahead = 48;
+        std::vector<int> notes;
+        for (int i = 0; i < 260; ++i)
+        {
+            const float t = 0.004f * (float) i, in = 0.004f * (float) (i - word), rough = (i / 2) % 2 == 0 ? -0.45f : 0.45f;
+            const float sung = i < word ? 46.6f + 1.2f * std::sin (juce::MathConstants<float>::twoPi * 7.0f * t) + 0.5f * rough : std::min (57.0f, 54.7f + 18.0f * in) + rough;
+            path.add (192.0 * i, sung, i < word + 8 ? 0.001f : 0.03f, 0b101011010110, false);
+            if (i < ahead)
+                continue;
+            path.look (192.0 * (i - ahead), 0.06f);
+            notes.push_back (path.getNote());
+        }
+        CHECK (notes[(size_t) word - 5] < 50);
+        CHECK (notes[(size_t) word + 3] >= 54);
+        CHECK (notes[(size_t) word + 60] == 57);
+    }
+}
+
+TEST_CASE ("Viritys doesn't flicker when the voice falls at the end of a word", "[viritys]")
+{
+    // Down by ten semitones in a tenth of a second, in steps, as a rough voice does. The steps used to let go of the note.
+    for (double later : { 0.0, 0.0021, 0.0045 })
+    {
+        INFO ("moved by " << 1000.0 * later << " ms");
+        Moped r ({ { "speed", 10.0f }, { "key", 0.0f }, { "scale", 1.0f } });
+        auto& fx = r.fx();
+        const double falls = 1.2 + later, block = 128.0 / rate;
+        auto voice = sing (2.0, [falls] (double t) { return t < falls ? 57.1 : 57.1 - 2.0 * std::min (5.0, std::floor ((t - falls) / 0.02) + 1.0); });
+        for (int ch = 0; ch < 2; ++ch)
+            for (int i = (int) (rate * (falls + 0.11)); i < voice.getNumSamples(); ++i)
+                voice.setSample (ch, i, 0.0f);
+        float before = 0.0f, furthest = 0.0f, letsGo = 0.0f;
+        for (int i = 0; (i + 1) * block < 2.0; ++i)
+        {
+            r.run (part (voice, i * block, block));
+            const auto [in, out] = fx.getNotes();
+            if (i * block < 1.0 || in <= 0.0f || out <= 0.0f)
+                continue;
+            const float moved = 12.0f * std::log2 (out / in);
+            furthest = std::max (furthest, moved);
+            letsGo = std::max (letsGo, before - moved);
+            before = moved;
+        }
+        CHECK (furthest > 3.0f); // it holds the note, or goes on to a lower one on the way
+        CHECK (letsGo < 1.0f);
+    }
+}
+
+TEST_CASE ("Viritys doesn't dive when a voice starts or stops creaking", "[viritys]")
+{
+    // A creaking voice makes every other wave weaker, so it repeats after two of them: the same note, an octave lower.
+    for (double sung : { 57.2, 60.3 })
+        for (double weak : { 0.4, 0.25 })
+        {
+            INFO (sung << ", every other wave at " << weak);
+            auto voice = sing (2.0, [sung] (double) { return sung; });
+            const double f = hzOf (sung);
+            for (int i = 0; i < voice.getNumSamples(); ++i)
+                if (const double t = i / rate; t > 1.0 && t < 1.35)
+                {
+                    const double wave = t * f, into = wave - std::floor (wave); // from the one to the other in a tenth of a wave
+                    const double here = (long) wave % 2 != 0 ? weak : 1.0, before = (long) wave % 2 != 0 ? 1.0 : weak;
+                    for (int ch = 0; ch < 2; ++ch)
+                        voice.setSample (ch, i, voice.getSample (ch, i) * (float) (before + (here - before) * std::min (1.0, 10.0 * into)));
+                }
+            Moped r ({ { "speed", 10.0f } });
+            auto& fx = r.fx();
+            float furthest = 0.0f;
+            bool low = false;
+            const double block = 256.0 / rate;
+            for (int i = 0; (i + 1) * block < 2.0; ++i)
+            {
+                r.run (part (voice, i * block, block));
+                const auto [in, out] = fx.getNotes();
+                if (in <= 0.0f || out <= 0.0f)
+                    continue;
+                if (i * block > 0.5)
+                    furthest = std::max (furthest, std::abs (12.0f * std::log2 (out / in)));
+                low = low || in < 0.6f * (float) f;
+            }
+            CHECK (low); // it does hear the lower one
+            CHECK (furthest < 0.5f);
+        }
+}
+
+TEST_CASE ("Viritys follows the voice that Voice names", "[viritys]")
+{
+    const auto choices = juce::StringArray { "Any", "Low Voice", "High Voice", "Instrument" };
+    for (auto [voice, sung] : { std::pair { 0, 57.3 }, { 1, 45.3 }, { 2, 60.3 }, { 2, 81.3 }, { 3, 76.3 } })
+    {
+        INFO (choices[voice] << " on " << sung);
+        Moped r ({ { "speed", 0.0f }, { "voice", (float) voice } });
+        const double midi = sung;
+        const auto out = r.run (sing (1.0, [midi] (double) { return midi; }));
+        CHECK (noteOf (part (out, 0.6, 0.2)) == Approx (std::round (sung)).margin (0.03));
     }
 }
 

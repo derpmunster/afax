@@ -32,6 +32,7 @@ enum class EffectId : int
     peikko,          // Pitch and formant, shown as Peikko
     takakontti,      // Bass booster
     viritys,         // Pitch correction
+    tuiske,          // Vocal air
     portsari,        // Gate
     count
 };

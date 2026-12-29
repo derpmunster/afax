@@ -419,6 +419,19 @@ void drawPictogram (juce::Graphics& g, juce::Rectangle<float> area, EffectId id,
             p.disc (38.0f, 13.0f, 4.2f);
             break;
         }
+        case EffectId::tuiske: // a windsock straight out in the snow
+        {
+            p.rect (6.0f, 5.0f, 4.0f, 40.0f, 1.0f);
+            p.poly ({ { 10.0f, 7.0f }, { 20.0f, 9.0f }, { 20.0f, 23.0f }, { 10.0f, 25.0f } });
+            p.poly ({ { 29.0f, 10.8f }, { 37.0f, 12.4f }, { 37.0f, 19.6f }, { 29.0f, 21.2f } });
+            p.line ({ { 17.0f, 32.0f }, { 33.0f, 32.0f } }, 3.0f, true);
+            p.line ({ { 24.0f, 40.0f }, { 44.0f, 40.0f } }, 3.0f, true);
+            p.line ({ { 39.0f, 32.0f }, { 43.0f, 32.0f } }, 3.0f, true);
+            p.colour (accent);
+            p.poly ({ { 20.0f, 9.0f }, { 29.0f, 10.8f }, { 29.0f, 21.2f }, { 20.0f, 23.0f } });
+            p.poly ({ { 37.0f, 12.4f }, { 44.0f, 13.8f }, { 44.0f, 18.2f }, { 37.0f, 19.6f } });
+            break;
+        }
         case EffectId::portsari: // a bouncer with folded arms
         {
             p.disc (24.0f, 10.5f, 7.8f);

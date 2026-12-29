@@ -1,6 +1,6 @@
 # Look and feel
 
-ÄfÄX is **one instrument with twenty faceplates**. The controls sit in the same places on every effect; the plate, its colors and one working instrument change. The full brief is [docs/prompts/DESIGN.md](prompts/DESIGN.md).
+ÄfÄX is **one instrument with twenty-one faceplates**. The controls sit in the same places on every effect; the plate, its colors and one working instrument change. The full brief is [docs/prompts/DESIGN.md](prompts/DESIGN.md).
 
 Screenshots of every effect are in [docs/gallery](gallery). To make them again on Linux: `xvfb-run -a build/afax_screenshots docs/gallery`.
 
@@ -17,7 +17,7 @@ Screenshots of every effect are in [docs/gallery](gallery). To make them again o
 
 `tests/LookTests.cpp` checks contrast (7:1 for text, 4.5:1 for quiet text, 3:1 for signals), that no label or menu entry is cut off, and that no two controls overlap, for every effect in both views.
 
-## The twenty
+## The twenty-one
 | Effect | Theme | Object | What it shows | Graph | Header edge |
 |---|---|---|---|---|---|
 | Monistaja | Office | An office copier | One sheet in the tray for every voice; the scanning light follows the chorus | Pitch of each voice | The printer's color bar |
@@ -39,6 +39,7 @@ Screenshots of every effect are in [docs/gallery](gallery). To make them again o
 | Peikko | Troll in the forest | A troll among the trees at night | It grows from goblin to giant with Formant, and Freeze brings the morning that turns it to stone | The note that comes in and the one that goes out; in Drums and Texture, the pieces and where they were taken from | Moss |
 | Takakontti | Boot of a green car | Eetu's emerald saloon from behind, with a subwoofer in its boot and a Finnish number plate | The lid stands higher the more Boost asks for and shakes with the bass, and the cone moves with it | How much the lows are lifted, and the level of the bass and its overtones | A chrome bumper |
 | Viritys | Tuned moped | The handlebar and tank of a moped, seen by its rider | The big hand of the speedometer is the note that comes out, the thin one the note that was sung; the throttle turns with the level, and the key is in the ignition while Find Key listens | The sung line and the tuned one over the notes of the scale | Racing stripes |
+| Tuiske | Blizzard | A windsock on a fell, beside a red cabin | The sock fills and the snow flies with what is added at the top right now, so on an S both drop; the drift on the ground grows with Crush | What is added at every frequency, now and at most, with what S Guard holds back and Crush does beside it | Drifted snow |
 | Portsari | Disco door | The street side of a disco: a wine-red door in a dark wall, the DISKO sign (dark while bypassed), a rope and a price list for the cloakroom | The bouncer, in a black polo with the yellow tag of a Finnish *järjestyksenvalvoja* (JV). A gloved palm held up and the door shut while the gate is; an arm out and the door as far open as the gate is | The level against the line at the door, colored while somebody gets in; drag the line to set Threshold | Velvet rope |
 
 Each one is a file in `src/ui/faceplates/`. Icons are in `src/ui/Pictograms.cpp`, all drawn on the same 48-unit grid.

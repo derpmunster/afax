@@ -92,8 +92,8 @@ public:
     /** Controls for the editor, in display order. */
     virtual const std::vector<ParamSpec>& getUiParams() const
     {
-        static const std::vector<ParamSpec> none;
-        return none;
+        static const std::vector<ParamSpec> noParams;
+        return noParams;
     }
 
     /** Current gain reduction in dB (positive number), for dynamics effects. Any thread. */
@@ -131,6 +131,16 @@ public:
     virtual bool hasResponseCurve() const { return false; }
     virtual float getResponseDb (float /*freqHz*/) const { return 0.0f; }
 
+    /** What the editor shows for a control where that isn't simply its parameter: for a switch 1 or 0, for a menu the
+        number of an entry, or `none` for none of them. Message thread. */
+    static constexpr int itself = -2, none = -1;
+    virtual int getShown (const juce::String& /*controlId*/) const { return itself; }
+
+    /** Somebody picked `value` for a menu or a switch in the editor. Where other controls go with it, the effect sets all of
+        them with `set` and returns true; otherwise the editor sets that one control. Message thread. */
+    using SetControl = std::function<void (const juce::String& controlId, float plainValue)>;
+    virtual bool pick (const juce::String& /*controlId*/, int /*value*/, const SetControl& /*set*/) { return false; }
+
     /** Called ~20 times a second on the message thread while this effect is active.
         Effects may set their own parameters here (e.g. an assistant applying results). */
     virtual void messageThreadTick (juce::AudioProcessorValueTreeState&) {}
@@ -150,7 +160,7 @@ public:
         to, without touching the parameter the host automates. Controls are numbered in the
         order they were registered. */
     virtual int getNumControls() const noexcept { return 0; }
-    virtual const juce::String& getControlId (int /*control*/) const { static const juce::String none; return none; }
+    virtual const juce::String& getControlId (int /*control*/) const { static const juce::String noId; return noId; }
     virtual void moveControl (int /*control*/, float /*plainValue*/) noexcept {}
     virtual void releaseControl (int /*control*/) noexcept {}
     /** What the effect hears from a control. False when that is the parameter itself, because nothing moves it. Any thread. */

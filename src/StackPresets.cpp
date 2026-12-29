@@ -80,6 +80,23 @@ const std::vector<StackPreset>& getStackPresets()
             { E::iikuu, "Vocal: Soften Harshness (Dynamic)", { { "b5gain", 0.0f } } },
             { E::diiassari, "Vocal: Harsh Sibilance Fix", { { "threshold", -18.0f }, { "range", 9.0f } } },
             { E::presoori, "Vocal: Gentle and Natural", { { "out_gain", -0.5f } } } } },
+        // With Tuiske (D122).
+        { "Vocal: Expensive Air, Small Plate", "vocal",
+          {
+            { E::iikuu, "Vocal: Tame Mud (Dynamic)" },
+            { E::tuiske, "Start Here: Vocal, Expensive Air" },
+            { E::presoori, "Vocal: Leveler" },
+            { E::riiverbi, "Vocal: Short Bright Plate", { { "level", 14.0f }, { "damping", 8000.0f }, { "out_gain", 0.0f } } } } },
+        { "Vocal: Whispered in Your Ear", "vocal",
+          {
+            { E::iikuu, "Vocal: Warm and Close" },
+            { E::tuiske, "Vocal: Whisper at the Front" },
+            { E::presoori, "Vocal: Gentle and Natural", { { "out_gain", 0.0f } } } } },
+        { "Vocal: Ethereal, Lost in the Blizzard", "vocal",
+          {
+            { E::tuiske, "Vocal: Ethereal, Into the Reverb" },
+            { E::diilei, "Vocal: Ethereal, Octave Angels" },
+            { E::riiverbi, "Vocal: Ethereal, Echoes Into Heaven", { { "out_gain", 0.0f } } } } },
         // More for voices
         { "Vocal: Tucked-In Backings", "vocal",
           {

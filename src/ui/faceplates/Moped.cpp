@@ -1,5 +1,6 @@
 #include "Shapes.h"
 #include "effects/Viritys.h"
+#include "ui/NoteDial.h"
 
 namespace afax
 {
@@ -76,8 +77,9 @@ namespace
         }
 
         // The clock.
-        const auto c = at (middle, 64.0f);
-        const float radius = 49.0f * s;
+        const auto dial = NoteDial::Place::in (o);
+        const auto c = dial.centre;
+        const float radius = dial.radius;
         g.setColour (rubber);
         g.fillEllipse (instrument::circle (c, radius + 5.5f * s));
         g.setColour (chrome);
@@ -97,7 +99,7 @@ namespace
             shapes::hand (g, c, a, radius - (allowed ? 7.0f : 4.0f) * s, radius - 1.5f * s, allowed ? 2.2f : 1.2f);
             if (! allowed && k != current)
                 continue; // a note that isn't in the key has only its mark
-            const auto where = juce::Rectangle<float> (24.0f, 15.0f).withCentre (instrument::onCircle (c, a, radius - 15.0f * s));
+            const auto where = juce::Rectangle<float> (24.0f, 15.0f).withCentre (dial.ofNote (k));
             if (k == current)
             {
                 g.setColour (inks.signal);
