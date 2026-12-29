@@ -2071,7 +2071,7 @@ const std::vector<FactoryPreset>& getFactoryPresets()
     static const auto all = []
     {
         auto list = getStartHerePresets();
-        for (const auto* more : { &getFinishPresets(), &getPeikkoPresets(), &getTakakonttiPresets(), &getViritysPresets(), &getMovementPresets(), &getEarlierPresets() })
+        for (const auto* more : { &getFinishPresets(), &getPeikkoPresets(), &getTakakonttiPresets(), &getViritysPresets(), &getHallPresets(), &getMovementPresets(), &getEarlierPresets() })
             list.insert (list.end(), more->begin(), more->end());
         return list;
     }();

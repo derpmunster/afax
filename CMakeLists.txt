@@ -71,6 +71,7 @@ target_sources(AFAX PRIVATE
     src/PeikkoPresets.cpp
     src/TakakonttiPresets.cpp
     src/ViritysPresets.cpp
+    src/HallPresets.cpp
     src/MovementPresets.cpp
     src/PresetTags.cpp
     src/PluginProcessor.cpp

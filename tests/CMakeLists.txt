@@ -25,6 +25,7 @@ add_executable(afax_tests
     RepeatTests.cpp
     TakakonttiTests.cpp
     ViritysTests.cpp
+    OldHallTests.cpp
     V060SpaceTests.cpp
     V060MixTests.cpp
     V060PresetTests.cpp

@@ -412,7 +412,7 @@ Algorithmic reverb: early reflections, diffusion and an 8-line modulated feedbac
 
 | Control | ID | Range (default) | Low → Mid → High |
 |---|---|---|---|
-| Space | `riiverbi.mode` | Room / Hall / Plate / Chamber / Arena (Hall) | Room: small, lots of reflections · Hall · Plate: dense, bright, no early reflections · Chamber · Arena: huge, with a slap off the boards |
+| Space | `riiverbi.mode` | Room / Hall / Plate / Chamber / Arena / Hall 1978 (Hall) | Room: small, lots of reflections · Hall · Plate: dense, bright, no early reflections · Chamber · Arena: huge, with a slap off the boards · Hall 1978: an early digital hall, see below |
 | Size | `riiverbi.size` | 0–100 % (50) | 0: tight box → 50 → 100: cavernous |
 | Decay | `riiverbi.decay` | 0.2–20 s (2.2) | 0.3 s: ambience → 2.2 s: hall → 10 s+: endless pad |
 | Pre-delay | `riiverbi.predelay` | 0–250 ms (15) | 0: glued to the source → 30–60: vocal stays upfront, reverb behind → 150+: a separate echo |
@@ -430,6 +430,18 @@ New in v0.6.0, all off until you use them:
 | Long (4x) | `riiverbi.long` | Off/On (Off) | The tail lasts four times what Decay says, up to 80 seconds |
 | Tail Shape, Tail Length | `riiverbi.tail`, `riiverbi.taillength` | Natural / Gated / Reverse, 80–2000 ms (400) | Gated: full, then stops, like an 80s snare. Reverse: swells, then stops. Both react the same to quiet and loud hits. They use Tail Length instead of Decay |
 | Echo In, Echo Note, Echo Repeats | `riiverbi.echoin`, `riiverbi.echonote`, `riiverbi.echorepeats` | 0–100 % (0), 1/16–1/1 (1/8D), 0–95 % (45) | Echoes in time with the song that play into the reverb: delay and reverb in one instance |
+
+**Hall 1978** is modeled on the first digital halls that studios could buy. The other five spaces share one modern network. This one has a network of its own: one long loop, about a second around, whose lengths never stop wandering. Each time the sound goes round, its pitch bends a little differently, so a long tail turns into a soft choir instead of ringing. The highs last about twice as long as in Hall at the same Tone.
+
+| Control | ID | Range (default) | What you hear |
+|---|---|---|---|
+| Grain (Simple) | `riiverbi.grain` | 0–100 % (50) | Hall 1978 only: the rough arithmetic of the time. 0: open and clean → 50: a bandwidth of 10 kHz and a faint halo of noise that follows the tail → 100: dark and dusty |
+| Bass Below | `riiverbi.bassbelow` | 80–2000 Hz (250) | Bass Decay works on what is below this frequency, in every space. 500 with Bass Decay at 1.7: a warm, slow bottom |
+
+In Hall 1978, Modulation goes much deeper than in the other spaces: 30 is lush, 80 is a chorus in the tail.
+
+> **Try This:** Load **Ambient: Hall 1978, Never Quite Ends** on a single piano note or a guitar, and let it ring. Then turn Grain up slowly.
+
 **Good to know:** A vocal reverb gets muddy with Low Cut at 20 Hz. 200–250 Hz is a good place to start.
 
 ---

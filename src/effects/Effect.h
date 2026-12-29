@@ -154,6 +154,12 @@ public:
     /** What the effect hears from a control. False when that is the parameter itself, because nothing moves it. Any thread. */
     virtual bool getMovedValue (int /*control*/, float& /*plainValue*/) const noexcept { return false; }
 
+    /** What the effect makes of a control: the moved value, or the position that a knob stands for. False when that is
+        what the parameter says. Any thread. */
+    virtual bool getWorkingValue (int control, float& plainValue) const noexcept { return getMovedValue (control, plainValue); }
+    /** False while another control has put this one out of use. Any thread. */
+    virtual bool usesControl (int /*control*/) const noexcept { return true; }
+
     virtual bool usesSidechain() const { return false; }
 
     /** Crossovers inside the effect turn the phase of everything that goes through them. This gives
