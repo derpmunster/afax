@@ -25,7 +25,7 @@ namespace
         auto stroke = [&] (const char* d, juce::Colour c, float w) { g.setColour (c); g.strokePath (svg (d), juce::PathStrokeType (w * s, juce::PathStrokeType::curved, juce::PathStrokeType::rounded), place); };
 
         const float opening = r.on ? r.as<Portsari>().getOpening() : 0.0f;
-        const juce::Colour black (0xff121015), polo (0xff1d1a22), fold (0xff3b3644), skin (0xffe2ab8a), street (0xff2a262d),
+        const juce::Colour black (0xff121015), polo (0xff1d1a22), fold (0xff3b3644), glove (0xff625d70), skin (0xffe2ab8a), street (0xff2a262d),
                            brick (inks.third), mortar (brick.darker (0.35f)), light (0xffffd98a), leaf (0xff254a52), leafEdge (0xff3b6b74);
 
         // The wall and the street.
@@ -110,9 +110,9 @@ namespace
         // The bouncer.
         shift = -3.0f;
         place = place.translated (shift * s, 0.0f);
-        fill ("M123 112 L124 154 L139 154 L140 122 L142 122 L143 154 L158 154 L159 112Z", black);
+        fill ("M125.4 112 L125.6 154 L139 154 L140.2 123 L141.8 123 L143 154 L156.4 154 L156.6 112Z", black);
         fill ("M121 158 Q121 152 128 152 L139.5 152 L139.5 158Z M161 158 Q161 152 154 152 L142.5 152 L142.5 158Z", black);
-        fill ("M118 122 L118 78 Q118 65 131 63 L151 63 Q164 65 164 78 L164 122 Q141 127 118 122Z", polo);
+        fill ("M118 80 L118 77 Q118 65 131 63 L151 63 Q164 65 164 77 L164 80 Q158.5 97 156.8 115.5 Q141 119 125.2 115.5 Q123.5 97 118 80Z", polo);
         fill ("M134.5 54 L147.5 54 L147.5 63 Q141 68 134.5 63Z", skin.darker (0.18f));
         fill ("M133 60.5 L141 66.5 L137 71 L130.5 63.5Z M149 60.5 L141 66.5 L145 71 L151.5 63.5Z", fold); // the collar
         disc (128.9f, 45.0f, 2.8f, skin);
@@ -141,7 +141,11 @@ namespace
             stroke ("M158 97 L132 94", skin, 7.5f);
             stroke ("M123.5 78 L123 95", polo.brighter (0.1f), 10.0f);
             stroke ("M158.5 78 L159 95", polo.brighter (0.1f), 10.0f);
-            disc (131.5f, 93.0f, 4.4f, skin);
+            stroke ("M138 94.7 L131 93.4", glove, 9.5f); // the gloves are on: nobody gets in
+            stroke ("M126.5 91 L132.5 92 M126.3 93.6 L132.2 94.6 M127 96.2 L132 97", black, 0.9f);
+            stroke ("M142 90 L141 100", glove.brighter (0.5f), 2.2f);
+            stroke ("M152.5 92 L156.5 89", glove, 8.5f);
+            stroke ("M154.6 86.6 L157.6 90.4 M157.2 85.4 L159.6 88.6", black, 0.9f);
         }
     }
 } // namespace
