@@ -1,7 +1,7 @@
 ﻿ÄfÄX for Windows (64-bit), to copy into place by hand.
 
 The easy way is the installer, AfAX-Windows-x64-Setup.exe, on the same page as this zip:
-https://github.com/derpmunster/afax/releases/latest
+https://eetusalin.fi/projects/afax/
 
 ÄfÄX is freeware: free to use for personal and commercial work (see LICENSE.txt).
 

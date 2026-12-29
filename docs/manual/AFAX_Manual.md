@@ -938,7 +938,7 @@ Latencies add up along the chain, and ÄfÄX reports the sum to your DAW, which 
 | **License** | Freeware: free for personal and commercial use. You may share the unmodified official downloads. No selling, repackaging or rebranding. Source published for reference, not open source. See LICENSE.txt |
 | **Code signing** | The installers are not signed with a paid certificate (see Installation) |
 | **Credits** | Made by derpmunster |
-| **Website** | [eetusalin.fi/projects/afax](https://eetusalin.fi/projects/afax/) · Downloads: [github.com/derpmunster/afax/releases](https://github.com/derpmunster/afax/releases) |
+| **Website** | [eetusalin.fi/projects/afax](https://eetusalin.fi/projects/afax/): downloads, install steps and the demo reel |
 
 {{CONTROLS}}
 

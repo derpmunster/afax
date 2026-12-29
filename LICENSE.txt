@@ -12,7 +12,7 @@ repository.
 
 2. Sharing
    You may share the unmodified installers and zip files from the official
-   release page (github.com/derpmunster/afax/releases), free of charge and
+   download page (eetusalin.fi/projects/afax), free of charge and
    with this licence included.
 
 3. You may not

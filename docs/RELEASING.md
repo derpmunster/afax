@@ -17,6 +17,10 @@ A release has these files:
 
 *Run workflow* can also build only Windows or only macOS. That is a test and publishes nothing.
 
+## Where people are sent
+
+The website, [eetusalin.fi/projects/afax](https://eetusalin.fi/projects/afax/), is the place for downloads and information (Eetu, 2026-12-29). The release notes, the manual, the README files in the zips, the installers, the demo reel and anything else people read send them there. Links that download a file straight away, such as `releases/latest/download/<file>`, are fine. A link to this repository, its releases page or its issues is not: the only one is under Source on the website's project page.
+
 ## Never change
 
 The `AppId` in `installer/windows/AfAX.iss`, the package identifiers in `installer/mac/build-pkg.sh`, the bundle ID, the plugin codes and the file names. Updates and old projects find ÄfÄX by them.

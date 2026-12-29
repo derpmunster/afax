@@ -1,7 +1,7 @@
 ÄfÄX for macOS 11 and newer (Apple Silicon and Intel), to copy into place by hand.
 
 The easy way is the installer, AfAX-macOS-Universal.pkg, on the same page as this zip:
-https://github.com/derpmunster/afax/releases/latest
+https://eetusalin.fi/projects/afax/
 
 ÄfÄX is freeware: free to use for personal and commercial work (see LICENSE.txt).
 

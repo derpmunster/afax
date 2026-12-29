@@ -36,7 +36,7 @@ Screenshots of every effect are in [docs/gallery](docs/gallery). The demo reel (
 
 ## Downloads
 
-Ready-made builds are on the [Releases page](https://github.com/derpmunster/afax/releases): numbered releases (the newest is marked Latest) and a "dev" pre-release that follows main. Each has an installer for either system:
+Ready-made builds, the install steps and the demo reel are on [eetusalin.fi/projects/afax](https://eetusalin.fi/projects/afax/). Each version has an installer for either system:
 
 - **Windows:** [AfAX-Windows-x64-Setup.exe](https://github.com/derpmunster/afax/releases/latest/download/AfAX-Windows-x64-Setup.exe) puts in the VST3, the CLAP and the native plugin for every FL Studio it finds.
 - **Mac:** [AfAX-macOS-Universal.pkg](https://github.com/derpmunster/afax/releases/latest/download/AfAX-macOS-Universal.pkg) puts in the VST3, the AU and the CLAP, for Apple and Intel processors.
