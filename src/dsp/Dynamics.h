@@ -137,6 +137,14 @@ public:
         return g;
     }
 
+    /** The reduction right now, in dB, and how to go on from that of another compressor. */
+    Four getReduction() const noexcept { return set.autoRelease ? max (fast, slow) : fast; }
+    void startFrom (Four reductionDb) noexcept
+    {
+        reset();
+        fast = slow = reductionDb;
+    }
+
     /** The gain is back where it is without a sound, to -140 dB. */
     bool hasLetGo() const noexcept { return largest (set.autoRelease ? max (fast, slow) : fast) < 1.0e-6f; }
 
