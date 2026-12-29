@@ -452,6 +452,21 @@ void drawPictogram (juce::Graphics& g, juce::Rectangle<float> area, EffectId id,
             p.rect (17.0f, 8.0f, 14.0f, 3.6f, 1.6f);
             break;
         }
+        case EffectId::hanuri: // an accordion, pulled open
+        {
+            p.rect (3.0f, 9.0f, 9.0f, 30.0f, 2.0f);
+            p.rect (32.0f, 7.0f, 13.0f, 34.0f, 2.0f);
+            for (float x : { 13.4f, 19.6f, 25.8f })
+            {
+                p.poly ({ { x, 12.0f }, { x + 2.6f, 9.5f }, { x + 2.6f, 38.5f }, { x, 36.0f } });
+                p.poly ({ { x + 2.6f, 9.5f }, { x + 5.2f, 12.0f }, { x + 5.2f, 36.0f }, { x + 2.6f, 38.5f } });
+            }
+            p.colour (accent);
+            for (float y : { 13.5f, 20.5f, 27.5f, 34.5f })
+                for (float x : { 35.8f, 41.2f })
+                    p.disc (x, y, 1.9f);
+            break;
+        }
         case EffectId::count:
             break;
     }

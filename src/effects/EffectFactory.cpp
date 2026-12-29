@@ -4,6 +4,7 @@
 #include "Diilei.h"
 #include "Dissari.h"
 #include "Flainsari.h"
+#include "Hanuri.h"
 #include "Iikuu.h"
 #include "Limitteri.h"
 #include "Loyly.h"
@@ -58,6 +59,7 @@ namespace
         add<Viritys> (result, only);
         add<Tuiske> (result, only);
         add<Portsari> (result, only);
+        add<Hanuri> (result, only);
 
         for (size_t i = 0; i < result.size(); ++i)
             jassert (result[i] == nullptr || (size_t) result[i]->getId() == i);

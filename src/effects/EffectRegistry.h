@@ -34,6 +34,7 @@ enum class EffectId : int
     viritys,         // Pitch correction
     tuiske,          // Vocal air
     portsari,        // Gate
+    hanuri,          // Detune and pitch echo
     count
 };
 
