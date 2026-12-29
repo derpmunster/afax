@@ -31,6 +31,7 @@ add_executable(afax_tests
     V060PresetTests.cpp
     LookTests.cpp
     StackTests.cpp
+    SpeedTrickTests.cpp
     SpellingTests.cpp
     RestTests.cpp
     SilenceTests.cpp
