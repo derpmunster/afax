@@ -350,6 +350,7 @@ void EditorView::rebuildControls()
     }
     panel = std::make_unique<ParamPanel> (processor.getState(), effect, advanced, mainControlOf (shownEffect),
                                           [this] (const juce::String& id, int value) { return pick (id, value); });
+    panel->showMovement (effect);
     viewport.setViewedComponent (panel.get(), false);
     viewport.setViewPosition (0, 0);
 

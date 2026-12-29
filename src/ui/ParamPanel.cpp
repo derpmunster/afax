@@ -127,16 +127,27 @@ ParamPanel::~ParamPanel()
 
 void ParamPanel::showMovement (const Effect& effect)
 {
+    bool rearrange = false;
     for (auto& c : controls)
     {
-        if (c->slider == nullptr)
-            continue;
         for (int i = 0; c->number < 0 && i < effect.getNumControls(); ++i)
             if (effect.getControlId (i) == c->spec.id)
                 c->number = i;
+        if (const bool used = c->number < 0 || effect.usesControl (c->number); used != c->used)
+        {
+            c->used = used;
+            for (auto* part : { c->main(), (juce::Component*) c->label.get() })
+            {
+                part->setVisible (used || advanced);
+                part->setAlpha (used ? 1.0f : 0.3f);
+            }
+            rearrange = rearrange || ! advanced;
+        }
+        if (c->slider == nullptr)
+            continue;
         auto& marks = c->slider->getProperties();
         float value = 0.0f;
-        const bool moved = c->number >= 0 && effect.getMovedValue (c->number, value);
+        const bool moved = c->number >= 0 && effect.getWorkingValue (c->number, value);
         const double now = c->slider->valueToProportionOfLength (juce::jlimit (c->slider->getMinimum(), c->slider->getMaximum(), (double) value));
         // Amount holds every control it knows, also those it leaves where they are.
         if (moved && std::abs (now - c->slider->valueToProportionOfLength (c->slider->getValue())) > 0.002)
@@ -149,6 +160,8 @@ void ParamPanel::showMovement (const Effect& effect)
         else if (marks.remove (Theme::movedTo))
             c->slider->repaint();
     }
+    if (rearrange)
+        resized();
 }
 
 void ParamPanel::showOthers (const Effect& effect)
@@ -255,7 +268,8 @@ void ParamPanel::resized()
     {
         std::vector<Control*> all;
         for (auto& c : controls)
-            all.push_back (c.get());
+            if (c->used)
+                all.push_back (c.get());
         const int n = (int) all.size();
         if (n == 0)
             return;

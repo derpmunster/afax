@@ -469,7 +469,7 @@ Eetu sang into 1.3: "there are still a lot of artifacts and sudden jumps with ba
 
 **Wrong octaves.** A rough voice repeats after half a wave or after two waves almost as well as after one. `WaveMarks` used to decide on the spot. Now it keeps several ways to hear every moment and takes the way through all of them that jumps the least (`setLooksBack`), and corrects the last moments when that changes. Only Viritys uses it, so Peikko sounds as before. With a Speed above 0 every short mistake used to throw the voice an octave away for a moment, which was probably most of the artifacts.
 
-**Slides glide.** A note was held until the voice was nearer to the next one, so a scoop of eight semitones came out as two or three steps. Now a long, fast slide passes as it was sung. Everything else is held to its note, however far off it is (D118); in Live, where nobody knows what comes next, by 1.6 semitones at most (more where the scale has larger gaps). A slip of a tenth of a second that comes back, as at a B or a G, is still held flat.
+**Slides glide.** A note was held until the voice was nearer to the next one, so a scoop of eight semitones came out as two or three steps. Now a long, fast slide passes as it was sung. Everything else is held to its note, however far off it is (D123); in Live, where nobody knows what comes next, by 1.6 semitones at most (more where the scale has larger gaps). A slip of a tenth of a second that comes back, as at a B or a G, is still held flat.
 
 **From note to note it takes a moment**: six times Speed, at most a tenth of a second, around the moment when the voice changes. At Speed 0 it is still a step, because that is the sound of hard tuning.
 
@@ -479,7 +479,33 @@ Eetu sang into 1.3: "there are still a lot of artifacts and sudden jumps with ba
 
 Projects made with 1.3 sound smoother with the same settings. There is no switch for the old way: it was a fault, and 1.3 was a day old.
 
-## D118: Shortest Note, a hard rule against jumps (Eetu, 2026-12-29)
+## D118: PaineKompura models six studio classics (Eetu, 2026-12-29)
+Number 1 of the vintage gear suggestions. The five characters from before are one engine with different numbers, and a blind listener wouldn't name the unit. The six new ones have an engine of their own (`src/dsp/ClassicCompressors.h`) and stand at the end of the Character list, without makers' names: Tube Opto, All Buttons, Tube Bus, Diode Bridge, Console Bus and Talkback Smash.
+
+**How they let go.** The reduction lives in up to three stores that leak at their own speeds, like the capacitors of a release circuit. What the quick one loses while the sound stays loud is filled up again, a little of it into the slow ones. So a single hit is forgotten quickly and a chorus slowly, and nothing has to decide which is which. The opto cell also remembers how hard it has worked in the last seconds.
+
+**What is measured** (`tests/ClassicCompressorTests.cpp`), against what is published:
+
+| Model | Published | Here |
+|---|---|---|
+| Tube Opto | 10 ms attack, half back in 60 ms, the rest in 1 to 15 s | the same |
+| All Buttons | 12:1 to 20:1, attack 20 to 800 us, release 50 to 1100 ms, a lag on the first hit | 16:1, and about 5 dB too much reduction right after the hit |
+| Tube Bus | 1:1 rising to 20:1, six time settings | the same |
+| Diode Bridge | ratios 1.5 to 6, full 5 to 10 dB above the threshold, attack 3 ms, release 100 to 1500 ms or 40 to 800 ms by itself | the same |
+| Console Bus | six attacks, four releases and Auto, ratios 2, 4 and 10 | the same |
+
+**What is judgment,** because no figures were found: everything about Talkback Smash except that it is fixed, fast and hard; the two speeds of the Console Bus's Auto; how far All Buttons overshoots; and how much color each model adds. Nobody here owns the hardware, so Eetu's ears decide.
+
+**Color.** Tube Opto has mostly the second harmonic, the tube pairs of Tube Bus and the diode bridge the third, and the last two have iron that thickens lows first. All Buttons and Talkback Smash get dirtier with the reduction. The dirt of those two follows Threshold, because the originals were driven by their input.
+
+**Old projects** keep their sound: the default and all 74 presets of PaineKompura from before and all stacks give the same samples as 1.3.0, bit for bit. `GrownChoice` can now add more choices than there are gaps between the old ones, so old automation of Character stays where it was.
+
+**Processor time:** 0.35 to 0.5 % of a core, against 0.15 to 0.3 % for the older characters.
+
+## D119: Controls that a model doesn't have step aside (2026-12-29)
+The originals had few controls. A knob that does nothing would be a lie, so it is left out in Simple and faint in Advanced, where everything keeps its place. A knob between two fixed positions keeps standing where it was put, and the bead on its ring shows the position in use. Tube Time appears only with Tube Bus. Mid/Side works with every character and is off by default.
+
+## D123: Shortest Note, a hard rule against jumps (Eetu, 2026-12-29)
 Eetu heard D117's first version: "improved, the goal is no artifact jumps or stutters at all, we can maybe do it as a hard rule on a slider, forbid jumps shorter than a given value", and "Let's go at least 32nd notes there, as some talented singers can do very rapid runs".
 
 **The control** goes from 30 to 400 ms and starts at 160, which was the fixed limit before. No note inside a word is shorter than 85 % of it, because singers aren't machines. At 60 ms, 32nd-note runs at 120 BPM come through, the turn at the top included; only an even back and forth counts as a vibrato then. A new word more than 2.5 semitones away may start sooner. With Flutter on the rule is off: rapid jumps are what that switch is for. It is in milliseconds, not in note lengths, because a voice slips just as long at every tempo.
@@ -490,7 +516,7 @@ Eetu heard D117's first version: "improved, the goal is no artifact jumps or stu
 
 **Presets:** *Fix: Rough Take, No Jumps* is new, and *R&B: Runs Stay Fast, Notes Land* now lets fast runs through.
 
-## D119: Viritys prefers the notes of the key, and hears better (Eetu, 2026-12-29)
+## D124: Viritys prefers the notes of the key, and hears better (Eetu, 2026-12-29)
 Eetu: "One thing I am thinking of is if a key is selected, autodisabling discordant notes for the key", then "maybe the default should be highly prefer a note within the key, especially if it is the second most confident detected note". And: "Let's work on the detection algorithm overnight as well. Let's make it as accurate and resource efficient when detecting as possible."
 
 **Choosing a key takes effect at once.** Before, Key did nothing while Scale was Chromatic, and nothing said so. Now the menu says Any there, and picking a key sets Scale to Major or Minor, whichever fits what has been sung. The twelve note switches always show what is allowed, and a click on one, or on a note of the speedometer, makes the notes your own. All of that happens in the menus: a parameter that a project automates still does only what it always did.
