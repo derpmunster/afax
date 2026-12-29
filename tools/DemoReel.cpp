@@ -146,6 +146,7 @@ struct Scene
     float rideBars = 0.75f;               // how far the level match looks to each side
     float heldFrom = 1.0e6f;              // from this bar on the effect sings by itself: there is nothing to match, so the level stays
     float pictureRange = 12.0f;           // dB, for Kind::change
+    float quieter = 0.0f;                 // dB: for hits so tall that they would hold the whole film's level down
     bool rings = false;                   // the source has a tail of its own: it plays on through the tail bars
 };
 
@@ -329,7 +330,7 @@ public:
                 copyBar (loops["strums"], b < 2 ? b : b - 2, in, b * barSamples);
             softenJoin (in, 2 * barSamples, 480);
             softenJoin (in, 6 * barSamples, 1920);
-            guitarInHall = recordedThrough (in, { EffectId::riiverbi, "Keys: Hall 1978, Piano Hangs in the Air", { { "level", 30 }, { "decay", 14 } } });
+            guitarInHall = recordedThrough (in, { EffectId::riiverbi, "Keys: Hall 1978, Piano Hangs in the Air", { { "level", 95 }, { "decay", 20 } } });
         }
         pianoInHall = recordedThrough (loops["piano"], { EffectId::riiverbi, "Keys: Grand Piano Hall", { { "decay", 3.6f }, { "level", 34 }, { "damping", 11000 } } });
     }
@@ -442,7 +443,7 @@ public:
                .notes = { "Up to 24 stages. Rate speeds up,", "then Sharp turns the notches into teeth" } });
 
         add ({ .section = "Transform", .title = "The bouncer shuts the door", .source = "NiilBongo's kicks and snares in Kaivo's hall", .audio = of (hallKit),
-               .fx = { E::portsari, {}, { { "listenfor", 0 }, { "hysteresis", 4 }, { "threshold", -10 }, { "range", 0 }, { "hold", 230 }, { "release", 900 }, { "attack", 0.1f } } },
+               .fx = { E::portsari, {}, { { "listenfor", 0 }, { "hysteresis", 4 }, { "threshold", -12 }, { "range", 0 }, { "hold", 230 }, { "release", 900 }, { "attack", 0.1f } } },
                .dryBars = 2, .wetBars = 4, .bars = { 0, 1, 0, 1, 2, 3 },
                .moves = { { "range", { { 0, 0 }, { 0.8f, 60 } } },
                           { "release", { { 0.5f, 900 }, { 1.4f, 35 } } },
@@ -450,7 +451,8 @@ public:
                .off = { { 2, 2.5f } },
                .picture = K::waveform, .show = { "range", "release", "hold", "threshold" },
                .notes = { "The hall stops dead after every hit.", "Shorten Hold, and the drums are bone dry" },
-               .fact = [] (const Take& t) { return juce::String (juce::roundToInt (quieterBetween (t))) + " dB quieter between the hits"; } });
+               .fact = [] (const Take& t) { return juce::String (juce::roundToInt (quieterBetween (t))) + " dB quieter between the hits"; },
+               .quieter = 1.8f });
 
         add ({ .section = "Transform", .title = "One singer becomes a choir", .source = "one dry voice", .audio = loop ("vocal"),
                .fx = { E::chorus, {}, { { "style", 9 }, { "voices", 0 }, { "level", 0 }, { "width", 0 }, { "depth", 25 }, { "rate", 0.8f }, { "timing", 45 }, { "lowcut", 150 }, { "delay", 18 } } },
@@ -545,15 +547,15 @@ public:
         add ({ .section = "Ethereal space", .title = "A lighthouse over the bay", .source = "a strummed guitar in Kaivo's Hall 1978", .audio = of (guitarInHall),
                .fx = { E::majakka, {}, { { "style", 0 }, { "depth", 0 }, { "rate", 2 }, { "notch", 60 }, { "drive", 15 }, { "note", 3 } } },
                .dryBars = 2, .wetBars = 4, .tailBars = 3, .bars = { 0, 1, 2, 3, 4, 5, 6, 7, 8 },
-               .moves = { { "depth", { { 0, 0 }, { 0.7f, 85 }, { 2, 85 }, { 2.2f, 100 } } },
+               .moves = { { "depth", { { 0, 0 }, { 0.7f, 85 }, { 2, 85 }, { 2.2f, 95 } } },
                           { "rate", { { 0.4f, 2 }, { 1.8f, 8 }, { 3.0f, 8 }, { 3.2f, 5 }, { 4.0f, 5 }, { 5.6f, 0.8f } } },
                           { "sync", { { 0, 0 }, { 2, 1 }, { 3, 0 } }, true },
                           { "flashes", { { 0, 0 }, { 2, 3 }, { 3, 0 } }, true },
-                          { "shape", { { 1.9f, 0 }, { 2.0f, 70 }, { 3.0f, 70 }, { 3.1f, 20 } } },
+                          { "shape", { { 1.9f, 0 }, { 2.0f, 45 }, { 3.0f, 45 }, { 3.1f, 20 } } },
                           { "style", { { 0, 0 }, { 2, 2 }, { 3, 3 } }, true } },
                .picture = K::stereo, .show = { "depth", "rate", "style", "shape" },
                .notes = { "A swirl, a chop, then from side to side.", "The guitar stops, and the light slows down" },
-               .rings = true });
+               .quieter = 1.6f, .rings = true });
 
         //----------------------------------------------------------------------
         add ({ .section = "Fit", .title = "Shape it until it fits", .source = "a raw mix", .audio = of (rawMix),
@@ -728,7 +730,7 @@ private:
         if (s.tailBars > 0 && ! s.rings)
             softenJoin (in, (1 + played) * barSamples, 1920); // the music stops, but not with a click
         if (levelled)
-            in.gain ((float) juce::Decibels::decibelsToGain (sourceLufs - loudness (in, barSamples, (1 + played) * barSamples)));
+            in.gain ((float) juce::Decibels::decibelsToGain (sourceLufs - s.quieter - loudness (in, barSamples, (1 + played) * barSamples)));
         return in;
     }
 

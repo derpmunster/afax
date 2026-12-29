@@ -727,3 +727,8 @@ Tube leans the curve to one side: second overtone, rising with the level, as the
 
 ## D172: Presets, stacks and the stove (2026-12-29)
 48 presets (10 to start with) and three stacks: *Vocal: Old Studio Chain*, *Bass: Tubes From End to End* and *Mix Bus: Two Old Racks*. In the window every ring glows with what its knob adds and goes blue with what it takes away, and the pot on Drive steams as far as the sound is bent.
+
+## D173: Demo reel v17 shows all 24 effects (2026-12-29)
+Eetu: "Publish now, new reel after". Five new scenes, one for each effect that is new in 1.4, and all five play in the closing song; every other scene is v16's. Close relatives stay apart: Portsari sits between a phaser and a chorus, Hanuri between the fattener and the pitch correction, and Hella comes four scenes after Iikuu.
+
+**Majakka stands in the part with the long reverbs.** Its guitar plays in Kaivo's Hall 1978, and when the guitar stops, the light goes on sweeping over what rings. The hall is in the source there, so the source plays on through the tail (`rings`). **Portsari** gets the kicks and snares of NiilBongo's kit in a hall, because the drum loop has hits on every eighth and leaves a gate nothing to shut. **Tall hits:** one gain sets the whole film, so those two scenes go in 1.6 to 1.8 dB lower (`quieter`) and the film stays about as loud as v16.
