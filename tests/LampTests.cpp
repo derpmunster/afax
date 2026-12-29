@@ -215,6 +215,17 @@ TEST_CASE ("Changing to Lamp and back, and Vibrato, don't click", "[lamp][phaser
         }
 }
 
+TEST_CASE ("Lamp puts Stages and Sharp aside, and nothing else", "[lamp][phaser]")
+{
+    Rig r (EffectId::feisseri);
+    for (int style : { (int) Feisseri::vintage, (int) Feisseri::modern, (int) Feisseri::endless, (int) Feisseri::lamp })
+    {
+        r.set (k + "style", (float) style);
+        for (int i = 0; i < Feisseri::numParams; ++i)
+            CHECK (phaserOf (r).usesControl (i) == (style != Feisseri::lamp || (i != Feisseri::stages && i != Feisseri::sharp)));
+    }
+}
+
 TEST_CASE ("Automation of Piu-Pau's Style from before Lamp stays where it was", "[lamp][phaser]")
 {
     Rig r (EffectId::feisseri);

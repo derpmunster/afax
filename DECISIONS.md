@@ -464,6 +464,32 @@ Eetu: "we need stacks in the demo reel", "let's use the niilbongo multikits", "q
 
 **"Subtle EQ and room tuning, maybe delay and chorus. Not formant or pitch changes" (Eetu, later that evening).** So the saturation went out, except for a light tape in the stack that is named after it; every compressor is a gentle leveler; the double in *Wide Lead* became a quiet chorus; and *Over Loud Guitars* lost its second compressor. A held vowel through each stack keeps its pitch within 2 cents and its formants where they were (dry, the same measurement moves by 1.2 cents).
 
+## D118: PaineKompura models six studio classics (Eetu, 2026-12-29)
+Number 1 of the vintage gear suggestions. The five characters from before are one engine with different numbers, and a blind listener wouldn't name the unit. The six new ones have an engine of their own (`src/dsp/ClassicCompressors.h`) and stand at the end of the Character list, without makers' names: Tube Opto, All Buttons, Tube Bus, Diode Bridge, Console Bus and Talkback Smash.
+
+**How they let go.** The reduction lives in up to three stores that leak at their own speeds, like the capacitors of a release circuit. What the quick one loses while the sound stays loud is filled up again, a little of it into the slow ones. So a single hit is forgotten quickly and a chorus slowly, and nothing has to decide which is which. The opto cell also remembers how hard it has worked in the last seconds.
+
+**What is measured** (`tests/ClassicCompressorTests.cpp`), against what is published:
+
+| Model | Published | Here |
+|---|---|---|
+| Tube Opto | 10 ms attack, half back in 60 ms, the rest in 1 to 15 s | the same |
+| All Buttons | 12:1 to 20:1, attack 20 to 800 us, release 50 to 1100 ms, a lag on the first hit | 16:1, and about 5 dB too much reduction right after the hit |
+| Tube Bus | 1:1 rising to 20:1, six time settings | the same |
+| Diode Bridge | ratios 1.5 to 6, full 5 to 10 dB above the threshold, attack 3 ms, release 100 to 1500 ms or 40 to 800 ms by itself | the same |
+| Console Bus | six attacks, four releases and Auto, ratios 2, 4 and 10 | the same |
+
+**What is judgment,** because no figures were found: everything about Talkback Smash except that it is fixed, fast and hard; the two speeds of the Console Bus's Auto; how far All Buttons overshoots; and how much color each model adds. Nobody here owns the hardware, so Eetu's ears decide.
+
+**Color.** Tube Opto has mostly the second harmonic, the tube pairs of Tube Bus and the diode bridge the third, and the last two have iron that thickens lows first. All Buttons and Talkback Smash get dirtier with the reduction. The dirt of those two follows Threshold, because the originals were driven by their input.
+
+**Old projects** keep their sound: the default and all 74 presets of PaineKompura from before and all stacks give the same samples as 1.3.0, bit for bit. `GrownChoice` can now add more choices than there are gaps between the old ones, so old automation of Character stays where it was.
+
+**Processor time:** 0.35 to 0.5 % of a core, against 0.15 to 0.3 % for the older characters.
+
+## D119: Controls that a model doesn't have step aside (2026-12-29)
+The originals had few controls. A knob that does nothing would be a lie, so it is left out in Simple and faint in Advanced, where everything keeps its place. A knob between two fixed positions keeps standing where it was put, and the bead on its ring shows the position in use. Tube Time appears only with Tube Bus. Mid/Side works with every character and is off by default.
+
 ## D150: Piu-Pau gets a lamp (Eetu, 2026-12-29)
 Number 10 of the vintage gear suggestions: the phaser of the late sixties with a light bulb between four light-sensitive resistors. It is a new choice at the end of Style, called Lamp, without a maker's name, with its own engine in `src/dsp/LampPhaser.h`. (D117 to D149 are used or kept for work on other branches.)
 
@@ -471,7 +497,7 @@ Number 10 of the vintage gear suggestions: the phaser of the late sixties with a
 
 **What is judgment:** the paper stored the resistance of its unit as a table that isn't published. Here the bulb is a small calculation instead: a wire that is heated by the current and loses its heat the faster the hotter it is, and resistors that recover slowly in the dark. That gives the uneven sweep, and a smaller one at high speed, without drawing a curve. The two time constants (20 ms each) and the range of the resistors were set so that full Depth covers about what builders have measured. Nobody has compared it with real hardware. The soft clipping is that of the Vintage style, not the paper's.
 
-**Beyond the original:** Feedback, Follow, Sync, a second bulb for the right side (Stereo Phase), and Center, where 800 Hz is the original. Stages and Sharp have nothing to do in Lamp.
+**Beyond the original:** Feedback, Follow, Sync, a second bulb for the right side (Stereo Phase), and Center, where 800 Hz is the original. Stages and Sharp have nothing to do in Lamp and step aside (D119).
 
 **Vibrato** is the other half of the original's switch: only the moving sound, without the dry one. It is a new control, off by default, and works in every style.
 

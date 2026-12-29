@@ -48,6 +48,9 @@ Blocks larger than the size given to `prepareToPlay` are split into chunks, so n
 - **Motion** adds a shape that depends only on the song position, or an envelope of the track or the sidechain, to one control. Blocks are cut short while it runs, so the control moves in small steps, and the effect smooths them.
 - A new control works with Motion as soon as it is in `fl/FlParamIds.inc`, because `motion_target` counts in that list. Give it a smoother: a test moves every control and listens for clicks. If it makes the effect stronger, add an Amount rule.
 
+## Controls that come and go
+`usesControl(i)` says whether another control has put control `i` out of use. Such a control is left out in Simple and faint in Advanced. `getWorkingValue(i)` is what the effect makes of a control, for the bead on the ring: the value that Amount or Motion hold, or the fixed position that a knob stands for (PaineKompura's classics, D118).
+
 ## Effects
 Each effect is a header in `src/effects/` deriving from `EffectBase` (which derives from `afax::Effect`):
 1. Register parameters in `addParameters()` with `addFloat / addChoice / addBool`, in the order of the effect's `P` enum. IDs are `"<key>.<param>"`, `ParameterID { id, 1 }`. The `simple` flag puts a control in the Simple view; `setGroup()` makes Advanced-view rows.

@@ -353,7 +353,7 @@ A full mastering chain in a fixed order: clean-up (DC and sub filter) → 4-band
 ---
 
 #### PaineKompura (Compressor) · key `presoori`
-A single-band compressor with five characters and an external sidechain. **Best on:** vocals, drums, bass, buses.
+A single-band compressor with five all-round characters, models of six studio classics and an external sidechain. **Best on:** vocals, drums, bass, buses.
 
 | Control | ID | Range (default) | Low → Mid → High |
 |---|---|---|---|
@@ -362,7 +362,7 @@ A single-band compressor with five characters and an external sidechain. **Best 
 | Attack | `presoori.attack` | 0.05–200 ms (10) | 0.05 ms: kills transients → 10 → 50+ ms: lets the punch through, more snap |
 | Release | `presoori.release` | 5 ms–2 s (120 ms) | 5 ms: distorts lows, pumps → 120 → 1 s: slow, smooth, leveling |
 | Gain | `presoori.makeup` | −12 to +24 dB (0) | Added on top of Auto Gain |
-| Character | `presoori.character` | Clean / Opto / FET / VCA / Vari-Mu (Clean) | Clean: transparent · Opto: smooth vocal leveling · FET: bite with built-in saturation · VCA: punchy bus · Vari-Mu: soft, warm glue |
+| Character | `presoori.character` | Clean / Opto / FET / VCA / Vari-Mu, and six classics, see below (Clean) | Clean: transparent · Opto: smooth vocal leveling · FET: bite with built-in saturation · VCA: punchy bus · Vari-Mu: soft, warm glue |
 
 Advanced: **Knee** (0–24 dB, 6), **Auto Gain** (On), **Auto Release** (Off), **Peak/RMS** (0–100 %, 0), **Stereo Link** (0–100 %, 100), **Lookahead** (0–10 ms, 0; adds latency), **Sidechain** (Internal/External), **SC High-Pass** (20–1000 Hz, 20), **Saturation** (0–100 %, 0).
 New in v0.6.0, all off until you use them:
@@ -371,6 +371,26 @@ New in v0.6.0, all off until you use them:
 |---|---|---|---|
 | Punch | `presoori.punch` | −100 to +100 % (0) | Shapes the start of each hit, apart from the compression. −50: a drum steps back, a pick gets softer → +50: more snap. It follows the hit, not the level, so quiet and loud hits change alike |
 | Sidechain Listen | `presoori.sclisten` | Off/On (Off) | Plays what the compressor reacts to. Turn SC High-Pass until only the part you want triggers it, then switch it off |
+
+**The six classics** are at the end of the Character menu. The first five characters are one engine with different numbers. Each classic has its own curve, its own way of letting go and its own color, modeled on how the original is documented to behave:
+
+| Character | What it is like | Reach for it on |
+|---|---|---|
+| Tube Opto | A tube leveler with a light cell. Half of the reduction is gone in about 60 ms, the rest takes 1 to 15 seconds, longer after heavy use. Ratio below 10:1 compresses, from 10:1 it limits | Vocals, bass |
+| All Buttons | A fast transistor limiter with all its ratio buttons pushed in. The hit slips through, then it bites too far, and it gets dirtier the harder it works | Room mics, parallel drums, bass with attitude |
+| Tube Bus | A large tube limiter. Hardly 1:1 on small peaks and 20:1 on loud ones. **Tube Time** takes the place of Attack and Release | Mixes, strings, piano |
+| Diode Bridge | A broadcast compressor. Soft at first, a little thick, with a fixed attack | Drums, guitars, speech |
+| Console Bus | The compressor in the middle of a large mixing desk. Nearly clean. With Auto Release, a hit is over quickly and a chorus slowly | Drum bus, whole mix |
+| Talkback Smash | The one-knob limiter of a desk's talkback microphone. Flattens everything: turn only Threshold | 80s drum rooms, blended in with Mix |
+
+The originals had fixed positions for many things, so controls that a classic doesn't have disappear in Simple and turn faint in Advanced. Where a knob has a few fixed positions, a bead on its ring shows the one in use.
+
+| Control | ID | Range (default) | What you hear |
+|---|---|---|---|
+| Tube Time | `presoori.tubetime` | 1–6 (1) | Tube Bus only. 1 to 4 let go in 0.3, 0.8, 2 and 5 seconds. 5 and 6 are quick after a single hit and slow after a loud passage |
+| Mid/Side | `presoori.midside` | Off/On (Off) | Compresses the middle and the sides apart, with every character. A loud vocal no longer pulls the reverb at the sides down. Stereo Link has no effect then |
+
+> **Try This:** Load **Drums: All Buttons, Room Explodes** on a drum loop, then turn **Mix** down to 30 %. The room grows and the hits stay.
 
 **The history graph** above the controls shows the last five seconds: the level the compressor hears rises from the bottom, and the gain reduction hangs from the top in yellow (the full height is 24 dB). Drag the pale line to set the Threshold right where the loud parts start.
 **Good to know:** The "Sidechain: … (needs key input)" presets need a sidechain routed into ÄfÄX. Without a key they do nothing and the status line says **No key**. (Before v0.6.0 they compressed on their own input instead.)
@@ -476,7 +496,7 @@ Advanced: **Sync**, **Note** (1/1), **Stereo Phase** (0–180, 90), **Auto Gain*
 - The four stages sit far apart, so the two notches are wide and uneven.
 - The bulb lights up faster than it goes out. The sweep hurries up and dawdles down, and gets smaller when Rate is high, because the bulb can't keep up.
 
-For the classic sound, set Feedback and Stereo Phase to 0 and Rate between 1 and 2 Hz. Center moves all four stages together; 800 Hz is where the original has them. Stages and Sharp do nothing in this style. Raise Stereo Phase and each side gets a bulb of its own.
+For the classic sound, set Feedback and Stereo Phase to 0 and Rate between 1 and 2 Hz. Center moves all four stages together; 800 Hz is where the original has them. This style has no use for Stages and Sharp, so they step aside. Raise Stereo Phase and each side gets a bulb of its own.
 
 > **Try This:** Load **Psychedelic: Slow Lamp, Big Guitar** on a guitar with some drive before it. Then turn **Vibrato** on and Rate up to 5 Hz.
 

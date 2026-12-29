@@ -885,6 +885,9 @@ public:
     float centreNow() const { return shown.hz[0].load (std::memory_order_relaxed); }
     int numStages() const { return settings().stages; }
 
+    /** The lamp has its own four stages. */
+    bool usesControl (int control) const noexcept override { return pi (style) != lamp || (control != stages && control != sharp); }
+
     /** The Lamp style: is it on, and how bright is the left side's bulb right now, 0 to 1? */
     bool isLampOn() const noexcept { return shown.lamp.load (std::memory_order_relaxed); }
     float lampNow() const noexcept { return shown.bright.load (std::memory_order_relaxed); }
