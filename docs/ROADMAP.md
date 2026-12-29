@@ -369,4 +369,4 @@ Brief: `docs/prompts/INSTALLER_1_0.md` (approved by Eetu, 2026-12-22). From here
 | Lamp and Vibrato in Piu-Pau (D150) | done, 12 presets |
 | Ten everyday stacks for vocals (D116) | done |
 | Version number, release notes | done; Eetu: "Publish now, new reel after" (2026-12-29) |
-| A demo reel with all 24 effects | after the release, once Eetu approves it. Until then the page has v16, with 19 effects |
+| A demo reel with all 24 effects | done: reel v17, 6:54 (D173), approved by Eetu on 2026-12-29 ("Use it") |
