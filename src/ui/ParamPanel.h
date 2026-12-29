@@ -53,7 +53,8 @@ public:
     void resized() override;
     void paint (juce::Graphics&) override;
 
-    /** Shows on each knob where Amount and Motion hold it right now. */
+    /** Shows on each knob where Amount and Motion hold it right now, or the position it stands for. A control that is
+        out of use makes room for the others in Simple, and is faint in Advanced, where everything keeps its place. */
     void showMovement (const Effect&);
 
     /** Height the content needs at the given width (for scrolling). */
@@ -72,6 +73,7 @@ private:
         int span = 1; // columns in Advanced
         float menuWidth = 0.0f; // what a menu needs for its longest entry
         int number = -1;        // in the effect
+        bool used = true;
         std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> sAtt;
         std::unique_ptr<ChoiceAttachment> cAtt;
         std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> bAtt;

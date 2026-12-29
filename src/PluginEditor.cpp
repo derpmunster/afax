@@ -342,6 +342,7 @@ void EditorView::rebuildControls()
         addAndMakeVisible (*motionBar);
     }
     panel = std::make_unique<ParamPanel> (processor.getState(), effect.getUiParams(), advanced, mainControlOf (shownEffect));
+    panel->showMovement (effect);
     viewport.setViewedComponent (panel.get(), false);
     viewport.setViewPosition (0, 0);
 
