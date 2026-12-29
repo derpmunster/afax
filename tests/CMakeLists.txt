@@ -20,6 +20,7 @@ add_executable(afax_tests
     FourTests.cpp
     V100Tests.cpp
     V110Tests.cpp
+    ClassicCompressorTests.cpp
     EveryRateTests.cpp
     PeikkoTests.cpp
     RepeatTests.cpp
