@@ -199,7 +199,7 @@ namespace
             { "diilei.motor", "How long the motor takes to reach a new echo time, in Three-Head Tape and Drum Echo. The pitch bends on the way." },
 
             // Kaivo
-            { "riiverbi.mode", "The kind of space, from a small room to an empty arena." },
+            { "riiverbi.mode", "The kind of space, from a small room to an empty arena. Hall 1978 is an early digital hall: a tail that drifts and shimmers." },
             { "riiverbi.size", "How big the space is." },
             { "riiverbi.decay", "How long the tail takes to die away." },
             { "riiverbi.predelay", "Gap before the reverb starts. Longer keeps the source up front." },
@@ -212,6 +212,8 @@ namespace
             { "riiverbi.moddepth", "Gentle movement in the tail that keeps it from ringing." },
             { "riiverbi.width", "Stereo width of the reverb." },
             { "riiverbi.bassmult", "How long the lows ring compared to the rest." },
+            { "riiverbi.bassbelow", "Bass Decay works on what is below this frequency." },
+            { "riiverbi.grain", "Hall 1978 only: the rough arithmetic of an early digital reverb. Low is open and clean, high is darker with a halo of noise." },
             { "riiverbi.duck", "Turns the reverb down while you play, and lets it bloom in the gaps." },
             { "riiverbi.freeze", "Holds the current tail for as long as this is on." },
             { "riiverbi.killdry", "Outputs only the reverb. Use it on a send track." },
@@ -247,16 +249,17 @@ namespace
             { "feisseri.rate", "Speed of the sweep." },
             { "feisseri.depth", "How far the sweep travels." },
             { "feisseri.feedback", "Makes the notches sharper and more vocal. Below zero moves them." },
-            { "feisseri.stages", "How many filters are in the chain. More gives more notches." },
+            { "feisseri.stages", "How many filters are in the chain. More gives more notches. Lamp always has its own four." },
             { "feisseri.centre", "Middle of the range the sweep covers." },
-            { "feisseri.style", "Vintage is soft, Modern is clear, Endless seems to rise or fall forever." },
+            { "feisseri.style", "Vintage is soft, Modern is clear, Endless seems to rise or fall forever. Lamp limps like a 60s pedal." },
             { "feisseri.sync", "Locks the sweep to the song's tempo." },
             { "feisseri.note", "Length of one sweep, when Sync is on." },
             { "feisseri.stereo", "Offsets the right side's sweep from the left, for a wider sound." },
             { "feisseri.autogain", "Keeps the output as loud as the input. The sweep on its own makes the sound quieter." },
             { "feisseri.follow", "How far loud notes push the sweep: up to the right, down to the left." },
-            { "feisseri.sharp", "Makes the notches narrower and deeper, more like vowels." },
+            { "feisseri.sharp", "Makes the notches narrower and deeper, more like vowels. Lamp doesn't use it." },
             { "feisseri.followfall", "How quickly Follow falls back after a note." },
+            { "feisseri.vibrato", "Leaves the dry sound out, so the pitch wobbles instead of the tone." },
 
             // Räyhääjä
             { "dissari.drive", "How hard the sound is pushed into the distortion." },

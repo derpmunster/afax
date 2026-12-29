@@ -1,4 +1,4 @@
-// Kaikuu's Three-Head Tape and Drum Echo (DECISIONS.md D130).
+// Kaikuu's Three-Head Tape and Drum Echo (DECISIONS.md D151).
 #include "TestRig.h"
 #include <set>
 #include "dsp/EchoMachine.h"

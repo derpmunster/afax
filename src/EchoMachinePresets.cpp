@@ -3,7 +3,7 @@
 namespace afax
 {
 
-/** Kaikuu's two machines with a motor (D130). Modes: 3 Three-Head Tape, 4 Drum Echo. Heads: 0 All, 1 to 4 alone,
+/** Kaikuu's two machines with a motor (D151). Modes: 3 Three-Head Tape, 4 Drum Echo. Heads: 0 All, 1 to 4 alone,
     5 is 1+2, 6 1+3, 8 2+3, 9 2+4, 10 3+4, 12 1+2+4, 13 1+3+4. Notes: 6 1/8, 7 1/8D, 9 1/4, 10 1/4D, 12 1/2, 13 1/2D. */
 const std::vector<FactoryPreset>& getEchoMachinePresets()
 {

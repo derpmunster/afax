@@ -20,7 +20,7 @@ namespace afax
     loop (so they build up with every repeat), reversed echoes, and rhythmic Patterns. Nothing
     in the loop ever adds gain, so Feedback alone decides how long the echo lives.
 
-    The last two modes (D130) are machines with several heads and one motor, dsp::EchoMachine. */
+    The last two modes (D151) are machines with several heads and one motor, dsp::EchoMachine. */
 class Diilei final : public EffectBase
 {
 public:

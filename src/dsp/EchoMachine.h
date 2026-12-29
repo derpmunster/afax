@@ -9,7 +9,7 @@
 namespace afax::dsp
 {
 
-/** The moving parts of a tape echo with three heads and a drum echo with four (DECISIONS.md D130).
+/** The moving parts of a tape echo with three heads and a drum echo with four (DECISIONS.md D151).
 
     Tape and drum run past the heads at the speed of one motor, so the delay of a head is the time in which the
     motor has moved it by the distance to that head. Nothing else bends the pitch: not a glide of the delay, but a

@@ -72,6 +72,8 @@ target_sources(AFAX PRIVATE
     src/TakakonttiPresets.cpp
     src/ViritysPresets.cpp
     src/ClassicPresets.cpp
+    src/HallPresets.cpp
+    src/LampPresets.cpp
     src/EchoMachinePresets.cpp
     src/MovementPresets.cpp
     src/PresetTags.cpp
