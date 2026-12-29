@@ -27,6 +27,7 @@ const std::vector<FactoryPreset>& getViritysPresets()
         { e, "Fix: Only the Really Wrong Notes", { { "speed", 45.0f }, { "tolerance", 25.0f }, { "humanize", 40.0f } }, P::fix },
         { e, "Fix: Long Notes That Sink", { { "speed", 160.0f }, { "tolerance", 5.0f } }, P::fix },
         { e, "Fix: Shaky Notes, Held Still", { { "speed", 8.0f }, { "correct", 80.0f } }, P::fix },
+        { e, "Fix: Rough Take, No Jumps", { { "speed", 10.0f }, { "shortest", 200.0f } }, P::fix },
         { e, "Fix: Half of the Way", { { "speed", 30.0f }, { "correct", 50.0f } }, P::fix },
 
         { e, "Vocal: Lead, Smooth and Certain", { { "speed", 25.0f }, { "correct", 95.0f }, { "humanize", 50.0f } }, P::fit },
@@ -46,7 +47,7 @@ const std::vector<FactoryPreset>& getViritysPresets()
         { e, "Hip-Hop: Trap Lead, Wide Awake", { { "speed", 0.0f }, { "mumble", 15.0f }, { "formant", -0.5f }, { "vibrato", 18.0f }, { "vibratorate", 5.0f } }, P::character },
         { e, "Hip-Hop: Dark Twin in the Basement", { { "flutter", 1.0f }, { "speed", 0.0f }, { "mumble", 60.0f }, { "formant", -4.0f }, { "harmony", 1.0f }, { "harmonylevel", -4.0f } }, P::transform },
         { e, "Hip-Hop: Cloud Rap Haze", { { "flutter", 1.0f }, { "speed", 8.0f }, { "trills", 40.0f }, { "mumble", 80.0f }, { "harmony", 5.0f }, { "harmonylevel", -13.0f } }, P::transform },
-        { e, "R&B: Runs Stay Fast, Notes Land", { { "speed", 14.0f }, { "humanize", 70.0f } }, P::fit },
+        { e, "R&B: Runs Stay Fast, Notes Land", { { "speed", 14.0f }, { "humanize", 70.0f }, { "shortest", 60.0f } }, P::fit },
         { e, "R&B: Talk Box Without the Tube", { { "speed", 0.0f }, { "formant", -1.0f }, { "vibrato", 30.0f }, { "vibratorate", 5.2f }, { "harmony", 4.0f }, { "harmonylevel", -7.0f } }, P::transform },
         { e, "Soul: Leave the Slides Alone", { { "speed", 110.0f }, { "humanize", 80.0f }, { "tolerance", 12.0f } }, P::fit },
         { e, "Rock: Keeps Its Edge", { { "speed", 85.0f }, { "correct", 75.0f }, { "tolerance", 15.0f }, { "humanize", 40.0f } }, P::fit },

@@ -2,6 +2,7 @@
 
 #include "EffectBase.h"
 #include "dsp/DspCore.h"
+#include "dsp/EchoMachine.h"
 #include "dsp/Space.h"
 
 namespace afax
@@ -17,7 +18,9 @@ namespace afax
 
     v0.6.0 adds, all off by default: Smear, a resonant filter and an octave or fifth inside the
     loop (so they build up with every repeat), reversed echoes, and rhythmic Patterns. Nothing
-    in the loop ever adds gain, so Feedback alone decides how long the echo lives. */
+    in the loop ever adds gain, so Feedback alone decides how long the echo lives.
+
+    The last two modes (D151) are machines with several heads and one motor, dsp::EchoMachine. */
 class Diilei final : public EffectBase
 {
 public:
@@ -27,7 +30,10 @@ public:
              timeMs, pingPong, lowCut, modulation, drive, spread, width, freeze, killDry, repitch,
              scSource,                                                               // v0.5.0
              smear, reverse, filterType, filterFreq, filterReso, pitch, pitchAmt, pattern, // v0.6.0
+             heads, motor, // after v1.3.0
              numParams };
+
+    static constexpr int firstMachine = 3, drumEcho = 4; // in the Mode list
 
     void addParameters (juce::AudioProcessorParameterGroup& g) override
     {
@@ -38,7 +44,7 @@ public:
         addFloat (g, "level", "Echo Level", 0.0f, 100.0f, 50.0f, Unit::percent, true);
         addFloat (g, "tone", "Tone", 500.0f, 20000.0f, 7000.0f, Unit::Hz, true, 4000.0f);
         addFloat (g, "duck", "Duck", 0.0f, 100.0f, 0.0f, Unit::percent, true);
-        addChoice (g, "mode", "Mode", { "Digital", "Tape", "BBD" }, 1, true);
+        addChoice (g, "mode", "Mode", { "Digital", "Tape", "BBD", "Three-Head Tape", "Drum Echo" }, 1, true, firstMachine);
         setGroup (timeRow);
         addFloat (g, "time", "Time", 1.0f, 2000.0f, 375.0f, Unit::ms, false, 300.0f);
         setGroup (stereoRow);
@@ -75,6 +81,11 @@ public:
         addFloat (g, "pitchamt", "Pitch Amount", 0.0f, 100.0f, 50.0f, Unit::percent, false);
         setGroup (timeRow);
         addChoice (g, "pattern", "Pattern", { "Off", "Gallop", "Triplets", "Dotted Pair", "Rising", "Bouncing Ball", "Scatter" }, 0, false);
+
+        // After v1.3.0 (appended).
+        setVersionHint (8);
+        addChoice (g, "heads", "Heads", { "All", "1", "2", "3", "4", "1+2", "1+3", "1+4", "2+3", "2+4", "3+4", "1+2+3", "1+2+4", "1+3+4", "2+3+4" }, 0, false);
+        addFloat (g, "motor", "Motor", 20.0f, 4000.0f, 400.0f, Unit::ms, false, 500.0f);
         orderUiGroups ({ mainRow, timeRow, repeatRow, filterRow, stereoRow, outRow });
     }
 
@@ -90,10 +101,12 @@ public:
         smearAmt.prepare (sr, 30.0f);
         freqGlide.prepare (sr / filterEvery, 20.0f);
         resoGlide.prepare (sr / filterEvery, 20.0f);
-        heads.jitterSamples = 0.002f * (float) sr;
+        pitchHeads.jitterSamples = 0.002f * (float) sr;
+        machine.prepare (sr, 4.2f);
+        machineMix.prepare (sr, 15.0f);
     }
 
-    void release() override { line.release(); blur.release(); }
+    void release() override { line.release(); blur.release(); machine.release(); }
 
     void reset() override
     {
@@ -105,7 +118,8 @@ public:
         fadePos = 1.0f;
 
         blur.clear();
-        heads.reset();
+        pitchHeads.reset();
+        machine.reset();
         loopFilter.reset();
         plainFilter.reset();
         reversePos = 0;
@@ -121,9 +135,7 @@ public:
         const int n = b.getNumSamples();
         const int nch = std::min (2, b.getNumChannels());
 
-        const double beats = noteDivisionBeats (pi (note));
-        const float ms = pb (sync) ? (float) (beats * 60000.0 / std::max (20.0, c.bpm)) : p (timeMs);
-        const float targetDelay = juce::jlimit (1.0f, (float) (sr * 4.0), ms * 0.001f * (float) sr);
+        const float ms = echoMs (c.bpm), targetDelay = echoSamples (ms);
         if (curDelay < 0.0f)
             curDelay = targetDelay;
 
@@ -153,9 +165,11 @@ public:
         // v0.6.0 stages. Each one costs nothing while it is off.
         const float smearTo = p (smear) / 100.0f, reverseTo = pb (reverse) ? 1.0f : 0.0f;
         const float filterTo = pi (filterType) > 0 ? 1.0f : 0.0f, pitchTo = pi (pitch) > 0 ? p (pitchAmt) / 100.0f : 0.0f;
-        const int patternTo = juce::jlimit (0, (int) patterns.size() - 1, pi (pattern));
+        const int patternTo = m >= firstMachine ? 0 : juce::jlimit (0, (int) patterns.size() - 1, pi (pattern)); // the heads are the rhythm of a machine
+        const float machineTo = m >= firstMachine ? 1.0f : 0.0f;
         if (fresh)
         {
+            machineMix.snap (machineTo);
             smearAmt.snap (smearTo); reverseAmt.snap (reverseTo); filterAmt.snap (filterTo); pitchMix.snap (pitchTo);
             freqGlide.snap (p (filterFreq)); resoGlide.snap (p (filterReso));
             patternNow = patternOld = patternTo;
@@ -163,6 +177,19 @@ public:
         }
         const bool smearing = smearAmt.active (smearTo), reversing = reverseAmt.active (reverseTo);
         const bool filtering = filterAmt.active (filterTo), pitching = pitchMix.active (pitchTo);
+        const bool machining = machineMix.active (machineTo);
+        if (machining)
+        {
+            if (m >= firstMachine)
+                isDrum = m == drumEcho;
+            const auto to = machineSettings (targetDelay);
+            if (machineOn.starts (true) || ! machine.hasStarted())
+                machine.start (to);
+            else
+                machine.set (to);
+        }
+        else
+            machineOn.changes (0);
         // What was left in a part when it was last on must not come back (D102).
         if (smearOn.starts (smearing))
             blur.clear();
@@ -175,7 +202,9 @@ public:
         {
             lp.reset(); hp.reset(); sat.reset();
         }
-        if (wearOn.starts (! frz && m != 0))
+        if (plainOn.starts (machineTo < 1.0f || machineMix.now < 1.0f))
+            sat.reset();
+        if (wearOn.starts (! frz && m != 0 && m < firstMachine))
             wear.reset();
         if (pi (pitch) > 0)
             speed = dsp::pitchChoiceSpeed (pi (pitch));
@@ -231,8 +260,15 @@ public:
             else
                 swings.advance (swingSteps);
 
-            float wet[2];
-            for (int ch = 0; ch < 2; ++ch)
+            float wet[2] {};
+            float byMachine = 0.0f, lift = 1.0f;
+            if (machining)
+            {
+                byMachine = machineMix.next (machineTo);
+                machine.step();
+                lift = 1.0f + byMachine * (machine.getLift() - 1.0f);
+            }
+            for (int ch = 0; ch < 2 && byMachine < 1.0f; ++ch)
             {
                 const float scale = ch == 1 ? 1.0f + spr : 1.0f, wobble = modS * (ch == 1 ? -1.0f : 1.0f);
                 wet[ch] = line.read (ch, curDelay * scale + wobble);
@@ -242,15 +278,28 @@ public:
             if (glideMode)
                 patternNow = patternOld = patternTo;
 
-            const float held[2] { wet[0], wet[1] }; // Freeze loops this, untouched by the stages below
+            float held[2] { wet[0], wet[1] }; // Freeze loops this, untouched by the stages below
+            if (machining)
+                for (int ch = 0; ch < 2; ++ch)
+                {
+                    const float scale = ch == 1 ? 1.0f + spr : 1.0f;
+                    held[ch] += byMachine * ((frz ? machine.playLast (line, ch, scale) : 0.0f) - held[ch]);
+                    wet[ch] += byMachine * (machine.play (line, ch, scale) - wet[ch]);
+                }
             if (pitching)
             {
                 const float grain = grainNow();
-                heads.step (speed, std::max (shortestGrain, grain));
+                pitchHeads.step (speed, std::max (shortestGrain, grain));
                 const float a = pitchMix.next (pitchTo);
-                const float base = std::max (curDelay, dsp::PitchHeads::swing (speed, grain) + heads.jitterSamples + 2.0f);
+                const float shortest = dsp::PitchHeads::swing (speed, grain) + pitchHeads.jitterSamples + 2.0f, base = std::max (curDelay, shortest);
                 for (int ch = 0; ch < 2; ++ch)
-                    wet[ch] += a * (heads.read (line, ch, base * (ch == 1 ? 1.0f + spr : 1.0f)) - wet[ch]);
+                {
+                    const float scale = ch == 1 ? 1.0f + spr : 1.0f;
+                    float shifted = byMachine < 1.0f ? pitchHeads.read (line, ch, base * scale) : 0.0f;
+                    if (machining)
+                        shifted += byMachine * (machine.play (line, ch, scale, pitchHeads, shortest) - shifted);
+                    wet[ch] += a * (shifted - wet[ch]);
+                }
             }
             if (reversing)
             {
@@ -275,6 +324,7 @@ public:
                         r += pm * (line.read (ch, (1.0f + speed) * (float) reversePos + 1.0f) - r);
                     wet[ch] += a * (window * r - wet[ch]);
                 }
+                lift += a * (1.0f - lift); // backwards, a whole turn plays at once
             }
             if (smearing)
             {
@@ -315,25 +365,32 @@ public:
                 ring = 1.0f + a * (std::pow (peak, 0.7f) - 1.0f); // what you hear gets most of it back
             }
 
+            const float again = frz ? 1.0f : machining ? fbAmt + byMachine * (machine.getLoopGain() - fbAmt) : fbAmt;
             float send[2];
             if (pp)
             {
                 const float monoIn = frz ? 0.0f : 0.5f * (inL + inR);
-                send[0] = monoIn + (frz ? 1.0f : fbAmt) * fb[1];
-                send[1] = (frz ? 1.0f : fbAmt) * fb[0];
+                send[0] = monoIn + again * fb[1];
+                send[1] = again * fb[0];
             }
             else
             {
-                send[0] = (frz ? 0.0f : inL) + (frz ? 1.0f : fbAmt) * fb[0];
-                send[1] = (frz ? 0.0f : inR) + (frz ? 1.0f : fbAmt) * fb[1];
+                send[0] = (frz ? 0.0f : inL) + again * fb[0];
+                send[1] = (frz ? 0.0f : inR) + again * fb[1];
             }
 
             if (! frz)
             {
                 Four s = bottom.process (top.process ({ send[0], send[1] }));
-                s = sat.process (s * drv) / drv; // keeps runaway feedback musical
-                if (m != 0)
-                    s = worn.lowPass (s);
+                const Four clean = s;
+                if (byMachine < 1.0f)
+                {
+                    s = sat.process (s * drv) / drv; // keeps runaway feedback musical
+                    if (m != 0 && m < firstMachine)
+                        s = worn.lowPass (s);
+                }
+                if (machining)
+                    s += byMachine * (machine.record (clean) - s);
                 s.store (send[0], send[1]);
                 if (m == 2)
                     for (float& x : send)
@@ -348,6 +405,9 @@ public:
 
             for (float& w : wet)
                 w *= ring;
+            if (machining)
+                for (int ch = 0; ch < 2; ++ch)
+                    wet[ch] += byMachine * (lift * machine.colour (wet[ch], ch) - wet[ch]);
             if (patternNow != 0 || (fading && patternOld != 0))
                 addPattern (wet, fading, fadeIn, 1.0f + spr);
 
@@ -368,18 +428,23 @@ public:
             if (nch > 1)
                 b.getWritePointer (1)[i] = inR * dryGain + outR;
         }
-        delayMs.store (ms);
+        delayMs.store (m >= firstMachine ? machine.getDelay() * 1000.0f / (float) sr : ms); // the motor may still be on its way
     }
 
-    /** Wow and flutter, the heads of Echo Pitch and the turns of Reverse go on. */
+    /** Wow and flutter, the motor, the heads of Echo Pitch and the turns of Reverse go on. */
     void rest (const ProcessContext& c) noexcept override
     {
         const int n = c.main.getNumSamples();
         swings.advance (stepOfSwings(), n);
         if (pitchMix.now > 0.0f)
-            heads.rest (std::max (shortestGrain, grainNow()), n);
+            pitchHeads.rest (std::max (shortestGrain, grainNow()), n);
         if (reverseAmt.now > 0.0f)
             reversePos = (reversePos + n) % reverseLen;
+        if (machineMix.now > 0.0f && machine.hasStarted())
+        {
+            machine.set (machineSettings (echoSamples (echoMs (c.bpm)))); // the tempo may change in a pause
+            machine.rest (n);
+        }
         filterWait = dsp::countedDown (filterWait, n, filterEvery);
     }
 
@@ -418,6 +483,17 @@ public:
 private:
     using Four = dsp::Four;
     Four stepOfSwings() const noexcept { return { (float) (0.6f / sr), (float) (6.5f / sr) }; } // wow, flutter
+    float echoMs (double bpm) const noexcept
+    {
+        const double beats = noteDivisionBeats (pi (note));
+        return pb (sync) ? (float) (beats * 60000.0 / std::max (20.0, bpm)) : p (timeMs);
+    }
+    float echoSamples (float ms) const noexcept { return juce::jlimit (1.0f, (float) (sr * 4.0), ms * 0.001f * (float) sr); }
+    dsp::EchoMachine::Settings machineSettings (float delay) const noexcept
+    {
+        return { .drum = isDrum, .heads = dsp::EchoMachine::headsFor (pi (heads), isDrum), .delay = delay, .motorMs = p (motor),
+                 .wobble = p (modulation) / 100.0f, .drive = p (drive) / 100.0f, .feedback = p (feedback) / 100.0f };
+    }
     float grainNow() const noexcept { return std::min (0.085f * (float) sr, 1.6f * curDelay); } // of Echo Pitch
     static constexpr float shortestGrain = 64.0f;
 
@@ -471,13 +547,14 @@ private:
 
     static constexpr int filterEvery = 16;
     dsp::Smear blur;
-    dsp::PitchHeads heads;
+    dsp::PitchHeads pitchHeads;
+    dsp::EchoMachine machine;
     dsp::Svf loopFilter, plainFilter;
-    dsp::Glide smearAmt, reverseAmt, filterAmt, pitchMix, freqGlide, resoGlide;
+    dsp::Glide machineMix, smearAmt, reverseAmt, filterAmt, pitchMix, freqGlide, resoGlide;
     int reversePos = 0, reverseLen = 0, filterWait = 0, shownFilter = 1, patternNow = 0, patternOld = 0;
     float speed = 2.0f, peak = 1.0f, wetGuard = 1.0f;
-    bool fresh = true, plainLoop = false;
-    dsp::Switch smearOn, filterOn, inputOn, wearOn;
+    bool fresh = true, plainLoop = false, isDrum = false;
+    dsp::Switch smearOn, filterOn, inputOn, wearOn, plainOn, machineOn;
 };
 
 } // namespace afax

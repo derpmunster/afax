@@ -304,9 +304,19 @@ Brief: `docs/prompts/INSTALLER_1_0.md` (approved by Eetu, 2026-12-22). From here
 | Quick jumps in hard tune (Eetu's second listen) | no loud note under 0.1 s in 25 takes; heard and liked by Eetu (2026-12-28) |
 | Version number, release notes | done |
 
+## Next version: Viritys on rough voices (2026-12-29)
+
+| Item | Status |
+| --- | --- |
+| Fewer wrong octaves, slides glide, slips are held (D117) | done; "improved", Eetu 2026-12-28 |
+| Shortest Note: a hard rule against short jumps, down to 32nd notes and below (D123) | done; "approved", Eetu 2026-12-29 |
+| Gaps, scraps and leaps in the tuning of Eetu's four takes | 272 before, about 30 now, mostly slides and consonants |
+| A key is strongly preferred; Strict Key, notes on the dial, Find Key that says when it isn't sure (D124) | done; "approved", Eetu 2026-12-29 |
+| Better hearing and 38 % less CPU (D124) | done |
+
 ## After v1.3.0: Tuiske, the 20th effect (2026-12-29)
 
 | Item | Status |
 | --- | --- |
-| Vocal air that lifts breath and leaves loud words alone (D120). Eetu chose the name and the blizzard | done, waits for Eetu's ears |
+| Vocal air that lifts breath and leaves loud words alone (D120). Eetu chose the name and the blizzard | done; "approved", Eetu 2026-12-29 |
 | Presets and stacks (D122) | 35 presets and three stacks |

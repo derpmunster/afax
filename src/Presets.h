@@ -29,6 +29,9 @@ const std::vector<FactoryPreset>& getPeikkoPresets();    // and this
 const std::vector<FactoryPreset>& getTakakonttiPresets(); // and this
 const std::vector<FactoryPreset>& getViritysPresets();    // and this
 const std::vector<FactoryPreset>& getClassicPresets();    // and this
+const std::vector<FactoryPreset>& getHallPresets();       // and this
+const std::vector<FactoryPreset>& getLampPresets();       // and this
+const std::vector<FactoryPreset>& getEchoMachinePresets(); // and this
 const std::vector<FactoryPreset>& getTuiskePresets();     // and this
 
 /** Every factory preset is named "<Category>: <name>", with the category from this
@@ -56,7 +59,8 @@ bool keptByFactoryPresets (const juce::String& paramId);
     and Löyly had no Character Depth before v0.7.0. */
 struct LegacyDefault { const char* id; float value; };
 inline constexpr LegacyDefault legacyDefaults[] { { "moltibandi.autogain", 0.0f }, { "suodatin.autogain", 0.0f }, { "flainsari.autogain", 0.0f },
-                                                  { "feisseri.autogain", 0.0f }, { "loyly.chardepth", 0.0f } };
+                                                  { "feisseri.autogain", 0.0f }, { "loyly.chardepth", 0.0f },
+                                                  { "viritys.strict", 1.0f } }; // notes outside the key never got through before v1.4.0
 
 /** Lists, loads and saves presets for one effect at a time.
 

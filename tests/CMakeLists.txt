@@ -24,14 +24,18 @@ add_executable(afax_tests
     EveryRateTests.cpp
     PeikkoTests.cpp
     RepeatTests.cpp
+    EchoMachineTests.cpp
     TakakonttiTests.cpp
     ViritysTests.cpp
     TuiskeTests.cpp
+    OldHallTests.cpp
+    LampTests.cpp
     V060SpaceTests.cpp
     V060MixTests.cpp
     V060PresetTests.cpp
     LookTests.cpp
     StackTests.cpp
+    SpeedTrickTests.cpp
     SpellingTests.cpp
     RestTests.cpp
     SilenceTests.cpp

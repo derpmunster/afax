@@ -1445,6 +1445,19 @@ static const std::vector<FactoryPreset>& getEarlierPresets()
         { E::bittikrassari, "FX: Bad Video Call", { { "model", 3.0f }, { "bits", 8.0f }, { "rate", 8000.0f }, { "glitch", 70.0f } } },
         { E::bittikrassari, "FX: Corrupted File", { { "model", 3.0f }, { "bits", 6.0f }, { "rate", 11025.0f }, { "glitch", 90.0f }, { "jitter", 30.0f } } },
         { E::bittikrassari, "FX: Light Glitches", { { "model", 3.0f }, { "bits", 10.0f }, { "rate", 22050.0f }, { "glitch", 20.0f } } },
+        // The 45-to-33 trick (D135).
+        { E::bittikrassari, "Sampler: 45 to 33, the Whole Break", { { "model", 1.0f }, { "bits", 12.0f }, { "rate", 26040.0f }, { "trick", 1.0f }, { "level", -2.5f } }, PresetPurpose::character },
+        { E::bittikrassari, "Sampler: 45 to 33, Bare Output", { { "bits", 12.0f }, { "rate", 26040.0f }, { "quantizer", 2.0f }, { "antialias", 1.0f }, { "trick", 1.0f }, { "level", -3.3f } }, PresetPurpose::character },
+        { E::bittikrassari, "Hip-Hop: Crate-Dug Loop, Slowed Back Down", { { "model", 1.0f }, { "bits", 12.0f }, { "rate", 26040.0f }, { "trick", 1.0f }, { "noise", 12.0f }, { "wobble", 6.0f }, { "wobblerate", 0.6f }, { "level", -3.0f } }, PresetPurpose::character },
+        { E::bittikrassari, "Drums: Boom Bap at the Wrong Speed", { { "model", 1.0f }, { "bits", 11.0f }, { "rate", 22050.0f }, { "trick", 1.0f }, { "mix", 85.0f }, { "level", -2.1f } }, PresetPurpose::character },
+        { E::bittikrassari, "Kick: Thumb on the Record", { { "model", 1.0f }, { "bits", 10.0f }, { "rate", 16000.0f }, { "trick", 1.0f }, { "mix", 75.0f }, { "level", -2.7f } }, PresetPurpose::character },
+        { E::bittikrassari, "Snare: Sampled at 45, Sandy Crack", { { "bits", 11.0f }, { "rate", 24000.0f }, { "quantizer", 2.0f }, { "antialias", 1.0f }, { "trick", 1.0f }, { "mix", 80.0f }, { "level", -2.2f } }, PresetPurpose::character },
+        { E::bittikrassari, "Hats: Sampled at 45, Grain on Top", { { "model", 1.0f }, { "bits", 12.0f }, { "rate", 42000.0f }, { "trick", 1.0f }, { "level", -0.5f } }, PresetPurpose::character },
+        { E::bittikrassari, "Bass: Lifted from an Old 45", { { "model", 1.0f }, { "bits", 12.0f }, { "rate", 14000.0f }, { "trick", 1.0f }, { "level", -3.0f } }, PresetPurpose::character },
+        { E::bittikrassari, "Keys: Soul Chords from a 45", { { "model", 1.0f }, { "bits", 12.0f }, { "rate", 20000.0f }, { "trick", 1.0f }, { "noise", 8.0f }, { "wobble", 8.0f }, { "wobblerate", 0.4f }, { "level", -3.0f } }, PresetPurpose::character },
+        { E::bittikrassari, "Vocal: Chopped Hook, Played at 33", { { "model", 1.0f }, { "bits", 12.0f }, { "rate", 26040.0f }, { "trick", 1.0f }, { "mix", 80.0f }, { "level", -2.7f } }, PresetPurpose::character },
+        { E::bittikrassari, "House: Sampled Chord, Tuned Down", { { "bits", 12.0f }, { "rate", 20000.0f }, { "quantizer", 2.0f }, { "antialias", 1.0f }, { "trick", 1.0f }, { "mix", 75.0f }, { "level", -3.0f } }, PresetPurpose::character },
+        { E::bittikrassari, "Lo-Fi: Third Copy of the Same Loop", { { "model", 1.0f }, { "bits", 9.0f }, { "rate", 18000.0f }, { "trick", 1.0f }, { "noise", 15.0f }, { "wobble", 12.0f }, { "wobblerate", 0.5f }, { "jitter", 10.0f }, { "level", -3.0f } }, PresetPurpose::character },
         // Murskaaja: drums and vocals
         { E::bittikrassari, "Drums: Lo-Fi Break", { { "bits", 10.0f }, { "rate", 20000.0f }, { "antialias", 1.0f }, { "noise", 8.0f } } },
         { E::bittikrassari, "Drums: Crunchy Snare", { { "bits", 7.0f }, { "rate", 24000.0f }, { "mix", 60.0f } } },
@@ -2071,7 +2084,7 @@ const std::vector<FactoryPreset>& getFactoryPresets()
     static const auto all = []
     {
         auto list = getStartHerePresets();
-        for (const auto* more : { &getFinishPresets(), &getPeikkoPresets(), &getTakakonttiPresets(), &getViritysPresets(), &getClassicPresets(), &getTuiskePresets(), &getMovementPresets(), &getEarlierPresets() })
+        for (const auto* more : { &getFinishPresets(), &getPeikkoPresets(), &getTakakonttiPresets(), &getViritysPresets(), &getClassicPresets(), &getHallPresets(), &getLampPresets(), &getEchoMachinePresets(), &getTuiskePresets(), &getMovementPresets(), &getEarlierPresets() })
             list.insert (list.end(), more->begin(), more->end());
         return list;
     }();
@@ -2191,7 +2204,7 @@ bool keptByFactoryPresets (const juce::String& paramId)
     if (! paramId.startsWith ("viritys."))
         return false;
     const auto name = paramId.fromFirstOccurrenceOf (".", false, false);
-    return name == "key" || name == "scale" || name == "a4" || name == "live" || name.startsWith ("note");
+    return name == "key" || name == "scale" || name == "a4" || name == "live" || name == "strict" || name.startsWith ("note");
 }
 
 bool PresetManager::load (const Entry& e)

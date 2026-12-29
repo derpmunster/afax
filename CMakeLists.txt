@@ -72,6 +72,9 @@ target_sources(AFAX PRIVATE
     src/TakakonttiPresets.cpp
     src/ViritysPresets.cpp
     src/ClassicPresets.cpp
+    src/HallPresets.cpp
+    src/LampPresets.cpp
+    src/EchoMachinePresets.cpp
     src/TuiskePresets.cpp
     src/MovementPresets.cpp
     src/PresetTags.cpp
@@ -106,6 +109,7 @@ target_sources(AFAX PRIVATE
     src/ui/ChainBar.cpp
     src/ui/FocusBar.cpp
     src/ui/MotionBar.cpp
+    src/ui/NoteDial.cpp
     src/ui/PresetBrowser.cpp
     src/ui/ResponseCurve.cpp
     src/ui/GainHistoryView.cpp
