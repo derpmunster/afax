@@ -9,6 +9,7 @@
 #include "Iikuu.h"
 #include "Limitteri.h"
 #include "Loyly.h"
+#include "Majakka.h"
 #include "Masteri.h"
 #include "Moltibandi.h"
 #include "Nakkimuki.h"
@@ -61,6 +62,7 @@ namespace
         add<Tuiske> (result, only);
         add<Portsari> (result, only);
         add<Hanuri> (result, only);
+        add<Majakka> (result, only);
         add<Hella> (result, only);
 
         for (size_t i = 0; i < result.size(); ++i)

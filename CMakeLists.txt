@@ -78,6 +78,7 @@ target_sources(AFAX PRIVATE
     src/TuiskePresets.cpp
     src/PortsariPresets.cpp
     src/HanuriPresets.cpp
+    src/MajakkaPresets.cpp
     src/HellaPresets.cpp
     src/MovementPresets.cpp
     src/PresetTags.cpp
@@ -98,6 +99,7 @@ target_sources(AFAX PRIVATE
     src/ui/faceplates/Forest.cpp
     src/ui/faceplates/Garage.cpp
     src/ui/faceplates/Ledger.cpp
+    src/ui/faceplates/Lighthouse.cpp
     src/ui/faceplates/Moped.cpp
     src/ui/faceplates/Office.cpp
     src/ui/faceplates/Pavilion.cpp

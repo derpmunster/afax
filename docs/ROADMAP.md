@@ -341,10 +341,19 @@ Brief: `docs/prompts/INSTALLER_1_0.md` (approved by Eetu, 2026-12-22). From here
 | Presets and stacks (D163) | 47 presets, set on 80 recordings, and 3 stacks |
 | CPU | 0.3 to 0.5 % of one core |
 
-
-## After v1.3: Hella, the 23rd effect (2026-12-29)
+## After v1.3: Majakka, the 23rd effect (2026-12-29)
 
 | Item | Status |
 | --- | --- |
-| Two vintage equalizers with fixed rings, a low boost and cut that don't cancel, and Drive (D170, D171). Number 8 of the vintage gear suggestions | built, waits for Eetu's ears |
+| A tremolo in four styles: Harmonic, Optical, Tube and Pan (D165). Eetu approved the idea | done; Eetu approved the sound, the name and the look |
+| The speed and the depth follow how hard you play (D166) | built |
+| Rhythms like a lighthouse's (D167) | built |
+| Presets and stacks | 45 presets, set on 82 recordings, and three stacks |
+| CPU | 0.1 to 0.35 % of one core |
+
+## After v1.3: Hella, the 24th effect (2026-12-29)
+
+| Item | Status |
+| --- | --- |
+| Two vintage equalizers with fixed rings, a low boost and cut that don't cancel, and Drive (D170, D171). Number 8 of the vintage gear suggestions | done; Eetu approved the sound, the name and the look |
 | Presets and stacks (D172) | 48 presets, set on 82 recordings, and three stacks |

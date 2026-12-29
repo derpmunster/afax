@@ -9,7 +9,7 @@
 
 ### What is ÄfÄX?
 
-ÄfÄX (say it "ef-ax", like a Finn saying "FX") is one plugin that holds 23 audio effects, up to eight of them in a chain: EQ, compressors, a mastering chain, delay, reverb, flanger, phaser, distortion, bitcrusher, a fattener, a limiter, a de-esser, chorus, analog warmth, a filter, a pitch and voice changer, pitch correction, a gate, vocal air, detune with pitch echo and a vintage EQ. You pick an effect from the menu at the top, add more with **+ Add effect**, or load a ready-made **stack**. Only the effects in the chain use CPU and memory. Every effect has a short Simple view, a full Advanced view and its own folder of factory presets named after the job they do.
+ÄfÄX (say it "ef-ax", like a Finn saying "FX") is one plugin that holds 24 audio effects, up to eight of them in a chain: EQ, compressors, a mastering chain, delay, reverb, flanger, phaser, distortion, bitcrusher, a fattener, a limiter, a de-esser, chorus, analog warmth, a filter, a pitch and voice changer, pitch correction, a gate, vocal air, detune with pitch echo, tremolo and a vintage EQ. You pick an effect from the menu at the top, add more with **+ Add effect**, or load a ready-made **stack**. Only the effects in the chain use CPU and memory. Every effect has a short Simple view, a full Advanced view and its own folder of factory presets named after the job they do.
 
 ### Quick Start in 30 seconds
 
@@ -58,7 +58,7 @@ Close your DAW first, click through the pages, and open the DAW again. Everythin
 
 ### The 2am explanation
 
-Think of ÄfÄX as a rack with 23 units to choose from and room for eight of them. It opens with one. Need an EQ? Iikuu. Need grit? Räyhääjä. Want another effect after it? Click **+ Add effect**, and the sound goes through both, from left to right. Only the effects in the chain use CPU and memory, and one that has nothing to do goes to sleep.
+Think of ÄfÄX as a rack with 24 units to choose from and room for eight of them. It opens with one. Need an EQ? Iikuu. Need grit? Räyhääjä. Want another effect after it? Click **+ Add effect**, and the sound goes through both, from left to right. Only the effects in the chain use CPU and memory, and one that has nothing to do goes to sleep.
 
 The "advanced but simple" bit comes from the two views. **Simple** shows the 5 to 7 controls you'll touch 90 % of the time. **Advanced** shows every control, grouped in rows. The controls always sit in the same places, and every effect has its own faceplate, so you can tell at a glance which one is open: Monistaja is an office copier, Kaikuu a submarine's sonar, Kaivo a well, Maisteri a university book, Peikko a troll in the forest, Takakontti a subwoofer in a car boot, and so on.
 
@@ -130,7 +130,7 @@ The **first effect you loaded** has all its controls in your DAW's list, as befo
 
 | Element | What it does | Technical | Try This |
 |---|---|---|---|
-| **Effect name** (`effect`) | It's a menu: click the name to put another of the 23 effects in this place. | Choice 0–22, default Iikuu. Only the chosen effect allocates memory. 30 ms crossfade on switch. | Automate it for a drop: EQ in the verse, Räyhääjä in the chorus. |
+| **Effect name** (`effect`) | It's a menu: click the name to put another of the 24 effects in this place. | Choice 0–23, default Iikuu. Only the chosen effect allocates memory. 30 ms crossfade on switch. | Automate it for a drop: EQ in the verse, Räyhääjä in the chorus. |
 | **‹ Preset box ›** | Shows the loaded preset. Click it to open the preset browser (below). The arrows step to the previous/next preset, and stay inside the filters you set in the browser. | Loading a preset is one undo step. | Step through *Start Here* with the arrows while the track plays. |
 | **Save** | Saves your settings as a user preset. Give it a Purpose and a Source, and the browser's filters find it too. | `.afaxpreset` files in `Documents/AfAX/Presets/<effect>/`. | — |
 | **Bypass** (`bypass`) | You hear the dry input: the whole chain is out. The faceplate loses its signal color, so you can see it from across the room. | Ramps the wet amount to 0, delay-compensated. Default Off. | Use with Level Match on for honest A/B. |
@@ -252,7 +252,7 @@ The bead on the knob shows where the control is right now. The knob itself, and 
 | **Delta** | — | — | — | Checking what an EQ cut, de-esser or compressor removes | — | Turn it off before you bounce, or you'll print only the difference. |
 | **Level Match** | — | — | — | A/B, preset shopping | — | Turn it off while you set a limiter's loudness, because it undoes the loudness you just added. |
 
-### 4.2 The 23 effects
+### 4.2 The 24 effects
 
 Each table lists the **Simple-view** controls with exact ranges and defaults from the code, and what they sound like low → mid → high. The other controls are named under each table; full ranges are in the Preset Reference appendix and `inventory.md`.
 
@@ -838,6 +838,27 @@ Advanced: **Fine** (±100 ct, 0): between the half steps. **Follow Hits** (0–1
 **In mono:** a voice detuned by a few cents and 10 to 30 ms late colors the sound a little when both sides are added up. Turn Voices down if that matters.
 **Good to know:** big intervals on full chords sound rough, as they did then. Single notes and drums are what it likes.
 
+#### Majakka (Tremolo) · key `majakka`
+Makes the sound come and go. *Majakka* is Finnish for a lighthouse: the beam goes round, and when it points at you, the sound is at its loudest. The sea on each side is as bright as the lows there are loud, and the sky as bright as the highs. **Best on:** electric guitar, electric piano, pads, synths
+
+| Control | ID | Range (default) | Low → Mid → High |
+|---|---|---|---|
+| Style | `majakka.style` | Harmonic / Optical / Tube / Pan (Harmonic) | Harmonic: lows and highs take turns, halfway to a phaser · Optical: a hard pulse, as in surf · Tube: soft, and rough on the way down · Pan: from side to side, like a stage piano |
+| Depth | `majakka.depth` | 0–100 % (60) | how far the sound goes down: 30 a shimmer → 60 a clear tremolo → 100 gone in between. In Pan: how far to the sides |
+| Shape | `majakka.shape` | 0–100 % (0) | 0 a soft wave → 50 a pulse → 100 on and off |
+| Speed | `majakka.rate` | 0.05–20 Hz (5) | 0.1 to 1 slow light → 3 to 7 the old amps → 10+ a buzz |
+| Sync | `majakka.sync` | Off/On (Off) | On: Note takes the place of Speed, and the sound opens on the beat |
+| Note | `majakka.note` | 1/64 to 4/1 (1/8) | how long one turn takes |
+| Touch Speed | `majakka.touchspeed` | −100 to +100 % (0) | up: turns faster when you play harder and winds down as a note fades (up to 2.8 times either way) · down: the other way round. Rests while Sync is on |
+| Width | `majakka.width` | 0–100 % (0) | how far the right side is behind the left one: 0 together → 50 circling → 100 taking turns. Not in Pan |
+
+Advanced: **Lean** (−100 to +100 %, 0): to the right it comes quickly and goes slowly, like a plucked string; to the left it swells and drops. **Flashes** (Every Turn / 3 of 4 / 2 of 4 / 3-3-2): leaves out some of the turns for a rhythm. **Start** (−180 to +180°, 0): moves the beam ahead or back against the beat. **Touch Depth** (−100 to +100 %, 0): to the left, loud notes stay steady and the tremolo comes up as they fade. **Split** (150–3000 Hz, 700): in Harmonic, where the lows end and the highs begin. **Notch** (0–100 %, 60): in Harmonic, how hollow it gets where the two cross; 0 leaves the middle alone. **Drive** (0–100 %, 25): in Harmonic and Tube, how rough the sound gets on the way down, and how much louder notes push through. **Level** (−24 to +12 dB, 0).
+**Harmonic or a plain tremolo?** Harmonic never gets quiet, because lows and highs take turns. It suits a part that has to stay in the mix. Optical and Tube leave gaps, and that is their rhythm.
+**A gate in time:** Style on Tube, Drive at 0, Depth at 100, Shape at 75 or more, Sync on and Note at 1/16. Flashes on 3-3-2 gives the dance rhythm.
+**A pad that makes room for the kick:** the preset **House: Chords That Bounce Off the Kick** has Start at 180°, so the sound is down on the beat and back up between. It needs no sidechain, but the kick has to be on every beat.
+**Majakka or Motion?** Motion moves any one control of any effect. Majakka splits lows from highs, goes from side to side and behaves like the old gear.
+**Good to know:** a tremolo takes loudness away. Majakka gives half of it back, and Level does the rest.
+
 ---
 
 #### Hella (Vintage EQ) · key `hella`
@@ -925,6 +946,8 @@ Advanced: **Width** (0–100 %, 50): how wide Mid is, and in Tube also High. **H
 | Vocal, wide without a chorus | Hanuri › **Start Here: Vocal, Wide Without a Chorus** | Hanuri › Voice: Broken Intercom (Age at full) |
 | Snare that falls in pitch | Hanuri › **Start Here: Snare, Falls Down the Stairs** | Hanuri › Snare: Rises Like a Question (the other way) |
 | Echoes that climb | Hanuri › **Guitar: Stairs of Fourths** | Hanuri › FX: Rocket, Up and Away (hardly ever ends) |
+| Guitar, old amp tremolo | Majakka › **Start Here: Guitar, Brown Amp Swirl** or **Start Here: Guitar, Surf Chop** | Majakka › FX: Morse From the Rock (a rhythm, not a tremolo) |
+| Electric piano, side to side | Majakka › **Start Here: Keys, Stage Piano Side to Side** | Majakka › Keys: Electric Piano, Hard Left and Right (jumps in time with the song) |
 | Kick or bass, heavier but not muddy | Hella › **Start Here: Kick, Heavy but Not Muddy** | Iikuu › a low shelf (brings the mud up too) |
 | Vocal, quick shape and shine | Hella › **Start Here: Vocal, Finished in Three Knobs** | Hella › Vocal: Ethereal, Only Light (nothing below the air) |
 | Vocal, deeper but the same tune | Peikko › **Start Here: Vocal, Same Tune, Bigger Singer** | Peikko › Hip-Hop: Vocal Hook, Octave Down (moves the tune too) |
@@ -1088,7 +1111,7 @@ Latencies add up along the chain, and ÄfÄX reports the sum to your DAW, which 
 | | |
 |---|---|
 | **Product** | ÄfÄX (file name AfAX), version {{VERSION}} |
-| **Effects** | 23, up to eight at a time in one chain |
+| **Effects** | 24, up to eight at a time in one chain |
 | **Parameters** | {{PARAMS}} ({{GLOBAL_PARAMS}} global + {{EFFECT_PARAMS}} effect), all automatable |
 | **Factory presets** | {{PRESETS}}, and {{STACKS}} stacks |
 | **Formats** | Windows x64: VST3, CLAP, FL Studio native · macOS (Universal: Apple Silicon + Intel, macOS 11+): VST3, AU, CLAP |

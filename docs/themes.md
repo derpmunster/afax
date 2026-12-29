@@ -1,6 +1,6 @@
 # Look and feel
 
-ÄfÄX is **one instrument with twenty-three faceplates**. The controls sit in the same places on every effect; the plate, its colors and one working instrument change. The full brief is [docs/prompts/DESIGN.md](prompts/DESIGN.md).
+ÄfÄX is **one instrument with twenty-four faceplates**. The controls sit in the same places on every effect; the plate, its colors and one working instrument change. The full brief is [docs/prompts/DESIGN.md](prompts/DESIGN.md).
 
 Screenshots of every effect are in [docs/gallery](gallery). To make them again on Linux: `xvfb-run -a build/afax_screenshots docs/gallery`.
 
@@ -17,7 +17,7 @@ Screenshots of every effect are in [docs/gallery](gallery). To make them again o
 
 `tests/LookTests.cpp` checks contrast (7:1 for text, 4.5:1 for quiet text, 3:1 for signals), that no label or menu entry is cut off, and that no two controls overlap, for every effect in both views.
 
-## The twenty-three
+## The twenty-four
 | Effect | Theme | Object | What it shows | Graph | Header edge |
 |---|---|---|---|---|---|
 | Monistaja | Office | An office copier | One sheet in the tray for every voice; the scanning light follows the chorus | Pitch of each voice | The printer's color bar |
@@ -42,6 +42,7 @@ Screenshots of every effect are in [docs/gallery](gallery). To make them again o
 | Tuiske | Blizzard | A windsock on a fell, beside a red cabin | The sock fills and the snow flies with what is added at the top right now, so on an S both drop; the drift on the ground grows with Crush | What is added at every frequency, now and at most, with what S Guard holds back and Crush does beside it | Drifted snow |
 | Portsari | Disco door | The street side of a disco: a wine-red door in a dark wall, the DISKO sign (dark while bypassed), a rope and a price list for the cloakroom | The bouncer, in a black polo with the yellow tag of a Finnish *järjestyksenvalvoja* (JV). A gloved palm held up and the door shut while the gate is; an arm out and the door as far open as the gate is | The level against the line at the door, colored while somebody gets in; drag the line to set Threshold | Velvet rope |
 | Hanuri | Dance pavilion | A Finnish summer dance (*lavatanssit*): a pink evening plate, a dark green header with a string of bunting, and the stage by the lake | The accordion. Its bellows open as far as the pitch is moved, the button of the interval lights up, and one lamp of the string burns for every echo you can hear | Each echo in time and pitch: a dot for the left voice, a ring for the right | Bunting |
+| Majakka | Lighthouse | A red and white lighthouse on a rock at night, with its lamp out and the sun up while bypassed | The beam goes round with the tremolo and points at you at its loudest; in Pan it points to the side where the sound is. The sea left and right is as bright as the lows there are loud, and the sky as bright as the highs | How much gets through over the whole way round, for lows and highs or left and right, with a line where the beam is now | A red band |
 | Hella | Kitchen stove | An enamel stove from the seventies, with a red pot on it | Each knob has its ring: it glows with what it adds and goes blue with what it takes away. The pot stands on Drive and steams as far as Drive bends the sound; the four small knobs stand where the real ones do | The curve of all knobs, with Low and Low Cut alone beside it when both are up | The hem of a checked tea towel |
 
 Each one is a file in `src/ui/faceplates/`. Icons are in `src/ui/Pictograms.cpp`, all drawn on the same 48-unit grid.

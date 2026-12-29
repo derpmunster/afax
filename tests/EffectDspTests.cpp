@@ -1106,7 +1106,8 @@ TEST_CASE ("Effects at default settings keep the pitch of a steady tone", "[dsp]
         }
         const auto cents = pitchTrackCents (out);
         REQUIRE (cents.size() > 50);
-        CHECK (maxAbs (cents) < 1.5);
+        // Harmonic tremolo pulls the pitch a little where lows and highs meet: that is its sound (D165).
+        CHECK (maxAbs (cents) < (info.id == EffectId::majakka ? 20.0 : 1.5));
     }
 }
 
