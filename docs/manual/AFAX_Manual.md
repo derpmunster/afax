@@ -378,7 +378,7 @@ New in v0.6.0, all off until you use them:
 ---
 
 #### Kaikuu (Delay) · key `diilei`
-Stereo delay with tempo sync, ping-pong, ducking and Digital / Tape / BBD characters in the feedback loop. Echoes keep their pitch when the time changes (50 ms crossfade) unless you turn on Repitch. **Best on:** vocals, leads, guitars, on a send.
+Stereo delay with tempo sync, ping-pong, ducking, Digital / Tape / BBD characters in the feedback loop, and two machines with several heads and a motor. Echoes keep their pitch when the time changes (50 ms crossfade) unless you turn on Repitch. **Best on:** vocals, leads, guitars, on a send.
 
 | Control | ID | Range (default) | Low → Mid → High |
 |---|---|---|---|
@@ -388,7 +388,7 @@ Stereo delay with tempo sync, ping-pong, ducking and Digital / Tape / BBD charac
 | Echo Level | `diilei.level` | 0–100 % (50) | Echo volume. The dry signal stays (see Kill Dry) |
 | Tone | `diilei.tone` | 500 Hz–20 kHz (7 kHz) | 500 Hz: dark, dubby → 7k → 20k: bright, digital |
 | Duck | `diilei.duck` | 0–100 % (0) | 0: echoes always loud → 60: echoes hide while you sing, bloom in gaps |
-| Mode | `diilei.mode` | Digital / Tape / BBD (Tape) | Digital: clean · Tape: warm, saturated · BBD: dark (tone capped at 4.5 kHz), with a little noise |
+| Mode | `diilei.mode` | Digital / Tape / BBD, and Three-Head Tape / Drum Echo, see below (Tape) | Digital: clean · Tape: warm, saturated · BBD: dark (tone capped at 4.5 kHz), with a little noise |
 
 Advanced: **Time** (1–2000 ms, 375), **Ping-Pong**, **Low Cut** (20–2000 Hz, 120), **Modulation** (0–100 %, 0), **Saturation** (0–100 %, 20), **L/R Offset** (0–50 %, 0), **Width** (0–100 %, 100), **Freeze**, **Kill Dry**, **Repitch**, **Duck Source** (Internal/External: External ducks the echoes under the sidechain key, e.g. the lead vocal, while the delay sits on another track).
 
@@ -402,7 +402,23 @@ New in v0.6.0, all off until you use them:
 | Echo Pitch, Pitch Amount | `diilei.pitch`, `diilei.pitchamt` | Off / Octave Up / Fifth Up / Octave Down (Off), 0–100 % (50) | Each repeat is shifted again, so echoes climb or sink. Low amounts add a halo |
 | Echo Filter, Filter Freq, Resonance | `diilei.filter`, `diilei.filterfreq`, `diilei.filterreso` | Off / Low-Pass / Band-Pass / High-Pass (Off), 80 Hz–12 kHz (1 kHz), 0–100 % (40) | A resonant filter on the echoes. With Low-Pass and High-Pass, a plain copy of it sits in the loop, so the repeats darken or thin out without dying early. With Band-Pass, each repeat sounds more like the filter's own note |
 
-Nothing in the loop adds gain, so Feedback alone decides how long the echoes live. Above 95 % Feedback, runaway echoes stop at full scale instead of clipping your track. Pattern plays forwards even when Reverse is on.
+**The two machines** are at the end of the Mode menu. They have several playback heads and one motor:
+
+| Mode | What it is like | Reach for it on |
+|---|---|---|
+| Three-Head Tape | A 70s tape echo. The heads sit a little unevenly, at about 36, 69 and 100 % of the echo time, so the echoes stumble and thicken. The tape squashes the highs first, and gets duller the slower it runs | Dub, reggae, techno chords, surf guitar, snares |
+| Drum Echo | A 60s echo with a steel drum. Four heads at exact quarters of the echo time, thicker from its tubes. With the same Modulation it drifts about a third as much as tape | Slow lead guitar, organ, sequences |
+
+| Control | ID | Range (default) | What you hear |
+|---|---|---|---|
+| Heads | `diilei.heads` | All, 1 to 4 alone, pairs and threes (All) | Which heads play. The last one plays at the echo time, the others before it. The tape has no head 4. However many play, the echoes stay about as loud and last about as long |
+| Motor | `diilei.motor` | 20 ms–4 s (400 ms) | How long the motor takes to get to a new echo time. Short: a quick chirp. Long: the echoes slowly bend up or down |
+
+A change of Time, Note or tempo always bends the pitch of a machine's echoes, with Repitch on or off. Pattern does nothing here, because the heads are the rhythm. Reverse plays the whole echo time backwards at once. Above 100 % Feedback a machine soon sings by itself, but never above full scale. Turn Feedback down to make it stop.
+
+> **Try This:** Load **Reggae: Three Heads, Heavy Motor**, play one chord, and turn Note from 1/4D to 1/8 while it echoes. Then automate **Heads** to change the rhythm.
+
+Nothing in the loop adds gain up to 100 %, so Feedback alone decides how long the echoes live. Above 95 % Feedback, runaway echoes stop at full scale instead of clipping your track. Pattern plays forwards even when Reverse is on.
 **Good to know:** On a send, Kill Dry works best on. The "Send: … Echo Only" preset has it set for you.
 
 ---

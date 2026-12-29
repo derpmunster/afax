@@ -173,7 +173,7 @@ namespace
             { "diilei.level", "Volume of the echoes. The dry sound stays as it is." },
             { "diilei.tone", "Darkens the echoes. Each repeat gets darker still." },
             { "diilei.duck", "Turns the echoes down while you play, and lets them bloom in the gaps." },
-            { "diilei.mode", "Character of the repeats: clean, tape or dark analog chip (BBD)." },
+            { "diilei.mode", "Character of the repeats: clean, tape or dark analog chip (BBD). The last two are machines with several heads and a motor." },
             { "diilei.time", "Echo time when Sync is off." },
             { "diilei.pingpong", "Bounces the echoes between left and right." },
             { "diilei.lowcut", "Removes lows from the echoes so they don't cloud the mix." },
@@ -183,7 +183,7 @@ namespace
             { "diilei.width", "Stereo width of the echoes." },
             { "diilei.freeze", "Holds what is in the delay and repeats it for as long as this is on." },
             { "diilei.killdry", "Outputs only the echoes. Use it on a send track." },
-            { "diilei.repitch", "Time changes glide in pitch, like moving the head of a tape echo." },
+            { "diilei.repitch", "Time changes glide in pitch, like moving the head of a tape echo. Three-Head Tape and Drum Echo always do, see Motor." },
             { "diilei.scsource", "What Duck listens to: this track, or the sidechain input." },
             { "diilei.smear", "Blurs the repeats a little more each time, until the echo turns into a wash." },
             { "diilei.reverse", "Plays each echo backwards." },
@@ -192,7 +192,9 @@ namespace
             { "diilei.filterreso", "How much the echo filter sings at its frequency." },
             { "diilei.pitch", "Shifts each repeat again, so the echoes climb or sink." },
             { "diilei.pitchamt", "How much of each repeat is shifted." },
-            { "diilei.pattern", "Adds a rhythm of extra echoes between the main ones." },
+            { "diilei.pattern", "Adds a rhythm of extra echoes between the main ones. Three-Head Tape and Drum Echo use Heads instead." },
+            { "diilei.heads", "Which heads play, in Three-Head Tape and Drum Echo. The last one plays at the echo time, the others before it. Tape has no head 4." },
+            { "diilei.motor", "How long the motor takes to reach a new echo time, in Three-Head Tape and Drum Echo. The pitch bends on the way." },
 
             // Kaivo
             { "riiverbi.mode", "The kind of space, from a small room to an empty arena." },
