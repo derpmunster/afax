@@ -4,7 +4,7 @@ Sources for the user manual that ships in every release zip (folder `Manual/`):
 
 | File | What it is |
 |---|---|
-| `AFAX_Manual.md` | The manual (about 40 A4 pages). Hand-written. `{{VERSION}}`, `{{PRESETS}}` and the other `{{...}}` placeholders are filled in at build time. |
+| `AFAX_Manual.md` | The manual (about 50 A4 pages). Hand-written. `{{VERSION}}`, `{{PRESETS}}` and the other `{{...}}` placeholders are filled in at build time. |
 | `AFAX_QuickStart.html` | The 1-page Quick Start (A4 landscape). |
 | `afax-manual-snippet.html` | The manual section for eetusalin.fi/projects/afax. Not shipped in the zips. |
 
