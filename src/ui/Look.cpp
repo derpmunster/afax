@@ -39,6 +39,7 @@ const Look& getLook (EffectId id)
         case EffectId::peikko:        return forestLook;
         case EffectId::takakontti:    return bootLook;
         case EffectId::viritys:       return mopedLook;
+        case EffectId::tuiske:        return blizzardLook;
         case EffectId::count:         break;
     }
     return examLook;
@@ -64,6 +65,7 @@ juce::String mainControlOf (EffectId id)
         case EffectId::peikko:        return "peikko.pitch";
         case EffectId::takakontti:    return "takakontti.boost";
         case EffectId::viritys:       return "viritys.speed";
+        case EffectId::tuiske:        return "tuiske.air";
         case EffectId::iikuu:
         case EffectId::moltibandi:
         case EffectId::masteri:

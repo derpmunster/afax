@@ -463,3 +463,22 @@ Eetu: "we need stacks in the demo reel", "let's use the niilbongo multikits", "q
 **Set on real voices:** nine sung and four spoken takes from VocalSet, plus the test loop. At a normal level each is as loud as its dry voice in the middle of the takes, and never more than 5 dB off on a single one. The first round was too dull: with the presets' own thresholds the de-esser also turned down vowels, by about 3 dB above 5 kHz, so *Bright and Airy* wasn't bright. These stacks give Shhh! a higher threshold and a smaller range; now only the S sounds go down.
 
 **"Subtle EQ and room tuning, maybe delay and chorus. Not formant or pitch changes" (Eetu, later that evening).** So the saturation went out, except for a light tape in the stack that is named after it; every compressor is a gentle leveler; the double in *Wide Lead* became a quiet chorus; and *Over Loud Guitars* lost its second compressor. A held vowel through each stack keeps its pitch within 2 cents and its formants where they were (dry, the same measurement moves by 1.2 cents).
+
+## D120: Tuiske, vocal air (Eetu, 2026-12-29)
+(D117 to D119 are kept for work on other branches.) The vintage gear research proposed "Avanto (Vocal Air)", after the engineers of the 1970s who ran voices through the encoding half of a tape noise reduction system. Eetu: "Instead of Avanto; Tuiske, blizzard theme." It is the 20th effect. The maker of the original isn't named in the plugin.
+
+**How it works** (`src/effects/Tuiske.h`). As in the original, the sound itself is never turned up or down. A copy of each band is added to it, and the copy stops growing once its band is louder than Reach: `copy = band × most / (1 + level / Reach)`. A breath can come up by 15 dB while a shout gets less than 1 dB, and since only the small copy is ever moved, there is next to no distortion. The bands overlap above 9 kHz, also as in the original, so Air and Presence add up. The filters lie between a plain high-pass and a shelf (`s² + 0.7 s`): a high-pass added to its own sound would dig a hole below its corner.
+
+**More than a copy.**
+- **S Guard.** An S and a breath are both bright; only the S is loud. On twelve voices from VocalSet at Air 60 and Presence 20, breaths come up by about 7 dB above 9 kHz and S sounds by 2 to 3, against 3.5 to 5 without the guard. It only holds back the lift. Turning an S down is Shhh!'s job.
+- **Follow Level.** Reach and Hiss Floor count from how loud the track usually is, an average over the last three seconds of playing without the pauses. Without it, every recording level would need a preset of its own.
+- **Hiss Floor.** What is quieter than that is the noise of the room, and stays down.
+- **Crush** is one band, pressed from both sides towards the usual level. The first wave of a hit after a pause is held at a ceiling, or a kick would come through 6 dB over full scale.
+
+No latency, no oversampling, 0.2 % of a core (0.5 % with Crush).
+
+## D121: The windsock (2026-12-29)
+A blizzard is white on white, so the plate is the color of ice and the one strong thing on it is a red and white windsock. It fills with what is added at the top right now, and the snow flies as hard as that: on an S both drop for a moment. Nothing moves in silence. The drift on the ground is Crush. Bypassed, the sky is clear and the sock hangs.
+
+## D122: Presets and stacks for Tuiske (2026-12-29)
+35 presets: 9 starting points, 13 for voices, and 13 for guitars, piano, strings, cymbals, rooms and whole songs. Three stacks: *Vocal: Expensive Air, Small Plate*, *Vocal: Whispered in Your Ear* and *Vocal: Ethereal, Lost in the Blizzard*. The everyday stacks of D116 stay as Eetu approved them.

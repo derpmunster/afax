@@ -303,3 +303,10 @@ Brief: `docs/prompts/INSTALLER_1_0.md` (approved by Eetu, 2026-12-22). From here
 | Notes that jump by an octave, ten singers | 0.2 % of the time, with Live 0.6 % (mean) |
 | Quick jumps in hard tune (Eetu's second listen) | no loud note under 0.1 s in 25 takes; heard and liked by Eetu (2026-12-28) |
 | Version number, release notes | done |
+
+## After v1.3.0: Tuiske, the 20th effect (2026-12-29)
+
+| Item | Status |
+| --- | --- |
+| Vocal air that lifts breath and leaves loud words alone (D120). Eetu chose the name and the blizzard | done, waits for Eetu's ears |
+| Presets and stacks (D122) | 35 presets and three stacks |
