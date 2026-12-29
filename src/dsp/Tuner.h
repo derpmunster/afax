@@ -102,6 +102,7 @@ public:
         since = start = -1000;
         cost = {};
         loudest = 0.0f;
+        unsure = 0.25f;
         now = {};
     }
 
@@ -112,16 +113,19 @@ public:
         price = 0.06f * juce::jlimit (0.35f, 2.5f, ms / 160.0f);
     }
 
-    /** The next pitch in MIDI notes, or less than 0 if there is none. `place` says when it was, `power` how loud. */
-    void add (double place, float sung, float power, int allowed) noexcept
+    /** The next pitch in MIDI notes, or less than 0 if there is none. `place` says when it was, `power` how loud. With `strict`
+        no note outside the `allowed` ones is ever played. */
+    void add (double place, float sung, float power, int allowed, bool strict) noexcept
     {
-        allowedNotes = allowed;
+        setAllowed (allowed);
         loudest = std::max (loudest * 0.9985f, power); // 3 seconds for 20 dB
         auto& p = at (count);
         p = { place, sung >= 0.0f ? sung : -1.0f };
         p.loud = juce::jlimit (0.03f, 1.0f, (45.0f + 10.0f * std::log10 ((power + 1.0e-12f) / (loudest + 1.0e-12f))) / 15.0f);
         ++count;
         weigh (count - 1);
+        if (! strict && (allowed & NoteChooser::anyNote) != 0 && (allowed & NoteChooser::anyNote) != NoteChooser::anyNote)
+            hearOutside();
         if (count > around)
         {
             decided = count - 1 - around;
@@ -139,11 +143,11 @@ public:
         auto ahead = cost;
         for (std::int64_t i = decided + 1; i < count; ++i)
             step (ahead, i);
-        auto k = (std::uint8_t) (std::min_element (ahead.begin(), ahead.end()) - ahead.begin());
+        auto k = (std::uint8_t) cheapest (ahead);
         for (std::int64_t i = count - 1; i >= oldest(); --i)
         {
             at (i).note = k;
-            k = at (i).from[k];
+            k = before (i, k);
         }
     }
 
@@ -175,15 +179,15 @@ public:
                 auto first = mostFrom (i);
                 if (current >= 0 && i - since < hold && std::abs (at (i).sung - (float) (current + lowest)) < 2.5f)
                     first = (std::uint8_t) current; // too soon for another one
-                at (i).note = first;
+                hearAs (i, first);
                 start = i;
             }
-            else if (current >= 0 && at (i).note != current && (i - since < hold || ! lasts (i) || ! staysVoiced (i, std::min (hold, 15))))
-                at (i).note = (std::uint8_t) current; // only on the way to somewhere else
-            if (at (i).note != current)
+            else if (current >= 0 && noteOf (i) != current && (i - since < hold || ! lasts (i) || ! staysVoiced (i, std::min (hold, 15)) || isStillOutside (i)))
+                hearAs (i, (std::uint8_t) current); // only on the way to somewhere else
+            if (noteOf (i) != current)
             {
                 since = i;
-                settleOn (at (i).note);
+                settleOn (noteOf (i));
             }
             holdOn();
             for (std::int64_t k = std::max (before + 1, oldest()); k <= i; ++k)
@@ -248,9 +252,10 @@ public:
     float getSung() const noexcept { return now.sung; }
 
 private:
-    static constexpr int lowest = 21, numNotes = 90;
+    static constexpr int lowest = 21, numNotes = 90, numRounded = 92;
     static constexpr float seconds = (float) WaveMarks::secondsBetweenFinds;
     static constexpr int around = 22;     // half a swing of a slow vibrato
+    static constexpr std::uint8_t inKey = 255;
     static constexpr int usualHold = 34;  // Shortest Note at 160 ms
 
     struct Point
@@ -258,7 +263,9 @@ private:
         double place = 0.0;
         float sung = -1.0f, loud = 0.0f, weight = 0.0f, middle = -1.0f;
         std::uint8_t note = 0, was = 0; // the note now, and the one that was played
-        std::array<std::uint8_t, numNotes> from {}; // the best note before, for each note here
+        std::uint8_t outside = inKey;   // a note outside the key that is clearly sung here
+        std::uint8_t from = 0;           // the best note before, for every note that doesn't stay
+        std::array<std::uint8_t, numRounded / 4> stays {}; // a bit for each note that does
     };
     struct Now
     {
@@ -308,9 +315,14 @@ private:
         const int n = (int) (last - first) + 1;
         for (int k = 0; k < n; ++k)
             line[(size_t) k] = at (first + k).sung;
-        auto sorted = line;
-        std::nth_element (sorted.begin(), sorted.begin() + n / 2, sorted.begin() + n);
-        const float median = sorted[(size_t) (n / 2)];
+        const auto [bottom, top] = std::minmax_element (line.begin(), line.begin() + n);
+        float median = 0.5f * (*bottom + *top);
+        if (*top - *bottom > 4.0f)
+        {
+            auto sorted = line;
+            std::nth_element (sorted.begin(), sorted.begin() + n / 2, sorted.begin() + n);
+            median = sorted[(size_t) (n / 2)];
+        }
         float sum = 0.0f, low = 1000.0f, high = -1000.0f, way = 0.0f, before = -1.0f;
         int used = 0;
         for (int k = 0; k + 2 < n; k += 2)
@@ -363,8 +375,11 @@ private:
         return false;
     }
 
+    /** What each note has cost so far. */
+    using Costs = std::array<float, numRounded>;
+
     /** Works out the best way up to point `d`. */
-    void step (std::array<float, numNotes>& costs, std::int64_t d) noexcept
+    void step (Costs& costs, std::int64_t d) noexcept
     {
         auto& p = at (d);
         const bool voiced = p.sung >= 0.0f;
@@ -380,27 +395,116 @@ private:
             high = std::max (high, at (k).middle);
         }
         const float moves = juce::jlimit (0.0f, 1.0f, (high - low - 0.5f) / 0.3f) * juce::jlimit (0.0f, 1.0f, (1.1f - deep) / 0.4f);
-        const float least = *std::min_element (costs.begin(), costs.end());
-        const auto from = (std::uint8_t) (std::min_element (costs.begin(), costs.end()) - costs.begin());
-        for (int k = 0; k < numNotes; ++k)
+        const int from = cheapest (costs);
+        const Four least (costs[(size_t) from]), jump (price * (voiced ? 1.0f : 0.2f) * (3.0f - 2.0f * moves)), far = jump + jump;
+        const Four off (voiced ? seconds * p.weight : 0.0f), most (3.0f), here (sung - (float) lowest), low9 ((float) (from - 9) - 0.5f), high9 ((float) (from + 9) + 0.5f);
+        p.from = (std::uint8_t) from;
+        for (int k = 0; k < numRounded; k += 4)
         {
-            const auto n = (size_t) k;
-            const float jump = price * (voiced ? 1.0f : 0.2f) * (3.0f - 2.0f * moves) * (std::abs (k - (int) from) > 9 ? 2.0f : 1.0f);
-            float c = std::min (costs[n] - least, jump);
-            p.from[n] = c < jump ? (std::uint8_t) k : from;
-            if (! NoteChooser::isAllowed (k + lowest, allowedNotes) && (allowedNotes & NoteChooser::anyNote) != 0)
-                c += 10.0f;
-            if (voiced)
-                c += seconds * p.weight * std::min (3.0f, std::abs (sung - (float) (k + lowest)));
-            costs[n] = c;
+            const Four number = Four::load (numbers.data() + k), so = Four::load (costs.data() + k) - least;
+            const Four another = choose ((number < low9) | (number > high9), far, jump);
+            Four away = here - number;
+            away = min (most, max (away, Four (0.0f) - away));
+            (min (so, another) + Four::load (closed.data() + k) + off * away).store (costs.data() + k);
+            p.stays[(size_t) k / 4] = bitsOf (so < another);
         }
+    }
+
+    /** The best note before point `i`, if it is `note` there. */
+    std::uint8_t before (std::int64_t i, std::uint8_t note) noexcept { return at (i).stays[note / 4u] >> (note % 4u) & 1 ? note : at (i).from; }
+
+    static int cheapest (const Costs& costs) noexcept
+    {
+        Four least = Four::load (costs.data());
+        for (int k = 4; k < numRounded; k += 4)
+            least = min (least, Four::load (costs.data() + k));
+        std::array<float, 4> four;
+        least.store (four.data());
+        const float value = std::min (std::min (four[0], four[1]), std::min (four[2], four[3]));
+        int k = 0;
+        while (costs[(size_t) k] > value)
+            ++k;
+        return k;
+    }
+
+    static constexpr Costs numbers = []
+    {
+        Costs c {};
+        for (size_t k = 0; k < c.size(); ++k)
+            c[k] = (float) k;
+        return c;
+    }();
+
+    /** Notes that aren't allowed cost so much that the way never leads there. */
+    void setAllowed (int allowed) noexcept
+    {
+        if (allowed == allowedNotes)
+            return;
+        allowedNotes = allowed;
+        for (int k = 0; k < numRounded; ++k)
+            closed[(size_t) k] = k >= numNotes ? 1000.0f : (allowed & NoteChooser::anyNote) == 0 || NoteChooser::isAllowed (k + lowest, allowed) ? 0.0f : 10.0f;
     }
 
     /** What has been played can't be undone. A note that would have been better from earlier on starts now. */
     void holdOn() noexcept
     {
         if (played >= oldest() && played + 1 <= decided)
-            at (played + 1).from.fill (at (played).note);
+        {
+            at (played + 1).from = at (played).note;
+            at (played + 1).stays = {};
+        }
+    }
+
+    std::uint8_t noteOf (std::int64_t i) noexcept { return at (i).outside != inKey ? at (i).outside : at (i).note; }
+    void hearAs (std::int64_t i, std::uint8_t note) noexcept
+    {
+        at (i).note = note;
+        at (i).outside = inKey;
+    }
+
+    /** A note outside the key gets through where it is clearly sung: held still, right on the pitch, by somebody who has been
+        singing on pitch. The whole of it is marked then, so it is known before the note is played. */
+    void hearOutside() noexcept
+    {
+        constexpr int half = 16; // finds: an eighth of a second in all
+        const std::int64_t first = count - 2 * half;
+        if (first < oldest())
+            return;
+        float before = 0.0f, after = 0.0f;
+        for (int k = 0; k < half; ++k)
+        {
+            const float a = at (first + k).sung, b = at (first + half + k).sung;
+            if (a < 0.0f || b < 0.0f)
+                return;
+            before += a;
+            after += b;
+        }
+        before /= (float) half;
+        after /= (float) half;
+        if (std::abs (after - before) > 0.15f)
+            return;
+        const float middle = 0.5f * (before + after);
+        const int note = juce::roundToInt (middle);
+        const float off = std::abs (middle - (float) note);
+        unsure += seconds / 0.6f * (off - unsure);
+        if (off > 0.15f || unsure > 0.23f || NoteChooser::isAllowed (note, allowedNotes) || note < lowest || note >= lowest + numNotes)
+            return;
+        const auto mark = (std::uint8_t) (note - lowest);
+        std::int64_t from = first; // back to where it was held before, if the voice stayed near
+        for (std::int64_t k = first - 1; k >= std::max (oldest(), first - 60) && at (k).sung >= 0.0f && std::abs (at (k).sung - (float) note) < 0.6f; --k)
+            if (at (k).outside == mark)
+            {
+                from = k;
+                break;
+            }
+        for (std::int64_t k = std::max (from, played + 1); k < count; ++k)
+            at (k).outside = mark;
+    }
+
+    /** Does the voice still hold the outside note that is played, though less clearly? */
+    bool isStillOutside (std::int64_t i) noexcept
+    {
+        return ! NoteChooser::isAllowed (current + lowest, allowedNotes) && at (i).middle >= 0.0f && std::abs (at (i).middle - (float) (current + lowest)) < 0.5f;
     }
 
     /** Is the note at point `i` still the same `hold` later? */
@@ -408,7 +512,7 @@ private:
     {
         const std::int64_t end = std::min (count - 1, i + hold);
         for (std::int64_t k = i + 1; k <= end; ++k)
-            if (at (k).note != at (i).note)
+            if (noteOf (k) != noteOf (i))
                 return false;
         return true;
     }
@@ -419,15 +523,20 @@ private:
     std::uint8_t mostFrom (std::int64_t i) noexcept
     {
         std::array<std::uint8_t, numNotes> times {};
-        std::uint8_t best = at (i).note;
+        std::uint8_t best = noteOf (i);
         for (std::int64_t k = i; k <= std::min (count - 1, i + hold); ++k)
-            if (at (k).sung >= 0.0f && ++times[at (k).note] > times[best])
-                best = at (k).note;
+            if (at (k).sung >= 0.0f && ++times[noteOf (k)] > times[best])
+                best = noteOf (k);
         std::array<float, 3> off {};
         for (std::int64_t k = i; k <= std::min (count - 1, i + hold); ++k)
-            if (const auto& p = at (k); p.sung >= 0.0f && p.note == best)
+            if (const auto& p = at (k); p.sung >= 0.0f && noteOf (k) == best)
+            {
+                const float weight = p.weight * std::pow ((float) (k - i + 1) / (float) (hold + 1), 0.7f); // a singer gets nearer to it
                 for (int n = 0; n < 3; ++n)
-                    off[(size_t) n] += p.weight * std::min (3.0f, std::abs (p.sung - (float) (best + lowest + n - 1)));
+                    off[(size_t) n] += weight * std::min (3.0f, std::abs (p.sung - (float) (best + lowest + n - 1)));
+            }
+        if (! NoteChooser::isAllowed (best + lowest, allowedNotes))
+            return best;
         for (int n : { 0, 2 })
             if (off[(size_t) n] < 0.8f * off[1] && best + n > 0 && best + n - 1 < numNotes && NoteChooser::isAllowed (best + lowest + n - 1, allowedNotes))
                 return (std::uint8_t) (best + n - 1);
@@ -443,9 +552,11 @@ private:
         return true;
     }
 
-    /** Is the pitch somewhere else altogether from one point to the other? Then what came before was a noise. */
+    /** Is the pitch somewhere else altogether from one point to the other? Then what came before was a noise, or another word. */
     bool leaps (std::int64_t a, std::int64_t b) noexcept
     {
+        for (int n = 0; n < 12 && a > oldest() && at (a).sung < 0.0f; ++n) // over a short break
+            --a;
         return a >= oldest() && at (a).sung >= 0.0f && at (b).sung >= 0.0f && std::abs (at (a).sung - at (b).sung) > 4.0f;
     }
 
@@ -453,12 +564,14 @@ private:
     void settleOn (std::uint8_t note) noexcept
     {
         current = note;
-        const float least = *std::min_element (cost.begin(), cost.end());
+        if (! NoteChooser::isAllowed (note + lowest, allowedNotes) && (allowedNotes & NoteChooser::anyNote) != 0)
+            return; // the way through the key goes on beside it
+        const float least = cost[(size_t) cheapest (cost)];
         for (int k = 0; k < numNotes; ++k)
         {
             auto n = (std::uint8_t) k;
             for (std::int64_t i = decided; i > played; --i)
-                n = at (i).from[n];
+                n = before (i, n);
             if (n != note)
                 cost[(size_t) k] = std::max (cost[(size_t) k], least + 3.0f * price);
         }
@@ -490,7 +603,7 @@ private:
             const auto n = i + k;
             on = on && at (n).sung >= 0.0f;
             if (on && lasts (n))
-                ahead = (float) at (n).note;
+                ahead = (float) noteOf (n);
             same = same && i - k >= oldest() && at (i - k).sung >= 0.0f && i - k > start;
             sum += weight * (ahead + (same ? (float) at (i - k).was : (float) current));
             all += 2.0f * weight;
@@ -510,7 +623,7 @@ private:
             {
                 if (k < oldest() || k >= count || at (k).sung < 0.0f)
                     return k < count ? end : no;
-                if (k > i && at (k).note + lowest != now.note && staysVoiced (k, hold))
+                if (k > i && noteOf (k) + lowest != now.note && staysVoiced (k, hold))
                     return no;
                 if (std::abs (at (k).sung - (float) now.note) < 0.8f)
                     return yes;
@@ -572,7 +685,7 @@ private:
     {
         constexpr int reach = 62; // a quarter of a second to both sides
         std::array<float, 2 * reach + 1> line {};
-        const auto belongs = [&] (std::int64_t k) { return k >= oldest() && k < count && at (k).note == at (i).note && at (k).sung >= 0.0f; };
+        const auto belongs = [&] (std::int64_t k) { return k >= oldest() && k < count && noteOf (k) == noteOf (i) && at (k).sung >= 0.0f; };
         if (! belongs (i))
             return;
         std::int64_t first = i, last = i;
@@ -685,52 +798,13 @@ private:
 
     std::array<Point, 128> points {};
     std::int64_t count = 0, played = -1, decided = -1, since = -1000, start = -1000;
-    std::array<float, numNotes> cost {};
+    Costs cost {}, closed {};
     float loudest = 0.0f;
+    float unsure = 0.25f; // how far off the nearest note the singer has been, in semitones: a quarter is as good as chance
     int hold = 40;       // the shortest note, in points
     float price = 0.06f; // of a new note: as much as a semitone out of tune for 0.06 seconds
-    int current = -1, allowedNotes = 4095;
+    int current = -1, allowedNotes = -1;
     Now now;
-};
-
-/** Which key a tune is in, from how long each of the twelve notes was sung (Krumhansl and Kessler's key profiles). */
-struct KeyGuess
-{
-    int root = 0;
-    bool minor = false;
-    float lead = 0.0f; // how much better it fits than the best key with other notes: 0 is a coin toss
-
-    static KeyGuess from (const std::array<float, 12>& sung) noexcept
-    {
-        static constexpr std::array<std::array<float, 12>, 2> profiles { { { 6.35f, 2.23f, 3.48f, 2.33f, 4.38f, 4.09f, 2.52f, 5.19f, 2.39f, 3.66f, 2.29f, 2.88f },
-                                                                           { 6.33f, 2.68f, 3.52f, 5.38f, 2.60f, 3.53f, 2.54f, 4.75f, 3.98f, 2.69f, 3.34f, 3.17f } } };
-        std::array<float, 24> fits {};
-        float mean = 0.0f;
-        for (float v : sung)
-            mean += v / 12.0f;
-        for (int key = 0; key < 24; ++key)
-        {
-            const auto& profile = profiles[(size_t) (key / 12)];
-            float middle = 0.0f, cross = 0.0f, a = 1.0e-9f, b = 1.0e-9f;
-            for (float v : profile)
-                middle += v / 12.0f;
-            for (int k = 0; k < 12; ++k)
-            {
-                const float x = sung[(size_t) k] - mean, y = profile[(size_t) ((k - key % 12 + 12) % 12)] - middle;
-                cross += x * y;
-                a += x * x;
-                b += y * y;
-            }
-            fits[(size_t) key] = cross / std::sqrt (a * b);
-        }
-        const int best = (int) (std::max_element (fits.begin(), fits.end()) - fits.begin());
-        KeyGuess g { best % 12, best >= 12, 1.0f };
-        const int sameNotes = g.minor ? (g.root + 3) % 12 : 12 + (g.root + 9) % 12; // A minor and C major tune alike
-        for (int key = 0; key < 24; ++key)
-            if (key != best && key != sameNotes)
-                g.lead = std::min (g.lead, fits[(size_t) best] - fits[(size_t) key]);
-        return g;
-    }
 };
 
 /** Sings in tune, as it comes in: finds every wave of the voice (WaveMarks) and puts the waves back as far apart as the
@@ -747,6 +821,7 @@ public:
     struct Settings
     {
         int notes = NoteChooser::anyNote; // bit 0 is C, bit 11 is B
+        bool strict = false;     // otherwise a note outside them gets through where it is clearly sung
         float a4 = 440.0f;
         float speedMs = 40.0f;   // how slowly the voice is pulled to its note; 0 at once
         float correct = 1.0f;    // 0..1, how far
@@ -769,8 +844,7 @@ public:
     {
         sr = sampleRate;
         live.prepare (sampleRate, 0.6);
-        marks.prepare (sampleRate);
-        marks.setLooksBack (true);
+        marks.prepare (sampleRate, true);
         match.prepare (sampleRate, 1.5f);
         for (auto& g : level)
             g.prepare (sampleRate / chunk, 20.0f);
@@ -979,7 +1053,7 @@ private:
         {
             for (std::int64_t ago = std::min (told, NotePath::canChange) - 1; ago >= 0; --ago) // what was heard may have become clearer
                 path.change (ago, marks.getFind (told - 1 - ago).centre, sungAt (told - 1 - ago));
-            path.add (marks.getFind (told).centre, sungAt (told), marks.getFind (told).power, s.notes);
+            path.add (marks.getFind (told).centre, sungAt (told), marks.getFind (told).power, s.notes, s.strict || ! looksAhead());
         }
         const auto wanted = intervalsOf (s.harmony);
         const double end = (double) live.now() + chunk;
@@ -1346,13 +1420,29 @@ private:
             const int a = std::max (0, (int) std::ceil (std::max (g.start - (double) begin, -1.0)));
             const int b = std::min (n, (int) std::ceil (std::min (g.end - (double) begin, (double) n)));
             const double coming = 1.0 / g.fadeIn, going = 1.0 / g.fadeOut;
-            for (int i = a; i < b; ++i)
+            const auto fadeAt = [&] (int i)
             {
                 const double t = (double) (begin + i);
-                const float fade = g.gain * soft ((t - g.start) * coming) * soft ((g.end - t) * going) * (from + slope * (within + (float) i));
-                const Four x = live.read (std::min (g.place + (t - g.origin) * g.speed, t - SoundMemory::reach), g.filter);
-                out.set (i, out[i] + Four (l * fade, r * fade) * x);
+                return g.gain * soft ((t - g.start) * coming) * soft ((g.end - t) * going) * (from + slope * (within + (float) i));
+            };
+            const double shift = g.place - g.origin;
+            if (a < b && juce::exactlyEqual (g.speed, 1.0) && shift <= -SoundMemory::reach)
+            {
+                const SoundMemory::Row row (live, (double) (begin + a) + shift, g.filter);
+                for (int i = a; i < b; ++i)
+                {
+                    const float fade = fadeAt (i);
+                    out.set (i, out[i] + Four (l * fade, r * fade) * row[i - a]);
+                }
             }
+            else
+                for (int i = a; i < b; ++i)
+                {
+                    const double t = (double) (begin + i);
+                    const float fade = fadeAt (i);
+                    const Four x = live.read (std::min (g.place + (t - g.origin) * g.speed, t - SoundMemory::reach), g.filter);
+                    out.set (i, out[i] + Four (l * fade, r * fade) * x);
+                }
             g.on = (double) (begin + n) < g.end;
         }
     }

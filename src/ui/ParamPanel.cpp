@@ -25,11 +25,10 @@ void ControlLabel::paint (juce::Graphics& g)
     g.drawFittedText (text, getLocalBounds(), justification, 1, 0.9f);
 }
 
-ParamPanel::ParamPanel (juce::AudioProcessorValueTreeState& state, const std::vector<ParamSpec>& specs, bool adv,
-                        const juce::String& mainControl)
+ParamPanel::ParamPanel (juce::AudioProcessorValueTreeState& state, const Effect& effect, bool adv, const juce::String& mainControl, Picked picked)
     : advanced (adv)
 {
-    for (const auto& spec : specs)
+    for (const auto& spec : effect.getUiParams())
     {
         if (! advanced && ! spec.simple)
             continue;
@@ -49,7 +48,7 @@ ParamPanel::ParamPanel (juce::AudioProcessorValueTreeState& state, const std::ve
             c->combo = std::make_unique<juce::ComboBox>();
             c->combo->addItemList (choice->choices, 1);
             c->combo->setTitle (spec.label);
-            c->cAtt = std::make_unique<ChoiceAttachment> (*choice, *c->combo, state.undoManager);
+            c->cAtt = std::make_unique<ChoiceAttachment> (*choice, *c->combo, state.undoManager, [picked, id = spec.id] (int index) { return picked (id, index); });
         }
         else if (dynamic_cast<juce::AudioParameterBool*> (param) != nullptr)
         {
@@ -57,7 +56,10 @@ ParamPanel::ParamPanel (juce::AudioProcessorValueTreeState& state, const std::ve
             c->toggle->setClickingTogglesState (true);
             c->toggle->getProperties().set (Theme::kind, "rocker");
             c->toggle->setTitle (spec.label);
-            c->bAtt = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment> (state, spec.id, *c->toggle);
+            if (effect.getShown (spec.id) == Effect::itself)
+                c->bAtt = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment> (state, spec.id, *c->toggle);
+            else
+                c->toggle->onClick = [picked, id = spec.id, button = c->toggle.get()] { picked (id, button->getToggleState() ? 1 : 0); };
         }
         else
         {
@@ -110,6 +112,7 @@ ParamPanel::ParamPanel (juce::AudioProcessorValueTreeState& state, const std::ve
         c->menuWidth = widest * 0.88f + (float) (2 * menuMargin + Theme::menuPadding);
         c->span = advanced && c->menuWidth > cell ? 2 : 1;
     }
+    showOthers (effect);
 }
 
 ParamPanel::~ParamPanel()
@@ -145,6 +148,23 @@ void ParamPanel::showMovement (const Effect& effect)
         }
         else if (marks.remove (Theme::movedTo))
             c->slider->repaint();
+    }
+}
+
+void ParamPanel::showOthers (const Effect& effect)
+{
+    for (auto& c : controls)
+    {
+        const int shown = c->slider == nullptr ? effect.getShown (c->spec.id) : Effect::itself;
+        if (c->combo != nullptr && shown == Effect::none)
+        {
+            c->combo->setTextWhenNothingSelected ("Any");
+            c->combo->setSelectedId (0, juce::dontSendNotification);
+        }
+        else if (c->combo != nullptr && c->combo->getSelectedId() == 0)
+            c->cAtt->refresh();
+        else if (c->toggle != nullptr && shown != Effect::itself)
+            c->toggle->setToggleState (shown == 1, juce::dontSendNotification);
     }
 }
 

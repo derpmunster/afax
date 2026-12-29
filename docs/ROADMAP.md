@@ -311,3 +311,5 @@ Brief: `docs/prompts/INSTALLER_1_0.md` (approved by Eetu, 2026-12-22). From here
 | Fewer wrong octaves, slides glide, slips are held (D116) | done; "improved", Eetu 2026-12-28 |
 | Shortest Note: a hard rule against short jumps, down to 32nd notes and below (D117) | done, clips with Eetu |
 | Gaps, scraps and leaps in the tuning of Eetu's four takes | 272 before, about 30 now, mostly slides and consonants |
+| A key is strongly preferred; Strict Key, notes on the dial, Find Key that says when it isn't sure (D118) | done, clips with Eetu |
+| Better hearing and 38 % less CPU (D118) | done |

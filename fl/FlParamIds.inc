@@ -508,3 +508,4 @@
 "viritys.note10",
 "viritys.note11",
 "viritys.shortest",
+"viritys.strict",

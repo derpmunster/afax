@@ -1,5 +1,6 @@
 // Viritys (v1.3.0): in tune to the cent, the same singer, the hard steps, harmonies in the key, Mumble, Find Key, Live.
 #include "TestRig.h"
+#include "PluginEditor.h"
 #include "Presets.h"
 #include "effects/Viritys.h"
 #include <catch2/catch_approx.hpp>
@@ -124,6 +125,188 @@ TEST_CASE ("Viritys keeps to the key", "[viritys]")
     for (int k = 0; k < 12; ++k)
         own.set ("viritys.note" + juce::String (k), k == 5 ? 1.0f : 0.0f); // F only
     CHECK (noteOf (part (own.run (sing (1.0, [] (double) { return 62.8; })), 0.6, 0.2)) == Approx (65.0).margin (0.02));
+}
+
+TEST_CASE ("Viritys sings a note outside the key only where it is clearly meant", "[viritys]")
+{
+    // C D E Eb D in C major, by somebody who is `off` semitones above every note.
+    const auto tune = [] (double off)
+    {
+        return [off] (double t) { return (t < 0.8 ? 60.0 : t < 1.6 ? 62.0 : t < 2.4 ? 64.0 : t < 3.2 ? 63.0 : 62.0) + off; };
+    };
+    const auto sings = [&] (double off, std::vector<std::pair<const char*, float>> more, double from)
+    {
+        std::vector<std::pair<const char*, float>> settings { { "speed", 0.0f }, { "scale", (float) Viritys::major } };
+        settings.insert (settings.end(), more.begin(), more.end());
+        Moped r (settings);
+        const auto out = r.run (sing (4.2, tune (off)));
+        return noteOf (part (out, from + r.p.getLatencySamples() / rate, 0.2));
+    };
+    CHECK (sings (0.08, {}, 2.7) == Approx (63.0).margin (0.03));
+    CHECK (sings (0.08, {}, 3.5) == Approx (62.0).margin (0.03));
+    // Who is this far off all the time could mean either: the key decides.
+    for (double off : { -0.4, 0.4 })
+    {
+        INFO ("off by " << off);
+        const double note = sings (off, {}, 2.7);
+        CHECK (std::abs (note - (off > 0.0 ? 64.0 : 62.0)) < 0.03);
+    }
+    // With Strict Key, with notes picked by hand, in Live and with Flutter it never leaves the key.
+    for (const char* name : { "strict", "live", "flutter" })
+    {
+        INFO (name);
+        const double note = sings (0.08, { { name, 1.0f } }, 2.7);
+        CHECK (std::min (std::abs (note - 62.0), std::abs (note - 64.0)) < 0.03);
+    }
+    std::vector<std::pair<const char*, float>> mine { { "scale", (float) Viritys::myNotes } };
+    for (const char* name : { "note1", "note3", "note6", "note8", "note10" })
+        mine.push_back ({ name, 0.0f });
+    CHECK (std::abs (sings (0.08, mine, 2.7) - 63.0) > 0.9);
+}
+
+TEST_CASE ("Viritys: a note outside the key is there from its start, in one piece", "[viritys]")
+{
+    // C E Eb C, half a second each. Every 5 ms the note it holds is written down.
+    Moped r ({ { "speed", 0.0f }, { "scale", (float) Viritys::major } });
+    const auto voice = sing (3.4, [] (double t) { return t < 1.0 ? 60.0 : t < 1.5 ? 64.0 : t < 2.0 ? 63.0 : 60.0; });
+    std::vector<int> notes;
+    for (int at = 0; at + 240 <= voice.getNumSamples(); at += 240)
+    {
+        auto block = part (voice, at / rate, 240 / rate);
+        juce::MidiBuffer none;
+        r.p.processBlock (block, none);
+        const float hz = r.fx().getNotes().second;
+        const double midi = hz > 0.0f ? 69.0 + 12.0 * std::log2 (hz / 440.0) : -1.0;
+        const int note = juce::roundToInt (midi);
+        if (note > 0 && std::abs (midi - note) < 0.1 && (notes.empty() || notes.back() != note))
+            notes.push_back (note);
+    }
+    CHECK (notes == std::vector { 60, 64, 63, 60 });
+}
+
+TEST_CASE ("Viritys: choosing a key takes effect at once, and a note switched by hand stays switched", "[viritys]")
+{
+    Moped r ({});
+    const auto pick = [&] (const char* control, int value)
+    {
+        const juce::String id = "viritys." + juce::String (control);
+        if (! r.fx().pick (id, value, [&] (const juce::String& other, float v) { r.set (other, v); }))
+            r.set (id, (float) value);
+    };
+    const int cMajor = 0b101010110101;
+    CHECK (r.fx().getAllowedNotes() == dsp::NoteChooser::anyNote);
+    CHECK (r.fx().getShown ("viritys.key") == Effect::none); // Chromatic has no key
+    pick ("key", 0); // the key it stood on already
+    CHECK (r.fx().getAllowedNotes() == cMajor);
+    CHECK (r.fx().getShown ("viritys.key") == Effect::itself);
+    CHECK (r.fx().getShown ("viritys.note1") == 0);
+    CHECK (r.fx().getShown ("viritys.note2") == 1);
+    pick ("scale", Viritys::minor);
+    pick ("key", 9); // A minor: a scale that was chosen stays
+    CHECK ((int) r.get ("viritys.scale") == Viritys::minor);
+    CHECK (r.fx().getAllowedNotes() == cMajor);
+
+    pick ("note10", 1); // and A#
+    CHECK ((int) r.get ("viritys.scale") == Viritys::myNotes);
+    CHECK (r.fx().getAllowedNotes() == (cMajor | 1 << 10));
+    pick ("note11", 0); // instead of B
+    CHECK (r.fx().getAllowedNotes() == ((cMajor | 1 << 10) & ~(1 << 11)));
+    pick ("key", 2); // D: with an F and no F# that is minor
+    CHECK ((int) r.get ("viritys.scale") == Viritys::minor);
+    CHECK (r.fx().getAllowedNotes() == ((cMajor | 1 << 10) & ~(1 << 11)));
+
+    // My Notes with nothing left out yet starts as what was allowed before. After that it is what it was.
+    Moped q ({ { "key", 7.0f }, { "scale", (float) Viritys::major } });
+    const int gMajor = q.fx().getAllowedNotes();
+    CHECK (q.fx().pick ("viritys.scale", Viritys::myNotes, [&] (const juce::String& id, float v) { q.set (id, v); }));
+    CHECK (q.fx().getAllowedNotes() == gMajor);
+    CHECK_FALSE (q.fx().pick ("viritys.scale", Viritys::myNotes, [&] (const juce::String& id, float v) { q.set (id, v); }));
+
+    // Out of all twelve notes it takes the mode that was sung.
+    Moped a ({});
+    const std::array<int, 8> minorTune { 0, 3, 7, 3, 8, 7, 3, 0 };
+    a.run (sing (8.0, [&] (double t) { return 57.0 + minorTune[(size_t) std::min (7, (int) t)]; }));
+    a.fx().pick ("viritys.key", 9, [&] (const juce::String& id, float v) { a.set (id, v); });
+    CHECK ((int) a.get ("viritys.scale") == Viritys::minor);
+}
+
+TEST_CASE ("Viritys: the menus, switches and the dial change the notes in one step, and show them", "[viritys]")
+{
+    juce::ScopedJuceInitialiser_GUI init;
+    AfaxProcessor p;
+    p.setPlayConfigDetails (2, 2, rate, 512);
+    p.prepareToPlay (rate, 512);
+    auto& state = p.getState();
+    const auto value = [&] (const char* name) { return (int) std::lround (state.getRawParameterValue ("viritys." + juce::String (name))->load()); };
+    auto* effect = state.getParameter (ParamIDs::effect);
+    effect->setValueNotifyingHost (effect->convertTo0to1 ((float) EffectId::viritys));
+    const auto find = [] (juce::Component& in, const juce::String& title, auto&& self) -> juce::Component*
+    {
+        for (auto* c : in.getChildren())
+            if (c->getTitle() == title && (dynamic_cast<juce::ComboBox*> (c) != nullptr || dynamic_cast<juce::Button*> (c) != nullptr))
+                return c;
+            else if (auto* found = self (*c, title, self))
+                return found;
+        return nullptr;
+    };
+    const auto withWindow = [&] (bool advanced, const std::function<void (EditorView&)>& f)
+    {
+        p.setUiAdvanced (advanced);
+        p.serviceEffects();
+        std::unique_ptr<juce::AudioProcessorEditor> editor (p.createEditor());
+        auto* view = dynamic_cast<EditorView*> (editor->getChildComponent (0));
+        REQUIRE (view != nullptr);
+        f (*view);
+    };
+    withWindow (true, [&] (EditorView& view)
+    {
+        auto* key = dynamic_cast<juce::ComboBox*> (find (view, "Key", find));
+        auto* cSharp = dynamic_cast<juce::Button*> (find (view, "C#", find));
+        REQUIRE (key != nullptr);
+        REQUIRE (cSharp != nullptr);
+        CHECK (key->getSelectedId() == 0);
+        CHECK (key->getTextWhenNothingSelected() == "Any");
+        CHECK (cSharp->getToggleState());
+        p.getUndo().clear();
+        key->setSelectedItemIndex (0, juce::sendNotificationSync); // C, which it stood on all along
+        CHECK (value ("scale") == Viritys::major);
+        CHECK (key->getText() == "C");
+        CHECK_FALSE (cSharp->getToggleState());
+        cSharp->setToggleState (true, juce::sendNotificationSync);
+        cSharp->onClick();
+        CHECK (value ("scale") == Viritys::myNotes);
+        CHECK (value ("note1") == 1);
+        CHECK (value ("note3") == 0);
+        CHECK (p.getUndo().undo()); // one step for all of it
+        CHECK (value ("scale") == Viritys::major);
+        CHECK (value ("note3") == 1);
+    });
+    withWindow (false, [&] (EditorView& view)
+    {
+        NoteDial* dial = nullptr;
+        for (auto* c : view.getChildren())
+            if (auto* d = dynamic_cast<NoteDial*> (c))
+                dial = d;
+        REQUIRE (dial != nullptr);
+        const auto place = NoteDial::Place::in (dial->getLocalBounds().toFloat());
+        const auto click = [&] (juce::Point<float> at)
+        {
+            const auto now = juce::Time::getCurrentTime();
+            dial->mouseUp ({ juce::Desktop::getInstance().getMainMouseSource(), at, juce::ModifierKeys (juce::ModifierKeys::leftButtonModifier), 0.0f, 0.0f, 0.0f, 0.0f, 0.0f,
+                             dial, dial, now, at, now, 1, false });
+        };
+        for (int k = 0; k < 12; ++k)
+            CHECK (place.noteAt (place.ofNote (k)) == k);
+        CHECK (place.noteAt (place.centre) == -1);
+        CHECK_FALSE (dial->hitTest (2, 2));
+        click (place.ofNote (11)); // C major without its B
+        CHECK (value ("scale") == Viritys::myNotes);
+        CHECK (value ("note11") == 0);
+        CHECK (value ("note0") == 1);
+        CHECK (value ("note1") == 0);
+        click (place.ofNote (11));
+        CHECK (value ("note11") == 1);
+    });
 }
 
 TEST_CASE ("Viritys at Speed 0 sings a slide in steps", "[viritys]")

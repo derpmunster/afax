@@ -6,13 +6,14 @@ namespace afax::dsp
 {
 
 /** What comes of sliding a piece of sound along a longer one, for 16 steps in a row. */
-struct Slide
+template <bool withSquares>
+struct SlideOf
 {
     static constexpr int steps = 16;
     std::array<float, steps> cross, own; // the products of what lies on each other, and the squares of the longer sound there
 
     /** `n` samples of `piece`, `apart` from each other, from `row` on. The row needs 15 samples more than that. */
-    Slide (const float* piece, const float* row, int n, int apart = 1) noexcept
+    SlideOf (const float* piece, const float* row, int n, int apart = 1) noexcept
     {
         Four c0, c1, c2, c3, o0 (1.0e-9f), o1 (1.0e-9f), o2 (1.0e-9f), o3 (1.0e-9f);
         for (int i = 0; i < n; ++i, piece += apart, row += apart)
@@ -22,10 +23,13 @@ struct Slide
             c1 += x * y1;
             c2 += x * y2;
             c3 += x * y3;
-            o0 += y0 * y0;
-            o1 += y1 * y1;
-            o2 += y2 * y2;
-            o3 += y3 * y3;
+            if constexpr (withSquares)
+            {
+                o0 += y0 * y0;
+                o1 += y1 * y1;
+                o2 += y2 * y2;
+                o3 += y3 * y3;
+            }
         }
         c0.store (cross.data());
         c1.store (cross.data() + 4);
@@ -37,6 +41,8 @@ struct Slide
         o3.store (own.data() + 12);
     }
 };
+using Slide = SlideOf<true>;
+using Products = SlideOf<false>; // for who knows the squares already
 
 /** Says when a place that moves on by one each time is a multiple of a number, without a division every time. */
 class Every
@@ -82,7 +88,7 @@ public:
         mask = size - 1;
         for (auto& side : sides)
             side.assign ((size_t) (size + taps), 0.0f); // the first few again behind the end, so every read is one piece
-        written = 0;
+        written = apart = 0;
         kernels(); // made here, not while the sound plays
     }
 
@@ -92,7 +98,7 @@ public:
     {
         for (auto& side : sides)
             std::fill (side.begin(), side.end(), 0.0f);
-        written = 0;
+        written = apart = 0;
     }
 
     void push (float left, float right) noexcept
@@ -106,6 +112,8 @@ public:
             sides[1][at + (size_t) mask + 1] = right;
         }
         ++written;
+        if (! juce::exactlyEqual (left, right))
+            apart = written;
     }
 
     /** `n` samples of silence. */
@@ -131,6 +139,7 @@ public:
             std::copy_n (to.begin(), taps, to.begin() + (std::ptrdiff_t) mask + 1);
         }
         written = other.written;
+        apart = other.apart;
     }
 
     /** The place the next sample will have. */
@@ -191,6 +200,54 @@ public:
 
     static constexpr int taps = 32, reach = taps / 2 + 1;
 
+    /** For reading many samples in a row that lie as far apart as they were recorded: the same part of the way from one to
+        the next, every time. */
+    class Row
+    {
+    public:
+        Row (const SoundMemory& m, double place, int filter) noexcept : memory (m)
+        {
+            first = (std::int64_t) place;
+            first -= (double) first > place ? 1 : 0;
+            const float phase = (float) (place - (double) first) * (float) phases;
+            const int step = (int) phase;
+            const Four part (phase - (float) step);
+            const float* a = kernels().data() + (size_t) ((filter * (phases + 1) + step) * taps);
+            for (int i = 0; i < taps; i += 4)
+                (Four::load (a + i) + part * (Four::load (a + taps + i) - Four::load (a + i))).store (weights.data() + i);
+            first -= taps / 2 - 1;
+            same = first >= m.apart || m.apart == 0;
+        }
+
+        /** The sample `k` after the first. */
+        Four operator[] (std::int64_t k) const noexcept
+        {
+            Four l = side (memory.run (0, first + k)), r = same ? l : side (memory.run (1, first + k)), none, nor;
+            transpose (l, r, none, nor);
+            return l + r + (none + nor);
+        }
+
+    private:
+        Four side (const float* x) const noexcept
+        {
+            Four a, b, c, d;
+            for (int i = 0; i < taps; i += 16)
+            {
+                const float* w = weights.data() + i;
+                a += Four::load (w) * Four::load (x + i);
+                b += Four::load (w + 4) * Four::load (x + i + 4);
+                c += Four::load (w + 8) * Four::load (x + i + 8);
+                d += Four::load (w + 12) * Four::load (x + i + 12);
+            }
+            return (a + b) + (c + d);
+        }
+
+        const SoundMemory& memory;
+        std::int64_t first = 0;
+        bool same = false; // left and right
+        std::array<float, taps> weights;
+    };
+
 private:
     static constexpr int phases = 128, stepsPerOctave = 4, numFilters = 2 * stepsPerOctave + 1; // up to four times as fast
 
@@ -236,6 +293,7 @@ private:
 
     std::array<std::vector<float>, 2> sides;
     std::int64_t written = 0;
+    std::int64_t apart = 0; // up to here left and right may differ
     std::int64_t mask = 0;
 };
 

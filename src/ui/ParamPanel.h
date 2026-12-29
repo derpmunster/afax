@@ -46,8 +46,9 @@ struct ParamButton final : public juce::TextButton
 class ParamPanel final : public juce::Component
 {
 public:
-    ParamPanel (juce::AudioProcessorValueTreeState& state, const std::vector<ParamSpec>& specs, bool advanced,
-                const juce::String& mainControl = {});
+    /** `picked` hears first what somebody picks in a menu or with a switch, see Effect::pick. */
+    using Picked = std::function<bool (const juce::String& controlId, int value)>;
+    ParamPanel (juce::AudioProcessorValueTreeState& state, const Effect&, bool advanced, const juce::String& mainControl, Picked picked);
     ~ParamPanel() override;
 
     void resized() override;
@@ -55,6 +56,8 @@ public:
 
     /** Shows on each knob where Amount and Motion hold it right now. */
     void showMovement (const Effect&);
+    /** Shows what isn't simply a parameter, see Effect::getShown. */
+    void showOthers (const Effect&);
 
     /** Height the content needs at the given width (for scrolling). */
     int getContentHeight (int width) const;

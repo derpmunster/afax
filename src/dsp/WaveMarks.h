@@ -36,14 +36,20 @@ public:
     };
     static constexpr double secondsBetweenFinds = 0.004;
 
-    void prepare (double sampleRate)
+    /** With `lookBack` it hears a find again once it is known how the voice went on. A rough voice comes again after half a wave
+        or after two of them almost as well as after one; the way through all of that which jumps the least is the one that was
+        sung. So the finds of the last moment may still change with every new one. */
+    void prepare (double sampleRate, bool lookBack = false)
     {
+        looksBack = lookBack;
         sr = (float) sampleRate;
         every = std::max (1, juce::roundToInt (sampleRate / 8000.0));
         due.set (every);
         rate = sr / (float) every;
-        soften.setup (false, sampleRate, 1400.0f, 6);
-        rumble.setup (true, sampleRate, 30.0f, 2);
+        soften.setup (false, looksBack ? (double) rate : sampleRate, 1400.0f, 6);
+        rumble.setup (true, looksBack ? (double) rate : sampleRate, 30.0f, 2);
+        if (looksBack)
+            thin.setup (every);
         hiss.setup (true, sampleRate, 4000.0f, 2);
         shortest = std::max (3, (int) (rate / highestHz));
         longest = std::min (maxShift, (int) std::ceil (rate / lowestHz));
@@ -52,11 +58,6 @@ public:
     }
 
     void release() { piece = {}; }
-
-    /** Hears a find again once it is known how the voice went on. A rough voice comes again after half a wave or after two
-        of them almost as well as after one; the way through all of that which jumps the least is the one that was sung.
-        So the finds of the last moment may still change with every new one. */
-    void setLooksBack (bool on) noexcept { looksBack = on; }
 
     /** Looks for notes between these two only: who knows the singer hears fewer wrong octaves, and sooner. */
     void setRange (float lowHz, float highHz) noexcept
@@ -70,6 +71,7 @@ public:
         soften.reset();
         rumble.reset();
         hiss.reset();
+        thin.reset();
         due.reset();
         past = {};
         finds = tidy = {};
@@ -88,11 +90,18 @@ public:
     /** Listens to one more sample; `place` is where it lies in the memory. */
     void listen (float x, std::int64_t place) noexcept
     {
-        const float low = soften.process (rumble.process (x, 0), 0), high = hiss.process (x, 0);
+        const float high = hiss.process (x, 0);
         sum += x * x;
         hissSum += high * high;
+        float low = 0.0f;
+        if (looksBack)
+            thin.push (x);
+        else
+            low = soften.process (rumble.process (x, 0), 0);
         if (! due (place))
             return;
+        if (looksBack) // the filters only need to run as often as the search looks
+            low = soften.process (rumble.process (thin.get(), 0), 0);
         head = (head + 1) % size;
         past[(size_t) head] = low;
         if (++untilSearch >= hop)
@@ -151,6 +160,50 @@ public:
     }
 
 private:
+    /** Takes out what is too high for every `n`th sample to show, without working on the ones in between. */
+    class Thinner
+    {
+    public:
+        void setup (int n)
+        {
+            length = (10 * n + 3) / 4 * 4;
+            weights.resize ((size_t) length);
+            float all = 0.0f;
+            for (int i = 0; i < length; ++i) // a windowed sinc: whole up to 1.4 kHz, and nothing left of what would fold back there
+            {
+                const float x = ((float) i - 0.5f * (float) (length - 1)) / (float) n, edge = juce::MathConstants<float>::twoPi * ((float) i + 0.5f) / (float) length;
+                const float sinc = std::abs (x) < 1.0e-6f ? 1.0f : std::sin (juce::MathConstants<float>::pi * x) / (juce::MathConstants<float>::pi * x);
+                all += weights[(size_t) i] = sinc * (0.42f - 0.5f * std::cos (edge) + 0.08f * std::cos (2.0f * edge));
+            }
+            for (auto& w : weights)
+                w /= all;
+            line.assign ((size_t) (2 * length), 0.0f);
+            at = 0;
+        }
+
+        void reset() noexcept { std::fill (line.begin(), line.end(), 0.0f); }
+
+        void push (float x) noexcept
+        {
+            line[(size_t) at] = line[(size_t) (at + length)] = x; // twice, so the last ones always lie in a row
+            at = at + 1 == length ? 0 : at + 1;
+        }
+
+        float get() const noexcept
+        {
+            Four a;
+            for (int i = 0; i < length; i += 4)
+                a += Four::load (line.data() + at + i) * Four::load (weights.data() + i);
+            float four[4];
+            a.store (four);
+            return (four[0] + four[1]) + (four[2] + four[3]);
+        }
+
+    private:
+        std::vector<float> weights, line;
+        int length = 0, at = 0;
+    };
+
     static constexpr int maxShift = 225, size = 2 * maxShift + 16, hop = 32;
 
     /** The note in the sound so far. */
@@ -159,7 +212,8 @@ private:
         std::array<float, size + Slide::steps> s {};
         std::array<float, size + 1> energy;
         energy[0] = 0.0f;
-        const int n = 2 * longest + 4;
+        const int least = juce::roundToInt ((looksBack ? 0.01f : 0.004f) * rate); // compare a whole wave, but at least this much: a rough one needs more to go by
+        const int n = longest + 2 + std::max (longest + 2, least);
         for (int i = 0, at = head; i < n; ++i) // newest first
         {
             s[(size_t) i] = past[(size_t) at];
@@ -167,11 +221,10 @@ private:
             at = at == 0 ? size - 1 : at - 1;
         }
         std::array<float, maxShift + 3> match {};
-        const int least = juce::roundToInt (0.004f * rate); // compare a whole wave, but at least 4 ms
         for (int first = shortest - 1; first <= longest + 1; first += Slide::steps)
         {
             const int together = std::max (first, least);
-            const Slide slide (s.data(), s.data() + first, together);
+            const Products slide (s.data(), s.data() + first, together);
             for (int shift = first; shift < std::min (first + Slide::steps, longest + 2); ++shift)
             {
                 const int w = std::max (shift, least);
@@ -190,20 +243,22 @@ private:
             finds[(size_t) (found++ % (std::int64_t) finds.size())] = heard;
             loudest = std::max (0.9995f * loudest, heard.power);
             const float below = 10.0f * std::log10 ((loudest + 1.0e-12f) / (heard.power + 1.0e-12f));
-            const float doubt = juce::jlimit (0.0f, 0.4f, 0.015f * (below - 32.0f)) + (heard.hiss > 0.4f ? 0.25f : 0.0f);
+            const float doubt = juce::jlimit (0.0f, 0.4f, 0.015f * (below - 20.0f)) + (heard.hiss > 0.4f ? 0.8f : 0.0f);
             std::array<Way, maxWays> all {};
             size_t used = 1;
+            const float highest = std::log2 ((float) (shortest * every)), usually = usual > 0.0f ? std::log2 (usual) : 0.0f;
             for (int k = shortest; k <= longest; ++k)
-                if (peak (k) && match[(size_t) k] > 0.3f)
+                if (peak (k) && match[(size_t) k] > 0.36f)
                 {
                     Way w;
                     const float shift = (float) k + peakBetween (match[(size_t) k - 1], match[(size_t) k], match[(size_t) k + 1]);
                     w.period = shift * (float) every;
+                    w.octave = std::log2 (w.period);
                     w.clarity = match[(size_t) k];
                     w.centre = place - 0.5 * (double) ((float) std::max (k, least) + shift) * every;
-                    w.cost = 1.0f - w.clarity + 2.0f * std::max (0.0f, 0.5f - w.clarity) + 0.1f * std::log2 (shift / (float) shortest) + doubt;
+                    w.cost = 1.0f - w.clarity + 2.9f * std::max (0.0f, 0.48f - w.clarity) + 0.12f * (w.octave - highest) + doubt;
                     if (usual > 0.0f)
-                        w.cost += 0.12f * std::max (0.0f, std::abs (std::log2 (w.period / usual)) - 0.7f);
+                        w.cost += 0.09f * std::max (0.0f, std::abs (w.octave - usually) - 0.35f);
                     size_t to = used;
                     if (used == all.size()) // no room: the worst one goes
                         to = (size_t) (std::max_element (all.begin() + 1, all.end(), [] (const Way& a, const Way& b) { return a.cost < b.cost; }) - all.begin());
@@ -249,6 +304,7 @@ private:
     {
         double centre = 0.0;
         float period = 0.0f, clarity = 0.0f;
+        float octave = 0.0f; // log2 of the period
         float cost = 0.0f; // of the best way here
         size_t from = 0;
     };
@@ -265,7 +321,7 @@ private:
     {
         const std::int64_t newest = found - 1;
         all[0].centre = place;
-        all[0].cost = 0.95f;
+        all[0].cost = 0.8f;
         if (newest > 0)
         {
             const auto& before = waysOf (newest - 1);
@@ -278,10 +334,10 @@ private:
                     const auto& b = before.all[i];
                     float change = 0.0f;
                     if ((i == 0) != (j == 0))
-                        change = 0.35f; // a voice doesn't come and go all the time
+                        change = 0.62f; // a voice doesn't come and go all the time
                     else if (j > 0)
-                        if (const float far = std::abs (std::log2 (w.period / b.period)); far > 0.05f)
-                            change = 0.25f + 0.6f * std::min (1.2f, far);
+                        if (const float far = std::abs (w.octave - b.octave); far > 0.14f)
+                            change = 0.18f + 2.3f * std::min (1.2f, far);
                     if (b.cost + change < least)
                     {
                         least = b.cost + change;
@@ -368,7 +424,7 @@ private:
         for (std::int64_t k = begin; k <= newest; ++k)
             if (raw (k).period > 0.0f)
             {
-                if (n > old && pieces[(size_t) n - 1].end == k - 1 && std::abs (std::log2 (raw (k).period / raw (k - 1).period)) < 0.1f)
+                if (n > old && pieces[(size_t) n - 1].end == k - 1 && std::abs (std::log2 (raw (k).period / raw (k - 1).period)) < 0.2f)
                     pieces[(size_t) n - 1].end = k;
                 else
                     pieces[(size_t) n++] = { k, k };
@@ -383,16 +439,16 @@ private:
                 p.last = middleOf (raw, std::max (p.start, p.end - 4), p.end);
                 float length = 0.0f;
                 for (std::int64_t k = p.start; k <= p.end; ++k)
-                    length += juce::jlimit (0.25f, 1.0f, 2.0f * (raw (k).clarity - 0.3f));
+                    length += juce::jlimit (0.25f, 1.0f, 3.9f * (raw (k).clarity - 0.45f));
                 // Who can't look ahead has to believe in a new word at once, and soon in a leap.
                 const bool alone = i == 0 || p.start - pieces[(size_t) i - 1].end > scrap;
                 const float anew = p.end < newest ? (float) scrap : alone ? 0.0f : 4.0f;
                 p.worth = (best >= 0 ? pieces[(size_t) best].worth : 0.0f) - anew;
                 p.from = best;
                 for (int j = i - 1; j >= 0 && p.start - pieces[(size_t) j].end <= scrap; --j)
-                    if (const auto& b = pieces[(size_t) j]; b.worth > p.worth && std::abs (p.first - b.last) < 0.125f + 0.02f * (float) (p.start - b.end - 1))
+                    if (const auto& b = pieces[(size_t) j]; b.worth > p.worth && std::abs (p.first - b.last) < 0.21f + 0.035f * (float) (p.start - b.end - 1))
                     {
-                        const float worth = b.worth - (float) (p.start - b.end - 1) * (noiseIn (b.end, p.start) > 0.4f ? 2.0f : 0.5f);
+                        const float worth = b.worth - (noiseIn (b.end, p.start) > 0.4f ? 2.8f * (float) (p.start - b.end - 1) : 0.0f); // a consonant
                         if (worth <= p.worth)
                             continue;
                         p.worth = worth;
@@ -561,6 +617,7 @@ private:
     Every due;
     int every = 6, shortest = 8, longest = 133;
     CutFilter soften, rumble, hiss;
+    Thinner thin;
     std::array<float, size> past {};
     std::vector<float> piece; // for bestFit: the wave and the one after it
     int head = 0, untilSearch = 0;
