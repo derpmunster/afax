@@ -304,7 +304,7 @@ Brief: `docs/prompts/INSTALLER_1_0.md` (approved by Eetu, 2026-12-22). From here
 | Quick jumps in hard tune (Eetu's second listen) | no loud note under 0.1 s in 25 takes; heard and liked by Eetu (2026-12-28) |
 | Version number, release notes | done |
 
-## Next version: Viritys on rough voices (2026-12-29)
+## v1.4.0: Viritys on rough voices (2026-12-29)
 
 | Item | Status |
 | --- | --- |
@@ -314,14 +314,14 @@ Brief: `docs/prompts/INSTALLER_1_0.md` (approved by Eetu, 2026-12-22). From here
 | A key is strongly preferred; Strict Key, notes on the dial, Find Key that says when it isn't sure (D124) | done; "approved", Eetu 2026-12-29 |
 | Better hearing and 38 % less CPU (D124) | done |
 
-## After v1.3.0: Tuiske, the 20th effect (2026-12-29)
+## v1.4.0: Tuiske, the 20th effect (2026-12-29)
 
 | Item | Status |
 | --- | --- |
 | Vocal air that lifts breath and leaves loud words alone (D120). Eetu chose the name and the blizzard | done; "approved", Eetu 2026-12-29 |
 | Presets and stacks (D122) | 35 presets and three stacks |
 
-## After v1.3: Portsari, the 21st effect (2026-12-29)
+## v1.4.0: Portsari, the 21st effect (2026-12-29)
 
 | Item | Status |
 | --- | --- |
@@ -331,17 +331,17 @@ Brief: `docs/prompts/INSTALLER_1_0.md` (approved by Eetu, 2026-12-22). From here
 | Presets | 44, set on 82 recordings |
 | CPU | 0.1 to 0.2 % of one core |
 
-## After v1.3: Hanuri, the 22nd effect (2026-12-29)
+## v1.4.0: Hanuri, the 22nd effect (2026-12-29)
 
 | Item | Status |
 | --- | --- |
-| Two voices moved in pitch, with the shift inside the echo's loop (D160). Number 5 of the vintage gear suggestions | done, waits for Eetu's ears |
-| Clean shifting without latency, and Age for the first box's faults (D161) | done, waits for Eetu's ears |
-| The dance pavilion and its accordion (D162). Name and look are a proposal | done, waits for Eetu's eyes |
+| Two voices moved in pitch, with the shift inside the echo's loop (D160). Number 5 of the vintage gear suggestions | done; approved by Eetu |
+| Clean shifting without latency, and Age for the first box's faults (D161) | done; approved by Eetu |
+| The dance pavilion and its accordion (D162) | done; approved by Eetu |
 | Presets and stacks (D163) | 47 presets, set on 80 recordings, and 3 stacks |
 | CPU | 0.3 to 0.5 % of one core |
 
-## After v1.3: Majakka, the 23rd effect (2026-12-29)
+## v1.4.0: Majakka, the 23rd effect (2026-12-29)
 
 | Item | Status |
 | --- | --- |
@@ -351,9 +351,22 @@ Brief: `docs/prompts/INSTALLER_1_0.md` (approved by Eetu, 2026-12-22). From here
 | Presets and stacks | 45 presets, set on 82 recordings, and three stacks |
 | CPU | 0.1 to 0.35 % of one core |
 
-## After v1.3: Hella, the 24th effect (2026-12-29)
+## v1.4.0: Hella, the 24th effect (2026-12-29)
 
 | Item | Status |
 | --- | --- |
 | Two vintage equalizers with fixed rings, a low boost and cut that don't cancel, and Drive (D170, D171). Number 8 of the vintage gear suggestions | done; Eetu approved the sound, the name and the look |
 | Presets and stacks (D172) | 48 presets, set on 82 recordings, and three stacks |
+
+## v1.4.0: old gear in five effects, and the release (2026-12-29)
+
+| Item | Status |
+| --- | --- |
+| Six studio compressors in PaineKompura (D118, D119) | done, 19 presets |
+| Hall 1978 in Kaivo (D130) | done, 15 presets |
+| Three-Head Tape and Drum Echo in Kaikuu (D151) | done, 15 presets |
+| 45 to 33 in Murskaaja (D135) | done, 12 presets |
+| Lamp and Vibrato in Piu-Pau (D150) | done, 12 presets |
+| Ten everyday stacks for vocals (D116) | done |
+| Version number, release notes | done; Eetu: "Publish now, new reel after" (2026-12-29) |
+| A demo reel with all 24 effects | after the release, once Eetu approves it. Until then the page has v16, with 19 effects |
