@@ -463,3 +463,18 @@ Eetu: "we need stacks in the demo reel", "let's use the niilbongo multikits", "q
 **Set on real voices:** nine sung and four spoken takes from VocalSet, plus the test loop. At a normal level each is as loud as its dry voice in the middle of the takes, and never more than 5 dB off on a single one. The first round was too dull: with the presets' own thresholds the de-esser also turned down vowels, by about 3 dB above 5 kHz, so *Bright and Airy* wasn't bright. These stacks give Shhh! a higher threshold and a smaller range; now only the S sounds go down.
 
 **"Subtle EQ and room tuning, maybe delay and chorus. Not formant or pitch changes" (Eetu, later that evening).** So the saturation went out, except for a light tape in the stack that is named after it; every compressor is a gentle leveler; the double in *Wide Lead* became a quiet chorus; and *Over Loud Guitars* lost its second compressor. A held vowel through each stack keeps its pitch within 2 cents and its formants where they were (dry, the same measurement moves by 1.2 cents).
+
+## D150: Piu-Pau gets a lamp (Eetu, 2026-12-29)
+Number 10 of the vintage gear suggestions: the phaser of the late sixties with a light bulb between four light-sensitive resistors. It is a new choice at the end of Style, called Lamp, without a maker's name, with its own engine in `src/dsp/LampPhaser.h`. (D117 to D149 are used or kept for work on other branches.)
+
+**What is published:** the four phase capacitors (15 nF, 220 nF, 470 pF, 4.7 nF) and how much each stage passes below and above its place, both measured on a real unit in a paper from DAFx 2019 ("Digital Grey Box Model of the Uni-Vibe Effects Pedal", table 1). The 1 uF coupling and the 4.7 kilohm resistors are from a published list of parts. `tests/LampTests.cpp` checks the sound against the circuit on paper, within 0.3 dB.
+
+**What is judgment:** the paper stored the resistance of its unit as a table that isn't published. Here the bulb is a small calculation instead: a wire that is heated by the current and loses its heat the faster the hotter it is, and resistors that recover slowly in the dark. That gives the uneven sweep, and a smaller one at high speed, without drawing a curve. The two time constants (20 ms each) and the range of the resistors were set so that full Depth covers about what builders have measured. Nobody has compared it with real hardware. The soft clipping is that of the Vintage style, not the paper's.
+
+**Beyond the original:** Feedback, Follow, Sync, a second bulb for the right side (Stereo Phase), and Center, where 800 Hz is the original. Stages and Sharp have nothing to do in Lamp.
+
+**Vibrato** is the other half of the original's switch: only the moving sound, without the dry one. It is a new control, off by default, and works in every style.
+
+**Old projects** keep their sound: the default, all older presets of Piu-Pau (44.1 and 96 kHz) and all 403 stacks give the same samples as main, bit for bit. Automation of Style stays where it was (`GrownChoice`).
+
+**Processor time:** about 0.6 % of a core, the same as the four-stage Vintage style.

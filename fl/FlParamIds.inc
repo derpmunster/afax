@@ -507,3 +507,4 @@
 "viritys.note9",
 "viritys.note10",
 "viritys.note11",
+"feisseri.vibrato",
