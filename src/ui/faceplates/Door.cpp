@@ -117,10 +117,10 @@ namespace
         fill ("M133 60.5 L141 66.5 L137 71 L130.5 63.5Z M149 60.5 L141 66.5 L145 71 L151.5 63.5Z", fold); // the collar
         disc (128.9f, 45.0f, 2.8f, skin);
         disc (153.1f, 45.0f, 2.8f, skin);
-        rect (129.5f, 73.0f, 23.0f, 14.0f, juce::Colour (0xffffd800)); // the tag that the job requires
+        rect (141.5f, 72.0f, 11.5f, 8.5f, juce::Colour (0xffffd800)); // the tag that the job requires, on the left breast
         g.setColour (black);
-        g.setFont (type::semibold (15.0f * s));
-        g.drawText ("JV", box (129.5f, 73.0f, 23.0f, 14.0f), juce::Justification::centred, false);
+        g.setFont (type::semibold (8.6f * s));
+        g.drawText ("JV", box (141.5f, 72.0f, 11.5f, 8.5f), juce::Justification::centred, false);
         fill ("M129.5 40 Q129.5 28 141 28 Q152.5 28 152.5 40 L152 50 Q150.5 60 141 60 Q131.5 60 130 50Z", skin);
         fill ("M130.5 41 L151.5 41 L150.5 46.5 Q147 48.5 142.5 45.5 L139.5 45.5 Q135 48.5 131.5 46.5Z", black); // sunglasses at night
         stroke ("M154 46 Q157 52 153.5 57 Q152 60 153 64", juce::Colour (0xffefe6d6), 1.0f); // the earpiece

@@ -493,7 +493,7 @@ The originals had few controls. A knob that does nothing would be a lie, so it i
 ## D125: Portsari is a gate that knows whom to let in (Eetu, 2026-12-29)
 From the research into vintage studio gear: "Portsari sounds good." It is a gate with a bouncer at the door of a disco. *Portsari* is Finnish for a bouncer.
 
-**The bouncer's clothes** are Eetu's: black pants, a black polo and a yellow tag. It should read JÄRJESTYKSENVALVOJA, but at the size of the picture nineteen letters are a gray line, so it says JV, as Eetu allowed.
+**The bouncer's clothes** are Eetu's: black pants, a black polo and a small yellow tag on the left breast. It should read JÄRJESTYKSENVALVOJA, but at the size of the picture nineteen letters are a gray line, so it says JV, as Eetu allowed.
 
 **It listens to a filtered copy.** What gets the door open is filtered; what goes through it isn't. Listen For names the usual cases (Kick, Snare, Toms, Hi-Hat, Vocal, Guitar) instead of two frequencies, and Low Limit and High Limit narrow it further. That is what keeps a hi-hat from opening a snare mic.
 

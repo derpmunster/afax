@@ -432,7 +432,7 @@ void drawPictogram (juce::Graphics& g, juce::Rectangle<float> area, EffectId id,
             coat.closeSubPath();
             p.fill (coat);
             p.colour (accent);
-            p.rect (18.0f, 22.0f, 12.0f, 6.0f); // the tag
+            p.rect (28.0f, 23.0f, 7.5f, 5.0f); // the tag
             p.colour (ground);
             p.line ({ { 9.0f, 38.0f }, { 28.0f, 32.0f } }, 2.4f, true);
             p.line ({ { 39.0f, 38.0f }, { 20.0f, 32.0f } }, 2.4f, true);
