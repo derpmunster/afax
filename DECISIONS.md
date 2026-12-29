@@ -537,3 +537,28 @@ Number 10 of the vintage gear suggestions: the phaser of the late sixties with a
 **Old projects** keep their sound: the default, all older presets of Piu-Pau (44.1 and 96 kHz) and all 403 stacks give the same samples as main, bit for bit. Automation of Style stays where it was (`GrownChoice`).
 
 **Processor time:** about 0.6 % of a core, the same as the four-stage Vintage style.
+
+## D151: Kaikuu gets two machines with a motor (Eetu, 2026-12-29)
+Number 6 of the vintage gear suggestions: a tape echo with three heads and a drum echo with four. They are new choices at the end of Mode, without makers' names, with an engine of their own (`src/dsp/EchoMachine.h`) and two new controls, Heads and Motor. (D116 to D129 are used or kept for work on other branches.)
+
+**The motor is the point.** The older Tape glides its delay time when Repitch is on. Here the delay of a head is the time in which the motor has moved the tape by the distance to that head. So all heads bend together, a sound recorded at the old speed keeps bending until it has passed the last head, and wow adds up along the way. Once the motor runs evenly, every head is at its exact place again.
+
+**What is published, and what is here:**
+
+| | Published | Here |
+|---|---|---|
+| Tape heads | 69 to 177, 131 to 337 and 189 to 489 ms, together | 36.3, 69.1 and 100 % of the echo time |
+| Tape combinations | seven different ones on the switch | all seven |
+| Drum heads | a 16th, an eighth, a dotted eighth and a quarter | exact quarters of the echo time |
+| Drum combinations | twelve on the switch | all fifteen |
+| Drum against tape | built to have less wow and flutter | 35 % of the tape's |
+
+Echo time goes from 1 ms to 4 s, which no machine did. The spring reverb of the tape echo is left out (patent, see the suggestions), and so is its hiss.
+
+**What is judgment,** because no figures were found or no unit was at hand: how fast the motor is (so it is a control), the saturation of tape and tubes, how much duller a slow machine gets, the small bass lift of the heads, and a third of the wobble for the drum.
+
+**Heads never change how long or how loud.** All heads that play share the loop, so it can't grow below 100 % Feedback, and what you hear is made up again. Feedback says what is left after a whole way to the last head: a near head goes round more often and keeps more each time. Above 100 % the loop gets a stronger push than in the other modes, because heads at uneven distances rarely agree on a tone, and at 106 % nothing sang.
+
+**Old projects** keep their sound: the default, all older presets of Kaikuu (44.1, 48 and 96 kHz) and all stacks give the same samples as main, bit for bit. Automation of Mode stays where it was (`GrownChoice`).
+
+**Processor time:** about 0.9 % of a core, against 0.6 % for the older modes. `tests/EchoMachineTests.cpp` checks places, pitch, motor, loudness, length, singing, Freeze, clicks and rest.

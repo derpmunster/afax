@@ -513,3 +513,5 @@
 "riiverbi.bassbelow",
 "riiverbi.grain",
 "feisseri.vibrato",
+"diilei.heads",
+"diilei.motor",
