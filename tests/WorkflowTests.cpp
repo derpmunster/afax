@@ -129,7 +129,7 @@ TEST_CASE ("The big preset lists are distinct and change the sound safely", "[wo
                                                 std::pair { EffectId::limitteri, 16 }, std::pair { EffectId::diiassari, 16 },
                                                 std::pair { EffectId::loyly, 42 }, std::pair { EffectId::suodatin, 54 },
                                                 std::pair { EffectId::peikko, 82 }, std::pair { EffectId::takakontti, 16 },
-                                                std::pair { EffectId::viritys, 48 }, std::pair { EffectId::tuiske, 35 }, std::pair { EffectId::portsari, 44 }, std::pair { EffectId::hella, 48 });
+                                                std::pair { EffectId::viritys, 48 }, std::pair { EffectId::tuiske, 35 }, std::pair { EffectId::portsari, 44 }, std::pair { EffectId::hanuri, 47 }, std::pair { EffectId::hella, 48 });
     JuceInit j;
     AfaxProcessor p;
     p.setPlayConfigDetails (2, 2, 48000.0, 512);

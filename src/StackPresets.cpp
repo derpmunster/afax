@@ -97,6 +97,24 @@ const std::vector<StackPreset>& getStackPresets()
             { E::tuiske, "Vocal: Ethereal, Into the Reverb" },
             { E::diilei, "Vocal: Ethereal, Octave Angels" },
             { E::riiverbi, "Vocal: Ethereal, Echoes Into Heaven", { { "out_gain", 0.0f } } } } },
+        // With Hanuri (D163).
+        { "Vocal: Wide Without a Chorus, Small Plate", "vocal",
+          {
+            { E::iikuu, "Vocal: Tame Mud (Dynamic)" },
+            { E::presoori, "Vocal: Leveler" },
+            { E::hanuri, "Start Here: Vocal, Wide Without a Chorus" },
+            { E::riiverbi, "Vocal: Short Bright Plate", { { "level", 12.0f }, { "damping", 7000.0f }, { "out_gain", 0.0f } } } } },
+        { "Snare: Falls Down the Stairs", "snare_live",
+          {
+            { E::nakkimuki, "Snare: Fat Backbeat" },
+            { E::hanuri, "Start Here: Snare, Falls Down the Stairs" },
+            { E::riiverbi, "Drums: Snare Plate", { { "level", 14.0f } } } } },
+        { "Guitar: Eighties Solo on the Dance Floor", "guitar",
+          {
+            { E::presoori, "Guitar: Long Sustain" },
+            { E::hanuri, "Guitar: Eighties Solo, Wide and Wet" },
+            { E::diilei, "Guitar: Analog Ping-Pong", { { "level", 18.0f } } },
+            { E::riiverbi, "Guitar: Clean Electric, Plate Glow" } } },
         // With Hella (D172).
         { "Vocal: Old Studio Chain", "vocal",
           {

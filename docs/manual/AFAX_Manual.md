@@ -9,7 +9,7 @@
 
 ### What is ÄfÄX?
 
-ÄfÄX (say it "ef-ax", like a Finn saying "FX") is one plugin that holds 22 audio effects, up to eight of them in a chain: EQ, compressors, a mastering chain, delay, reverb, flanger, phaser, distortion, bitcrusher, a fattener, a limiter, a de-esser, chorus, analog warmth, a filter, a pitch and voice changer, pitch correction, a gate, vocal air and a vintage EQ. You pick an effect from the menu at the top, add more with **+ Add effect**, or load a ready-made **stack**. Only the effects in the chain use CPU and memory. Every effect has a short Simple view, a full Advanced view and its own folder of factory presets named after the job they do.
+ÄfÄX (say it "ef-ax", like a Finn saying "FX") is one plugin that holds 23 audio effects, up to eight of them in a chain: EQ, compressors, a mastering chain, delay, reverb, flanger, phaser, distortion, bitcrusher, a fattener, a limiter, a de-esser, chorus, analog warmth, a filter, a pitch and voice changer, pitch correction, a gate, vocal air, detune with pitch echo and a vintage EQ. You pick an effect from the menu at the top, add more with **+ Add effect**, or load a ready-made **stack**. Only the effects in the chain use CPU and memory. Every effect has a short Simple view, a full Advanced view and its own folder of factory presets named after the job they do.
 
 ### Quick Start in 30 seconds
 
@@ -58,7 +58,7 @@ Close your DAW first, click through the pages, and open the DAW again. Everythin
 
 ### The 2am explanation
 
-Think of ÄfÄX as a rack with 22 units to choose from and room for eight of them. It opens with one. Need an EQ? Iikuu. Need grit? Räyhääjä. Want another effect after it? Click **+ Add effect**, and the sound goes through both, from left to right. Only the effects in the chain use CPU and memory, and one that has nothing to do goes to sleep.
+Think of ÄfÄX as a rack with 23 units to choose from and room for eight of them. It opens with one. Need an EQ? Iikuu. Need grit? Räyhääjä. Want another effect after it? Click **+ Add effect**, and the sound goes through both, from left to right. Only the effects in the chain use CPU and memory, and one that has nothing to do goes to sleep.
 
 The "advanced but simple" bit comes from the two views. **Simple** shows the 5 to 7 controls you'll touch 90 % of the time. **Advanced** shows every control, grouped in rows. The controls always sit in the same places, and every effect has its own faceplate, so you can tell at a glance which one is open: Monistaja is an office copier, Kaikuu a submarine's sonar, Kaivo a well, Maisteri a university book, Peikko a troll in the forest, Takakontti a subwoofer in a car boot, and so on.
 
@@ -130,7 +130,7 @@ The **first effect you loaded** has all its controls in your DAW's list, as befo
 
 | Element | What it does | Technical | Try This |
 |---|---|---|---|
-| **Effect name** (`effect`) | It's a menu: click the name to put another of the 22 effects in this place. | Choice 0–21, default Iikuu. Only the chosen effect allocates memory. 30 ms crossfade on switch. | Automate it for a drop: EQ in the verse, Räyhääjä in the chorus. |
+| **Effect name** (`effect`) | It's a menu: click the name to put another of the 23 effects in this place. | Choice 0–22, default Iikuu. Only the chosen effect allocates memory. 30 ms crossfade on switch. | Automate it for a drop: EQ in the verse, Räyhääjä in the chorus. |
 | **‹ Preset box ›** | Shows the loaded preset. Click it to open the preset browser (below). The arrows step to the previous/next preset, and stay inside the filters you set in the browser. | Loading a preset is one undo step. | Step through *Start Here* with the arrows while the track plays. |
 | **Save** | Saves your settings as a user preset. Give it a Purpose and a Source, and the browser's filters find it too. | `.afaxpreset` files in `Documents/AfAX/Presets/<effect>/`. | — |
 | **Bypass** (`bypass`) | You hear the dry input: the whole chain is out. The faceplate loses its signal color, so you can see it from across the room. | Ramps the wet amount to 0, delay-compensated. Default Off. | Use with Level Match on for honest A/B. |
@@ -252,7 +252,7 @@ The bead on the knob shows where the control is right now. The knob itself, and 
 | **Delta** | — | — | — | Checking what an EQ cut, de-esser or compressor removes | — | Turn it off before you bounce, or you'll print only the difference. |
 | **Level Match** | — | — | — | A/B, preset shopping | — | Turn it off while you set a limiter's loudness, because it undoes the loudness you just added. |
 
-### 4.2 The 22 effects
+### 4.2 The 23 effects
 
 Each table lists the **Simple-view** controls with exact ranges and defaults from the code, and what they sound like low → mid → high. The other controls are named under each table; full ranges are in the Preset Reference appendix and `inventory.md`.
 
@@ -817,6 +817,29 @@ Advanced: **Attack** (0.05–100 ms, 0.3): turn it up if a bass or a pad clicks.
 **Good to know:** a gate doesn't remove noise *under* a sound, only in its pauses.
 ---
 
+#### Hanuri (Detune & Pitch Echo) · key `hanuri`
+Two voices, one on each side, that are moved in pitch and come a little late. *Hanuri* is Finnish slang for an accordion. A few cents apart, they make a vocal or a guitar wide without the wobble of a chorus. Move the pitch further and add Feedback, and every echo is moved once more: a snare falls down the stairs, a pad climbs to the stars. The first digital box that could do this came in 1975, and Age brings back its clicks and its wandering clock. In the picture, the bellows open as far as the pitch is moved, and one lamp burns for every echo you can hear. **Best on:** vocals, guitars, snares, toms, pads, synth leads.
+
+| Control | ID | Range (default) | Low → Mid → High |
+|---|---|---|---|
+| Detune | `hanuri.detune` | 0–50 ct (9) | left up, right down by this much: 5 to 12 wide and clean → 15 to 25 two players → 30+ out of tune on purpose |
+| Pitch | `hanuri.pitch` | −12 to +12 st (0) | both voices, in half steps: −1 the falling snare · +7 a fifth · +12 an octave |
+| Age | `hanuri.age` | 0–100 % (10) | 0 clean → 30 to 50 a little rough → 100 the box of 1975, with clicks, drift and a dull top |
+| Sync | `hanuri.sync` | Off/On (Off) | on: Note sets the time, off: Delay does |
+| Delay | `hanuri.delay` | 0–1000 ms (20) | 10 to 30 thickens → 60 to 120 doubles → 200+ separate echoes |
+| Note | `hanuri.note` | 1/64–4/1 (1/8) | the same as a note of the song |
+| Feedback | `hanuri.feedback` | 0–110 % (0) | how many echoes, and each is moved by Pitch and Detune once more. Above 100 % it never ends, but it can't get louder than a set limit |
+| Width | `hanuri.width` | 0–100 % (100) | 0 both voices in the middle → 100 one on each side |
+| Voices | `hanuri.level` | 0–100 % (70) | how loud the voices are beside the sound itself. The whole stays as loud as it was |
+
+Advanced: **Fine** (±100 ct, 0): between the half steps. **Follow Hits** (0–100 %, 0): a loud hit bends all the way, a soft one hardly at all. **Climb** (On): off, every echo stays at the same distance instead of moving on. **Right Later** (0–60 ms, 0): the right voice comes later, which is wider still. **Splice** (10–120 ms, Auto = 36): how far a voice may run ahead before it jumps back; longer is smoother on low notes, shorter is tighter on drums. **Low Cut** (20 Hz = Off, to 2 kHz) and **Tone** (1–20 kHz): both are inside the loop, so they work on every echo once more. **Kill Dry** (Off): only the voices, for a send.
+**The falling snare:** Pitch −1, Delay 20 to 40 ms, Feedback 70 to 80 %. Or load **Start Here: Snare, Falls Down the Stairs**. Longer Delay makes the steps audible, shorter makes it one long fall.
+**Hanuri, Monistaja or Peikko?** Monistaja (Chorus) moves all the time. Hanuri stands still, so it widens without swaying. Peikko shifts the whole sound cleanly and can keep a voice's character, but it is 40 ms late; Hanuri has no latency.
+**In mono:** a voice detuned by a few cents and 10 to 30 ms late colors the sound a little when both sides are added up. Turn Voices down if that matters.
+**Good to know:** big intervals on full chords sound rough, as they did then. Single notes and drums are what it likes.
+
+---
+
 #### Hella (Vintage EQ) · key `hella`
 Two old equalizers with a few big knobs. *Hella* is a kitchen stove: every knob has a ring, and you only choose which one it stands on. Where Iikuu can draw any curve, Hella is quick, and hard to get wrong. **Best on:** kicks, basses, vocals, and a whole mix that needs a little weight and shine.
 
@@ -837,7 +860,6 @@ Advanced: **Width** (0–100 %, 50): how wide Mid is, and in Tube also High. **H
 **The old low trick:** turn Low and Low Cut up together, on the same ring. On most equalizers that would cancel. Here the two curves have different corners, so the bottom gets heavier while the mud above it goes. The graph shows both curves thin and what comes of them thick. Try **Kick: The Old Low Trick at 60**.
 **Where in the chain:** before the compressor to shape what it reacts to, after it for the last touch.
 **Which one, Hella or Iikuu?** Hella for broad strokes and color. Iikuu for one ringing note, narrow cuts, and bands that move with the sound.
-
 
 > **Try This (whole section):** On any effect, set Mix to 0 %, then slowly bring it up while watching Level Match's readout. The point where it starts to sound "different" rather than "louder" is usually your Mix setting.
 
@@ -900,6 +922,9 @@ Advanced: **Width** (0–100 %, 50): how wide Mid is, and in Tube also High. **H
 | Drums, the big 80s room that stops | Portsari › **Start Here: Drums, 80s Stadium Stop** on a room mic or after a reverb | Portsari › Start Here: Drums, Tight and Dry (the opposite) |
 | Vocal, headphones in the pauses | Portsari › **Fix: Headphone Bleed on a Vocal** | Portsari › Vocal: Rap, Tight Pauses (cuts harder, for a clean take) |
 | Pad with the rhythm of the hats | Portsari › **Sidechain: Pad Chopped by the Hi-Hat (needs key input)** | Murskaaja › House: Stab Gate (a pattern, not your hats) |
+| Vocal, wide without a chorus | Hanuri › **Start Here: Vocal, Wide Without a Chorus** | Hanuri › Voice: Broken Intercom (Age at full) |
+| Snare that falls in pitch | Hanuri › **Start Here: Snare, Falls Down the Stairs** | Hanuri › Snare: Rises Like a Question (the other way) |
+| Echoes that climb | Hanuri › **Guitar: Stairs of Fourths** | Hanuri › FX: Rocket, Up and Away (hardly ever ends) |
 | Kick or bass, heavier but not muddy | Hella › **Start Here: Kick, Heavy but Not Muddy** | Iikuu › a low shelf (brings the mud up too) |
 | Vocal, quick shape and shine | Hella › **Start Here: Vocal, Finished in Three Knobs** | Hella › Vocal: Ethereal, Only Light (nothing below the air) |
 | Vocal, deeper but the same tune | Peikko › **Start Here: Vocal, Same Tune, Bigger Singer** | Peikko › Hip-Hop: Vocal Hook, Octave Down (moves the tune too) |
@@ -1063,7 +1088,7 @@ Latencies add up along the chain, and ÄfÄX reports the sum to your DAW, which 
 | | |
 |---|---|
 | **Product** | ÄfÄX (file name AfAX), version {{VERSION}} |
-| **Effects** | 22, up to eight at a time in one chain |
+| **Effects** | 23, up to eight at a time in one chain |
 | **Parameters** | {{PARAMS}} ({{GLOBAL_PARAMS}} global + {{EFFECT_PARAMS}} effect), all automatable |
 | **Factory presets** | {{PRESETS}}, and {{STACKS}} stacks |
 | **Formats** | Windows x64: VST3, CLAP, FL Studio native · macOS (Universal: Apple Silicon + Intel, macOS 11+): VST3, AU, CLAP |
