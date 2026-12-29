@@ -77,6 +77,7 @@ target_sources(AFAX PRIVATE
     src/EchoMachinePresets.cpp
     src/TuiskePresets.cpp
     src/PortsariPresets.cpp
+    src/HanuriPresets.cpp
     src/MajakkaPresets.cpp
     src/MovementPresets.cpp
     src/PresetTags.cpp
@@ -100,6 +101,7 @@ target_sources(AFAX PRIVATE
     src/ui/faceplates/Lighthouse.cpp
     src/ui/faceplates/Moped.cpp
     src/ui/faceplates/Office.cpp
+    src/ui/faceplates/Pavilion.cpp
     src/ui/faceplates/Quiet.cpp
     src/ui/faceplates/RayGun.cpp
     src/ui/faceplates/Recycling.cpp

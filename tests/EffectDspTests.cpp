@@ -1081,11 +1081,11 @@ namespace
 
 TEST_CASE ("Effects at default settings keep the pitch of a steady tone", "[dsp][pitch]")
 {
-    // Chorus, flanger and phaser move the pitch on purpose; everything else must leave it alone.
+    // Chorus, flanger, phaser and Hanuri's detune move the pitch on purpose; everything else must leave it alone.
     JuceInit j;
     for (const auto& info : getAllEffects())
     {
-        if (info.id == EffectId::chorus || info.id == EffectId::flainsari || info.id == EffectId::feisseri)
+        if (info.id == EffectId::chorus || info.id == EffectId::flainsari || info.id == EffectId::feisseri || info.id == EffectId::hanuri)
             continue;
         INFO ("effect " << key (info.id));
         AfaxProcessor p;

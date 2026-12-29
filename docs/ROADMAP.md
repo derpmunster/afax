@@ -331,11 +331,21 @@ Brief: `docs/prompts/INSTALLER_1_0.md` (approved by Eetu, 2026-12-22). From here
 | Presets | 44, set on 82 recordings |
 | CPU | 0.1 to 0.2 % of one core |
 
-## After v1.3: Majakka, the 22nd effect (2026-12-29)
+## After v1.3: Hanuri, the 22nd effect (2026-12-29)
 
 | Item | Status |
 | --- | --- |
-| A tremolo in four styles: Harmonic, Optical, Tube and Pan (D165). Eetu approved the idea | built; name, look and sound wait for Eetu |
+| Two voices moved in pitch, with the shift inside the echo's loop (D160). Number 5 of the vintage gear suggestions | done, waits for Eetu's ears |
+| Clean shifting without latency, and Age for the first box's faults (D161) | done, waits for Eetu's ears |
+| The dance pavilion and its accordion (D162). Name and look are a proposal | done, waits for Eetu's eyes |
+| Presets and stacks (D163) | 47 presets, set on 80 recordings, and 3 stacks |
+| CPU | 0.3 to 0.5 % of one core |
+
+## After v1.3: Majakka, the 23rd effect (2026-12-29)
+
+| Item | Status |
+| --- | --- |
+| A tremolo in four styles: Harmonic, Optical, Tube and Pan (D165). Eetu approved the idea | done; Eetu approved the sound, the name and the look |
 | The speed and the depth follow how hard you play (D166) | built |
 | Rhythms like a lighthouse's (D167) | built |
 | Presets and stacks | 45 presets, set on 82 recordings, and three stacks |

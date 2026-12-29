@@ -332,9 +332,9 @@ void writeAudio (const juce::File& folder, std::map<juce::String, Buffer>& loops
             continue;
         for (const auto& entry : lister.getPresets().getEntries (id))
         {
-            if (entry.kind != PresetManager::Entry::Kind::factory || entry.factoryIndex >= (int) (getStartHerePresets().size() + getFinishPresets().size() + getPeikkoPresets().size() + getTakakonttiPresets().size() + getViritysPresets().size() + getClassicPresets().size() + getHallPresets().size() + getLampPresets().size() + getEchoMachinePresets().size() + getTuiskePresets().size() + getPortsariPresets().size() + getMajakkaPresets().size()))
+            if (entry.kind != PresetManager::Entry::Kind::factory || entry.factoryIndex >= (int) (getStartHerePresets().size() + getFinishPresets().size() + getPeikkoPresets().size() + getTakakonttiPresets().size() + getViritysPresets().size() + getClassicPresets().size() + getHallPresets().size() + getLampPresets().size() + getEchoMachinePresets().size() + getTuiskePresets().size() + getPortsariPresets().size() + getHanuriPresets().size() + getMajakkaPresets().size()))
                 continue;
-            const bool tail = id == EffectId::riiverbi || id == EffectId::diilei;
+            const bool tail = id == EffectId::riiverbi || id == EffectId::diilei || id == EffectId::hanuri;
             const auto source = sourcesFor (id, entry.name)[0];
             const auto& loop = loops[source];
             const int length = (tail ? 12 : 8) * 48000, lead = 2 * 48000; // the lead-in lets levels settle

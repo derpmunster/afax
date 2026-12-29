@@ -652,6 +652,32 @@ Echo time goes from 1 ms to 4 s, which no machine did. The spring reverb of the 
 
 **Processor time:** about 0.9 % of a core, against 0.6 % for the older modes. `tests/EchoMachineTests.cpp` checks places, pitch, motor, loudness, length, singing, Freeze, clicks and rest.
 
+## D160: Hanuri moves the pitch inside the echo (Eetu's pick, 2026-12-29)
+Number 5 of the vintage gear suggestions: the first digital box that moved a pitch, from the mid 1970s. *Hanuri* is Finnish slang for an accordion. The name and the look are Claude's proposal.
+
+**Why a new effect,** when Peikko shifts, Monistaja widens and Kaikuu has an octave: none of them has the shift inside a short echo, which is where the falling snare comes from, and none of them widens without moving. That is the first knob: Detune, left up and right down. Shift in Kaikuu adds a fifth or an octave to long echoes; here any half step works from 0 ms.
+
+**The loop:** what comes in, plus Feedback, goes through Low Cut, Tone and Age into the memory. The heads that read it run faster or slower, so every round moves the pitch once more. With Climb off, a second pair of heads at the plain speed feeds the loop, and every echo keeps the same distance.
+
+**The middle stays in the middle.** Without Detune and Right Later both sides jump at the same moment, or a stereo track would lose its center.
+
+**As loud as before.** The dry sound gives way as Voices comes up, so A/B is fair. Kill Dry leaves only the voices.
+
+**Above 100 % Feedback** a limiter in the loop keeps it at -3 dBFS or below. It turns the loop down as a whole, so it doesn't distort.
+
+## D161: Clean on purpose, dirty by choice (2026-12-29)
+A head that reads at another speed runs away from its place and has to jump back. The first box jumped wherever it was, with a click. `src/dsp/Splicer.h` looks for the place that fits best (it compares 10 ms of sound, shape and level) and fades over in 10 ms. In pauses it goes back to its place unheard. On single notes at Age 0 what is left beside the note is 80 dB down or more, and the pitch is right within half a cent, except far down in the bass.
+
+**No latency:** the place to jump to is always in the past, so nothing has to wait. The price is that the delay moves by up to Splice while the pitch is changed.
+
+**Age** gives the faults back, step by step: the search gets worse and the fade shorter, the clock wanders by up to ten cents or so, the top falls to about 9 kHz and grain follows the sound. These amounts are judgment. No original was at hand to compare with.
+
+## D162: The dance pavilion (2026-12-29)
+A summer dance by a lake. The bellows, the buttons and the lamps show real values: how far the pitch is moved, which interval, and how many echoes are above -36 dB. The graph shows each echo in time and pitch, because that is what Pitch and Feedback do together, and no other effect draws it.
+
+## D163: Presets and stacks for Hanuri (2026-12-29)
+47 presets and three stacks. No maker or model is named. All presets stay within the limits on 80 recordings at three levels.
+
 ## D165: Majakka is a tremolo of four kinds (Eetu, 2026-12-29)
 Number 7 of the vintage gear suggestions ("Then follow up with the rest"). The name and the lighthouse were suggested by Claude. No effect was a tremolo before: Motion can move a level in time, but it can't split lows from highs or go from side to side. No maker is named in the plugin.
 
