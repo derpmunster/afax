@@ -509,6 +509,7 @@
 "viritys.note11",
 "presoori.tubetime",
 "presoori.midside",
+"bittikrassari.trick",
 "portsari.mode",
 "portsari.threshold",
 "portsari.find",

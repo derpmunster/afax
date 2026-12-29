@@ -523,7 +523,7 @@ With Clean Low, keep **Mix** at 100 %: the split turns the phase around its freq
 ---
 
 #### Murskaaja (Bitcrusher) · key `bittikrassari`
-Bit depth and sample-rate reduction, wobble, noise, four converter models (Free, Sampler, Console, Broken Digital), and **Beat Glitch**, which cuts the sound up in time with the song. **Best on:** drums, synths, vocals for FX.
+Bit depth and sample-rate reduction, wobble, noise, four converter models (Free, Sampler, Console, Broken Digital), **45 to 33**, the old sampling trick, and **Beat Glitch**, which cuts the sound up in time with the song. **Best on:** drums, synths, vocals for FX.
 
 | Control | ID | Range (default) | Low → Mid → High |
 |---|---|---|---|
@@ -532,11 +532,13 @@ Bit depth and sample-rate reduction, wobble, noise, four converter models (Free,
 | Noise | `bittikrassari.noise` | 0–100 % (0) | hiss under the signal |
 | Wobble | `bittikrassari.wobble` | 0–100 % (0) | modulates the rate: 0 → 30 warble → 100 seasick sweep |
 | Model | `bittikrassari.model` | Free / Sampler / Console / Broken Digital (Free) | Sampler: 80s drum sampler · Console: 8-bit game console · Broken Digital: failing codec, freezes and dropouts |
+| 45 to 33 | `bittikrassari.trick` | Off/On (Off) | On: as if the record was sampled at 45 rpm and tuned back down. Darker on top, with a sandy grit, at the same pitch and tempo |
 | Level | `bittikrassari.level` | −24 to +12 dB (0) | Volume after crushing |
 | Beat Glitch | `bittikrassari.beat` | Off / Stutter / Tape Stop / Reverse / Gate (Off) | Stutter: repeats the first slice · Tape Stop: slows to a standstill · Reverse: plays each slice's predecessor backwards · Gate: opens and closes in a pattern |
 | When | `bittikrassari.beatwhen` | All the Time / Every 2nd Beat / Last Beat / Last 2 Beats / Last Beat of 2 Bars / Last Bar of 4 / Now and Then (Last Beat) | which part of the song it works on; the rest plays as usual |
 
 Advanced: **Wobble Rate** (0.05–20 Hz, 2), **Quantizer** (Linear / Mu-law / Soft Input), **Anti-Alias** (Off), **Smooth Output** (Off), **Jitter** (0–100 %, 0), **Glitch** (0–100 %, 30; how often Broken Digital breaks), **Slice** (1/64 to 4 bars, 1/16; the length of each piece), **Gate Pattern** (Straight, Off-Beat, Gallop, Trance, Stabs, Double, Broken, Long and Short), **Wobble Sync** (Off) and **Wobble Note** (1/8).
+**45 to 33:** Early samplers had room for only a few seconds. So producers played a 33 rpm record at 45, sampled it, and tuned it down again on the machine. That left about a quarter fewer samples for the same music, and the machine played some of them twice to get the pitch right. The switch does both, with any Model, and nothing gets slower or later. The status line shows the rate that is left: at 26 kHz it is 19.3 kHz. For the classic sound, take the Sampler model, 12 bits and 26 kHz, or load **Sampler: 45 to 33, the Whole Break**. It is easiest to hear on chords, bass and vocals, because drums hide some of the grit. A lower Rate makes it stronger. The Free model with Anti-Alias on and Smooth Output off leaves the grit unfiltered, as in **Sampler: 45 to 33, Bare Output**.
 **Beat Glitch only:** set Bits to 16 and Rate to 48 kHz, and Murskaaja cuts without crushing. It follows the song position, so the glitches land in the same place every time, also in a bounce. Bars are counted in 4/4.
 **Good to know:** Below 6 bits at 100 % Mix, a vocal turns into a robot. For a clearer voice, try 10–12 bits, or Mix at 50–70 %.
 
@@ -784,6 +786,7 @@ Advanced: **Attack** (0.05–100 ms, 0.3): turn it up if a bass or a pad clicks.
 | Lead vocal, clean EQ | Iikuu › **Vocal: Clean and Present** | Iikuu › FX: Telephone (telephone band only) |
 | Lead vocal, leveling | PaineKompura › **Vocal: Leveler** | PaineKompura › Vocal: Catch the Peaks (fast peak control, not leveling) |
 | Vocal sibilance | Shhh! › **Vocal: Bright Voice** / **Vocal: Deep Voice** (by voice) | Shhh! › Cymbals: Tamer (tuned for cymbals) |
+| Drum break or loop, 80s and 90s hip-hop | Murskaaja › **Sampler: 45 to 33, the Whole Break** | Murskaaja › Console: Arcade Drums (a game, not a sampler) |
 | Vocal, lo-fi but clear | Löyly › **Vocal: Lo-Fi Bedroom** | Murskaaja › Vocal: Radio Robot (destroys intelligibility) |
 | Vocal, telephone | Iikuu › **FX: Telephone** or Suodatin › **Basic: Band-Pass Telephone** | Murskaaja › FX: Dropouts (glitches out words) |
 | Vocal, megaphone | Räyhääjä › **Vocal: Megaphone** or Suodatin › **Vocal: Megaphone** | Räyhääjä › Synth: Fuzz Wall (way too much drive) |
