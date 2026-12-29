@@ -500,3 +500,25 @@ Number 9 of the vintage gear suggestions. Producers played a 33 rpm record at 45
 **What is left out.** The machine could be tuned only in fixed steps, so real records came back slightly off pitch. An effect must stay in tune with the song. It works with every Model, because there is no reason to forbid it.
 
 **Old projects** keep their sound: the default and all 70 older presets of Murskaaja (44.1, 48 and 96 kHz) and all stacks give the same samples as main, bit for bit. Twelve presets are new. Nobody has compared it with the real machine. `tests/SpeedTrickTests.cpp` checks the clocks, the pitch, the tempo, the grit and that no old sound comes back.
+
+## D130: Hall 1978 in Kaivo (Eetu, 2026-12-29)
+Number 4 of the vintage gear suggestions: the first digital halls of the late 1970s. (The numbers from D117 on that are missing here are in pull requests that were open at the same time.) It is the sixth choice in Space, without a maker's name, and has a network of its own, `src/dsp/OldHall.h`. The pre-delay, reflections, diffusers, Bloom, Shimmer, Echo In, Tail Shape, Duck and Freeze around it are the same for every space.
+
+**What is published** about the original, and used here: separate decay for lows and mids with a movable crossover; delays that move all the time, called chorus by its makers; 12-bit converters whose gain moves in steps; a bandwidth of 8 to 10 kHz; about a second of memory; and moving delays that jump in small steps, which leaves a halo of noise. **What is judgment:** the layout and lengths of the loop, how fast and how far it wanders, how loud the halo is, and how low and high Grain goes. The original's own algorithm isn't published, and nobody here owns one, so Eetu's ears decide.
+
+**Measured** at 48 kHz, on a hit or a 440 Hz tone, Hall against Hall 1978 with the same settings:
+
+| | Hall | Hall 1978 |
+|---|---|---|
+| Fade time at 1 kHz with Decay at 2.2 s | 2.1 s | 2.3 s |
+| Fade time at 4 kHz | 1.4 s | 2.0 s |
+| Loudest resonances above the average, late in the tail | 16 dB | 11 dB |
+| How wide a held note has become | 5 cents | 16 cents |
+| Noise around that note | -54 dB | -35 dB, and -52 dB with Grain at 0 |
+| Processor time of one core | 0.4 % | 0.5 % |
+
+**Highs that last.** Eetu likes long, ethereal reverbs with little damping. A trip round this loop is long and passes Tone once in each quarter, so the highs live longer than in Hall. The long presets keep Grain at 20 to 35 %, which leaves the highs open up to 12 to 15 kHz.
+
+**Grain only exists here,** so it is left out in Simple and faint in Advanced with the other spaces (`usesControl()`, which came with the PaineKompura models). **Bass Below** works in every space and stands at the 250 Hz where it was fixed before.
+
+**Old projects** keep their sound: the default and all older presets of Kaivo and all stacks give the same samples as before, bit for bit.
