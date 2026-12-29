@@ -121,7 +121,7 @@ TEST_CASE ("Every factory preset names real parameters with in-range values", "[
 TEST_CASE ("The big preset lists are distinct and change the sound safely", "[workflow][presets]")
 {
     const auto [effect, expected] = GENERATE (std::pair { EffectId::iikuu, 71 }, std::pair { EffectId::moltibandi, 52 },
-                                                std::pair { EffectId::masteri, 55 }, std::pair { EffectId::presoori, 62 },
+                                                std::pair { EffectId::masteri, 55 }, std::pair { EffectId::presoori, 81 },
                                                 std::pair { EffectId::diilei, 75 }, std::pair { EffectId::riiverbi, 83 },
                                                 std::pair { EffectId::flainsari, 83 }, std::pair { EffectId::chorus, 79 },
                                                 std::pair { EffectId::feisseri, 49 }, std::pair { EffectId::dissari, 53 },
