@@ -197,7 +197,7 @@ namespace
             { "diilei.pattern", "Adds a rhythm of extra echoes between the main ones." },
 
             // Kaivo
-            { "riiverbi.mode", "The kind of space, from a small room to an empty arena." },
+            { "riiverbi.mode", "The kind of space, from a small room to an empty arena. Hall 1978 is an early digital hall: a tail that drifts and shimmers." },
             { "riiverbi.size", "How big the space is." },
             { "riiverbi.decay", "How long the tail takes to die away." },
             { "riiverbi.predelay", "Gap before the reverb starts. Longer keeps the source up front." },
@@ -210,6 +210,8 @@ namespace
             { "riiverbi.moddepth", "Gentle movement in the tail that keeps it from ringing." },
             { "riiverbi.width", "Stereo width of the reverb." },
             { "riiverbi.bassmult", "How long the lows ring compared to the rest." },
+            { "riiverbi.bassbelow", "Bass Decay works on what is below this frequency." },
+            { "riiverbi.grain", "Hall 1978 only: the rough arithmetic of an early digital reverb. Low is open and clean, high is darker with a halo of noise." },
             { "riiverbi.duck", "Turns the reverb down while you play, and lets it bloom in the gaps." },
             { "riiverbi.freeze", "Holds the current tail for as long as this is on." },
             { "riiverbi.killdry", "Outputs only the reverb. Use it on a send track." },
