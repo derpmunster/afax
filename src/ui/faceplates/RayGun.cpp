@@ -71,7 +71,9 @@ const Look rayGunLook {
                 g.fillRect (x, 60.0f - (112.0f - x) * 0.55f - 10.0f, 5.0f, 2.0f * ((112.0f - x) * 0.55f + 10.0f));
             g.setColour (red);
             g.fillEllipse (instrument::circle ({ 40, 60 }, 18.0f));
-            g.setColour (r.on ? inks.third : inks.second);
+            const auto& phaser = r.as<Feisseri>();
+            const auto window = r.on ? inks.third : inks.second; // the Lamp style's bulb is behind it
+            g.setColour (r.on && phaser.isLampOn() ? inks.second.interpolatedWith (juce::Colour (0xffffc83d), phaser.lampNow()) : window);
             g.fillEllipse (instrument::circle ({ 40, 60 }, 11.0f));
             g.setColour (inks.second);
             for (float x : { 66.0f, 74.0f, 82.0f })
@@ -81,9 +83,10 @@ const Look rayGunLook {
         // The phaser's notches now: all-pass stages mixed with the dry sound.
         const auto& phaser = r.as<Feisseri>();
         const float centre = phaser.centreNow();
+        const bool lamp = juce::roundToInt (r.value ("style")) == Feisseri::lamp;
         const auto where = juce::roundToInt (r.value ("style")) == Feisseri::endless ? juce::String (" stages, always rising")
                          : " stages around " + (centre >= 1000.0f ? juce::String (centre / 1000.0f, 2) + " kHz" : juce::String (juce::roundToInt (centre)) + " Hz");
-        instrument::caption (g, a.graph, inks, "Notches right now", juce::String (phaser.numStages()) + where);
+        instrument::caption (g, a.graph, inks, "Notches right now", lamp ? "4 uneven stages, lamp at " + juce::String (juce::roundToInt (100.0f * phaser.lampNow())) + " %" : juce::String (phaser.numStages()) + where);
         instrument::frequencyAxis (g, a.graph, inks);
         instrument::response (g, a.graph, inks, inks.signal, [&] (float hz) { return phaser.responseNow (hz); });
     }

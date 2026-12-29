@@ -398,7 +398,7 @@ The originals had fixed positions for many things, so controls that a classic do
 ---
 
 #### Kaikuu (Delay) · key `diilei`
-Stereo delay with tempo sync, ping-pong, ducking and Digital / Tape / BBD characters in the feedback loop. Echoes keep their pitch when the time changes (50 ms crossfade) unless you turn on Repitch. **Best on:** vocals, leads, guitars, on a send.
+Stereo delay with tempo sync, ping-pong, ducking, Digital / Tape / BBD characters in the feedback loop, and two machines with several heads and a motor. Echoes keep their pitch when the time changes (50 ms crossfade) unless you turn on Repitch. **Best on:** vocals, leads, guitars, on a send.
 
 | Control | ID | Range (default) | Low → Mid → High |
 |---|---|---|---|
@@ -408,7 +408,7 @@ Stereo delay with tempo sync, ping-pong, ducking and Digital / Tape / BBD charac
 | Echo Level | `diilei.level` | 0–100 % (50) | Echo volume. The dry signal stays (see Kill Dry) |
 | Tone | `diilei.tone` | 500 Hz–20 kHz (7 kHz) | 500 Hz: dark, dubby → 7k → 20k: bright, digital |
 | Duck | `diilei.duck` | 0–100 % (0) | 0: echoes always loud → 60: echoes hide while you sing, bloom in gaps |
-| Mode | `diilei.mode` | Digital / Tape / BBD (Tape) | Digital: clean · Tape: warm, saturated · BBD: dark (tone capped at 4.5 kHz), with a little noise |
+| Mode | `diilei.mode` | Digital / Tape / BBD, and Three-Head Tape / Drum Echo, see below (Tape) | Digital: clean · Tape: warm, saturated · BBD: dark (tone capped at 4.5 kHz), with a little noise |
 
 Advanced: **Time** (1–2000 ms, 375), **Ping-Pong**, **Low Cut** (20–2000 Hz, 120), **Modulation** (0–100 %, 0), **Saturation** (0–100 %, 20), **L/R Offset** (0–50 %, 0), **Width** (0–100 %, 100), **Freeze**, **Kill Dry**, **Repitch**, **Duck Source** (Internal/External: External ducks the echoes under the sidechain key, e.g. the lead vocal, while the delay sits on another track).
 
@@ -422,7 +422,23 @@ New in v0.6.0, all off until you use them:
 | Echo Pitch, Pitch Amount | `diilei.pitch`, `diilei.pitchamt` | Off / Octave Up / Fifth Up / Octave Down (Off), 0–100 % (50) | Each repeat is shifted again, so echoes climb or sink. Low amounts add a halo |
 | Echo Filter, Filter Freq, Resonance | `diilei.filter`, `diilei.filterfreq`, `diilei.filterreso` | Off / Low-Pass / Band-Pass / High-Pass (Off), 80 Hz–12 kHz (1 kHz), 0–100 % (40) | A resonant filter on the echoes. With Low-Pass and High-Pass, a plain copy of it sits in the loop, so the repeats darken or thin out without dying early. With Band-Pass, each repeat sounds more like the filter's own note |
 
-Nothing in the loop adds gain, so Feedback alone decides how long the echoes live. Above 95 % Feedback, runaway echoes stop at full scale instead of clipping your track. Pattern plays forwards even when Reverse is on.
+**The two machines** are at the end of the Mode menu. They have several playback heads and one motor:
+
+| Mode | What it is like | Reach for it on |
+|---|---|---|
+| Three-Head Tape | A 70s tape echo. The heads sit a little unevenly, at about 36, 69 and 100 % of the echo time, so the echoes stumble and thicken. The tape squashes the highs first, and gets duller the slower it runs | Dub, reggae, techno chords, surf guitar, snares |
+| Drum Echo | A 60s echo with a steel drum. Four heads at exact quarters of the echo time, thicker from its tubes. With the same Modulation it drifts about a third as much as tape | Slow lead guitar, organ, sequences |
+
+| Control | ID | Range (default) | What you hear |
+|---|---|---|---|
+| Heads | `diilei.heads` | All, 1 to 4 alone, pairs and threes (All) | Which heads play. The last one plays at the echo time, the others before it. The tape has no head 4. However many play, the echoes stay about as loud and last about as long |
+| Motor | `diilei.motor` | 20 ms–4 s (400 ms) | How long the motor takes to get to a new echo time. Short: a quick chirp. Long: the echoes slowly bend up or down |
+
+A change of Time, Note or tempo always bends the pitch of a machine's echoes, with Repitch on or off. Pattern does nothing here, because the heads are the rhythm. Reverse plays the whole echo time backwards at once. Above 100 % Feedback a machine soon sings by itself, but never above full scale. Turn Feedback down to make it stop.
+
+> **Try This:** Load **Reggae: Three Heads, Heavy Motor**, play one chord, and turn Note from 1/4D to 1/8 while it echoes. Then automate **Heads** to change the rhythm.
+
+Nothing in the loop adds gain up to 100 %, so Feedback alone decides how long the echoes live. Above 95 % Feedback, runaway echoes stop at full scale instead of clipping your track. Pattern plays forwards even when Reverse is on.
 **Good to know:** On a send, Kill Dry works best on. The "Send: … Echo Only" preset has it set for you.
 
 ---
@@ -432,7 +448,7 @@ Algorithmic reverb: early reflections, diffusion and an 8-line modulated feedbac
 
 | Control | ID | Range (default) | Low → Mid → High |
 |---|---|---|---|
-| Space | `riiverbi.mode` | Room / Hall / Plate / Chamber / Arena (Hall) | Room: small, lots of reflections · Hall · Plate: dense, bright, no early reflections · Chamber · Arena: huge, with a slap off the boards |
+| Space | `riiverbi.mode` | Room / Hall / Plate / Chamber / Arena / Hall 1978 (Hall) | Room: small, lots of reflections · Hall · Plate: dense, bright, no early reflections · Chamber · Arena: huge, with a slap off the boards · Hall 1978: an early digital hall, see below |
 | Size | `riiverbi.size` | 0–100 % (50) | 0: tight box → 50 → 100: cavernous |
 | Decay | `riiverbi.decay` | 0.2–20 s (2.2) | 0.3 s: ambience → 2.2 s: hall → 10 s+: endless pad |
 | Pre-delay | `riiverbi.predelay` | 0–250 ms (15) | 0: glued to the source → 30–60: vocal stays upfront, reverb behind → 150+: a separate echo |
@@ -450,6 +466,18 @@ New in v0.6.0, all off until you use them:
 | Long (4x) | `riiverbi.long` | Off/On (Off) | The tail lasts four times what Decay says, up to 80 seconds |
 | Tail Shape, Tail Length | `riiverbi.tail`, `riiverbi.taillength` | Natural / Gated / Reverse, 80–2000 ms (400) | Gated: full, then stops, like an 80s snare. Reverse: swells, then stops. Both react the same to quiet and loud hits. They use Tail Length instead of Decay |
 | Echo In, Echo Note, Echo Repeats | `riiverbi.echoin`, `riiverbi.echonote`, `riiverbi.echorepeats` | 0–100 % (0), 1/16–1/1 (1/8D), 0–95 % (45) | Echoes in time with the song that play into the reverb: delay and reverb in one instance |
+
+**Hall 1978** is modeled on the first digital halls that studios could buy. The other five spaces share one modern network. This one has a network of its own: one long loop, about a second around, whose lengths never stop wandering. Each time the sound goes round, its pitch bends a little differently, so a long tail turns into a soft choir instead of ringing. The highs last about twice as long as in Hall at the same Tone.
+
+| Control | ID | Range (default) | What you hear |
+|---|---|---|---|
+| Grain (Simple) | `riiverbi.grain` | 0–100 % (50) | Hall 1978 only: the rough arithmetic of the time. 0: open and clean → 50: a bandwidth of 10 kHz and a faint halo of noise that follows the tail → 100: dark and dusty |
+| Bass Below | `riiverbi.bassbelow` | 80–2000 Hz (250) | Bass Decay works on what is below this frequency, in every space. 500 with Bass Decay at 1.7: a warm, slow bottom |
+
+In Hall 1978, Modulation goes much deeper than in the other spaces: 30 is lush, 80 is a chorus in the tail.
+
+> **Try This:** Load **Ambient: Hall 1978, Never Quite Ends** on a single piano note or a guitar, and let it ring. Then turn Grain up slowly.
+
 **Good to know:** A vocal reverb gets muddy with Low Cut at 20 Hz. 200–250 Hz is a good place to start.
 
 ---
@@ -477,7 +505,7 @@ Advanced: **Sync**, **Note** (default 1/1), **Stereo Phase** (0–180, 45; it wa
 ---
 
 #### Piu-Pau (Phaser) · key `feisseri`
-2 to 24 allpass stages, OTA-style feedback and an Endless (barber-pole) mode. **Best on:** keys, guitars, pads, hats.
+2 to 24 allpass stages, OTA-style feedback, an Endless (barber-pole) mode and a 60s pedal with a light bulb inside. **Best on:** keys, guitars, pads, hats.
 
 | Control | ID | Range (default) | Low → Mid → High |
 |---|---|---|---|
@@ -486,11 +514,20 @@ Advanced: **Sync**, **Note** (default 1/1), **Stereo Phase** (0–180, 45; it wa
 | Feedback | `feisseri.feedback` | −95 to +95 % (40) | 0: gentle → 40 → 90: peaky, vocal, whistly |
 | Stages | `feisseri.stages` | 2/4/6/8/12/16/24 (4) | 2: subtle → 4: classic pedal → 24: deep, jet-like with many notches |
 | Center | `feisseri.centre` | 100 Hz–5 kHz (800) | where the sweep sits: low = throaty, high = airy |
-| Style | `feisseri.style` | Vintage / Modern / Endless (Vintage) | Vintage: warm pedal · Modern: clean · Endless: rises forever |
+| Style | `feisseri.style` | Vintage / Modern / Endless / Lamp (Vintage) | Vintage: warm pedal · Modern: clean · Endless: rises forever · Lamp: an uneven throb, see below |
 | Follow | `feisseri.follow` | −100 to +100 % (0) | +: harder notes push the sweep up · −: they push it down. Works at any input level |
 | Sharp | `feisseri.sharp` | 0–100 % (0) | 0: the classic phaser → 50: vowels appear → 100: thin, whistling notches |
 
-Advanced: **Sync**, **Note** (1/1), **Stereo Phase** (0–180, 90), **Auto Gain** (On; Off in projects saved before v0.6.0), **Follow Fall** (20–2000 ms, 200; how quickly Follow lets go).
+Advanced: **Sync**, **Note** (1/1), **Stereo Phase** (0–180, 90), **Auto Gain** (On; Off in projects saved before v0.6.0), **Follow Fall** (20–2000 ms, 200; how quickly Follow lets go), **Vibrato** (Off; `feisseri.vibrato`: leaves the dry sound out, so the pitch wobbles instead of the tone. Works in every style).
+
+**Lamp** works like the late-60s pedals that were built to imitate a rotating speaker. A light bulb shines on four light-sensitive resistors, and each of them moves a stage of its own. Two things make it limp instead of swirl:
+- The four stages sit far apart, so the two notches are wide and uneven.
+- The bulb lights up faster than it goes out. The sweep hurries up and dawdles down, and gets smaller when Rate is high, because the bulb can't keep up.
+
+For the classic sound, set Feedback and Stereo Phase to 0 and Rate between 1 and 2 Hz. Center moves all four stages together; 800 Hz is where the original has them. This style has no use for Stages and Sharp, so they step aside. Raise Stereo Phase and each side gets a bulb of its own.
+
+> **Try This:** Load **Psychedelic: Slow Lamp, Big Guitar** on a guitar with some drive before it. Then turn **Vibrato** on and Rate up to 5 Hz.
+
 **Good to know:** 24 stages with heavy feedback eat the fundamental of a bass. Fewer stages or less feedback keep it solid.
 
 ---

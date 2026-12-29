@@ -2,6 +2,7 @@
 
 #include "EffectBase.h"
 #include "dsp/DspCore.h"
+#include "dsp/LampPhaser.h"
 #include <complex>
 
 namespace afax
@@ -599,7 +600,11 @@ private:
     v0.7.0: Follow lets the playing move the centre: harder notes push it up (or down, below
     zero). Sharp turns pairs of stages into resonant all-passes set apart from each other. At
     0 % a pair is exactly two of the plain stages; higher up the notches get narrow and the
-    peaks between them stand like the formants of a voice. */
+    peaks between them stand like the formants of a voice.
+
+    The last style, Lamp (D150), is another machine: four stages that sit far apart, moved by a light bulb. Center moves
+    all four together, 800 Hz is where they were built, and Stages and Sharp have nothing to do there. Vibrato leaves
+    the dry sound out, in every style: what remains is a wobble in the pitch. */
 class Feisseri final : public EffectBase
 {
 public:
@@ -607,8 +612,9 @@ public:
 
     enum P { rate, depth, feedback, stages, centre, style, sync, note, stereo, autoGain,
              follow, sharp, followFall, // v0.7.0
+             vibrato,                   // after v1.3.0
              numParams };
-    enum Style { vintage, modern, endless };
+    enum Style { vintage, modern, endless, lamp };
 
     void addParameters (juce::AudioProcessorParameterGroup& g) override
     {
@@ -617,7 +623,7 @@ public:
         addFloat (g, "feedback", "Feedback", -95.0f, 95.0f, 40.0f, Unit::percent, true);
         addChoice (g, "stages", "Stages", { "2", "4", "6", "8", "12", "16", "24" }, 1, true);
         addFloat (g, "centre", "Center", 100.0f, 5000.0f, 800.0f, Unit::Hz, true, 800.0f);
-        addChoice (g, "style", "Style", { "Vintage", "Modern", "Endless" }, 0, true);
+        addChoice (g, "style", "Style", { "Vintage", "Modern", "Endless", "Lamp" }, 0, true, 3); // three up to v1.3.0
         addBool (g, "sync", "Sync", false, false);
         addChoice (g, "note", "Note", noteDivisionNames(), 14, false);
         addFloat (g, "stereo", "Stereo Phase", 0.0f, 180.0f, 90.0f, Unit::degrees, false);
@@ -629,6 +635,9 @@ public:
         addFloat (g, "follow", "Follow", -100.0f, 100.0f, 0.0f, Unit::percent, true);
         addFloat (g, "sharp", "Sharp", 0.0f, 100.0f, 0.0f, Unit::percent, true);
         addFloat (g, "followfall", "Follow Fall", 20.0f, 2000.0f, 200.0f, Unit::ms, false, 200.0f);
+        // After v1.3.0 (appended).
+        setVersionHint (8);
+        addBool (g, "vibrato", "Vibrato", false, false);
     }
 
     void prepare (const juce::dsp::ProcessSpec& spec) override
@@ -641,7 +650,8 @@ public:
     {
         chains.reset();
         phase[0] = phase[1] = travel = 0.0f;
-        sharpIn = 0.0f;
+        sharpIn = lampIn = wetOnly = swing = 0.0f;
+        bulbs.settle();
         playing.reset();
         fresh = true;
         level.reset();
@@ -656,13 +666,19 @@ public:
         chains.setCount (turnsAt (sr));
         chainRate.store ((float) sr / (float) chains.getCount(), std::memory_order_relaxed);
 
+        const bool isLamp = pi (style) == lamp;
+        if (! isLamp)
+            otherStyle.store (pi (style), std::memory_order_relaxed);
         Settings now = settings();
         const float step = phaseStep (c.bpm, now.endless);
+        const float vibratoTo = pb (vibrato) ? 1.0f : 0.0f, lampTo = isLamp ? 1.0f : 0.0f;
         const float fbTo = p (feedback) / 100.0f, followAmt = p (follow) / 100.0f, fall = p (followFall);
         if (fresh)
         {
             lastFb = fbTo;
             sharpIn = now.sharp > 0.0f ? 1.0f : 0.0f;
+            lampIn = lampTo;
+            wetOnly = vibratoTo;
         }
         const float fbStep = (fbTo - lastFb) / (float) std::max (1, n);
         float fbNow = lastFb;
@@ -670,7 +686,23 @@ public:
 
         // Sharp's own stages fade in when it leaves zero, and cost nothing while it is there.
         const float sharpTo = now.sharp > 0.0f ? 1.0f : 0.0f, fadeStep = 1.0f / (0.02f * (float) sr);
+        // The lamp and the other styles fade into each other, and only the one that is heard works.
+        const bool lamping = lampIn > 0.0f || isLamp, others = lampIn < 1.0f || ! isLamp;
+        if (! others)
+            sharpIn = sharpTo;
         // Stages that stood still until now start empty (D102).
+        if (othersOn.starts (others))
+        {
+            clearPlain (0);
+            clearSharp (0);
+        }
+        const float lampRate = chainRate.load (std::memory_order_relaxed);
+        if (lampOn.starts (lamping) || fresh)
+        {
+            for (auto& chain : chains)
+                chain.lamp = {};
+            lampAt = dsp::lampStages::places (bulbs.conductance() * (now.centre / builtAt), lampRate);
+        }
         if (sharpTo > 0.0f && sharpIn <= 0.0f)
             clearSharp (0);
         if (plainOn.starts (sharpIn < 1.0f || sharpTo < 1.0f))
@@ -688,9 +720,12 @@ public:
         std::array<Section, maxSections> coeff;
         if (followAmt != 0.0f)
             now.centre *= std::exp2 (4.0f * followAmt * playing.now());
-        frequencies (now, from, weightFrom);
-        from = plainCoefficients (from);
-        if (std::max (sharpIn, sharpTo) > 0.0f)
+        if (others)
+        {
+            frequencies (now, from, weightFrom);
+            from = plainCoefficients (from);
+        }
+        if (others && std::max (sharpIn, sharpTo) > 0.0f)
             sharpCoefficients (now, coeff);
 
         for (int start = 0; start < n; start += chunk)
@@ -707,10 +742,21 @@ public:
                     peak = std::max (peak, std::max (std::abs (left[i]), std::abs (right[i])));
                 now.centre = p (centre) * std::exp2 (4.0f * followAmt * playing.update (peak, len, fall, sr));
             }
-            frequencies (now, to, weightTo);
-            hzNow = to;
-            to = plainCoefficients (to);
-            const bool sharpening = sharpIn > 0.0f || sharpTo > 0.0f, plain = sharpIn < 1.0f || sharpTo < 1.0f;
+            if (others)
+            {
+                frequencies (now, to, weightTo);
+                hzNow = to;
+                to = plainCoefficients (to);
+            }
+            dsp::lampStages::Places lampStep, lampEnd;
+            if (lamping)
+            {
+                moveLamp (len, step, now);
+                lampEnd = dsp::lampStages::places (bulbs.conductance() * (now.centre / builtAt), lampRate);
+                for (size_t k = 0; k < lampStep.size(); ++k)
+                    lampStep[k] = share * (lampEnd[k] - lampAt[k]);
+            }
+            const bool sharpening = others && (sharpIn > 0.0f || sharpTo > 0.0f), plain = others && (sharpIn < 1.0f || sharpTo < 1.0f);
             if (sharpening)
                 sharpTargets (now, hzNow, coeff, share);
 
@@ -735,14 +781,35 @@ public:
                     y *= weightFrom + t * (weightTo - weightFrom);
                     y += dsp::lastHalves (y, y);
                 }
-                sound.set (start + k, 0.5f * (in + y));
+                if (lamping)
+                {
+                    for (size_t j = 0; j < lampStep.size(); ++j)
+                        lampAt[j] += lampStep[j];
+                    const Four l = dsp::lampStages::run (chain.lamp, x, lampAt, fbNow);
+                    lampIn += juce::jlimit (-fadeStep, fadeStep, lampTo - lampIn);
+                    y = others ? y + lampIn * (l - y) : l;
+                }
+                if (wetOnly != vibratoTo)
+                    wetOnly += juce::jlimit (-fadeStep, fadeStep, vibratoTo - wetOnly);
+                sound.set (start + k, wetOnly > 0.0f ? 0.5f * ((1.0f - wetOnly) * in + (1.0f + wetOnly) * y) : 0.5f * (in + y));
             }
             from = to;
             weightFrom = weightTo;
+            if (lamping)
+                lampAt = lampEnd;
         }
         fresh = false;
         level.after (b, n, nch, pb (autoGain));
-        liveSweep.store (now.endless ? travel : phase[0], std::memory_order_relaxed);
+        liveSweep.store (isLamp ? swing : now.endless ? travel : phase[0], std::memory_order_relaxed);
+        shown.wetOnly.store (wetOnly, std::memory_order_relaxed);
+        shown.lamp.store (isLamp, std::memory_order_relaxed);
+        if (isLamp)
+        {
+            for (size_t k = 0; k < lampAt.size(); ++k)
+                shown.lampAt[k].store (lampAt[k].first(), std::memory_order_relaxed);
+            shown.bright.store (bulbs.brightness(), std::memory_order_relaxed);
+            return;
+        }
         float hzLast[4], gains[4];
         hzNow.store (hzLast);
         weightTo.store (gains);
@@ -758,13 +825,19 @@ public:
     void rest (const ProcessContext& c) noexcept override
     {
         const int n = c.main.getNumSamples();
-        const bool isEndless = pi (style) == endless;
+        const auto now = settings();
+        const bool isEndless = now.endless, isLamp = pi (style) == lamp;
         const float step = phaseStep (c.bpm, isEndless);
         for (int i = 0; i < n; ++i)
             advancePhase (isEndless, step);
+        if (isLamp)
+            for (int left = n; left > 0; left -= chunk)
+                moveLamp (std::min (chunk, left), step, now);
         if (p (follow) != 0.0f)
             for (int left = n; left > 0; left -= chunk) // in the same steps as process(), or the rounding differs
                 playing.update (0.0f, std::min (chunk, left), p (followFall), sr);
+        if (isLamp) // the stages are where they would be, or the first note starts with a jump
+            lampAt = dsp::lampStages::places (bulbs.conductance() * (now.centre * std::exp2 (4.0f * p (follow) / 100.0f * playing.now()) / builtAt), chainRate.load (std::memory_order_relaxed));
         chains.skip (n);
         level.rest (n, pb (autoGain));
     }
@@ -781,7 +854,15 @@ public:
         const auto s = settings();
         const float at = warped (hz), damp = dampingOf (s), sharpening = shown.sharp.load (std::memory_order_relaxed);
         const C loop = p (feedback) / 100.0f * std::polar (1.0f, -dsp::twoPi * hz / chainRate.load (std::memory_order_relaxed));
-        C out = 1.0f;
+        const float only = shown.wetOnly.load (std::memory_order_relaxed);
+        C out = 1.0f - only;
+        if (isLampOn())
+        {
+            std::array<float, dsp::lampStages::count> places;
+            for (size_t k = 0; k < places.size(); ++k)
+                places[k] = shown.lampAt[k].load (std::memory_order_relaxed);
+            return dsp::gainToDb (0.5f * std::abs (out + (1.0f + only) * dsp::lampStages::response (places, at, loop)));
+        }
         for (int k = 0; k < 2; ++k)
         {
             const float gain = shown.gain[k].load (std::memory_order_relaxed), tuned = shown.hz[k].load (std::memory_order_relaxed);
@@ -795,7 +876,7 @@ public:
                 sharpened *= (jw * jw - damp * jw + 1.0f) / (jw * jw + damp * jw + 1.0f);
             }
             const C a = plain / (1.0f - loop * plain), b = sharpened / (1.0f - loop * sharpened);
-            out += gain * (a + sharpening * (b - a));
+            out += (1.0f + only) * gain * (a + sharpening * (b - a));
         }
         return dsp::gainToDb (0.5f * std::abs (out));
     }
@@ -803,6 +884,13 @@ public:
     /** Where the stages are tuned right now, in Hz. */
     float centreNow() const { return shown.hz[0].load (std::memory_order_relaxed); }
     int numStages() const { return settings().stages; }
+
+    /** The lamp has its own four stages. */
+    bool usesControl (int control) const noexcept override { return pi (style) != lamp || (control != stages && control != sharp); }
+
+    /** The Lamp style: is it on, and how bright is the left side's bulb right now, 0 to 1? */
+    bool isLampOn() const noexcept { return shown.lamp.load (std::memory_order_relaxed); }
+    float lampNow() const noexcept { return shown.bright.load (std::memory_order_relaxed); }
 
 private:
     using Four = dsp::Four; // left and right, twice for the two sweeps of Endless
@@ -814,15 +902,16 @@ private:
     };
     struct Section { Four g, gStep; float damp = 2.0f, dampStep = 0.0f; };
     static constexpr int chunk = 8, maxSections = 12;
-    struct Chain { std::array<Four, 24> z {}; std::array<Four, maxSections> band {}, low {}; Four fb, sharpFb; };
+    struct Chain { std::array<Four, 24> z {}; std::array<Four, maxSections> band {}, low {}; Four fb, sharpFb; dsp::lampStages::State lamp; };
 
     Settings settings() const noexcept
     {
         static constexpr int stageCounts[] { 2, 4, 6, 8, 12, 16, 24 };
         Settings s;
         s.stages = stageCounts[juce::jlimit (0, 6, pi (stages))];
-        s.endless = pi (style) == endless;
-        s.vintage = pi (style) == vintage;
+        const int kind = pi (style) == lamp ? otherStyle.load (std::memory_order_relaxed) : pi (style); // what the lamp fades from
+        s.endless = kind == endless;
+        s.vintage = kind == vintage;
         s.depth = p (depth) / 100.0f;
         s.centre = p (centre);
         s.offset = p (stereo) / 360.0f;
@@ -835,6 +924,14 @@ private:
     {
         const float hz = pb (sync) ? (float) (bpm / 60.0 / noteDivisionBeats (pi (note))) : p (rate);
         return isEndless ? hz / (float) sr : (float) (hz / sr);
+    }
+
+    /** The lamp's sweep goes on by a few samples, `step` of a turn each. */
+    void moveLamp (int samples, float step, const Settings& s) noexcept
+    {
+        swing += (float) samples * step;
+        swing -= std::floor (swing);
+        bulbs.step (dsp::sineOfTurns ({ swing, swing + s.offset, swing, swing + s.offset }), s.depth, step * (float) sr, (float) samples / (float) sr);
     }
 
     void advancePhase (bool isEndless, float step) noexcept
@@ -893,22 +990,10 @@ private:
         return g / (1.0f + g);
     }
 
-    /** tanh (drive * x) / drive, close to the last digits that matter and at a fraction of the price. Every stage has to
-        wait for the one before it, so both sums are put together from halves that are worked out at the same time. */
-    static Four softClip (Four x, float drive) noexcept
-    {
-        const float k = drive * drive, most = 6.0f / drive;
-        x = dsp::min (most, dsp::max (-most, x));
-        const Four x2 = x * x, x4 = x2 * x2;
-        const Four above = (34459425.0f + x2 * (4729725.0f * k)) + x4 * ((135135.0f * k * k + x2 * (990.0f * k * k * k)) + x4 * (k * k * k * k));
-        const Four below = (34459425.0f + x2 * (16216200.0f * k)) + x4 * ((945945.0f * k * k + x2 * (13860.0f * k * k * k)) + x4 * (45.0f * k * k * k * k));
-        return x * above / below;
-    }
-
     static Four runPlain (Chain& chain, Four in, Four g, float fbAmt, const Settings& s) noexcept
     {
         const Four twice = 2.0f * g;
-        Four x = in + fbAmt * (s.vintage ? softClip (chain.fb, 1.5f) : chain.fb);
+        Four x = in + fbAmt * (s.vintage ? dsp::softClip (chain.fb, 1.5f) : chain.fb);
         for (int k = 0; k < s.stages; ++k)
         {
             // First-order TPT allpass: 2·lp − x, with lp = state + (x − state)·g.
@@ -917,7 +1002,7 @@ private:
             x = step + (state - apart);
             state += step;
             if (s.vintage) // gentle OTA non-linearity
-                x = softClip (x, 0.9f);
+                x = dsp::softClip (x, 0.9f);
         }
         return chain.fb = x;
     }
@@ -952,7 +1037,7 @@ private:
 
     static Four runSharp (Chain& chain, Four in, std::array<Section, maxSections>& c, float fbAmt, const Settings& s) noexcept
     {
-        Four x = in + fbAmt * softClip (chain.sharpFb, 1.5f);
+        Four x = in + fbAmt * dsp::softClip (chain.sharpFb, 1.5f);
         for (int k = 0; k < s.stages / 2; ++k)
         {
             auto& q = c[(size_t) k];
@@ -965,7 +1050,7 @@ private:
             two = 2.0f * lp - two;
             x -= 2.0f * damp * bp;
             if (s.vintage)
-                x = softClip (x, 0.9f);
+                x = dsp::softClip (x, 0.9f);
         }
         return chain.sharpFb = x;
     }
@@ -997,12 +1082,18 @@ private:
     std::atomic<float> chainRate { 44100.0f };
     float phase[2] {}, travel = 0.0f;
     float lastFb = 0.0f, sharpIn = 0.0f;
-    dsp::Switch plainOn;
+    dsp::Switch plainOn, lampOn, othersOn;
     int stagesHeard = 0;
     dsp::PlayingLevel playing;
     bool fresh = true;
+    // Lamp and Vibrato (D150)
+    static constexpr float builtAt = 800.0f; // Hz of Center that leaves the lamp's stages where they are
+    dsp::Lamp bulbs;
+    dsp::lampStages::Places lampAt;
+    float swing = 0.0f, lampIn = 0.0f, wetOnly = 0.0f;
+    std::atomic<int> otherStyle { vintage };
     std::atomic<float> liveSweep { 0.0f };
-    struct { std::atomic<float> hz[2] { 800.0f, 800.0f }, gain[2] { 1.0f, 0.0f }, sharp { 0.0f }; } shown; // the left side after the last block
+    struct { std::atomic<float> hz[2] { 800.0f, 800.0f }, gain[2] { 1.0f, 0.0f }, sharp { 0.0f }, wetOnly { 0.0f }, bright { 0.0f }, lampAt[dsp::lampStages::count] {}; std::atomic<bool> lamp { false }; } shown; // the left side after the last block
 };
 
 } // namespace afax

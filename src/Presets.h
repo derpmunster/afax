@@ -29,6 +29,9 @@ const std::vector<FactoryPreset>& getPeikkoPresets();    // and this
 const std::vector<FactoryPreset>& getTakakonttiPresets(); // and this
 const std::vector<FactoryPreset>& getViritysPresets();    // and this
 const std::vector<FactoryPreset>& getClassicPresets();    // and this
+const std::vector<FactoryPreset>& getHallPresets();       // and this
+const std::vector<FactoryPreset>& getLampPresets();       // and this
+const std::vector<FactoryPreset>& getEchoMachinePresets(); // and this
 
 /** Every factory preset is named "<Category>: <name>", with the category from this
     list. Frozen in v0.5.0: add categories only when nothing here fits. */

@@ -535,6 +535,28 @@ Eetu: "One thing I am thinking of is if a key is selected, autodisabling discord
 
 **What got worse:** in Live with Shortest Note at 60 ms, runs of half steps faster than 100 ms a note come through less often, because of the longer comparison. A creaking spot in one of Eetu's takes is now taken for the note an octave lower. That is how it repeats, and the tuning is the same either way. Projects from 1.3 may choose another note here and there.
 
+## D130: Hall 1978 in Kaivo (Eetu, 2026-12-29)
+Number 4 of the vintage gear suggestions: the first digital halls of the late 1970s. (The numbers from D117 on that are missing here are in pull requests that were open at the same time.) It is the sixth choice in Space, without a maker's name, and has a network of its own, `src/dsp/OldHall.h`. The pre-delay, reflections, diffusers, Bloom, Shimmer, Echo In, Tail Shape, Duck and Freeze around it are the same for every space.
+
+**What is published** about the original, and used here: separate decay for lows and mids with a movable crossover; delays that move all the time, called chorus by its makers; 12-bit converters whose gain moves in steps; a bandwidth of 8 to 10 kHz; about a second of memory; and moving delays that jump in small steps, which leaves a halo of noise. **What is judgment:** the layout and lengths of the loop, how fast and how far it wanders, how loud the halo is, and how low and high Grain goes. The original's own algorithm isn't published, and nobody here owns one, so Eetu's ears decide.
+
+**Measured** at 48 kHz, on a hit or a 440 Hz tone, Hall against Hall 1978 with the same settings:
+
+| | Hall | Hall 1978 |
+|---|---|---|
+| Fade time at 1 kHz with Decay at 2.2 s | 2.1 s | 2.3 s |
+| Fade time at 4 kHz | 1.4 s | 2.0 s |
+| Loudest resonances above the average, late in the tail | 16 dB | 11 dB |
+| How wide a held note has become | 5 cents | 16 cents |
+| Noise around that note | -54 dB | -35 dB, and -52 dB with Grain at 0 |
+| Processor time of one core | 0.4 % | 0.5 % |
+
+**Highs that last.** Eetu likes long, ethereal reverbs with little damping. A trip round this loop is long and passes Tone once in each quarter, so the highs live longer than in Hall. The long presets keep Grain at 20 to 35 %, which leaves the highs open up to 12 to 15 kHz.
+
+**Grain only exists here,** so it is left out in Simple and faint in Advanced with the other spaces (`usesControl()`, which came with the PaineKompura models). **Bass Below** works in every space and stands at the 250 Hz where it was fixed before.
+
+**Old projects** keep their sound: the default and all older presets of Kaivo and all stacks give the same samples as before, bit for bit.
+
 ## D135: Murskaaja gets the 45-to-33 trick (Eetu, 2026-12-29)
 Number 9 of the vintage gear suggestions. Producers played a 33 rpm record at 45 into a 12-bit drum sampler to save memory, and tuned it back down on the machine. It is one switch, **45 to 33**, next to Model and off by default. (D116 to D134 are used or kept for work on other branches.)
 
@@ -545,3 +567,43 @@ Number 9 of the vintage gear suggestions. Producers played a 33 rpm record at 45
 **What is left out.** The machine could be tuned only in fixed steps, so real records came back slightly off pitch. An effect must stay in tune with the song. It works with every Model, because there is no reason to forbid it.
 
 **Old projects** keep their sound: the default and all 70 older presets of Murskaaja (44.1, 48 and 96 kHz) and all stacks give the same samples as main, bit for bit. Twelve presets are new. Nobody has compared it with the real machine. `tests/SpeedTrickTests.cpp` checks the clocks, the pitch, the tempo, the grit and that no old sound comes back.
+
+## D150: Piu-Pau gets a lamp (Eetu, 2026-12-29)
+Number 10 of the vintage gear suggestions: the phaser of the late sixties with a light bulb between four light-sensitive resistors. It is a new choice at the end of Style, called Lamp, without a maker's name, with its own engine in `src/dsp/LampPhaser.h`. (D117 to D149 are used or kept for work on other branches.)
+
+**What is published:** the four phase capacitors (15 nF, 220 nF, 470 pF, 4.7 nF) and how much each stage passes below and above its place, both measured on a real unit in a paper from DAFx 2019 ("Digital Grey Box Model of the Uni-Vibe Effects Pedal", table 1). The 1 uF coupling and the 4.7 kilohm resistors are from a published list of parts. `tests/LampTests.cpp` checks the sound against the circuit on paper, within 0.3 dB.
+
+**What is judgment:** the paper stored the resistance of its unit as a table that isn't published. Here the bulb is a small calculation instead: a wire that is heated by the current and loses its heat the faster the hotter it is, and resistors that recover slowly in the dark. That gives the uneven sweep, and a smaller one at high speed, without drawing a curve. The two time constants (20 ms each) and the range of the resistors were set so that full Depth covers about what builders have measured. Nobody has compared it with real hardware. The soft clipping is that of the Vintage style, not the paper's.
+
+**Beyond the original:** Feedback, Follow, Sync, a second bulb for the right side (Stereo Phase), and Center, where 800 Hz is the original. Stages and Sharp have nothing to do in Lamp and step aside (D119).
+
+**Vibrato** is the other half of the original's switch: only the moving sound, without the dry one. It is a new control, off by default, and works in every style.
+
+**Old projects** keep their sound: the default, all older presets of Piu-Pau (44.1 and 96 kHz) and all 403 stacks give the same samples as main, bit for bit. Automation of Style stays where it was (`GrownChoice`).
+
+**Processor time:** about 0.6 % of a core, the same as the four-stage Vintage style.
+
+## D151: Kaikuu gets two machines with a motor (Eetu, 2026-12-29)
+Number 6 of the vintage gear suggestions: a tape echo with three heads and a drum echo with four. They are new choices at the end of Mode, without makers' names, with an engine of their own (`src/dsp/EchoMachine.h`) and two new controls, Heads and Motor. (D116 to D129 are used or kept for work on other branches.)
+
+**The motor is the point.** The older Tape glides its delay time when Repitch is on. Here the delay of a head is the time in which the motor has moved the tape by the distance to that head. So all heads bend together, a sound recorded at the old speed keeps bending until it has passed the last head, and wow adds up along the way. Once the motor runs evenly, every head is at its exact place again.
+
+**What is published, and what is here:**
+
+| | Published | Here |
+|---|---|---|
+| Tape heads | 69 to 177, 131 to 337 and 189 to 489 ms, together | 36.3, 69.1 and 100 % of the echo time |
+| Tape combinations | seven different ones on the switch | all seven |
+| Drum heads | a 16th, an eighth, a dotted eighth and a quarter | exact quarters of the echo time |
+| Drum combinations | twelve on the switch | all fifteen |
+| Drum against tape | built to have less wow and flutter | 35 % of the tape's |
+
+Echo time goes from 1 ms to 4 s, which no machine did. The spring reverb of the tape echo is left out (patent, see the suggestions), and so is its hiss.
+
+**What is judgment,** because no figures were found or no unit was at hand: how fast the motor is (so it is a control), the saturation of tape and tubes, how much duller a slow machine gets, the small bass lift of the heads, and a third of the wobble for the drum.
+
+**Heads never change how long or how loud.** All heads that play share the loop, so it can't grow below 100 % Feedback, and what you hear is made up again. Feedback says what is left after a whole way to the last head: a near head goes round more often and keeps more each time. Above 100 % the loop gets a stronger push than in the other modes, because heads at uneven distances rarely agree on a tone, and at 106 % nothing sang.
+
+**Old projects** keep their sound: the default, all older presets of Kaikuu (44.1, 48 and 96 kHz) and all stacks give the same samples as main, bit for bit. Automation of Mode stays where it was (`GrownChoice`).
+
+**Processor time:** about 0.9 % of a core, against 0.6 % for the older modes. `tests/EchoMachineTests.cpp` checks places, pitch, motor, loudness, length, singing, Freeze, clicks and rest.
