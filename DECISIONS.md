@@ -490,6 +490,17 @@ Number 1 of the vintage gear suggestions. The five characters from before are on
 ## D119: Controls that a model doesn't have step aside (2026-12-29)
 The originals had few controls. A knob that does nothing would be a lie, so it is left out in Simple and faint in Advanced, where everything keeps its place. A knob between two fixed positions keeps standing where it was put, and the bead on its ring shows the position in use. Tube Time appears only with Tube Bus. Mid/Side works with every character and is off by default.
 
+## D135: Murskaaja gets the 45-to-33 trick (Eetu, 2026-12-29)
+Number 9 of the vintage gear suggestions. Producers played a 33 rpm record at 45 into a 12-bit drum sampler to save memory, and tuned it back down on the machine. It is one switch, **45 to 33**, next to Model and off by default. (D116 to D134 are used or kept for work on other branches.)
+
+**What it does.** The machine runs at one rate. A record that spins 1.35 times too fast (45 against 33 1/3) gets 1.35 times fewer samples for the same music: 19.3 kHz instead of 26.04. To get the pitch back, the machine plays some samples twice. So there are two clocks here: one stores a new value, the slower one, and one plays what was stored last. The filter in front of the converter moves down by the same factor, and the output filter stays where it was, so the grit of the repeats gets through. Nothing is shifted in pitch and nothing gets late.
+
+**How rough it is.** A 1 kHz tone through the Sampler at 26.04 kHz has 14 dB more grit at 48 kHz than without the switch, and 11 dB more at 44.1, where the old sampler is a bit rougher by itself. With the switch the grit is within 0.6 dB from 44.1 to 192 kHz. The two clocks alone, without filters, are within about 2 dB of an ideal machine computed at 20 times the rate, so nothing finer is needed. An 11 kHz tone falls by about 9 dB.
+
+**What is left out.** The machine could be tuned only in fixed steps, so real records came back slightly off pitch. An effect must stay in tune with the song. It works with every Model, because there is no reason to forbid it.
+
+**Old projects** keep their sound: the default and all 70 older presets of Murskaaja (44.1, 48 and 96 kHz) and all stacks give the same samples as main, bit for bit. Twelve presets are new. Nobody has compared it with the real machine. `tests/SpeedTrickTests.cpp` checks the clocks, the pitch, the tempo, the grit and that no old sound comes back.
+
 ## D130: Hall 1978 in Kaivo (Eetu, 2026-12-29)
 Number 4 of the vintage gear suggestions: the first digital halls of the late 1970s. (The numbers from D117 on that are missing here are in pull requests that were open at the same time.) It is the sixth choice in Space, without a maker's name, and has a network of its own, `src/dsp/OldHall.h`. The pre-delay, reflections, diffusers, Bloom, Shimmer, Echo In, Tail Shape, Duck and Freeze around it are the same for every space.
 
