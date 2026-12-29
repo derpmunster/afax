@@ -583,6 +583,113 @@ TEST_CASE ("Viritys closes the holes in a word and passes over scraps of a note"
     CHECK (off == 0);
 }
 
+TEST_CASE ("Viritys starts a word on its own note when a low breath runs into it, however rough the voice", "[viritys]")
+{
+    // Nothing lies between the two, as on a rough take. The pitch moves by most of a semitone from one wave to the next.
+    for (int k = 0; k < 6; ++k)
+    {
+        INFO ("moved by " << 4 * k << " ms");
+        dsp::NotePath path;
+        path.reset();
+        path.setShortest (160.0f);
+        const int word = 120 + k, ahead = 48;
+        std::vector<int> notes;
+        for (int i = 0; i < 260; ++i)
+        {
+            const float t = 0.004f * (float) i, in = 0.004f * (float) (i - word), rough = (i / 2) % 2 == 0 ? -0.45f : 0.45f;
+            const float sung = i < word ? 46.6f + 1.2f * std::sin (juce::MathConstants<float>::twoPi * 7.0f * t) + 0.5f * rough : std::min (57.0f, 54.7f + 18.0f * in) + rough;
+            path.add (192.0 * i, sung, i < word + 8 ? 0.001f : 0.03f, 0b101011010110, false);
+            if (i < ahead)
+                continue;
+            path.look (192.0 * (i - ahead), 0.06f);
+            notes.push_back (path.getNote());
+        }
+        CHECK (notes[(size_t) word - 5] < 50);
+        CHECK (notes[(size_t) word + 3] >= 54);
+        CHECK (notes[(size_t) word + 60] == 57);
+    }
+}
+
+TEST_CASE ("Viritys doesn't flicker when the voice falls at the end of a word", "[viritys]")
+{
+    // Down by ten semitones in a tenth of a second, in steps, as a rough voice does. The steps used to let go of the note.
+    for (double later : { 0.0, 0.0021, 0.0045 })
+    {
+        INFO ("moved by " << 1000.0 * later << " ms");
+        Moped r ({ { "speed", 10.0f }, { "key", 0.0f }, { "scale", 1.0f } });
+        auto& fx = r.fx();
+        const double falls = 1.2 + later, block = 128.0 / rate;
+        auto voice = sing (2.0, [falls] (double t) { return t < falls ? 57.1 : 57.1 - 2.0 * std::min (5.0, std::floor ((t - falls) / 0.02) + 1.0); });
+        for (int ch = 0; ch < 2; ++ch)
+            for (int i = (int) (rate * (falls + 0.11)); i < voice.getNumSamples(); ++i)
+                voice.setSample (ch, i, 0.0f);
+        float before = 0.0f, furthest = 0.0f, letsGo = 0.0f;
+        for (int i = 0; (i + 1) * block < 2.0; ++i)
+        {
+            r.run (part (voice, i * block, block));
+            const auto [in, out] = fx.getNotes();
+            if (i * block < 1.0 || in <= 0.0f || out <= 0.0f)
+                continue;
+            const float moved = 12.0f * std::log2 (out / in);
+            furthest = std::max (furthest, moved);
+            letsGo = std::max (letsGo, before - moved);
+            before = moved;
+        }
+        CHECK (furthest > 3.0f); // it holds the note, or goes on to a lower one on the way
+        CHECK (letsGo < 1.0f);
+    }
+}
+
+TEST_CASE ("Viritys doesn't dive when a voice starts or stops creaking", "[viritys]")
+{
+    // A creaking voice makes every other wave weaker, so it repeats after two of them: the same note, an octave lower.
+    for (double sung : { 57.2, 60.3 })
+        for (double weak : { 0.4, 0.25 })
+        {
+            INFO (sung << ", every other wave at " << weak);
+            auto voice = sing (2.0, [sung] (double) { return sung; });
+            const double f = hzOf (sung);
+            for (int i = 0; i < voice.getNumSamples(); ++i)
+                if (const double t = i / rate; t > 1.0 && t < 1.35)
+                {
+                    const double wave = t * f, into = wave - std::floor (wave); // from the one to the other in a tenth of a wave
+                    const double here = (long) wave % 2 != 0 ? weak : 1.0, before = (long) wave % 2 != 0 ? 1.0 : weak;
+                    for (int ch = 0; ch < 2; ++ch)
+                        voice.setSample (ch, i, voice.getSample (ch, i) * (float) (before + (here - before) * std::min (1.0, 10.0 * into)));
+                }
+            Moped r ({ { "speed", 10.0f } });
+            auto& fx = r.fx();
+            float furthest = 0.0f;
+            bool low = false;
+            const double block = 256.0 / rate;
+            for (int i = 0; (i + 1) * block < 2.0; ++i)
+            {
+                r.run (part (voice, i * block, block));
+                const auto [in, out] = fx.getNotes();
+                if (in <= 0.0f || out <= 0.0f)
+                    continue;
+                if (i * block > 0.5)
+                    furthest = std::max (furthest, std::abs (12.0f * std::log2 (out / in)));
+                low = low || in < 0.6f * (float) f;
+            }
+            CHECK (low); // it does hear the lower one
+            CHECK (furthest < 0.5f);
+        }
+}
+
+TEST_CASE ("Viritys follows the voice that Voice names", "[viritys]")
+{
+    const auto choices = juce::StringArray { "Any", "Low Voice", "High Voice", "Instrument" };
+    for (auto [voice, sung] : { std::pair { 0, 57.3 }, { 1, 45.3 }, { 2, 60.3 }, { 2, 81.3 }, { 3, 76.3 } })
+    {
+        INFO (choices[voice] << " on " << sung);
+        Moped r ({ { "speed", 0.0f }, { "voice", (float) voice } });
+        const double midi = sung;
+        const auto out = r.run (sing (1.0, [midi] (double) { return midi; }));
+        CHECK (noteOf (part (out, 0.6, 0.2)) == Approx (std::round (sung)).margin (0.03));
+    }
+}
+
 TEST_CASE ("Viritys: Speed, Correct, Tolerance and Humanize leave as much of the singer as they say", "[viritys]")
 {
     const auto flat = [] (double) { return 59.7; };

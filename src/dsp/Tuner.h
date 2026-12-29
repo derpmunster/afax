@@ -124,6 +124,8 @@ public:
         p.loud = juce::jlimit (0.03f, 1.0f, (45.0f + 10.0f * std::log10 ((power + 1.0e-12f) / (loudest + 1.0e-12f))) / 15.0f);
         ++count;
         weigh (count - 1);
+        if (count > 2)
+            weigh (count - 3);
         if (! strict && (allowed & NoteChooser::anyNote) != 0 && (allowed & NoteChooser::anyNote) != NoteChooser::anyNote)
             hearOutside();
         if (count > around)
@@ -157,9 +159,13 @@ public:
         const std::int64_t i = count - 1 - ago;
         if (i < oldest() || i <= decided || i < 0)
             return;
+        sung = sung >= 0.0f ? sung : -1.0f;
         at (i).place = place;
-        at (i).sung = sung >= 0.0f ? sung : -1.0f;
-        weigh (i);
+        if (juce::exactlyEqual (at (i).sung, sung))
+            return;
+        at (i).sung = sung;
+        for (std::int64_t k = std::max (i - 2, decided + 1); k <= std::min (count - 1, i + 2); ++k)
+            weigh (k);
     }
     static constexpr std::int64_t canChange = 22;
 
@@ -226,6 +232,9 @@ public:
     /** A voice that is this far away from one moment to the next didn't slide there. */
     static bool breaks (float before, float after) noexcept { return before >= 0.0f && after >= 0.0f && std::abs (after - before) > 0.8f; }
 
+    /** This far from its note, or as far from the same note in another octave: that is only how it was heard. */
+    static float inOctave (float off) noexcept { return std::abs (std::abs (off) - 12.0f) < 1.5f ? off - std::copysign (12.0f, off) : off; }
+
     /** The note that was chosen for this place, once look() has been there. */
     int noteAt (double place) noexcept { return count > 0 ? at (std::min (played, pointAt (place))).was + lowest : -1; }
 
@@ -234,8 +243,8 @@ public:
     {
         float sum = 0.0f;
         int n = 0;
-        for (std::int64_t k = std::max (played, oldest()); k < count && n <= (int) (ahead / seconds) && at (k).sung >= 0.0f && std::abs (at (k).sung - now.way) < 7.0f; ++k, ++n)
-            sum += now.way - at (k).sung;
+        for (std::int64_t k = std::max (played, oldest()); k < count && n <= (int) (ahead / seconds) && at (k).sung >= 0.0f && std::abs (inOctave (now.way - at (k).sung)) < 12.0f; ++k, ++n)
+            sum += inOctave (now.way - at (k).sung);
         return n > 0 ? sum / (float) n : 0.0f;
     }
 
@@ -280,13 +289,18 @@ private:
         float sung = 0.0f;
     };
 
-    /** How much the pitch at point `i` says about the note. */
+    /** How much the pitch at point `i` says about the note: on its way it says little about where it is going. How fast it
+        goes is only known with a few points on both sides, or else a voice that is just rough seems to be on its way all the time. */
     void weigh (std::int64_t i) noexcept
     {
         auto& p = at (i);
         p.weight = p.sung >= 0.0f ? p.loud : 0.0f;
-        if (p.sung >= 0.0f && i > 2 && at (i - 2).sung >= 0.0f) // on its way it says little about where it is going
-            p.weight /= 1.0f + juce::square ((p.sung - at (i - 2).sung) / (2.0f * seconds) / 25.0f);
+        const auto sung = [&] (std::int64_t k) { return k >= oldest() && k < count ? at (k).sung : -1.0f; };
+        if (p.sung < 0.0f || sung (i - 2) < 0.0f)
+            return;
+        const bool bothSides = sung (i - 1) >= 0.0f && sung (i + 1) >= 0.0f && sung (i + 2) >= 0.0f;
+        const float speed = (bothSides ? (sung (i + 1) + sung (i + 2) - sung (i - 1) - sung (i - 2)) / 6.0f : 0.5f * (p.sung - sung (i - 2))) / seconds;
+        p.weight /= 1.0f + juce::square (speed / 25.0f);
     }
 
     std::int64_t pointAt (double place) noexcept
@@ -396,7 +410,10 @@ private:
         }
         const float moves = juce::jlimit (0.0f, 1.0f, (high - low - 0.5f) / 0.3f) * juce::jlimit (0.0f, 1.0f, (1.1f - deep) / 0.4f);
         const int from = cheapest (costs);
-        const Four least (costs[(size_t) from]), jump (price * (voiced ? 1.0f : 0.2f) * (3.0f - 2.0f * moves)), far = jump + jump;
+        // From one moment to the next nobody gets that far: it is another word. (An octave is still a mistake.)
+        const float leap = voiced && d > oldest() && at (d - 1).sung >= 0.0f ? std::abs (p.sung - at (d - 1).sung) : 0.0f;
+        const bool elsewhere = leap > 3.0f && leap < 10.5f;
+        const Four least (costs[(size_t) from]), jump (price * (voiced && ! elsewhere ? 1.0f : 0.2f) * (3.0f - 2.0f * moves)), far = jump + jump;
         const Four off (voiced ? seconds * p.weight : 0.0f), most (3.0f), here (sung - (float) lowest), low9 ((float) (from - 9) - 0.5f), high9 ((float) (from + 9) + 0.5f);
         p.from = (std::uint8_t) from;
         for (int k = 0; k < numRounded; k += 4)
@@ -597,15 +614,16 @@ private:
         const auto reach = (int) std::min<std::int64_t> ((std::int64_t) (0.5f * glide / seconds + 0.5f), count - 1 - i);
         float sum = (float) current, all = 1.0f, ahead = (float) current;
         bool same = true, on = true;
+        const auto beside = [&] (std::uint8_t note) { return (float) (std::abs (note - current) == 12 ? current : (int) note); }; // the way to the same note an octave off is no glide
         for (int k = 1; k < reach; ++k)
         {
             const float weight = 0.5f + 0.5f * std::cos (juce::MathConstants<float>::pi * (float) k / (float) reach);
             const auto n = i + k;
             on = on && at (n).sung >= 0.0f;
             if (on && lasts (n))
-                ahead = (float) noteOf (n);
+                ahead = beside (noteOf (n));
             same = same && i - k >= oldest() && at (i - k).sung >= 0.0f && i - k > start;
-            sum += weight * (ahead + (same ? (float) at (i - k).was : (float) current));
+            sum += weight * (ahead + (same ? beside (at (i - k).was) : (float) current));
             all += 2.0f * weight;
         }
         return sum / all + (float) lowest;
@@ -1361,6 +1379,13 @@ private:
             const float wantedGrip = 1.0f - path.getSlide();
             grip = starts ? wantedGrip : grip + (1.0f - std::exp (-seconds / 0.012f)) * (wantedGrip - grip);
             const float furthest = looksAhead() ? 12.0f : 0.5f * widest + 1.1f; // who can't look ahead lets go of a voice that has left
+            // A creaking voice is heard an octave lower from one wave to the next. That is no reason to pull it up. (A voice that
+            // gets as far away by sliding there is.)
+            fresh = std::abs (out - away) > 2.0f ? 0.02f : fresh - seconds;
+            away = out;
+            if (fresh > 0.0f || std::abs (out) < std::abs (out - octave))
+                octave = out - NotePath::inOctave (out);
+            out -= octave;
             out = grip * juce::jlimit (-furthest, furthest, out);
         }
         const auto corrected = [&] (float by) { return now.correct * std::copysign (std::max (0.0f, std::abs (by) - now.tolerance), by); };
@@ -1400,7 +1425,7 @@ private:
     {
         chooser.reset();
         note = -1;
-        holding = swing = 0.0f;
+        holding = swing = octave = away = fresh = 0.0f;
     }
 
     void playVoice (int number, float* left, float* right, int n, std::int64_t begin) noexcept
@@ -1471,6 +1496,8 @@ private:
     float holding = 0.0f, swing = 0.0f, sungBefore = -1.0f;
     double singing = 0.0; // samples since the last breath or consonant
     float widest = 1.0f; // semitones
+    float octave = 0.0f; // 12 or -12 while the note is heard that far off
+    float away = 0.0f, fresh = 0.0f; // from the note, and more than 0 just after the voice or the note went somewhere else at once
     float grip = 1.0f; // 0..1: how firmly the voice is held to its note
     int note = -1;
     float bend = 0.0f, shake = 0.0f, wobble = 0.0f, breath = 0.0f;
