@@ -20,6 +20,10 @@ namespace afax
     - Broken Digital: a failing codec. Mu-law steps plus random freezes and dropouts;
       Glitch sets how often.
 
+    45 to 33 (D135): the record was sampled at 45 rpm and tuned back down. The converter then holds
+    only 33 1/3 / 45 of its samples for every second of music, and gets the pitch right by playing
+    some of them twice. Works with every model.
+
     v0.7.0: Beat Glitch cuts the sound up in time with the song before it is crushed, and
     Wobble can follow the tempo. */
 class Bittikrassari final : public EffectBase
@@ -30,6 +34,7 @@ public:
     enum P { bits, rate, noiseAmt, wobble, wobbleRate, quantizer, antiAlias, smooth, jitter, model, glitch,
              level, // v0.6.0
              beat, beatWhen, beatSlice, gatePattern, wobbleSync, wobbleNote, // v0.7.0
+             trick, // after v1.3.0
              numParams };
     enum Model { free, sampler, console, broken };
 
@@ -57,6 +62,10 @@ public:
         addChoice (g, "gatepattern", "Gate Pattern", dsp::BeatGlitch::patternNames(), 0, false);
         addBool (g, "wobblesync", "Wobble Sync", false, false);
         addChoice (g, "wobblenote", "Wobble Note", noteDivisionNames(), 6, false); // 1/8
+        // After v1.3.0 (appended).
+        setVersionHint (8);
+        addBool (g, "trick", "45 to 33", false, true);
+        showBehind ("trick", "model");
     }
 
     void prepare (const juce::dsp::ProcessSpec& spec) override
@@ -69,8 +78,8 @@ public:
 
     void reset() override
     {
-        phase = 1.0f;
-        sampling = false;
+        phase = storePhase = 1.0f;
+        sampling = storing = false;
         converters.reset();
         lfo.reset();
         glitchLeft = 0;
@@ -94,6 +103,13 @@ public:
         const bool sm = mdl == sampler || (mdl == free && pb (smooth));
         // Whatever stood still until now starts empty (D102).
         const bool aaStarts = aaOn.starts (aa), smStarts = smOn.starts (sm), consoleStarts = consoleOn.starts (mdl == console);
+        const bool twoClocks = clock.speedUp > 1.0f;
+        if (trickOn.starts (twoClocks))
+        {
+            storePhase = phase;
+            for (auto& v : converters)
+                v.stored = v.held; // what is in there may be long gone
+        }
         for (auto& v : converters)
         {
             if (aaStarts)
@@ -106,7 +122,7 @@ public:
                 v.rcTop.reset();
             }
             if (aa)
-                v.preLp.setup (false, clock.perSecond, clock.rate * (mdl == sampler ? 0.5f : 0.45f), mdl == sampler ? 2 : 4); // the sampler's filter is gentle
+                v.preLp.setup (false, clock.perSecond, clock.rate / clock.speedUp * (mdl == sampler ? 0.5f : 0.45f), mdl == sampler ? 2 : 4); // the sampler's filter is gentle
             if (sm)
                 v.postLp.setup (false, clock.perSecond, clock.rate * 0.45f, mdl == sampler ? 2 : 4);
             if (mdl == console)
@@ -128,13 +144,15 @@ public:
                 float v = aa ? converter.preLp.process (x[i], ch) : x[i];
                 if (mdl == sampler)
                     v = std::tanh (1.3f * v) / std::tanh (1.3f); // the input stage runs out of headroom
-                if (sampling)
+                if (storing)
                 {
                     float q = quantize (v, clock.levels, quant, dither[(size_t) ch]);
                     if (mdl == console) // uneven DAC steps: the louder steps are slightly bigger
                         q = (q < 0.0f ? -1.0f : 1.0f) * std::pow (std::abs (q), 0.92f);
-                    converter.held[(size_t) ch] = q;
+                    (twoClocks ? converter.stored : converter.held)[(size_t) ch] = q;
                 }
+                if (twoClocks && sampling)
+                    converter.held[(size_t) ch] = converter.stored[(size_t) ch]; // the one before again, when there is no new one yet
                 float y = converter.held[(size_t) ch];
                 if (sm)
                     y = converter.postLp.process (y, ch);
@@ -171,16 +189,19 @@ public:
     {
         const int mode = pi (beat);
         if (mode == dsp::BeatGlitch::off)
-            return {};
+            return pb (trick) ? "Sampled at 45, played at 33: stores " + format (std::min (p (rate), (float) sr) / fasterBy, Unit::Hz) : juce::String();
         return dsp::BeatGlitch::modeNames()[mode] + ", " + noteDivisionNames()[pi (beatSlice)] + ", " + dsp::BeatGlitch::whenNames()[pi (beatWhen)].toLowerCase();
     }
 
 private:
+    static constexpr float fasterBy = 45.0f * 3.0f / 100.0f; // 45 against 33 1/3 rpm
+
     /** What the converters tick by during one block. */
     struct Clock
     {
         double perSecond = 44100.0; // decisions a second: what to hold, and when to fail
         float rate = 44100.0f, wobble = 0.0f, wobbleHz = 1.0f, jitter = 0.0f, failures = 0.0f; // glitches a second
+        float speedUp = 1.0f; // how much faster than it plays the sound was sampled
         float levels = 1.0f, noise = 0.0f;
         bool inTime = false; // then Wobble follows the song: where it is, and how far it gets in a sample
         double wobblePos = 0.0, wobbleStep = 0.0;
@@ -195,6 +216,7 @@ private:
         k.wobbleHz = p (wobbleRate);
         k.jitter = p (jitter) / 100.0f;
         k.failures = pi (model) == broken ? 3.0f * p (glitch) / 100.0f : 0.0f;
+        k.speedUp = pb (trick) ? fasterBy : 1.0f;
         k.levels = std::pow (2.0f, p (bits) - 1.0f);
         k.noise = p (noiseAmt) / 100.0f;
         k.inTime = pb (wobbleSync);
@@ -203,7 +225,7 @@ private:
         return k;
     }
 
-    /** Sample `i` of a block: does the converter take a new value now, and does the connection hold? */
+    /** Sample `i` of a block: does the converter store a new value now, does it play one, and does the connection hold? */
     void tick (const Clock& k, int i, int nch) noexcept
     {
         if (converters.isFirst())
@@ -228,6 +250,14 @@ private:
         sampling = phase >= 1.0f;
         if (sampling)
             phase -= std::floor (phase);
+        storing = sampling;
+        if (k.speedUp > 1.0f) // one clock for both, as in the machine, so Wobble and Jitter move them together
+        {
+            storePhase += r / k.speedUp / (float) k.perSecond;
+            storing = storePhase >= 1.0f;
+            if (storing)
+                storePhase -= std::floor (storePhase);
+        }
 
         if (k.failures > 0.0f)
         {
@@ -239,10 +269,10 @@ private:
                 glitchLeft = (int) ((0.015f + 0.035f * (0.5f + 0.5f * rng.next())) * (float) k.perSecond);
             }
             if (glitchLeft > 0 && ! glitchMute)
-                sampling = false; // frozen: keep repeating the last value
+                sampling = storing = false; // frozen: keep repeating the last value
         }
 
-        if (sampling)
+        if (storing)
             for (int ch = 0; ch < nch; ++ch)
                 dither[(size_t) ch] = k.noise * (rng.next() + rng.next()) * 0.5f / k.levels * 2.0f;
     }
@@ -265,18 +295,18 @@ private:
     }
 
     double sr = 44100.0;
-    float phase = 1.0f;
-    bool sampling = false;
+    float phase = 1.0f, storePhase = 1.0f;
+    bool sampling = false, storing = false; // the same, unless 45 to 33 is on
     std::array<float, 2> dither {};
     // At higher sample rates several converters take the samples in turns. They hold on to them at the same moments.
     struct Converter
     {
-        std::array<float, 2> held {};
+        std::array<float, 2> held {}, stored {};
         dsp::CutFilter preLp, postLp;
         dsp::OnePole dcCut, rcTop;
     };
     dsp::InTurns<Converter> converters;
-    dsp::Switch aaOn, smOn, consoleOn;
+    dsp::Switch aaOn, smOn, consoleOn, trickOn;
     int glitchLeft = 0;
     bool glitchMute = false;
     float gate = 1.0f;
