@@ -90,6 +90,7 @@ namespace
             t[(size_t) EffectId::hanuri] = R { { "detune", 0.0f }, { "level", 0.0f, 1.0f, 0.6f, 100.0f, { "killdry", choice ({ 0 }) } }, { "mix", 0.0f, 1.0f, 0.0f, 100.0f, { "killdry", choice ({ 1 }) } },
                                                { "feedback", 0.0f, 0.7f, 0.7f, 92.0f }, { "age", 0.0f } };
             t[(size_t) EffectId::majakka] = R { { "depth", 0.0f }, { "level", 0.0f } };
+            t[(size_t) EffectId::hella] = R { { "low", 0.0f }, { "lowcut", 0.0f }, { "mid", 0.0f }, { "high", 0.0f }, { "highcut", 0.0f }, { "drive", 0.0f }, { "level", 0.0f } };
             return t;
         }();
         return all[(size_t) id];
@@ -123,6 +124,7 @@ namespace
             case EffectId::portsari:      return "range";
             case EffectId::hanuri:        return "detune";
             case EffectId::majakka:       return "rate";
+            case EffectId::hella:         return "mid";
             case EffectId::count:         break;
         }
         return "";

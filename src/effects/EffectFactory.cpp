@@ -5,6 +5,7 @@
 #include "Dissari.h"
 #include "Flainsari.h"
 #include "Hanuri.h"
+#include "Hella.h"
 #include "Iikuu.h"
 #include "Limitteri.h"
 #include "Loyly.h"
@@ -62,6 +63,7 @@ namespace
         add<Portsari> (result, only);
         add<Hanuri> (result, only);
         add<Majakka> (result, only);
+        add<Hella> (result, only);
 
         for (size_t i = 0; i < result.size(); ++i)
             jassert (result[i] == nullptr || (size_t) result[i]->getId() == i);

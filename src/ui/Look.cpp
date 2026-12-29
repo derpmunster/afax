@@ -43,6 +43,7 @@ const Look& getLook (EffectId id)
         case EffectId::portsari:      return doorLook;
         case EffectId::hanuri:        return pavilionLook;
         case EffectId::majakka:       return lighthouseLook;
+        case EffectId::hella:         return stoveLook;
         case EffectId::count:         break;
     }
     return examLook;
@@ -72,6 +73,7 @@ juce::String mainControlOf (EffectId id)
         case EffectId::portsari:      return "portsari.threshold";
         case EffectId::hanuri:        return "hanuri.detune";
         case EffectId::majakka:       return "majakka.depth";
+        case EffectId::hella:         return "hella.low";
         case EffectId::iikuu:
         case EffectId::moltibandi:
         case EffectId::masteri:

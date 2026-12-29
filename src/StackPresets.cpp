@@ -115,6 +115,12 @@ const std::vector<StackPreset>& getStackPresets()
             { E::hanuri, "Guitar: Eighties Solo, Wide and Wet" },
             { E::diilei, "Guitar: Analog Ping-Pong", { { "level", 18.0f } } },
             { E::riiverbi, "Guitar: Clean Electric, Plate Glow" } } },
+        // With Hella (D172).
+        { "Vocal: Old Studio Chain", "vocal",
+          {
+            { E::hella, "Vocal: Pop, Forward on a Console" },
+            { E::presoori, "Vocal: Tube Opto Leveler" },
+            { E::riiverbi, "Vocal: Plate", { { "level", 12.0f }, { "out_gain", 0.0f } } } } },
         // More for voices
         { "Vocal: Tucked-In Backings", "vocal",
           {
@@ -170,6 +176,10 @@ const std::vector<StackPreset>& getStackPresets()
             { E::iikuu, "Start Here: Bass, Solid on Every Speaker" },
             { E::presoori, "Bass: Even Notes" },
             { E::dissari, "Start Here: Bass, Heard on a Phone", { { "out_gain", 0.6f } } } } },
+        { "Bass: Tubes From End to End", "bass",
+          {
+            { E::hella, "Bass: Finger, Round at the Bottom", { { "level", -2.9f } } },
+            { E::presoori, "Bass: Tube Opto, Round and Even" } } },
         { "Bass: 808, Big and Safe", "bass",
           {
             { E::nakkimuki, "Kick: 808 Sausage" },
@@ -241,6 +251,10 @@ const std::vector<StackPreset>& getStackPresets()
           {
             { E::diilei, "Send: Vocal Delay, Echo Only" },
             { E::riiverbi, "Vocal: Dark Chamber" } }, "only the echoes are heard" },
+        { "Mix Bus: Two Old Racks", "fullmix",
+          {
+            { E::hella, "Mix Bus: The Old Low Trick, Gently" },
+            { E::presoori, "Mix Bus: Console Bus Glue" } } },
         { "Mix Bus: Two-Step Glue", "fullmix",
           {
             { E::presoori, "Mix Bus: Classic Glue", { { "threshold", -20.0f }, { "ratio", 2.0f }, { "attack", 30.0f }, { "saturation", 0.0f }, { "makeup", -0.9f } } },

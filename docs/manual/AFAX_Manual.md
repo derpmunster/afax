@@ -9,7 +9,7 @@
 
 ### What is ÄfÄX?
 
-ÄfÄX (say it "ef-ax", like a Finn saying "FX") is one plugin that holds 23 audio effects, up to eight of them in a chain: EQ, compressors, a mastering chain, delay, reverb, flanger, phaser, distortion, bitcrusher, a fattener, a limiter, a de-esser, chorus, analog warmth, a filter, a pitch and voice changer, pitch correction, a gate, vocal air, detune with pitch echo and tremolo. You pick an effect from the menu at the top, add more with **+ Add effect**, or load a ready-made **stack**. Only the effects in the chain use CPU and memory. Every effect has a short Simple view, a full Advanced view and its own folder of factory presets named after the job they do.
+ÄfÄX (say it "ef-ax", like a Finn saying "FX") is one plugin that holds 24 audio effects, up to eight of them in a chain: EQ, compressors, a mastering chain, delay, reverb, flanger, phaser, distortion, bitcrusher, a fattener, a limiter, a de-esser, chorus, analog warmth, a filter, a pitch and voice changer, pitch correction, a gate, vocal air, detune with pitch echo, tremolo and a vintage EQ. You pick an effect from the menu at the top, add more with **+ Add effect**, or load a ready-made **stack**. Only the effects in the chain use CPU and memory. Every effect has a short Simple view, a full Advanced view and its own folder of factory presets named after the job they do.
 
 ### Quick Start in 30 seconds
 
@@ -58,7 +58,7 @@ Close your DAW first, click through the pages, and open the DAW again. Everythin
 
 ### The 2am explanation
 
-Think of ÄfÄX as a rack with 23 units to choose from and room for eight of them. It opens with one. Need an EQ? Iikuu. Need grit? Räyhääjä. Want another effect after it? Click **+ Add effect**, and the sound goes through both, from left to right. Only the effects in the chain use CPU and memory, and one that has nothing to do goes to sleep.
+Think of ÄfÄX as a rack with 24 units to choose from and room for eight of them. It opens with one. Need an EQ? Iikuu. Need grit? Räyhääjä. Want another effect after it? Click **+ Add effect**, and the sound goes through both, from left to right. Only the effects in the chain use CPU and memory, and one that has nothing to do goes to sleep.
 
 The "advanced but simple" bit comes from the two views. **Simple** shows the 5 to 7 controls you'll touch 90 % of the time. **Advanced** shows every control, grouped in rows. The controls always sit in the same places, and every effect has its own faceplate, so you can tell at a glance which one is open: Monistaja is an office copier, Kaikuu a submarine's sonar, Kaivo a well, Maisteri a university book, Peikko a troll in the forest, Takakontti a subwoofer in a car boot, and so on.
 
@@ -130,7 +130,7 @@ The **first effect you loaded** has all its controls in your DAW's list, as befo
 
 | Element | What it does | Technical | Try This |
 |---|---|---|---|
-| **Effect name** (`effect`) | It's a menu: click the name to put another of the 23 effects in this place. | Choice 0–22, default Iikuu. Only the chosen effect allocates memory. 30 ms crossfade on switch. | Automate it for a drop: EQ in the verse, Räyhääjä in the chorus. |
+| **Effect name** (`effect`) | It's a menu: click the name to put another of the 24 effects in this place. | Choice 0–23, default Iikuu. Only the chosen effect allocates memory. 30 ms crossfade on switch. | Automate it for a drop: EQ in the verse, Räyhääjä in the chorus. |
 | **‹ Preset box ›** | Shows the loaded preset. Click it to open the preset browser (below). The arrows step to the previous/next preset, and stay inside the filters you set in the browser. | Loading a preset is one undo step. | Step through *Start Here* with the arrows while the track plays. |
 | **Save** | Saves your settings as a user preset. Give it a Purpose and a Source, and the browser's filters find it too. | `.afaxpreset` files in `Documents/AfAX/Presets/<effect>/`. | — |
 | **Bypass** (`bypass`) | You hear the dry input: the whole chain is out. The faceplate loses its signal color, so you can see it from across the room. | Ramps the wet amount to 0, delay-compensated. Default Off. | Use with Level Match on for honest A/B. |
@@ -252,7 +252,7 @@ The bead on the knob shows where the control is right now. The knob itself, and 
 | **Delta** | — | — | — | Checking what an EQ cut, de-esser or compressor removes | — | Turn it off before you bounce, or you'll print only the difference. |
 | **Level Match** | — | — | — | A/B, preset shopping | — | Turn it off while you set a limiter's loudness, because it undoes the loudness you just added. |
 
-### 4.2 The 23 effects
+### 4.2 The 24 effects
 
 Each table lists the **Simple-view** controls with exact ranges and defaults from the code, and what they sound like low → mid → high. The other controls are named under each table; full ranges are in the Preset Reference appendix and `inventory.md`.
 
@@ -815,7 +815,6 @@ Advanced: **Attack** (0.05–100 ms, 0.3): turn it up if a bass or a pad clicks.
 **Ducking: Portsari or PaineKompura?** PaineKompura goes down more when the kick is louder. Portsari always goes down by Range, for as long as Hold says.
 **Where in the chain:** first, before compressors. A compressor brings the bleed up, and then the gate has a harder job.
 **Good to know:** a gate doesn't remove noise *under* a sound, only in its pauses.
-
 ---
 
 #### Hanuri (Detune & Pitch Echo) · key `hanuri`
@@ -859,6 +858,29 @@ Advanced: **Lean** (−100 to +100 %, 0): to the right it comes quickly and goes
 **A pad that makes room for the kick:** the preset **House: Chords That Bounce Off the Kick** has Start at 180°, so the sound is down on the beat and back up between. It needs no sidechain, but the kick has to be on every beat.
 **Majakka or Motion?** Motion moves any one control of any effect. Majakka splits lows from highs, goes from side to side and behaves like the old gear.
 **Good to know:** a tremolo takes loudness away. Majakka gives half of it back, and Level does the rest.
+
+---
+
+#### Hella (Vintage EQ) · key `hella`
+Two old equalizers with a few big knobs. *Hella* is a kitchen stove: every knob has a ring, and you only choose which one it stands on. Where Iikuu can draw any curve, Hella is quick, and hard to get wrong. **Best on:** kicks, basses, vocals, and a whole mix that needs a little weight and shine.
+
+| Control | ID | Range (default) | Low → Mid → High |
+|---|---|---|---|
+| Low | `hella.low` | −16 to +16 dB (0) | −6 slimmer → +4 fuller → +10 heavy |
+| Low Cut | `hella.lowcut` | 0–16 dB (0) | beside Low: 3 a little tidier → 7 heavy and clean → 12 hollow. Alone it thins the sound |
+| Mid | `hella.mid` | −16 to +16 dB (0) | −5 clears a boxy sound → +3 forward → +8 honky |
+| High | `hella.high` | −16 to +16 dB (0) | −4 softer → +4 shine → +10 all air |
+| Drive | `hella.drive` | 0–100 % (15) | 0 off → 30 warm → 60 thick → 90 dirty |
+| Low At | `hella.lowat` | 20, 30, 35, 60, 100, 110, 220 Hz (60) | the ring for Low and for Low Cut: 30 deep → 60 a kick's weight → 220 a snare's body |
+| High-Pass | `hella.highpass` | Off, 50, 80, 160, 300 Hz (Off) | takes away what lies below, 18 dB an octave |
+| Mid At | `hella.midat` | 200 Hz–7.2 kHz, ten rings (700 Hz) | 360 body → 700 wood → 3.2k words and attack |
+| High At | `hella.highat` | 3, 4, 5, 8, 10, 12, 16 kHz (10) | 5 attack → 10 shine → 16 air |
+| Model | `hella.model` | Tube / Console (Tube) | **Tube:** broad bells, even overtones from Drive. **Console:** firm shelves, odd overtones, and the lows give in first |
+
+Advanced: **Width** (0–100 %, 50): how wide Mid is, and in Tube also High. **High Cut** (0–16 dB, 0) and **High Cut At** (5, 10, 20 kHz): rounds off the top; with High up at 5 kHz it keeps the attack and loses the fizz. **Level** (−24 to +12 dB, 0).
+**The old low trick:** turn Low and Low Cut up together, on the same ring. On most equalizers that would cancel. Here the two curves have different corners, so the bottom gets heavier while the mud above it goes. The graph shows both curves thin and what comes of them thick. Try **Kick: The Old Low Trick at 60**.
+**Where in the chain:** before the compressor to shape what it reacts to, after it for the last touch.
+**Which one, Hella or Iikuu?** Hella for broad strokes and color. Iikuu for one ringing note, narrow cuts, and bands that move with the sound.
 
 > **Try This (whole section):** On any effect, set Mix to 0 %, then slowly bring it up while watching Level Match's readout. The point where it starts to sound "different" rather than "louder" is usually your Mix setting.
 
@@ -926,6 +948,8 @@ Advanced: **Lean** (−100 to +100 %, 0): to the right it comes quickly and goes
 | Echoes that climb | Hanuri › **Guitar: Stairs of Fourths** | Hanuri › FX: Rocket, Up and Away (hardly ever ends) |
 | Guitar, old amp tremolo | Majakka › **Start Here: Guitar, Brown Amp Swirl** or **Start Here: Guitar, Surf Chop** | Majakka › FX: Morse From the Rock (a rhythm, not a tremolo) |
 | Electric piano, side to side | Majakka › **Start Here: Keys, Stage Piano Side to Side** | Majakka › Keys: Electric Piano, Hard Left and Right (jumps in time with the song) |
+| Kick or bass, heavier but not muddy | Hella › **Start Here: Kick, Heavy but Not Muddy** | Iikuu › a low shelf (brings the mud up too) |
+| Vocal, quick shape and shine | Hella › **Start Here: Vocal, Finished in Three Knobs** | Hella › Vocal: Ethereal, Only Light (nothing below the air) |
 | Vocal, deeper but the same tune | Peikko › **Start Here: Vocal, Same Tune, Bigger Singer** | Peikko › Hip-Hop: Vocal Hook, Octave Down (moves the tune too) |
 | Thin kick, real sub | Nakkimuki › **Kick: Thin Sample, Real Chest** | Iikuu › a low shelf (there is nothing down there to turn up) |
 | S sounds in a finished song | Shhh! › **Mix Bus: Sharp Singer, Finished Song** | Shhh! › Vocal: Bright Voice (made for a voice on its own, hits the hats too) |
@@ -1087,7 +1111,7 @@ Latencies add up along the chain, and ÄfÄX reports the sum to your DAW, which 
 | | |
 |---|---|
 | **Product** | ÄfÄX (file name AfAX), version {{VERSION}} |
-| **Effects** | 23, up to eight at a time in one chain |
+| **Effects** | 24, up to eight at a time in one chain |
 | **Parameters** | {{PARAMS}} ({{GLOBAL_PARAMS}} global + {{EFFECT_PARAMS}} effect), all automatable |
 | **Factory presets** | {{PRESETS}}, and {{STACKS}} stacks |
 | **Formats** | Windows x64: VST3, CLAP, FL Studio native · macOS (Universal: Apple Silicon + Intel, macOS 11+): VST3, AU, CLAP |

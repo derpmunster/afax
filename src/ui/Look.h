@@ -39,6 +39,6 @@ void drawPlainPlate (juce::Graphics&, const Look::Areas&, const Inks&);
 
 // One file each in ui/faceplates.
 extern const Look blizzardLook, bookLook, bootLook, cupLook, denimLook, doorLook, examLook, forestLook, garageLook, ledgerLook, lighthouseLook, mopedLook, officeLook, pavilionLook, quietLook, rayGunLook,
-                  recyclingLook, saunaLook, siteLook, sonarLook, tankLook, toyLook, wellLook;
+                  recyclingLook, saunaLook, siteLook, sonarLook, stoveLook, tankLook, toyLook, wellLook;
 
 } // namespace afax

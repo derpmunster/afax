@@ -537,6 +537,22 @@ namespace
             { "majakka.drive", "Only in Harmonic and Tube: how rough it gets on the way down, and how much louder notes push through." },
             { "majakka.width", "How far the right side is behind the left one. At 100 % they take turns." },
             { "majakka.level", "How loud it comes out." },
+
+            // Hella
+            { "hella.model", "Tube has broad curves and a warm push. Console has firmer ones, and its lows give in first." },
+            { "hella.low", "Turns the bottom up or down, around Low At." },
+            { "hella.lowat", "Which ring Low and Low Cut stand on. Lower is deeper, higher is fuller." },
+            { "hella.lowcut", "Turn it up together with Low: the bottom stays heavy and the mud above it goes. Alone, it thins the sound." },
+            { "hella.mid", "Turns the middle up or down, around Mid At." },
+            { "hella.midat", "Where Mid works. 360 Hz is body, 700 Hz wood, 3.2 kHz words and attack." },
+            { "hella.high", "Turns the top up or down, around High At. Broad and soft, so it can take a lot." },
+            { "hella.highat", "Where High works. 5 kHz is attack, 10 kHz shine, 16 kHz air." },
+            { "hella.drive", "Heats up the tubes or the transformer after the curves. Tube gets thicker, Console gets firmer lows." },
+            { "hella.level", "Volume at the end. Use it to bring back the loudness that the curves have added." },
+            { "hella.width", "How wide Mid is, and in Tube also High. Low is a narrow peak, high a broad lift." },
+            { "hella.highcut", "Rounds off the top. With High up at 5 kHz it keeps the attack and loses the fizz." },
+            { "hella.highcutat", "Where High Cut works. 5 kHz is dark, 20 kHz only takes the last edge off." },
+            { "hella.highpass", "Takes away what lies below, steeply, like the filter on a console. For rumble and for thin guitars." },
         };
         return t;
     }

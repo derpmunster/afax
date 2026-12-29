@@ -29,6 +29,7 @@ static const std::array<EffectInfo, numEffects> effects {{
     { EffectId::portsari,      "portsari",      "Portsari",                                     "Gate",                   "Bouncer at the door",  { 0xff4b1c2c, 0xff17131a, 0xfff8ece6, 0xfff8ece6, 0xffff8fb0, 0xffcfa65a, 0xff7a4038, 0xffeadccb } },
     { EffectId::hanuri,        "hanuri",        "Hanuri",                                       "Detune & Pitch Echo",    "Dance pavilion",       { 0xfff2b8a0, 0xff1f4a3c, 0xfffff6e6, 0xff2a1210, 0xff93162c, 0xfffbf1da, 0xff1f4a3c, 0xff3a1a18 } },
     { EffectId::majakka,       "majakka",       "Majakka",                                      "Tremolo",                "Lighthouse",           { 0xff14505e, 0xfff2ece0, 0xff12303a, 0xfff4f7f5, 0xffffd45e, 0xffd8402f, 0xff9bd6df, 0xfff2ece0 } },
+    { EffectId::hella,         "hella",         "Hella",                                        "Vintage EQ",             "Kitchen stove",        { 0xff454d20, 0xfff1ead6, 0xff22260f, 0xfff9f5e6, 0xffffb35c, 0xfff1ead6, 0xffff6a2a, 0xfff1ead6 } },
 }};
 // clang-format on
 

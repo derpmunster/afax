@@ -481,6 +481,19 @@ void drawPictogram (juce::Graphics& g, juce::Rectangle<float> area, EffectId id,
             p.rect (8.0f, 42.0f, 32.0f, 4.0f);
             break;
         }
+        case EffectId::hella: // a stove with a pot on it
+        {
+            p.rect (6.0f, 20.0f, 36.0f, 26.0f, 2.0f);
+            p.rect (22.0f, 6.0f, 15.0f, 12.0f, 1.5f);
+            p.line ({ { 22.0f, 9.0f }, { 13.0f, 9.0f } }, 3.0f, true);
+            p.colour (ground);
+            for (float x : { 13.0f, 20.5f, 28.0f, 35.5f })
+                p.disc (x, 25.5f, 2.0f);
+            p.rect (11.0f, 31.0f, 26.0f, 11.0f, 1.5f);
+            p.colour (accent);
+            p.rect (13.5f, 33.5f, 21.0f, 6.0f, 1.0f);
+            break;
+        }
         case EffectId::count:
             break;
     }

@@ -350,3 +350,10 @@ Brief: `docs/prompts/INSTALLER_1_0.md` (approved by Eetu, 2026-12-22). From here
 | Rhythms like a lighthouse's (D167) | built |
 | Presets and stacks | 45 presets, set on 82 recordings, and three stacks |
 | CPU | 0.1 to 0.35 % of one core |
+
+## After v1.3: Hella, the 24th effect (2026-12-29)
+
+| Item | Status |
+| --- | --- |
+| Two vintage equalizers with fixed rings, a low boost and cut that don't cancel, and Drive (D170, D171). Number 8 of the vintage gear suggestions | done; Eetu approved the sound, the name and the look |
+| Presets and stacks (D172) | 48 presets, set on 82 recordings, and three stacks |

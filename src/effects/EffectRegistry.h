@@ -36,6 +36,7 @@ enum class EffectId : int
     portsari,        // Gate
     hanuri,          // Detune and pitch echo
     majakka,         // Tremolo
+    hella,           // Vintage EQ
     count
 };
 
