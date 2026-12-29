@@ -25,7 +25,7 @@ namespace
         auto stroke = [&] (const char* d, juce::Colour c, float w) { g.setColour (c); g.strokePath (svg (d), juce::PathStrokeType (w * s, juce::PathStrokeType::curved, juce::PathStrokeType::rounded), place); };
 
         const float opening = r.on ? r.as<Portsari>().getOpening() : 0.0f;
-        const juce::Colour black (0xff121015), coat (0xff1d1a22), fold (0xff3b3644), skin (0xffe2ab8a), street (0xff2a262d),
+        const juce::Colour black (0xff121015), polo (0xff1d1a22), fold (0xff3b3644), skin (0xffe2ab8a), street (0xff2a262d),
                            brick (inks.third), mortar (brick.darker (0.35f)), light (0xffffd98a), leaf (0xff254a52), leafEdge (0xff3b6b74);
 
         // The wall and the street.
@@ -112,30 +112,37 @@ namespace
         place = place.translated (shift * s, 0.0f);
         fill ("M123 112 L124 154 L139 154 L140 122 L142 122 L143 154 L158 154 L159 112Z", black);
         fill ("M121 158 Q121 152 128 152 L139.5 152 L139.5 158Z M161 158 Q161 152 154 152 L142.5 152 L142.5 158Z", black);
-        fill ("M118 122 L118 78 Q118 65 131 63 L151 63 Q164 65 164 78 L164 122 Q141 127 118 122Z", coat);
-        fill ("M134 63 L148 63 L141 78Z", juce::Colour (0xffefe6d6));
-        fill ("M139.4 65 L142.6 65 L143.6 77 L141 81 L138.4 77Z", inks.signal);
+        fill ("M118 122 L118 78 Q118 65 131 63 L151 63 Q164 65 164 78 L164 122 Q141 127 118 122Z", polo);
         fill ("M134.5 54 L147.5 54 L147.5 63 Q141 68 134.5 63Z", skin.darker (0.18f));
+        fill ("M133 60.5 L141 66.5 L137 71 L130.5 63.5Z M149 60.5 L141 66.5 L145 71 L151.5 63.5Z", fold); // the collar
         disc (128.9f, 45.0f, 2.8f, skin);
         disc (153.1f, 45.0f, 2.8f, skin);
+        rect (127.5f, 73.0f, 27.0f, 14.0f, juce::Colour (0xffffd800)); // the tag that the job requires
+        g.setColour (black);
+        g.setFont (type::semibold (15.0f * s));
+        g.drawText ("JV", box (127.5f, 73.0f, 27.0f, 14.0f), juce::Justification::centred, false);
         fill ("M129.5 40 Q129.5 28 141 28 Q152.5 28 152.5 40 L152 50 Q150.5 60 141 60 Q131.5 60 130 50Z", skin);
         fill ("M130.5 41 L151.5 41 L150.5 46.5 Q147 48.5 142.5 45.5 L139.5 45.5 Q135 48.5 131.5 46.5Z", black); // sunglasses at night
         stroke ("M154 46 Q157 52 153.5 57 Q152 60 153 64", juce::Colour (0xffefe6d6), 1.0f); // the earpiece
         if (opening > 0.5f)
         {
             stroke ("M137 53.6 Q141 56.6 145 53.6", black, 1.3f);
-            stroke ("M124 76 Q112 88 106 94", coat, 10.0f); // this way, please
+            stroke ("M116 84 Q110 90 106 94", skin, 7.0f); // this way, please
+            stroke ("M124 76 L116 84", polo, 10.5f);
             disc (103.0f, 96.5f, 4.6f, skin);
-            stroke ("M159 74 L160 98 Q160 106 156 112", fold, 1.4f);
-            disc (158.0f, 118.0f, 4.6f, skin);
+            stroke ("M159.5 94 L160 114", skin, 7.0f);
+            stroke ("M158.5 76 L159.5 93", polo, 10.5f);
+            stroke ("M153.6 78 L154.4 96", fold, 1.2f);
+            disc (160.0f, 118.0f, 4.6f, skin);
         }
         else
         {
             stroke ("M137.5 54.4 L144.5 54.4", black, 1.3f);
-            stroke ("M124 78 L124 94 L148 90", coat.brighter (0.12f), 9.5f);
-            stroke ("M158 78 L158 95 L134 92", coat.brighter (0.2f), 9.5f);
-            disc (131.5f, 90.5f, 4.6f, skin);
-            stroke ("M130 98.5 L153 100", fold, 1.4f);
+            stroke ("M124 97 L150 93", skin.darker (0.12f), 7.5f);
+            stroke ("M158 97 L132 94", skin, 7.5f);
+            stroke ("M123.5 78 L123 95", polo.brighter (0.1f), 10.0f);
+            stroke ("M158.5 78 L159 95", polo.brighter (0.1f), 10.0f);
+            disc (131.5f, 93.0f, 4.4f, skin);
         }
     }
 } // namespace

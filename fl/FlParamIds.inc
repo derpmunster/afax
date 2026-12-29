@@ -507,6 +507,8 @@
 "viritys.note9",
 "viritys.note10",
 "viritys.note11",
+"presoori.tubetime",
+"presoori.midside",
 "portsari.mode",
 "portsari.threshold",
 "portsari.find",
