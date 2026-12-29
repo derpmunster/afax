@@ -284,6 +284,7 @@ namespace
             { "bittikrassari.smooth", "Rounds off the steps in the output, like an old sampler's filter." },
             { "bittikrassari.jitter", "Makes the sample clock unsteady, for a rough, broken edge." },
             { "bittikrassari.model", "Free uses your own Bits and Rate; the others copy a type of old hardware." },
+            { "bittikrassari.trick", "As if the record was sampled at 45 rpm to save memory, then tuned back down: darker and rougher, at the same pitch." },
             { "bittikrassari.glitch", "How often the sound drops out or freezes. Works with the Broken Digital model." },
             { "bittikrassari.level", "Volume after crushing." },
             { "bittikrassari.beat", "Cuts the sound up in time with the song: repeats, a tape that stops, backwards pieces or a gate." },
