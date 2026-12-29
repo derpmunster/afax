@@ -5,7 +5,9 @@ namespace afax
 
 GainHistoryView::GainHistoryView (Effect& e, juce::RangedAudioParameter& t) : effect (e), threshold (t)
 {
-    setTooltip ("The last five seconds. From the bottom: the level the compressor hears. From the top: how far it turns the sound down. Drag the line to set the Threshold.");
+    lowestDb = threshold.getNormalisableRange().start;
+    setTooltip (effect.isGate() ? "The last five seconds of what the gate hears, in color while the door is open. Drag the line to set the Threshold."
+                                : "The last five seconds. From the bottom: the level the compressor hears. From the top: how far it turns the sound down. Drag the line to set the Threshold.");
     startTimerHz (30);
     timerCallback();
 }
@@ -20,7 +22,7 @@ void GainHistoryView::timerCallback()
         return;
     lastCount = count;
     // After five seconds of silence every moment looks like the one before it.
-    const bool same = juce::approximatelyEqual (t, lastThreshold) && std::equal (moments.begin(), moments.end(), shown.begin(), [] (const GainMoment& a, const GainMoment& b)
+    const bool same = juce::approximatelyEqual (t, lastThreshold) && std::equal (moments.begin(), moments.end(), shown.begin(), [this] (const GainMoment& a, const GainMoment& b)
     {
         return juce::exactlyEqual (juce::jmax (lowestDb, a.levelDb), juce::jmax (lowestDb, b.levelDb)) && juce::exactlyEqual (a.reductionDb, b.reductionDb);
     });
@@ -70,10 +72,16 @@ void GainHistoryView::paint (juce::Graphics& g)
     level.closeSubPath();
     reduction.lineTo (w, 0.0f);
     reduction.closeSubPath();
-    g.setColour (field.interpolatedWith (ink, 0.32f));
+    const auto outside = field.interpolatedWith (ink, 0.32f);
+    g.setColour (outside);
     g.fillPath (level);
-    g.setColour (signal);
-    g.fillPath (reduction);
+    if (effect.isGate())
+        paintGuests (g, columns, outside, field.interpolatedWith (signal, 0.6f));
+    else
+    {
+        g.setColour (signal);
+        g.fillPath (reduction);
+    }
 
     // The scale, over the level. (-12 dB is mostly behind the reduction, so it has a line only.)
     g.setColour (ink);
@@ -95,6 +103,56 @@ void GainHistoryView::paint (juce::Graphics& g)
     g.fillRect (tag);
     g.setColour (ink);
     g.drawText (text, tag, juce::Justification::centred);
+}
+
+void GainHistoryView::paintGuests (juce::Graphics& g, int columns, juce::Colour outside, juce::Colour inside) const
+{
+    const float w = (float) getWidth(), h = (float) getHeight();
+    float deepest = 1.0f; // with a small Range, the door is shut at a small reduction
+    for (const auto& m : moments)
+        deepest = juce::jmax (deepest, m.reductionDb);
+    auto at = [&] (int c)
+    {
+        GainMoment moment { -100.0f, 1000.0f };
+        for (int k = c * numMoments / columns; k < juce::jmax (c * numMoments / columns + 1, (c + 1) * numMoments / columns); ++k)
+        {
+            moment.levelDb = juce::jmax (moment.levelDb, moments[(size_t) k].levelDb);
+            moment.reductionDb = juce::jmin (moment.reductionDb, moments[(size_t) k].reductionDb);
+        }
+        return moment;
+    };
+    // Columns with the door equally far open are one shape, so no seams show between them.
+    constexpr int shades = 12;
+    const float step = w / (float) (columns - 1);
+    juce::Path part;
+    int shade = 0;
+    auto last = at (0);
+    for (int c = 1; c <= columns; ++c)
+    {
+        const auto now = at (juce::jmin (c, columns - 1));
+        const int wanted = c == columns ? 0 : juce::roundToInt ((float) shades * (1.0f - juce::jmin (last.reductionDb, now.reductionDb) / deepest));
+        const float x = step * (float) (c - 1);
+        if (wanted != shade)
+        {
+            if (shade > 0)
+            {
+                part.lineTo (x, h);
+                part.closeSubPath();
+                g.setColour (outside.interpolatedWith (inside, (float) shade / (float) shades));
+                g.fillPath (part);
+                part.clear();
+            }
+            if (wanted > 0)
+            {
+                part.startNewSubPath (x, h);
+                part.lineTo (x, levelToY (last.levelDb));
+            }
+            shade = wanted;
+        }
+        if (shade > 0)
+            part.lineTo (x + step, levelToY (now.levelDb));
+        last = now;
+    }
 }
 
 void GainHistoryView::mouseMove (const juce::MouseEvent& e)

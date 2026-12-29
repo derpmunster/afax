@@ -36,7 +36,9 @@ namespace
     };
 
     // A rough "mix": pink-ish noise, a pulsing bass note and a mid tone. Or a singer.
-    void renderTestSignal (afax::AfaxProcessor& processor, afax::EditorView* view, double seconds, bool sung)
+    enum class Signal { music, voice, snare };
+
+    void renderTestSignal (afax::AfaxProcessor& processor, afax::EditorView* view, double seconds, Signal signal)
     {
         Singer singer;
         constexpr double sr = 48000.0;
@@ -51,7 +53,7 @@ namespace
             for (int i = 0; i < block; ++i)
             {
                 const double t = (double) (k * block + i) / sr;
-                if (sung)
+                if (signal == Signal::voice)
                 {
                     const float v = singer.next (t, sr);
                     buf.setSample (0, i, v);
@@ -59,6 +61,15 @@ namespace
                     continue;
                 }
                 const float white = rng.nextFloat() * 2.0f - 1.0f;
+                if (signal == Signal::snare) // a hit every half second, and the hi-hat that its microphone hears too
+                {
+                    const double since = std::fmod (t, 0.5), hat = std::fmod (t, 0.125);
+                    const float hit = 0.45f * (float) std::exp (-16.0 * since) * ((float) std::sin (2.0 * juce::MathConstants<double>::pi * 190.0 * since) + 0.6f * white);
+                    const float v = hit + 0.012f * (float) std::exp (-30.0 * hat) * white;
+                    buf.setSample (0, i, v);
+                    buf.setSample (1, i, v);
+                    continue;
+                }
                 b0 = 0.99765f * b0 + white * 0.0990460f;
                 b1 = 0.96300f * b1 + white * 0.2965164f;
                 b2 = 0.57000f * b2 + white * 1.0526913f;
@@ -125,7 +136,7 @@ namespace
             processor.serviceEffects();
             afax::AfaxEditor editor (processor);
             editor.setSize (juce::roundToInt (afax::AfaxEditor::baseWidth * scale), juce::roundToInt (afax::AfaxEditor::baseHeight * scale));
-            renderTestSignal (processor, &editor.getView(), 4.0, false);
+            renderTestSignal (processor, &editor.getView(), 4.0, Signal::music);
             editor.getChainBar().refresh();
             save (editor.createComponentSnapshot (editor.getLocalBounds(), true, 1.0f), outDir.getChildFile (name + ".png"));
             return 0;
@@ -216,7 +227,8 @@ int main (int argc, char** argv)
             if (extra == "browser")
                 view->showPresetBrowser (true);
             const bool sung = info.id == afax::EffectId::viritys || (info.id == afax::EffectId::peikko && processor.getState().getRawParameterValue ("peikko.mode")->load() < 0.5f);
-            renderTestSignal (processor, view, 6.0, sung); // long enough to fill the level history
+            const bool gate = info.id == afax::EffectId::portsari; // open in the first picture and shut in the second
+            renderTestSignal (processor, view, gate ? (advanced ? 5.95 : 6.05) : 6.0, gate ? Signal::snare : sung ? Signal::voice : Signal::music); // long enough to fill the level history
 
             if (extra == "windows")
             {

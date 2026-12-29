@@ -463,3 +463,26 @@ Eetu: "we need stacks in the demo reel", "let's use the niilbongo multikits", "q
 **Set on real voices:** nine sung and four spoken takes from VocalSet, plus the test loop. At a normal level each is as loud as its dry voice in the middle of the takes, and never more than 5 dB off on a single one. The first round was too dull: with the presets' own thresholds the de-esser also turned down vowels, by about 3 dB above 5 kHz, so *Bright and Airy* wasn't bright. These stacks give Shhh! a higher threshold and a smaller range; now only the S sounds go down.
 
 **"Subtle EQ and room tuning, maybe delay and chorus. Not formant or pitch changes" (Eetu, later that evening).** So the saturation went out, except for a light tape in the stack that is named after it; every compressor is a gentle leveler; the double in *Wide Lead* became a quiet chorus; and *Over Loud Guitars* lost its second compressor. A held vowel through each stack keeps its pitch within 2 cents and its formants where they were (dry, the same measurement moves by 1.2 cents).
+
+## D125: Portsari is a gate that knows whom to let in (Eetu, 2026-12-29)
+From the research into vintage studio gear: "Portsari sounds good." It is a gate with a bouncer at the door of a disco. *Portsari* is Finnish for a bouncer.
+
+**It listens to a filtered copy.** What gets the door open is filtered; what goes through it isn't. Listen For names the usual cases (Kick, Snare, Toms, Hi-Hat, Vocal, Guitar) instead of two frequencies, and Low Limit and High Limit narrow it further. That is what keeps a hi-hat from opening a snare mic.
+
+**It measures the highest peak of the last few milliseconds, not an average.** The first version followed the wave with a falling curve, and a low note made the gate flutter in time with its own waves. The window is as long as half a wave of the lowest sound that is heard, so a steady note gives a steady level. After a pause the window starts again with the sound; without that, an effect that had rested shut up to 6 ms earlier or later than one that hadn't.
+
+**Three modes, one door.** Gate, Duck (the door shuts when something loud comes) and Expand (it opens bit by bit). PaineKompura still ducks like a compressor, by how loud the key is. Duck here always goes down by Range, however loud the key.
+
+**The sidechain** opens the door for another track: a sub under a kick, or a pad chopped by a hi-hat. With no key routed in, everybody gets in and the status line says so, because a silent track looks like a fault.
+
+**A graph of its own.** The graph that shows a compressor's reduction shows a gate's guests: the level is colored while the door is open.
+
+## D126: Find Threshold tries every threshold at once (2026-12-29)
+A gate has one number that no preset can know: how loud your track is. Find Threshold runs 71 small gates side by side, one for each dB, and counts how often each opens. Between the hits and the bleed there is a stretch where the count stays the same, and the line goes there, a little below the middle so that softer hits get in too. It needs 3 seconds of sound, and up to 10 when there is little to count. Then it switches itself off, like Find Key.
+
+If two seconds of sound go by and nobody gets in, the status line says so and names Find Threshold.
+
+The preset check has 44 presets on 82 recordings at three levels. A track that peaks at -18 dBFS doesn't open a gate that was set for a normal one, so the check doesn't count that against a gate.
+
+## D127: Soft Tail shuts the highs first (2026-12-29)
+A drum that is cut off sounds cut off because its highs stop. Turned down, a real drum loses them first and its body rings on. So Soft Tail splits the sound at 500 Hz while the door shuts, and lets the part above fall up to six times as fast. While the door is open the two halves add up to exactly the sound that came in.

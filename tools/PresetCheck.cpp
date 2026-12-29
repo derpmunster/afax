@@ -92,6 +92,9 @@ juce::StringArray sourcesFor (EffectId id, const juce::String& name)
         return { has ({ "Kick" }) ? "kick" : "bass" };
     if (id == EffectId::viritys) // sings one note at a time
         return { category == "Bass" ? "bass" : category == "Guitar" ? "guitar" : category == "Synth" ? "keys" : "vocal" };
+    if (id == EffectId::portsari && (category == "Fix" || category == "FX" || category == "House" || category == "Sidechain"))
+        return { has ({ "Vocal", "Speech" }) ? "vocal" : has ({ "Amp" }) ? "guitar" : has ({ "Synth" }) ? "keys" : has ({ "Music" }) ? "fullmix"
+                 : has ({ "Sub Tone", "Bass" }) ? "bass" : has ({ "Pad", "Reverb", "Pump" }) ? "pad" : "drums" };
     if (category == "Kick" || (category == "Drums" && has ({ "Kick" }) && ! has ({ "Room for Kick", "Make Room" })))
         return { "kick" };
     if (category == "Snare" || (category == "Drums" && has ({ "Snare", "Clap" })))
@@ -329,7 +332,7 @@ void writeAudio (const juce::File& folder, std::map<juce::String, Buffer>& loops
             continue;
         for (const auto& entry : lister.getPresets().getEntries (id))
         {
-            if (entry.kind != PresetManager::Entry::Kind::factory || entry.factoryIndex >= (int) (getStartHerePresets().size() + getFinishPresets().size() + getPeikkoPresets().size() + getTakakonttiPresets().size() + getViritysPresets().size()))
+            if (entry.kind != PresetManager::Entry::Kind::factory || entry.factoryIndex >= (int) (getStartHerePresets().size() + getFinishPresets().size() + getPeikkoPresets().size() + getTakakonttiPresets().size() + getViritysPresets().size() + getPortsariPresets().size()))
                 continue;
             const bool tail = id == EffectId::riiverbi || id == EffectId::diilei;
             const auto source = sourcesFor (id, entry.name)[0];
@@ -489,7 +492,9 @@ void checkOn (Player& player, const juce::String& name, const juce::String& loop
         };
         const juce::String kind (input);
         const double least = kind == "hot" ? -10.0 : -5.0, most = kind == "quiet" ? 15.0 : 5.0;
-        check (! (level >= least && level <= most), "level");
+        // A gate has one threshold: a much quieter track stays outside until Find Threshold has listened to it.
+        const bool shut = kind == "quiet" && player.p.getEffectHost().get ((int) player.p.getSelectedEffect()).isGate();
+        check (! (level >= least && level <= most) && ! shut, "level");
         check (! (peak <= (kind == "hot" ? 6.0 : 3.0)), "peak");
         check (! (mono <= 5.0), "mono");
         check (name.startsWith ("Kick: ") && lows - level < -5.0 && lows < -5.0, "lows");

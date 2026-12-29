@@ -303,3 +303,13 @@ Brief: `docs/prompts/INSTALLER_1_0.md` (approved by Eetu, 2026-12-22). From here
 | Notes that jump by an octave, ten singers | 0.2 % of the time, with Live 0.6 % (mean) |
 | Quick jumps in hard tune (Eetu's second listen) | no loud note under 0.1 s in 25 takes; heard and liked by Eetu (2026-12-28) |
 | Version number, release notes | done |
+
+## After v1.3: Portsari, the 20th effect (2026-12-29)
+
+| Item | Status |
+| --- | --- |
+| A gate that listens for one instrument, with Duck and Expand (D125). Eetu approved the idea and the name | done, waits for Eetu's ears |
+| Find Threshold sets the line by listening (D126) | done |
+| Soft Tail: the highs go before the lows (D127) | done, waits for Eetu's ears |
+| Presets | 44, set on 82 recordings |
+| CPU | 0.1 to 0.2 % of one core |
