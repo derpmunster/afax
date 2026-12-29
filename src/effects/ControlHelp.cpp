@@ -501,6 +501,25 @@ namespace
             { "portsari.high", "The gate doesn't hear anything higher than this. It works on top of Listen For." },
             { "portsari.scsource", "External: the sidechain input opens the gate instead of the sound itself. For a sub under a kick, or a pad chopped by a hi-hat." },
             { "portsari.sclisten", "Lets you hear what the gate hears, while you set Listen For and the limits." },
+
+            // Hanuri
+            { "hanuri.detune", "Moves the left voice up and the right one down by this much. A few cents make a sound wide without the wobble of a chorus." },
+            { "hanuri.pitch", "Moves both voices, in half steps. With Feedback, every echo moves once more." },
+            { "hanuri.sync", "Takes the time between echoes from the song's tempo: choose a Note instead of a Delay." },
+            { "hanuri.delay", "How late the voices come: 10 to 30 ms thickens, 60 to 120 ms doubles, more is an echo." },
+            { "hanuri.note", "How late the voices come, as a note of the song." },
+            { "hanuri.feedback", "How much of the voices goes round again. Every round is moved by Pitch and Detune once more, so the echoes climb, fall or spread." },
+            { "hanuri.width", "How far apart the two voices are. At 0 % both are in the middle." },
+            { "hanuri.age", "From the clean way of moving a pitch to the first one: clicks, a clock that wanders and a dull top." },
+            { "hanuri.level", "How loud the two voices are beside the sound itself." },
+            { "hanuri.fine", "Moves both voices by less than a half step." },
+            { "hanuri.follow", "Pitch bends only as far as you play hard: a loud hit falls all the way, a soft one stays where it is." },
+            { "hanuri.climb", "Off: every echo has the same pitch, however often it goes round." },
+            { "hanuri.offset", "The right voice comes this much later than the left one, which makes it wider still." },
+            { "hanuri.splice", "How far a voice may run ahead or behind before it jumps back. Short is tight and rough, long is smooth. Auto is 36 ms." },
+            { "hanuri.lowcut", "Keeps the lows out of the voices, so a bass stays in the middle and echoes don't pile up. It works on every round." },
+            { "hanuri.tone", "Takes the highs off the voices, and off every echo once more." },
+            { "hanuri.killdry", "Only the voices, without the sound itself: for a send track, or to change a sound's pitch." },
         };
         return t;
     }

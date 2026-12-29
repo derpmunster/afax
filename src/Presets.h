@@ -34,6 +34,7 @@ const std::vector<FactoryPreset>& getLampPresets();       // and this
 const std::vector<FactoryPreset>& getEchoMachinePresets(); // and this
 const std::vector<FactoryPreset>& getTuiskePresets();     // and this
 const std::vector<FactoryPreset>& getPortsariPresets();   // and this
+const std::vector<FactoryPreset>& getHanuriPresets();     // and this
 
 /** Every factory preset is named "<Category>: <name>", with the category from this
     list. Frozen in v0.5.0: add categories only when nothing here fits. */
