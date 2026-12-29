@@ -507,6 +507,8 @@
 "viritys.note9",
 "viritys.note10",
 "viritys.note11",
+"presoori.tubetime",
+"presoori.midside",
 "tuiske.air",
 "tuiske.presence",
 "tuiske.body",

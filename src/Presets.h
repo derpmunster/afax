@@ -28,6 +28,7 @@ const std::vector<FactoryPreset>& getFinishPresets();    // and this
 const std::vector<FactoryPreset>& getPeikkoPresets();    // and this
 const std::vector<FactoryPreset>& getTakakonttiPresets(); // and this
 const std::vector<FactoryPreset>& getViritysPresets();    // and this
+const std::vector<FactoryPreset>& getClassicPresets();    // and this
 const std::vector<FactoryPreset>& getTuiskePresets();     // and this
 
 /** Every factory preset is named "<Category>: <name>", with the category from this

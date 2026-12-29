@@ -464,6 +464,32 @@ Eetu: "we need stacks in the demo reel", "let's use the niilbongo multikits", "q
 
 **"Subtle EQ and room tuning, maybe delay and chorus. Not formant or pitch changes" (Eetu, later that evening).** So the saturation went out, except for a light tape in the stack that is named after it; every compressor is a gentle leveler; the double in *Wide Lead* became a quiet chorus; and *Over Loud Guitars* lost its second compressor. A held vowel through each stack keeps its pitch within 2 cents and its formants where they were (dry, the same measurement moves by 1.2 cents).
 
+## D118: PaineKompura models six studio classics (Eetu, 2026-12-29)
+Number 1 of the vintage gear suggestions. The five characters from before are one engine with different numbers, and a blind listener wouldn't name the unit. The six new ones have an engine of their own (`src/dsp/ClassicCompressors.h`) and stand at the end of the Character list, without makers' names: Tube Opto, All Buttons, Tube Bus, Diode Bridge, Console Bus and Talkback Smash.
+
+**How they let go.** The reduction lives in up to three stores that leak at their own speeds, like the capacitors of a release circuit. What the quick one loses while the sound stays loud is filled up again, a little of it into the slow ones. So a single hit is forgotten quickly and a chorus slowly, and nothing has to decide which is which. The opto cell also remembers how hard it has worked in the last seconds.
+
+**What is measured** (`tests/ClassicCompressorTests.cpp`), against what is published:
+
+| Model | Published | Here |
+|---|---|---|
+| Tube Opto | 10 ms attack, half back in 60 ms, the rest in 1 to 15 s | the same |
+| All Buttons | 12:1 to 20:1, attack 20 to 800 us, release 50 to 1100 ms, a lag on the first hit | 16:1, and about 5 dB too much reduction right after the hit |
+| Tube Bus | 1:1 rising to 20:1, six time settings | the same |
+| Diode Bridge | ratios 1.5 to 6, full 5 to 10 dB above the threshold, attack 3 ms, release 100 to 1500 ms or 40 to 800 ms by itself | the same |
+| Console Bus | six attacks, four releases and Auto, ratios 2, 4 and 10 | the same |
+
+**What is judgment,** because no figures were found: everything about Talkback Smash except that it is fixed, fast and hard; the two speeds of the Console Bus's Auto; how far All Buttons overshoots; and how much color each model adds. Nobody here owns the hardware, so Eetu's ears decide.
+
+**Color.** Tube Opto has mostly the second harmonic, the tube pairs of Tube Bus and the diode bridge the third, and the last two have iron that thickens lows first. All Buttons and Talkback Smash get dirtier with the reduction. The dirt of those two follows Threshold, because the originals were driven by their input.
+
+**Old projects** keep their sound: the default and all 74 presets of PaineKompura from before and all stacks give the same samples as 1.3.0, bit for bit. `GrownChoice` can now add more choices than there are gaps between the old ones, so old automation of Character stays where it was.
+
+**Processor time:** 0.35 to 0.5 % of a core, against 0.15 to 0.3 % for the older characters.
+
+## D119: Controls that a model doesn't have step aside (2026-12-29)
+The originals had few controls. A knob that does nothing would be a lie, so it is left out in Simple and faint in Advanced, where everything keeps its place. A knob between two fixed positions keeps standing where it was put, and the bead on its ring shows the position in use. Tube Time appears only with Tube Bus. Mid/Side works with every character and is off by default.
+
 ## D120: Tuiske, vocal air (Eetu, 2026-12-29)
 (D117 to D119 are kept for work on other branches.) The vintage gear research proposed "Avanto (Vocal Air)", after the engineers of the 1970s who ran voices through the encoding half of a tape noise reduction system. Eetu: "Instead of Avanto; Tuiske, blizzard theme." It is the 20th effect. The maker of the original isn't named in the plugin.
 

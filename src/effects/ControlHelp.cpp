@@ -153,7 +153,7 @@ namespace
             { "presoori.attack", "How long a hit passes before the compressor reacts. Longer keeps more punch." },
             { "presoori.release", "How quickly it lets go. Short pumps, long is smooth." },
             { "presoori.makeup", "Volume after compression." },
-            { "presoori.character", "The type of compressor: clean, or modeled on opto, FET, VCA and tube units." },
+            { "presoori.character", "The type of compressor. The last six behave like studio classics, each with its own curve, release and color." },
             { "presoori.knee", "How gradually compression sets in around the threshold." },
             { "presoori.automakeup", "Brings the level back up by about as much as compression takes away." },
             { "presoori.autorelease", "Lets the sound set the release time: quick after peaks, slow on sustained parts." },
@@ -164,6 +164,8 @@ namespace
             { "presoori.schp", "Keeps lows below this frequency from triggering the compressor." },
             { "presoori.saturation", "Adds harmonics after compression for more bite." },
             { "presoori.punch", "Right: every hit snaps harder. Left: hits get softer. It works apart from the compression." },
+            { "presoori.tubetime", "Tube Bus only: how slowly it lets go. 5 and 6 are quick after a single hit and slow after a loud passage." },
+            { "presoori.midside", "Compresses the middle and the sides apart, instead of left and right. Stereo Link has no effect then." },
             { "presoori.sclisten", "Plays what the compressor reacts to, so you can set SC High-Pass by ear. Turn it off when done." },
 
             // Kaikuu
