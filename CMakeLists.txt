@@ -73,6 +73,7 @@ target_sources(AFAX PRIVATE
     src/ViritysPresets.cpp
     src/ClassicPresets.cpp
     src/HallPresets.cpp
+    src/LampPresets.cpp
     src/MovementPresets.cpp
     src/PresetTags.cpp
     src/PluginProcessor.cpp

@@ -522,3 +522,18 @@ Number 4 of the vintage gear suggestions: the first digital halls of the late 19
 **Grain only exists here,** so it is left out in Simple and faint in Advanced with the other spaces (`usesControl()`, which came with the PaineKompura models). **Bass Below** works in every space and stands at the 250 Hz where it was fixed before.
 
 **Old projects** keep their sound: the default and all older presets of Kaivo and all stacks give the same samples as before, bit for bit.
+
+## D150: Piu-Pau gets a lamp (Eetu, 2026-12-29)
+Number 10 of the vintage gear suggestions: the phaser of the late sixties with a light bulb between four light-sensitive resistors. It is a new choice at the end of Style, called Lamp, without a maker's name, with its own engine in `src/dsp/LampPhaser.h`. (D117 to D149 are used or kept for work on other branches.)
+
+**What is published:** the four phase capacitors (15 nF, 220 nF, 470 pF, 4.7 nF) and how much each stage passes below and above its place, both measured on a real unit in a paper from DAFx 2019 ("Digital Grey Box Model of the Uni-Vibe Effects Pedal", table 1). The 1 uF coupling and the 4.7 kilohm resistors are from a published list of parts. `tests/LampTests.cpp` checks the sound against the circuit on paper, within 0.3 dB.
+
+**What is judgment:** the paper stored the resistance of its unit as a table that isn't published. Here the bulb is a small calculation instead: a wire that is heated by the current and loses its heat the faster the hotter it is, and resistors that recover slowly in the dark. That gives the uneven sweep, and a smaller one at high speed, without drawing a curve. The two time constants (20 ms each) and the range of the resistors were set so that full Depth covers about what builders have measured. Nobody has compared it with real hardware. The soft clipping is that of the Vintage style, not the paper's.
+
+**Beyond the original:** Feedback, Follow, Sync, a second bulb for the right side (Stereo Phase), and Center, where 800 Hz is the original. Stages and Sharp have nothing to do in Lamp and step aside (D119).
+
+**Vibrato** is the other half of the original's switch: only the moving sound, without the dry one. It is a new control, off by default, and works in every style.
+
+**Old projects** keep their sound: the default, all older presets of Piu-Pau (44.1 and 96 kHz) and all 403 stacks give the same samples as main, bit for bit. Automation of Style stays where it was (`GrownChoice`).
+
+**Processor time:** about 0.6 % of a core, the same as the four-stage Vintage style.

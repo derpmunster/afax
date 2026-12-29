@@ -512,3 +512,4 @@
 "bittikrassari.trick",
 "riiverbi.bassbelow",
 "riiverbi.grain",
+"feisseri.vibrato",
