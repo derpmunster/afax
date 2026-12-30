@@ -10,5 +10,7 @@ std::unique_ptr<tkt::Processor> makeGoldDrive();
 std::unique_ptr<tkt::Processor> makeBluesDrive();
 std::unique_ptr<tkt::Processor> makeBoost();
 std::unique_ptr<tkt::Processor> makeRodent();
+std::unique_ptr<tkt::Processor> makeRound();
+std::unique_ptr<tkt::Processor> makeWall();
 
 } // namespace poljin

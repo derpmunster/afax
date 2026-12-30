@@ -29,7 +29,7 @@ static constexpr std::array<PedalInfo, kNumPedalTypes> table { {
       { { { "mode", "Mode", { "Forge", "Saw", "Rodent" }, 3 } } }, 1, false },
     { PedalType::Halla, "halla", "Halla", "Fuzz", "Torn fuzz that chokes when the note dies",
       { { { "fuzz", "Fuzz", 0.7f }, { "tear", "Tear", 0.4f }, { "body", "Body", 0.5f }, { "tone", "Tone", 0.5f }, { "level", "Level", 0.5f } } }, 5,
-      { { { "mode", "Mode", { "Torn" }, 1 } } }, 1, false },
+      { { { "mode", "Mode", { "Torn", "Round", "Wall" }, 3 } } }, 1, false },
     { PedalType::Railo, "railo", "Railo", "Octave", "Adds an octave below and above",
       { { { "down", "Down", 0.6f }, { "up", "Up", 0.0f }, { "dry", "Dry", 0.7f }, { "tone", "Tone", 0.5f } } }, 4,
       { { { "mode", "Mode", { "Octaves" }, 1 } } }, 1, false },
@@ -85,6 +85,11 @@ std::unique_ptr<Processor> makePedal (PedalType t)
         v->at (5, 0, v->add ({ makeBoost() }));
     }
     if (t == PedalType::Ahjo) v->at (2, 0, v->add ({ makeRodent() }));
+    if (t == PedalType::Halla)
+    {
+        v->at (1, 0, v->add ({ makeRound() }));
+        v->at (2, 0, v->add ({ makeWall() }));
+    }
     if (t == PedalType::Kaiku)
     {
         const int tape = v->add ({ makeTapeEcho(), kTapeMode, 2 });

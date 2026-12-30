@@ -128,10 +128,82 @@ CO g out 1u
 RO out 0 100k
 """
 
+TRANSISTORS = """
+.model QGE NPN(IS=2u BF=90 BR=8 RB=50)
+.model QSI NPN(IS=5.911f BF=600 RB=100 CJE=8p CJC=3p TF=.4n)
+"""
+
+def round_(fuzz=.7, tear=.4, body=.5, tone=.5):
+    """With the poles of the battery turned round, which changes nothing but the sign. The transistors have no capacitances."""
+    return TRANSISTORS + f"""
+VCC cc 0 9
+RS in a 10k
+CI a b1 2.2u
+RF b1 e2 {100e3 * 8 ** (tear - .4)}
+Q1 c1 b1 0 QGE
+RC1 cc c1 33k
+Q2 c2 c1 e2 QGE
+RC2 cc x 470
+RC3 x c2 8.2k
+RP1 e2 w {max(1e-2, 1e3 * (1 - fuzz))}
+RP2 w 0 {max(1, 1e3 * fuzz)}
+CE w 0 20u
+CO x out 10n
+RO out 0 500k
+"""
+
+def wall(fuzz=.7, tear=.4, body=.5, tone=.5):
+    """The volume pot behind it is only its 100 k. The transistors have no Early effect."""
+    turn, ground = .01 + .99 * fuzz, 100e3 * .2 ** (tear - .4)
+    clip = lambda n, a, c: f"""
+RIN{n} {a} b{n} 10k
+RG{n} b{n} 0 {ground}
+RF{n} c{n} b{n} 470k
+CF{n} c{n} b{n} 500p
+CD{n} c{n} d{n} 1u
+DA{n} d{n} b{n} DSI
+DB{n} b{n} d{n} DSI
+Q{n} c{n} b{n} e{n} QSI
+RC{n} cc c{n} 10k
+RE{n} e{n} 0 100
+"""
+    return TRANSISTORS + DIODES + f"""
+VCC cc 0 9
+C1 in a1 100n
+R1 a1 b1 39k
+RG1 b1 0 100k
+RF1 c1 b1 470k
+CF1 c1 b1 500p
+Q1 c1 b1 e1 QSI
+RC1 cc c1 10k
+RE1 e1 0 100
+CO1 c1 s1 1u
+RP1 s1 s2 {max(1, 1e5 * (1 - turn))}
+RP2 s2 0 {1e5 * turn}
+C2 s2 a2 100n
+{clip(2, 'a2', 'c2')}C3 c2 a3 100n
+{clip(3, 'a3', 'c3')}RT1 c3 ta 39k
+CT1 ta 0 10n
+CT2 c3 tb 4n
+RT2 tb 0 22k
+RT3 ta w {10 + 1e5 * tone}
+RT4 tb w {10 + 1e5 * (1 - tone)}
+C4 w b4 100n
+RB4 cc b4 430k
+RG4 b4 0 100k
+Q4 c4 b4 e4 QSI
+RC4 cc c4 10k
+RE4 e4 0 2.2k
+CO4 c4 out 100n
+RO out 0 100k
+"""
+
 # circuit, its knobs' defaults, the one that drives
 PEDALS = {
     "gold": (gold, dict(drive=.2, tone=.5, tight=.6), "drive"),
     "blues": (blues, dict(drive=.2, tone=.5, tight=.6), "drive"),
     "boost": (boost, dict(drive=.2, tone=.5, tight=.6), "drive"),
     "rodent": (rodent, dict(gain=.6, low=.5, mid=.5, high=.5), "gain"),
+    "round": (round_, dict(fuzz=.7, tear=.4, body=.5, tone=.5), "fuzz"),
+    "wall": (wall, dict(fuzz=.7, tear=.4, body=.5, tone=.5), "fuzz"),
 }

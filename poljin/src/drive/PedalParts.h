@@ -13,7 +13,8 @@ using tkt::tone::Ramp;
 inline const GridCurrent& omegaTable() { static const GridCurrent c; return c; }
 
 /** A voltage that would stand at `open` if its rails let it, and stands at `at`. */
-struct Railed { D2 open, at; };
+template <typename V> struct RailedOf { V open, at; };
+using Railed = RailedOf<D2>;
 
 /** What a curve gives when its input runs in straight lines from point to point, seen through a triangle two steps wide.
     That takes out what would fold down as false tones, and it needs only the curve's area and the area under that
@@ -45,6 +46,27 @@ struct Smooth
         const D2 out = later + total - second;
         later = second;
         over = nowOver; x = nowX; y = nowY; area = nowArea; deep = nowDeep;
+        return out;
+    }
+};
+
+/** The same for a curve that lies flat outside two rails and goes about straight between them, given by the points on it. */
+template <typename V>
+struct SmoothRamp
+{
+    V over, x, y, later;
+    void start (RailedOf<V> at, V height) noexcept { over = at.open - at.at; x = at.at; y = height; later = height * V (0.5); }
+    V operator() (RailedOf<V> now, V height) noexcept
+    {
+        const V one (1.0), half (0.5), nowOver = now.open - now.at, by = now.at - x, way = abs (by + nowOver - over);
+        const V moves = pick (way, V (1e-12), one, V (0.0)), far = one / max (way, V (1e-12));
+        const V waits = min (abs (over) * far, one) * moves, inside = min (abs (by) * far, one - waits) * moves + (one - moves), left = waits + inside;
+        const V all = (y + height) * half, late = y * V (1.0 / 6) + height * V (1.0 / 3);
+        const V total = y * waits + all * inside + height * (one - left);
+        const V second = (y * waits * waits + height * (one - left * left)) * half + inside * (waits * all + inside * late);
+        const V out = later + total - second;
+        later = second;
+        over = nowOver; x = now.at; y = height;
         return out;
     }
 };

@@ -4,6 +4,8 @@
 #include "Gold.h"
 #include "PedalRig.h"
 #include "Rodent.h"
+#include "Round.h"
+#include "Wall.h"
 
 namespace poljin {
 
@@ -13,5 +15,7 @@ std::unique_ptr<tkt::Processor> makeGoldDrive() { return std::make_unique<drive:
 std::unique_ptr<tkt::Processor> makeBluesDrive() { return std::make_unique<drive::PedalRig<drive::BluesCircuit>> (PedalType::Pakkanen, 15); }
 std::unique_ptr<tkt::Processor> makeBoost() { return std::make_unique<drive::PedalRig<drive::BoostCircuit>> (PedalType::Pakkanen, 15); }
 std::unique_ptr<tkt::Processor> makeRodent() { return std::make_unique<drive::PedalRig<drive::RodentCircuit>> (PedalType::Ahjo, 12); }
+std::unique_ptr<tkt::Processor> makeRound() { return std::make_unique<drive::PedalRig<drive::RoundCircuit>> (PedalType::Halla, 12); }
+std::unique_ptr<tkt::Processor> makeWall() { return std::make_unique<drive::PedalRig<drive::WallCircuit>> (PedalType::Halla, 12); }
 
 } // namespace poljin
