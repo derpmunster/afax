@@ -50,7 +50,13 @@ public:
     }
     D2 step (D2 in) noexcept
     {
-        tear_.next();
+        if (tear_.left > 0)
+        {
+            // The areas are differences along one curve, so when the curve moves, the last point has to come along.
+            tear_.next();
+            const auto last = look (mean_.x);
+            mean_.y = last.y; mean_.area = last.area; mean_.deep = last.deep;
+        }
         const Railed r = amp_.point (in_ (in));
         const D2 v = first_ (r.at);
         const auto now = look (v);

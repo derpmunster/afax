@@ -12,6 +12,8 @@ inline constexpr TubeKind k12AX7 { 100, 1.4, 1060, 600, 300 };
 inline constexpr TubeKind k12AT7 { 60, 1.35, 460, 300, 300 };
 inline constexpr TubeKind k6L6GC { 8.7, 1.35, 1460, 48, 12, 4500 };
 inline constexpr TubeKind kEL34 { 11, 1.35, 650, 60, 24, 4200 };
+inline constexpr TubeKind k6550 { 7.9, 1.35, 890, 60, 24, 4800 };
+inline constexpr TubeKind kEL84 { 21.29, 1.24, 401.7, 111.04, 17.9, 4500 }; ///< fitted by others to his equations
 
 inline double softPlus (double x) noexcept { return x > 40 ? x : std::log1p (std::exp (x)); }
 /** Plate current in mA. */
@@ -265,12 +267,15 @@ struct StageCurves
 {
     double rk, idle = 0, cathode = 0, load;
     Curve current;
-    StageCurves (const TubeKind& t, double supply, double rp, double rkIn, double loadIn) : rk (rkIn), load (loadIn)
+    /** `bare`: no capacitor beside the cathode's resistor. The curve then holds what that takes away, and `cathode` is the
+        voltage at rest. */
+    StageCurves (const TubeKind& t, double supply, double rp, double rkIn, double loadIn, bool bare = false) : rk (rkIn), load (loadIn)
     {
         idle = root (0, supply / rp, [&] (double i) { return triode (t, -i * rk, supply - i * (rp + rk)) - i; });
         cathode = idle * rk;
         const double open = supply - idle * rp + idle * load - cathode;
-        current = Curve (-12, 6, 720, [&] (double vgk) { return root (0, open / load, [&] (double i) { return triode (t, vgk, open - i * load) - i; }); });
+        if (bare) current = Curve (-30, 60, 1440, [&] (double x) { return root (0, open / (load + rk), [&] (double i) { return triode (t, x + cathode - i * rk, open + cathode - i * (load + rk)) - i; }); });
+        else current = Curve (-12, 6, 720, [&] (double vgk) { return root (0, open / load, [&] (double i) { return triode (t, vgk, open - i * load) - i; }); });
     }
 };
 

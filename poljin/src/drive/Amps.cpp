@@ -13,7 +13,7 @@ const std::array<AmpInfo, kNumAmps>& ampTable() noexcept
 {
     static constexpr std::array<AmpInfo, kNumAmps> table { {
         { "American Clean", true }, { "British Chime", false }, { "British Crunch", true }, { "British Lead", false },
-        { "Modern", true }, { "Industrial", true }, { "Bass", false },
+        { "Modern", true }, { "Industrial", true }, { "Bass", true },
     } };
     return table;
 }
@@ -24,7 +24,7 @@ namespace {
 constexpr double kDown = -6;
 /** In dB, for each amp: what makes all of them equally loud with every knob in the middle, into the 2x12 open, as the mean
     of twelve recorded guitar parts. British Crunch is the measure. The test is in DriveTests.cpp. */
-constexpr std::array<double, kNumAmps> kTrims { 1.9, 1.4, 0, 0.4, -3.5, 2.8, 1.4 };
+constexpr std::array<double, kNumAmps> kTrims { 1.9, 1.4, 0, 0.4, -3.5, 2.8, -5.9 };
 
 /** One of Takatalvi's, with Poljin's knobs. Its Tight stays in the middle. Presence and Sag do nothing in it yet. */
 class FromTakatalvi final : public tkt::Processor
@@ -66,8 +66,10 @@ std::unique_ptr<tkt::Processor> makeAmp (AmpKind k)
     switch (k)
     {
         case AmpKind::AmericanClean: return std::make_unique<drive::AmpRig<drive::AmericanClean>> (trim);
-        case AmpKind::BritishChime:
-        case AmpKind::Bass:          return std::make_unique<FromTakatalvi> (Old::Clean, trim);
+        // Their circuits are in BritishCrunch.h and follow ngspice, but cost too much and click as a note dies. Until that is
+        // solved Takatalvi's stand in for them.
+        case AmpKind::BritishChime:  return std::make_unique<FromTakatalvi> (Old::Clean, trim);
+        case AmpKind::Bass:          return std::make_unique<drive::AmpRig<drive::Bass>> (trim);
         case AmpKind::BritishCrunch: return std::make_unique<drive::AmpRig<drive::BritishCrunch>> (trim);
         case AmpKind::BritishLead:   return std::make_unique<FromTakatalvi> (Old::Crunch, trim);
         case AmpKind::Modern:        return std::make_unique<FromTakatalvi> (Old::Modern, trim);

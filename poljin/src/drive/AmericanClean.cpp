@@ -2,21 +2,27 @@
 
 namespace poljin::drive {
 
-struct AmericanCleanCurves
+struct AmericanCurves
 {
+    PowerCurves power;
     GridCurrent grid;
     StageCurves one { k12AX7, 270, 100, 1.5, 100 * 95.0 / 195.0 };
     StageCurves two { k12AX7, 270, 100, 1.5, 100 * 330.0 / 430.0 };
-    PowerCurves power { { k12AT7, k6L6GC, 400, 22, 100, 1.5, 450, 38, 4.2, 82, 45, 4.5, 27 } };
+    explicit AmericanCurves (const PowerParts& p) : power (p) {}
 };
 
-static const AmericanCleanCurves& curves() { static const AmericanCleanCurves c; return c; }
+template <American kKind> static const AmericanCurves& curves()
+{
+    static const AmericanCurves c (kKind == American::Bass ? PowerParts { k12AT7, k6550, 420, 22, 220, 1.5, 600, 40, 4, 55, 30, 3, 27 }
+                                                           : PowerParts { k12AT7, k6L6GC, 400, 22, 100, 1.5, 450, 38, 4.2, 82, 45, 4.5, 27 });
+    return c;
+}
 
-template <typename V> AmericanClean<V>::AmericanClean() : c_ (&curves()) {}
+template <typename V, American kKind> AmericanAmp<V, kKind>::AmericanAmp() : c_ (&curves<kKind>()) {}
 
 static constexpr double kInverterCapacitance = 0.05, kInverterLeak = 1000;
 
-template <typename V> void AmericanClean<V>::prepare (double rate) noexcept
+template <typename V, American kKind> void AmericanAmp<V, kKind>::prepare (double rate) noexcept
 {
     h_ = 1e6 / rate;
     one_.prepare (c_->one, k12AX7, 25000, h_);
@@ -27,7 +33,7 @@ template <typename V> void AmericanClean<V>::prepare (double rate) noexcept
     power_.prepare (c_->power, h_);
 }
 
-template <typename V> void AmericanClean<V>::clear() noexcept
+template <typename V, American kKind> void AmericanAmp<V, kKind>::clear() noexcept
 {
     inGrid_ = V (0.0);
     one_.clear();
@@ -38,19 +44,19 @@ template <typename V> void AmericanClean<V>::clear() noexcept
     power_.clear();
 }
 
-template <typename V> void AmericanClean<V>::tone (double gain, double bass, double middle, double treble, int samples) noexcept
+template <typename V, American kKind> void AmericanAmp<V, kKind>::tone (double gain, double bass, double middle, double treble, int samples) noexcept
 {
     const double volume = audioTaper (gain);
     Plan p;
     p.r (P, -1, 100);
-    p.c (P, T, 0.25);
-    p.r (P, A, 100);
+    p.c (P, T, kBass ? 0.5 : 0.25);
+    p.r (P, A, kBass ? 68 : 100);
     p.r (T, O, 250 * (1 - treble));
     p.r (O, T2, 250 * treble);
     p.c (A, T2, 100);
     p.r (T2, M, 250 * audioTaper (bass));
-    p.c (A, M, 47);
-    p.r (M, -1, 10 * middle);
+    p.c (A, M, kBass ? 22 : 47);
+    p.r (M, -1, (kBass ? 50 : 10) * middle);
     p.r (O, G, 1000 * (1 - volume));
     p.c (O, G, 0.047);
     p.r (G, -1, 1000 * volume);
@@ -62,7 +68,7 @@ template <typename V> void AmericanClean<V>::tone (double gain, double bass, dou
     gridFeed_ = GridCurrent::feed (s.b[4][1]);
 }
 
-template <typename V> void AmericanClean<V>::master (double turn, int samples) noexcept
+template <typename V, American kKind> void AmericanAmp<V, kKind>::master (double turn, int samples) noexcept
 {
     const double volume = audioTaper (turn);
     Plan p;
@@ -82,7 +88,7 @@ template <typename V> void AmericanClean<V>::master (double turn, int samples) n
     lastFeed_ = GridCurrent::feed (s.b[2][1], power_.gridShare());
 }
 
-template <typename V> V AmericanClean<V>::before (V in) noexcept
+template <typename V, American kKind> V AmericanAmp<V, kKind>::before (V in) noexcept
 {
     const auto& c = *c_;
     tone_.slide();
@@ -106,7 +112,9 @@ template <typename V> V AmericanClean<V>::before (V in) noexcept
     return master_.x (2);
 }
 
-template class AmericanClean<D1>;
-template class AmericanClean<D2>;
+template class AmericanAmp<D1, American::Clean>;
+template class AmericanAmp<D2, American::Clean>;
+template class AmericanAmp<D1, American::Bass>;
+template class AmericanAmp<D2, American::Bass>;
 
 } // namespace poljin::drive

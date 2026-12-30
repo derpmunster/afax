@@ -122,6 +122,8 @@ CSCR vs 0 20u
 """
 
 T6L6 = ("T6L6", 8.7, 1.35, 1460, 4500, 48, 12)
+T6550 = ("T6550", 7.9, 1.35, 890, 4800, 60, 24)
+TEL84 = ("TEL84", 21.29, 1.24, 401.7, 4500, 111.04, 17.9)
 TEL34 = ("TEL34", 11, 1.35, 650, 4200, 60, 24)
 
 def american(gain=.5, bass=.5, middle=.5, treble=.5, presence=.5, master=.5, sag=.5):
@@ -178,4 +180,99 @@ RS k3 a 33k
 {r('MV1', 'o', 'mv', 1e6 * (1 - mv))}{r('MV2', 'mv', '0', 1e6 * mv)}CPI mv pg 22n
 """ + power("T12AX7", "10k", "22n", "5.6k", TEL34, 440, 38e-3, 3400, 95, 40, 4, "47k", 320, presence, sag)
 
-AMPS = {"american": american, "british": british}
+def bassy(gain=.5, bass=.5, middle=.5, treble=.5, presence=.5, master=.5, sag=.5):
+    """American Clean's stages, with a stack that scoops lower and two 6550."""
+    v, mv = audio(gain), audio(master)
+    return TUBES + pentode(*T6550) + f"""
+RIN0 in 0 1MEG
+RGS in g1 34k
+VB1 b1p 0 270
+RP1 p1 b1p 100k
+X1 p1 g1 k1 T12AX7
+RK1 k1 0 1.5k
+CK1 k1 0 25u
+C1 p1 t 500p
+RS p1 a 68k
+{r('T1', 't', 'o', 250e3 * (1 - treble))}{r('T2', 'o', 't2', 250e3 * treble)}C2 a t2 100n
+{r('B', 't2', 'm', 250e3 * audio(bass))}C3 a m 22n
+{r('M', 'm', '0', 50e3 * middle)}{r('V1', 'o', 'g2', 1e6 * (1 - v))}{r('V2', 'g2', '0', 1e6 * v)}CBR o g2 47p
+RP2 p2 b1p 100k
+X2 p2 g2 k2 T12AX7
+RK2 k2 0 1.5k
+CK2 k2 0 25u
+CC2 p2 x 47n
+{r('MV1', 'x', 'mw', 1e6 * (1 - mv))}{r('MV2', 'mw', '0', 1e6 * mv)}RMX mw y 220k
+RMY y 0 220k
+CPI y pg 1n
+""" + power("T12AT7", "22k", "220n", "1.5k", T6550, 600, 40e-3, 4000, 55, 30, 3, "27k", 420, presence, sag)
+
+def lead(gain=.5, bass=.5, middle=.5, treble=.5, presence=.5, master=.5, sag=.5):
+    """British Crunch with a cold clipper on 10 k behind the gain control."""
+    v, mv = 0.0003 + 0.9997 * gain, audio(master)
+    return TUBES + pentode(*TEL34) + f"""
+RIN0 in 0 1MEG
+RGS in g1 34k
+VB1 b1p 0 270
+VB2 b2p 0 300
+RP1 p1 b1p 100k
+X1 p1 g1 k1 T12AX7
+RK1 k1 0 2.7k
+CK1 k1 0 680n
+CC1 p1 x 4.7n
+{r('V1', 'x', 'w', 1e6 * (1 - v))}{r('V2', 'w', '0', 1e6 * v)}CBR x w 470p
+RMX w gc 470k
+CMX w gc 470p
+RMY gc 0 470k
+RPC pc b2p 100k
+XC pc gc kc T12AX7
+RKC kc 0 10k
+CCC pc xc 4.7n
+RCX xc g2 470k
+CCX xc g2 470p
+RCY g2 0 470k
+RP2 p2 b2p 100k
+X2 p2 g2 k2 T12AX7
+RK2 k2 0 820
+CK2 k2 0 680n
+X3 b2p p2 k3 T12AX7
+RK3 k3 0 100k
+C1 k3 t 470p
+RS k3 a 33k
+{r('T1', 't', 'o', 250e3 * (1 - treble))}{r('T2', 'o', 't2', 250e3 * treble)}C2 a t2 22n
+{r('B', 't2', 'm', 1e6 * audio(bass))}{r('M1', 'm', 'mm', 25e3 * (1 - middle))}{r('M2', 'mm', '0', 25e3 * middle)}C3 a mm 22n
+{r('MV1', 'o', 'mv', 1e6 * (1 - mv))}{r('MV2', 'mv', '0', 1e6 * mv)}CPI mv pg 22n
+""" + power("T12AX7", "10k", "22n", "5.6k", TEL34, 440, 38e-3, 3400, 95, 40, 4, "47k", 320, presence, sag)
+
+def chime(gain=.5, bass=.5, middle=.5, treble=.5, presence=.5, master=.5, sag=.5):
+    """No feedback. Presence is a cut control across the inverter's grid. One pair of EL84, its bias held still."""
+    v, mv = 0.0003 + 0.9997 * gain, audio(master)
+    return TUBES + pentode(*TEL84) + f"""
+RIN0 in 0 1MEG
+RGS in g1 34k
+VB1 b1p 0 270
+VB2 b2p 0 300
+RP1 p1 b1p 220k
+X1 p1 g1 k1 T12AX7
+RK1 k1 0 1.5k
+CK1 k1 0 25u
+CC1 p1 x 4.7n
+{r('V1', 'x', 'w', 1e6 * (1 - v))}{r('V2', 'w', '0', 1e6 * v)}CBR x w 120p
+RMX w g2 470k
+CMX w g2 470p
+RMY g2 0 470k
+RP2 p2 b2p 100k
+X2 p2 g2 k2 T12AX7
+RK2 k2 0 1.5k
+CK2 k2 0 25u
+X3 b2p p2 k3 T12AX7
+RK3 k3 0 56k
+C1 k3 t 56p
+RS k3 a 100k
+{r('T1', 't', 'o', 1e6 * (1 - treble))}{r('T2', 'o', 't2', 1e6 * treble)}C2 a t2 22n
+{r('B', 't2', 'm', 1e6 * audio(bass))}{r('M1', 'm', 'mm', 20e3 * (1 - middle))}{r('M2', 'mm', '0', 20e3 * middle)}C3 a mm 22n
+{r('MV1', 'o', 'mv', 1e6 * (1 - mv))}{r('MV2', 'mv', '0', 1e6 * mv)}CPI mv pg 22n
+CCUT pg nc 470p
+RCUT nc 0 {2e3 + 1e6 * presence ** 2}
+""" + power("T12AX7", "47k", "100n", "1.5k", TEL84, 320, 36e-3, 8000, 90, 40, 3.5, "1G", 290, 0.5, sag)
+
+AMPS = {"american": american, "british": british, "chime": chime, "lead": lead, "bass": bassy}
