@@ -1,11 +1,12 @@
 #include "Cabinets.h"
+#include "MicCabinet.h"
 
 namespace poljin {
 
 const std::array<CabinetInfo, kNumCabinets>& cabinetTable() noexcept
 {
     static constexpr std::array<CabinetInfo, kNumCabinets> table { {
-        { "1x12 open", false }, { "2x12 open", true }, { "2x12 closed", false }, { "4x12 vintage", false },
+        { "1x12 open", false }, { "2x12 open", true }, { "2x12 closed", false }, { "4x12 vintage", true },
         { "4x12 modern", true }, { "4x10 open", false }, { "8x10 bass", false }, { "Small practice box", true }, { "Own cabinet", true },
     } };
     return table;
@@ -49,10 +50,10 @@ private:
 
 std::unique_ptr<tkt::Processor> makeCabinet (CabinetKind k)
 {
+    if (const auto* model = cab::cabinetModel (k)) return cab::makeMicCabinet (*model);
     switch (k)
     {
         case CabinetKind::OneOpen:
-        case CabinetKind::TwoOpen:
         case CabinetKind::FourTensOpen: return std::make_unique<FromTakatalvi> (1);
         case CabinetKind::SmallBox:     return std::make_unique<FromTakatalvi> (2);
         default:                        return std::make_unique<FromTakatalvi> (0);
