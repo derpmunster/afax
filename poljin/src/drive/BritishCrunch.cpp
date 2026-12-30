@@ -6,12 +6,12 @@ FollowerCurves::FollowerCurves (const TubeKind& t, double supply, double rk, dou
 {
     // The cathode's current is the plate's and the grid's together.
     double g = 0;
-    const auto solve = [&] (double open, double source, double r, double sooner = 0.0)
+    const auto solve = [&] (double open, double source, double r, bool draws = true)
     {
         return root (0, (supply - source) / r, [&] (double i)
         {
             const double vk = source + r * i;
-            g = root (0, std::max (1e-9, (open - vk + 1) / feed), [&] (double x) { return GridCurrent::kLeak * std::exp (std::min (200.0, (sooner + open - vk - x * (feed + GridCurrent::kOwn)) / GridCurrent::kThermal)) - x; });
+            g = ! draws ? 0 : root (0, std::max (1e-9, (open - vk) / feed), [&] (double x) { return GridCurrent::kLeak * std::exp (std::min (200.0, (open - vk - x * (feed + GridCurrent::kOwn)) / GridCurrent::kThermal)) - x; });
             return triode (t, open - vk - g * feed, supply - vk) + g - i;
         });
     };
@@ -19,8 +19,10 @@ FollowerCurves::FollowerCurves (const TubeKind& t, double supply, double rk, dou
     const double source = idle * (rk - load);
     current = Curve (-260, 160, 1050, [&] (double x) { return solve (openGrid + x, source, load); });
     grid = Curve (-260, 160, 1050, [&] (double x) { solve (openGrid + x, source, load); return g; });
-    early = Curve (-260, 160, 1050, [&] (double x) { return (solve (openGrid + x, source, load, 0.1) - solve (openGrid + x, source, load, -0.1)) / 0.2; });
-    gridEarly = Curve (-260, 160, 1050, [&] (double x) { solve (openGrid + x, source, load, 0.1); const double a = g; solve (openGrid + x, source, load, -0.1); return (a - g) / 0.2; });
+    const auto free = [&] (double x) { return solve (openGrid + x, source, load, false); };
+    const double begins = root (0, 160, [&] (double x) { return 0.22 - (openGrid + x - source - load * free (x)); });
+    slope = (free (begins + 2) - free (begins - 2)) / 4;
+    rises = 1 - load * slope;
 }
 
 struct BritishCrunch::Curves
@@ -29,7 +31,7 @@ struct BritishCrunch::Curves
     GridCurrent grid;
     StageCurves one { k12AX7, 270, 100, 2.7, 100 * 700.0 / 800.0 };
     StageCurves two { k12AX7, kSupply, kPlate, 0.82, kPlate };
-    FollowerCurves follower { k12AX7, kSupply, 100, kSupply - two.idle * kPlate, kFeed, 36 };
+    FollowerCurves follower { k12AX7, kSupply, 100, kSupply - two.idle * kPlate, kFeed, 32 };
     PowerCurves power { { k12AX7, kEL34, 320, 10, 22, 5.6, 440, 38, 3.4, 95, 40, 4, 47 } };
 };
 
