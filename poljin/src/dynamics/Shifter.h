@@ -172,16 +172,19 @@ private:
 };
 
 /** One voice at another pitch. When its head comes too near to the newest sound, or falls too far behind, it jumps to where the
-    sound was most alike and fades over, so the jump goes from one wave into a like one, or from one chord into the same one. */
+    sound was most alike and fades over, so the jump goes from one wave into a like one, or from one chord into the same one.
+    A stroke doesn't wait for such a fade to end: the new head fades in over both of the others, which go on as they were. */
 class Voice
 {
 public:
     void prepare (double rate) noexcept { rate_ = rate; stopping_ = perSample (0.002, rate); reset (1); }
-    void reset (double ratio) noexcept { behind_ = old_ = start (ratio); fade_ = still_ = 1; fadeStep_ = 0; like_ = 1; age_ = 1e9; }
+    void reset (double ratio) noexcept { now_ = under_ = {}; both_ = false; now_.behind = now_.old = start (ratio); still_ = 1; age_ = 1e9; }
     /** A string was struck. From here the voice reaches the stroke within 8 ms. */
     void strike (double ratio) noexcept
     {
-        jump (start (ratio), 0.003, 0.5);
+        both_ = now_.fade < 1;
+        under_ = now_; // strokes are at least 45 ms apart, so a stroke's own fade is over by the next
+        jump (start (ratio), kShort, 0.5);
         age_ = 0;
     }
     int jumps() const noexcept { return jumps_; }
@@ -189,32 +192,39 @@ public:
     double read (const Tape& tape, double ratio) noexcept
     {
         const double drift = 1 - ratio;
-        behind_ = std::max (Tape::kLeast, behind_ + drift);
-        old_ = std::clamp (old_ + drift, Tape::kLeast, 0.12 * rate_);
+        now_.behind = std::max (Tape::kLeast, now_.behind + drift);
+        now_.old = follow (now_.old, drift);
+        under_.behind = follow (under_.behind, drift);
+        under_.old = follow (under_.old, drift);
         age_ += 1;
-        if (fade_ >= 1 && drift != 0) look (tape, ratio);
-        double y = tape.read (behind_);
-        if (fade_ < 1)
-        {
-            fade_ = std::min (1.0, fade_ + fadeStep_);
-            const double in = fade_ * fade_ * (3 - 2 * fade_), out = 1 - in;
-            y = (y * in + tape.read (old_) * out) / std::sqrt (in * in + out * out + 2 * like_ * in * out);
-        }
-        still_ += (tape.ringing (behind_) - still_) * stopping_;
+        if (now_.fade >= 1) both_ = false;
+        if (now_.fade >= 1 && drift != 0) look (tape, ratio);
+        double y = tape.read (now_.behind);
+        if (now_.fade < 1) y = now_.mix (y, both_ ? under_.mix (tape.read (under_.behind), tape.read (under_.old)) : tape.read (now_.old));
+        still_ += (tape.ringing (now_.behind) - still_) * stopping_;
         return y * still_;
     }
 
 private:
     static constexpr double kFade = 0.012, kShort = 0.003, kFar = 0.042, kReach = 0.038, kNear = 0.005; // seconds
 
+    /** One head on its way to take over from another. */
+    struct Change
+    {
+        double behind = 0, old = 0, fade = 1, step = 0, like = 1;
+        double mix (double y, double before) noexcept
+        {
+            fade = std::min (1.0, fade + step);
+            const double in = fade * fade * (3 - 2 * fade), out = 1 - in;
+            return (y * in + before * out) / std::sqrt (in * in + out * out + 2 * like * in * out);
+        }
+    };
+
+    double follow (double behind, double drift) const noexcept { return std::clamp (behind + drift, Tape::kLeast, 0.12 * rate_); }
     double start (double ratio) const noexcept { return Tape::kLeast + (0.0012 + 0.011 * std::clamp (ratio - 1, 0.0, 1.0)) * rate_; }
     void jump (double to, double seconds, double like) noexcept
     {
-        old_ = behind_;
-        behind_ = to;
-        fade_ = 0;
-        fadeStep_ = 1 / (seconds * rate_);
-        like_ = std::clamp (like, 0.0, 1.0);
+        now_ = { to, now_.behind, 0, 1 / (seconds * rate_), std::clamp (like, 0.0, 1.0) };
         ++jumps_;
     }
     void look (const Tape& tape, double ratio) noexcept
@@ -222,24 +232,28 @@ private:
         const bool young = age_ < 0.045 * rate_;
         if (ratio > 1)
         {
-            const double fade = young && age_ < 0.020 * rate_ ? kShort : kFade;
-            if (behind_ > Tape::kLeast + 2 + (ratio - 1) * fade * rate_) return;
+            // The head that is left must not reach the newest sound before it is silent: it would stop there, and that is a corner.
+            const double left = (now_.behind - Tape::kLeast - 2) / ((ratio - 1) * rate_);
+            if (left > (young && age_ < 0.020 * rate_ ? kShort : kFade)) return;
+            const double fade = std::clamp (left, 0.5 * kShort, kFade);
             // Not back to before the stroke, unless there is nothing yet to go back to
-            const double most = young ? std::clamp (age_ - behind_ - 0.001 * rate_, kNear * rate_, kReach * rate_) : kReach * rate_;
-            const auto to = tape.alike (behind_, 1, std::min (kNear * rate_, 0.8 * most), most);
-            jump (behind_ + to.by, fade, to.likeness);
+            const double most = young ? std::clamp (age_ - now_.behind - 0.001 * rate_, kNear * rate_, kReach * rate_) : kReach * rate_;
+            const auto to = tape.alike (now_.behind, 1, std::min (kNear * rate_, 0.8 * most), most);
+            jump (now_.behind + to.by, fade, to.likeness);
         }
         else
         {
             const double far = young ? 0.024 : kFar;
-            if (behind_ < far * rate_) return;
-            const auto to = tape.alike (behind_, -1, kNear * rate_, behind_ - start (1));
-            jump (std::max (start (1), behind_ - to.by), kFade, to.likeness);
+            if (now_.behind < far * rate_) return;
+            const auto to = tape.alike (now_.behind, -1, kNear * rate_, now_.behind - start (1));
+            jump (std::max (start (1), now_.behind - to.by), kFade, to.likeness);
         }
     }
 
-    double rate_ = 48000, behind_ = 0, old_ = 0, fade_ = 1, fadeStep_ = 0, like_ = 1, still_ = 1, stopping_ = 1, age_ = 0;
+    Change now_, under_; ///< what is heard, and what it was fading in when a string was struck
+    double rate_ = 48000, still_ = 1, stopping_ = 1, age_ = 0;
     int jumps_ = 0;
+    bool both_ = false; ///< a stroke came into a fade
 };
 
 } // namespace poljin::pitch

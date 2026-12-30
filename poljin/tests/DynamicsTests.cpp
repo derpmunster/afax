@@ -424,6 +424,38 @@ TEST ("dynamics", "Railo's key: Hold keeps it, Follow goes along")
     CHECK (bars < 5);
 }
 
+TEST ("dynamics", "Railo's key: Hold keeps it through a reset, a new rate and a visit to Bend")
+{
+    std::vector<int> notes;
+    for (int k = 0; k < 3; ++k) for (const int d : { 0, 2, 4, 5, 7, 9, 11, 12 }) notes.push_back (60 + d); // C major, not the G it begins with
+    const auto p = make (kHarmony, { { Down, 0 }, { Up, 1.0 / 6 }, { Dry, 0 }, { Tone, 1 } });
+    play (*p, melody (notes, 0.4, [] (std::size_t, double) { return 0.0; }));
+    p->setParam (menuIndex (1), menuValue (1));
+    // F is in C and not in G: a third above it is A, four semitones up. Over D it is F, three.
+    const auto third = [&] (const char* when)
+    {
+        const auto y = play (*p, melody ({ 65, 62 }, 0.6, [] (std::size_t, double) { return 0.0; })).l;
+        const auto a = heard (y, 0.4, 0.12), b = heard (y, 1.0, 0.12);
+        CHECK_NEAR (std::string ("over F4, ") + when, a ? *a - 65 : 99, 4, 0.3);
+        CHECK_NEAR (std::string ("over D4, ") + when, b ? *b - 62 : 99, 3, 0.3);
+    };
+    third ("learned");
+    p->reset();
+    third ("after reset()");
+    p->prepare (kRate, 512);
+    p->reset();
+    third ("after prepare()");
+    p->setParam (menuIndex (0), menuValue (2));
+    play (*p, Buffer (samples (1), 0.0f));
+    p->setParam (menuIndex (0), menuValue (1));
+    play (*p, Buffer (samples (1), 0.0f));
+    third ("after a visit to Bend");
+    p->setParam (menuIndex (1), menuValue (0));
+    p->reset(); // bypassed while it followed
+    p->setParam (menuIndex (1), menuValue (1));
+    third ("after reset() in Follow");
+}
+
 TEST ("dynamics", "Railo's key: one that is chosen is right from the first note, whatever is played")
 {
     for (const int root : { 0, 3, 11 })
@@ -564,6 +596,33 @@ TEST ("dynamics", "Railo's new modes: no clicks at the jumps")
         if (t.name == "P3_10" || t.name == "P3_08" || t.name == "P3_02")
             std::cout << "    " << t.name << ": " << measure::clicks (t.x, kRate).size() << " places in the recording, a fifth up " << measure::clicks (play (*make (kBend, bent (7)), t.x).l, kRate).size()
                       << ", an octave up " << measure::clicks (play (*make (kBend, bent (12)), t.x).l, kRate).size() << ", down " << measure::clicks (play (*make (kBend, bent (-12)), t.x).l, kRate).size() << "\n";
+}
+
+TEST ("dynamics", "Railo's new modes: no click when a string is struck, wherever the voice is in a jump")
+{
+    // The strokes are heard in the clean string only, and the sound itself stands. So every break is the voice's own.
+    int clicks = 0;
+    for (const auto m : { kHarmony, kBend })
+        for (const double by : { -12.0, 4.0, 12.0 })
+            for (const double rate : { 44100.0, 48000.0, 96000.0 })
+            {
+                Buffer x (samples (20, rate)), clean (x.size(), 0.0f);
+                for (std::size_t i = 0; i < x.size(); ++i)
+                    for (const double hz : { 82.41, 123.47, 207.65 }) x[i] += static_cast<float> (0.1 * std::sin (kTau * hz * static_cast<double> (i) / rate + hz));
+                tkt::Rng rng (3);
+                int strokes = 0;
+                for (double at = 0.5; at < 19.5; at += 0.075 + 0.05 * static_cast<double> (rng.uniform()), ++strokes)
+                    for (std::size_t i = 0; i < samples (0.07, rate); ++i) clean[samples (at, rate) + i] = static_cast<float> (0.3 * std::exp (-static_cast<double> (i) / (0.004 * rate))) * rng.bipolar();
+                const Turns harmony { { Down, by < 0 ? 1.0 : 0.0 }, { Up, by > 0 ? (by > 10 ? 1.0 : 1.0 / 6) : 0.0 }, { Dry, 0 }, { Tone, 1 } };
+                Stereo out { x, x };
+                run (*make (m, m.place == 1 ? harmony : bent (by), rate), out, clean, rate, 64, [] (std::size_t) {});
+                const auto found = measure::clicks (measure::Signal (out.l).subspan (samples (0.3, rate)), rate);
+                double worst = -200;
+                for (const auto& c : found) worst = std::max (worst, c.stepDb);
+                clicks += static_cast<int> (found.size());
+                if (! found.empty()) std::cout << "    " << nameOf (m) << " by about " << by << " at " << rate << " Hz: " << found.size() << " clicks at " << strokes << " strokes, the largest step " << worst << " dBFS\n";
+            }
+    CHECK_NEAR ("clicks", clicks, 0, 0);
 }
 
 //==============================================================================
@@ -936,6 +995,39 @@ TEST ("dynamics", "contract: a twin goes on exactly as the first one, and after 
         b->setParam (0, 0.8f);
         const auto one = play (*a, x), two = play (*b, x);
         CHECK (one.l == two.l && one.r == two.r);
+    }
+}
+
+TEST ("dynamics", "contract: after reset() it is as new, wherever the knobs were turned before")
+{
+    const auto x = guitar (3);
+    for (const auto m : modes)
+    {
+        int differ = 0;
+        for (std::uint64_t trial = 1; trial <= 4; ++trial)
+        {
+            // Only one has played, but both know the knobs. The key is chosen: one that was learned is kept on purpose.
+            const auto a = make (m, { { menuIndex (1), 5 } }, kRate, 64), b = make (m, { { menuIndex (1), 5 } }, kRate, 64);
+            const auto turning = [&] (Processor& p, std::uint64_t seed, Processor* also) {
+                Stereo out { x, x };
+                tkt::Rng rng (seed);
+                run (p, out, x, kRate, 64, [&] (std::size_t at)
+                {
+                    if (at % 2048 != 0) return;
+                    const int k = static_cast<int> (rng.uniform() * static_cast<float> (pedalInfo (m.type).numKnobs));
+                    const float v = std::max (0.0f, 1.3f * rng.uniform() - 0.3f); // often 0, where Harmony's voices are off
+                    p.setParam (k, v);
+                    if (also != nullptr) also->setParam (k, v);
+                });
+                return out;
+            };
+            turning (*a, trial, b.get());
+            a->reset();
+            b->reset();
+            const auto one = turning (*a, trial + 50, nullptr), two = turning (*b, trial + 50, nullptr);
+            for (std::size_t i = 0; i < x.size(); ++i) differ += std::abs (one.l[i] - two.l[i]) > 0 || std::abs (one.r[i] - two.r[i]) > 0;
+        }
+        CHECK_NEAR (nameOf (m) + ", samples that differ", differ, 0, 0);
     }
 }
 

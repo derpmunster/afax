@@ -12,28 +12,33 @@ namespace poljin::pitch {
 class Key
 {
 public:
-    void reset() noexcept { heard_.fill (0); root_ = 7; } // G major and E minor until something is known
+    /** As new, but what was learned is remembered for hold(). */
+    void restart() noexcept { heard_.fill (0); root_ = kFirst; }
+    /** Stays with the key that was learned, the one from before the last restart() if next to nothing has been played since. */
+    void hold() noexcept
+    {
+        if (learned_ >= 0 && all() < kEnough) root_ = learned_;
+        learned_ = root_;
+    }
     /** Seconds in which this note was held. */
     void hear (int midi, double seconds) noexcept
     {
         heard_[static_cast<std::size_t> (((midi % 12) + 12) % 12)] += seconds;
-        double all = 0;
-        for (const double h : heard_) all += h;
-        if (all > 40) for (auto& h : heard_) h *= 0.5; // what was played a while ago counts less
+        if (all() > 40) for (auto& h : heard_) h *= 0.5; // what was played a while ago counts less
     }
     /** Goes to a key that fits better. */
     void decide() noexcept
     {
-        double all = 0;
-        for (const double h : heard_) all += h;
-        if (all <= 0) return;
+        const double heard = all();
+        if (heard <= 0) return;
         int best = root_;
-        double most = fit (root_) + 0.05 * all;
+        double most = fit (root_) + 0.05 * heard;
         for (int r = 0; r < 12; ++r) if (const double f = fit (r); f > most) { most = f; best = r; }
         root_ = best;
+        if (heard >= kEnough) learned_ = root_;
     }
     /** The player has said it. What was heard is forgotten, so that following starts afresh from here. */
-    void set (int root) noexcept { heard_.fill (0); root_ = root; }
+    void set (int root) noexcept { heard_.fill (0); root_ = learned_ = root; }
     /** Of the major key, 0 to 11. */
     int root() const noexcept { return root_; }
     bool has (int midi) const noexcept { return degree (midi) >= 0; }
@@ -53,6 +58,9 @@ public:
     }
 
 private:
+    static constexpr int kFirst = 7;         ///< G major and E minor until something is known
+    static constexpr double kEnough = 2;     ///< seconds of notes, after which a key counts as learned
+    double all() const noexcept { double sum = 0; for (const double h : heard_) sum += h; return sum; }
     static constexpr std::array<int, 7> kScale { 0, 2, 4, 5, 7, 9, 11 };
     int degree (int midi) const noexcept
     {
@@ -73,7 +81,7 @@ private:
         return std::max (a, b);
     }
     std::array<double, 12> heard_ {};
-    int root_ = 7;
+    int root_ = kFirst, learned_ = -1;
 };
 
 } // namespace poljin::pitch

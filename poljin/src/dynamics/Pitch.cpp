@@ -64,7 +64,10 @@ protected:
 /** Two voices, one below and one above, each so many steps of the song's scale away. Which note is played says how many
     semitones that is, and the voice is the played sound itself at that distance, so it bends and shakes with the hand.
     On a chord there is no single note, and a third above a chord is another chord: there the voices go to the octave, which is
-    never wrong. */
+    never wrong.
+
+    Hold has the key that was learned last, also after a bypass, a visit to another mode or a new sample rate: that lives through
+    reset() and prepare(). Follow begins there as new, to the last bit. The learned key isn't saved with the project: a player who wants to be sure of the key chooses it by its name. */
 class Harmony final : public Shifting<kKeyPlaces>
 {
 public:
@@ -87,16 +90,18 @@ public:
         resetBase();
         listener_.reset();
         tape_.reset();
-        key_.reset();
+        if (place() == 1) key_.hold();
+        key_.restart();
         choose();
         note_ = -1;
         other_ = -1;
         held_ = chord_ = otherFor_ = sinceStroke_ = 0;
         off_ = 0;
         known_ = false;
+        for (auto& v : voices_) v.steps = stepsOf (v); // of both, before share() asks for them
         for (auto& v : voices_)
         {
-            v.steps = stepsOf (v);
+            v.wanted = 0;
             v.semis = v.wanted = wantedFor (v);
             v.ratio = std::exp2 (v.semis / 12);
             v.head.reset (v.ratio);
@@ -150,7 +155,12 @@ private:
     }
 
     int place() const noexcept { return static_cast<int> (std::lround (target (kMode) * (kKeyPlaces - 1))); }
-    void choose() noexcept { if (const int root = place() - 2; root >= 0 && key_.root() != root) key_.set (root); }
+    void choose() noexcept
+    {
+        const int at = place();
+        if (at == 1) key_.hold();
+        else if (at >= 2 && key_.root() != at - 2) key_.set (at - 2);
+    }
 
     /** News of the pitch, every 4 ms. */
     void follow() noexcept
