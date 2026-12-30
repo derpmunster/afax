@@ -3,8 +3,8 @@
 //   python3 tools/reel/make_standin_loops.py loops      (or a folder with your own recordings)
 //   cmake --build build --target afax_preset_check
 //   afax_preset_check loops [--all] [--jobs i/n] [--amount 50] [effect key ...]
-//   afax_preset_check loops --stacks [--all]            (the ready-made stacks instead; they need the loops of
-//                                                         tools/reel/make_drum_loops.py too)
+//   afax_preset_check loops --stacks [--all] ["Kick" ...] (the ready-made stacks instead, or those that begin so; they need the
+//                                                         loops of tools/reel/make_drum_loops.py and make_dnb_bass_loops.py too)
 //   afax_preset_check wide --wide [--all] [--jobs i/n] ["Kick" ...]   (every stack on every loop of its kind)
 //   afax_preset_check wide --wide --presets [--all] [--jobs i/n] [effect key or part of a name ...]   (every preset on
 //                                                         every loop of its kind)
@@ -12,6 +12,7 @@
 //   afax_preset_check in.wav --play out.wav "Rock: Drum Room"   (a recording through one stack, for clips: 6 dB down, starts together
 //                                                         with the input and has four seconds of tail; 5.level=30 after the name
 //                                                         changes a setting of the fifth effect, and 5=off leaves it out)
+//   --bpm 174 plays the song at that tempo from bar one, for stacks that move in time (without it: 120, and no song)
 //
 // Rules (docs/prompts/LONG_RUN.md): loudness within 1.5 dB of the input, peaks never above
 // 0 dBFS when the input peaks at -6 dBFS, no more than 3 dB lost in mono, an audible change,
@@ -40,6 +41,7 @@ constexpr double sr = 48000.0;
 constexpr int block = 256;
 constexpr int warm = 375 * block, measured = 750 * block; // 2 and 4 seconds
 
+double tempo = 0.0; // --bpm
 double levelLimit = 1.5, amount = 100.0;
 double monoLimit = 3.0, peakLimit = 0.05, changeLimit = -36.0; // a peak that prints as 0.0 dBFS is not above it
 constexpr double copyLimit = -35.0;
@@ -236,8 +238,27 @@ float setLevelGain (const Buffer& loop)
     return juce::Decibels::decibelsToGain (db);
 }
 
+/** A song that plays from bar one at --bpm. */
+struct Song final : juce::AudioPlayHead
+{
+    juce::int64 sample = 0;
+    juce::Optional<PositionInfo> getPosition() const override
+    {
+        PositionInfo at;
+        const double beats = (double) sample / sr * tempo / 60.0;
+        at.setIsPlaying (true);
+        at.setBpm (tempo);
+        at.setTimeInSamples (sample);
+        at.setPpqPosition (beats);
+        at.setPpqPositionOfLastBarStart (std::floor (beats / 4.0) * 4.0);
+        at.setTimeSignature (TimeSignature { 4, 4 });
+        return at;
+    }
+};
+
 struct Player
 {
+    Song song;
     AfaxProcessor p;
     bool keyed, oneShot = false;
 
@@ -282,6 +303,8 @@ struct Player
     {
         if (oneShot)
             set ("flainsari.start", 0.0f);
+        if (tempo > 0.0)
+            p.setPlayHead (&song);
         p.reset();
         Buffer out (2, in.getNumSamples()), buf (keyed ? 4 : 2, block);
         juce::MidiBuffer midi;
@@ -290,6 +313,7 @@ struct Player
         {
             for (int ch = 0; ch < buf.getNumChannels(); ++ch)
                 buf.copyFrom (ch, 0, ch < 2 ? in : key, ch % 2, pos % (ch < 2 ? in : key).getNumSamples(), block);
+            song.sample = pos;
             p.processBlock (buf, midi);
             for (int ch = 0; ch < 2; ++ch)
                 out.copyFrom (ch, pos, buf, ch, 0, block);
@@ -355,9 +379,16 @@ void writeAudio (const juce::File& folder, std::map<juce::String, Buffer>& loops
     }
 }
 
+/** Whether the stack's name begins with one of the names asked for. */
+bool isWanted (const StackPreset& stack, const juce::StringArray& wanted)
+{
+    const juce::String name (juce::CharPointer_UTF8 (stack.name));
+    return wanted.isEmpty() || std::any_of (wanted.begin(), wanted.end(), [&] (const juce::String& w) { return name.startsWithIgnoreCase (w); });
+}
+
 /** The same rules for the ready-made stacks, each on the source it is made for. A stack that says why
     its level is free only has to stay below 0 dBFS. With a folder it also writes them, and the dry loops, for listening. */
-int checkStacks (std::map<juce::String, Buffer>& loops, bool all, const juce::File& folder)
+int checkStacks (std::map<juce::String, Buffer>& loops, bool all, const juce::File& folder, const juce::StringArray& wanted)
 {
     if (folder != juce::File())
         folder.createDirectory();
@@ -366,6 +397,8 @@ int checkStacks (std::map<juce::String, Buffer>& loops, bool all, const juce::Fi
     std::cout.precision (2);
     for (const auto& stack : getStackPresets())
     {
+        if (! isWanted (stack, wanted))
+            continue;
         Player player (stack);
         const auto& loop = loops[stack.source];
         constexpr int settle = 1125 * block; // six seconds: long echoes and reverbs build up slowly
@@ -556,7 +589,7 @@ int checkWide (const juce::File& folder, juce::AudioFormatManager& formats, bool
         for (const auto& stack : getStackPresets())
         {
             const juce::String name (juce::CharPointer_UTF8 (stack.name));
-            if (index++ % jobs != job || (! wanted.isEmpty() && std::none_of (wanted.begin(), wanted.end(), [&] (const juce::String& w) { return name.startsWithIgnoreCase (w); })))
+            if (index++ % jobs != job || ! isWanted (stack, wanted))
                 continue;
             Player player (stack);
             for (const auto& [loopName, loop] : kinds[juce::String (stack.source).upToFirstOccurrenceOf ("_", false, false)])
@@ -614,6 +647,8 @@ int main (int argc, char** argv)
             wavFolder = argv[++k];
         else if (a == "--play" && k + 1 < argc)
             playTo = argv[++k];
+        else if (a == "--bpm" && k + 1 < argc)
+            tempo = juce::jlimit (20.0, 300.0, juce::String (argv[++k]).getDoubleValue());
         else if (a == "--amount" && k + 1 < argc)
         {
             amount = juce::String (argv[++k]).getDoubleValue();
@@ -643,7 +678,8 @@ int main (int argc, char** argv)
     {
         needed.clear();
         for (const auto& stack : getStackPresets())
-            needed.insert (stack.source);
+            if (isWanted (stack, wanted))
+                needed.insert (stack.source);
     }
     for (const auto& name : needed)
     {
@@ -658,7 +694,7 @@ int main (int argc, char** argv)
         loops[name] = std::move (b);
     }
     if (stacks)
-        return checkStacks (loops, all, wavFolder.isNotEmpty() ? juce::File::getCurrentWorkingDirectory().getChildFile (wavFolder) : juce::File());
+        return checkStacks (loops, all, wavFolder.isNotEmpty() ? juce::File::getCurrentWorkingDirectory().getChildFile (wavFolder) : juce::File(), wanted);
     if (wavFolder.isNotEmpty())
     {
         writeAudio (juce::File::getCurrentWorkingDirectory().getChildFile (wavFolder), loops, wanted);
