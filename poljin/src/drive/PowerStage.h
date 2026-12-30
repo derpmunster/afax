@@ -26,7 +26,8 @@ struct PowerCurves
     double draws = 0;                          ///< under this difference the inverter's grid draws nothing
     double share = 0.5;                        ///< of a step of the inverter's grid that its cathode doesn't follow, where grid current begins
     Curves<3> inverter;                        ///< its first plate, second plate and cathode, against the difference between its grids
-    Curve drive, grid;                         ///< of a power tube, against its open grid voltage; the plate's own part comes on top
+    Curve drive, grid;                         ///< of a power tube, against its open grid voltage
+    Curve plate;                               ///< the plate's own part, against its voltage
 
     explicit PowerCurves (const PowerParts& p) : parts (p)
     {
@@ -74,20 +75,11 @@ struct PowerCurves
             const double r = kPlate1 + p.stopper;
             return root (0, std::max (1e-9, open / r), [&] (double i) { return 1e-6 * (std::exp (std::min (200.0, (open - i * (r + 1)) / GridCurrent::kThermal)) ) - i; });
         };
+        plate = Curve (-8, 1000, 504, [&] (double v) { return std::atan (v / p.tube.kvb); });
         grid = Curve (-140, 60, 1000, current);
         drive = Curve (-140, 60, 1000, [&] (double open) { return pentode (p.tube, open - current (open) * (kPlate1 + p.stopper), p.supply); });
     }
 };
-
-/** A fast arctangent, right to 0.00001. */
-template <typename V> V atanOf (V x) noexcept
-{
-    const V a = abs (x), over = pick (a, V (1.0), V (1.0), V (0.0));
-    const V t = pick (over, V (0.5), V (1.0) / max (a, V (1e-9)), a), u = t * t;
-    const V p = t * (V (0.9998660) + u * (V (-0.3302995) + u * (V (0.1801410) + u * (V (-0.0851330) + u * V (0.0208351)))));
-    const V y = pick (over, V (0.5), V (1.5707963267949) - p, p);
-    return pick (V (0.0), x, V (0.0) - y, y);
-}
 
 /** The speaker as the plates see it: the voice coil's resistance, its half-hearted inductance and the cone's resonance in
     one row, and across it all the transformer's own inductance and capacitance. Stepped by the implicit midpoint rule. */
@@ -142,15 +134,16 @@ class PowerStage
 
     struct State
     {
-        V in, e, before, older;         ///< at its grid, at the load, and that one and two steps ago
+        V in, e, across;                ///< at its grid, at the load, and between the inverter's grids
         V foot, plate, second;          ///< the inverter's foot, and the supply for the plates and for the screens
         V back;                         ///< in the feedback's capacitor
         P out, plates, coupled;         ///< the inverter's plates, the same without their capacitance, and what the capacitors behind them hold
+        P steep, height, slope, share, gives; ///< how steep all curves were there, for a guess at the next step
         SpeakerLoad<V> load;
         Mean<P> mean;
         template <typename O, typename F> void each (const O& o, F&& f) noexcept
         {
-            f (in, o.in); f (e, o.e); f (before, o.before); f (older, o.older); f (foot, o.foot); f (plate, o.plate); f (second, o.second);
+            f (in, o.in); f (e, o.e); f (across, o.across); f (steep, o.steep); f (height, o.height); f (slope, o.slope); f (share, o.share); f (gives, o.gives); f (foot, o.foot); f (plate, o.plate); f (second, o.second);
             f (back, o.back); f (out, o.out); f (plates, o.plates); f (coupled, o.coupled); load.each (o.load, f);
         }
     };
@@ -200,11 +193,12 @@ public:
         s_.load.clear();
         whole_.back.clear();
         part_.back.clear();
-        s_.in = s_.e = s_.before = s_.older = s_.foot = s_.back = V (0.0);
+        s_.in = s_.e = s_.across = s_.foot = s_.back = V (0.0);
         s_.out = s_.plates = s_.coupled = P (0.0);
         s_.plate = s_.second = V (c_->parts.supply);
         stretch_ = V (1.0);
         s_.mean.start (c_->drive, c_->bias);
+        s_.steep = s_.height = s_.slope = s_.share = s_.gives = P (0.0);
     }
     /** The current that the inverter's grid draws when it would stand at `open` without it. `feed` is made with
         gridShare(), because the cathode follows the grid and takes a part of every step away. */
@@ -239,8 +233,6 @@ public:
             const bool both = off < 2 * kLeaves;
             const State whole = s_;
             if (both) s_ = spare_;
-            s_.older = s_.e - (s_.e - s_.older) * V (2.0 / kParts);   // the same way, in smaller steps
-            s_.before = s_.e - (s_.e - s_.before) * V (1.0 / kParts);
             const V by = (in - s_.in) * V (1.0 / kParts);
             V parts (0.0);
             for (int i = 0; i < kParts; ++i)
@@ -249,8 +241,6 @@ public:
                 step (part_, s_.in + by, perSource, hurry, true);
                 parts = parts + (from + s_.e) * V (0.5 / kParts);
             }
-            s_.older = s_.e - (s_.e - s_.older) * V (kParts / 2.0);
-            s_.before = s_.e - (s_.e - s_.before) * V (kParts);
             if (both)
             {
                 const double share = off / kLeaves - 1;
@@ -273,7 +263,7 @@ private:
         const double h1 = pace.h;
         const V one (1.0), none (0.0), slow (hurry);
         const P is (pace.is), before = P (pace.stays) * s_.out + P (pace.was) * s_.plates;
-        pace.back.x[0] = s_.back;
+        pace.back.set (0, s_.back);
         pace.back.step();
         pace.back.add (0, V (toJack_ / c.parts.feedback) * s_.e); // the last one, as good as the middle at these speeds
         const V beta = pace.back.reach() * V (toJack_ / c.parts.feedback), rest = in - pace.back.held();
@@ -281,16 +271,23 @@ private:
         const V off = s_.second * V (1 / c.parts.supply) - one, ex (c.parts.tube.ex);
         const P strength = Pair::both (one + off * ex * (one + off * (ex - one) * V (0.5)));
         const P toCoupled (h1 / c.parts.coupling * hurry);
-        const V free = s_.load.open (pace.load), r (2 * pace.load.z), k (c.parts.tube.kvb), last = s_.e;
-        const P kk = Pair::both (k * k), perK (1 / c.parts.tube.kvb), plate = Pair::both (s_.plate), sides = Pair::join (one, V (-1.0)), zero (0.0), under (kUnder / c.parts.tube.kvb);
+        const V free = s_.load.open (pace.load), r (2 * pace.load.z);
+        const P plate = Pair::both (s_.plate), sides = Pair::join (one, V (-1.0)), zero (0.0), half (0.5), under (kUnder / c.parts.tube.kvb);
         const V bends = r * stretch_ * Pair::first (strength) * beta;
 
         // What voltage at the load fits with itself? It decides how much the plates can pull, and it comes back to the
         // inverter. The higher it is, the more it holds itself down on both ways, so there is one answer, and these are
         // Newton's steps to it. An answer always lies between two voltages that were tried or the ends; a step that
         // would leave them, or a search that takes long, halves the space instead, so it always ends.
-        V high = s_.plate * V (8.0), low = none - high, e = max (min (V (3.0) * (s_.e - s_.before) + s_.older, high), low), next;
-        P out, plates, steep, h, dh, d, current, open, g, pulls;
+        V high = s_.plate * V (8.0), low = none - high, next;
+        // The first guess: as if every curve went on as steep as it was at the last step. That is a plain equation.
+        const P grip = s_.share * s_.slope * strength * half, moved = is * s_.steep;
+        const P ahead = (bias + before + is * s_.plates + moved * Pair::both (rest - s_.across) - s_.coupled) * stretch - s_.mean.x; // without what comes back
+        const P guess = s_.height * strength * s_.share + grip * ahead - s_.gives * sides * Pair::both (s_.e), yields = grip * moved * stretch;
+        V e = (free + r * (Pair::second (guess) - Pair::first (guess)))
+            / (one + r * (Pair::second (s_.gives) + Pair::first (s_.gives)) + r * beta * (Pair::second (yields) - Pair::first (yields)));
+        e = max (min (e, high), low);
+        P out, plates, steep, h, dh, d, current, open, g, pulls, gives;
         Mean<P> mean;
         double first = 0;
         for (int round = 1; ; ++round)
@@ -315,12 +312,13 @@ private:
             // The plates pull at the load from both ends. When the load swings one of them under its cathode it is held
             // as by a diode there. That doesn't depend on the grid, or there could be two answers.
             const P v = plate + sides * Pair::both (e);
-            g = atanOf (v * perK);
-            const P gives = pick (v, zero, current / (kk + v * v), under * perK);
+            const auto reached = c.plate.find (v);
+            g = Curve::height (reached);
+            gives = pick (v, zero, current * c.plate.slope (reached), under);
             pulls = pick (v, zero, current * g, under * v);
             const P way = max (g, zero) * mean.lean * d;
             const V wrong = e - free - r * (Pair::second (pulls) - Pair::first (pulls));
-            const V step = wrong / (one + r * k * (Pair::second (gives) + Pair::first (gives)) + bends * (Pair::second (way) - Pair::first (way)));
+            const V step = wrong / (one + r * (Pair::second (gives) + Pair::first (gives)) + bends * (Pair::second (way) - Pair::first (way)));
             next = e - step;
             const double size = biggest (abs (wrong));
             if (round == 1)
@@ -345,16 +343,20 @@ private:
         s_.plates = plates + steep * way;
         s_.mean = mean;
         s_.mean.nudge (by * stretch, h, dh);
+        s_.across = rest - beta * e;
+        s_.steep = steep;
+        s_.height = h + dh * by * stretch;
+        s_.slope = dh;
+        s_.share = max (g, zero);
+        s_.gives = gives;
         s_.load.finish (pace.load, e);
-        s_.older = s_.before;
-        s_.before = last;
         s_.e = e;
 
         // The supply
         const V toScreens = (s_.plate - s_.second) * V (1 / kChoke);
         s_.plate = max (s_.plate + V (h1 / kReservoir) * slow * ((V (c.parts.supply) - s_.plate) * perSource + V (2 * c.parts.idle) - Pair::first (pulls) - Pair::second (pulls) - toScreens), V (50.0));
         s_.second = max (s_.second + V (h1 / kSecond) * slow * (toScreens - (Pair::first (current) + Pair::second (current)) * V (screens_) + V (rest_)), V (50.0));
-        s_.back = pace.back.x[0];
+        s_.back = pace.back.x (0);
         s_.in = in;
         return first;
     }
@@ -377,10 +379,10 @@ private:
     static constexpr double kUnder = 200;   ///< mA for each kvb under the cathode
     static constexpr double kPlates = 5.5; ///< microseconds
     static constexpr int kRounds = 200, kParts = 4;
-    static constexpr double kLeaves = 1; ///< V at the plates, of over 400
+    static constexpr double kLeaves = 3; ///< V at the plates, of over 400
 
     const PowerCurves* c_ = nullptr;
-    double near_ = 0.01;                 ///< V at the plates. What is left after such a step is its square, far less
+    double near_ = 0.05;                 ///< V at the plates. What is left after such a step is its square, far less
     double toJack_ = 0.1, screens_ = 0.1, rest_ = 0;
     Pace whole_, part_;
     tkt::tone::Ramp source_;

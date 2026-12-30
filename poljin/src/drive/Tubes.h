@@ -268,7 +268,7 @@ struct StageCurves
     }
 };
 
-template <typename V, bool kFine>
+template <typename V, bool kFine, bool kFixed = false>
 struct Stage
 {
     const StageCurves* curves = nullptr;
@@ -285,10 +285,19 @@ struct Stage
     void clear() noexcept { cathode = V (curves->cathode); now = V (curves->idle); mean_.start (curves->current, -curves->cathode); }
     /** Grid against ground, its current, and the plate's voltage as the capacitors hold it, which this current then
         pulls down by `load` for each mA. Gives the mean change of the plate current. A tube that is seldom driven hard
-        does without the exact mean. */
+        does without the exact mean, and one whose load is always that of its curve (`kFixed`) needs no correction. */
     V operator() (V grid, V gridCurrent, V held, V load, double hurry) noexcept
     {
-        const V rest (curves->idle), more = (load - V (curves->load)) * V (perMu_);
+        const V rest (curves->idle);
+        if constexpr (kFixed)
+        {
+            const auto s = curves->current.find (grid - cathode + (held - cathode + V (curves->cathode)) * V (perMu_));
+            const V h = Curve::height (s), m = kFine ? mean_ (curves->current, s, h, curves->current.slope (s)) : (now + h) * V (0.5);
+            now = h;
+            cathode = cathode + (V (gain_) * (m + gridCurrent) - V (ease_) * cathode) * V (hurry);
+            return m - rest;
+        }
+        const V more = (load - V (curves->load)) * V (perMu_);
         const auto s = curves->current.find (grid - cathode + (held - cathode + V (curves->cathode)) * V (perMu_) - more * (now - rest));
         const V h = Curve::height (s), d = curves->current.slope (s), last = now;
         const V by = (h - now) / (V (1.0) + d * more);
@@ -304,10 +313,10 @@ struct Stage
         cathode = cathode + (V (gain_) * (m + gridCurrent) - V (ease_) * cathode) * V (hurry);
         return m - rest;
     }
-    template <typename W> void widenFrom (const Stage<W, kFine>& o) noexcept { widen (o.cathode, cathode); widen (o.now, now); mean_.widenFrom (o.mean_); }
+    template <typename W> void widenFrom (const Stage<W, kFine, kFixed>& o) noexcept { widen (o.cathode, cathode); widen (o.now, now); mean_.widenFrom (o.mean_); }
 
 private:
-    template <typename, bool> friend struct Stage;
+    template <typename, bool, bool> friend struct Stage;
     double perMu_ = 0.01, gain_ = 0, ease_ = 0; ///< of the cathode: volts for each mA, and how much runs off, in one step
     Mean<V> mean_;
 };

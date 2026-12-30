@@ -36,7 +36,7 @@ public:
     /** For the tests: see PowerStage. */
     void search (double near) noexcept { power_.search (near); }
     /** For the tests: the inverter's grid, in volts. */
-    V atInverter() const noexcept { return master_.x[2]; }
+    V atInverter() const noexcept { return master_.x (2); }
     /** One sound becomes two, from here on. The knobs come along. */
     template <typename W> void widenFrom (const AmericanClean<W>& o) noexcept
     {

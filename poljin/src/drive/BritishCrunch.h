@@ -78,7 +78,7 @@ public:
     /** For the tests: see PowerStage. */
     void search (double near) noexcept { power_.search (near); }
     /** For the tests: the inverter's grid, in volts. */
-    V atInverter() const noexcept { return tone_.x[4]; }
+    V atInverter() const noexcept { return tone_.x (4); }
     /** One sound becomes two, from here on. The knobs come along. */
     template <typename W> void widenFrom (const BritishCrunch<W>& o) noexcept
     {
@@ -107,7 +107,7 @@ private:
     GridCurrent::Feed inFeed_, gridFeed_, lastFeed_;
     V inGrid_;
     Stage<V, false> one_;
-    Stage<V, true> two_;
+    Stage<V, true, true> two_;
     Miller<V> miller_;
     Follower<V> follower_;
     Network<V, 4, 2> gain_;

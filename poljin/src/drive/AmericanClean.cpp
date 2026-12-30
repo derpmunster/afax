@@ -93,16 +93,16 @@ template <typename V> V AmericanClean<V>::before (V in) noexcept
     tone_.step();
     tone_.add (0, V (0.0) - one_ (inGrid_, grid1, tone_.held(), tone_.reach(), hurry_));
 
-    const V grid2 = c.grid (tone_.x[4] - two_.cathode, gridFeed_);
+    const V grid2 = c.grid (tone_.x (4) - two_.cathode, gridFeed_);
     tone_.add (1, miller_.missing - grid2);
     master_.step();
-    const V held = master_.held(), current = two_ (tone_.x[4], grid2, held, master_.reach(), hurry_);
+    const V held = master_.held(), current = two_ (tone_.x (4), grid2, held, master_.reach(), hurry_);
     master_.add (0, V (0.0) - current);
-    miller_ (tone_.x[4], held - master_.reach() * current);
+    miller_ (tone_.x (4), held - master_.reach() * current);
 
-    const V grid3 = power_.inverterGrid (c.grid, master_.x[2], lastFeed_);
+    const V grid3 = power_.inverterGrid (c.grid, master_.x (2), lastFeed_);
     master_.add (1, power_.foot() * V (1 / kInverterLeak) - grid3);
-    return master_.x[2];
+    return master_.x (2);
 }
 
 template class AmericanClean<D1>;

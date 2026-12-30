@@ -57,6 +57,23 @@ inline Whole2 whole (D2 x) noexcept
 #endif
 }
 
+inline D2 bothLeft (D2 x) noexcept
+{
+#if TKT_D2_SSE
+    return D2 (_mm_unpacklo_pd (x.v, x.v));
+#else
+    return D2 (x.left());
+#endif
+}
+inline D2 bothRight (D2 x) noexcept
+{
+#if TKT_D2_SSE
+    return D2 (_mm_unpackhi_pd (x.v, x.v));
+#else
+    return D2 (x.right());
+#endif
+}
+
 inline double biggest (D1 x) noexcept { return x.v; }
 inline double biggest (D2 x) noexcept { return std::max (x.left(), x.right()); }
 inline double biggest (D4 x) noexcept { return biggest (max (x.a, x.b)); }
