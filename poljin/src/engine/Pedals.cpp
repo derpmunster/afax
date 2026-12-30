@@ -1,4 +1,5 @@
 #include "Voiced.h"
+#include "space/Space.h"
 #include <tkt/Pedals.h>
 #include <algorithm>
 #include <cmath>
@@ -47,10 +48,10 @@ static constexpr std::array<PedalInfo, kNumPedalTypes> table { {
       {}, 0, false },
     { PedalType::Kaiku, "kaiku", "Kaiku", "Delay", "Delay, in time with the song or free",
       { { { "time", "Time", 0.5f }, { "repeats", "Repeats", 0.35f }, { "tone", "Tone", 0.45f }, { "drift", "Drift", 0.15f }, { "duck", "Duck", 0.3f }, { "blend", "Blend", 0.3f } } }, 6,
-      { { { "mode", "Mode", { "In time", "Free" }, 2 } } }, 1, true },
+      { { { "mode", "Mode", { "In time", "Free" }, 2 }, { "voice", "Voice", { "Clean", "Tape" }, 2 } } }, 2, true },
     { PedalType::Usva, "usva", "Usva", "Reverb", "Reverb from a small room to a frozen drone",
       { { { "size", "Size", 0.45f }, { "decay", "Decay", 0.4f }, { "tone", "Tone", 0.4f }, { "delay", "Pre-delay", 0.1f }, { "blend", "Blend", 0.25f } } }, 5,
-      { { { "mode", "Mode", { "Room", "Frozen" }, 2 } } }, 1, true },
+      { { { "mode", "Mode", { "Room", "Frozen", "Plate" }, 3 } } }, 1, true },
 } };
 
 const std::array<PedalInfo, kNumPedalTypes>& pedalTable() noexcept { return table; }
@@ -74,6 +75,12 @@ std::unique_ptr<Processor> makePedal (PedalType t)
 {
     auto v = std::make_unique<Voiced> (t);
     takatalvi (*v, t);
+    if (t == PedalType::Kaiku)
+    {
+        const int tape = v->add ({ makeTapeEcho(), kTapeMode, 2 });
+        for (const int mode : { 0, 1 }) v->at (mode, 1, tape, mode);
+    }
+    if (t == PedalType::Usva) v->at (2, 0, v->add ({ makePlate() }));
     return v;
 }
 
