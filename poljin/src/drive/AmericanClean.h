@@ -33,6 +33,8 @@ public:
     }
     /** The whole amp, volts to volts. */
     V step (V in) noexcept { return power_ (before (in), hurry_); }
+    /** For the tests: see PowerStage. */
+    void search (double near) noexcept { power_.search (near); }
     /** For the tests: the inverter's grid, in volts. */
     V atInverter() const noexcept { return master_.x[2]; }
     /** One sound becomes two, from here on. The knobs come along. */

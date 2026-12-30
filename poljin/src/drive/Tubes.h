@@ -55,7 +55,7 @@ class Curve
 public:
     Curve() = default;
     template <typename F>
-    Curve (double from, double to, int cells, F&& f) : from_ (from), to_ (to), width_ ((to - from) / cells), perWidth_ (cells / (to - from)), last_ (cells)
+    Curve (double from, double to, int cells, F&& f) : from_ (from), to_ (to - 1e-9 * (to - from)), width_ ((to - from) / cells), perWidth_ (cells / (to - from))
     {
         std::vector<double> y (static_cast<std::size_t> (cells) + 5);
         for (int i = -2; i <= cells + 2; ++i) y[static_cast<std::size_t> (i + 2)] = f (from + width_ * std::clamp (i, 0, cells));
@@ -76,34 +76,33 @@ public:
     Spot<D1> find (D1 at) const noexcept
     {
         const double x = inside (at).v, u = (x - from_) * perWidth_;
-        const int i = std::min (static_cast<int> (u), last_ - 1);
+        const int i = static_cast<int> (u);
         const Cell& a = cells_[static_cast<std::size_t> (i)];
         return { x, u - i, a.area, a.c0, a.c1, a.c2, a.c3 };
     }
     Spot<D2> find (D2 at) const noexcept
     {
         const D2 x = inside (at), u = (x - D2 (from_)) * D2 (perWidth_);
-        const int i = std::min (static_cast<int> (u.left()), last_ - 1), j = std::min (static_cast<int> (u.right()), last_ - 1);
-        const Cell &a = cells_[static_cast<std::size_t> (i)], &b = cells_[static_cast<std::size_t> (j)];
-        return { x, u - D2 (i, j), D2 (a.area, b.area), D2 (a.c0, b.c0), D2 (a.c1, b.c1), D2 (a.c2, b.c2), D2 (a.c3, b.c3) };
+        const auto i = whole (u);
+        const Cell &a = cells_[static_cast<std::size_t> (i.l)], &b = cells_[static_cast<std::size_t> (i.r)];
+        return { x, u - i.back, D2 (a.area, b.area), D2 (a.c0, b.c0), D2 (a.c1, b.c1), D2 (a.c2, b.c2), D2 (a.c3, b.c3) };
     }
     Spot<D4> find (const D4& at) const noexcept
     {
         const auto p = find (at.a), q = find (at.b);
         return { { p.x, q.x }, { p.t, q.t }, { p.area, q.area }, { p.c0, q.c0 }, { p.c1, q.c1 }, { p.c2, q.c2 }, { p.c3, q.c3 } };
     }
-    template <typename V> static V height (const Spot<V>& s) noexcept { return s.c0 + s.t * (s.c1 + s.t * (s.c2 + s.t * s.c3)); }
-    template <typename V> V slope (const Spot<V>& s) const noexcept { return (s.c1 + s.t * (V (2.0) * s.c2 + s.t * V (3.0) * s.c3)) * V (perWidth_); }
+    template <typename V> static V height (const Spot<V>& s) noexcept { return (s.c0 + s.t * s.c1) + s.t * s.t * (s.c2 + s.t * s.c3); }
+    template <typename V> V slope (const Spot<V>& s) const noexcept { return ((s.c1 + (s.t + s.t) * s.c2) + s.t * s.t * (V (3.0) * s.c3)) * V (perWidth_); }
     template <typename V> V area (const Spot<V>& s) const noexcept
     {
-        return s.area + V (width_) * s.t * (s.c0 + s.t * (s.c1 * V (0.5) + s.t * (s.c2 * V (1.0 / 3) + s.t * s.c3 * V (0.25))));
+        return s.area + (V (width_) * s.t) * ((s.c0 + (s.t * V (0.5)) * s.c1) + (s.t * s.t) * (s.c2 * V (1.0 / 3) + (s.t * V (0.25)) * s.c3));
     }
     template <typename V> V operator() (V x) const noexcept { return height (find (x)); }
 
 private:
     struct Cell { double area, c0, c1, c2, c3; };
     double from_ = 0, to_ = 1, width_ = 1, perWidth_ = 1;
-    int last_ = 1;
     std::vector<Cell> cells_;
 };
 
@@ -114,7 +113,7 @@ class Curves
 public:
     Curves() = default;
     template <typename F>
-    Curves (double from, double to, int cells, F&& f) : from_ (from), to_ (to), perWidth_ (cells / (to - from)), last_ (cells), cells_ (static_cast<std::size_t> (cells))
+    Curves (double from, double to, int cells, F&& f) : from_ (from), to_ (to - 1e-9 * (to - from)), perWidth_ (cells / (to - from)), cells_ (static_cast<std::size_t> (cells))
     {
         const double width = 1 / perWidth_;
         for (std::size_t k = 0; k < K; ++k)
@@ -135,28 +134,28 @@ public:
     Spot<D1> find (D1 at) const noexcept
     {
         const double u = (max (min (at, D1 (to_)), D1 (from_)).v - from_) * perWidth_;
-        const int i = std::min (static_cast<int> (u), last_ - 1);
+        const int i = static_cast<int> (u);
         return { u - i, &cells_[static_cast<std::size_t> (i)], nullptr };
     }
     Spot<D2> find (D2 at) const noexcept
     {
         const D2 u = (max (min (at, D2 (to_)), D2 (from_)) - D2 (from_)) * D2 (perWidth_);
-        const int i = std::min (static_cast<int> (u.left()), last_ - 1), j = std::min (static_cast<int> (u.right()), last_ - 1);
-        return { u - D2 (i, j), &cells_[static_cast<std::size_t> (i)], &cells_[static_cast<std::size_t> (j)] };
+        const auto i = whole (u);
+        return { u - i.back, &cells_[static_cast<std::size_t> (i.l)], &cells_[static_cast<std::size_t> (i.r)] };
     }
-    template <typename V> static V height (const Spot<V>& s, std::size_t k) noexcept { return part (s, k, 0) + s.t * (part (s, k, 1) + s.t * (part (s, k, 2) + s.t * part (s, k, 3))); }
+    template <typename V> static V height (const Spot<V>& s, std::size_t k) noexcept { return (part (s, k, 0) + s.t * part (s, k, 1)) + s.t * s.t * (part (s, k, 2) + s.t * part (s, k, 3)); }
     template <typename V> V slope (const Spot<V>& s, std::size_t k) const noexcept { return (part (s, k, 1) + s.t * (V (2.0) * part (s, k, 2) + s.t * V (3.0) * part (s, k, 3))) * V (perWidth_); }
     /** The first two curves beside each other. */
     template <typename V> static auto heights (const Spot<V>& s) noexcept
     {
         const auto t = PairOf<V>::both (s.t);
-        return parts (s, 0) + t * (parts (s, 1) + t * (parts (s, 2) + t * parts (s, 3)));
+        return (parts (s, 0) + t * parts (s, 1)) + t * t * (parts (s, 2) + t * parts (s, 3));
     }
     template <typename V> auto slopes (const Spot<V>& s) const noexcept
     {
         using P = typename PairOf<V>::Type;
         const auto t = PairOf<V>::both (s.t);
-        return (parts (s, 1) + t * (P (2.0) * parts (s, 2) + t * P (3.0) * parts (s, 3))) * P (perWidth_);
+        return ((parts (s, 1) + (t + t) * parts (s, 2)) + t * t * (P (3.0) * parts (s, 3))) * P (perWidth_);
     }
 
 private:
@@ -165,7 +164,6 @@ private:
     static D1 part (const Spot<D1>& s, std::size_t k, std::size_t c) noexcept { return (*s.l)[c][k]; }
     static D2 part (const Spot<D2>& s, std::size_t k, std::size_t c) noexcept { return D2 ((*s.l)[c][k], (*s.r)[c][k]); }
     double from_ = 0, to_ = 1, perWidth_ = 1;
-    int last_ = 1;
     std::vector<Cell> cells_;
 };
 

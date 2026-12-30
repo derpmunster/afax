@@ -75,6 +75,8 @@ public:
         if (k.turned (AmpSag)) power_.sag (k.now (AmpSag), samples);
     }
     V step (V in) noexcept { return power_ (before (in), hurry_); }
+    /** For the tests: see PowerStage. */
+    void search (double near) noexcept { power_.search (near); }
     /** For the tests: the inverter's grid, in volts. */
     V atInverter() const noexcept { return tone_.x[4]; }
     /** One sound becomes two, from here on. The knobs come along. */

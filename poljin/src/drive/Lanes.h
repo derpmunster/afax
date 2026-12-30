@@ -44,6 +44,19 @@ struct D4
     friend D4 pick (D4 x, D4 y, D4 yes, D4 no) noexcept { return { pick (x.a, y.a, yes.a, no.a), pick (x.b, y.b, yes.b, no.b) }; }
 };
 
+/** Whole numbers from 0 up, and the same as doubles. */
+struct Whole2 { int l, r; D2 back; };
+inline Whole2 whole (D2 x) noexcept
+{
+#if TKT_D2_SSE
+    const __m128i n = _mm_cvttpd_epi32 (x.v);
+    return { _mm_cvtsi128_si32 (n), _mm_cvtsi128_si32 (_mm_shuffle_epi32 (n, 1)), D2 (_mm_cvtepi32_pd (n)) };
+#else
+    const int l = static_cast<int> (x.left()), r = static_cast<int> (x.right());
+    return { l, r, D2 (l, r) };
+#endif
+}
+
 inline double biggest (D1 x) noexcept { return x.v; }
 inline double biggest (D2 x) noexcept { return std::max (x.left(), x.right()); }
 inline double biggest (D4 x) noexcept { return biggest (max (x.a, x.b)); }
