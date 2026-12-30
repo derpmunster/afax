@@ -13,11 +13,13 @@ void GreenCircuit::prepare (double rate) noexcept
 {
     h_ = 1e6 / rate;
     store_ = kFeedbackC / h_;
+    in_.set (1000, 10, h_);     // 16 Hz
+    out_.set (1000, 100, h_);   // under 2 Hz, into the level pot
 }
 
 void GreenCircuit::clear() noexcept
 {
-    last_ = leg_ = across_ = open_ = D2 (0.0);
+    last_ = leg_ = across_ = open_ = in_.held = out_.held = D2 (0.0);
     tone_.clear();
     feedback (half_.now);
     // The curve's area where nothing is on.
@@ -75,6 +77,7 @@ public:
     void prepare (double sampleRate, int) override
     {
         prepareKnobs (sampleRate);
+        jack_.set (20, 510, 1e6 / sampleRate); // 16 Hz
         loud_.prepare (sampleRate);
         match_.prepare (sampleRate);
         fine_.prepare (sampleRate);
@@ -87,6 +90,7 @@ public:
         loud_.reset();
         match_.reset();
         fine_.clear();
+        jack_.held = D2 (0.0);
         tune (0);
         circuit_.clear();
     }
@@ -96,7 +100,7 @@ public:
         {
             slideKnobs();
             if (grid_()) tune (Grid::kStep);
-            const D2 x (tame (l[i]), tame (r[i]));
+            const D2 x = jack_ (D2 (tame (l[i]), tame (r[i])));
             loud_ (x);
             const D2 y = fine_ (x * D2 (kIn), [this] (D2 s) { return circuit_.step (s); }) * D2 (kOut);
             if (! loud_.resting()) match_ (x, y);
@@ -115,6 +119,7 @@ private:
         even_.go (match_.gain(), samples);
     }
 
+    poljin::drive::GreenCircuit::Coupling jack_; ///< at the input jack
     DriveLoudness loud_;
     DriveMatch match_;
     DriveFine fine_;

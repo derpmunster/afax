@@ -209,7 +209,7 @@ public:
         // It can only pull the grid down to where it begins to draw.
         return min (diode (x - c_->inverter.height (c_->inverter.find (x), 2), feed), max (x - V (c_->draws), V (0.0)) * V (1 / feed.r));
     }
-    /** For the tests: how small the last step must be, in V at the plates. */
+    /** For the tests: how near an answer must be, in V at the plates. */
     void search (double near) noexcept { near_ = near; }
     double gridShare() const noexcept { return c_->share; }
     /** The foot of the cathode resistor, where the grid's 1 M ends, against its rest. It follows the grid, so the grid
@@ -307,7 +307,8 @@ private:
             h = Curve::height (spot);
             dh = c.drive.slope (spot);
             mean = s_.mean;
-            current = mean (c.drive, spot, h, dh) * strength;
+            // (nudged below, but by so little that its area stays right)
+            current = mean.template go<false> (c.drive, spot, h, dh) * strength;
 
             // The plates pull at the load from both ends. When the load swings one of them under its cathode it is held
             // as by a diode there. That doesn't depend on the grid, or there could be two answers.
@@ -382,7 +383,7 @@ private:
     static constexpr double kLeaves = 3; ///< V at the plates, of over 400
 
     const PowerCurves* c_ = nullptr;
-    double near_ = 0.05;                 ///< V at the plates. What is left after such a step is its square, far less
+    double near_ = 0.02;                 ///< V at the plates. What is left after such a step is its square, far less
     double toJack_ = 0.1, screens_ = 0.1, rest_ = 0;
     Pace whole_, part_;
     tkt::tone::Ramp source_;

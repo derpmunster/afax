@@ -56,7 +56,7 @@ def green():
     with ThreadPoolExecutor(2) as pool:
         knobs = [dict(drive=d) for d in DRIVES] + [{k: v} for k in ["tone", "tight"] for v in (0.0, 1.0)]
         responses = [(k, pool.submit(response, build(**k), ["out"])) for k in knobs]
-        tones = [(k, f, volts, pool.submit(tone, build(**k), ["out"], f, volts, 0.1))
+        tones = [(k, f, volts, pool.submit(tone, build(**k), ["out"], f, volts, 0.5))
                  for f, volts in ((220, 0.3), (1000, 0.3), (1000, 0.03)) for k in [dict(drive=d) for d in DRIVES]]
         with open(os.path.join(HERE, "ReferenceGreen.h"), "w") as out:
             out.write("// Written by make_reference.py from ngspice. Don't edit.\n#pragma once\n#include \"Reference.h\"\n\nnamespace reference {\n\n")

@@ -106,7 +106,7 @@ private:
     const BritishCrunchCurves* c_;
     double h_ = 5.2, hurry_ = 1, inK_ = 1;
     GridCurrent::Feed inFeed_, gridFeed_, lastFeed_;
-    V inGrid_, plate_;
+    V inGrid_, plate_;                        ///< plate_: the second one's, as if the follower's grid drew nothing
     Stage<V, false> one_;
     Stage<V, true, true> two_;
     Miller<V> miller_;

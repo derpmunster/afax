@@ -172,22 +172,28 @@ private:
 template <typename V>
 struct Mean
 {
-    V x, area;
+    V x, area, y;          ///< the last point, the curve's area up to there and its height
     V lean;                ///< how much the mean gives way when this sample's point is moved
-    void start (const Curve& c, double at) noexcept { const auto s = c.find (V (at)); x = s.x; area = c.area (s); }
-    V operator() (const Curve& c, const Curve::Spot<V>& s, V height, V slope) noexcept
+    void start (const Curve& c, double at) noexcept { const auto s = c.find (V (at)); x = s.x; area = c.area (s); y = Curve::height (s); }
+    /** `nudged`: the last point may have been moved. */
+    template <bool nudged = true> V go (const Curve& c, const Curve::Spot<V>& s, V height, V slope) noexcept
     {
         const V now = c.area (s), step = s.x - x, half = slope * V (0.5);
         const V small = pick (V (2e-3), abs (step), V (1.0), V (0.0)), over = V (1.0) / (step + small);
-        const V mean = pick (small, V (0.5), height - step * half, (now - area) * over);
+        // All these curves only rise, so the mean lies between both ends. Without that, what is a hair wrong in the area
+        // of a point that was nudged becomes a spike when the next point falls close to it.
+        V mean = pick (small, V (0.5), height - step * half, (now - area) * over);
+        if constexpr (nudged) mean = max (min (mean, max (y, height)), min (y, height));
         lean = pick (small, V (0.5), half, (height - mean) * over);
         x = s.x;
         area = now;
+        y = height;
         return mean;
     }
+    V operator() (const Curve& c, const Curve::Spot<V>& s, V height, V slope) noexcept { return go (c, s, height, slope); }
     /** For the next sample: the point turned out to lie a little further. */
-    void nudge (V by, V height, V slope) noexcept { x = x + by; area = area + by * (height + by * slope * V (0.5)); }
-    template <typename W> void widenFrom (const Mean<W>& o) noexcept { widen (o.x, x); widen (o.area, area); widen (o.lean, lean); }
+    void nudge (V by, V height, V slope) noexcept { x = x + by; area = area + by * (height + by * slope * V (0.5)); y = height + by * slope; }
+    template <typename W> void widenFrom (const Mean<W>& o) noexcept { widen (o.x, x); widen (o.area, area); widen (o.y, y); widen (o.lean, lean); }
 };
 
 //==============================================================================
@@ -292,7 +298,7 @@ struct Stage
         if constexpr (kFixed)
         {
             const auto s = curves->current.find (grid - cathode + (held - cathode + V (curves->cathode)) * V (perMu_));
-            const V h = Curve::height (s), m = kFine ? mean_ (curves->current, s, h, curves->current.slope (s)) : (now + h) * V (0.5);
+            const V h = Curve::height (s), m = kFine ? mean_.template go<false> (curves->current, s, h, curves->current.slope (s)) : (now + h) * V (0.5);
             now = h;
             cathode = cathode + (V (gain_) * (m + gridCurrent) - V (ease_) * cathode) * V (hurry);
             return m - rest;
