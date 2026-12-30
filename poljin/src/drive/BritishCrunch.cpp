@@ -56,7 +56,7 @@ template <typename V> void BritishCrunch<V>::prepare (double rate) noexcept
 
 template <typename V> void BritishCrunch<V>::clear() noexcept
 {
-    inGrid_ = V (0.0);
+    inGrid_ = plate_ = V (0.0);
     one_.clear();
     two_.clear();
     miller_.clear();
@@ -118,18 +118,20 @@ template <typename V> V BritishCrunch<V>::before (V in) noexcept
     gain_.slide();
     tone_.slide();
 
+    // Each stage works on what the one before it gave a step ago, 5 microseconds. A processor can then do them side by side.
+    const V grid2 = c.grid (gain_.x (3) - two_.cathode, gridFeed_);
+    gain_.add (1, miller_.missing - grid2);
+    const V pull = follower_.grid * V (BritishCrunchCurves::kPlate);
+    const V last = plate_;
+    plate_ = (two_ (gain_.x (3), grid2, V (0.0) - pull, V (BritishCrunchCurves::kPlate), hurry_)) * V (-BritishCrunchCurves::kPlate) - pull;
+    miller_ (gain_.x (3), plate_);
+    tone_.step();
+    tone_.add (0, follower_ (last + follower_.grid * V (BritishCrunchCurves::kFeed), tone_.held(), tone_.reach()));
+
     const V open1 = inGrid_ + (in - inGrid_) * V (inK_), grid1 = c.grid (open1 - one_.cathode, inFeed_);
     inGrid_ = open1 - V (inFeed_.r) * grid1;
     gain_.step();
     gain_.add (0, V (0.0) - one_ (inGrid_, grid1, gain_.held(), gain_.reach(), hurry_));
-
-    const V grid2 = c.grid (gain_.x (3) - two_.cathode, gridFeed_);
-    gain_.add (1, miller_.missing - grid2);
-    const V pull = follower_.grid * V (BritishCrunchCurves::kPlate);
-    const V plate = (two_ (gain_.x (3), grid2, V (0.0) - pull, V (BritishCrunchCurves::kPlate), hurry_)) * V (-BritishCrunchCurves::kPlate) - pull;
-    miller_ (gain_.x (3), plate);
-    tone_.step();
-    tone_.add (0, follower_ (plate + follower_.grid * V (BritishCrunchCurves::kFeed), tone_.held(), tone_.reach()));
 
     const V grid3 = power_.inverterGrid (c.grid, tone_.x (4), lastFeed_);
     tone_.add (1, power_.foot() * V (1 / kInverterLeak) - grid3);

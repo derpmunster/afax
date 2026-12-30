@@ -85,6 +85,7 @@ public:
         gridFeed_ = o.gridFeed_;
         lastFeed_ = o.lastFeed_;
         widen (o.inGrid_, inGrid_);
+        widen (o.plate_, plate_);
         one_.widenFrom (o.one_);
         two_.widenFrom (o.two_);
         miller_.widenFrom (o.miller_);
@@ -105,7 +106,7 @@ private:
     const BritishCrunchCurves* c_;
     double h_ = 5.2, hurry_ = 1, inK_ = 1;
     GridCurrent::Feed inFeed_, gridFeed_, lastFeed_;
-    V inGrid_;
+    V inGrid_, plate_;
     Stage<V, false> one_;
     Stage<V, true, true> two_;
     Miller<V> miller_;
