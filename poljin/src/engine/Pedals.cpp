@@ -1,0 +1,80 @@
+#include "Voiced.h"
+#include <tkt/Pedals.h>
+#include <algorithm>
+#include <cmath>
+
+namespace poljin {
+
+// PERMANENT IDs, from the first release on: never rename or reuse a pedal ID, a knob ID or a menu ID, and never shorten
+// or reorder a menu. The IDs, knobs, defaults and first places are Takatalvi's. IDs keep its spelling ("colour");
+// what people read is US English.
+static constexpr std::array<PedalInfo, kNumPedalTypes> table { {
+    { PedalType::Routa, "routa", "Routa", "Noise Gate", "Noise gate that shuts fast and can listen to the clean string",
+      { { { "threshold", "Threshold", 0.5f }, { "hold", "Hold", 0.2f }, { "release", "Release", 0.3f }, { "depth", "Depth", 1.0f } } }, 4,
+      { { { "mode", "Mode", { "Clean string", "Own input" }, 2 } } }, 1, false },
+    { PedalType::Paine, "paine", "Paine", "Compressor", "Compressor with the untouched sound blended back in",
+      { { { "squeeze", "Squeeze", 0.5f }, { "attack", "Attack", 0.4f }, { "release", "Release", 0.4f }, { "blend", "Blend", 0.6f }, { "level", "Level", 0.5f } } }, 5,
+      { { { "mode", "Mode", { "Blend" }, 1 } } }, 1, false },
+    { PedalType::Isku, "isku", "Isku", "Attack Shaper", "Makes the start of each stroke harder or softer",
+      { { { "strike", "Strike", 0.7f }, { "body", "Body", 0.5f }, { "focus", "Focus", 0.5f }, { "level", "Level", 0.5f } } }, 4,
+      {}, 0, false },
+    { PedalType::Pakkanen, "pakkanen", "Pakkanen", "Overdrive", "Tight overdrive that cuts the lows before the amp",
+      { { { "drive", "Drive", 0.2f }, { "tone", "Tone", 0.5f }, { "tight", "Tight", 0.6f }, { "level", "Level", 0.5f } } }, 4,
+      { { { "mode", "Mode", { "Tight", "Bite" }, 2 } } }, 1, false },
+    { PedalType::Ahjo, "ahjo", "Ahjo", "Distortion", "High-gain distortion that needs no amp to be loud",
+      { { { "gain", "Gain", 0.6f }, { "low", "Low", 0.5f }, { "mid", "Mid", 0.5f }, { "high", "High", 0.5f }, { "level", "Level", 0.5f } } }, 5,
+      { { { "mode", "Mode", { "Forge", "Saw" }, 2 } } }, 1, false },
+    { PedalType::Halla, "halla", "Halla", "Fuzz", "Torn fuzz that chokes when the note dies",
+      { { { "fuzz", "Fuzz", 0.7f }, { "tear", "Tear", 0.4f }, { "body", "Body", 0.5f }, { "tone", "Tone", 0.5f }, { "level", "Level", 0.5f } } }, 5,
+      { { { "mode", "Mode", { "Torn" }, 1 } } }, 1, false },
+    { PedalType::Railo, "railo", "Railo", "Octave", "Adds an octave below and above",
+      { { { "down", "Down", 0.6f }, { "up", "Up", 0.0f }, { "dry", "Dry", 0.7f }, { "tone", "Tone", 0.5f } } }, 4,
+      { { { "mode", "Mode", { "Octaves" }, 1 } } }, 1, false },
+    { PedalType::Kide, "kide", "Kide", "Bitcrusher", "Crushes bits and sample rate",
+      { { { "bits", "Bits", 0.4f }, { "rate", "Rate", 0.4f }, { "tone", "Tone", 0.6f }, { "blend", "Blend", 0.6f }, { "level", "Level", 0.5f } } }, 5,
+      {}, 0, false },
+    { PedalType::Avanto, "avanto", "Avanto", "Wah & Filter", "Filter and wah, moved by hand, by the playing or in time",
+      { { { "frequency", "Frequency", 0.45f }, { "peak", "Peak", 0.5f }, { "amount", "Amount", 0.6f }, { "speed", "Speed", 0.5f }, { "blend", "Blend", 1.0f } } }, 5,
+      { { { "mode", "Mode", { "By hand", "Playing", "In time" }, 3 } } }, 1, false },
+    { PedalType::Tuisku, "tuisku", "Tuisku", "Tremolo & Chop", "Chops the sound in time with the song",
+      { { { "depth", "Depth", 0.8f }, { "speed", "Speed", 0.5f }, { "shape", "Shape", 0.5f }, { "swing", "Swing", 0.0f }, { "blend", "Blend", 1.0f } } }, 5,
+      { { { "mode", "Mode", { "Tremolo", "Stutter", "Gate" }, 3 } } }, 1, false },
+    { PedalType::Revontuli, "revontuli", "Revontuli", "Phaser & Flanger", "Slow moving colors",
+      { { { "speed", "Speed", 0.25f }, { "depth", "Depth", 0.6f }, { "feedback", "Feedback", 0.4f }, { "colour", "Color", 0.5f }, { "blend", "Blend", 0.5f } } }, 5,
+      { { { "mode", "Mode", { "Phaser", "Flanger" }, 2 } } }, 1, false },
+    { PedalType::Napa, "napa", "Napa", "Equalizer", "Equalizer with a tight low cut",
+      { { { "cut", "Low cut", 0.3f }, { "low", "Low", 0.5f }, { "mud", "Low mid", 0.5f }, { "bite", "High mid", 0.5f }, { "high", "High", 0.5f }, { "level", "Level", 0.5f } } }, 6,
+      {}, 0, false },
+    { PedalType::Kaiku, "kaiku", "Kaiku", "Delay", "Delay, in time with the song or free",
+      { { { "time", "Time", 0.5f }, { "repeats", "Repeats", 0.35f }, { "tone", "Tone", 0.45f }, { "drift", "Drift", 0.15f }, { "duck", "Duck", 0.3f }, { "blend", "Blend", 0.3f } } }, 6,
+      { { { "mode", "Mode", { "In time", "Free" }, 2 } } }, 1, true },
+    { PedalType::Usva, "usva", "Usva", "Reverb", "Reverb from a small room to a frozen drone",
+      { { { "size", "Size", 0.45f }, { "decay", "Decay", 0.4f }, { "tone", "Tone", 0.4f }, { "delay", "Pre-delay", 0.1f }, { "blend", "Blend", 0.25f } } }, 5,
+      { { { "mode", "Mode", { "Room", "Frozen" }, 2 } } }, 1, true },
+} };
+
+const std::array<PedalInfo, kNumPedalTypes>& pedalTable() noexcept { return table; }
+const PedalInfo& pedalInfo (PedalType t) noexcept { return table[static_cast<std::size_t> (t)]; }
+
+int menuPlace (const Menu& m, float v) noexcept
+{
+    return std::clamp (static_cast<int> (std::lround (v * static_cast<float> (kMenuPlaces - 1))), 0, std::max (0, m.count - 1));
+}
+
+/** Takatalvi's pedal, with its own modes first. */
+static int takatalvi (Voiced& v, PedalType t)
+{
+    const auto& original = tkt::pedalInfo (static_cast<tkt::PedalType> (t));
+    const int c = v.add ({ tkt::makePedal (static_cast<tkt::PedalType> (t)), original.numModes > 0 ? original.numKnobs : -1, std::max (1, original.numModes) });
+    for (int m = 0; m < std::max (1, original.numModes); ++m) v.at (m, 0, c, m);
+    return c;
+}
+
+std::unique_ptr<Processor> makePedal (PedalType t)
+{
+    auto v = std::make_unique<Voiced> (t);
+    takatalvi (*v, t);
+    return v;
+}
+
+} // namespace poljin
