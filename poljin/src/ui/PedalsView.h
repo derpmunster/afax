@@ -6,8 +6,8 @@
 
 namespace poljin::ui {
 
-/** The pedalboards. The signal goes from the string through the pedals and the amp to the speaker, in two rows
-    that are read like text, and below them lies the shelf with all pedals that are not in use.
+/** The pedalboards. The signal goes from the string through the pedals, the amp and its cabinet to the
+    output, in two rows that are read like text, and below them lies the shelf with all pedals that are not in use.
 
     The model has the only true order. A drag shows what would happen and commits one order when it lands. */
 class PedalsView final : public juce::Component,
@@ -18,7 +18,7 @@ public:
     /** The smallest size it can be laid out in. */
     static constexpr int minWidth = 1180, minHeight = 692;
 
-    explicit PedalsView (BoardModel&);
+    PedalsView (BoardModel&, CabinetModel&);
     ~PedalsView() override;
 
     void paint (juce::Graphics&) override;
@@ -28,6 +28,10 @@ public:
 
     /** Moves everything on by this much time. The screen's own clock calls it, and a test may. */
     void advance (double seconds);
+
+    /** Undo and redo of the order. Whoever shows the pedalboard shows them too. */
+    TextButton& undoButton() noexcept { return undo_; }
+    TextButton& redoButton() noexcept { return redo_; }
 
     // For the tests, and for whoever wants to point at something.
     Tile* tileAt (int place) const;
@@ -39,6 +43,9 @@ public:
     int chosenPlace() const noexcept { return chosen_; }
     void choose (int place);
     juce::String message() const { return message_; }
+    juce::String shownHint() const { return hint_; }
+    CabinetTile& cabinet() const noexcept { return *cabinet_; }
+    juce::Rectangle<int> shelfBounds() const { return getLocalBounds().removeFromBottom (shelfHeight); }
 
 private:
     class Card;
@@ -57,7 +64,7 @@ private:
     void drag (Tile&, const juce::MouseEvent&) override;
     void drop (Tile&, const juce::MouseEvent&) override;
     void menu (Tile&, const juce::MouseEvent&) override;
-    void hover (Tile*) override;
+    void hover (Tile*, const juce::String&) override;
 
     void changeListenerCallback (juce::ChangeBroadcaster*) override { refresh(); }
 
@@ -76,23 +83,25 @@ private:
     void movePedal (poljin::PedalId, int place);
     void sendAway (std::unique_ptr<Tile>);   ///< back to the shelf, where it disappears
     void say (const juce::String&);
-    void showHint();
+    void showHint() { repaint (shelfBounds().withHeight (titleHeight)); }
 
     poljin::BoardOrder order() const { return model_.order(); }
     juce::Point<int> cell (int place) const;
     int placeUnder (juce::Point<int> centre, int last) const;
     juce::Rectangle<int> cellBounds (int place) const { return { cell (place).x, cell (place).y, Tile::width, Tile::height }; }
-    juce::Rectangle<int> shelfBounds() const { return getLocalBounds().removeFromBottom (shelfHeight); }
-    void paintSignal (juce::Graphics&) const;
+    juce::Path signal() const;
+    int lastCell() const { return count_ + 1 + (drag_ && drag_->place >= 0 ? 1 : 0); }
+    juce::String words() const; ///< for the shelf's title line
 
-    static constexpr int headerHeight = 44, shelfHeight = 142, gapX = 14, gapY = 18, capWidth = 51;
+    static constexpr int top = 10, shelfHeight = 132, titleHeight = 28, gapX = 10, gapY = 14, capWidth = 49;
 
     BoardModel& model_;
     std::vector<std::unique_ptr<PedalTile>> tiles_; ///< as in the order, and the one from the shelf that is in the hand
     std::unique_ptr<AmpTile> amp_;
+    std::unique_ptr<CabinetTile> cabinet_;
     std::vector<std::unique_ptr<Tile>> leaving_;
     std::vector<std::unique_ptr<Card>> cards_;
-    TextButton undo_ { "Undo", TextButton::Kind::Pill }, redo_ { "Redo", TextButton::Kind::Pill };
+    TextButton undo_ { "Undo" }, redo_ { "Redo" };
     std::optional<Drag> drag_;
     bool spent_ = false; ///< the drag was called off, and the button is still down
     int chosen_ = -1, chosenCard_ = -1, columns_ = 7, count_ = 0;

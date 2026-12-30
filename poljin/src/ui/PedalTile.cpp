@@ -1,5 +1,7 @@
 // From Takatalvi's ui/PedalTile.cpp at 38f3e2b, changed for Poljin.
 #include "PedalTile.h"
+#include "cabinet/CabinetData.h"
+#include "drive/Amps.h"
 
 namespace poljin::ui {
 
@@ -15,10 +17,54 @@ juce::String parameterId (poljin::PedalId p, std::string_view knob)
 }
 
 //==============================================================================
-Tile::Tile (Hand& h, std::optional<poljin::PedalId> p) : pedal (p), hand_ (h)
+Tile::Tile (Hand& h, Stand on, std::optional<poljin::PedalId> p, juce::AudioProcessorValueTreeState& state, const juce::String& onId, const juce::String& name)
+    : stand (on), pedal (p), state_ (state), hand_ (h), name_ (name),
+      on_ (*state.getParameter (onId), [this] (float v) { lit_ = v > 0.5f; showLit(); })
 {
     setSize (width, height);
+    lamp_ = std::make_unique<Lamp> (*state.getParameter (onId), name_ + " on");
+    lamp_->setHelpText ("Switches " + name_ + " on and off");
+    add (*lamp_);
+    lit_ = lamp_->getToggleState();
 }
+
+void Tile::reset()
+{
+    for (auto* c : getChildren())
+    {
+        if (auto* k = dynamic_cast<Knob*> (c)) k->reset();
+        if (auto* m = dynamic_cast<MicControl*> (c)) m->reset();
+        if (auto* l = dynamic_cast<LevelBar*> (c)) l->reset();
+    }
+}
+
+void Tile::addKnob (const juce::String& id, const juce::String& name, const juce::String& help)
+{
+    knobs_.push_back (std::make_unique<Knob> (*state_.getParameter (id), name, name_ + " " + name));
+    knobs_.back()->setHelpText (help);
+    add (*knobs_.back());
+}
+
+void Tile::resized() { if (lamp_ != nullptr) lamp_->setBounds (getWidth() - 32, 4, 28, 28); }
+
+TileView Tile::view() const
+{
+    TileView v { ground(), getLocalBounds().toFloat(), getLocalBounds().toFloat().withHeight (headerHeight), { 11, 24, width - 44, 22 }, { 11, 44, width - 16, 17 }, name_, {}, getPosition() };
+    if (pedal) v.kind = text (poljin::pedalInfo (pedal->type).kind);
+    else v.nameArea.setY (8.0f); // their menu stands where a pedal's kind is
+    v.chosen = chosen_;
+    v.keys = hasKeyboardFocus (true);
+    v.lifted = lifted_;
+    v.value = [this] (std::string_view id)
+    {
+        const auto* p = state_.getParameter (pedal ? parameterId (*pedal, id) : text (id));
+        return p != nullptr ? static_cast<const juce::AudioProcessorParameter*> (p)->getValue() : 0.0f;
+    };
+    return v;
+}
+
+void Tile::paint (juce::Graphics& g) { style().tile (g, view()); }
+void Tile::paintOverChildren (juce::Graphics& g) { style().tileFrame (g, view()); }
 
 void Tile::setChosen (bool on)
 {
@@ -49,16 +95,18 @@ bool Tile::advance (double seconds)
     return true;
 }
 
-void Tile::layKnobs (std::vector<std::unique_ptr<Knob>>& knobs, juce::Rectangle<int> area)
+void Tile::layKnobs (juce::Rectangle<int> area, std::initializer_list<int> inRows)
 {
-    const int n = static_cast<int> (knobs.size()), rows = (n + 1) / 2;
-    if (rows == 0) return;
-    area.reduce (6, 0);
-    const int row = juce::jmin (70, area.getHeight() / rows), gap = (area.getHeight() - row * rows) / (rows + 1), column = area.getWidth() / 2;
-    for (int i = 0; i < n; ++i)
+    area.reduce (4, 0);
+    const int rows = static_cast<int> (inRows.size()), row = juce::jmin (76, area.getHeight() / rows), gap = (area.getHeight() - row * rows) / (rows + 1);
+    std::size_t next = 0;
+    int y = area.getY() + gap;
+    for (const int columns : inRows)
     {
-        const bool alone = i == n - 1 && n % 2 == 1;
-        knobs[static_cast<std::size_t> (i)]->setBounds (area.getX() + (alone ? column / 2 : (i % 2) * column), area.getY() + gap + (i / 2) * (row + gap), column, row - 2);
+        const int here = juce::jmin (columns, static_cast<int> (knobs_.size() - next)), column = area.getWidth() / columns;
+        int x = area.getX() + (area.getWidth() - here * column) / 2;
+        for (int i = 0; i < here; ++i, x += column) knobs_[next++]->setBounds (x, y, column, row - 2);
+        y += row + gap;
     }
 }
 
@@ -71,15 +119,6 @@ void Tile::mouseDown (const juce::MouseEvent& e)
 void Tile::mouseDrag (const juce::MouseEvent& e) { if (! e.mods.isPopupMenu()) hand_.drag (*this, e); }
 void Tile::mouseUp (const juce::MouseEvent& e) { if (! e.mods.isPopupMenu()) hand_.drop (*this, e); }
 
-void Tile::paintOverChildren (juce::Graphics& g)
-{
-    if (lifted_ || chosen_)
-    {
-        g.setColour (lifted_ ? colours::accent : hasKeyboardFocus (true) ? colours::frost : colours::faint);
-        g.drawRoundedRectangle (getLocalBounds().toFloat().reduced (1.0f), 8.0f, 2.0f);
-    }
-}
-
 std::unique_ptr<juce::AccessibilityHandler> Tile::createAccessibilityHandler()
 {
     return std::make_unique<juce::AccessibilityHandler> (*this, juce::AccessibilityRole::group,
@@ -88,102 +127,173 @@ std::unique_ptr<juce::AccessibilityHandler> Tile::createAccessibilityHandler()
 
 //==============================================================================
 PedalTile::PedalTile (Hand& h, poljin::PedalId p, juce::AudioProcessorValueTreeState& state)
-    : Tile (h, p), info_ (poljin::pedalInfo (p.type)), name_ (pedalName (p))
+    : Tile (h, Stand::Pedal, p, state, parameterId (p, "on"), pedalName (p))
 {
-    if (auto* on = state.getParameter (parameterId (p, "on")))
+    const auto& info = poljin::pedalInfo (p.type);
+    for (int i = 0; i < info.numKnobs; ++i)
+        if (const auto& k = info.knobs[static_cast<std::size_t> (i)]; state.getParameter (parameterId (p, k.id)) != nullptr)
+            addKnob (parameterId (p, k.id), text (k.name));
+    for (int m = 0; m < info.numMenus; ++m)
     {
-        lamp_ = std::make_unique<Lamp> (*on, name_ + " on");
-        add (*lamp_);
-        on_ = std::make_unique<juce::ParameterAttachment> (*on, [this] (float v)
-        {
-            lit_ = v > 0.5f;
-            for (auto& k : knobs_) k->setDim (! lit_);
-            repaint();
-        });
+        const auto& menu = info.menus[static_cast<std::size_t> (m)];
+        if (menu.count < 2) continue; // nothing to choose from yet
+        std::vector<MenuSwitch::Place> places;
+        for (int i = 0; i < menu.count; ++i) places.push_back ({ i, text (menu.places[static_cast<std::size_t> (i)]) });
+        menus_.push_back (std::make_unique<MenuSwitch> (*state.getParameter (parameterId (p, menu.id)), std::move (places), name() + " " + text (menu.name).toLowerCase()));
+        add (*menus_.back());
     }
-    for (int i = 0; i < info_.numKnobs; ++i)
-    {
-        const auto& k = info_.knobs[static_cast<std::size_t> (i)];
-        if (auto* parameter = state.getParameter (parameterId (p, k.id)))
-        {
-            knobs_.push_back (std::make_unique<Knob> (*parameter, text (k.name), name_ + " " + text (k.name)));
-            add (*knobs_.back());
-        }
-    }
-    if (info_.numMenus > 0 && info_.menus[0].count > 1)
-        if (auto* mode = state.getParameter (parameterId (p, info_.menus[0].id)))
-        {
-            juce::StringArray places;
-            for (int i = 0; i < info_.menus[0].count; ++i) places.add (text (info_.menus[0].places[static_cast<std::size_t> (i)]));
-            mode_ = std::make_unique<ModeSwitch> (*mode, places, name_ + " mode");
-            add (*mode_);
-        }
-    if (on_ != nullptr) on_->sendInitialUpdate();
-    resized(); // the base class set the size before there was anything to lay out
+    showLit();
+    resized();
 }
 
 void PedalTile::resized()
 {
-    auto area = getLocalBounds();
-    if (lamp_ != nullptr) lamp_->setBounds (area.getRight() - 32, 4, 28, 28);
-    area.removeFromTop (62);
-    area.removeFromBottom (8);
-    if (mode_ != nullptr)
+    Tile::resized();
+    auto area = getLocalBounds().withTrimmedTop (headerHeight).withTrimmedBottom (6);
+    if (! menus_.empty())
     {
-        mode_->setBounds (area.removeFromBottom (24).reduced (12, 0));
+        // Two stand side by side, and the one with the longer words gets more room.
+        auto row = area.removeFromBottom (26).reduced (6, 0);
         area.removeFromBottom (2);
+        const int gap = 4, room = row.getWidth() - gap * (static_cast<int> (menus_.size()) - 1);
+        int needed = 0;
+        for (const auto& m : menus_) needed += MenuSwitch::idealWidth (m->places(), m->opensList());
+        for (const auto& m : menus_)
+        {
+            m->setBounds (m == menus_.back() ? row : row.removeFromLeft (MenuSwitch::idealWidth (m->places(), m->opensList()) * room / needed));
+            row.removeFromLeft (gap);
+        }
     }
-    layKnobs (knobs_, area);
-}
-
-void PedalTile::paint (juce::Graphics& g)
-{
-    const auto area = getLocalBounds().toFloat().reduced (0.5f);
-    const auto paint = caseColour (pedal->type).withMultipliedSaturation (lit_ ? 1.0f : 0.5f).withMultipliedBrightness (lit_ ? 1.0f : 0.6f);
-    juce::Path shape;
-    shape.addRoundedRectangle (area, 8.0f);
-    g.setGradientFill (juce::ColourGradient (paint, 0, 40, paint.interpolatedWith (colours::dusk, 0.72f), 0, 130, false));
-    g.fillPath (shape);
-
-    {
-        const juce::Graphics::ScopedSaveState state (g);
-        g.reduceClipRegion (shape);
-        drawPedalArt (g, pedal->type, { 0, 0, area.getRight(), 62.0f }, lit_ ? 1.0f : 0.35f);
-        const auto ground = paint.interpolatedWith (colours::dusk, 0.16f); // what the case has there, so that the name can be read
-        g.setGradientFill (juce::ColourGradient (ground.withAlpha (0.0f), 0, 24, ground.withAlpha (0.95f), 0, 58, false));
-        g.fillRect (0.0f, 24.0f, area.getRight() + 1.0f, 38.0f);
-    }
-    write (g, name_, { 11, 40, 122, 22 }, font (17.0f, true), lit_ ? colours::frost : colours::dim);
-    g.setColour (paint.brighter (lit_ ? 0.55f : 0.25f));
-    g.strokePath (shape, juce::PathStrokeType (1.0f));
+    if (knobs().size() > 4) layKnobs (area, { 2, 2, 2 });
+    else if (! knobs().empty()) layKnobs (area, { 2, 2 });
 }
 
 //==============================================================================
-AmpTile::AmpTile (Hand& h, juce::AudioProcessorValueTreeState& state) : Tile (h, std::nullopt)
+/** Only what is built. */
+static std::vector<MenuSwitch::Place> placesOf (poljin::ParamId id)
 {
-    for (const auto& [id, name] : std::vector<std::pair<const char*, const char*>> { { "amp_gain", "Gain" }, { "amp_master", "Master" }, { "amp_bass", "Bass" },
-                                                                                      { "amp_middle", "Middle" }, { "amp_treble", "Treble" }, { "amp_presence", "Presence" } })
-        if (auto* p = state.getParameter (id))
-        {
-            knobs_.push_back (std::make_unique<Knob> (*p, name, juce::String ("Amp ") + name));
-            add (*knobs_.back());
-        }
+    std::vector<MenuSwitch::Place> places;
+    for (int i = 0; i < poljin::menuCount (id); ++i)
+        if (poljin::menuReady (id, i)) places.push_back ({ i, text (poljin::menuName (id, i)) });
+    return places;
+}
+
+static constexpr int modelY = 35, modelHeight = 26;
+
+AmpTile::AmpTile (Hand& h, juce::AudioProcessorValueTreeState& state)
+    : Tile (h, Stand::Amp, std::nullopt, state, "amp_on", "Amp"),
+      model_ (*state.getParameter ("amp_model"), placesOf (poljin::ParamId::AmpModel), "Amp model", true)
+{
+    add (model_);
+    addKnob ("amp_gain", "Gain", "How far the preamp is driven");
+    addKnob ("amp_master", "Master", "How loud the power amp works, and how much it adds of its own");
+    addKnob ("amp_bass", "Bass");
+    addKnob ("amp_middle", "Middle");
+    addKnob ("amp_treble", "Treble");
+    addKnob ("amp_presence", "Presence", "The highest part of the sound, set in the power amp");
+    addKnob ("amp_sag", "Sag", "How far the amp gives in under a hard stroke");
+    showLit();
     resized();
 }
 
-void AmpTile::paint (juce::Graphics& g)
+void AmpTile::resized()
 {
-    const auto area = getLocalBounds().toFloat().reduced (0.5f);
-    g.setColour (juce::Colour (0xff1a2234));
-    g.fillRoundedRectangle (area, 3.0f);
-    drawAmpArt (g, area.withHeight (58.0f).reduced (6.0f, 6.0f), false);
-    g.setGradientFill (juce::ColourGradient (juce::Colour (0x001a2234), 0, 20, juce::Colour (0xf01a2234), 0, 52, false));
-    g.fillRect (1.0f, 18.0f, area.getWidth() - 1.0f, 46.0f);
-    write (g, "Amp", { 11, 40, 122, 22 }, font (17.0f, true), colours::frost);
-    g.setColour (colours::soft.withAlpha (0.8f));
-    g.drawRoundedRectangle (area, 3.0f, 1.4f);
-    g.setColour (colours::soft.withAlpha (0.35f));
-    g.drawRoundedRectangle (area.reduced (3.0f), 2.0f, 1.0f);
+    Tile::resized();
+    model_.setBounds (5, modelY, width - 10, modelHeight);
+    layKnobs (getLocalBounds().withTrimmedTop (headerHeight).withTrimmedBottom (6), { 2, 3, 2 });
+}
+
+//==============================================================================
+CabinetTile::CabinetTile (Hand& h, juce::AudioProcessorValueTreeState& state, CabinetModel& own)
+    : Tile (h, Stand::Cabinet, std::nullopt, state, "cab_on", "Cabinet"), own_ (own),
+      model_ (parameter (poljin::ParamId::CabModel), placesOf (poljin::ParamId::CabModel), "Cabinet model", true),
+      kind1_ (parameter (poljin::ParamId::CabMic), placesOf (poljin::ParamId::CabMic), "Mic 1 kind"),
+      kind2_ (parameter (poljin::ParamId::CabMic2), placesOf (poljin::ParamId::CabMic2), "Mic 2 kind"),
+      mic1_ (parameter (poljin::ParamId::CabPosition), parameter (poljin::ParamId::CabDistance), 1),
+      mic2_ (parameter (poljin::ParamId::CabPosition2), parameter (poljin::ParamId::CabDistance2), 2),
+      blend_ (parameter (poljin::ParamId::CabBlend), "Blend", 40, 24),
+      onModel_ (parameter (poljin::ParamId::CabModel), [this] (float v) { cabinet_ = static_cast<poljin::CabinetKind> (juce::jlimit (0, poljin::kNumCabinets - 1, juce::roundToInt (v))); showLit(); }),
+      onBlend_ (parameter (poljin::ParamId::CabBlend), [this] (float v) { blended_ = v; showLit(); })
+{
+    add (model_);
+    model_.more = [this] (juce::PopupMenu& m)
+    {
+        m.addSeparator();
+        m.addItem ("Load your own cabinet...", [safe = SafePointer<CabinetTile> (this)] { if (safe != nullptr) safe->load(); });
+    };
+    kind1_.setCaption ("1");
+    kind2_.setCaption ("2");
+    for (auto* c : std::initializer_list<juce::Component*> { &mic2_, &mic1_, &kind1_, &kind2_, &blend_ }) add (*c);
+    for (auto* m : { &mic1_, &mic2_ }) m->onMove = [this] { repaint (picture_); };
+    own_.addChangeListener (this);
+    onModel_.sendInitialUpdate();
+    onBlend_.sendInitialUpdate();
+    resized();
+}
+
+CabinetTile::~CabinetTile() { own_.removeChangeListener (this); }
+
+juce::RangedAudioParameter& CabinetTile::parameter (poljin::ParamId p) const { return *state_.getParameter (text (poljin::paramInfo (p).id)); }
+
+void CabinetTile::load()
+{
+    chooser_ = std::make_unique<juce::FileChooser> ("Choose a cabinet recording (WAV)", juce::File(), "*.wav");
+    chooser_->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles, [safe = SafePointer<CabinetTile> (this)] (const juce::FileChooser& c)
+    {
+        if (safe == nullptr || c.getResult() == juce::File()) return;
+        if (const auto wrong = safe->own_.load (c.getResult()); wrong.isNotEmpty())
+            juce::AlertWindow::showAsync (juce::MessageBoxOptions().withTitle ("This cabinet can't be used").withMessage (wrong).withButton ("OK").withAssociatedComponent (safe.getComponent()), nullptr);
+        else
+            safe->onModel_.setValueAsCompleteGesture (static_cast<float> (poljin::CabinetKind::Own));
+    });
+}
+
+/** What does nothing now is dim, and says why. It can still be set. */
+void CabinetTile::lit (bool on)
+{
+    const bool own = cabinet_ == poljin::CabinetKind::Own, kinds = ! own && poljin::cab::cabinetModel (cabinet_) != nullptr;
+    const juce::String notHere = own ? "Your own cabinet has its microphone in the recording" : "This cabinet has one kind of microphone, and only one";
+    mic1_.setDim (! on || own);
+    mic1_.setHelpText (own ? notHere : juce::String ("Mic 1: drag it across from the center of the speaker to its edge, and down to move it away"));
+    kind1_.setDim (! on || ! kinds);
+    kind1_.setHelpText (kinds ? juce::String ("The kind of mic 1") : notHere);
+    blend_.setDim (! on || ! kinds);
+    blend_.setHelpText (kinds ? juce::String ("How much there is of mic 2") : notHere);
+    const bool second = on && kinds && blended_ > 0;
+    const juce::String help = ! kinds ? notHere : blended_ > 0 ? juce::String ("Mic 2: drag it across from the center to the edge, and down to move it away") : juce::String ("Mic 2 is silent. Turn up Blend to hear it");
+    mic2_.setDim (! second);
+    kind2_.setDim (! second);
+    mic2_.setHelpText (help);
+    kind2_.setHelpText (help);
+}
+
+void CabinetTile::resized()
+{
+    Tile::resized();
+    auto area = getLocalBounds().reduced (6, 0).withTrimmedTop (modelY).withTrimmedBottom (6);
+    model_.setBounds (area.removeFromTop (modelHeight).expanded (1, 0));
+    area.removeFromTop (5);
+    blend_.setBounds (area.removeFromBottom (26));
+    area.removeFromBottom (2);
+    kind2_.setBounds (area.removeFromBottom (26));
+    area.removeFromBottom (3);
+    kind1_.setBounds (area.removeFromBottom (26));
+    area.removeFromBottom (4);
+    picture_ = area;
+    const auto travel = area.toFloat().withTrimmedTop (43.0f).withTrimmedBottom (13.0f).reduced (13.0f, 0.0f);
+    mic1_.setTravel (travel);
+    mic2_.setTravel (travel);
+}
+
+void CabinetTile::paint (juce::Graphics& g)
+{
+    Tile::paint (g);
+    SpeakerView v { ground(), picture_.toFloat(), picture_.toFloat().withTrimmedTop (43.0f).withTrimmedBottom (13.0f).reduced (13.0f, 0.0f), { mic1_.getBounds().getCentre().toFloat(), mic2_.getBounds().getCentre().toFloat() } };
+    v.openBack = text (poljin::cabinetTable()[static_cast<std::size_t> (cabinet_)].name).contains ("open");
+    v.dim = ! isLit();
+    v.secondDim = mic2_.isDim();
+    if (cabinet_ == poljin::CabinetKind::Own) v.words = own_.exists() ? own_.name() : juce::String ("No recording yet");
+    style().speaker (g, v);
 }
 
 } // namespace poljin::ui

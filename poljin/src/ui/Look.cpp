@@ -64,6 +64,8 @@ void LookAndFeel::drawCornerResizer (juce::Graphics& g, int w, int h, bool over,
 
 void write (juce::Graphics& g, const juce::String& s, juce::Rectangle<float> area, const juce::Font& f, juce::Colour c, juce::Justification j)
 {
+    if (written != nullptr && s.isNotEmpty())
+        written->push_back ({ s, juce::GlyphArrangement::getStringWidth (f, s), area.getWidth(), f.getHeightInPoints() });
     g.setFont (f);
     g.setColour (c);
     g.drawText (s, area, j, true);

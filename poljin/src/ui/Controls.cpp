@@ -2,12 +2,14 @@
 #include "Controls.h"
 #include <algorithm>
 #include <cmath>
-#include <numeric>
-#include <optional>
 
 namespace poljin::ui {
 
-using juce::MathConstants;
+Ground groundOf (const juce::Component& c)
+{
+    const auto* on = c.findParentComponentOfClass<Grounded>();
+    return on != nullptr ? on->ground() : Ground();
+}
 
 juce::RangedAudioParameter* findParameter (const juce::AudioProcessor& p, juce::StringRef id)
 {
@@ -87,8 +89,6 @@ Knob::Knob (juce::RangedAudioParameter& p, const juce::String& name, const juce:
     textFromValueFunction = [&p] (double v) { return shownValue (p, v); };
 }
 
-int Knob::idealWidth() const { return juce::GlyphArrangement::getStringWidthInt (font (nameHeight_), name_) + 8; }
-
 void Knob::rename (const juce::String& name, const juce::String& spokenName)
 {
     setTitle (spokenName);
@@ -104,47 +104,24 @@ juce::Rectangle<float> Knob::ring() const
 {
     auto area = getLocalBounds().toFloat();
     area.removeFromBottom (nameHeight_ + 3.0f);
-    const float d = juce::jmin (area.getWidth(), area.getHeight(), 46.0f);
+    const float d = juce::jmin (area.getWidth() - 6.0f, area.getHeight(), 46.0f);
     return area.withSizeKeepingCentre (d, d);
 }
 
 void Knob::paint (juce::Graphics& g)
 {
-    const auto r = ring();
-    const auto c = r.getCentre();
-    const float radius = r.getWidth() * 0.5f - 3.2f; // the tip of the arc stays inside
-    const float from = MathConstants<float>::pi * 1.25f, all = MathConstants<float>::pi * 1.5f;
-    const auto part = static_cast<float> (valueToProportionOfLength (getValue()));
-    const bool busy = isMouseOver (true) || isMouseButtonDown (true) || hasKeyboardFocus (false);
-
-    g.setColour (juce::Colour (0xff0b111f));
-    g.fillEllipse (r.reduced (4.0f));
-    juce::Path track, lit;
-    track.addCentredArc (c.x, c.y, radius, radius, 0.0f, from, from + all, true);
-    g.setColour (colours::edge.withAlpha (0.75f));
-    g.strokePath (track, { 2.6f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded });
-
+    KnobView v { groundOf (*this), getLocalBounds().toFloat(), ring(), {}, shownValue (parameter_, getValue()).upToFirstOccurrenceOf (" ", false, false), name_ };
+    v.nameArea = v.area.withTop (v.area.getBottom() - nameHeight_ - 4.0f);
+    v.nameSize = nameHeight_;
+    v.part = static_cast<float> (valueToProportionOfLength (getValue()));
     // A knob with its rest in the middle fills from there.
-    const float rest = rest_ ? *rest_ : parameter_.getNormalisableRange().start < 0.0f && parameter_.getNormalisableRange().end > 0.0f
-                         ? static_cast<float> (valueToProportionOfLength (0.0)) : 0.0f;
-    lit.addCentredArc (c.x, c.y, radius, radius, 0.0f, from + all * juce::jmin (rest, part), from + all * juce::jmax (rest, part) + 0.001f, true);
-    g.setColour (busy ? colours::accent : dim_ ? colours::faint : colours::soft);
-    g.strokePath (lit, { 2.6f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded });
-    if (rest_)
-    {
-        g.setColour (dim_ && ! busy ? colours::faint : colours::dim);
-        g.drawLine ({ c.getPointOnCircumference (radius + 2.6f, from + all * rest), c.getPointOnCircumference (radius - 3.6f, from + all * rest) }, 1.6f);
-    }
-    const auto tip = c.getPointOnCircumference (radius, from + all * part);
-    const auto light = dim_ && ! busy ? colours::dim : colours::frost;
-    g.setColour (light);
-    g.fillEllipse (juce::Rectangle<float> (5.6f, 5.6f).withCentre (tip));
-
-    const float size = juce::jlimit (11.0f, 14.0f, r.getWidth() * 0.32f);
-    write (g, shownValue (parameter_, getValue()).upToFirstOccurrenceOf (" ", false, false), r.expanded (4.0f, 0.0f), font (size, true), light, juce::Justification::centred);
-    write (g, name_, getLocalBounds().toFloat().removeFromBottom (nameHeight_ + 4.0f), font (nameHeight_), busy ? colours::frost : dim_ ? colours::faint : colours::dim, juce::Justification::centred);
-    if (hasKeyboardFocus (false))
-        drawFocusRing (g, getLocalBounds().toFloat(), 5.0f);
+    v.rest = rest_ ? *rest_ : parameter_.getNormalisableRange().start < 0.0f && parameter_.getNormalisableRange().end > 0.0f
+                                ? static_cast<float> (valueToProportionOfLength (0.0)) : 0.0f;
+    v.hasRest = rest_.has_value();
+    v.dim = dim_;
+    v.keys = hasKeyboardFocus (false);
+    v.busy = isMouseOver (true) || isMouseButtonDown (true) || v.keys;
+    style().knob (g, v);
 }
 
 void Knob::reset()
@@ -233,22 +210,7 @@ Lamp::Lamp (juce::RangedAudioParameter& p, const juce::String& spokenName)
 
 void Lamp::paintButton (juce::Graphics& g, bool over, bool)
 {
-    const auto c = getLocalBounds().toFloat().getCentre();
-    const auto disc = [&] (float d) { return juce::Rectangle<float> (d, d).withCentre (c); };
-    if (getToggleState())
-    {
-        juce::ColourGradient glow (colours::accent.withAlpha (0.45f), c.x, c.y, colours::accent.withAlpha (0.0f), c.x + 13.0f, c.y, true);
-        g.setGradientFill (glow);
-        g.fillEllipse (disc (26.0f));
-    }
-    g.setColour (juce::Colour (0xff060910));
-    g.fillEllipse (disc (15.0f));
-    g.setColour (getToggleState() ? colours::accent : over ? colours::faint : colours::line);
-    g.fillEllipse (disc (9.0f));
-    g.setColour (over ? colours::frost : colours::faint);
-    g.drawEllipse (disc (15.0f), 1.3f);
-    if (hasKeyboardFocus (false))
-        drawFocusRing (g, getLocalBounds().toFloat(), 5.0f);
+    style().lamp (g, groundOf (*this), getLocalBounds().toFloat(), getToggleState(), over, hasKeyboardFocus (false));
 }
 
 void Lamp::mouseDown (const juce::MouseEvent& e)
@@ -268,44 +230,63 @@ void Lamp::mouseUp (const juce::MouseEvent& e)
 }
 
 //==============================================================================
-ModeSwitch::ModeSwitch (juce::RangedAudioParameter& p, const juce::StringArray& modes, const juce::String& spokenName)
-    : Button (spokenName), parameter_ (p), modes_ (modes), spoken_ (spokenName),
+MenuSwitch::MenuSwitch (juce::RangedAudioParameter& p, std::vector<Place> places, const juce::String& spokenName, bool alwaysList)
+    : Button (spokenName), parameter_ (p), places_ (std::move (places)), spoken_ (spokenName), list_ (alwaysList || places_.size() > 3),
       attachment_ (p, [this] (float v)
       {
-          mode_ = juce::jlimit (0, modes_.size() - 1, juce::roundToInt (parameter_.convertTo0to1 (v) * static_cast<float> (modes_.size() - 1)));
-          setTitle (spoken_ + ": " + modes_[mode_]);
+          // A number that is not in the list is held for something that isn't built yet: the last one before it.
+          index_ = 0;
+          for (std::size_t i = 0; i < places_.size(); ++i)
+              if (places_[i].number <= juce::roundToInt (v)) index_ = static_cast<int> (i);
+          setTitle (spoken_ + ": " + places_[static_cast<std::size_t> (index_)].name);
           repaint();
       })
 {
+    jassert (! places_.empty());
     setMouseClickGrabsKeyboardFocus (false);
+    show = [this] (juce::PopupMenu m)
+    {
+        m.setLookAndFeel (&getLookAndFeel());
+        m.showMenuAsync (juce::PopupMenu::Options().withDeletionCheck (*this).withTargetComponent (this));
+    };
     attachment_.sendInitialUpdate();
 }
 
-void ModeSwitch::set (int mode)
+int MenuSwitch::idealWidth (const std::vector<Place>& places, bool list)
 {
-    attachment_.setValueAsCompleteGesture (parameter_.convertFrom0to1 (static_cast<float> (mode) / static_cast<float> (modes_.size() - 1)));
+    int w = 0;
+    for (const auto& p : places) w = juce::jmax (w, juce::GlyphArrangement::getStringWidthInt (font (13.0f), p.name));
+    return w + (list ? 22 : 8);
 }
 
-void ModeSwitch::paintButton (juce::Graphics& g, bool over, bool down)
+void MenuSwitch::choose (int i)
 {
-    auto area = getLocalBounds().toFloat().reduced (0.5f);
-    g.setColour (down ? colours::line : juce::Colour (0xff0b111f));
-    g.fillRoundedRectangle (area, 5.0f);
-    g.setColour (over ? colours::faint : colours::edge.withAlpha (0.8f));
-    g.drawRoundedRectangle (area, 5.0f, 1.0f);
-    const float n = static_cast<float> (modes_.size()), w = 9.0f, gap = 4.0f;
-    float x = area.getCentreX() - (n * w + (n - 1) * gap) * 0.5f;
-    for (int i = 0; i < modes_.size(); ++i, x += w + gap)
-    {
-        g.setColour (i == mode_ ? colours::frost : colours::edge);
-        g.fillRoundedRectangle (x, area.getBottom() - 4.5f, w, 2.0f, 1.0f);
-    }
-    write (g, modes_[mode_], area.withTrimmedBottom (4.0f), font (12.0f), colours::frost, juce::Justification::centred);
-    if (hasKeyboardFocus (false))
-        drawFocusRing (g, getLocalBounds().toFloat(), 5.0f);
+    if (juce::isPositiveAndBelow (i, places_.size()))
+        attachment_.setValueAsCompleteGesture (static_cast<float> (places_[static_cast<std::size_t> (i)].number));
 }
 
-void ModeSwitch::mouseDown (const juce::MouseEvent& e)
+juce::PopupMenu MenuSwitch::list()
+{
+    juce::PopupMenu m;
+    for (int i = 0; i < static_cast<int> (places_.size()); ++i)
+        m.addItem (places_[static_cast<std::size_t> (i)].name, true, i == index_, [safe = SafePointer<MenuSwitch> (this), i] { if (safe != nullptr) safe->choose (i); });
+    if (more) more (m);
+    return m;
+}
+
+void MenuSwitch::clicked()
+{
+    if (list_) show (list());
+    else choose ((index_ + 1) % static_cast<int> (places_.size()));
+}
+
+void MenuSwitch::paintButton (juce::Graphics& g, bool over, bool down)
+{
+    style().menu (g, { groundOf (*this), getLocalBounds().toFloat(), caption_, places_[static_cast<std::size_t> (index_)].name,
+                       static_cast<int> (places_.size()), index_, list_, dim_, over, down, hasKeyboardFocus (false) });
+}
+
+void MenuSwitch::mouseDown (const juce::MouseEvent& e)
 {
     if (e.mods.isPopupMenu())
         showParameterMenu (*this, e, parameter_, [this] { reset(); });
@@ -313,168 +294,187 @@ void ModeSwitch::mouseDown (const juce::MouseEvent& e)
         Button::mouseDown (e);
 }
 
-void ModeSwitch::reset() { attachment_.setValueAsCompleteGesture (parameter_.convertFrom0to1 (parameter_.getDefaultValue())); }
-bool ModeSwitch::keyPressed (const juce::KeyPress& key) { return showParameterMenu (*this, key, parameter_, [this] { reset(); }) || Button::keyPressed (key); }
-
-void ModeSwitch::mouseUp (const juce::MouseEvent& e)
+void MenuSwitch::mouseUp (const juce::MouseEvent& e)
 {
     if (! e.mods.isPopupMenu()) Button::mouseUp (e);
 }
 
-//==============================================================================
-/** What a screen reader hears of a choice: the name that is lit, and the way to the others. */
-class ChoiceValue final : public juce::AccessibilityValueInterface
+void MenuSwitch::reset() { attachment_.setValueAsCompleteGesture (parameter_.convertFrom0to1 (parameter_.getDefaultValue())); }
+
+bool MenuSwitch::keyPressed (const juce::KeyPress& key)
 {
-public:
-    explicit ChoiceValue (Choice& c) : choice_ (c) {}
-    bool isReadOnly() const override { return false; }
-    double getCurrentValue() const override { return choice_.chosen(); }
-    juce::String getCurrentValueAsString() const override { return choice_.names()[choice_.chosen()]; }
-    void setValue (double v) override { choice_.set (juce::roundToInt (v)); }
-    void setValueAsString (const juce::String& s) override { if (const int i = choice_.names().indexOf (s, true); i >= 0) choice_.set (i); }
-    AccessibleValueRange getRange() const override { return { { 0.0, static_cast<double> (choice_.names().size() - 1) }, 1.0 }; }
-
-private:
-    Choice& choice_;
-};
-
-Choice::Choice (juce::RangedAudioParameter& p, const juce::String& caption, const juce::String& spokenName)
-    : parameter_ (p), name_ (caption), names_ (p.getAllValueStrings()),
-      attachment_ (p, [this] (float v)
-      {
-          chosen_ = juce::jlimit (0, names_.size() - 1, juce::roundToInt (parameter_.convertTo0to1 (v) * static_cast<float> (names_.size() - 1)));
-          if (auto* handler = getAccessibilityHandler()) handler->notifyAccessibilityEvent (juce::AccessibilityEvent::valueChanged);
-          repaint();
-      })
-{
-    jassert (names_.size() >= 2);
-    for (const auto& n : names_) widths_.push_back (juce::GlyphArrangement::getStringWidthInt (font (13.0f, true), n) + 18);
-    caption_ = captionWidth();
-    setTitle (spokenName);
-    setWantsKeyboardFocus (true);
-    setMouseClickGrabsKeyboardFocus (false);
-    attachment_.sendInitialUpdate();
-}
-
-Choice::~Choice() = default;
-
-std::unique_ptr<juce::AccessibilityHandler> Choice::createAccessibilityHandler()
-{
-    return std::make_unique<juce::AccessibilityHandler> (*this, juce::AccessibilityRole::slider, juce::AccessibilityActions(),
-                                                         juce::AccessibilityHandler::Interfaces { std::make_unique<ChoiceValue> (*this) });
-}
-
-int Choice::captionWidth() const { return name_.isEmpty() ? 0 : juce::GlyphArrangement::getStringWidthInt (font (13.0f), name_) + 10; }
-int Choice::idealWidth (int caption) const { return std::accumulate (widths_.begin(), widths_.end(), caption); }
-
-juce::Rectangle<int> Choice::place (int i) const
-{
-    int x = caption_;
-    for (int k = 0; k < i; ++k) x += widths_[static_cast<std::size_t> (k)];
-    return { x, 0, widths_[static_cast<std::size_t> (i)], getHeight() };
-}
-
-int Choice::at (juce::Point<int> p) const
-{
-    for (int i = 0; i < names_.size(); ++i)
-        if (place (i).contains (p)) return i;
-    return -1;
-}
-
-void Choice::hover (int i) { if (std::exchange (over_, i) != i) repaint(); }
-void Choice::set (int i) { attachment_.setValueAsCompleteGesture (parameter_.convertFrom0to1 (static_cast<float> (juce::jlimit (0, names_.size() - 1, i)) / static_cast<float> (names_.size() - 1))); }
-void Choice::reset() { attachment_.setValueAsCompleteGesture (parameter_.convertFrom0to1 (parameter_.getDefaultValue())); }
-
-void Choice::paint (juce::Graphics& g)
-{
-    write (g, name_, getLocalBounds().toFloat().withWidth (static_cast<float> (caption_)), font (13.0f), dim_ ? colours::faint : colours::dim);
-    const auto row = place (0).getUnion (place (names_.size() - 1)).toFloat().reduced (0.5f);
-    g.setColour (juce::Colour (0xff0b111f));
-    g.fillRoundedRectangle (row, 6.0f);
-    const auto lit = place (chosen_).toFloat().reduced (0.5f);
-    g.setColour (colours::line);
-    g.fillRoundedRectangle (lit, 6.0f);
-    g.setColour (colours::edge.withAlpha (0.8f));
-    g.drawRoundedRectangle (row, 6.0f, 1.0f);
-    g.setColour (dim_ ? colours::faint : colours::soft);
-    g.drawRoundedRectangle (lit, 6.0f, 1.2f);
-    for (int i = 0; i < names_.size(); ++i)
+    if (showParameterMenu (*this, key, parameter_, [this] { reset(); })) return true;
+    if (! key.getModifiers().isAnyModifierKeyDown())
     {
-        const bool on = i == chosen_, over = i == over_;
-        write (g, names_[i], place (i).toFloat(), font (13.0f, true), over ? colours::frost : dim_ ? on ? colours::dim : colours::faint : on ? colours::frost : colours::dim, juce::Justification::centred);
+        if (key.isKeyCode (juce::KeyPress::upKey)) { choose (index_ - 1); return true; }
+        if (key.isKeyCode (juce::KeyPress::downKey)) { choose (index_ + 1); return true; }
     }
-    if (hasKeyboardFocus (false))
-        drawFocusRing (g, row, 6.0f);
+    return Button::keyPressed (key);
 }
 
-void Choice::mouseDown (const juce::MouseEvent& e)
+//==============================================================================
+MicControl::Axis::Axis (juce::RangedAudioParameter& p, std::function<void()> moved) : parameter (&p)
 {
-    if (e.mods.isPopupMenu()) showParameterMenu (*this, e, parameter_, [this] { reset(); });
-    else if (const int i = at (e.getPosition()); i >= 0) set (i);
+    setTitle (p.getName (64));
+    setInterceptsMouseClicks (false, false);
+    attachment = std::make_unique<juce::ParameterAttachment> (p, [this, moved = std::move (moved)] (float v)
+    {
+        value = parameter->convertTo0to1 (v);
+        if (auto* handler = getAccessibilityHandler()) handler->notifyAccessibilityEvent (juce::AccessibilityEvent::valueChanged);
+        moved();
+    });
 }
 
-bool Choice::keyPressed (const juce::KeyPress& key)
+void MicControl::Axis::move (float to)
+{
+    exact = juce::jlimit (0.0f, 1.0f, to);
+    attachment->setValueAsPartOfGesture (parameter->convertFrom0to1 (exact));
+}
+
+void MicControl::Axis::moveBy (float d)
+{
+    attachment->setValueAsCompleteGesture (parameter->convertFrom0to1 (juce::jlimit (0.0f, 1.0f, value + d)));
+}
+
+std::unique_ptr<juce::AccessibilityHandler> MicControl::Axis::createAccessibilityHandler()
+{
+    struct Value final : juce::AccessibilityValueInterface
+    {
+        explicit Value (Axis& a) : axis (a) {}
+        bool isReadOnly() const override { return false; }
+        double getCurrentValue() const override { return axis.value; }
+        juce::String getCurrentValueAsString() const override { return shownValue (*axis.parameter, axis.parameter->convertFrom0to1 (axis.value)); }
+        void setValue (double v) override { axis.moveBy (static_cast<float> (v) - axis.value); }
+        void setValueAsString (const juce::String& s) override { setValue (s.getDoubleValue() / 10.0); }
+        AccessibleValueRange getRange() const override { return { { 0.0, 1.0 }, 0.05 }; }
+        Axis& axis;
+    };
+    return std::make_unique<juce::AccessibilityHandler> (*this, juce::AccessibilityRole::slider, juce::AccessibilityActions(),
+                                                         juce::AccessibilityHandler::Interfaces { std::make_unique<Value> (*this) });
+}
+
+MicControl::MicControl (juce::RangedAudioParameter& position, juce::RangedAudioParameter& distance, int number)
+    : number_ (number), across_ (position, [this] { place(); }), away_ (distance, [this] { place(); })
+{
+    setTitle ("Mic " + juce::String (number));
+    setMouseClickGrabsKeyboardFocus (false);
+    setMouseCursor (juce::MouseCursor::DraggingHandCursor);
+    setSize (size, size);
+    for (auto* a : { &across_, &away_ })
+    {
+        addAndMakeVisible (*a);
+        a->attachment->sendInitialUpdate();
+    }
+}
+
+MicControl::~MicControl() { if (held_) for (auto* a : { &across_, &away_ }) a->attachment->endGesture(); }
+
+std::unique_ptr<juce::AccessibilityHandler> MicControl::createAccessibilityHandler() { return std::make_unique<juce::AccessibilityHandler> (*this, juce::AccessibilityRole::group); }
+void MicControl::resized() { for (auto* a : { &across_, &away_ }) a->setBounds (getLocalBounds()); }
+
+void MicControl::place()
+{
+    setCentrePosition ((travel_.getTopLeft() + juce::Point<float> (across_.value * travel_.getWidth(), away_.value * travel_.getHeight())).roundToInt());
+    if (onMove) onMove();
+}
+
+juce::String MicControl::values() const
+{
+    const auto shown = [] (const Axis& a) { return shownValue (*a.parameter, a.parameter->convertFrom0to1 (a.value)); };
+    return "position " + shown (across_) + " from the center to the edge, distance " + shown (away_);
+}
+
+void MicControl::paint (juce::Graphics& g)
+{
+    const bool keys = hasKeyboardFocus (false);
+    style().mic (g, groundOf (*this), getLocalBounds().toFloat(), number_, dim_, held_ || keys || isMouseOver (true), keys);
+}
+
+void MicControl::mouseDown (const juce::MouseEvent& e)
+{
+    if (e.mods.isPopupMenu())
+    {
+        // Two parameters, and a host has a menu for each.
+        juce::PopupMenu m;
+        m.setLookAndFeel (&getLookAndFeel());
+        for (auto* a : { &across_, &away_ })
+            m.addItem (a->parameter->getName (64) + "...", [safe = SafePointer<MicControl> (this), a]
+            {
+                if (safe != nullptr) showMenu (*safe, {}, *a->parameter, [safe, a] { if (safe != nullptr) a->moveBy (a->parameter->getDefaultValue() - a->value); });
+            });
+        m.showMenuAsync (juce::PopupMenu::Options().withDeletionCheck (*this).withMousePosition());
+        return;
+    }
+    held_ = true;
+    last_ = e.getEventRelativeTo (getParentComponent()).position;
+    for (auto* a : { &across_, &away_ }) { a->attachment->beginGesture(); a->exact = a->value; }
+    repaint();
+}
+
+void MicControl::mouseDrag (const juce::MouseEvent& e)
+{
+    if (! held_ || travel_.isEmpty()) return;
+    const auto now = e.getEventRelativeTo (getParentComponent()).position;
+    const float speed = e.mods.isShiftDown() || e.mods.isCommandDown() ? 0.1f : 1.0f;
+    const auto moved = (now - last_) * speed;
+    last_ = now;
+    across_.move (across_.exact + moved.x / travel_.getWidth());
+    away_.move (away_.exact + moved.y / travel_.getHeight());
+}
+
+void MicControl::mouseUp (const juce::MouseEvent&)
+{
+    if (! std::exchange (held_, false)) return;
+    for (auto* a : { &across_, &away_ }) a->attachment->endGesture();
+    repaint();
+}
+
+void MicControl::reset()
+{
+    for (auto* a : { &across_, &away_ })
+        a->attachment->setValueAsCompleteGesture (a->parameter->convertFrom0to1 (a->parameter->getDefaultValue()));
+}
+
+bool MicControl::keyPressed (const juce::KeyPress& key)
 {
     using juce::KeyPress;
-    if (showParameterMenu (*this, key, parameter_, [this] { reset(); }))
-        return true;
-    if (key.getModifiers().isAnyModifierKeyDown())
-        return false;
+    if (showParameterMenu (*this, key, *across_.parameter, [this] { reset(); })) return true;
+    const auto mods = key.getModifiers();
+    if (mods.isCommandDown() || mods.isCtrlDown() || mods.isAltDown()) return false;
+    const float step = mods.isShiftDown() ? 0.01f : 0.05f;
     const int k = key.getKeyCode();
-    if (k == KeyPress::rightKey || k == KeyPress::upKey) set (chosen_ + 1);
-    else if (k == KeyPress::leftKey || k == KeyPress::downKey) set (chosen_ - 1);
-    else if (k == KeyPress::homeKey) set (0);
-    else if (k == KeyPress::endKey) set (names_.size() - 1);
+    if (k == KeyPress::leftKey) across_.moveBy (-step);
+    else if (k == KeyPress::rightKey) across_.moveBy (step);
+    else if (k == KeyPress::upKey) away_.moveBy (-step);
+    else if (k == KeyPress::downKey) away_.moveBy (step);
     else if (k == KeyPress::deleteKey || k == KeyPress::backspaceKey) reset();
     else return false;
     return true;
 }
 
 //==============================================================================
-int TextButton::idealWidth() const
-{
-    return juce::GlyphArrangement::getStringWidthInt (font (kind_ == Kind::Tab ? 15.0f : 13.0f, true), getButtonText()) + (kind_ == Kind::Tab ? 28 : 24);
-}
+int TextButton::idealWidth() const { return juce::GlyphArrangement::getStringWidthInt (font (13.0f, true), getButtonText()) + 24; }
 
 void TextButton::paintButton (juce::Graphics& g, bool over, bool down)
 {
-    const auto area = getLocalBounds().toFloat();
-    const bool on = getToggleState();
-    const auto colour = ! isEnabled() ? colours::edge : on || over ? colours::frost : colours::dim;
-    if (kind_ == Kind::Tab)
-    {
-        write (g, getButtonText(), area, font (15.0f, on), colour, juce::Justification::centred);
-        if (on)
-        {
-            g.setColour (colours::accent);
-            g.fillRoundedRectangle (area.withTrimmedTop (area.getHeight() - 3.0f).reduced (12.0f, 0.0f), 1.5f);
-        }
-    }
-    else
-    {
-        g.setColour (on ? colours::line : down ? colours::line : colours::panel);
-        g.fillRoundedRectangle (area.reduced (0.5f), 6.0f);
-        g.setColour (on ? colours::accent : colours::line);
-        g.drawRoundedRectangle (area.reduced (0.5f), 6.0f, 1.2f);
-        write (g, getButtonText(), area, font (13.0f, true), colour, juce::Justification::centred);
-    }
-    if (hasKeyboardFocus (false))
-        drawFocusRing (g, area, 6.0f);
+    style().button (g, getLocalBounds().toFloat(), getButtonText(), isEnabled(), over, down, hasKeyboardFocus (false));
 }
 
 //==============================================================================
-LevelBar::LevelBar (juce::RangedAudioParameter& p) : Slider (LinearHorizontal, NoTextBox), parameter_ (p)
+LevelBar::LevelBar (juce::RangedAudioParameter& p, const juce::String& name, int nameWidth, int valueWidth)
+    : Slider (LinearHorizontal, NoTextBox), parameter_ (p), name_ (name), nameWidth_ (nameWidth), valueWidth_ (valueWidth)
 {
     setTitle (p.getName (64));
     setPopupMenuEnabled (false);
     setMouseClickGrabsKeyboardFocus (false);
     setSliderSnapsToMousePosition (false);
     attachment_ = std::make_unique<juce::SliderParameterAttachment> (p, *this);
+    textFromValueFunction = [&p] (double v) { return shownValue (p, v); };
 }
 
 juce::Rectangle<float> LevelBar::track() const
 {
-    const auto area = getLocalBounds().toFloat().withTrimmedLeft (52.0f).withTrimmedRight (62.0f).reduced (4.0f, 0.0f);
+    const auto area = getLocalBounds().withTrimmedLeft (nameWidth_).withTrimmedRight (valueWidth_).toFloat().reduced (6.0f, 0.0f);
     return area.withSizeKeepingCentre (area.getWidth(), 4.0f);
 }
 
@@ -500,19 +500,9 @@ void LevelBar::reset()
 
 void LevelBar::paint (juce::Graphics& g)
 {
-    auto area = getLocalBounds().toFloat();
-    write (g, parameter_.getName (64), area.removeFromLeft (52.0f), font (13.0f), colours::dim);
-    write (g, shownValue (parameter_, getValue()), area.removeFromRight (62.0f), font (13.0f), colours::frost, juce::Justification::centredRight);
-    const auto bar = track();
-    g.setColour (colours::line);
-    g.fillRoundedRectangle (bar, 2.0f);
-    const float x = bar.getX() + bar.getWidth() * static_cast<float> (valueToProportionOfLength (getValue()));
-    g.setColour (colours::soft);
-    g.fillRoundedRectangle (bar.withRight (x), 2.0f);
-    g.setColour (isMouseOverOrDragging() ? colours::accent : colours::frost);
-    g.fillEllipse (juce::Rectangle<float> (11.0f, 11.0f).withCentre ({ x, bar.getCentreY() }));
-    if (hasKeyboardFocus (false))
-        drawFocusRing (g, getLocalBounds().toFloat(), 5.0f);
+    const auto area = getLocalBounds().toFloat();
+    style().level (g, { groundOf (*this), area, area.withWidth (static_cast<float> (nameWidth_)), track(), area.withLeft (area.getRight() - static_cast<float> (valueWidth_)),
+                        name_, shownValue (parameter_, getValue()), static_cast<float> (valueToProportionOfLength (getValue())), dim_, isMouseOverOrDragging(), hasKeyboardFocus (false) });
 }
 
 } // namespace poljin::ui

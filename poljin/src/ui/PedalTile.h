@@ -1,16 +1,19 @@
 // From Takatalvi's ui/PedalTile.h at 38f3e2b, changed for Poljin.
 #pragma once
 #include "Controls.h"
-#include "PedalArt.h"
+#include "Parts.h"
+#include "cabinet/Cabinets.h"
+#include "engine/Params.h"
+#include <initializer_list>
 #include <optional>
 
 namespace poljin::ui {
 
 /** What stands on the board draws itself, moves smoothly to its place, and tells the board of the hand on it. */
-class Tile : public juce::Component
+class Tile : public juce::Component, public Grounded
 {
 public:
-    static constexpr int width = 142, height = 240;
+    static constexpr int width = 146, height = 264, headerHeight = 62;
 
     /** The board. Positions are on it. */
     struct Hand
@@ -20,13 +23,20 @@ public:
         virtual void drag (Tile&, const juce::MouseEvent&) = 0;
         virtual void drop (Tile&, const juce::MouseEvent&) = 0;
         virtual void menu (Tile&, const juce::MouseEvent&) = 0;
-        virtual void hover (Tile*) = 0;
+        virtual void hover (Tile*, const juce::String& help) = 0; ///< nothing, or a tile and what the control under the pointer says
     };
 
-    Tile (Hand& h, std::optional<poljin::PedalId> p);
+    Tile (Hand&, Stand, std::optional<poljin::PedalId>, juce::AudioProcessorValueTreeState&, const juce::String& onId, const juce::String& name);
 
-    /** Nothing for the amp. */
+    const Stand stand;
+    /** Nothing for the amp and the cabinet. */
     const std::optional<poljin::PedalId> pedal;
+
+    juce::String name() const { return name_; }
+    Lamp* lamp() noexcept { return lamp_.get(); }
+    std::vector<std::unique_ptr<Knob>>& knobs() noexcept { return knobs_; }
+    void reset(); ///< its knobs and what is like them, not its menus
+    Ground ground() const override { return { stand, pedal ? std::optional (pedal->type) : std::nullopt, lit_ }; }
 
     void setChosen (bool); ///< the keys go to this one, and Tab goes through its controls
     bool isChosen() const noexcept { return chosen_; }
@@ -42,66 +52,101 @@ public:
     void mouseDown (const juce::MouseEvent&) override;
     void mouseDrag (const juce::MouseEvent&) override;
     void mouseUp (const juce::MouseEvent&) override;
-    void mouseEnter (const juce::MouseEvent&) override { hand_.hover (this); }
-    void mouseExit (const juce::MouseEvent&) override { hand_.hover (nullptr); }
+    void mouseEnter (const juce::MouseEvent&) override { hand_.hover (this, {}); }
+    void mouseExit (const juce::MouseEvent&) override { hand_.hover (nullptr, {}); }
     void focusGained (FocusChangeType) override { repaint(); }
     void focusLost (FocusChangeType) override { repaint(); }
     void paintOverChildren (juce::Graphics&) override;
     std::unique_ptr<juce::AccessibilityHandler> createAccessibilityHandler() override;
 
+    void paint (juce::Graphics&) override;
+    void resized() override;
+
 protected:
-    void add (juce::Component& c) { addAndMakeVisible (c); c.setWantsKeyboardFocus (false); c.addMouseListener (&watch_, false); }
-    void layKnobs (std::vector<std::unique_ptr<Knob>>&, juce::Rectangle<int>);
+    void add (juce::Component& c) { addAndMakeVisible (c); c.setWantsKeyboardFocus (false); c.addMouseListener (&watch_, true); }
+    void addKnob (const juce::String& id, const juce::String& name, const juce::String& help = {});
+    /** So many knobs side by side in each row, and what is left in the last one. */
+    void layKnobs (juce::Rectangle<int>, std::initializer_list<int> inRows);
+    virtual void lit (bool on) { for (auto& k : knobs_) k->setDim (! on); } ///< it was switched on or off
+    bool isLit() const noexcept { return lit_; }
+    void showLit() { lit (lit_); repaint(); }
+
+    juce::AudioProcessorValueTreeState& state_;
 
 private:
+    TileView view() const;
+
     /** Hovering over a knob is still hovering over the pedal. */
     struct Watch final : juce::MouseListener
     {
         explicit Watch (Tile& t) : tile (t) {}
-        void mouseEnter (const juce::MouseEvent&) override { tile.hand_.hover (&tile); }
+        void mouseEnter (const juce::MouseEvent& e) override { tile.hand_.hover (&tile, e.eventComponent->getHelpText()); }
         Tile& tile;
     };
 
     Hand& hand_;
+    const juce::String name_;
     Watch watch_ { *this };
+    std::unique_ptr<Lamp> lamp_;
+    std::vector<std::unique_ptr<Knob>> knobs_;
+    juce::ParameterAttachment on_;
     juce::Point<int> target_;
     juce::Point<float> at_;
-    bool chosen_ = false, lifted_ = false;
+    bool chosen_ = false, lifted_ = false, lit_ = true;
 };
 
-/** One pedal: its picture and name, its lamp, its knobs and its switch. */
+/** One pedal: its picture and name, its lamp, its knobs and its menus. */
 class PedalTile final : public Tile
 {
 public:
     PedalTile (Hand&, poljin::PedalId, juce::AudioProcessorValueTreeState&);
-    void paint (juce::Graphics&) override;
     void resized() override;
-
-    Lamp* lamp() noexcept { return lamp_.get(); }
-    std::vector<std::unique_ptr<Knob>>& knobs() noexcept { return knobs_; }
-    ModeSwitch* modeSwitch() noexcept { return mode_.get(); }
-    juce::String name() const { return name_; }
+    std::vector<std::unique_ptr<MenuSwitch>>& menus() noexcept { return menus_; }
 
 private:
-    const poljin::PedalInfo& info_;
-    const juce::String name_;
-    std::unique_ptr<Lamp> lamp_;
-    std::vector<std::unique_ptr<Knob>> knobs_;
-    std::unique_ptr<ModeSwitch> mode_;
-    std::unique_ptr<juce::ParameterAttachment> on_;
-    bool lit_ = true;
+    void lit (bool on) override { Tile::lit (on); for (auto& m : menus_) m->setDim (! on); }
+    std::vector<std::unique_ptr<MenuSwitch>> menus_;
 };
 
-/** The amp and its cabinet. The pedals move, it does not. */
+/** The amp. The pedals move, it does not. */
 class AmpTile final : public Tile
 {
 public:
     AmpTile (Hand&, juce::AudioProcessorValueTreeState&);
-    void paint (juce::Graphics&) override;
-    void resized() override { layKnobs (knobs_, getLocalBounds().withTrimmedTop (66).withTrimmedBottom (8)); }
+    void resized() override;
 
 private:
-    std::vector<std::unique_ptr<Knob>> knobs_;
+    void lit (bool on) override { Tile::lit (on); model_.setDim (! on); }
+    MenuSwitch model_;
+};
+
+/** The cabinet, which stands right after the amp: a speaker with the microphones in front of it. */
+class CabinetTile final : public Tile, private juce::ChangeListener
+{
+public:
+    CabinetTile (Hand&, juce::AudioProcessorValueTreeState&, CabinetModel&);
+    ~CabinetTile() override;
+    void paint (juce::Graphics&) override;
+    void resized() override;
+
+    MicControl& mic (int i) noexcept { return i == 0 ? mic1_ : mic2_; }
+    MenuSwitch& model() noexcept { return model_; }
+
+private:
+    void lit (bool) override;
+    void load();
+    void changeListenerCallback (juce::ChangeBroadcaster*) override { repaint(); }
+    juce::RangedAudioParameter& parameter (poljin::ParamId) const;
+
+    CabinetModel& own_;
+    MenuSwitch model_, kind1_, kind2_;
+    MicControl mic1_, mic2_;
+    LevelBar blend_;
+    juce::ParameterAttachment onModel_, onBlend_;
+    std::unique_ptr<juce::FileChooser> chooser_;
+    juce::Rectangle<int> picture_;
+    poljin::CabinetKind cabinet_ {};
+    float blended_ = 0;
 };
 
 /** `Pakkanen`, or `Pakkanen 2` for the second copy. */

@@ -16,16 +16,16 @@ constexpr float tau = juce::MathConstants<float>::twoPi;
 struct Ink
 {
     juce::Graphics& g;
-    float brightness;
+    juce::Colour colour, ground;
 
     void stroke (const Path& p, float width, float alpha) const
     {
-        g.setColour (colours::frost.withAlpha (juce::jlimit (0.0f, 1.0f, alpha * brightness)));
+        g.setColour (ground.interpolatedWith (colour, alpha));
         g.strokePath (p, { width, juce::PathStrokeType::curved, juce::PathStrokeType::rounded });
     }
     void fill (const Path& p, float alpha) const
     {
-        g.setColour (colours::frost.withAlpha (juce::jlimit (0.0f, 1.0f, alpha * brightness)));
+        g.setColour (ground.interpolatedWith (colour, alpha));
         g.fillPath (p);
     }
 };
@@ -183,7 +183,7 @@ void railo (const Ink& ink)
     for (const auto& p : upper) gap.lineTo (p);
     for (const auto& p : lower) gap.lineTo (p);
     gap.closeSubPath();
-    ink.g.setColour (juce::Colour (0xff04060c));
+    ink.g.setColour (ink.ground.darker (0.7f));
     ink.g.fillPath (gap);
     juce::Random r (6);
     Path side, under;
@@ -235,7 +235,7 @@ void avanto (const Ink& ink)
     }
     hole.closeSubPath();
     ink.stroke (rings, 0.8f, 0.42f);
-    ink.g.setColour (juce::Colour (0xff04060c));
+    ink.g.setColour (ink.ground.darker (0.7f));
     ink.g.fillPath (hole);
     ink.stroke (hole, 1.5f, 0.95f);
     ink.stroke (chips, 0.8f, 0.6f);
@@ -318,7 +318,7 @@ void kaiku (const Ink& ink)
         p.lineTo (200, base);
         Path body (p);
         body.lineTo (200, 90); body.lineTo (-40, 90); body.closeSubPath();
-        ink.g.setColour (juce::Colour (0xff0d1424).withAlpha (0.85f));
+        ink.g.setColour (ink.ground);
         ink.g.fillPath (body);
         ink.stroke (p, i == 0 ? 1.6f : 1.1f, 0.95f * std::pow (0.70f, static_cast<float> (i)));
     }
@@ -348,7 +348,7 @@ void usva (const Ink& ink)
         const float y0 = 34.0f + 6.4f * static_cast<float> (i);
         Path bank;
         curve (bank, 0, w, 4, [&] (float x) { return y0 + 2.6f * std::sin (x / 21.0f + static_cast<float> (i) * 1.9f); });
-        ink.g.setColour (juce::Colour (0xff101a2e).withAlpha (0.55f));
+        ink.g.setColour (ink.ground.withAlpha (0.55f));
         ink.g.strokePath (bank, juce::PathStrokeType (5.0f));
         ink.stroke (bank, 1.0f, 0.35f + 0.08f * static_cast<float> (i));
     }
@@ -356,14 +356,14 @@ void usva (const Ink& ink)
 
 } // namespace
 
-void drawPedalArt (juce::Graphics& g, poljin::PedalType type, juce::Rectangle<float> area, float brightness)
+void drawPedalArt (juce::Graphics& g, poljin::PedalType type, juce::Rectangle<float> area, juce::Colour ink_, juce::Colour ground)
 {
     const juce::Graphics::ScopedSaveState state (g);
     g.reduceClipRegion (area.getSmallestIntegerContainer());
     // The sheet covers the area and keeps its shape.
     const float k = juce::jmax (area.getWidth() / w, area.getHeight() / h);
     g.addTransform (juce::AffineTransform::scale (k).translated (area.getCentreX() - w * k * 0.5f, area.getCentreY() - h * k * 0.5f));
-    const Ink ink { g, brightness };
+    const Ink ink { g, ink_, ground };
     using T = poljin::PedalType;
     switch (type)
     {
@@ -405,27 +405,6 @@ juce::Colour caseColour (poljin::PedalType type)
     };
     static_assert (std::size (paint) == static_cast<std::size_t> (poljin::kNumPedalTypes));
     return juce::Colour (paint[static_cast<int> (type)]);
-}
-
-void drawAmpArt (juce::Graphics& g, juce::Rectangle<float> area, bool bass)
-{
-    const juce::Graphics::ScopedSaveState state (g);
-    g.reduceClipRegion (area.getSmallestIntegerContainer());
-    Path weave, cones;
-    for (float x = area.getX() - area.getHeight(); x < area.getRight(); x += 4.5f)
-    {
-        line (weave, { x, area.getBottom() }, { x + area.getHeight(), area.getY() });
-        line (weave, { x, area.getY() }, { x + area.getHeight(), area.getBottom() });
-    }
-    g.setColour (colours::frost.withAlpha (0.13f));
-    g.strokePath (weave, juce::PathStrokeType (0.8f));
-    const int n = bass ? 1 : 2;
-    const float d = area.getHeight() * (bass ? 1.25f : 1.05f);
-    for (int i = 0; i < n; ++i)
-        for (const float k : { 1.0f, 0.86f, 0.36f })
-            cones.addEllipse (juce::Rectangle<float> (d * k, d * k).withCentre ({ area.getX() + area.getWidth() * (static_cast<float> (i) + 0.5f) / static_cast<float> (n), area.getCentreY() }));
-    g.setColour (colours::frost.withAlpha (0.55f));
-    g.strokePath (cones, juce::PathStrokeType (1.1f));
 }
 
 } // namespace poljin::ui

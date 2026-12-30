@@ -6,7 +6,7 @@ namespace poljin::ui {
 using juce::KeyPress;
 using juce::Point;
 
-static juce::String fullName (PedalType t) { return text (pedalInfo (t).name) + " (" + text (pedalInfo (t).kind) + ")"; }
+static juce::String about (PedalType t) { return text (pedalInfo (t).name) + " (" + text (pedalInfo (t).kind) + "): " + text (pedalInfo (t).job); }
 
 /** One type on the shelf: a stack of up to two pedals. */
 class PedalsView::Card final : public juce::Component
@@ -19,54 +19,15 @@ public:
         if (left_ != onShelf) repaint();
         left_ = onShelf;
         const auto& info = pedalInfo (type);
-        setTitle (text (info.name));
+        setTitle (text (info.name) + ", " + text (info.kind));
         setDescription (text (info.job) + ". " + (left_ > 0 ? juce::String (left_) + " on the shelf" : juce::String ("Both in use")));
     }
     void setChosen (bool on) { chosen_ = on; setWantsKeyboardFocus (on); repaint(); }
     bool available() const noexcept { return left_ > 0; }
 
-    void paint (juce::Graphics& g) override
-    {
-        const auto all = getLocalBounds().toFloat().reduced (0.5f);
-        const auto front = all.withTrimmedTop (4.0f).withTrimmedRight (4.0f);
-        const auto face = [&] (juce::Rectangle<float> r, bool top)
-        {
-            const auto c = caseColour (type);
-            juce::Path shape;
-            shape.addRoundedRectangle (r, 5.0f);
-            g.setGradientFill (juce::ColourGradient (c, 0, 26, c.interpolatedWith (colours::dusk, 0.7f), 0, 74, false));
-            g.fillPath (shape);
-            if (top)
-            {
-                const juce::Graphics::ScopedSaveState state (g);
-                g.reduceClipRegion (shape);
-                drawPedalArt (g, type, r.withTrimmedBottom (34.0f), 0.95f);
-            }
-            g.setColour (over_ && available() ? colours::frost : c.brighter (0.55f));
-            g.strokePath (shape, juce::PathStrokeType (1.0f));
-        };
-        if (left_ == 0)
-        {
-            juce::Path outline, dashes;
-            outline.addRoundedRectangle (front, 5.0f);
-            const float pattern[] { 3.0f, 4.0f };
-            juce::PathStrokeType (1.0f).createDashedStroke (dashes, outline, pattern, 2);
-            g.setColour (colours::edge);
-            g.fillPath (dashes);
-        }
-        if (left_ == 2) face (front.translated (4.0f, -4.0f), false);
-        if (left_ > 0) face (front, true);
-        auto foot = front.withTop (front.getBottom() - 34.0f);
-        write (g, text (pedalInfo (type).name), foot.removeFromTop (20.0f), font (13.0f, true), left_ > 0 ? colours::frost : colours::faint, juce::Justification::centred);
-        write (g, left_ > 0 ? juce::String (left_) + " left" : juce::String ("In use"), foot.withTrimmedBottom (2.0f), font (12.0f), left_ > 0 ? colours::dim : colours::faint, juce::Justification::centred);
-        if (chosen_)
-        {
-            g.setColour (hasKeyboardFocus (false) ? colours::frost : colours::faint);
-            g.drawRoundedRectangle (front.reduced (0.5f), 5.0f, 2.0f);
-        }
-    }
+    void paint (juce::Graphics& g) override { style().card (g, { type, getLocalBounds().toFloat(), left_, over_, chosen_, hasKeyboardFocus (false) }); }
 
-    void mouseEnter (const juce::MouseEvent&) override { over_ = true; view_.hint_ = fullName (type) + ": " + text (pedalInfo (type).job); view_.showHint(); repaint(); }
+    void mouseEnter (const juce::MouseEvent&) override { over_ = true; view_.hint_ = about (type); view_.showHint(); repaint(); }
     void mouseExit (const juce::MouseEvent&) override { over_ = false; view_.hint_ = {}; view_.showHint(); repaint(); }
     void mouseDown (const juce::MouseEvent& e) override
     {
@@ -98,7 +59,7 @@ private:
 };
 
 //==============================================================================
-PedalsView::PedalsView (BoardModel& m) : model_ (m)
+PedalsView::PedalsView (BoardModel& m, CabinetModel& own) : model_ (m)
 {
     setOpaque (true);
     setTitle ("Pedals");
@@ -107,16 +68,18 @@ PedalsView::PedalsView (BoardModel& m) : model_ (m)
         cards_.push_back (std::make_unique<Card> (*this, static_cast<PedalType> (i)));
         addAndMakeVisible (*cards_.back());
     }
-    for (auto* b : { &undo_, &redo_ }) addAndMakeVisible (*b);
     undo_.onClick = [this] { model_.undo(); refresh(); };
     redo_.onClick = [this] { model_.redo(); refresh(); };
 
     model_.addChangeListener (this);
     setSize (minWidth, minHeight);
     amp_ = std::make_unique<AmpTile> (*this, model_.parameters());
+    cabinet_ = std::make_unique<CabinetTile> (*this, model_.parameters(), own);
     addAndMakeVisible (*amp_);
+    addAndMakeVisible (*cabinet_);
     refresh();
     amp_->jump();
+    cabinet_->jump();
     for (auto& t : tiles_) t->jump();
     clock_ = { this, [this] (double now) { const double passed = juce::jlimit (0.0, 0.05, now - lastTick_); lastTick_ = now; if (moving_ || messageLeft_ > 0) advance (passed); } };
 }
@@ -127,7 +90,7 @@ PedalsView::~PedalsView() { model_.removeChangeListener (this); }
 Point<int> PedalsView::cell (int place) const
 {
     const int left = capWidth + (getWidth() - 2 * capWidth - (columns_ * (Tile::width + gapX) - gapX)) / 2;
-    return { left + (place % columns_) * (Tile::width + gapX), headerHeight + (place / columns_) * (Tile::height + gapY) };
+    return { left + (place % columns_) * (Tile::width + gapX), top + (place / columns_) * (Tile::height + gapY) };
 }
 
 int PedalsView::placeUnder (Point<int> centre, int last) const
@@ -140,14 +103,9 @@ int PedalsView::placeUnder (Point<int> centre, int last) const
 
 void PedalsView::resized()
 {
-    columns_ = juce::jlimit (7, kMaxOnBoard + 1, (getWidth() - 2 * capWidth + gapX) / (Tile::width + gapX));
+    columns_ = juce::jlimit (7, kMaxOnBoard + 2, (getWidth() - 2 * capWidth + gapX) / (Tile::width + gapX));
 
-    auto header = getLocalBounds().removeFromTop (headerHeight).reduced (24, 7);
-    redo_.setBounds (header.removeFromRight (redo_.idealWidth()));
-    header.removeFromRight (8);
-    undo_.setBounds (header.removeFromRight (undo_.idealWidth()));
-
-    auto shelf = shelfBounds().withTrimmedTop (28).withTrimmedBottom (10).reduced (24, 0);
+    auto shelf = shelfBounds().withTrimmedTop (titleHeight).withTrimmedBottom (8).reduced (24, 0);
     const int n = static_cast<int> (cards_.size()), step = juce::jmin (104, (shelf.getWidth() + 6) / n);
     int x = shelf.getX() + (shelf.getWidth() - step * n + 6) / 2;
     for (auto& c : cards_) { c->setBounds (x, shelf.getY(), step - 6, shelf.getHeight()); x += step; }
@@ -156,6 +114,7 @@ void PedalsView::resized()
     {
         layOut();
         amp_->jump();
+        cabinet_->jump();
         for (auto& t : tiles_) if (! t->isLifted()) t->jump();
     }
 }
@@ -174,7 +133,7 @@ void PedalsView::layOut()
     };
     for (int i = 0; i <= shown.count; ++i)
     {
-        if (i == shown.beforeAmp) stand (*amp_);
+        if (i == shown.beforeAmp) { stand (*amp_); stand (*cabinet_); }
         if (i < shown.count)
             if (auto* t = tileOf (shown.pedals[static_cast<std::size_t> (i)])) stand (*t);
     }
@@ -186,6 +145,7 @@ Tile* PedalsView::tileAt (int place) const
 {
     const auto o = order();
     if (place == o.beforeAmp) return amp_.get();
+    if (place == o.beforeAmp + 1) return cabinet_.get();
     const auto p = pedalAt (o, place);
     return p ? tileOf (*p) : nullptr;
 }
@@ -233,12 +193,12 @@ void PedalsView::refresh()
         c->set (left);
     }
 
-    for (int place = 0; place <= o.count; ++place)
+    for (int place = 0; place <= lastPlace (o); ++place)
         if (auto* t = tileAt (place))
         {
-            t->setTitle (t->pedal ? pedalName (*t->pedal) : juce::String ("Amp"));
-            t->setDescription ("Place " + juce::String (place + 1) + " of " + juce::String (o.count + 1)
-                               + (t->pedal ? place < o.beforeAmp ? ", before the amp" : ", after the amp" : ""));
+            t->setTitle (t->pedal ? t->name() + ", " + text (pedalInfo (t->pedal->type).kind) : t->name());
+            t->setDescription ("Place " + juce::String (place + 1) + " of " + juce::String (lastPlace (o) + 1)
+                               + (t->pedal ? place < o.beforeAmp ? ", before the amp" : ", after the cabinet" : ""));
             t->setExplicitFocusOrder (place + 1);
         }
     undo_.setEnabled (model_.canUndo());
@@ -246,7 +206,7 @@ void PedalsView::refresh()
     if (chosen_ >= 0)
     {
         int at = -1;
-        for (int place = 0; place <= o.count; ++place)
+        for (int place = 0; place <= lastPlace (o); ++place)
             if (auto* t = tileAt (place); t != nullptr && t->isChosen()) at = place;
         chosen_ = at;
     }
@@ -268,11 +228,12 @@ void PedalsView::advance (double seconds)
     if (messageLeft_ > 0 && (messageLeft_ -= seconds) <= 0)
     {
         message_ = {};
-        repaint (getLocalBounds().removeFromTop (headerHeight));
+        showHint();
     }
     if (! moving_)
         return;
     moving_ = amp_->advance (seconds);
+    moving_ = cabinet_->advance (seconds) || moving_;
     for (auto& t : tiles_)
         if (! t->isLifted()) moving_ = t->advance (seconds) || moving_;
     for (std::size_t i = leaving_.size(); i-- > 0;)
@@ -299,7 +260,7 @@ void PedalsView::press (Tile& t)
 {
     if (drag_) return;
     spent_ = false;
-    for (int place = 0; place <= order().count; ++place)
+    for (int place = 0; place <= lastPlace (order()); ++place)
         if (tileAt (place) == &t) choose (place);
 }
 
@@ -349,7 +310,10 @@ void PedalsView::moveDrag (Point<int> pointer)
     const auto space = getLocalBounds().withTrimmedRight (Tile::width).withTrimmedBottom (Tile::height / 2).withTrimmedTop (-Tile::height / 3);
     t.put (space.getConstrainedPoint (pointer - drag_->grip));
     const bool overShelf = pointer.y >= shelfBounds().getY();
-    const int place = overShelf || drag_->refused ? -1 : placeUnder (t.getBounds().getCentre(), taken (order(), *t.pedal).count + 1);
+    int place = -1;
+    if (! overShelf && ! drag_->refused)
+        if (const auto next = placed (order(), *t.pedal, placeUnder (t.getBounds().getCentre(), lastPlace (taken (order(), *t.pedal)) + 1)))
+            place = placeOf (*next, *t.pedal); // nothing lands between the amp and the cabinet
     if (place == drag_->place)
         return;
     for (const int p : { drag_->place, place })
@@ -398,7 +362,7 @@ static int usualPlace (PedalType t, const BoardOrder& o)
     switch (t)
     {
         case PedalType::Routa: return 0;
-        case PedalType::Tuisku: case PedalType::Revontuli: case PedalType::Napa: case PedalType::Kaiku: case PedalType::Usva: return o.count + 1;
+        case PedalType::Tuisku: case PedalType::Revontuli: case PedalType::Napa: case PedalType::Kaiku: case PedalType::Usva: return lastPlace (o) + 1;
         default: return o.beforeAmp;
     }
 }
@@ -419,15 +383,18 @@ void PedalsView::putBack (PedalId p)
     const int place = placeOf (order(), p);
     const bool hadKeys = chosen_ == place;
     commit (taken (order(), p), pedalName (p) + " is back on the shelf");
-    if (hadKeys || chosen_ < 0) choose (juce::jmin (place, order().count));
+    if (hadKeys || chosen_ < 0) choose (juce::jmin (place, lastPlace (order())));
 }
 
 void PedalsView::movePedal (PedalId p, int place)
 {
     const auto o = order();
-    if (place < 0 || place > o.count) return;
-    if (const auto next = placed (o, p, place))
+    if (place < 0 || place > lastPlace (o)) return;
+    auto next = placed (o, p, place);
+    if (next && *next == o && place == o.beforeAmp + 1) next = placed (o, p, o.beforeAmp); // to the left over both the cabinet and the amp
+    if (next)
     {
+        place = placeOf (*next, p);
         commit (*next, pedalName (p) + " to place " + juce::String (place + 1));
         choose (placeOf (order(), p));
     }
@@ -440,7 +407,7 @@ void PedalsView::choose (int place)
     chosen_ = place;
     auto* now = place >= 0 ? tileAt (place) : nullptr;
     if (now != nullptr) now->setChosen (true);
-    if (now != amp_.get()) amp_->setChosen (false);
+    for (auto* t : { static_cast<Tile*> (amp_.get()), static_cast<Tile*> (cabinet_.get()) }) if (t != now) t->setChosen (false);
     for (auto& t : tiles_) if (t.get() != now) t->setChosen (false);
     if (now != nullptr && now->isShowing() && ! now->hasKeyboardFocus (true)) now->grabKeyboardFocus();
     showHint();
@@ -491,7 +458,7 @@ bool PedalsView::keyPressed (const KeyPress& key)
     {
         if (k == KeyPress::returnKey) { addFromShelf (static_cast<PedalType> (chosenCard_)); return true; }
         if (step == 0 || mods.isAnyModifierKeyDown()) return false;
-        if (step == -columns_) choose (juce::jmin (o.count, juce::jmax (0, placeUnder (cards_[static_cast<std::size_t> (chosenCard_)]->getBounds().getCentre(), o.count))));
+        if (step == -columns_) choose (placeUnder (cards_[static_cast<std::size_t> (chosenCard_)]->getBounds().getCentre(), lastPlace (o)));
         else if (std::abs (step) == 1) chooseCard (chosenCard_ + step);
         return true;
     }
@@ -499,23 +466,23 @@ bool PedalsView::keyPressed (const KeyPress& key)
     const auto pedal = pedalAt (o, chosen_);
     if (step != 0 && mods.isCommandDown())
     {
-        if (pedal) movePedal (*pedal, juce::jlimit (0, o.count, chosen_ + step));
+        if (pedal) movePedal (*pedal, juce::jlimit (0, lastPlace (o), chosen_ + step));
         return true;
     }
     if (step != 0 && ! mods.isAnyModifierKeyDown())
     {
-        if (const int to = chosen_ + step; to >= 0 && to <= o.count) choose (to);
+        if (const int to = chosen_ + step; to >= 0 && to <= lastPlace (o)) choose (to);
         else if (step == columns_)
         {
-            if (chosen_ / columns_ < o.count / columns_) choose (o.count);
+            if (chosen_ / columns_ < lastPlace (o) / columns_) choose (lastPlace (o));
             else chooseCard ((cell (chosen_).x + Tile::width / 2 - cards_[0]->getX()) / juce::jmax (1, cards_[1]->getX() - cards_[0]->getX()));
         }
         return true;
     }
     if (pedal && (k == KeyPress::deleteKey || k == KeyPress::backspaceKey)) { putBack (*pedal); return true; }
-    if (pedal && k == KeyPress::returnKey)
+    if (chosen_ >= 0 && k == KeyPress::returnKey)
     {
-        if (auto* lamp = tileOf (*pedal)->lamp()) lamp->setToggleState (! lamp->getToggleState(), juce::sendNotificationSync);
+        if (auto* lamp = tileAt (chosen_)->lamp()) lamp->setToggleState (! lamp->getToggleState(), juce::sendNotificationSync);
         return true;
     }
     return false;
@@ -527,11 +494,17 @@ void PedalsView::mouseDown (const juce::MouseEvent& e)
 }
 
 //============================================================================== words
-void PedalsView::hover (Tile* t)
+static juce::String aboutTile (const Tile& t)
+{
+    if (t.pedal) return about (t.pedal->type);
+    return t.stand == Stand::Amp ? "Amp: click its name to choose another. Pedals can stand before it and after the cabinet"
+                                 : "Cabinet: click its name to choose another, or to load your own. Drag the microphones in front of the speaker";
+}
+
+void PedalsView::hover (Tile* t, const juce::String& help)
 {
     if (drag_) return;
-    hint_ = t == nullptr ? juce::String() : t->pedal ? pedalName (*t->pedal) + ": " + text (pedalInfo (t->pedal->type).job)
-          : juce::String ("The amp and its cabinet. Pedals can stand before it and after it");
+    hint_ = t == nullptr ? juce::String() : help.isEmpty() ? aboutTile (*t) : t->pedal || help.startsWith ("Switches") ? help : t->name() + ": " + help;
     showHint();
 }
 
@@ -539,37 +512,34 @@ void PedalsView::say (const juce::String& s)
 {
     messageLeft_ = 4;
     if (std::exchange (message_, s) == s) return;
-    repaint (getLocalBounds().removeFromTop (headerHeight));
+    showHint();
     juce::AccessibilityHandler::postAnnouncement (s, juce::AccessibilityHandler::AnnouncementPriority::high);
 }
-
-void PedalsView::showHint() { repaint (getLocalBounds().removeFromTop (headerHeight)); }
 
 void PedalsView::menu (Tile& t, const juce::MouseEvent&)
 {
     press (t);
-    if (! t.pedal || drag_) return;
-    const auto p = *t.pedal;
+    if (drag_) return;
     juce::PopupMenu m;
     m.setLookAndFeel (&getLookAndFeel());
-    m.addSectionHeader (pedalName (p));
-    if (auto* lamp = tileOf (p)->lamp())
-        m.addItem (lamp->getToggleState() ? "Turn off" : "Turn on", [lamp] { lamp->setToggleState (! lamp->getToggleState(), juce::sendNotificationSync); });
-    m.addItem ("Put back on the shelf", [this, p] { putBack (p); });
+    m.addSectionHeader (t.name());
+    const juce::Component::SafePointer<Tile> safe (&t);
+    m.addItem (t.lamp()->getToggleState() ? "Turn off" : "Turn on", [safe] { if (safe != nullptr) safe->lamp()->setToggleState (! safe->lamp()->getToggleState(), juce::sendNotificationSync); });
+    if (t.pedal) m.addItem ("Put back on the shelf", [this, p = *t.pedal] { putBack (p); });
     m.addSeparator();
-    m.addItem ("Reset its knobs", [this, p] { if (auto* tile = tileOf (p)) for (auto& k : tile->knobs()) k->reset(); });
+    m.addItem ("Reset its knobs", [safe] { if (safe != nullptr) safe->reset(); });
     m.showMenuAsync (juce::PopupMenu::Options().withDeletionCheck (t).withMousePosition());
 }
 
 //============================================================================== the picture
-void PedalsView::paintSignal (juce::Graphics& g) const
+/** The line runs behind the tiles and shows between them. */
+juce::Path PedalsView::signal() const
 {
-    // The line runs behind the pedals and shows between them.
-    const int last = count_ + (drag_ && drag_->place >= 0 ? 1 : 0);
+    const int last = lastCell();
     const auto y = [this] (int row) { return static_cast<float> (cell (row * columns_).y + 31); };
     const float left = static_cast<float> (cell (0).x), right = static_cast<float> (cell (columns_ - 1).x + Tile::width);
     juce::Path p;
-    p.startNewSubPath (left - 16.0f, y (0));
+    p.startNewSubPath (left - 14.0f, y (0));
     for (int row = 0; row <= last / columns_; ++row)
     {
         if (row > 0)
@@ -577,73 +547,49 @@ void PedalsView::paintSignal (juce::Graphics& g) const
             const float between = static_cast<float> (cell (row * columns_).y) - static_cast<float> (gapY) * 0.5f;
             p.lineTo (right + 12.0f, y (row - 1));
             p.lineTo (right + 12.0f, between);
-            p.lineTo (left - 14.0f, between);
-            p.lineTo (left - 14.0f, y (row));
+            p.lineTo (left - 12.0f, between);
+            p.lineTo (left - 12.0f, y (row));
         }
-        if (row == last / columns_) p.lineTo (static_cast<float> (cell (last).x + Tile::width) + 8.0f, y (row));
+        if (row == last / columns_) p.lineTo (static_cast<float> (cell (last).x + Tile::width) + 20.0f, y (row));
     }
-    g.setColour (colours::soft.withAlpha (0.75f));
-    g.strokePath (p.createPathWithRoundedCorners (7.0f), juce::PathStrokeType (2.0f));
-
-    // the string
-    const juce::Point<float> s { left - 29.0f, y (0) };
-    juce::Path strings;
-    for (const float bow : { -7.0f, -2.5f, 2.5f, 7.0f })
-    {
-        strings.startNewSubPath (s.x, s.y - 20.0f);
-        strings.quadraticTo (s.x + bow * 2.0f, s.y, s.x, s.y + 20.0f);
-    }
-    g.strokePath (strings, juce::PathStrokeType (1.2f));
-    write (g, "Input", { s.x - 22.0f, s.y + 24.0f, 44.0f, 16.0f }, font (12.0f), colours::dim, juce::Justification::centred);
-
-    // the speaker
-    const juce::Point<float> e { static_cast<float> (cell (last).x + Tile::width) + 25.0f, y (last / columns_) };
-    g.setColour (colours::night);
-    g.fillEllipse (juce::Rectangle<float> (34, 34).withCentre (e));
-    g.setColour (colours::soft);
-    for (const float d : { 34.0f, 25.0f, 9.0f }) g.drawEllipse (juce::Rectangle<float> (d, d).withCentre (e), 1.4f);
-    write (g, "Speaker", { e.x - 25.0f, e.y + 24.0f, 50.0f, 16.0f }, font (12.0f), colours::dim, juce::Justification::centred);
+    return p;
 }
 
 void PedalsView::paint (juce::Graphics& g)
 {
-    g.setGradientFill (juce::ColourGradient (juce::Colour (0xff101a30), 0, 0, colours::night, 0, static_cast<float> (getHeight()) * 0.75f, false));
-    g.fillAll();
+    BoardView v;
+    v.area = getLocalBounds().toFloat();
+    v.shelf = shelfBounds().toFloat();
+    v.shelfTitle = v.shelf.withHeight (static_cast<float> (titleHeight));
+    v.signal = signal();
+    v.input = { static_cast<float> (cell (0).x) - 25.0f, static_cast<float> (cell (0).y + 31) };
+    const auto last = cell (lastCell());
+    v.output = { static_cast<float> (last.x + Tile::width) + 25.0f, static_cast<float> (last.y + 31) };
+    if (drag_ && drag_->place >= 0) v.landing = cellBounds (drag_->place).toFloat().reduced (1.5f);
+    v.overShelf = drag_ && drag_->place < 0;
+    for (int row = 0; row < 2; ++row) v.row[row] = { static_cast<float> (cell (0).x), static_cast<float> (cell (row * columns_).y), static_cast<float> (columns_ * (Tile::width + gapX) - gapX), static_cast<float> (Tile::height) };
+    style().board (g, v);
 
-    // words
-    auto header = getLocalBounds().removeFromTop (headerHeight).reduced (24, 7).toFloat();
-    header.setRight (static_cast<float> (undo_.getX()) - 16.0f);
-    write (g, juce::String (order().count) + " of " + juce::String (kMaxOnBoard) + " pedals", header.removeFromRight (100.0f), font (13.0f), colours::dim, juce::Justification::centredRight);
-    const auto chosenHint = [this]() -> juce::String
-    {
-        const auto p = chosenCard_ >= 0 ? std::optional<PedalId> (PedalId { static_cast<PedalType> (chosenCard_), 1 }) : pedalAt (order(), chosen_);
-        return p ? fullName (p->type) + ": " + text (pedalInfo (p->type).job) : juce::String ("Drag the pedals into any order, before or after the amp");
-    };
-    write (g, message_.isNotEmpty() ? message_ : hint_.isNotEmpty() ? hint_ : chosenHint(), header, font (14.0f, message_.isNotEmpty()), message_.isNotEmpty() ? colours::frost : colours::soft);
-
-    // the landing place
-    if (drag_ && drag_->place >= 0)
-    {
-        const auto r = cellBounds (drag_->place).toFloat().reduced (1.5f);
-        g.setColour (colours::accent.withAlpha (0.10f));
-        g.fillRoundedRectangle (r, 8.0f);
-        g.setColour (colours::accent);
-        g.drawRoundedRectangle (r, 8.0f, 2.0f);
-    }
-    paintSignal (g);
-    if (count_ < columns_ && ! drag_)
+    using Ink = Style::Ink;
+    if (lastCell() < columns_ && ! drag_)
         write (g, count_ == 0 ? "The board is empty. Drag a pedal up from the shelf, or double-click it" : "Room for " + juce::String (kMaxOnBoard - count_) + " more",
-               juce::Rectangle<int> (0, cell (columns_).y, getWidth(), Tile::height).toFloat(), font (15.0f), colours::faint, juce::Justification::centred);
+               v.row[1], font (15.0f), style().ink (Ink::Quiet), juce::Justification::centred);
 
-    // the shelf
-    const auto shelf = shelfBounds().toFloat();
-    const bool target = drag_ && drag_->place < 0;
-    g.setColour (colours::dusk);
-    g.fillRect (shelf);
-    g.setColour (target ? colours::accent : colours::line);
-    g.fillRect (shelf.withHeight (target ? 2.0f : 1.0f));
-    write (g, target && ! drag_->fromShelf ? "Let go to put " + pedalName (*drag_->tile->pedal) + " back on the shelf" : juce::String ("Shelf"),
-           shelf.withHeight (28.0f).reduced (24.0f, 0.0f), font (13.0f, true), target ? colours::frost : colours::dim);
+    auto title = v.shelfTitle.reduced (24.0f, 0.0f);
+    write (g, "Shelf", title.removeFromLeft (48.0f), font (13.0f, true), style().ink (Ink::Quiet));
+    write (g, juce::String (order().count) + " of " + juce::String (kMaxOnBoard) + " pedals", title.removeFromRight (110.0f), font (13.0f), style().ink (Ink::Quiet), juce::Justification::centredRight);
+    const bool loud = message_.isNotEmpty() || v.overShelf;
+    write (g, words(), title.reduced (8.0f, 0.0f), font (14.0f, loud), style().ink (loud ? Ink::Strong : Ink::Normal));
+}
+
+juce::String PedalsView::words() const
+{
+    if (drag_ && drag_->place < 0 && ! drag_->fromShelf) return "Let go to put " + drag_->tile->name() + " back on the shelf";
+    if (message_.isNotEmpty()) return message_;
+    if (hint_.isNotEmpty()) return hint_;
+    if (chosenCard_ >= 0) return about (static_cast<PedalType> (chosenCard_));
+    const auto* t = chosen_ >= 0 ? tileAt (chosen_) : nullptr;
+    return t != nullptr ? aboutTile (*t) : juce::String ("Drag the pedals into any order, before the amp or after the cabinet");
 }
 
 } // namespace poljin::ui

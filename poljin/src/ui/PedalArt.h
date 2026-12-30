@@ -5,13 +5,11 @@
 
 namespace poljin::ui {
 
-/** The picture on a pedal: what its Finnish name means, in white lines. The same one on the board and on the shelf. */
-void drawPedalArt (juce::Graphics&, poljin::PedalType, juce::Rectangle<float> area, float brightness = 1.0f);
+/** The picture on a pedal: what its Finnish name means, in lines of one colour. `ground` is what lies behind it, for
+    pictures in which something stands in front of something else. */
+void drawPedalArt (juce::Graphics&, poljin::PedalType, juce::Rectangle<float> area, juce::Colour ink, juce::Colour ground);
 
 /** The paint of the case: one family of cold, dark colours, a little different for each type. */
 juce::Colour caseColour (poljin::PedalType);
-
-/** The cloth in front of the speakers. */
-void drawAmpArt (juce::Graphics&, juce::Rectangle<float> area, bool bass);
 
 } // namespace poljin::ui
