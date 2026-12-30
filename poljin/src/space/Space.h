@@ -12,8 +12,10 @@ std::unique_ptr<tkt::Processor> makeChorus();
 std::unique_ptr<tkt::Processor> makeLamp();
 std::unique_ptr<tkt::Processor> makeRotary();
 
-/** Kaiku's Tape voice. Parameter kTapeMode is its switch: 0 in time, 1 free. */
+/** Kaiku's voices Tape, Bucket and Drum. Parameter kTapeMode is their switch: 0 in time, 1 free. */
 std::unique_ptr<tkt::Processor> makeTapeEcho();
+std::unique_ptr<tkt::Processor> makeBucketEcho();
+std::unique_ptr<tkt::Processor> makeDrumEcho();
 inline constexpr int kTapeMode = 6;
 
 /** Usva's Plate, Hall and Hall 1978. */

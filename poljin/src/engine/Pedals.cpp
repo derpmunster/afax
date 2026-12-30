@@ -51,7 +51,7 @@ static constexpr std::array<PedalInfo, kNumPedalTypes> table { {
       {}, 0, false },
     { PedalType::Kaiku, "kaiku", "Kaiku", "Delay", "Delay, in time with the song or free",
       { { { "time", "Time", 0.5f }, { "repeats", "Repeats", 0.35f }, { "tone", "Tone", 0.45f }, { "drift", "Drift", 0.15f }, { "duck", "Duck", 0.3f }, { "blend", "Blend", 0.3f } } }, 6,
-      { { { "mode", "Mode", { "In time", "Free" }, 2 }, { "voice", "Voice", { "Clean", "Tape" }, 2 } } }, 2, true },
+      { { { "mode", "Mode", { "In time", "Free" }, 2 }, { "voice", "Voice", { "Clean", "Tape", "Bucket", "Drum" }, 4 } } }, 2, true },
     { PedalType::Usva, "usva", "Usva", "Reverb", "Reverb from a small room to a frozen drone",
       { { { "size", "Size", 0.45f }, { "decay", "Decay", 0.4f }, { "tone", "Tone", 0.4f }, { "delay", "Pre-delay", 0.1f }, { "blend", "Blend", 0.25f } } }, 5,
       { { { "mode", "Mode", { "Room", "Frozen", "Plate", "Hall", "Hall 1978" }, 5 } } }, 1, true },
@@ -108,8 +108,9 @@ std::unique_ptr<Processor> makePedal (PedalType t)
     }
     if (t == PedalType::Kaiku)
     {
-        const int tape = v->add ({ makeTapeEcho(), kTapeMode, 2 });
-        for (const int mode : { 0, 1 }) v->at (mode, 1, tape, mode);
+        const std::array circuits { v->add ({ makeTapeEcho(), kTapeMode, 2 }), v->add ({ makeBucketEcho(), kTapeMode, 2 }), v->add ({ makeDrumEcho(), kTapeMode, 2 }) };
+        for (int voice = 0; voice < 3; ++voice)
+            for (const int mode : { 0, 1 }) v->at (mode, 1 + voice, circuits[static_cast<std::size_t> (voice)], mode);
     }
     if (t == PedalType::Usva)
     {

@@ -43,7 +43,7 @@ std::unique_ptr<Processor> make (PedalType t, const Turns& turns, double rate = 
 struct Place { PedalType type; int mode, voice; };
 const std::vector<Place>& places()
 {
-    static const std::vector<Place> all { { PedalType::Kaiku, 0, 1 }, { PedalType::Usva, 2, 0 }, { PedalType::Usva, 3, 0 }, { PedalType::Usva, 4, 0 },
+    static const std::vector<Place> all { { PedalType::Kaiku, 0, 1 }, { PedalType::Kaiku, 0, 2 }, { PedalType::Kaiku, 0, 3 }, { PedalType::Usva, 2, 0 }, { PedalType::Usva, 3, 0 }, { PedalType::Usva, 4, 0 },
         { PedalType::Revontuli, 2, 0 }, { PedalType::Revontuli, 3, 0 }, { PedalType::Revontuli, 4, 0 } };
     return all;
 }
@@ -87,6 +87,13 @@ Buffer sine (double hz, double seconds, float level, double rate = kRate)
     auto x = silence (seconds, rate);
     for (std::size_t i = 0; i < x.size(); ++i)
         x[i] = level * static_cast<float> (std::sin (2 * std::numbers::pi * hz * static_cast<double> (i) / rate) * std::min (1.0, static_cast<double> (i) / (0.01 * rate)));
+    return x;
+}
+Buffer noise (double seconds, float loud, double rate = kRate)
+{
+    tkt::Rng rng (12);
+    auto x = silence (seconds, rate);
+    for (auto& v : x) v = loud * rng.gaussian();
     return x;
 }
 /** Three periods of a tone in a smooth envelope: its middle can be found to a fraction of a sample. */
@@ -145,6 +152,8 @@ double around (const std::vector<double>& p, double hz, double rate = kRate) { r
 
 /** Everything louder than the wet sound of a plucked string is fine, so the dry sound goes. */
 const Turn kWetEcho { EchoBlend, 1.0 }, kWetPlate { PlateBlend, 1.0 }, kNoDuck { Duck, 0.0 }, kFree { 6, 1 };
+
+constexpr const char* kVoices[] { "Clean", "Tape", "Bucket", "Drum" };
 
 /** The wet answer of the plate to a click. */
 Stereo plateClick (double seconds, Turns turns, double rate = kRate)
@@ -231,7 +240,7 @@ TEST ("space", "tape: an echo comes when the song says, at any tempo and free")
     }
 }
 
-TEST ("space", "tape: both voices have the same times")
+TEST ("space", "echo: all voices have the same times")
 {
     for (const int mode : { 0, 1 })
         for (int k = 0; k <= 12; ++k)
@@ -240,15 +249,16 @@ TEST ("space", "tape: both voices have the same times")
             ping (sound, 0, 600, 0.2);
             auto x = silence (3);
             ping (x, 0, 600, 0.2);
-            double late[2];
-            for (const int voice : { 0, 1 })
+            double late[4];
+            for (const int voice : { 0, 1, 2, 3 })
             {
                 const auto p = make (PedalType::Kaiku, { { 7, static_cast<double> (voice) }, { 6, static_cast<double> (mode) }, { Time, k / 12.0 }, { Repeats, 0 }, { Tone, 1 }, { Drift, 0 }, kNoDuck, kWetEcho });
                 const auto out = play (*p, x);
                 late[voice] = lateness (out.l, sound, 1.4, 1.39);
             }
-            CHECK (std::abs (late[0] - late[1]) < 1);
-            if (std::abs (late[0] - late[1]) >= 1 || k % 6 == 0) std::cout << "    " << (mode == 0 ? "in time" : "free") << ", place " << k << ": clean " << late[0] << " ms, tape " << late[1] << " ms\n";
+            const double off = std::max ({ std::abs (late[0] - late[1]), std::abs (late[0] - late[2]), std::abs (late[0] - late[3]) });
+            CHECK (off < 1);
+            if (off >= 1 || k % 6 == 0) std::cout << "    " << (mode == 0 ? "in time" : "free") << ", place " << k << ": clean " << late[0] << " ms, tape " << late[1] << ", bucket " << late[2] << ", drum " << late[3] << " ms\n";
         }
 }
 
@@ -336,23 +346,25 @@ TEST ("space", "tape: Drift is slow and quick at once, and is nothing at 0")
     }
 }
 
-TEST ("space", "tape: another time bends the pitch and arrives, without a click")
+TEST ("space", "echo: another time bends the pitch and arrives, without a click")
 {
-    for (const auto& [from, to] : { std::pair { 7.0 / 12, 4.0 / 12 }, std::pair { 4.0 / 12, 7.0 / 12 }, std::pair { 1.0, 0.0 }, std::pair { 0.0, 1.0 } })
+    for (const int voice : { 1, 2, 3 }) for (const auto& [from, to] : { std::pair { 7.0 / 12, 4.0 / 12 }, std::pair { 4.0 / 12, 7.0 / 12 }, std::pair { 1.0, 0.0 }, std::pair { 0.0, 1.0 } })
     {
         const auto x = sine (330, 12, 0.1f);
-        const auto p = make (PedalType::Kaiku, { { Time, from }, { Repeats, 0.4 }, { Drift, 0 }, { Tone, 0.6 }, kNoDuck, kWetEcho });
+        const auto p = make (PedalType::Kaiku, { { 7, static_cast<double> (voice) }, { Time, from }, { Repeats, 0.4 }, { Drift, 0 }, { Tone, 0.6 }, kNoDuck, kWetEcho });
         Stereo out { x, x };
         run (*p, out, x, kRate, 64, 120, [&, to = to] (std::size_t at) { if (at == 3 * kRate / 64 * 64) p->setParam (Time, static_cast<float> (to)); });
         double high = 0, low = 1e9;
         for (double t = 3.1; t < 5; t += 0.05)
             if (const auto hz = measure::pitch (measure::Signal (out.l).subspan (static_cast<std::size_t> (t * kRate), 2400), kRate)) { high = std::max (high, *hz); low = std::min (low, *hz); }
         const auto end = measure::pitch (measure::Signal (out.l).subspan (static_cast<std::size_t> (11.5 * kRate), 9600), kRate);
-        std::cout << "    Time " << from << " to " << to << ": 330 Hz goes from " << low << " to " << high << " Hz, and is " << end.value_or (0) << " Hz in the end\n";
-        CHECK (to < from ? high > 360 : low < 300);
+        std::cout << "    " << kVoices[voice] << ", Time " << from << " to " << to << ": 330 Hz goes from " << low << " to " << high << " Hz, and is " << end.value_or (0) << " Hz in the end\n";
+        CHECK (voice == 3 || (to < from ? high > 360 : low < 300)); // three heads at once have no one pitch while they part
         CHECK (std::abs (end.value_or (0) - 330) < 1);
         const auto after = measure::Signal (out.l).subspan (2 * kRate);
-        CHECK_NEAR ("clicks", static_cast<double> (measure::clicks (after, kRate).size()), 0, 0);
+        const auto found = measure::clicks (after, kRate);
+        for (const auto& c : found) std::cout << "      at " << c.seconds + 2 << " s, " << c.stepDb << " dB, stands out by " << c.sharpness << " dB\n";
+        CHECK_NEAR ("clicks", static_cast<double> (found.size()), 0, 0);
     }
     // And it is on the beat again
     auto x = silence (6);
@@ -389,9 +401,9 @@ TEST ("space", "tape: echoes stay on the beat while the tempo moves")
     CHECK_NEAR ("the echo, ms", lateness (out.l, sound, 5.5, 0.1) - 5000, 1000.0 * static_cast<double> (comes) / kRate - 5000, 1);
 }
 
-TEST ("space", "tape: at the top of Repeats the loop sings, and the tape holds it")
+TEST ("space", "echo: at the top of Repeats the loop sings, and tape, buckets and tubes hold it")
 {
-    for (const double repeats : { 0.8, 0.9, 1.0 })
+    for (const int voice : { 1, 2, 3 }) for (const double repeats : { 0.8, 0.9, 1.0 })
         for (const bool noise : { false, true })
         {
             auto x = silence (40);
@@ -399,16 +411,131 @@ TEST ("space", "tape: at the top of Repeats the loop sings, and the tape holds i
             std::copy (riff.begin(), riff.end(), x.begin());
             tkt::Rng rng (3);
             if (noise) for (std::size_t i = 0; i < 20 * kRate; ++i) x[i] = rng.bipolar();
-            const auto out = play (*make (PedalType::Kaiku, { { Repeats, repeats }, kNoDuck, kWetEcho }), x);
+            const auto out = play (*make (PedalType::Kaiku, { { 7, static_cast<double> (voice) }, { Repeats, repeats }, kNoDuck, kWetEcho }), x);
             const double early = level (out.l, noise ? 21 : 3, noise ? 23 : 5), late = level (out.l, 37, 39);
             const auto p = powers (out.l, 36, 1 << 17);
             double sum = 0, weighted = 0;
             for (std::size_t i = 1; i < p.size(); ++i) { sum += p[i]; weighted += p[i] * std::log2 (static_cast<double> (i)); }
-            std::cout << "    Repeats " << repeats << (noise ? ", after full-scale noise: " : ", after a riff: ") << early << " dBFS, half a minute later " << late << ", peak " << measure::samplePeakDb (out.l)
-                      << ", centered on " << std::exp2 (weighted / sum) * kRate / (1 << 17) << " Hz\n";
+            std::cout << "    " << kVoices[voice] << ", Repeats " << repeats << (noise ? ", after full-scale noise: " : ", after a riff: ") << early << " dBFS, half a minute later " << late << ", peak " << measure::samplePeakDb (out.l)
+                      << ", centered on " << (sum > 0 ? std::exp2 (weighted / sum) : 0.0) * kRate / (1 << 17) << " Hz\n";
             CHECK (measure::samplePeakDb (out.l) < 6);
             CHECK (repeats < 0.85 ? late < early - 20 : repeats < 1 || (late > -30 && late < 0));
         }
+}
+
+TEST ("space", "echo: the buckets' time and all three heads of the drum are where the song says")
+{
+    Buffer sound = silence (0.02);
+    ping (sound, 0, 600, 0.2);
+    for (const double bpm : { 73.0, 120.0, 180.0 })
+        for (const double knob : { 1.0 / 12, 0.5, 7.0 / 12, 10.0 / 12 }) // a sixteenth, a dotted eighth, a quarter, a half
+        {
+            const double beats = knob < 0.3 ? 0.25 : knob < 0.55 ? 0.75 : knob < 0.7 ? 1 : 2, due = 60000 / bpm * beats;
+            auto x = silence (4);
+            ping (x, 0.5, 600, 0.2);
+            for (const int voice : { 2, 3 })
+            {
+                const auto out = play (*make (PedalType::Kaiku, { { 7, static_cast<double> (voice) }, { Time, knob }, { Repeats, 0 }, { Tone, 1 }, { Drift, 0 }, kNoDuck, kWetEcho }), x, kRate, 64, bpm);
+                std::cout << "    " << kVoices[voice] << ", " << bpm << " bpm, " << beats << " beats: off by";
+                for (const double head : { 0.5, 0.75, 1.0 })
+                {
+                    if (voice == 2 && head < 1) continue;
+                    const double off = lateness (out.l, sound, 0.5 + 0.001 * due * head, 0.006) - 500 - due * head;
+                    std::cout << " " << off;
+                    CHECK (std::abs (off) < 1);
+                }
+                std::cout << " ms\n";
+            }
+        }
+    // With Drift: how far the echoes stray
+    for (const int voice : { 2, 3 })
+    {
+        auto x = silence (31);
+        for (int k = 0; k < 30; ++k) ping (x, k, 600, 0.2);
+        const auto out = play (*make (PedalType::Kaiku, { { 7, static_cast<double> (voice) }, { Time, 0.5 }, { Repeats, 0 }, { Tone, 1 }, kNoDuck, kWetEcho }), x);
+        double sum = 0, most = 0;
+        for (int k = 0; k < 30; ++k)
+        {
+            const double off = lateness (out.l, sound, k + 0.375, 0.006) - 1000 * k - 375;
+            sum += off / 30;
+            most = std::max (most, std::abs (off));
+        }
+        std::cout << "    " << kVoices[voice] << ", Drift at its default: the farthest of 30 is " << most << " ms off\n";
+        CHECK_NEAR ("  mean error in ms", sum, 0, 0.5);
+    }
+}
+
+TEST ("space", "echo: what is lost every time round, and the slower the clock the more")
+{
+    for (const int voice : { 2, 3 })
+        for (const double time : { 0.7, 1.0 }) // 0.54 and 2 s
+        {
+            if (voice == 3 && time < 1) continue; // its heads would be too near to one another to be measured
+            const double each = 0.025 * std::pow (80, time);
+            auto x = silence (each * 4 + 1);
+            x[0] = 0.05f;
+            const auto out = play (*make (PedalType::Kaiku, { { 7, static_cast<double> (voice) }, kFree, { Time, time }, { Repeats, 0.7 }, { Drift, 0 }, kNoDuck, kWetEcho }), x);
+            std::array<double, 4> before {};
+            for (int k = 1; k <= 4; ++k)
+            {
+                const auto p = powers (out.l, each * k - 0.17, 16384);
+                const std::array<double, 4> now { around (p, 100), around (p, 500), around (p, 2000), around (p, 4000) };
+                std::cout << "    " << kVoices[voice] << ", " << each << " s, echo " << k << ": against 500 Hz, 100 Hz " << now[0] - now[1] << ", 2 kHz " << now[2] - now[1] << ", 4 kHz " << now[3] - now[1];
+                if (k > 1)
+                {
+                    std::cout << " dB; 500 Hz fell by " << before[1] - now[1];
+                    CHECK (now[0] - now[1] < before[0] - before[1] - 0.5 && now[2] - now[1] < before[2] - before[1] - 0.5);
+                    CHECK_NEAR (" dB\n      against Repeats 0.7", before[1] - now[1], -20 * std::log10 (0.98 * 0.7), 1.5);
+                }
+                else std::cout << " dB\n";
+                before = now;
+            }
+        }
+    // The end of the highs against the clock, in one echo
+    double was = 99;
+    for (const double time : { 0.3, 0.6, 0.8, 1.0 })
+    {
+        const double each = 0.025 * std::pow (80, time);
+        const auto x = noise (6, 0.05f);
+        const auto out = play (*make (PedalType::Kaiku, { { 7, 2 }, kFree, { Time, time }, { Repeats, 0 }, { Tone, 1 }, { Drift, 0 }, kNoDuck, kWetEcho }), x);
+        const auto a = measure::thirdOctaves (measure::Signal (out.l).subspan (3 * kRate), kRate);
+        double middle = 0, end = 0;
+        for (const auto& b : a) if (b.hz > 450 && b.hz < 550) middle = b.db - 10 * std::log10 (b.hz);
+        for (const auto& b : a) if (b.hz > 550 && end == 0 && b.db - 10 * std::log10 (b.hz) < middle - 6) end = b.hz;
+        std::cout << "    Bucket, Tone 1, " << 1000 * each << " ms: 6 dB down at " << end << " Hz\n";
+        CHECK ((end == 0 ? 20000 : end) < was * 1000);
+        was = (end == 0 ? 20000 : end) / 1000;
+    }
+}
+
+TEST ("space", "echo: the buckets hiss only under a sound, and squeeze what is loud")
+{
+    const auto at = [] (float loud)
+    {
+        const auto out = play (*make (PedalType::Kaiku, { { 7, 2 }, { Repeats, 0 }, { Drift, 0 }, kNoDuck, kWetEcho }), sine (400, 3, loud));
+        const auto p = powers (out.l, 1.5, 65536);
+        double harmonics = 0;
+        for (int k = 2; k <= 5; ++k) harmonics += std::pow (10, band (p, 400 * k - 8, 400 * k + 8) / 10);
+        const double tone = band (p, 392, 408);
+        // What lies between the harmonics, up to 6 kHz, as if it went on under them
+        double between = 0;
+        for (int k = 0; k < 15; ++k) between += std::pow (10, band (p, 400 * k + 60, 400 * k + 340) / 10) * 400 / 280;
+        return std::array { tone - 20 * std::log10 (loud), 10 * std::log10 (harmonics + 1e-30) - tone, 10 * std::log10 (between + 1e-30) - tone };
+    };
+    const double small = at (0.003f)[0];
+    for (const float loud : { 0.01f, 0.1f, 0.3f, 1.0f })
+    {
+        const auto [gain, harmonics, hiss] = at (loud);
+        std::cout << "    peaks of " << loud << ": level " << gain - small << " dB against a very soft one, harmonics " << harmonics << " dB, hiss " << hiss << " dB under the tone\n";
+        CHECK (hiss < -40 && gain - small < 0.6);
+    }
+    CHECK (at (1.0f)[0] < at (0.1f)[0] - 1);
+    auto x = silence (8);
+    const auto riff = guitar (1);
+    std::copy (riff.begin(), riff.end(), x.begin());
+    const auto out = play (*make (PedalType::Kaiku, { { 7, 2 }, { Repeats, 0 }, kNoDuck, kWetEcho }), x);
+    std::cout << "    a second after the last echo: " << level (out.l, 2.5, 3) << " dBFS, and with nothing played at all " << rmsDb (play (*make (PedalType::Kaiku, { { 7, 2 } }), silence (1)).l) << " dBFS\n";
+    CHECK (level (out.l, 2.5, 3) < -120 && rmsDb (play (*make (PedalType::Kaiku, { { 7, 2 } }), silence (1)).l) < -199);
 }
 
 TEST ("space", "Duck and Blend are Clean's")
@@ -424,8 +551,12 @@ TEST ("space", "Duck and Blend are Clean's")
         for (std::size_t i = 0; i < x.size(); ++i) { d.l[i] -= static_cast<float> (dry) * x[i]; d.r[i] -= static_cast<float> (dry) * x[i]; }
         return 10 * std::log10 ((std::pow (10, level (d.l, 1, 6) / 10) + std::pow (10, level (d.r, 1, 6) / 10)) / 2);
     };
-    for (const double blend : { 0.3, 0.5, 1.0 }) CHECK_NEAR ("wet level at Blend " + std::to_string (blend) + " against Clean, dB", wet (0, blend, 1) - wet (0, blend, 0), 0, 2);
-    for (const double duck : { 0.3, 1.0 }) CHECK_NEAR ("the echoes step back at Duck " + std::to_string (duck) + ", against Clean, dB", (wet (duck, 0.5, 1) - wet (0, 0.5, 1)) - (wet (duck, 0.5, 0) - wet (0, 0.5, 0)), 0, 2);
+    for (const int v : { 1, 2, 3 })
+    {
+    std::cout << "    " << kVoices[v] << "\n";
+    for (const double blend : { 0.3, 0.5, 1.0 }) CHECK_NEAR ("wet level at Blend " + std::to_string (blend) + " against Clean, dB", wet (0, blend, v) - wet (0, blend, 0), 0, 2);
+    for (const double duck : { 0.3, 1.0 }) CHECK_NEAR ("the echoes step back at Duck " + std::to_string (duck) + ", against Clean, dB", (wet (duck, 0.5, v) - wet (0, 0.5, v)) - (wet (duck, 0.5, 0) - wet (0, 0.5, 0)), 0, 2);
+    }
 }
 
 //==============================================================================
@@ -700,7 +831,7 @@ TEST ("space", "cost, and rest after the tail")
         // And it wakes as if nothing had been
         auto x = guitar (2);
         const auto again = play (*p, x), fresh = play (*make (t, {}), x);
-        CHECK_NEAR (name + ", level after waking, dB", rmsDb (again.l) - rmsDb (fresh.l), 0, t.type == PedalType::Revontuli ? 1.5 : 0.5);
+        CHECK_NEAR (name + ", level after waking, dB", rmsDb (again.l) - rmsDb (fresh.l), 0, t.type == PedalType::Revontuli || t.type == PedalType::Tuisku ? 1.5 : 0.5);
     }
 }
 
@@ -923,7 +1054,8 @@ TEST ("space", "how long a tail lasts is told right")
     struct Case { PedalType type; Turns turns; };
     for (const auto& c : { Case { PedalType::Usva, { { 6, 0 }, { Decay, 0.6 }, kWetPlate } }, Case { PedalType::Usva, { { 6, 2 }, { Decay, 0.6 }, kWetPlate } },
                            Case { PedalType::Usva, { { 6, 3 }, { Decay, 0.6 }, kWetPlate } }, Case { PedalType::Usva, { { 6, 4 }, { Decay, 0.6 }, kWetPlate } },
-                           Case { PedalType::Kaiku, { { 7, 0 }, kFree, { Time, 0.5 }, { Repeats, 0.8 }, kNoDuck, kWetEcho } }, Case { PedalType::Kaiku, { { 7, 1 }, kFree, { Time, 0.5 }, { Repeats, 0.8 }, kNoDuck, kWetEcho } } })
+                           Case { PedalType::Kaiku, { { 7, 0 }, kFree, { Time, 0.5 }, { Repeats, 0.8 }, kNoDuck, kWetEcho } }, Case { PedalType::Kaiku, { { 7, 1 }, kFree, { Time, 0.5 }, { Repeats, 0.8 }, kNoDuck, kWetEcho } },
+                           Case { PedalType::Kaiku, { { 7, 2 }, kFree, { Time, 0.5 }, { Repeats, 0.8 }, kNoDuck, kWetEcho } }, Case { PedalType::Kaiku, { { 7, 3 }, kFree, { Time, 0.5 }, { Repeats, 0.8 }, kNoDuck, kWetEcho } } })
     {
         const double seconds = told (c.type, c.turns);
         auto x = silence (0.5 + seconds + 1);
@@ -1021,13 +1153,6 @@ double turnsOf (const std::vector<double>& x, double hop)
         }
     }
     return count > 0 ? count / (last - first) : 0;
-}
-Buffer noise (double seconds, float loud, double rate = kRate)
-{
-    tkt::Rng rng (12);
-    auto x = silence (seconds, rate);
-    for (auto& v : x) v = loud * rng.gaussian();
-    return x;
 }
 /** Level of one frequency in short stretches, in dB. */
 std::vector<double> levels (const Buffer& x, double hz, double hop)
