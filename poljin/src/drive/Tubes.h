@@ -229,15 +229,16 @@ public:
     {
         const V z = open * V (1 / kThermal) + V (f.shift);
         if (biggest (z) < kFrom) return V (0.0);
-        return each (z) * V (f.scale);
+        return omega (z) * V (f.scale);
     }
+    /** The y of y + ln y = z. */
+    D1 omega (D1 z) const noexcept { return one (z.v); }
+    D2 omega (D2 z) const noexcept { return { one (z.left()), one (z.right()) }; }
 
 private:
     static constexpr double kFrom = -14, kPer = 4, kKnee = 34, kWide = 10;
     static constexpr int kFine = 192, kCoarse = 800;
     struct Cell { double c0, c1, c2, c3; };
-    D1 each (D1 z) const noexcept { return one (z.v); }
-    D2 each (D2 z) const noexcept { return { one (z.left()), one (z.right()) }; }
     double one (double z) const noexcept
     {
         z = std::clamp (z, kFrom, kKnee + kWide * (kCoarse - 1));

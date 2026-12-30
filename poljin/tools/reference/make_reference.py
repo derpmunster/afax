@@ -1,5 +1,5 @@
 """python3 tools/reference/make_reference.py [amps|green ...]
-Runs the circuits in ngspice and writes tests' data, ReferenceAmps.h and ReferenceGreen.h, beside this file."""
+Runs the circuits in ngspice (about four minutes) and writes tests' data, ReferenceAmps.h and ReferenceGreen.h, beside this file."""
 import os, sys
 from concurrent.futures import ThreadPoolExecutor
 import numpy as np
@@ -47,6 +47,23 @@ def amps():
             for place, k, f, volts, job in tones:
                 a, b = job.result()
                 out.write(f"    {{ {place}, {row(k)}, {f}, {volts},\n      {numbers(a)},\n      {numbers(b)} }},\n")
+            out.write("};\n\n} // namespace reference\n")
+
+def green():
+    from green import build
+    order = {"drive": 0.2, "tone": 0.5, "tight": 0.6}
+    row = lambda k: numbers([k.get(o, d) for o, d in order.items()])
+    with ThreadPoolExecutor(2) as pool:
+        knobs = [dict(drive=d) for d in DRIVES] + [{k: v} for k in ["tone", "tight"] for v in (0.0, 1.0)]
+        responses = [(k, pool.submit(response, build(**k), ["out"])) for k in knobs]
+        tones = [(k, f, volts, pool.submit(tone, build(**k), ["out"], f, volts, 0.1))
+                 for f, volts in ((220, 0.3), (1000, 0.3), (1000, 0.03)) for k in [dict(drive=d) for d in DRIVES]]
+        with open(os.path.join(HERE, "ReferenceGreen.h"), "w") as out:
+            out.write("// Written by make_reference.py from ngspice. Don't edit.\n#pragma once\n#include \"Reference.h\"\n\nnamespace reference {\n\n")
+            out.write("inline constexpr GreenResponse kGreenResponses[] {\n")
+            for k, job in responses: out.write(f"    {{ {row(k)}, {numbers(job.result()[0])} }},\n")
+            out.write("};\n\ninline constexpr GreenTone kGreenTones[] {\n")
+            for k, f, volts, job in tones: out.write(f"    {{ {row(k)}, {f}, {volts}, {numbers(job.result()[0])} }},\n")
             out.write("};\n\n} // namespace reference\n")
 
 if __name__ == "__main__":
