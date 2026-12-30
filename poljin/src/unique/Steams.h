@@ -395,7 +395,7 @@ public:
         loud_ = static_cast<float> (std::sqrt (3 * rate / 48000));
         std::size_t size = 64;
         while (static_cast<double> (size) < rate / 55 + 16) size *= 2;
-        for (auto& p : pipes_) p.line.assign (size, 0.0f);
+        for (auto& p : pipes_) { p.line.assign (size, 0.0f); p.hush.c = tkt::tone::matchedLowPass (20000, 0.7, rate); }
         mask_ = size - 1;
     }
     void clear() noexcept
@@ -489,7 +489,9 @@ public:
         for (auto& p : pipes_)
         {
             if (p.gain <= 0 && p.gainStep <= 0) continue;
-            y += p.next (rng_.bipolar() * loud_, at_, mask_, apart_, dull_) * p.gain;
+            float air = rng_.bipolar() * loud_;
+            if (apart_ > 1) air = static_cast<float> (p.hush (tkt::tone::D2 (air)).left()); // what nobody hears must not ring in the pipe
+            y += p.next (air, at_, mask_, apart_, dull_) * p.gain;
             p.gain += p.gainStep;
         }
         const double out = mouth_ (high_ (low_ (tkt::tone::D2 (y)))).left();
@@ -505,6 +507,7 @@ private:
     struct Pipe
     {
         std::vector<float> line;
+        tkt::tone::Biquad hush;
         std::array<float, 9> last {};
         double delay = 200, delayStep = 0, delayTo = 200, want = 0, gainTo = 0;
         float gain = 0, gainStep = 0;
@@ -514,6 +517,7 @@ private:
         {
             std::fill (line.begin(), line.end(), 0.0f);
             last.fill (0);
+            hush.clear();
             delay = delayTo = 200;
             delayStep = want = gainTo = 0;
             gain = gainStep = 0;

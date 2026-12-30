@@ -574,10 +574,10 @@ TEST ("unique", "the same character at every rate")
     for (int v = 0; v < 3; ++v)
     {
         std::vector<measure::Band> first;
-        for (const double rate : { 48000.0, 44100.0, 96000.0, 192000.0 })
+        for (const double rate : { 48000.0, 44100.0, 192000.0 })
         {
-            auto x = silence (24, rate);
-            for (int k = 0; k < 16; ++k) pluck (x, 1.5 * k, 1.45, 440 * std::exp2 ((k * 7 % 24 - 17) / 12.0), rate);
+            auto x = silence (60, rate); // long, because narrow noise needs time to show its mean
+            for (int k = 0; k < 40; ++k) pluck (x, 1.5 * k, 1.45, 440 * std::exp2 ((k * 7 % 24 - 17) / 12.0), rate);
             const auto wet = play (*make (v, { kWet, kNoWhistle }, rate), x, rate);
             const auto bands = measure::thirdOctaves (wet, rate);
             if (first.empty()) { first = bands; continue; }

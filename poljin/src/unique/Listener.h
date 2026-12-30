@@ -264,7 +264,7 @@ public:
         later_ = tkt::tone::perSample (0.120, rate);
         reset();
     }
-    void reset() noexcept { level_ = before_ = held_ = sharp_ = sharpBefore_ = 0; under_ = {}; keep_ = low_ = 0; since_ = 1 << 28; down_ = true; struck_ = let_ = false; }
+    void reset() noexcept { level_ = before_ = held_ = sharp_ = sharpBefore_ = 0; under_ = {}; keep_ = low_ = 0; since_ = 1 << 28; down_ = true; struck_ = let_ = maybe_ = false; }
 
     void write (float x) noexcept
     {
@@ -295,7 +295,9 @@ public:
             low_ = 0;
             down_ = false;
             struck_ = struck_ || clear;
+            maybe_ = ! clear;
         }
+        else if (maybe_ && clear && level_ > 2 * kFloor && since_ < 0.020 * rate_) { struck_ = true; maybe_ = false; } // it began faintly
         else if (! down_ && since_ > 0.12 * rate_ && level_ < 0.30 * held_ && held_ > kFloor)
         {
             // Beating strings are as quiet, but only for a moment.
@@ -319,7 +321,7 @@ private:
     double rate_ = 48000, fall_ = 0, soon_ = 1, later_ = 1, level_ = 0, before_ = 0, held_ = 0, edge_ = 1, quick_ = 0, sharp_ = 0, sharpBefore_ = 0;
     std::array<double, 2> under_ {};
     int hold_ = 1, keep_ = 0, low_ = 0, since_ = 0;
-    bool down_ = true, struck_ = false, let_ = false;
+    bool down_ = true, struck_ = false, let_ = false, maybe_ = false;
 };
 
 } // namespace poljin::steam

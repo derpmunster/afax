@@ -1,5 +1,6 @@
 // From Takatalvi's ui/PedalArt.cpp at 38f3e2b, changed for Poljin.
 #include "PedalArt.h"
+#include <tuple>
 
 namespace poljin::ui {
 
@@ -354,6 +355,59 @@ void usva (const Ink& ink)
     }
 }
 
+/** Steam: a locomotive from the side, and what comes out of its chimney lies back over the train. */
+void hoyry (const Ink& ink)
+{
+    constexpr float rail = 58.0f;
+    // Small enough that a tile, which shows only the middle of the sheet, has both the wheels and the steam
+    const juce::Graphics::ScopedSaveState state (ink.g);
+    ink.g.addTransform (juce::AffineTransform::scale (0.6f).translated (0.4f * 72.0f, 0.4f * 31.0f));
+    Path steam, thin;
+    for (const auto& [x, y, r] : { std::tuple { 38.0f, 13.0f, 5.0f }, { 48.0f, 9.5f, 7.0f }, { 61.0f, 8.5f, 8.5f }, { 77.0f, 9.0f, 9.5f }, { 95.0f, 9.5f, 9.0f }, { 113.0f, 9.0f, 8.0f }, { 130.0f, 8.0f, 7.0f }, { 146.0f, 8.5f, 7.5f }, { 163.0f, 8.0f, 6.5f }, { 178.0f, 7.0f, 5.0f } })
+        steam.addCentredArc (x, y, r, r * 0.72f, 0, -tau * 0.29f, tau * 0.29f, true);
+    for (const float y : { 14.5f, 17.5f })
+        curve (thin, y < 16 ? 46.0f : 60.0f, w + 50, 4, [y] (float x) { return y + 1.1f * std::sin (x / 6.5f + y); });
+    ink.stroke (thin, 1.05f, 0.35f);
+    ink.stroke (steam, 1.80f, 0.7f);
+
+    Path body, fine, dark;
+    body.addRoundedRectangle (28.0f, 26.0f, 56.0f, 17.0f, 3.0f);                                                 // the boiler
+    body.startNewSubPath (32, 26); body.lineTo (30, 17); body.lineTo (40, 17); body.lineTo (38, 26);            // the chimney
+    body.addCentredArc (55, 26, 5, 6, 0, -tau / 4, tau / 4, true);                                               // the dome
+    body.startNewSubPath (84, 47); body.lineTo (84, 21); body.lineTo (81, 21); body.lineTo (107, 21); body.lineTo (104, 21); body.lineTo (104, 47); // the cab
+    line (body, { 22, 47 }, { 107, 47 });
+    body.startNewSubPath (26, 47); body.lineTo (16, rail - 1); body.lineTo (30, rail - 1);                       // the plough
+    body.startNewSubPath (111, 47); body.lineTo (111, 30); body.lineTo (142, 30); body.lineTo (142, 47); body.closeSubPath(); // the tender
+    dark.addRectangle (88.0f, 25.0f, 11.0f, 8.0f);                                                               // the window
+    line (body, { 71, 26 }, { 71, 22 });                                                                         // the whistle
+    for (const float x : { 44.0f, 64.0f, 76.0f }) line (fine, { x, 26 }, { x, 43 });
+    line (fine, { 107, 45 }, { 111, 45 });
+    line (fine, { -60, rail + 1 }, { w + 60, rail + 1 });
+    for (float x = -60; x < w + 60; x += 9) line (fine, { x, rail + 3.4f }, { x + 4, rail + 3.4f });
+
+    Path wheels, spokes;
+    const auto wheel = [&] (float x, float r, int count)
+    {
+        const P c { x, rail - r };
+        wheels.addEllipse (juce::Rectangle<float> (2 * r, 2 * r).withCentre (c));
+        for (int i = 0; i < count; ++i) line (spokes, c, c.getPointOnCircumference (r, tau * (static_cast<float> (i) + 0.3f) / static_cast<float> (count)));
+    };
+    wheel (36, 4.5f, 4);
+    for (const float x : { 55.0f, 73.0f, 91.0f }) wheel (x, 8.0f, 8);
+    wheel (119, 4.5f, 4);
+    wheel (134, 4.5f, 4);
+    ink.g.setColour (ink.ground);
+    ink.g.fillPath (wheels);
+    ink.stroke (spokes, 0.90f, 0.45f);
+    ink.stroke (fine, 1.20f, 0.5f);
+    ink.fill (dark, 0.55f);
+    ink.stroke (body, 1.95f, 0.95f);
+    ink.stroke (wheels, 1.80f, 0.9f);
+    Path rod;
+    line (rod, { 40, 50 }, { 91, 52.5f });
+    ink.stroke (rod, 2.55f, 1.0f);
+}
+
 } // namespace
 
 void drawPedalArt (juce::Graphics& g, poljin::PedalType type, juce::Rectangle<float> area, juce::Colour ink_, juce::Colour ground)
@@ -381,6 +435,7 @@ void drawPedalArt (juce::Graphics& g, poljin::PedalType type, juce::Rectangle<fl
         case T::Napa: return napa (ink);
         case T::Kaiku: return kaiku (ink);
         case T::Usva: return usva (ink);
+        case T::Hoyry: return hoyry (ink);
         case T::Count: break;
     }
 }
@@ -402,6 +457,7 @@ juce::Colour caseColour (poljin::PedalType type)
         0xff20263f, // Napa: midwinter
         0xff2c3a4c, // Kaiku: far hills
         0xff34424a, // Usva: grey wood
+        0xff3b2f2e, // Höyry: warm soot
     };
     static_assert (std::size (paint) == static_cast<std::size_t> (poljin::kNumPedalTypes));
     return juce::Colour (paint[static_cast<int> (type)]);
