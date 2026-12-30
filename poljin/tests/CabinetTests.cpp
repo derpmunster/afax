@@ -1,0 +1,616 @@
+// The modelled cabinets and their microphones. With POLJIN_RECORDINGS=<folder with di/ and amp/> it also measures on
+// real playing (Guitar-TECHS, CC BY 4.0, never in the repository).
+#include "AllocationCounter.h"
+#include "Test.h"
+#include "Tools.h"
+#include "cabinet/MicCabinet.h"
+#include "measure/Fft.h"
+#include "measure/Wav.h"
+#include <tkt/DenormalGuard.h>
+#include <tkt/Models.h>
+#include <algorithm>
+#include <array>
+#include <chrono>
+#include <cstdlib>
+#include <iomanip>
+#include <limits>
+#include <sstream>
+
+using namespace poljin;
+using namespace testtools;
+namespace measure = tkt::measure;
+
+namespace {
+
+struct Setting { int mic = 0; float edge = 0.3f, far = 0.25f; int mic2 = 1; float edge2 = 0.6f, far2 = 0.4f, blend = 0; };
+constexpr std::array kinds { CabinetKind::TwoOpen, CabinetKind::FourVintage };
+
+std::string name (CabinetKind k) { return std::string (cabinetTable()[static_cast<std::size_t> (k)].name); }
+std::string name (const Setting& s)
+{
+    std::ostringstream o;
+    o << micNames()[static_cast<std::size_t> (s.mic)] << " " << s.edge << "/" << s.far;
+    if (s.blend > 0) o << " + " << s.blend << " " << micNames()[static_cast<std::size_t> (s.mic2)] << " " << s.edge2 << "/" << s.far2;
+    return o.str();
+}
+
+void set (tkt::Processor& c, const Setting& s)
+{
+    c.setParam (CabMic, static_cast<float> (s.mic) / 15.0f);
+    c.setParam (CabPosition, s.edge);
+    c.setParam (CabDistance, s.far);
+    c.setParam (CabMic2, static_cast<float> (s.mic2) / 15.0f);
+    c.setParam (CabPosition2, s.edge2);
+    c.setParam (CabDistance2, s.far2);
+    c.setParam (CabBlend, s.blend);
+}
+
+std::unique_ptr<tkt::Processor> cabinet (CabinetKind k, const Setting& s, double rate = 48000)
+{
+    auto c = makeCabinet (k);
+    c->prepare (rate, 256);
+    set (*c, s);
+    c->reset();
+    return c;
+}
+
+/** `turn (sample)` comes before every block. */
+template <typename Turn>
+Buffer run (tkt::Processor& c, const Buffer& in, int block, Turn&& turn)
+{
+    const tkt::DenormalGuard guard;
+    Buffer l = in, r = in;
+    for (std::size_t at = 0; at < in.size(); at += static_cast<std::size_t> (block))
+    {
+        turn (at);
+        c.process (l.data() + at, r.data() + at, static_cast<int> (std::min (in.size() - at, static_cast<std::size_t> (block))), {});
+    }
+    return l;
+}
+Buffer run (tkt::Processor& c, const Buffer& in) { return run (c, in, 256, [] (std::size_t) {}); }
+
+/** A small one, so that the suspension and the coil stay out of it. */
+Buffer impulse (CabinetKind k, const Setting& s, double rate = 48000)
+{
+    Buffer x (static_cast<std::size_t> (0.17 * rate), 0.0f);
+    x[0] = 0.001f;
+    auto y = run (*cabinet (k, s, rate), x);
+    for (auto& v : y) v *= 1000;
+    return y;
+}
+
+/** The mean power in 1 / `parts` of an octave around each frequency, dB. */
+class Curve
+{
+public:
+    Curve (const Buffer& h, double rate) : rate_ (rate)
+    {
+        const auto n = measure::nextPowerOfTwo (static_cast<std::size_t> (1.3 * rate));
+        std::vector<std::complex<double>> x (n);
+        std::copy (h.begin(), h.end(), x.begin());
+        measure::fft (x);
+        sum_.resize (n / 2 + 1);
+        for (std::size_t i = 0; i < n / 2; ++i) sum_[i + 1] = sum_[i] + std::norm (x[i]);
+        bins_ = static_cast<double> (n);
+    }
+    double operator() (double hz, double parts) const
+    {
+        const auto at = [&] (double f) { return static_cast<std::size_t> (std::lround (f / rate_ * bins_)); };
+        const auto a = at (hz * std::exp2 (-0.5 / parts)), b = std::max (a + 1, at (hz * std::exp2 (0.5 / parts)));
+        return 10 * std::log10 ((sum_[b] - sum_[a]) / static_cast<double> (b - a) + 1e-30);
+    }
+
+private:
+    double rate_, bins_ = 0;
+    std::vector<double> sum_;
+};
+Curve curve (CabinetKind k, const Setting& s, double rate = 48000) { return { impulse (k, s, rate), rate }; }
+
+double loudness (const Buffer& x, double rate = 48000) { return measure::loudness (std::vector<measure::Signal> { x }, rate).value_or (-99); }
+
+/** What leaves an amp's speaker jack. */
+Buffer throughAmp (const Buffer& x, AmpKind a)
+{
+    const auto amp = makeAmp (a);
+    amp->prepare (48000, 256);
+    for (int k = 0; k < kNumAmpKnobs; ++k) amp->setParam (k, 0.5f);
+    amp->reset();
+    Buffer l = x, r = x;
+    const tkt::DenormalGuard guard;
+    for (std::size_t at = 0; at < x.size(); at += 256)
+    {
+        tkt::Context c;
+        c.clean = x.data() + at;
+        amp->process (l.data() + at, r.data() + at, static_cast<int> (std::min<std::size_t> (256, x.size() - at)), c);
+    }
+    return l;
+}
+
+/** Tools.h's strings through something like a pickup and a cable: without the constant they carry, and softer at the top. */
+Buffer strings (double seconds)
+{
+    auto x = guitar (seconds);
+    float slow = 0, a = 0, b = 0;
+    for (auto& v : x) { slow += 0.009f * (v - slow); a += 0.12f * (v - slow - a); b += 0.12f * (a - b); v = 3 * b; }
+    return x;
+}
+
+constexpr std::array playedAmps { AmpKind::AmericanClean, AmpKind::BritishCrunch, AmpKind::Industrial };
+
+const char* recordings() { return std::getenv ("POLJIN_RECORDINGS"); }
+const std::vector<std::string>& files() { static const std::vector<std::string> f { "P3_01", "P3_06", "P3_09", "P2_PalmMute" }; return f; }
+Buffer recording (const std::string& kind, const std::string& file, double seconds)
+{
+    auto a = tkt::readWav (std::string (recordings()) + "/" + kind + "/" + file + ".wav");
+    if (a.sampleRate != 48000) throw std::runtime_error (file + " is not at 48 kHz");
+    a.channels[0].resize (std::min (a.channels[0].size(), static_cast<std::size_t> (seconds * 48000)));
+    return a.channels[0];
+}
+
+/** Every microphone at twenty places. */
+std::vector<Setting> everywhere()
+{
+    std::vector<Setting> all;
+    for (int mic = 0; mic < kNumMics; ++mic)
+        for (const float edge : { 0.0f, 0.2f, 0.45f, 0.7f, 1.0f })
+            for (const float far : { 0.0f, 0.3f, 0.65f, 1.0f }) all.push_back ({ mic, edge, far });
+    return all;
+}
+
+} // namespace
+
+//======================================================================================================================
+TEST ("cabinet", "curves: what such speakers are known for")
+{
+    for (const auto k : kinds)
+    {
+        const std::vector<Setting> shown { { 0, 0, 0.25f }, {}, { 0, 0.6f, 0.25f }, { 0, 1, 0.25f }, { 0, 0.3f, 0 }, { 0, 0.3f, 0.6f }, { 0, 0.3f, 1 }, { 1 }, { 2 }, { 1, 0.3f, 1 }, { 2, 0.3f, 1 } };
+        std::vector<Curve> curves;
+        std::cout << "    " << name (k) << ", dB in third octaves. Microphone (D, R, C), position/distance\n         Hz";
+        for (const auto& s : shown)
+        {
+            curves.push_back (curve (k, s));
+            std::ostringstream o;
+            o << micNames()[static_cast<std::size_t> (s.mic)][0] << s.edge << "/" << s.far;
+            std::cout << std::setw (10) << o.str();
+        }
+        std::cout << "\n" << std::fixed << std::setprecision (1);
+        for (int i = 0; i <= 24; ++i)
+        {
+            const double hz = 50 * std::exp2 (i / 3.0);
+            if (hz > 12000) break;
+            std::cout << "    " << std::setw (7) << hz;
+            for (const auto& c : curves) std::cout << std::setw (10) << c (hz, 3);
+            std::cout << "\n";
+        }
+        std::cout << std::defaultfloat << std::setprecision (6);
+
+        // The resonance is the highest point of the lows. The microphone's own fall moves it a little, so with the condenser.
+        double lowHz = 0, lowDb = -99, highHz = 0, highDb = -99;
+        for (double hz = 50; hz < 300; hz *= 1.02) if (const double db = curves[8] (hz, 6); db > lowDb) { lowDb = db; lowHz = hz; }
+        for (double hz = 1000; hz < 8000; hz *= 1.02) if (const double db = curves[1] (hz, 3); db > highDb) { highDb = db; highHz = hz; }
+        CHECK_NEAR (name (k) + ": resonance, Hz", lowHz, 110, 25);
+        CHECK_NEAR (name (k) + ": presence peak, Hz", highHz, 3000, 1000);
+        CHECK_NEAR (name (k) + ": presence over 500 Hz to 1 kHz, dB", highDb - curves[1] (707, 1), 7, 3.5);
+        CHECK (curves[1] (5000, 3) - curves[1] (10000, 3) > 20 && curves[1] (highHz, 3) - curves[1] (9000, 3) > 20);
+        std::cout << "    from 5 to 8 kHz " << curves[1] (8000, 3) - curves[1] (5000, 3) << " dB, to 9 kHz " << curves[1] (9000, 3) - curves[1] (5000, 3)
+                  << ", to 10 kHz " << curves[1] (10000, 3) - curves[1] (5000, 3) << "\n";
+
+        for (const std::size_t s : { 0u, 1u, 3u, 7u, 8u })
+        {
+            // Turning points between 1 and 6 kHz that stand 2 dB or more from the last one.
+            int turns = 0;
+            double last = curves[s] (1000, 24), low = last, high = last, least = 99, most = -99;
+            for (double hz = 1000; hz < 6000; hz *= 1.01)
+            {
+                const double db = curves[s] (hz, 24);
+                low = std::min (low, db);
+                high = std::max (high, db);
+                if (turns % 2 == 0 ? db > low + 2 : db < high - 2) { ++turns; low = high = db; }
+                const double off = db - curves[s] (hz, 1);
+                least = std::min (least, off);
+                most = std::max (most, off);
+            }
+            std::cout << "    " << name (shown[s]) << ": " << turns << " peaks and notches of 2 dB or more from 1 to 6 kHz, " << least << " to " << most << " dB off the smooth curve\n";
+            CHECK (turns >= 4 && most > 2 && least < -2);
+        }
+        const auto tilt = [&] (std::size_t s) { double x = 0; for (const double hz : { 2500.0, 3150.0, 4000.0, 5000.0 }) x += curves[s] (hz, 3) / 4; return x - curves[s] (500, 1); };
+        std::cout << "    2.5 to 5 kHz against 500 Hz: center " << tilt (0) << ", 0.3 " << tilt (1) << ", 0.6 " << tilt (2) << ", edge " << tilt (3)
+                  << "; ribbon " << tilt (7) << ", condenser " << tilt (8) << "\n";
+        CHECK (tilt (0) > tilt (1) + 2 && tilt (1) > tilt (2) && tilt (2) > tilt (3) && tilt (7) < tilt (1) - 2);
+        const auto lows = [&] (const Setting& s) { const auto c = curve (k, s); return c (80, 1) - c (500, 1); };
+        for (int mic = 0; mic < kNumMics; ++mic)
+            std::cout << "    " << micNames()[static_cast<std::size_t> (mic)] << ": from far to close the lows gain " << lows ({ mic, 0.3f, 0 }) - lows ({ mic, 0.3f, 1 }) << " dB\n";
+        // Close up, the figure of eight is the deepest and the moving coil the thinnest.
+        CHECK (lows ({ 1, 0.3f, 0 }) > lows ({ 2, 0.3f, 0 }) + 1 && lows ({ 2, 0.3f, 0 }) > lows ({ 0, 0.3f, 0 }) + 1);
+        for (int mic = 0; mic < kNumMics; ++mic) CHECK (lows ({ mic, 0.3f, 0 }) > lows ({ mic, 0.3f, 1 }) + 1);
+    }
+}
+
+TEST ("cabinet", "level: as Takatalvi's, and the same wherever the microphone is")
+{
+    // Another place is another tone, and a tone is louder with one amp than with another. So the level is held for the
+    // mean of three amps, and the single amps are only printed.
+    std::vector<Buffer> dry;
+    for (const auto a : playedAmps)
+    {
+        dry.emplace_back();
+        if (recordings() == nullptr) { dry.back() = throughAmp (strings (8), a); continue; }
+        for (const auto& f : files())
+        {
+            const auto x = throughAmp (recording ("di", f, 13), a);
+            dry.back().insert (dry.back().end(), x.begin() + 5 * 48000, x.end());
+        }
+    }
+    const auto loud = [&] (const auto& make)
+    {
+        std::array<double, 3> l {};
+        for (std::size_t a = 0; a < 3; ++a) l[a] = loudness (run (*make(), dry[a]));
+        return l;
+    };
+    for (const auto k : kinds)
+    {
+        const auto normal = loud ([&] { return cabinet (k, {}); });
+        const auto old = loud ([&]
+        {
+            auto c = tkt::makeGuitarCabinet();
+            c->prepare (48000, 256);
+            c->setParam (2, k == CabinetKind::TwoOpen ? 0.5f : 0.0f);
+            c->reset();
+            return c;
+        });
+        double all = 0;
+        for (std::size_t a = 0; a < 3; ++a)
+        {
+            const double d = normal[a] - old[a];
+            std::cout << "    " << name (k) << " against Takatalvi's with " << ampTable()[static_cast<std::size_t> (playedAmps[a])].name << ": " << d << " LU\n";
+            all += d / 3;
+        }
+        // The strings by a formula are not a guitar, so there the room is wider.
+        const double room = recordings() == nullptr ? 2.5 : 1;
+        CHECK_NEAR ("their mean, LU", all, 0, room);
+
+        std::array<double, 2> mean { 99, -99 }, single { 99, -99 };
+        std::array<std::string, 2> meanAt, singleAt;
+        const auto note = [] (double d, const std::string& at, std::array<double, 2>& ends, std::array<std::string, 2>& where)
+        {
+            if (d < ends[0]) { ends[0] = d; where[0] = at; }
+            if (d > ends[1]) { ends[1] = d; where[1] = at; }
+        };
+        for (int mic = 0; mic < kNumMics; ++mic)
+            for (const float edge : { 0.0f, 0.5f, 1.0f })
+                for (const float far : { 0.0f, 0.35f, 1.0f })
+                {
+                    const Setting s { mic, edge, far };
+                    const auto l = loud ([&] { return cabinet (k, s); });
+                    double sum = 0;
+                    for (std::size_t a = 0; a < 3; ++a)
+                    {
+                        sum += (l[a] - normal[a]) / 3;
+                        note (l[a] - normal[a], name (s) + " with " + std::string (ampTable()[static_cast<std::size_t> (playedAmps[a])].name), single, singleAt);
+                    }
+                    note (sum, name (s), mean, meanAt);
+                }
+        std::cout << "    27 places against the default, one amp at a time: " << single[0] << " (" << singleAt[0] << ") to " << single[1] << " (" << singleAt[1] << ") LU\n";
+        CHECK_NEAR ("the quietest place, " + meanAt[0] + ", LU", mean[0], 0, 1.5 * room);
+        CHECK_NEAR ("the loudest place, " + meanAt[1] + ", LU", mean[1], 0, 1.5 * room);
+    }
+}
+
+TEST ("cabinet", "decays 40 dB within 40 ms")
+{
+    for (const auto k : kinds)
+    {
+        double longest = 0;
+        for (const auto& s : everywhere())
+        {
+            const auto h = impulse (k, s);
+            double all = 0, left = 0;
+            for (const float v : h) all += static_cast<double> (v) * static_cast<double> (v);
+            std::size_t i = h.size();
+            while (i > 0 && left < 1e-4 * all) { --i; left += static_cast<double> (h[i]) * static_cast<double> (h[i]); }
+            longest = std::max (longest, static_cast<double> (i) / 48);
+        }
+        CHECK_NEAR (name (k) + ": the slowest place, ms", longest, 20, 20);
+    }
+}
+
+TEST ("cabinet", "no latency")
+{
+    for (const auto k : kinds)
+        for (const double rate : { 44100.0, 48000.0, 192000.0 })
+        {
+            std::size_t latest = 0;
+            for (const auto& s : everywhere())
+            {
+                CHECK (cabinet (k, s, rate)->latencySamples() == 0);
+                const auto h = impulse (k, s, rate);
+                // The first sample that is 40 dB under the highest one.
+                float top = 0;
+                for (const float v : h) top = std::max (top, std::abs (v));
+                latest = std::max (latest, static_cast<std::size_t> (std::find_if (h.begin(), h.end(), [&] (float v) { return std::abs (v) > 0.01f * top; }) - h.begin()));
+            }
+            // Low passes this steep rise slowly, and far places wait up to 0.18 ms so that two microphones agree. No sample is late for a buffer.
+            CHECK_NEAR (name (k) + " at " + std::to_string (static_cast<int> (rate)) + " Hz: 1 % of the peak within, ms", 1000 * static_cast<double> (latest) / rate, 0, 0.3);
+        }
+}
+
+TEST ("cabinet", "the same tone at every rate")
+{
+    const std::vector<Setting> some { {}, { 0, 0, 0 }, { 1, 1, 0.5f }, { 2, 0.5f, 1 }, { 0, 0.2f, 0.2f, 1, 0.8f, 0.7f, 0.5f } };
+    for (const auto k : kinds)
+        for (const double rate : { 44100.0, 88200.0, 96000.0, 192000.0 })
+        {
+            double coarse = 0, fine = 0, coarseHz = 0, fineHz = 0;
+            for (const auto& s : some)
+            {
+                const auto a = curve (k, s), b = curve (k, s, rate);
+                for (double hz = 40; hz <= 10000; hz *= std::exp2 (1.0 / 12))
+                {
+                    if (const double d = std::abs (a (hz, 3) - b (hz, 3)); d > coarse) { coarse = d; coarseHz = hz; }
+                    if (const double d = std::abs (a (hz, 12) - b (hz, 12)); d > fine) { fine = d; fineHz = hz; }
+                }
+            }
+            std::cout << "    twelfths of an octave: " << fine << " dB at " << fineHz << " Hz\n";
+            CHECK_NEAR (name (k) + " at " + std::to_string (static_cast<int> (rate)) + " Hz against 48 kHz, third octaves, worst at " + std::to_string (static_cast<int> (coarseHz)) + " Hz, dB", coarse, 0, 1);
+        }
+}
+
+TEST ("cabinet", "two microphones: no hollow where they meet, and nothing at blend 0")
+{
+    for (const auto k : kinds)
+    {
+        const Setting pairs[] { { 0, 0.3f, 0.25f, 1, 0.6f, 0.4f, 0.5f }, { 0, 0, 0.1f, 1, 1, 0.1f, 0.5f }, { 0, 0.1f, 0, 2, 0.3f, 1, 0.5f }, { 0, 0.3f, 0.25f, 2, 0.3f, 0.25f, 0.5f }, { 1, 0.5f, 0.2f, 2, 0, 0.8f, 0.5f } };
+        const auto dry = throughAmp (recordings() == nullptr ? strings (4) : recording ("di", files()[0], 12), AmpKind::BritishCrunch);
+        for (const auto& p : pairs)
+        {
+            const auto a = impulse (k, { p.mic, p.edge, p.far }), b = impulse (k, { p.mic2, p.edge2, p.far2 });
+            const Curve ca (a, 48000), cb (b, 48000), cm = curve (k, p);
+            double worst = 99, worstHz = 0;
+            for (double hz = 80; hz < 4800; hz *= std::exp2 (1.0 / 6))
+            {
+                const double even = 10 * std::log10 (0.5 * std::pow (10, ca (hz, 1) / 10) + 0.5 * std::pow (10, cb (hz, 1) / 10));
+                if (const double d = cm (hz, 1) - even; d < worst) { worst = d; worstHz = hz; }
+            }
+            double least = 99, most = -99;
+            const double alone = loudness (run (*cabinet (k, { p.mic, p.edge, p.far }), dry)), other = loudness (run (*cabinet (k, { p.mic2, p.edge2, p.far2 }), dry));
+            for (const float blend : { 0.25f, 0.5f, 0.75f, 1.0f })
+            {
+                auto s = p;
+                s.blend = blend;
+                const double d = loudness (run (*cabinet (k, s), dry)) - alone - static_cast<double> (blend) * (other - alone);
+                least = std::min (least, d);
+                most = std::max (most, d);
+            }
+            std::cout << "    " << name (k) << ", " << name (p) << ": lowest octave " << worst << " dB at " << worstHz << " Hz against the mean power of the two; level off the straight way from one to the other "
+                      << least << " to " << most << " LU\n";
+            CHECK (worst > -6 && least > -1.5 && most < 1.5);
+        }
+        // What stands on the second microphone's knobs must not matter while it is out.
+        const auto x = guitar (1);
+        CHECK (run (*cabinet (k, { 0, 0.3f, 0.25f, 1, 0, 0, 0 }), x) == run (*cabinet (k, { 0, 0.3f, 0.25f, 2, 1, 1, 0 }), x));
+    }
+}
+
+TEST ("cabinet", "every knob swept and thrown: no click, no zipper")
+{
+    // Under 400 Hz goes in. Over 3 kHz nothing may come out that isn't there while the knobs rest.
+    Buffer x (6 * 48000);
+    for (std::size_t i = 0; i < x.size(); ++i)
+    {
+        const double t = static_cast<double> (i) / 48000;
+        x[i] = static_cast<float> (0.08 * (std::sin (2 * M_PI * 110 * t) + std::sin (2 * M_PI * 187 * t) + std::sin (2 * M_PI * 391 * t)) * std::min (1.0, 10 * t));
+    }
+    const auto over3k = [] (const Buffer& y)
+    {
+        const std::size_t n = 1u << 18;
+        std::vector<std::complex<double>> s (n);
+        for (std::size_t i = 0; i < n; ++i)
+        {
+            const double w = 2 * M_PI * static_cast<double> (i) / static_cast<double> (n);
+            s[i] = static_cast<double> (y[y.size() - n + i]) * (0.35875 - 0.48829 * std::cos (w) + 0.14128 * std::cos (2 * w) - 0.01168 * std::cos (3 * w));
+        }
+        measure::fft (s);
+        double high = 0, all = 0;
+        for (std::size_t i = 1; i < n / 2; ++i) { all += std::norm (s[i]); if (static_cast<double> (i) * 48000 / static_cast<double> (n) > 3000) high += std::norm (s[i]); }
+        return 10 * std::log10 (high / all + 1e-30);
+    };
+    for (const auto k : kinds)
+    {
+        const auto rest = run (*cabinet (k, { 0, 0.3f, 0.25f, 1, 0.6f, 0.4f, 0.5f }), x);
+        std::cout << "    " << name (k) << ": at rest " << over3k (rest) << " dB over 3 kHz, " << measure::clicks (rest, 48000).size() << " clicks\n";
+        for (int knob = 0; knob < kNumCabinetKnobs; ++knob)
+            for (const bool thrown : { false, true })
+            {
+                const auto c = cabinet (k, { 0, 0.3f, 0.25f, 1, 0.6f, 0.4f, 0.5f });
+                tkt::Rng rng (3);
+                const auto y = run (*c, x, 64, [&] (std::size_t at)
+                {
+                    const bool menu = knob == CabMic || knob == CabMic2;
+                    if (thrown || menu) { if (at % 4800 < 64) c->setParam (knob, menu ? std::floor (3 * rng.uniform()) / 15.0f : std::round (rng.uniform())); }
+                    else c->setParam (knob, 0.5f - 0.5f * std::cos (static_cast<float> (at) / 4000.0f)); // up and down in half a second
+                });
+                const double high = over3k (y);
+                const auto clicks = measure::clicks (y, 48000).size();
+                std::cout << "      knob " << knob << (thrown ? " thrown: " : " swept: ") << high << " dB over 3 kHz, " << clicks << " clicks\n";
+                CHECK (clicks == 0 && high < (thrown ? -60 : -80));
+            }
+    }
+}
+
+TEST ("cabinet", "contract: blocks, silence, noise, wild numbers, allocations, reset, twins")
+{
+    const auto x = guitar (3);
+    for (const auto k : kinds)
+    {
+        const auto render = [&] (int block)
+        {
+            const auto c = cabinet (k, {});
+            tkt::Rng rng (5);
+            return run (*c, x, block, [&] (std::size_t at) { if (at % 4096 == 0) c->setParam (static_cast<int> (rng.uniform() * static_cast<float> (kNumCabinetKnobs)), rng.uniform()); });
+        };
+        const auto steady = render (256);
+        for (const int block : { 1, 16, 64 }) CHECK (render (block) == steady);
+
+        for (const int rate : { 44100, 48000, 88200, 96000, 192000 })
+        {
+            const auto c = cabinet (k, {}, rate);
+            const auto twin = cabinet (k, {}, rate);
+            tkt::Rng rng (static_cast<std::uint64_t> (rate));
+            Buffer l (256), r (256), a, b;
+            int bad = 0, allocations = 0;
+            float peak = 0;
+            bool same = true;
+            const tkt::DenormalGuard guard;
+            for (int done = 0; done < 4 * rate;)
+            {
+                const int n = static_cast<int> (rng.uniform() * 257);
+                for (std::size_t i = 0; i < l.size(); ++i) { l[i] = rng.bipolar(); r[i] = rng.bipolar(); }
+                if (rng.uniform() < 0.02f) { l[0] = std::numeric_limits<float>::quiet_NaN(); r[1] = std::numeric_limits<float>::infinity(); l[2] = 1e30f; }
+                a = l;
+                b = r;
+                {
+                    const AllocationCounter counter;
+                    c->setParam (static_cast<int> (rng.uniform() * 9) - 1, rng.uniform() < 0.02f ? std::numeric_limits<float>::quiet_NaN() : rng.uniform() * 1.2f - 0.1f);
+                    if (rng.uniform() < 0.1f) CHECK (twin->copyStateFrom (*c));
+                    else same = false;
+                    c->process (l.data(), r.data(), n, {});
+                    if (same) twin->process (a.data(), b.data(), n, {});
+                    allocations += counter.count();
+                }
+                if (same) CHECK (std::equal (a.begin(), a.begin() + n, l.begin()) && std::equal (b.begin(), b.begin() + n, r.begin()));
+                same = true;
+                for (int i = 0; i < n; ++i) for (const float v : { l[static_cast<std::size_t> (i)], r[static_cast<std::size_t> (i)] }) { bad += ! std::isfinite (v); peak = std::max (peak, std::abs (v)); }
+                done += n;
+            }
+            std::cout << "    " << name (k) << " at " << rate << " Hz: noise peaks at " << peak << ", " << bad << " bad samples, " << allocations << " allocations\n";
+            CHECK (bad == 0 && allocations == 0 && peak < 100);
+
+            // Reset: as new. Silence: silent.
+            set (*c, {});
+            c->reset();
+            const auto fresh = cabinet (k, {}, rate);
+            CHECK (run (*c, x) == run (*fresh, x));
+            c->reset();
+            const auto quiet = run (*c, Buffer (4096, 0.0f));
+            CHECK (std::all_of (quiet.begin(), quiet.end(), [] (float v) { return v == 0; }));
+        }
+    }
+}
+
+TEST ("cabinet", "pushed: it gives way, and makes no false tones")
+{
+    for (const auto k : kinds)
+    {
+        const auto tone = [&] (double hz, float level, double rate, std::size_t length)
+        {
+            Buffer x (static_cast<std::size_t> (rate) + length);
+            for (std::size_t i = 0; i < x.size(); ++i) x[i] = level * static_cast<float> (std::sin (2 * M_PI * hz * static_cast<double> (i) / rate));
+            const auto y = run (*cabinet (k, {}, rate), x);
+            return Buffer (y.end() - static_cast<std::ptrdiff_t> (length), y.end());
+        };
+        std::cout << "    " << name (k) << ", from -40 dBFS to -20, -10 and 0 dBFS of a sine, gain lost in dB:";
+        for (const double hz : { 82.0, 110.0, 1000.0 })
+        {
+            const double small = rmsDb (tone (hz, 0.01f, 48000, 48000)) + 40;
+            std::cout << "  " << hz << " Hz";
+            double lost = 0;
+            for (const int db : { -20, -10, 0 }) std::cout << " " << (lost = small - (rmsDb (tone (hz, std::pow (10.0f, static_cast<float> (db) / 20), 48000, 48000)) - db));
+            CHECK (lost > 1 && lost < 12);
+        }
+        std::cout << "\n";
+        double worst = -200, worstHz = 0;
+        for (const double rate : { 44100.0, 48000.0 })
+            for (const double hz : { 1000.0, 1700.0, 2500.0, 3600.0, 5000.0 })
+            {
+                const double f = measure::aliasTestFrequency (hz, rate);
+                const auto a = measure::aliasing (tone (f, 1.0f, rate, measure::kAliasLength), rate, f);
+                if (a.worstDb > worst) { worst = a.worstDb; worstHz = hz; }
+            }
+        std::cout << "    strongest false tone under a full-scale sine of 1 to 5 kHz: " << worst << " dB, at " << worstHz << " Hz\n";
+        CHECK (worst < -70);
+    }
+}
+
+TEST ("cabinet", "cost")
+{
+    for (const auto k : kinds)
+        for (const bool moving : { false, true })
+            for (const float blend : { 0.0f, 0.5f })
+            {
+                const auto c = cabinet (k, { 0, 0.3f, 0.25f, 1, 0.6f, 0.4f, blend });
+                const tkt::DenormalGuard guard;
+                tkt::Rng rng (1);
+                Buffer l (64), r (64);
+                double best = 99;
+                for (int go = 0; go < 5; ++go)
+                {
+                    double took = 0;
+                    for (int b = 0; b < 750; ++b)
+                    {
+                        for (std::size_t i = 0; i < l.size(); ++i) { l[i] = 0.2f * rng.bipolar(); r[i] = 0.2f * rng.bipolar(); }
+                        if (moving) for (const int knob : { CabPosition, CabPosition2, CabDistance }) c->setParam (knob, static_cast<float> (b % 100) / 100);
+                        const auto start = std::chrono::steady_clock::now();
+                        c->process (l.data(), r.data(), 64, {});
+                        took += std::chrono::duration<double> (std::chrono::steady_clock::now() - start).count();
+                    }
+                    best = std::min (best, took);
+                }
+                // The target is 1.5 and 3 % on the build machine. The test leaves room for a slower or a busy one.
+                std::cout << "    " << name (k) << (blend > 0 ? ", two microphones" : ", one microphone") << (moving ? ", knobs moving: " : ": ") << 100 * best << " % of one core\n";
+                CHECK (100 * best < (blend > 0 ? 6 : 3) * (moving ? 2 : 1));
+            }
+}
+
+TEST ("cabinet", "beside a real amp and microphone")
+{
+    // The amp, the speaker and the microphone of the recordings are unknown, so this only shows numbers.
+    if (recordings() == nullptr) { std::cout << "    needs POLJIN_RECORDINGS\n"; return; }
+    std::vector<double> hz;
+    for (int i = 0; i <= 24; ++i) hz.push_back (50 * std::exp2 (i / 3.0));
+    const auto spectrum = [&] (const Buffer& x)
+    {
+        constexpr std::size_t n = 16384;
+        std::vector<double> power (n / 2);
+        for (std::size_t at = 0; at + n <= x.size(); at += n)
+        {
+            std::vector<std::complex<double>> s (n);
+            for (std::size_t i = 0; i < n; ++i) s[i] = static_cast<double> (x[at + i]) * (0.5 - 0.5 * std::cos (2 * M_PI * static_cast<double> (i) / n));
+            measure::fft (s);
+            for (std::size_t i = 0; i < n / 2; ++i) power[i] += std::norm (s[i]);
+        }
+        double all = 0;
+        for (const double p : power) all += p;
+        std::vector<double> out;
+        for (const double f : hz)
+        {
+            double sum = 0;
+            for (std::size_t i = 0; i < n / 2; ++i) if (const double at = static_cast<double> (i) * 48000 / n; at >= f * std::exp2 (-1.0 / 6) && at < f * std::exp2 (1.0 / 6)) sum += power[i];
+            out.push_back (10 * std::log10 (sum / all + 1e-30));
+        }
+        return out;
+    };
+    std::vector<double> real (hz.size());
+    for (const auto& f : files()) { const auto s = spectrum (recording ("amp", f, 30)); for (std::size_t i = 0; i < s.size(); ++i) real[i] += s[i] / static_cast<double> (files().size()); }
+    for (const auto k : kinds)
+    {
+        std::vector<std::vector<double>> ours;
+        for (const auto a : playedAmps)
+        {
+            ours.emplace_back (hz.size());
+            for (const auto& f : files())
+            {
+                const auto s = spectrum (run (*cabinet (k, {}), throughAmp (recording ("di", f, 30), a)));
+                for (std::size_t i = 0; i < s.size(); ++i) ours.back()[i] += s[i] / static_cast<double> (files().size());
+            }
+        }
+        std::cout << "    " << name (k) << ": dB of the whole in each third octave. The recording, then ours minus it with American Clean, British Crunch, Industrial\n" << std::fixed << std::setprecision (1);
+        for (std::size_t i = 0; i < hz.size(); ++i)
+        {
+            std::cout << "    " << std::setw (8) << hz[i] << std::setw (8) << real[i];
+            for (const auto& o : ours) std::cout << std::setw (8) << o[i] - real[i];
+            std::cout << "\n";
+        }
+        std::cout << std::defaultfloat << std::setprecision (6);
+    }
+}
