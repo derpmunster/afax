@@ -291,7 +291,7 @@ public:
                 if (struck) for (auto& h : heads_) h.strike (ratio);
                 double sum = 0;
                 for (std::size_t b = 0; b < Split::kBands; ++b) sum += heads_[b].read (tapes_[b], ratio);
-                y = y + bright_ (rumble_ (D2 (sum))) * D2 (wet * (1 - direct));
+                y = y + bright_ (rumble_ (D2 (sum))) * D2 (kLift * wet * (1 - direct));
             }
             else { bright_.clear(); rumble_.clear(); for (auto& h : heads_) h.reset (ratio); }
             give (y, l[i], r[i]);
@@ -324,6 +324,8 @@ private:
         direct_.go (std::abs (to - next) < 0.001 ? to : next, Grid::kStep);
         levels (Grid::kStep);
     }
+
+    static constexpr double kLift = 1.07; ///< what the bands lose at their edges, where each stands in a phase of its own
 
     Split split_;
     std::array<pitch::Tape, Split::kBands> tapes_;

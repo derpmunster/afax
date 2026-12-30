@@ -4,6 +4,8 @@
 #include "Params.h"
 #include "../cabinet/Cabinets.h"
 #include "../drive/Amps.h"
+#include "../dynamics/InputStep.h"
+#include "../dynamics/Tuner.h"
 #include <KindSwitch.h>
 #include <tkt/Handover.h>
 #include <array>
@@ -50,6 +52,10 @@ public:
     bool isChanging() const noexcept { return board_.isChanging() || amp_.isChanging() || cabinet_.isChanging(); }
     /** What comes in after the input knob, as heard before all pedals. Of the last run of process(), for the tuner. */
     const std::vector<float>& clean() const noexcept { return clean_; }
+    /** Any thread may read() it. It listens and the output is silent while the parameter `tuner` is on. */
+    const Tuner& tuner() const noexcept { return tuner_; }
+    /** For the window: start(), state(), progress(), gainDb(). */
+    InputStep& inputStep() noexcept { return inputStep_; }
 
 private:
     /** As late as the amps, for when they are off. */
@@ -94,7 +100,9 @@ private:
     Own *own_ = nullptr, *ownBefore_ = nullptr;
 
     std::array<float, static_cast<std::size_t> (kNumParams)> params_ {};
-    Ramp input_, output_;
+    Ramp input_, output_, mute_;
+    Tuner tuner_;
+    InputStep inputStep_;
     double rate_ = 48000;
     int maxBlock_ = 0, latency_ = 0, rampSteps_ = 960;
     std::vector<float> clean_, spareL_, spareR_;
