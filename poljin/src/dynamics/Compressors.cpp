@@ -26,7 +26,7 @@ struct Kind
 // Published figures of each class, as far as they are remembered here, are in the tests.
 constexpr Kind country { -8, 25, 12, 4,  0.002, 20,  0.150, 20,  0.012,  0, 0, 1,        0.24, 0.140,  0.5, 0, 0,         7500, -11.85, 1 };
 constexpr Kind opto    { -8, 30, 4, 7,   0.003, 20,  0.028, 6,   0.008,  0.06, 0.5, 0.6, 0, 0.1,       0.25, 0, 0.012,    0, -13.7, 1 };
-constexpr Kind fet     { -8, 22, 12, 2,  0.00002, 40, 0.050, 22, 0.002,  0.08, 0.15, 0.6, 0, 0.1,       0.35, 0.03, 0.03,  0, -11.4, 1 };
+constexpr Kind fet     { -8, 22, 12, 2,  0.00002, 40, 0.050, 22, 0.002,  0.08, 0.15, 0.6, 0, 0.1,       0.35, 0.03, 0.03,  0, -11.36, 1 };
 
 /** A compressor with a fixed threshold. The sound has nothing in its way but a gain and a soft bend, so the untouched one
     can be blended in without holes. */
