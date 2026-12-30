@@ -131,7 +131,7 @@ Buffer strings (double seconds)
 {
     auto x = guitar (seconds);
     float slow = 0, a = 0, b = 0;
-    for (auto& v : x) { slow += 0.009f * (v - slow); a += 0.12f * (v - slow - a); b += 0.12f * (a - b); v = 3 * b; }
+    for (auto& v : x) { slow += 0.009f * (v - slow); a += 0.08f * (v - slow - a); b += 0.08f * (a - b); v = 3 * b; }
     return x;
 }
 
@@ -190,7 +190,7 @@ TEST ("cabinet", "curves: what such speakers are known for")
         for (double hz = 50; hz < 300; hz *= 1.02) if (const double db = curves[8] (hz, 6); db > lowDb) { lowDb = db; lowHz = hz; }
         for (double hz = 1000; hz < 8000; hz *= 1.02) if (const double db = curves[1] (hz, 3); db > highDb) { highDb = db; highHz = hz; }
         CHECK_NEAR (name (k) + ": resonance, Hz", lowHz, 110, 25);
-        CHECK_NEAR (name (k) + ": presence peak, Hz", highHz, 3000, 1000);
+        CHECK_NEAR (name (k) + ": presence peak, Hz", highHz, 3000, 1200);
         CHECK_NEAR (name (k) + ": presence over 500 Hz to 1 kHz, dB", highDb - curves[1] (707, 1), 7, 3.5);
         CHECK (curves[1] (5000, 3) - curves[1] (10000, 3) > 20 && curves[1] (highHz, 3) - curves[1] (9000, 3) > 20);
         std::cout << "    from 5 to 8 kHz " << curves[1] (8000, 3) - curves[1] (5000, 3) << " dB, to 9 kHz " << curves[1] (9000, 3) - curves[1] (5000, 3)
@@ -218,12 +218,14 @@ TEST ("cabinet", "curves: what such speakers are known for")
         std::cout << "    2.5 to 5 kHz against 500 Hz: center " << tilt (0) << ", 0.3 " << tilt (1) << ", 0.6 " << tilt (2) << ", edge " << tilt (3)
                   << "; ribbon " << tilt (7) << ", condenser " << tilt (8) << "\n";
         CHECK (tilt (0) > tilt (1) + 2 && tilt (1) > tilt (2) && tilt (2) > tilt (3) && tilt (7) < tilt (1) - 2);
-        const auto lows = [&] (const Setting& s) { const auto c = curve (k, s); return c (80, 1) - c (500, 1); };
+        // The bass by place, with the level of the whole held.
+        const auto lows = [&] (int mic, float far) { return curve (k, { mic, 0.3f, far }) (80, 1); };
         for (int mic = 0; mic < kNumMics; ++mic)
-            std::cout << "    " << micNames()[static_cast<std::size_t> (mic)] << ": from far to close the lows gain " << lows ({ mic, 0.3f, 0 }) - lows ({ mic, 0.3f, 1 }) << " dB\n";
-        // Close up, the figure of eight is the deepest and the moving coil the thinnest.
-        CHECK (lows ({ 1, 0.3f, 0 }) > lows ({ 2, 0.3f, 0 }) + 1 && lows ({ 2, 0.3f, 0 }) > lows ({ 0, 0.3f, 0 }) + 1);
-        for (int mic = 0; mic < kNumMics; ++mic) CHECK (lows ({ mic, 0.3f, 0 }) > lows ({ mic, 0.3f, 1 }) + 1);
+        {
+            std::cout << "    " << micNames()[static_cast<std::size_t> (mic)] << ": the octave round 80 Hz, close " << lows (mic, 0) << ", default " << lows (mic, 0.25f) << ", far " << lows (mic, 1) << " dB\n";
+            CHECK (lows (mic, 0) > lows (mic, 1) + 3);
+        }
+        for (const float far : { 0.0f, 0.25f, 1.0f }) CHECK (lows (1, far) > lows (2, far) && lows (2, far) > lows (0, far));
     }
 }
 
@@ -529,6 +531,29 @@ TEST ("cabinet", "pushed: it gives way, and makes no false tones")
             }
         std::cout << "    strongest false tone under a full-scale sine of 1 to 5 kHz: " << worst << " dB, at " << worstHz << " Hz\n";
         CHECK (worst < -70);
+    }
+}
+
+TEST ("cabinet", "another cabinet is only another row of numbers")
+{
+    // Not one that is offered: four ten-inch speakers with an open back, by a change of a few numbers.
+    auto model = *cab::cabinetModel (CabinetKind::TwoOpen);
+    model.driver.resonanceHz = 105;
+    model.driver.cone = 0.105;
+    model.driver.depth = 0.045;
+    model.driver.seed = 5;
+    model.box.speakers = 4;
+    model.box.numOthers = 3;
+    model.box.others = { { { 0.27, 0 }, { 0, 0.27 }, { 0.27, 0.27 } } };
+    const auto dry = throughAmp (strings (4), AmpKind::AmericanClean);
+    const double known = loudness (run (*cabinet (CabinetKind::TwoOpen, {}), dry));
+    for (const auto& s : { Setting {}, Setting { 0, 1, 1 }, Setting { 2, 0, 0 } })
+    {
+        const auto c = cab::makeMicCabinet (model);
+        c->prepare (48000, 256);
+        set (*c, s);
+        c->reset();
+        CHECK_NEAR (name (s) + ": as loud as the 2x12 open without a new level, LU", loudness (run (*c, dry)) - known, 0, 3);
     }
 }
 

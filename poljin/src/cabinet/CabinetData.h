@@ -17,7 +17,7 @@ struct Driver
     double loosenHz;                    ///< over this the rim no longer follows the coil
     double waveSpeed;                   ///< how fast a push at the coil runs out through the paper, m/s
     std::array<Bump, 2> top;            ///< two low passes in a row: the coil's inductance and its spring to the paper
-    Bump light;                         ///< where the rim lets go, the coil has less to carry and moves more
+    Bump light;                         ///< where the rim lets go the coil has less to carry and moves more, and the cone is its horn
     // The paper's own resonances, drawn from `seed` between two frequencies.
     double firstHz, lastHz;
     double lossQ;                       ///< how long they ring. Soft, doped paper is lower

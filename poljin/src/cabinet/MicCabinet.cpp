@@ -142,6 +142,7 @@ public:
         const auto& d = model.driver;
         rate_ = rate;
         box_ = model.box;
+        cone_ = d.cone;
         between_.prepare (rate);
 
         warm_ = perSample (0.3, rate);
@@ -233,6 +234,10 @@ public:
             return std::arg (answer (digital, std::polar (1.0, -2 * kPi * at / rate)) / analogue) / (2 * kPi * at);
         };
         early_ = {};
+        // The same with the resonances against the cone that moves as one, but there it is the input that waits. By half of it:
+        // the low passes of the outer rings lead by about the other half.
+        const Complex top = answer (matchedBandPass (3000, 6, rate), std::polar (1.0, -2 * kPi * 3000 / rate));
+        behind_ = 0.5 * std::arg (top) / (2 * kPi * 3000) * rate;
         for (std::size_t k = 0; k < kDeep; ++k) early_[kShade + k] = lead (shade_[k], 1500, 1, 5000);
         early_[kSide] = lead (side_.c, 1400, 0.6, 1400);
         early_[kBack] = early_[kSide] + lead (back_, 1100, 1, 500);
@@ -246,6 +251,7 @@ public:
     {
         heat_ = res_[0] = res_[1] = held_[0] = held_[1] = D2 (0.0);
         for (std::size_t i = 0; i < 2; ++i) { air_[i].clear(); top_[i].clear(); past_[i] = D2 (0.0); }
+        before_ = D2 (0.0);
         light_.clear();
         for (auto& p : loose_) p.clear();
         for (auto& p : shade_) p.clear();
@@ -280,11 +286,14 @@ public:
         for (auto& f : top_) x = f (x);
         x = light_ (x);
 
+        const D2 rigid = x;
+        x = x + (before_ - x) * D2 (behind_);
+        before_ = rigid;
         const D2 d0 = x - past_[1], d1 = past_[0] - past_[1];
         past_[1] = past_[0];
         past_[0] = x;
         std::array<D2, kRings> r;
-        for (std::size_t k = 0; k < kRings; ++k) r[k] = loose_[k] (x);
+        for (std::size_t k = 0; k < kRings; ++k) r[k] = loose_[k] (rigid);
         for (std::size_t m = 0; m < kRound; ++m)
         {
             const D2 y = mode_[m] (d0, d1);
@@ -321,7 +330,7 @@ public:
         for (std::size_t m = 0; m < kModes; ++m)
         {
             const auto& c = mode_[m];
-            const Complex y = x * answer ({ c.b0.left(), c.b1.left(), -c.b0.left() - c.b1.left(), c.a1.left(), c.a2.left() }, z1);
+            const Complex y = x * (1.0 - behind_ + behind_ * z1) * answer ({ c.b0.left(), c.b1.left(), -c.b0.left() - c.b1.left(), c.a1.left(), c.a2.left() }, z1);
             if (m >= kRound) out[kBell2 + m % 2] += mix_[m][0] * y;
             else for (std::size_t k = 0; k < kRings; ++k) out[k] += mix_[m][k] * y;
         }
@@ -334,6 +343,7 @@ public:
 
     const std::array<Point, kPoints>& points() const noexcept { return points_; }
     const Box& box() const noexcept { return box_; }
+    double cone() const noexcept { return cone_; }
     /** What the ways of a line are longer by, in seconds. */
     double shift (std::size_t line) const noexcept { return early_[line]; }
     double rate() const noexcept { return rate_; }
@@ -360,11 +370,14 @@ private:
 
     double rate_ = 48000;
     Box box_ {};
+    double cone_ = 0;
     Between between_;
     D2 heat_;
     double warm_ = 1, warmFast_ = 1, cooler_ = 0;
     bool hurry_ = false;
     std::array<D2, 2> res_, held_, past_;
+    D2 before_;
+    double behind_ = 0;
     double res1_ = 1, res2_ = 0, res3_ = 0, resK_ = 1, travel_ = 1, bend_ = 1;
     std::array<Biquad, 2> air_, top_;
     Biquad light_;
@@ -396,7 +409,7 @@ struct Ways
     Ways (const Speakers& s, double edge, double far) noexcept
     {
         const auto& box = s.box();
-        const double x = 0.120 * edge, d = metres (far);
+        const double x = 0.94 * s.cone() * edge, d = metres (far);
         double first = 1;
         for (const auto& p : s.points())
         {
@@ -505,6 +518,7 @@ public:
         {
             Complex front;
             sum (Ways (s, 0.3, 0.25), t, normal[t], front);
+            normal[t] *= std::polar (1.0, -2 * kPi * hz[t] * 5.0e-5); // it waits a little too, for those that come later
         }
         for (std::size_t e = 0; e <= kEdge; ++e)
             for (std::size_t f = 0; f <= kFar; ++f)
@@ -533,7 +547,7 @@ public:
                     db_[k][e][f] = levelDb - 5 * std::log10 (least * most);
                 }
                 double best = -1e9;
-                for (int i = 0; i <= 36; ++i)
+                for (int i = 0; i <= 40; ++i)
                 {
                     const double wait = 5.0e-6 * i;
                     double sameness = 0;
