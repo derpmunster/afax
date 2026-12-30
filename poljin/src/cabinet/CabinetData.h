@@ -25,7 +25,7 @@ struct Driver
     double humpHz, humpOctaves;
     int seed;
     double travel;                      ///< the slow swing, in full scales of the amp, where the suspension holds back
-    double hot;                         ///< the level (rms) where the warm coil has cost 3 dB
+    double hot;                         ///< the level (rms) where the warm coil has cost half of what it can
 };
 
 struct Box
