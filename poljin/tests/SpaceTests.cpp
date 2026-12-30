@@ -966,6 +966,33 @@ TEST ("space", "no click while the knobs are swept")
         }
 }
 
+TEST ("space", "no click when a mode is switched on, wherever the wave is at that moment")
+{
+    // From the pedal's first mode into each of these, at 16 places of the wave
+    for (const auto& t : places())
+        for (const bool most : { false, true }) // the defaults, or all that goes round, and the untouched sound out of the way where it goes
+        {
+            int clicks = 0;
+            double worst = -200;
+            for (const double rate : { 44100.0, 48000.0 })
+                for (const double hz : { 220.0, 1100.0 })
+                    for (int phase = 0; phase < 16; ++phase)
+                    {
+                        const auto cut = static_cast<std::size_t> (0.4 * rate) / 64 * 64;
+                        Buffer x (static_cast<std::size_t> (1.2 * rate));
+                        for (std::size_t i = 0; i < x.size(); ++i)
+                            x[i] = static_cast<float> (0.15 * std::min (1.0, static_cast<double> (i) / (0.01 * rate)) * std::sin (2 * std::numbers::pi * (hz * (static_cast<double> (i) - static_cast<double> (cut)) / rate + phase / 16.0)));
+                        const auto p = make (Place { t.type, 0, 0 }, most ? Turns { { t.type == PedalType::Revontuli ? 2 : 1, 0.9 }, { blendOf (t.type), 1 } } : Turns {}, rate);
+                        Stereo out { x, x };
+                        run (*p, out, x, rate, 64, 120, [&] (std::size_t at) { if (at == cut) { p->setParam (menuIndex (0), menuValue (t.mode)); p->setParam (menuIndex (1), menuValue (t.voice)); } });
+                        const auto before = static_cast<std::size_t> (0.3 * rate);
+                        for (const auto& c : measure::clicks (measure::Signal (out.l).subspan (before), rate)) { ++clicks; worst = std::max (worst, c.stepDb); }
+                    }
+            if (clicks > 0) std::cout << "      the largest step " << worst << " dBFS\n";
+            CHECK_NEAR (nameOf (t) + (most ? ", most" : ", defaults") + ", clicks at 64 switches", clicks, 0, 0);
+        }
+}
+
 TEST ("space", "a twin goes on exactly as the first one")
 {
     const auto x = guitar (4);

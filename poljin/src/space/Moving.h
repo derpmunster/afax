@@ -9,7 +9,10 @@ namespace poljin {
 
     A Circuit has prepare (rate), clear(), start (knobs), turn (knobs, seconds) for what moves, tune (knobs, samples) for what is
     worked out from that, moved (x, feedback), share (blend) and give (knobs). Nothing is worked out while there is silence,
-    but what turns goes on turning. */
+    but what turns goes on turning.
+
+    After reset() the sound comes into the circuit over 5 ms. The pedal's switch may start one in the middle of a loud note,
+    and a delay would play that sudden beginning some milliseconds later, when it is already heard. */
 template <typename Circuit>
 class Moving final : public tkt::Processor
 {
@@ -30,6 +33,7 @@ public:
         given_.clear();
         circuit_.clear();
         circuit_.start (knobs_);
+        in_ = 0;
         grid_ = {};
         peak_ = 0;
         quiet_ = 0;
@@ -52,7 +56,8 @@ public:
                 quiet_ = 0;
                 tune (0);
             }
-            const auto moved = circuit_.moved (x, knobs_[2]);
+            if (in_ < 1) in_ = std::min (1.0, in_ + 1 / (0.005 * rate_));
+            const auto moved = circuit_.moved (in_ < 1 ? x * tkt::tone::D2 (in_ * in_ * (3 - 2 * in_)) : x, knobs_[2]);
             peak_ = std::max ({ peak_, loud, std::abs (moved.left()), std::abs (moved.right()) });
             auto y = x + moved * tkt::tone::D2 (circuit_.share (knobs_[4]));
             y = y + given_.high (y) * tkt::tone::D2 (give_.next());
@@ -80,7 +85,7 @@ private:
     }
 
     tkt::space::Knobs knobs_ { tkt::PedalType::Revontuli };
-    double rate_ = 48000, peak_ = 0, quiet_ = 0;
+    double rate_ = 48000, peak_ = 0, quiet_ = 0, in_ = 0;
     tkt::tone::Grid grid_;
     tkt::tone::Ramp give_;
     tkt::tone::Pole given_;
