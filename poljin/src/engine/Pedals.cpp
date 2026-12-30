@@ -32,9 +32,9 @@ static constexpr std::array<PedalInfo, kNumPedalTypes> table { {
     { PedalType::Halla, "halla", "Halla", "Fuzz", "Torn fuzz that chokes when the note dies",
       { { { "fuzz", "Fuzz", 0.7f }, { "tear", "Tear", 0.4f }, { "body", "Body", 0.5f }, { "tone", "Tone", 0.5f }, { "level", "Level", 0.5f } } }, 5,
       { { { "mode", "Mode", { "Torn", "Round", "Wall", "Octave" }, 4 } } }, 1, false },
-    { PedalType::Railo, "railo", "Railo", "Octave", "Adds an octave below and above",
+    { PedalType::Railo, "railo", "Railo", "Octave & Harmony", "Adds an octave or a harmony, or bends the pitch",
       { { { "down", "Down", 0.6f }, { "up", "Up", 0.0f }, { "dry", "Dry", 0.7f }, { "tone", "Tone", 0.5f } } }, 4,
-      { { { "mode", "Mode", { "Octaves" }, 1 } } }, 1, false },
+      { { { "mode", "Mode", { "Octaves", "Harmony", "Bend" }, 3 }, { "key", "Key", { "Follow", "Hold" }, 2 } } }, 2, false },
     { PedalType::Kide, "kide", "Kide", "Bitcrusher", "Crushes bits and sample rate",
       { { { "bits", "Bits", 0.4f }, { "rate", "Rate", 0.4f }, { "tone", "Tone", 0.6f }, { "blend", "Blend", 0.6f }, { "level", "Level", 0.5f } } }, 5,
       {}, 0, false },
@@ -106,6 +106,16 @@ std::unique_ptr<Processor> makePedal (PedalType t)
         v->at (1, 0, v->add ({ makeRound() }));
         v->at (2, 0, v->add ({ makeWall() }));
         v->at (3, 0, v->add ({ makeOctave() }));
+    }
+    if (t == PedalType::Railo)
+    {
+        const int harmony = v->add ({ makeHarmony(), kKeyParam, 2 }), bend = v->add ({ makePitchBend() });
+        for (const int key : { 0, 1 })
+        {
+            v->at (0, key, 0);
+            v->at (1, key, harmony, key);
+            v->at (2, key, bend);
+        }
     }
     if (t == PedalType::Kaiku)
     {

@@ -10,4 +10,14 @@ std::unique_ptr<tkt::Processor> makeCountrySquash();
 std::unique_ptr<tkt::Processor> makeStudioOpto();
 std::unique_ptr<tkt::Processor> makeStudioFet();
 
+/** Railo's second voice in the song's key. Down and Up choose how far, in steps of the scale: off, a third, a fourth, a fifth, a sixth,
+    a seventh, an octave. Parameter kKeyParam is the switch: 0 follows the key by the notes that are played, 1 keeps the one it has. */
+std::unique_ptr<tkt::Processor> makeHarmony();
+inline constexpr int kKeyParam = 4;
+/** Railo's pitch pedal. Up and Down glide everything that is played by up to an octave. */
+std::unique_ptr<tkt::Processor> makePitchBend();
+
+/** For tests: the major key whose notes the harmony goes by, 0 for C to 11 for B. */
+int keyOf (const tkt::Processor& harmony) noexcept;
+
 } // namespace poljin

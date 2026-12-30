@@ -3,6 +3,7 @@
 #include "AllocationCounter.h"
 #include "Test.h"
 #include "Tools.h"
+#include "dynamics/Dynamics.h"
 #include "measure/Fft.h"
 #include "measure/Wav.h"
 #include <tkt/DenormalGuard.h>
@@ -11,6 +12,7 @@
 #include <filesystem>
 #include <limits>
 #include <numbers>
+#include <optional>
 
 using namespace poljin;
 using namespace testtools;
@@ -106,13 +108,16 @@ const std::vector<Take>& takes()
 }
 
 constexpr Mode kCountry { PedalType::Paine, 1 }, kOpto { PedalType::Paine, 2 }, kFet { PedalType::Paine, 3 };
+constexpr Mode kHarmony { PedalType::Railo, 1 }, kBend { PedalType::Railo, 2 };
+
+static const std::vector<Mode> modes { kCountry, kOpto, kFet, kHarmony, kBend };
 
 } // namespace
 
 //==============================================================================
 TEST ("dynamics", "at their defaults the new modes are as loud as the guitar that goes in")
 {
-    for (const auto m : { kCountry, kOpto, kFet })
+    for (const auto m : modes)
     {
         double low = 99, high = -99, sum = 0;
         for (const auto& t : takes())
@@ -221,9 +226,282 @@ TEST ("dynamics", "Paine's classics: distortion")
 }
 
 //==============================================================================
-// What the contract asks of every pedal.
+/** A note with twelve partials, like a string that never dies. */
+static Buffer steady (const std::vector<double>& notes, double seconds, double peak = 0.2)
+{
+    Buffer x (samples (seconds), 0.0f);
+    for (const double hz : notes)
+        for (int h = 1; h <= 12 && h * hz < 6000; ++h)
+            for (std::size_t i = 0; i < x.size(); ++i)
+                x[i] += static_cast<float> (peak / h / h * std::sin (kTau * h * hz * static_cast<double> (i) / kRate + h * h) * std::min (1.0, static_cast<double> (i) / (0.01 * kRate)));
+    return x;
+}
+/** The power spectrum of the last 2^17 samples with a window whose sides fall under -90 dB at once. */
+static std::vector<double> spectrum (const Buffer& x)
+{
+    const std::size_t n = 1u << 17;
+    std::vector<std::complex<double>> z (n);
+    for (std::size_t i = 0; i < n; ++i)
+    {
+        const double t = kTau * static_cast<double> (i) / static_cast<double> (n);
+        z[i] = static_cast<double> (x[x.size() - n + i]) * (0.35875 - 0.48829 * std::cos (t) + 0.14128 * std::cos (2 * t) - 0.01168 * std::cos (3 * t));
+    }
+    measure::fft (z);
+    std::vector<double> p (n / 2);
+    for (std::size_t i = 0; i < p.size(); ++i) p[i] = std::norm (z[i]);
+    return p;
+}
+static double bendTo (double semitones) { return std::abs (semitones) / 12; }
+static Turns bent (double semitones, double dry = 0) { return { { Down, semitones < 0 ? bendTo (semitones) : 0 }, { Up, semitones > 0 ? bendTo (semitones) : 0 }, { Dry, dry }, { Tone, 1 } }; }
 
-static const std::vector<Mode> modes { kCountry, kOpto, kFet };
+TEST ("dynamics", "Railo's bend: in tune, and what a steady tone brings with it")
+{
+    double worst = 0, loudest = -200;
+    for (const double hz : { 82.41, 146.83, 329.63, 659.26, 1000.0 })
+        for (const double by : { -12.0, -7.0, -2.0, 2.0, 5.0, 12.0 })
+        {
+            const auto y = play (*make (kBend, bent (by)), sine (hz, 5, 0.2)).l;
+            const double due = hz * std::exp2 (by / 12);
+            const auto p = spectrum (y);
+            const double bin = kRate / (2.0 * static_cast<double> (p.size()));
+            std::size_t top = 1;
+            for (std::size_t i = 1; i < p.size(); ++i) if (p[i] > p[top]) top = i;
+            const double a = std::log (p[top - 1]), b = std::log (p[top]), c = std::log (p[top + 1]);
+            const double off = measure::cents ((static_cast<double> (top) + 0.5 * (a - c) / (a - 2 * b + c)) * bin, due);
+            double other = 0, where = 0;
+            for (std::size_t i = static_cast<std::size_t> (20 / bin); i < p.size(); ++i)
+                if (std::abs (static_cast<double> (i) * bin - due) > 3 && p[i] > other) { other = p[i]; where = static_cast<double> (i) * bin; }
+            const double down = 10 * std::log10 (other / p[top]);
+            worst = std::max (worst, std::abs (off));
+            loudest = std::max (loudest, down);
+            if (std::abs (off) > 1 || down > -45) std::cout << "    " << hz << " Hz by " << by << ": " << off << " cents, the strongest false tone " << down << " dB at " << where << " Hz\n";
+        }
+    CHECK_NEAR ("30 tones, farthest off, cents", worst, 0, 3);
+    CHECK_NEAR ("strongest false tone, dB (target -40)", loudest, -70, 30);
+}
+
+TEST ("dynamics", "Railo's bend on chords: every note where it should be, and the rest under it")
+{
+    struct Chord { const char* name; std::vector<double> notes; };
+    for (const auto& c : { Chord { "E5", { 82.41, 123.47, 164.81 } }, Chord { "E minor, open", { 82.41, 123.47, 164.81, 196.0, 246.94, 329.63 } }, Chord { "A minor seventh", { 110, 164.81, 196, 261.63, 329.63 } }, Chord { "a third", { 329.63, 415.3 } } })
+        for (const double by : { -12.0, -5.0, -1.0, 2.0, 12.0, -12.01, 12.01 }) // the last two are the first mode's octaves, to compare with
+        {
+            const auto p = spectrum (play (std::abs (by) > 12 ? *make ({ PedalType::Railo, 0 }, bent (by)) : *make (kBend, bent (by)), steady (c.notes, 5, 0.1)).l);
+            const double bin = kRate / (2.0 * static_cast<double> (p.size()));
+            double right = 0, all = 0;
+            for (std::size_t i = static_cast<std::size_t> (20 / bin); i < p.size(); ++i)
+            {
+                all += p[i];
+                const double hz = static_cast<double> (i) * bin / std::exp2 (by / 12);
+                bool near = false;
+                for (const double n : c.notes) { const double h = std::max (1.0, std::round (hz / n)); near = near || (h <= 12 && std::abs (hz - h * n) < 3); }
+                if (near) right += p[i];
+            }
+            std::cout << "    " << c.name << " by " << by << ": all that is not the chord " << 10 * std::log10 ((all - right) / right) << " dB\n";
+        }
+}
+
+TEST ("dynamics", "Railo's new modes: the untouched sound isn't late, and the voice starts within 15 ms")
+{
+    for (const auto m : { kHarmony, kBend })
+    {
+        Buffer click (4800, 0.0f);
+        click[1000] = 0.5f;
+        const auto y = play (*make (m), click).l;
+        std::size_t first = 0;
+        while (first < y.size() && std::abs (y[first]) < 0.1f) ++first;
+        CHECK_NEAR (nameOf (m) + ", samples late", static_cast<double> (first) - 1000, 0, 0);
+        for (const double hz : { 41.2, 82.41, 196.0, 659.26 })
+            for (const double by : { -12.0, -5.0, 4.0, 12.0 })
+            {
+                // Another note rings before, as in playing.
+                Buffer x = steady ({ 110 }, 1.5, 0.02);
+                const auto note = steady ({ hz }, 0.5, 0.3);
+                const std::size_t at = samples (1);
+                for (std::size_t i = 0; i < note.size(); ++i) x[at + i] = note[i];
+                const Turns harmony { { Down, by < 0 ? (by < -10 ? 1 : 0.5) : 0 }, { Up, by > 0 ? (by > 10 ? 1 : 1.0 / 6) : 0 }, { Dry, 0 }, { Tone, 1 } };
+                const auto voice = play (*make (m, m.place == 1 ? harmony : bent (by)), x).l;
+                const double full = level (voice, 1.2, 1.4);
+                double starts = 99;
+                for (int ms = 0; ms < 60; ++ms) if (level (voice, 1 + 0.001 * ms, 1.004 + 0.001 * ms) > full - 15) { starts = ms + 2; break; }
+                if (starts > 12) std::cout << "    " << nameOf (m) << ", " << hz << " Hz by " << by << ": " << starts << " ms\n";
+                CHECK (starts <= 15);
+            }
+    }
+}
+
+/** Plucked strings, one after the other, with what a hand does to the pitch: `bend (note, seconds)` in semitones. */
+template <typename Bend>
+static Buffer melody (const std::vector<int>& notes, double each, Bend&& bend)
+{
+    Buffer x (samples (each * static_cast<double> (notes.size())), 0.0f);
+    for (std::size_t k = 0; k < notes.size(); ++k)
+    {
+        const std::size_t from = samples (each * static_cast<double> (k)), n = samples (each);
+        std::array<double, 12> phase {};
+        for (std::size_t i = 0; i < n && from + i < x.size(); ++i)
+        {
+            const double t = static_cast<double> (i) / kRate, hz = 440 * std::exp2 ((notes[k] - 69 + bend (k, t)) / 12);
+            const double ends = std::min (1.0, (each - t) / 0.01);
+            for (std::size_t h = 0; h < phase.size(); ++h)
+            {
+                const double order = static_cast<double> (h + 1);
+                phase[h] += kTau * hz * order * std::sqrt (1 + 0.0001 * order * order) / kRate;
+                x[from + i] += static_cast<float> (0.25 / order * std::exp (-t * (1.5 + 0.8 * order)) * std::min (1.0, t / 0.0008) * ends * std::sin (phase[h]));
+            }
+        }
+    }
+    return x;
+}
+static double noteOf (double hz) { return 69 + 12 * std::log2 (hz / 440); }
+/** The pitch of the voice, or nothing, `at` seconds. */
+static std::optional<double> heard (const Buffer& x, double at, double window = 0.06)
+{
+    const std::size_t from = samples (at - 0.5 * window), n = samples (window);
+    if (at < window || from + n > x.size()) return {};
+    const auto hz = measure::pitch (measure::Signal (x).subspan (from, n), kRate);
+    return hz ? std::optional (noteOf (*hz)) : std::nullopt;
+}
+/** `steps` places up or down in the major key of `root`, written here again on its own. Nothing for a note outside. */
+static std::optional<int> inKey (int root, int note, int steps)
+{
+    std::vector<int> scale;
+    for (int n = -36; n < 164; ++n) for (const int d : { 0, 2, 4, 5, 7, 9, 11 }) if (((n - root) % 12 + 12) % 12 == d) scale.push_back (n);
+    const auto at = std::find (scale.begin(), scale.end(), note);
+    return at == scale.end() ? std::nullopt : std::optional (*(at + steps));
+}
+
+TEST ("dynamics", "Railo's harmony: a scale, with a third above and a sixth below, and it learns the key")
+{
+    // Up and down the scale of each key, with hardly anything to go by at first
+    int right = 0, all = 0, early = 0, earlyAll = 0;
+    double most = 0;
+    for (const int root : { 0, 2, 4, 7, 9, 10 })
+        for (const bool up : { true, false })
+        {
+            std::vector<int> notes;
+            for (const int d : { 0, 2, 4, 5, 7, 9, 11, 12, 11, 9, 7, 5, 4, 2, 0, 4, 7, 12, 9, 5, 2, 7, 0 }) notes.push_back (50 + (root + 10) % 12 + d);
+            const auto x = melody (notes, 0.3, [] (std::size_t, double) { return 0.0; });
+            const auto p = make (kHarmony, { { Down, up ? 0 : 4.0 / 6 }, { Up, up ? 1.0 / 6 : 0 }, { Dry, 0 }, { Tone, 1 } });
+            const auto y = play (*p, x).l;
+            for (std::size_t k = 0; k < notes.size(); ++k)
+            {
+                const auto got = heard (y, 0.3 * static_cast<double> (k) + 0.2, 0.12);
+                const int due = *inKey (root, notes[k], up ? 2 : -5);
+                const bool ok = got && std::abs (*got - due) < 0.3;
+                (k < 7 ? early : right) += ok;
+                (k < 7 ? earlyAll : all) += 1;
+                const auto own = heard (x, 0.3 * static_cast<double> (k) + 0.2, 0.12);
+                if (ok && own) most = std::max (most, 100 * std::abs (*got - *own - (due - notes[k])));
+            }
+        }
+    CHECK_NEAR ("the first seven notes ever, % right", 100.0 * early / earlyAll, 85, 15);
+    CHECK_NEAR ("the notes after that, % right", 100.0 * right / all, 100, 1);
+    CHECK_NEAR ("farthest from the interval, cents", most, 0, 3);
+}
+
+TEST ("dynamics", "Railo's harmony: vibrato and bends")
+{
+    const std::vector<int> scale { 64, 67, 69, 71, 74, 76, 74, 71, 69, 67, 64, 62 }; // E minor
+    auto notes = scale;
+    notes.insert (notes.end(), { 69, 71, 74, 69 });
+    const auto shake = [&] (std::size_t k, double t)
+    {
+        if (k < scale.size()) return 0.0;
+        if (k < 14) return 0.45 * std::sin (kTau * 5.5 * t) * std::min (1.0, 3 * t);           // vibrato, 45 cents to each side
+        return 2 * std::clamp ((t - 0.25) / 0.15, 0.0, 1.0);                                    // bent up by a whole tone: D to E, A to B
+    };
+    const auto x = melody (notes, 0.8, shake);
+    const auto y = play (*make (kHarmony, { { Down, 0 }, { Up, 1.0 / 6 }, { Dry, 0 }, { Tone, 1 } }), x).l;
+    double low = 99, high = -99;
+    for (std::size_t k = 12; k < 14; ++k)
+        for (double t = 0.2; t < 0.7; t += 0.02)
+        {
+            // The voice is a little behind, so the two are compared where they are most alike.
+            const auto own = heard (x, 0.8 * static_cast<double> (k) + t, 0.03);
+            double best = 99;
+            for (double late = 0; own && late < 0.035; late += 0.004)
+                if (const auto got = heard (y, 0.8 * static_cast<double> (k) + t + late, 0.03); got && std::abs (*got - *own - (k == 12 ? 3 : 3)) < std::abs (best)) best = *got - *own - 3;
+            low = std::min (low, best);
+            high = std::max (high, best);
+        }
+    std::cout << "    in vibrato the interval strays from " << 100 * low << " to " << 100 * high << " cents (short windows and the delay are in it)\n";
+    CHECK (low > -0.25 && high < 0.25);
+    for (const std::size_t k : { 14u, 15u })
+    {
+        const auto before = heard (y, 0.8 * static_cast<double> (k) + 0.17, 0.08), after = heard (y, 0.8 * static_cast<double> (k) + 0.65, 0.12);
+        CHECK (before && after);
+        if (! before || ! after) continue;
+        CHECK_NEAR ("  before the bend, a third above", *before, *inKey (7, notes[k], 2), 0.2);
+        CHECK_NEAR ("  after it", *after, *inKey (7, notes[k] + 2, 2), 0.2);
+    }
+}
+
+TEST ("dynamics", "Railo's harmony on recordings: the share of notes that are right")
+{
+    for (const auto& t : takes())
+    {
+        if (t.name != "P3_10" && t.name != "P2_Vibrato") continue;
+        const auto p = makeHarmony();
+        p->prepare (kRate, 512);
+        for (const auto& k : Turns { { Down, 0 }, { Up, 1.0 / 6 }, { Dry, 0 }, { Tone, 1 } }) p->setParam (k.knob, static_cast<float> (k.value));
+        p->reset();
+        Stereo out { t.x, t.x };
+        std::vector<int> roots; // the key it goes by, every 64 samples: one recording is a run through all twelve notes
+        run (*p, out, t.x, kRate, 64, [&] (std::size_t) { roots.push_back (keyOf (*p)); });
+        int all = 0, third = 0, octave = 0, none = 0;
+        for (double at = 1; at < static_cast<double> (t.x.size()) / kRate - 0.1; at += 0.05)
+        {
+            // One clear pitch for the measure that knows nothing of the pedal's own listener: the same in three windows on end
+            const auto a = heard (t.x, at - 0.03), b = heard (t.x, at), c = heard (t.x, at + 0.03);
+            if (level (t.x, at - 0.03, at + 0.03) < -45 || ! a || ! b || ! c || std::abs (*a - *b) > 0.3 || std::abs (*c - *b) > 0.3) continue;
+            ++all;
+            bool three = false, twelve = false, some = false;
+            for (const double late : { 0.0, 0.01, 0.02, 0.03 })
+                if (const auto got = heard (out.l, at + late))
+                {
+                    some = true;
+                    const double by = *got - *b;
+                    const int root = roots[samples (at + late) / 64];
+                    // For a note in the key the third of the key, and for another one the partner of a neighbour, also in the key
+                    for (const int note : { static_cast<int> (std::floor (*b)), static_cast<int> (std::ceil (*b)) })
+                        for (const int own : { 2, 3, 4, 5 })
+                            if (std::abs (by - own) < 0.35 && inKey (root, note + own, 0) && (! inKey (root, note, 0) || *inKey (root, note, 2) == note + own)) three = true;
+                    twelve = twelve || std::abs (by - 12) < 0.35;
+                }
+            third += three;
+            octave += ! three && twelve;
+            none += ! some;
+        }
+        std::cout << "    " << t.name << ": " << all << " moments with a clear pitch; a third above " << 100.0 * third / std::max (1, all) << " %, the octave (more than one string rings) "
+                  << 100.0 * octave / std::max (1, all) << " %, no clear pitch " << 100.0 * none / std::max (1, all) << " %, at the end the major key of " << roots.back() << " (0 is C)\n";
+        CHECK_NEAR ("  in the key, a third or the octave, %", 100.0 * (third + octave) / std::max (1, all), 95, 5);
+    }
+}
+
+TEST ("dynamics", "Railo's new modes: no clicks at the jumps")
+{
+    for (const auto m : { kHarmony, kBend })
+        for (const double by : { -12.0, -5.0, 4.0, 12.0 })
+        {
+            const Turns harmony { { Down, by < 0 ? (by < -10 ? 1 : 0.5) : 0 }, { Up, by > 0 ? (by > 10 ? 1 : 1.0 / 6) : 0 }, { Dry, 0 }, { Tone, 1 } };
+            const auto p = [&] { return make (m, m.place == 1 ? harmony : bent (by)); };
+            const auto tone = play (*p(), steady ({ 82.41, 123.47, 207.65 }, 10, 0.1)).l, strings = play (*p(), guitar (10)).l;
+            CHECK_NEAR (nameOf (m) + " by about " + std::to_string (static_cast<int> (by)) + ", a chord that stands", static_cast<double> (measure::clicks (measure::Signal (tone).subspan (4800), kRate).size()), 0, 0);
+            int elsewhere = 0;
+            for (const auto& c : measure::clicks (strings, kRate)) // a string by a formula begins with a jump, and the voice plays that too
+                if (std::abs (std::remainder (c.seconds, 0.45)) > 0.001) { ++elsewhere; std::cout << "      at " << c.seconds << " s, " << c.stepDb << " dB\n"; }
+            CHECK_NEAR ("  plucked strings, away from the strokes", elsewhere, 0, 0);
+        }
+    // Recordings are full of places that look like clicks. A voice an octave up reads them all twice as fast, so it is compared with the count.
+    for (const auto& t : takes())
+        if (t.name == "P3_10" || t.name == "P3_08" || t.name == "P3_02")
+            std::cout << "    " << t.name << ": " << measure::clicks (t.x, kRate).size() << " places in the recording, a fifth up " << measure::clicks (play (*make (kBend, bent (7)), t.x).l, kRate).size()
+                      << ", an octave up " << measure::clicks (play (*make (kBend, bent (12)), t.x).l, kRate).size() << ", down " << measure::clicks (play (*make (kBend, bent (-12)), t.x).l, kRate).size() << "\n";
+}
+
+//==============================================================================
+// What the contract asks of every pedal.
 
 TEST ("dynamics", "contract: the same at every block size, whatever is turned")
 {
