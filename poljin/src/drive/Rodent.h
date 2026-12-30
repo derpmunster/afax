@@ -33,13 +33,14 @@ public:
         hiss_.go (1, 1, h_, 0);
         clip_.prepare (4700, 1, 100, kSilicon, kSilicon, h_);
         out_.set (1000, 100, h_);
+        next_.set (1000, 32, 1e6 / rate); // 5 Hz
         tanh_ = &table();
         middle_ = tanh_->area (tanh_->find (D1 (0.0))).v;
         clear();
     }
     void clear() noexcept
     {
-        in_.clear(); hiss_.clear(); clip_.clear(); dark_.clear(); out_.clear(); low_.clear(); mid_.clear();
+        in_.clear(); hiss_.clear(); clip_.clear(); dark_.clear(); out_.clear(); next_.clear(); low_.clear(); mid_.clear();
         v_ = pulls_ = area_ = u_ = aim_ = feedbackV_ = leg1V_ = leg2V_ = D2 (0.0);
         if (feedback_.left > 0) { feedback_.go (feedback_.to, 0); }
         settle();
@@ -54,7 +55,9 @@ public:
         mid_.go (tkt::tone::bell (650, 20 * k[2] - 10, 0.6, rate_), samples);
     }
     D2 step (D2 in) noexcept { return out_ (dark_ (clip_ (amp (hiss_ (in_ (in))), dark_.draws))); }
-    D2 after (D2 y) noexcept { return mid_ (low_ (y)); }
+    /** The capacitors at the op-amp's legs empty through its feedback in most of a second, and that creeps through the one behind it.
+        What a pedal feeds has a capacitor of its own, which keeps it out. */
+    D2 after (D2 y) noexcept { return mid_ (low_ (next_ (y))); }
     /** For the tests: how near an answer must be, in units of 52 mV at the inputs. */
     void search (double near) noexcept { near_ = near; }
 
@@ -155,7 +158,7 @@ private:
     const Curve* tanh_ = nullptr;
     double rate_ = 48000, h_ = 5.2, near_ = 1e-2, middle_ = 0, store_ = 0, leg1_ = 1, leg2_ = 1, all_ = 1, share_ = 1, ends_ = 1, gain_ = 1;
     Ramp feedback_;
-    Couple in_, out_;
+    Couple in_, out_, next_;
     Dull hiss_, dark_;
     Shunt clip_;
     tkt::tone::Biquad low_, mid_;

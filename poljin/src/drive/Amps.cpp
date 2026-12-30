@@ -35,6 +35,8 @@ constexpr std::array<double, kNumAmps> kTrims { -1.1, -0.3, -0.4, 1.0, -1.9, 4.5
 class After
 {
 public:
+    /** `half`: the power at which half of the giving way is there, about the loudness that the amp comes with. */
+    explicit After (double half) noexcept : half_ (half) {}
     void prepare (double rate) noexcept
     {
         for (auto* k : { &presence_, &sag_ }) k->prepare (rate);
@@ -63,23 +65,22 @@ public:
             loudest = std::max (loudest, x[i] * x[i]);
         }
         load_ += (loudest - load_) * (loudest > load_ ? down_ : back_);
-        const double gain = 1 - gives * (gives > 0 ? 0.55 : 0.25) * load_ / (load_ + kHalf);
+        const double gain = 1 - gives * (gives > 0 ? 0.55 : 0.25) * load_ / (load_ + half_);
         l = static_cast<float> (y[0] * gain);
         r = static_cast<float> (y[1] * gain);
     }
 
 private:
-    static constexpr double kHalf = 0.02;       ///< the power at which half of it is there: -17 dBFS, about the loudness of these amps
     tkt::drive::DriveGlide presence_, sag_;
     std::array<double, 2> low_ {};
-    double corner_ = 1, down_ = 1, back_ = 1, load_ = 0;
+    double half_, corner_ = 1, down_ = 1, back_ = 1, load_ = 0;
 };
 
 /** One of Takatalvi's, with Poljin's knobs. Its Tight stays in the middle. */
 class FromTakatalvi final : public tkt::Processor
 {
 public:
-    FromTakatalvi (tkt::AmpKind k, double trim) : amp_ (tkt::makeGuitarAmp (k)), trim_ (static_cast<float> (trim)) { amp_->setParam (4, 0.5f); }
+    FromTakatalvi (tkt::AmpKind k, double trim, double half) : amp_ (tkt::makeGuitarAmp (k)), after_ (half), trim_ (static_cast<float> (trim)) { amp_->setParam (4, 0.5f); }
 
     void prepare (double rate, int maxBlock) override { rest_.prepare (rate); after_.prepare (rate); amp_->prepare (rate, maxBlock); }
     void reset() noexcept override { rest_.wake(); after_.clear(); amp_->reset(); }
@@ -123,12 +124,12 @@ std::unique_ptr<tkt::Processor> makeAmp (AmpKind k)
         // Its circuit is in BritishCrunch.h and follows ngspice. There too each wave has a corner that the search for clicks
         // finds, some hundred times in the first second of a loud note. With the softer grids of British Chime some hundred are left:
         // the cathode follower lets go, and the hot gain behind it makes that steep. It folds down -38 dB of false tones besides. Until that is better Takatalvi's stands in.
-        case AmpKind::BritishLead:   return std::make_unique<FromTakatalvi> (Old::Crunch, trim);
-        case AmpKind::Modern:        return std::make_unique<FromTakatalvi> (Old::Modern, trim);
+        case AmpKind::BritishLead:   return std::make_unique<FromTakatalvi> (Old::Crunch, trim, 0.023);
+        case AmpKind::Modern:        return std::make_unique<FromTakatalvi> (Old::Modern, trim, 0.029);
         case AmpKind::Industrial:
         case AmpKind::Count:         break;
     }
-    return std::make_unique<FromTakatalvi> (Old::Industrial, trim);
+    return std::make_unique<FromTakatalvi> (Old::Industrial, trim, 0.0296);
 }
 
 } // namespace poljin
