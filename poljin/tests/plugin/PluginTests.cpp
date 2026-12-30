@@ -9,6 +9,7 @@
 #include "ui/Controls.h"
 #include "ui/Window.h"
 #include <algorithm>
+#include <cmath>
 #include <set>
 
 using namespace poljin;
@@ -153,6 +154,26 @@ TEST ("plugin", "bypassed, it is a wire that is as late as the plugin")
     int differ = 0;
     for (std::size_t i = late; i < x.size(); ++i) differ += ! juce::exactlyEqual (out.getSample (0, static_cast<int> (i)), x[i - late]);
     CHECK_NEAR ("samples that differ", differ, 0, 0);
+}
+
+TEST ("plugin", "the host is told how long the board rings")
+{
+    PluginProcessor p;
+    p.board().setOrder (board ("pakkanen.1 | napa.1"));
+    CHECK (juce::exactlyEqual (p.getTailLengthSeconds(), 0.0));
+    p.board().setOrder (board ("pakkanen.1 | kaiku.1 usva.1"));
+    set (p, "ped_usva_1_mode", 2);
+    set (p, "ped_usva_1_decay", 1);
+    CHECK_NEAR ("Plate at its longest, s", p.getTailLengthSeconds(), 31.5, 0.5);
+    set (p, "ped_usva_1_on", 0);
+    CHECK_NEAR ("switched off, the delay is left, s", p.getTailLengthSeconds(), 6, 3);
+    set (p, "ped_kaiku_1_voice", 1);
+    set (p, "ped_kaiku_1_repeats", 1);
+    CHECK (std::isinf (p.getTailLengthSeconds()));
+    p.board().setOrder (board ("| usva.2"));
+    CHECK (p.getTailLengthSeconds() < 3);
+    set (p, "ped_usva_2_mode", 1);
+    CHECK (std::isinf (p.getTailLengthSeconds()));
 }
 
 TEST ("plugin", "playing allocates nothing, whatever the block size")

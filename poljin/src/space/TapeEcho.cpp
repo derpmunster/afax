@@ -1,6 +1,8 @@
 // The motor whose speed is the delay, and the emphasis around the saturation, are ideas from ÄfÄX's src/dsp/EchoMachine.h.
 // Clock, knobs, duck and blend are Takatalvi's (pedals/SpaceKit.h), and mean here what they mean in its Kaiku.
+#include "Memory.h"
 #include "Space.h"
+#include "engine/SlowTwin.h"
 #include "pedals/SpaceKit.h"
 #include <tkt/Rng.h>
 
@@ -94,22 +96,27 @@ private:
 
     Every time round the echo goes through the record and the playback head again: it loses lows and highs and is
     squeezed. The last tenth of Repeats gives back more than was lost, and the loop sings, held by the tape. */
-class TapeEcho final : public tkt::Processor
+class TapeEcho final : public tkt::Processor, public SlowTwin
 {
 public:
     bool copyStateFrom (const Processor& other) noexcept override { *this = static_cast<const TapeEcho&> (other); return true; }
+    bool startCopyFrom (const Processor& other) noexcept override
+    {
+        tape_.copySlowly();
+        way_.copySlowly();
+        return copyStateFrom (other);
+    }
+    void finishCopy() noexcept override { tape_.finishCopy(); way_.finishCopy(); }
 
-    void prepare (double sampleRate, int) override
+    void prepare (double sampleRate, int maxBlock) override
     {
         rate_ = sampleRate;
         knobs_.prepare (sampleRate);
         clock_.prepare (sampleRate);
         touch_.prepare (sampleRate, 0.006, 0.30);
         longest_ = 1.05 * kLongest * sampleRate;
-        tape_.prepare (static_cast<int> (longest_) + 8);
-        std::size_t size = 16;
-        while (size < static_cast<std::size_t> (longest_) / Grid::kStep + 8) size *= 2;
-        way_.assign (size, 0.0);
+        tape_.prepare (static_cast<int> (longest_) + 8, maxBlock, sampleRate);
+        way_.prepare (static_cast<int> (longest_) / Grid::kStep + 8, maxBlock / Grid::kStep + 1, sampleRate);
         tick_ = Grid::kStep / sampleRate;
         thin_.c = highPass (95, 0.6, sampleRate);
         bump_.c = bell (105, 2.0, 0.7, sampleRate);
@@ -128,6 +135,7 @@ public:
         duck_.go (1, 0);
         idle_ = 0;
         peak_ = D2 (0.0);
+        weave_ = 0;
         fresh_ = true;
     }
     void setParam (int index, float normalised) noexcept override { knobs_.set (index, normalised); }
@@ -141,10 +149,21 @@ public:
         // The motor follows a tempo that moves; one that jumps it has to catch up with.
         else if (knobs_.mode() == 0 && std::abs (clock_.bpm() / before - 1) < 0.06) time_ += std::log2 (before / clock_.bpm());
 
+        way_.goOnCopying (n);
+        tape_.goOnCopying (n);
+        if (tape_.plain()) play<false> (l, r, n, context.clean);
+        else               play<true> (l, r, n, context.clean);
+    }
+    int latencySamples() const noexcept override { return 0; }
+
+private:
+    template <bool Careful>
+    void play (float* l, float* r, int n, const float* clean) noexcept
+    {
         for (int i = 0; i < n; ++i)
         {
             knobs_.next();
-            const double played = touch_ (context.clean[i]);
+            const double played = touch_ (clean[i]);
             if (grid_())
             {
                 duck_.go (std::exp2 (-4 * knobs_[Duck] * played), Grid::kStep);
@@ -162,18 +181,28 @@ public:
                 continue;
             }
             if (idle_ > longest_) idle_ = 0; // the tape is as good as empty, and starts to run
-            const D2 echo = head_ (tape_.before (late.left(), late.right()));
+            const D2 echo = head_ (D2 (before<Careful> (0, late.left()), before<Careful> (1, late.right())));
             const D2 kept = recording_ (thin_ (x + echo * D2 (again_.next())));
-            tape_.push (kept);
+            const std::array<float, 2> both { static_cast<float> (kept.left()), static_cast<float> (kept.right()) };
+            tape_.push (both.data());
             peak_ = max (peak_, max (loud, abs (kept)));
             const D2 y = x * D2 (dry) + bump_ (echo) * D2 (wet);
             l[i] = static_cast<float> (y.left());
             r[i] = static_cast<float> (y.right());
         }
     }
-    int latencySamples() const noexcept override { return 0; }
 
-private:
+    /** What came `delay` samples before the newest, at least 1: the cubic of Takatalvi's Tape. */
+    template <bool Careful>
+    double before (int side, double delay) const noexcept
+    {
+        const auto whole = static_cast<std::int64_t> (delay);
+        const double t = delay - static_cast<double> (whole);
+        const auto at = [&] (std::int64_t back) { return static_cast<double> (tape_.at<Careful> (side, back + 1)); };
+        const double a = at (whole - 1), b = at (whole), c = at (whole + 1), d = at (whole + 2);
+        return b + 0.5 * t * (c - a + t * (2 * a - 5 * b + 4 * c - d + t * (3 * (b - c) + d - a)));
+    }
+
     enum { Time, Repeats, Tone, Drift, Duck, Blend };
     static constexpr std::array<double, 13> kDivisions { 0.125, 0.25, 1.0 / 3, 0.375, 0.5, 2.0 / 3, 0.75, 1, 4.0 / 3, 1.5, 2, 3, 4 }; // as in Kaiku
     static constexpr double kLongest = 2.7;     // seconds
@@ -181,7 +210,7 @@ private:
     static constexpr double kPull = 2.0;        // and at most so many octaves in a second
     static constexpr double kNothing = 1.0e-7;  // -140 dBFS
 
-    std::size_t place (std::int64_t tick) const noexcept { return static_cast<std::size_t> (tick) & (way_.size() - 1); }
+    double wayAt (std::int64_t tick) const noexcept { return way_.at<true> (0, ticks_ - tick + 1); }
     void clearFilters() noexcept { thin_.clear(); head_.clear(); bump_.clear(); recording_.clear(); }
 
     /** Where the motor is to go: octaves of the delay over a second. */
@@ -200,7 +229,9 @@ private:
         time_ = wantedTime();
         firstSpeed_ = tick_ * std::exp2 (-time_);
         ticks_ = behind_ = 0;
-        way_[0] = 0;
+        way_.clear();
+        const double here = 0;
+        way_.push (&here);
         const double delay = std::exp2 (time_) * rate_;
         late_.go (heads (delay), 0);
         tune (0);
@@ -225,15 +256,16 @@ private:
         const double uneven = unsteady_.next (tick_) * knobs_[Drift];
         weave_ += (12.0e-6 * uneven / 0.005 - weave_) * tick_ / 0.3;
 
-        const double here = way_[place (ticks_)] + tick_ * std::exp2 (-time_) * (1 + uneven);
-        way_[place (++ticks_)] = here;
+        const double here = wayAt (ticks_) + tick_ * std::exp2 (-time_) * (1 + uneven);
+        way_.push (&here);
+        ++ticks_;
         const double goal = here - 1;
         double delay;
         if (goal < 0) delay = static_cast<double> (ticks_) - goal / firstSpeed_; // before the start
         else
         {
-            while (behind_ + 1 < ticks_ && way_[place (behind_ + 1)] <= goal) ++behind_;
-            const double a = way_[place (behind_)], b = way_[place (behind_ + 1)];
+            while (behind_ + 1 < ticks_ && wayAt (behind_ + 1) <= goal) ++behind_;
+            const double a = wayAt (behind_), b = wayAt (behind_ + 1);
             delay = static_cast<double> (ticks_ - behind_) - (goal - a) / (b - a);
         }
         late_.go (heads (std::min (delay * Grid::kStep, longest_)), Grid::kStep);
@@ -247,8 +279,7 @@ private:
             peak_ = D2 (0.0);
             if (idle_ > longest_ && idle_ <= longest_ + samples) clearFilters();
         }
-        const double repeats = knobs_[Repeats], past = std::max (0.0, (repeats - 0.75) / 0.25);
-        again_.go (0.98 * repeats + 0.32 * past * past, samples);
+        again_.go (tapeGivesBack (knobs_[Repeats]), samples);
         // The slower the tape, the shorter its waves against the gap of the head. 400 ms is where Tone means the same as in Clean.
         const double hz = 1000 * std::exp2 (3.7 * knobs_[Tone] - 0.2 * std::clamp (time_ + 1.32, -2.0, 2.0));
         if (samples == 0 || hz != dull_)
@@ -270,8 +301,8 @@ private:
     Ramp again_, dry_, wet_, duck_;
     Ramp2 late_;
     Biquad thin_, head_, bump_;
-    Tape tape_;
-    std::vector<double> way_; // how far the motor had pulled at each step of the grid. 1 is from head to head
+    Memory<float, 2> tape_;
+    Memory<double, 1> way_; // how far the motor had pulled at each step of the grid. 1 is from head to head
     std::int64_t ticks_ = 0, behind_ = 0;
     double idle_ = 0;         // samples since there was anything at all
     D2 peak_;
