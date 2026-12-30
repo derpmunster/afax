@@ -12,7 +12,7 @@ Only the orchestrator changes this file, and tells every running lane. The whole
 | Dynamics | `src/dynamics/`, `tests/DynamicsTests.cpp` | Rows of Routa, Paine, Isku, Railo, Napa |
 | Space | `src/space/`, `tests/SpaceTests.cpp` | Rows of Avanto, Tuisku, Revontuli, Kide, Kaiku, Usva |
 | Unique | `src/unique/`, `tests/UniqueTests.cpp` | Its new rows |
-| Window | `src/ui/` | |
+| Window | `src/ui/`, `tools/looks/`, `tests/plugin/PluginTests.cpp` | |
 | Presets | `content/` | |
 | Orchestrator | Everything else: `docs/`, CMake files, `tests/*.h`, `tools/`, merges | |
 
@@ -46,6 +46,8 @@ group name, `TEST ("drive", "…")` in `DriveTests.cpp`, and ctest finds it by t
   at the end.
 - Latency is 0. Oversampling uses minimum-phase filters.
 - At default knobs the level is within 1 dB of the input for a guitar near -18 dBFS rms.
+- With two menus on a pedal, a place's name has at most about 8 letters.
+- A pedal with a long memory implements `SlowTwin` (P13).
 - `tail = true` pedals (Kaiku, Usva) ring out. `hurry (true)` asks one to end soon.
 
 ## Amps and cabinets

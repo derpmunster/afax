@@ -16,3 +16,12 @@
   as in ÄfÄX (`fl/ParameterOrder.h`).
 - **P7. Poljin has a workflow of its own**, `.github/workflows/poljin.yml`, which only builds and tests. ÄfÄX's `build.yml`
   is not changed. Releasing is added in phase 5, after Eetu's yes.
+- **P8. The first new modes are Pakkanen's Green, Kaiku's Tape and Usva's Plate.** Spring waits until US 8,391,504 has been
+  read, and so does any dispersion in Plate. Tape has no hysteresis model: biased tape follows a curve without a loop.
+- **P9. Usva's Plate mixes a tenth of each side into the other**: a correlation of about 0.2, so that it loses less than 3 dB in mono.
+- **P10. A solver in the audio thread always ends at the answer.** British Crunch costs 3.8 % of a core instead of 3.5 % for that.
+- **P11. The amps' levels are evened out with fixed trims** in `Amps.cpp`, measured on 12 recordings. Only the pedals are
+  promised to be sample for sample as in Takatalvi.
+- **P12. The heat of a speaker takes at most 2 dB.** More of it made a slow limiter that let every first note overshoot.
+- **P13. A pedal with a long memory implements `SlowTwin`** (`src/engine/SlowTwin.h`): when the order changes, its memory
+  follows over 50 ms instead of in one block. Its `clear()` doesn't write over the whole memory at once.

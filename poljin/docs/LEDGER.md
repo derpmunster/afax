@@ -13,5 +13,15 @@ Machine: the cloud container, Linux, GCC, Release. "Machine" means nobody has li
 | 2026-12-30 | Saved and opened again | the same samples | `poljin_plugin_tests` |
 | 2026-12-30 | Bypass | a wire of the same delay, 0 samples differ | `poljin_plugin_tests` |
 | 2026-12-30 | pluginval 10, VST3, Linux | passes | see `.github/workflows/poljin.yml` |
+| 2026-12-30 | Green against ngspice, five drive settings | response within 0.76 dB, harmonics 0.1 dB | `poljin_tests drive`, "ngspice" |
+| 2026-12-30 | American Clean against ngspice | response 1.4 dB, harmonics 1.5 dB; at Master 1 up to 12.4 dB off | same |
+| 2026-12-30 | British Crunch against ngspice | response 0.9 dB, harmonics up to 4.1 dB (target 3) | same |
+| 2026-12-30 | Aliasing, Gain 1, 1 to 5 kHz (target -70) | Green -71; Clean -65 (Master 1: -59); Crunch -56 (Master 1: -45) | "aliasing" |
+| 2026-12-30 | Offered amps at their defaults, 12 recordings | within 0.17 LU of each other, about -16 LUFS | "as loud", with `POLJIN_DI` |
+| 2026-12-30 | Cost: Clean, Crunch, Modern, Industrial | 3.1, 3.8, 2.3, 3.1 %; resting 0.03 % | `poljin_render --cost` |
+| 2026-12-30 | Cost: cabinet with one or two microphones, Green, Tape, Plate | 1.0 to 1.2, 1.4, 0.9, 0.3, 1.0 % | "cost" in each group |
+| 2026-12-30 | Cabinet, 40 dB decay; false tones | 13 ms; -104 dB | `poljin_tests cabinet` |
+| 2026-12-30 | Longest work after a reorder, Tape and Plate, 192 kHz | 31 to 44 % of a 64-sample block | `poljin_tests engine`, "longest block" |
+| 2026-12-30 | Windows, Mac (universal, with AU), Linux | builds, tests and pluginval 10 pass on Mac and Linux at 69586dd | run 52775361010 |
 
 ÄfÄX: no file of it has changed since 3b99c06, so its renders are the same by definition.

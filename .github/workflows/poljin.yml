@@ -111,6 +111,31 @@ jobs:
             (cd dist && 7z a -tzip -r "../${{ matrix.artifact }}.zip" . > /dev/null)
           fi
 
+      - name: Build the Windows installer
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $version = [regex]::Match((Get-Content poljin\CMakeLists.txt -Raw), 'project\(POLJIN VERSION ([0-9.]+)').Groups[1].Value
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" /Qp "/DAppVersion=$version" "/DFiles=$PWD\dist" "/O$PWD" poljin\installer\windows\Poljin.iss
+          exit $LASTEXITCODE
+
+      # Beside two stand-ins for FL Studio, with the installed plugins loaded, and removed again.
+      - name: Test the Windows installer
+        if: runner.os == 'Windows'
+        shell: pwsh
+        timeout-minutes: 10
+        run: >
+          poljin\installer\windows\test-installer.ps1 -Setup "$PWD\Poljin-Windows-x64-Setup.exe" -Pluginval "$PWD\pluginval.exe"
+          -FlHost (Get-ChildItem build -Recurse -Filter poljin_fl_host.exe | Select-Object -First 1).FullName
+
+      - uses: actions/upload-artifact@v4
+        if: runner.os == 'Windows'
+        with:
+          name: Poljin-Windows-x64-Setup
+          path: Poljin-Windows-x64-Setup.exe
+          retention-days: 14
+          if-no-files-found: error
+
       - uses: actions/upload-artifact@v4
         if: matrix.artifact
         with:

@@ -11,5 +11,6 @@
 
 Only for building and testing: pluginval (GPLv3, a separate program), ngspice (BSD, references for the circuits).
 
-Recordings: none are in the repository or the plugin. For measuring and clips: see the row that a lane adds here first.
+Recordings: none are in the repository or the plugin. For measuring and for the clips of listening point 1:
+[Guitar-TECHS](https://zenodo.org/records/14963133), CC BY 4.0; whoever publishes such a clip names it.
 Poljin's own license text is not written yet and needs Eetu's yes.

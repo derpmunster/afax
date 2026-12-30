@@ -20,6 +20,8 @@ const std::array<AmpInfo, kNumAmps>& ampTable() noexcept
 
 namespace {
 
+/** And all of them down by this much: a guitar at -18 dBFS rms comes out near -16 LUFS, with room for its peaks. */
+constexpr double kDown = -6;
 /** In dB, for each amp: what makes all of them equally loud with every knob in the middle, into the 2x12 open, as the mean
     of twelve recorded guitar parts. British Crunch is the measure. The test is in DriveTests.cpp. */
 constexpr std::array<double, kNumAmps> kTrims { 1.9, 1.4, 0, 0.4, -3.5, 2.8, 1.4 };
@@ -60,7 +62,7 @@ private:
 std::unique_ptr<tkt::Processor> makeAmp (AmpKind k)
 {
     using Old = tkt::AmpKind;
-    const double trim = std::pow (10, kTrims[static_cast<std::size_t> (k < AmpKind::Count ? k : AmpKind::Industrial)] / 20);
+    const double trim = std::pow (10, (kDown + kTrims[static_cast<std::size_t> (k < AmpKind::Count ? k : AmpKind::Industrial)]) / 20);
     switch (k)
     {
         case AmpKind::AmericanClean: return std::make_unique<drive::AmpRig<drive::AmericanClean>> (trim);
