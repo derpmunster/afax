@@ -33,6 +33,7 @@ public:
     D2 step (D2 in) noexcept
     {
         if (half_.left > 0) feedback (half_.next());
+        in = in_ (in);
         const double into = into_.next(); // half a step's volts for each mA in the leg's capacitor
 
         // What flows in the leg to ground flows through the feedback too.
@@ -54,8 +55,22 @@ public:
         open_ = open;
         area_ = area;
         across_ = now;
-        return tone_ (middle + mean);
+        return out_ (tone_ (middle + mean));
     }
+
+    /** A coupling capacitor of so many nF into so many kilohms: no direct voltage gets through. */
+    struct Coupling
+    {
+        double half = 0, all = 1;
+        D2 held;
+        void set (double nanofarad, double kiloohm, double h) noexcept { half = h / (2 * nanofarad * kiloohm); all = 1 / (1 + half); }
+        D2 operator() (D2 x) noexcept
+        {
+            const D2 y = (x - held) * D2 (all);
+            held = held + y * D2 (2 * half);
+            return y;
+        }
+    };
 
 private:
     void feedback (double halfConductance) noexcept;
@@ -64,6 +79,7 @@ private:
     double h_ = 5.2, store_ = 0, keeps_ = 0, all_ = 1, leak_ = 0, shift_ = 0;
     tkt::tone::Ramp half_, into_;
     tkt::tone::Biquad tone_;
+    Coupling in_, out_;
     D2 last_, leg_, across_, open_, area_;
 };
 

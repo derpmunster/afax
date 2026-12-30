@@ -123,6 +123,27 @@ private:
     int states_ = 0, inputs_ = 0;
 };
 
+/** How rows of numbers fill the registers: two rows of one sound in each, or one row of two sounds. */
+template <typename V> struct Rows;
+template <> struct Rows<D1>
+{
+    using Type = D2;
+    static constexpr std::size_t kEach = 2;
+    static D2 spread (D1 v) noexcept { return D2 (v.v); }
+    template <typename A> static D1 get (const A& a, std::size_t i) noexcept { return i % 2 == 0 ? a[i / 2].left() : a[i / 2].right(); }
+    template <typename A> static D2 all (const A& a, std::size_t i) noexcept { return i % 2 == 0 ? bothLeft (a[i / 2]) : bothRight (a[i / 2]); }
+    template <typename A> static void set (A& a, std::size_t i, D1 v) noexcept { a[i / 2] = i % 2 == 0 ? D2 (v.v, a[i / 2].right()) : D2 (a[i / 2].left(), v.v); }
+};
+template <> struct Rows<D2>
+{
+    using Type = D2;
+    static constexpr std::size_t kEach = 1;
+    static D2 spread (D2 v) noexcept { return v; }
+    template <typename A> static D2 get (const A& a, std::size_t i) noexcept { return a[i]; }
+    template <typename A> static D2 all (const A& a, std::size_t i) noexcept { return a[i]; }
+    template <typename A> static void set (A& a, std::size_t i, D2 v) noexcept { a[i] = v; }
+};
+
 /** The solution at work: N states, U inputs, and one node, a plate or a cathode, whose voltage is asked for. */
 template <typename V, std::size_t N, std::size_t U>
 class Network
@@ -130,9 +151,12 @@ class Network
     static constexpr std::size_t kRows = (N + 2) / 2 * 2;      ///< the states, the node, and room to fill the registers
     static constexpr std::size_t kColumns = N + U, kAll = kRows * kColumns; ///< from the states and from the inputs
     using Numbers = std::array<double, kAll>;
+    using Lane = Rows<V>;
+    using Kept = typename Lane::Type;
+    static constexpr std::size_t kKept = kRows / Lane::kEach;
 
 public:
-    void clear() noexcept { x.fill (V (0.0)); held_ = V (0.0); if (left_ > 0) now_ = to_; left_ = 0; spread(); }
+    void clear() noexcept { x_.fill (Kept (0.0)); held_ = V (0.0); if (left_ > 0) now_ = to_; left_ = 0; spread(); }
     void go (const Plan::Solved& s, int node, int samples) noexcept
     {
         to_.fill (0);
@@ -162,52 +186,43 @@ public:
     /** Every state from its last value, as if nothing came in. add() brings the inputs. */
     void step() noexcept
     {
-        if constexpr (std::is_same_v<V, D1>)
+        std::array<Kept, kKept> sum;
+        for (std::size_t r = 0; r < kKept; ++r) sum[r] = wide_[r] * all (0);
+        for (std::size_t j = 1; j < N; ++j)
         {
-            std::array<D2, kRows / 2> sum;
-            for (std::size_t r = 0; r < kRows / 2; ++r) sum[r] = two (r, 0) * D2 (x[0].v);
-            for (std::size_t j = 1; j < N; ++j)
-            {
-                const D2 by (x[j].v);
-                for (std::size_t r = 0; r < kRows / 2; ++r) sum[r] = sum[r] + two (r, j) * by;
-            }
-            for (std::size_t i = 0; i < N; ++i) x[i] = i % 2 == 0 ? sum[i / 2].left() : sum[i / 2].right();
-            held_ = N % 2 == 0 ? sum[N / 2].left() : sum[N / 2].right();
+            const Kept by = all (j);
+            for (std::size_t r = 0; r < kKept; ++r) sum[r] = sum[r] + wide_[j * kKept + r] * by;
         }
-        else
-        {
-            std::array<V, N + 1> sum;
-            for (std::size_t i = 0; i <= N; ++i)
-            {
-                sum[i] = wide_[i] * x[0];
-                for (std::size_t j = 1; j < N; ++j) sum[i] = sum[i] + wide_[j * kRows + i] * x[j];
-            }
-            std::copy_n (sum.begin(), N, x.begin());
-            held_ = sum[N];
-        }
+        x_ = sum;
+        held_ = x (N);
     }
     /** What an input adds to them. */
-    void add (std::size_t input, V u) noexcept { for (std::size_t i = 0; i < N; ++i) x[i] = x[i] + b (i, input) * u; }
+    void add (std::size_t input, V u) noexcept
+    {
+        const Kept by = Lane::spread (u);
+        for (std::size_t r = 0; r < kKept; ++r) x_[r] = x_[r] + wide_[(N + input) * kKept + r] * by;
+    }
+    V x (std::size_t state) const noexcept { return Lane::get (x_, state); }
+    void set (std::size_t state, V v) noexcept { Lane::set (x_, state, v); }
     V b (std::size_t state, std::size_t input) const noexcept { return number (state, N + input); }
     /** The node's voltage after step(), still without an input ... */
     V held() const noexcept { return held_; }
+    void hold (const Network& o) noexcept { held_ = o.held_; }
     /** ... and what each mA of an input adds to it by the end of the step. */
     V reach (std::size_t input = 0) const noexcept { return number (N, N + input); }
 
     template <typename W> void widenFrom (const Network<W, N, U>& o) noexcept
     {
         now_ = o.now_; to_ = o.to_; step_ = o.step_; left_ = o.left_;
-        for (std::size_t i = 0; i < N; ++i) widen (o.x[i], x[i]);
+        for (std::size_t i = 0; i < N; ++i) { V v; widen (o.x (i), v); set (i, v); }
         widen (o.held_, held_);
         spread();
     }
 
-    std::array<V, N> x {};
-
 private:
     template <typename, std::size_t, std::size_t> friend class Network;
     static double& at (Numbers& n, std::size_t row, std::size_t column) noexcept { return n[column * kRows + row]; }
-    D2 two (std::size_t pair, std::size_t column) const noexcept { return wide2_[column * (kRows / 2) + pair]; }
+    Kept all (std::size_t state) const noexcept { return Lane::all (x_, state); }
     V number (std::size_t row, std::size_t column) const noexcept
     {
         if constexpr (std::is_same_v<V, D1>) return now_[column * kRows + row];
@@ -215,13 +230,13 @@ private:
     }
     void spread() noexcept
     {
-        if constexpr (std::is_same_v<V, D1>) for (std::size_t i = 0; i < kAll / 2; ++i) wide2_[i] = D2 (now_[2 * i], now_[2 * i + 1]);
-        else for (std::size_t i = 0; i < kAll; ++i) wide_[i] = V (now_[i]);
+        if constexpr (std::is_same_v<V, D1>) for (std::size_t i = 0; i < wide_.size(); ++i) wide_[i] = D2 (now_[2 * i], now_[2 * i + 1]);
+        else for (std::size_t i = 0; i < wide_.size(); ++i) wide_[i] = V (now_[i]);
     }
 
     Numbers now_ {}, to_ {}, step_ {};
-    std::array<D2, std::is_same_v<V, D1> ? kAll / 2 : 1> wide2_ {};
-    std::array<V, std::is_same_v<V, D1> ? 1 : kAll> wide_ {};
+    std::array<Kept, kKept * kColumns> wide_ {};
+    std::array<Kept, kKept> x_ {};      ///< the states, and behind them the node
     V held_;
     int left_ = 0;
 };

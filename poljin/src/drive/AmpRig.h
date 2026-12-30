@@ -2,6 +2,7 @@
 // After an idea from Takatalvi's core/src/tone/Rig.h: knobs that slide and a circuit that runs at a finer rate.
 #include "Amps.h"
 #include "Lanes.h"
+#include "Rest.h"
 #include <pedals/DriveTools.h>
 #include <tone/Rig.h>
 
@@ -54,8 +55,11 @@ class AmpRig final : public tkt::Processor
     using Two = Circuit<D2>;
 
 public:
+    /** `trim`: how much louder than the circuit, to stand level with the other amps. */
+    explicit AmpRig (double trim) noexcept : out_ (One::kOut * trim) {}
     void prepare (double sampleRate, int) override
     {
+        rest_.prepare (sampleRate);
         fine_.prepare (sampleRate);
         knobs_.prepare (sampleRate);
         one_.prepare (fine_.rate());
@@ -75,10 +79,18 @@ public:
         two_.widenFrom (one_);
         wide_ = false;
         same_ = moving_ = 0;
+        rest_.wake();
     }
     void hurry (bool on) noexcept override { one_.hurry (on); two_.hurry (on); }
-    void setParam (int index, float normalised) noexcept override { knobs_.set (index, normalised); moving_ = settles_; }
-    void process (float* l, float* r, int n, const tkt::Context&) noexcept override
+    void setParam (int index, float normalised) noexcept override { rest_.turned (index, normalised); knobs_.set (index, normalised); moving_ = settles_; }
+    void process (float* l, float* r, int n, const tkt::Context& c) noexcept override
+    {
+        rest_ (l, r, n, c, [this] (float* left, float* right, int m, const tkt::Context&) { run (left, right, m); });
+    }
+    int latencySamples() const noexcept override { return fine_.latency(); }
+
+private:
+    void run (float* l, float* r, int n) noexcept
     {
         for (int i = 0; i < n; ++i)
         {
@@ -96,15 +108,15 @@ public:
                 if (wide_) two_.tune (knobs_, samples); else one_.tune (knobs_, samples);
             }
             const D2 in = D2 (left, right) * D2 (One::kIn);
-            const D2 y = D2 (One::kOut) * (wide_ ? fine_ (in, [this] (D2 x) { return two_.step (x); })
+            const D2 y = D2 (out_) * (wide_ ? fine_ (in, [this] (D2 x) { return two_.step (x); })
                                                  : fine_ (in, [this] (D2 x) { return D2 (one_.step (x.left()).v); }));
             l[i] = static_cast<float> (y.left());
             r[i] = static_cast<float> (y.right());
         }
     }
-    int latencySamples() const noexcept override { return fine_.latency(); }
 
-private:
+    Rest rest_;
+    double out_;
     AmpFine fine_;
     tkt::tone::Grid grid_;
     tkt::tone::Knobs<static_cast<std::size_t> (kNumAmpKnobs)> knobs_ { One::kDefaults };

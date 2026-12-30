@@ -2,7 +2,9 @@
 #include "AmpRig.h"
 #include "AmericanClean.h"
 #include "BritishCrunch.h"
+#include "Rest.h"
 #include <tkt/Models.h>
+#include <cmath>
 #include <utility>
 
 namespace poljin {
@@ -18,25 +20,39 @@ const std::array<AmpInfo, kNumAmps>& ampTable() noexcept
 
 namespace {
 
+/** In dB, for each amp: what makes all of them equally loud with every knob in the middle, into the 2x12 open, as the mean
+    of twelve recorded guitar parts. British Crunch is the measure. The test is in DriveTests.cpp. */
+constexpr std::array<double, kNumAmps> kTrims { 1.9, 1.4, 0, 0.4, -3.5, 2.8, 1.4 };
+
 /** One of Takatalvi's, with Poljin's knobs. Its Tight stays in the middle. Presence and Sag do nothing in it yet. */
 class FromTakatalvi final : public tkt::Processor
 {
 public:
-    explicit FromTakatalvi (tkt::AmpKind k) : amp_ (tkt::makeGuitarAmp (k)) { amp_->setParam (4, 0.5f); }
+    FromTakatalvi (tkt::AmpKind k, double trim) : amp_ (tkt::makeGuitarAmp (k)), trim_ (static_cast<float> (trim)) { amp_->setParam (4, 0.5f); }
 
-    void prepare (double rate, int maxBlock) override { amp_->prepare (rate, maxBlock); }
-    void reset() noexcept override { amp_->reset(); }
+    void prepare (double rate, int maxBlock) override { rest_.prepare (rate); amp_->prepare (rate, maxBlock); }
+    void reset() noexcept override { rest_.wake(); amp_->reset(); }
     void setParam (int index, float v) noexcept override
     {
+        rest_.turned (index, v);
         if (index <= AmpTreble)      amp_->setParam (index, v);
         else if (index == AmpMaster) amp_->setParam (5, v);
     }
-    void process (float* l, float* r, int n, const tkt::Context& c) noexcept override { amp_->process (l, r, n, c); }
+    void process (float* l, float* r, int n, const tkt::Context& c) noexcept override
+    {
+        rest_ (l, r, n, c, [this] (float* left, float* right, int m, const tkt::Context& part)
+        {
+            amp_->process (left, right, m, part);
+            for (int i = 0; i < m; ++i) { left[i] *= trim_; right[i] *= trim_; }
+        });
+    }
     int latencySamples() const noexcept override { return amp_->latencySamples(); }
     void hurry (bool on) noexcept override { amp_->hurry (on); }
 
 private:
     std::unique_ptr<tkt::Processor> amp_;
+    drive::Rest rest_;
+    float trim_;
 };
 
 } // namespace
@@ -44,18 +60,19 @@ private:
 std::unique_ptr<tkt::Processor> makeAmp (AmpKind k)
 {
     using Old = tkt::AmpKind;
+    const double trim = std::pow (10, kTrims[static_cast<std::size_t> (k < AmpKind::Count ? k : AmpKind::Industrial)] / 20);
     switch (k)
     {
-        case AmpKind::AmericanClean: return std::make_unique<drive::AmpRig<drive::AmericanClean>>();
+        case AmpKind::AmericanClean: return std::make_unique<drive::AmpRig<drive::AmericanClean>> (trim);
         case AmpKind::BritishChime:
-        case AmpKind::Bass:          return std::make_unique<FromTakatalvi> (Old::Clean);
-        case AmpKind::BritishCrunch: return std::make_unique<drive::AmpRig<drive::BritishCrunch>>();
-        case AmpKind::BritishLead:   return std::make_unique<FromTakatalvi> (Old::Crunch);
-        case AmpKind::Modern:        return std::make_unique<FromTakatalvi> (Old::Modern);
+        case AmpKind::Bass:          return std::make_unique<FromTakatalvi> (Old::Clean, trim);
+        case AmpKind::BritishCrunch: return std::make_unique<drive::AmpRig<drive::BritishCrunch>> (trim);
+        case AmpKind::BritishLead:   return std::make_unique<FromTakatalvi> (Old::Crunch, trim);
+        case AmpKind::Modern:        return std::make_unique<FromTakatalvi> (Old::Modern, trim);
         case AmpKind::Industrial:
         case AmpKind::Count:         break;
     }
-    return std::make_unique<FromTakatalvi> (Old::Industrial);
+    return std::make_unique<FromTakatalvi> (Old::Industrial, trim);
 }
 
 } // namespace poljin

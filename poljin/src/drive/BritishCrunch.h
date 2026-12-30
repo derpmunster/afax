@@ -75,14 +75,17 @@ public:
         if (k.turned (AmpSag)) power_.sag (k.now (AmpSag), samples);
     }
     V step (V in) noexcept { return power_ (before (in), hurry_); }
+    /** For the tests: see PowerStage. */
+    void search (double near) noexcept { power_.search (near); }
     /** For the tests: the inverter's grid, in volts. */
-    V atInverter() const noexcept { return tone_.x[4]; }
+    V atInverter() const noexcept { return tone_.x (4); }
     /** One sound becomes two, from here on. The knobs come along. */
     template <typename W> void widenFrom (const BritishCrunch<W>& o) noexcept
     {
         gridFeed_ = o.gridFeed_;
         lastFeed_ = o.lastFeed_;
         widen (o.inGrid_, inGrid_);
+        widen (o.plate_, plate_);
         one_.widenFrom (o.one_);
         two_.widenFrom (o.two_);
         miller_.widenFrom (o.miller_);
@@ -103,9 +106,9 @@ private:
     const BritishCrunchCurves* c_;
     double h_ = 5.2, hurry_ = 1, inK_ = 1;
     GridCurrent::Feed inFeed_, gridFeed_, lastFeed_;
-    V inGrid_;
+    V inGrid_, plate_;                        ///< plate_: the second one's, as if the follower's grid drew nothing
     Stage<V, false> one_;
-    Stage<V, true> two_;
+    Stage<V, true, true> two_;
     Miller<V> miller_;
     Follower<V> follower_;
     Network<V, 4, 2> gain_;

@@ -55,7 +55,7 @@ class Curve
 public:
     Curve() = default;
     template <typename F>
-    Curve (double from, double to, int cells, F&& f) : from_ (from), to_ (to), width_ ((to - from) / cells), perWidth_ (cells / (to - from)), last_ (cells)
+    Curve (double from, double to, int cells, F&& f) : from_ (from), to_ (to - 1e-9 * (to - from)), width_ ((to - from) / cells), perWidth_ (cells / (to - from))
     {
         std::vector<double> y (static_cast<std::size_t> (cells) + 5);
         for (int i = -2; i <= cells + 2; ++i) y[static_cast<std::size_t> (i + 2)] = f (from + width_ * std::clamp (i, 0, cells));
@@ -76,34 +76,33 @@ public:
     Spot<D1> find (D1 at) const noexcept
     {
         const double x = inside (at).v, u = (x - from_) * perWidth_;
-        const int i = std::min (static_cast<int> (u), last_ - 1);
+        const int i = static_cast<int> (u);
         const Cell& a = cells_[static_cast<std::size_t> (i)];
         return { x, u - i, a.area, a.c0, a.c1, a.c2, a.c3 };
     }
     Spot<D2> find (D2 at) const noexcept
     {
         const D2 x = inside (at), u = (x - D2 (from_)) * D2 (perWidth_);
-        const int i = std::min (static_cast<int> (u.left()), last_ - 1), j = std::min (static_cast<int> (u.right()), last_ - 1);
-        const Cell &a = cells_[static_cast<std::size_t> (i)], &b = cells_[static_cast<std::size_t> (j)];
-        return { x, u - D2 (i, j), D2 (a.area, b.area), D2 (a.c0, b.c0), D2 (a.c1, b.c1), D2 (a.c2, b.c2), D2 (a.c3, b.c3) };
+        const auto i = whole (u);
+        const Cell &a = cells_[static_cast<std::size_t> (i.l)], &b = cells_[static_cast<std::size_t> (i.r)];
+        return { x, u - i.back, D2 (a.area, b.area), D2 (a.c0, b.c0), D2 (a.c1, b.c1), D2 (a.c2, b.c2), D2 (a.c3, b.c3) };
     }
     Spot<D4> find (const D4& at) const noexcept
     {
         const auto p = find (at.a), q = find (at.b);
         return { { p.x, q.x }, { p.t, q.t }, { p.area, q.area }, { p.c0, q.c0 }, { p.c1, q.c1 }, { p.c2, q.c2 }, { p.c3, q.c3 } };
     }
-    template <typename V> static V height (const Spot<V>& s) noexcept { return s.c0 + s.t * (s.c1 + s.t * (s.c2 + s.t * s.c3)); }
-    template <typename V> V slope (const Spot<V>& s) const noexcept { return (s.c1 + s.t * (V (2.0) * s.c2 + s.t * V (3.0) * s.c3)) * V (perWidth_); }
+    template <typename V> static V height (const Spot<V>& s) noexcept { return (s.c0 + s.t * s.c1) + s.t * s.t * (s.c2 + s.t * s.c3); }
+    template <typename V> V slope (const Spot<V>& s) const noexcept { return ((s.c1 + (s.t + s.t) * s.c2) + s.t * s.t * (V (3.0) * s.c3)) * V (perWidth_); }
     template <typename V> V area (const Spot<V>& s) const noexcept
     {
-        return s.area + V (width_) * s.t * (s.c0 + s.t * (s.c1 * V (0.5) + s.t * (s.c2 * V (1.0 / 3) + s.t * s.c3 * V (0.25))));
+        return s.area + (V (width_) * s.t) * ((s.c0 + (s.t * V (0.5)) * s.c1) + (s.t * s.t) * (s.c2 * V (1.0 / 3) + (s.t * V (0.25)) * s.c3));
     }
     template <typename V> V operator() (V x) const noexcept { return height (find (x)); }
 
 private:
     struct Cell { double area, c0, c1, c2, c3; };
     double from_ = 0, to_ = 1, width_ = 1, perWidth_ = 1;
-    int last_ = 1;
     std::vector<Cell> cells_;
 };
 
@@ -114,7 +113,7 @@ class Curves
 public:
     Curves() = default;
     template <typename F>
-    Curves (double from, double to, int cells, F&& f) : from_ (from), to_ (to), perWidth_ (cells / (to - from)), last_ (cells), cells_ (static_cast<std::size_t> (cells))
+    Curves (double from, double to, int cells, F&& f) : from_ (from), to_ (to - 1e-9 * (to - from)), perWidth_ (cells / (to - from)), cells_ (static_cast<std::size_t> (cells))
     {
         const double width = 1 / perWidth_;
         for (std::size_t k = 0; k < K; ++k)
@@ -135,28 +134,28 @@ public:
     Spot<D1> find (D1 at) const noexcept
     {
         const double u = (max (min (at, D1 (to_)), D1 (from_)).v - from_) * perWidth_;
-        const int i = std::min (static_cast<int> (u), last_ - 1);
+        const int i = static_cast<int> (u);
         return { u - i, &cells_[static_cast<std::size_t> (i)], nullptr };
     }
     Spot<D2> find (D2 at) const noexcept
     {
         const D2 u = (max (min (at, D2 (to_)), D2 (from_)) - D2 (from_)) * D2 (perWidth_);
-        const int i = std::min (static_cast<int> (u.left()), last_ - 1), j = std::min (static_cast<int> (u.right()), last_ - 1);
-        return { u - D2 (i, j), &cells_[static_cast<std::size_t> (i)], &cells_[static_cast<std::size_t> (j)] };
+        const auto i = whole (u);
+        return { u - i.back, &cells_[static_cast<std::size_t> (i.l)], &cells_[static_cast<std::size_t> (i.r)] };
     }
-    template <typename V> static V height (const Spot<V>& s, std::size_t k) noexcept { return part (s, k, 0) + s.t * (part (s, k, 1) + s.t * (part (s, k, 2) + s.t * part (s, k, 3))); }
+    template <typename V> static V height (const Spot<V>& s, std::size_t k) noexcept { return (part (s, k, 0) + s.t * part (s, k, 1)) + s.t * s.t * (part (s, k, 2) + s.t * part (s, k, 3)); }
     template <typename V> V slope (const Spot<V>& s, std::size_t k) const noexcept { return (part (s, k, 1) + s.t * (V (2.0) * part (s, k, 2) + s.t * V (3.0) * part (s, k, 3))) * V (perWidth_); }
     /** The first two curves beside each other. */
     template <typename V> static auto heights (const Spot<V>& s) noexcept
     {
         const auto t = PairOf<V>::both (s.t);
-        return parts (s, 0) + t * (parts (s, 1) + t * (parts (s, 2) + t * parts (s, 3)));
+        return (parts (s, 0) + t * parts (s, 1)) + t * t * (parts (s, 2) + t * parts (s, 3));
     }
     template <typename V> auto slopes (const Spot<V>& s) const noexcept
     {
         using P = typename PairOf<V>::Type;
         const auto t = PairOf<V>::both (s.t);
-        return (parts (s, 1) + t * (P (2.0) * parts (s, 2) + t * P (3.0) * parts (s, 3))) * P (perWidth_);
+        return ((parts (s, 1) + (t + t) * parts (s, 2)) + t * t * (P (3.0) * parts (s, 3))) * P (perWidth_);
     }
 
 private:
@@ -165,7 +164,6 @@ private:
     static D1 part (const Spot<D1>& s, std::size_t k, std::size_t c) noexcept { return (*s.l)[c][k]; }
     static D2 part (const Spot<D2>& s, std::size_t k, std::size_t c) noexcept { return D2 ((*s.l)[c][k], (*s.r)[c][k]); }
     double from_ = 0, to_ = 1, perWidth_ = 1;
-    int last_ = 1;
     std::vector<Cell> cells_;
 };
 
@@ -174,22 +172,28 @@ private:
 template <typename V>
 struct Mean
 {
-    V x, area;
+    V x, area, y;          ///< the last point, the curve's area up to there and its height
     V lean;                ///< how much the mean gives way when this sample's point is moved
-    void start (const Curve& c, double at) noexcept { const auto s = c.find (V (at)); x = s.x; area = c.area (s); }
-    V operator() (const Curve& c, const Curve::Spot<V>& s, V height, V slope) noexcept
+    void start (const Curve& c, double at) noexcept { const auto s = c.find (V (at)); x = s.x; area = c.area (s); y = Curve::height (s); }
+    /** `nudged`: the last point may have been moved. */
+    template <bool nudged = true> V go (const Curve& c, const Curve::Spot<V>& s, V height, V slope) noexcept
     {
         const V now = c.area (s), step = s.x - x, half = slope * V (0.5);
         const V small = pick (V (2e-3), abs (step), V (1.0), V (0.0)), over = V (1.0) / (step + small);
-        const V mean = pick (small, V (0.5), height - step * half, (now - area) * over);
+        // All these curves only rise, so the mean lies between both ends. Without that, what is a hair wrong in the area
+        // of a point that was nudged becomes a spike when the next point falls close to it.
+        V mean = pick (small, V (0.5), height - step * half, (now - area) * over);
+        if constexpr (nudged) mean = max (min (mean, max (y, height)), min (y, height));
         lean = pick (small, V (0.5), half, (height - mean) * over);
         x = s.x;
         area = now;
+        y = height;
         return mean;
     }
+    V operator() (const Curve& c, const Curve::Spot<V>& s, V height, V slope) noexcept { return go (c, s, height, slope); }
     /** For the next sample: the point turned out to lie a little further. */
-    void nudge (V by, V height, V slope) noexcept { x = x + by; area = area + by * (height + by * slope * V (0.5)); }
-    template <typename W> void widenFrom (const Mean<W>& o) noexcept { widen (o.x, x); widen (o.area, area); widen (o.lean, lean); }
+    void nudge (V by, V height, V slope) noexcept { x = x + by; area = area + by * (height + by * slope * V (0.5)); y = height + by * slope; }
+    template <typename W> void widenFrom (const Mean<W>& o) noexcept { widen (o.x, x); widen (o.area, area); widen (o.y, y); widen (o.lean, lean); }
 };
 
 //==============================================================================
@@ -270,7 +274,7 @@ struct StageCurves
     }
 };
 
-template <typename V, bool kFine>
+template <typename V, bool kFine, bool kFixed = false>
 struct Stage
 {
     const StageCurves* curves = nullptr;
@@ -287,10 +291,19 @@ struct Stage
     void clear() noexcept { cathode = V (curves->cathode); now = V (curves->idle); mean_.start (curves->current, -curves->cathode); }
     /** Grid against ground, its current, and the plate's voltage as the capacitors hold it, which this current then
         pulls down by `load` for each mA. Gives the mean change of the plate current. A tube that is seldom driven hard
-        does without the exact mean. */
+        does without the exact mean, and one whose load is always that of its curve (`kFixed`) needs no correction. */
     V operator() (V grid, V gridCurrent, V held, V load, double hurry) noexcept
     {
-        const V rest (curves->idle), more = (load - V (curves->load)) * V (perMu_);
+        const V rest (curves->idle);
+        if constexpr (kFixed)
+        {
+            const auto s = curves->current.find (grid - cathode + (held - cathode + V (curves->cathode)) * V (perMu_));
+            const V h = Curve::height (s), m = kFine ? mean_.template go<false> (curves->current, s, h, curves->current.slope (s)) : (now + h) * V (0.5);
+            now = h;
+            cathode = cathode + (V (gain_) * (m + gridCurrent) - V (ease_) * cathode) * V (hurry);
+            return m - rest;
+        }
+        const V more = (load - V (curves->load)) * V (perMu_);
         const auto s = curves->current.find (grid - cathode + (held - cathode + V (curves->cathode)) * V (perMu_) - more * (now - rest));
         const V h = Curve::height (s), d = curves->current.slope (s), last = now;
         const V by = (h - now) / (V (1.0) + d * more);
@@ -306,10 +319,10 @@ struct Stage
         cathode = cathode + (V (gain_) * (m + gridCurrent) - V (ease_) * cathode) * V (hurry);
         return m - rest;
     }
-    template <typename W> void widenFrom (const Stage<W, kFine>& o) noexcept { widen (o.cathode, cathode); widen (o.now, now); mean_.widenFrom (o.mean_); }
+    template <typename W> void widenFrom (const Stage<W, kFine, kFixed>& o) noexcept { widen (o.cathode, cathode); widen (o.now, now); mean_.widenFrom (o.mean_); }
 
 private:
-    template <typename, bool> friend struct Stage;
+    template <typename, bool, bool> friend struct Stage;
     double perMu_ = 0.01, gain_ = 0, ease_ = 0; ///< of the cathode: volts for each mA, and how much runs off, in one step
     Mean<V> mean_;
 };
