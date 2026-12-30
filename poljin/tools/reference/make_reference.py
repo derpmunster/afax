@@ -1,0 +1,54 @@
+"""python3 tools/reference/make_reference.py [amps|green ...]
+Runs the circuits in ngspice and writes tests' data, ReferenceAmps.h and ReferenceGreen.h, beside this file."""
+import os, sys
+from concurrent.futures import ThreadPoolExecutor
+import numpy as np
+from spice import run, harmonics
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+HZ = [80, 110, 150, 200, 280, 400, 560, 800, 1000, 1400, 2000, 2800, 4000, 5000, 6300, 8000]
+DRIVES = [0.1, 0.3, 0.5, 0.7, 1.0]
+
+def response(netlist, nodes):
+    """dB from the input's volts, at HZ."""
+    out = run(netlist + "\nVIN in 0 DC 0 AC 1\n", "ac dec 60 60 10000\nwrdata OUT " + " ".join(f"vdb({n})" for n in nodes), 1 + len(nodes))
+    return [np.interp(np.log(HZ), np.log(out[:, 0]), out[:, 1 + i]) for i in range(len(nodes))]
+
+def tone(netlist, nodes, f, volts, settle):
+    """Volts of harmonics 1 to 7 of each node."""
+    end = settle + max(4, round(0.01 * f)) / f
+    step = min(2e-6, 1 / f / 1000)
+    out = run(netlist + f"\nVIN in 0 DC 0 SIN(0 {volts} {f})\n", f"tran {step} {end} {end - max(4, round(0.01 * f)) / f} {step}\nwrdata OUT " + " ".join(f"v({n})" for n in nodes), 1 + len(nodes))
+    return [harmonics(out[:, 0], out[:, 1 + i], f) for i in range(len(nodes))]
+
+def numbers(x): return "{ " + ", ".join(f"{v:.5g}" for v in x) + " }"
+
+def amps():
+    from amps import AMPS
+    order = ["gain", "bass", "middle", "treble", "presence", "master", "sag"]
+    responses, tones = [], []
+    with ThreadPoolExecutor(2) as pool:
+        for place, (name, build) in enumerate(AMPS.items()):
+            knobs = [dict(gain=g) for g in DRIVES]
+            knobs += [{k: v} for k in ["bass", "middle", "treble", "presence"] for v in (0.0, 1.0)] + [dict(master=0.25), dict(master=1.0)]
+            for k in knobs:
+                responses.append((place, k, pool.submit(response, build(**k), ["pg", "jack"])))
+            for f, volts in ((220, 0.3), (1000, 0.3)):
+                for k in [dict(gain=g) for g in DRIVES] + [dict(master=1.0)]:
+                    tones.append((place, k, f, volts, pool.submit(tone, build(**k), ["pg", "jack"], f, volts, 0.25)))
+        with open(os.path.join(HERE, "ReferenceAmps.h"), "w") as out:
+            out.write("// Written by make_reference.py from ngspice. Don't edit.\n#pragma once\n#include \"Reference.h\"\n\nnamespace reference {\n\n")
+            row = lambda k: numbers([k.get(o, 0.5) for o in order])
+            out.write("inline constexpr AmpResponse kAmpResponses[] {\n")
+            for place, k, job in responses:
+                a, b = job.result()
+                out.write(f"    {{ {place}, {row(k)},\n      {numbers(a)},\n      {numbers(b)} }},\n")
+            out.write("};\n\ninline constexpr AmpTone kAmpTones[] {\n")
+            for place, k, f, volts, job in tones:
+                a, b = job.result()
+                out.write(f"    {{ {place}, {row(k)}, {f}, {volts},\n      {numbers(a)},\n      {numbers(b)} }},\n")
+            out.write("};\n\n} // namespace reference\n")
+
+if __name__ == "__main__":
+    for what in sys.argv[1:] or ["amps", "green"]:
+        globals()[what]()

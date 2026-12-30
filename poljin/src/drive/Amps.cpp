@@ -1,4 +1,7 @@
 #include "Amps.h"
+#include "AmpRig.h"
+#include "AmericanClean.h"
+#include "BritishCrunch.h"
 #include <tkt/Models.h>
 #include <utility>
 
@@ -43,10 +46,10 @@ std::unique_ptr<tkt::Processor> makeAmp (AmpKind k)
     using Old = tkt::AmpKind;
     switch (k)
     {
-        case AmpKind::AmericanClean:
+        case AmpKind::AmericanClean: return std::make_unique<drive::AmpRig<drive::AmericanClean>>();
         case AmpKind::BritishChime:
         case AmpKind::Bass:          return std::make_unique<FromTakatalvi> (Old::Clean);
-        case AmpKind::BritishCrunch:
+        case AmpKind::BritishCrunch: return std::make_unique<drive::AmpRig<drive::BritishCrunch>>();
         case AmpKind::BritishLead:   return std::make_unique<FromTakatalvi> (Old::Crunch);
         case AmpKind::Modern:        return std::make_unique<FromTakatalvi> (Old::Modern);
         case AmpKind::Industrial:
