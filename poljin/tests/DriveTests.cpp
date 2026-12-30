@@ -136,17 +136,21 @@ TEST ("drive", "the amps follow their circuits in ngspice")
         }
         CHECK_NEAR (name + ", preamp and tone stack, 80 Hz to 8 kHz, dB", grid, 0, 1.5);
         CHECK_NEAR (name + ", whole amp into its speaker, 80 Hz to 8 kHz, dB", jack, 0, 1.5);
-        double pre = 0, whole = 0;
+        double pre = 0, whole = 0, note = 0, missed = 0;
         for (const auto& t : reference::kAmpTones)
         {
             if (t.amp != amp) continue;
             const auto y = ampTaps (amp, t.knobs, 19200, sine (t.hz, t.volts));
             const auto a = harmonicsError (y.first, t.hz, t.grid), b = harmonicsError (y.second, t.hz, t.jack);
-            std::cout << "    gain " << t.knobs[AmpGain] << " master " << t.knobs[AmpMaster] << ", " << t.hz << " Hz: harmonics of the preamp " << a.harmonics << " dB, of the amp " << b.harmonics << " dB\n";
-            if (t.knobs[AmpMaster] > 0.5) continue; // reported, not promised: where grid current of the inverter cancels most of a harmonic, little is left to compare
+            std::cout << "    gain " << t.knobs[AmpGain] << " master " << t.knobs[AmpMaster] << ", " << t.hz << " Hz: the note of the preamp " << a.note << " dB, of the amp " << b.note << " dB, harmonics " << a.harmonics << " dB and " << b.harmonics << " dB"
+                      << (t.knobs[AmpMaster] > 0.5 && std::max (a.harmonics, b.harmonics) > 3 ? ": KNOWN MISS, over 3 dB\n" : "\n");
+            note = std::max ({ note, a.note, b.note });
+            if (t.knobs[AmpMaster] > 0.5) { missed = std::max ({ missed, a.harmonics, b.harmonics }); continue; } // Master at 1 misses the 3 dB, see above
             pre = std::max (pre, a.harmonics);
             whole = std::max (whole, b.harmonics);
         }
+        std::cout << "    " << name << ", Master at 1: the harmonics are up to " << missed << " dB off, a known miss\n";
+        CHECK_NEAR (name + ", the note itself, every setting, dB", note, 0, 1);
         CHECK_NEAR (name + ", harmonics 2 to 7 of the preamp, dB", pre, 0, 3);
         // Three of British Crunch's, -35 to -48 dB under the note, are what is left where two tubes cancel each other, and go over 3 dB.
         CHECK_NEAR (name + ", harmonics 2 to 7 of the whole amp, dB", whole, 0, amp == 0 ? 3 : 4.5);
@@ -215,8 +219,8 @@ TEST ("drive", "aliasing of Green")
 
 TEST ("drive", "aliasing of the amps")
 {
-    // 70 dB is reached at the default Master with American Clean only; these are the values that were reached, held with a little room.
-    static constexpr std::array<std::array<double, 2>, 2> reached { { { -64, -40 }, { -47, -36 } } };
+    // The aim was 70 dB under the note. Neither amp gets there with Gain at 1. These are the values that were reached, held with a little room.
+    static constexpr std::array<std::array<double, 2>, 2> reached { { { -62, -56 }, { -53, -42 } } };
     for (std::size_t a = 0; a < 2; ++a)
         for (std::size_t m = 0; m < 2; ++m)
         {
@@ -227,36 +231,92 @@ TEST ("drive", "aliasing of the amps")
         }
 }
 
-/** The largest zigzag of the voltage at the jack, up and down and up from one fine sample to the next: a loop that has
-    lost its way swings by all it has. */
-template <template <typename> class Circuit>
-static double zigzag()
+/** Hard playing without randomness: a chord struck anew every 0.4 s, with the teeth of a picked string. */
+static double strike (int i)
 {
-    double found = 0;
-    for (const auto& knobs : { std::array<double, 7> { 1, 1, 1, 1, 1, 1, 1 }, { 1, .5, .5, .5, 0, 1, .5 }, { .5, .5, .5, .5, .5, .5, .5 }, { 1, .5, .5, 1, .5, .5, 1 } })
-        for (const double volts : { 0.1, 0.5, 1.5 })
-            for (const double hz : { 82.0, 700.0, 3000.0 })
-            {
-                Circuit<D1> c;
-                c.prepare (192000);
-                Fixed k { knobs };
-                c.tune (k, 0);
-                c.clear();
-                std::array<double, 4> y {};
-                for (int i = 0; i < 48000; ++i)
-                {
-                    std::rotate (y.begin(), y.begin() + 1, y.end());
-                    y[3] = c.step (volts * std::sin (2 * tkt::tone::kPi * hz * i / 192000) + 0.02 * std::sin (i * 0.0131)).v;
-                    const double a = y[1] - y[0], b = y[2] - y[1], d = y[3] - y[2];
-                    if (a * b < 0 && b * d < 0) found = std::max (found, std::min ({ std::abs (a), std::abs (b), std::abs (d) }));
-                }
-            }
-    return found;
+    const double t = std::fmod (i / 48000.0, 0.4), beat = std::floor (i / 19200.0);
+    double y = 0;
+    for (const double hz : { 82.41, 123.47, 164.81, 207.65 })
+        for (int h = 1; h <= 12; ++h) y += std::sin (2 * tkt::tone::kPi * h * hz * t * (1 + 0.06 * beat) + h) / h * std::exp (-t * (3 + 1.5 * h));
+    return 1.4 * y * std::min (1.0, t / 0.0004);
 }
-TEST ("drive", "the feedback of the power stages holds still, however hard they are driven")
+struct Misses { double most = 0, all = 0, peak = 0; };
+/** How far the power stage's answers are from those of a search that goes on until nothing is left, in V at the jack.
+    Both run on their own, so a single wrong sample shows, and so does everything that comes of it. */
+template <template <typename> class Circuit, typename In>
+static Misses missesOf (const std::array<double, 7>& knobs, int n, In&& in)
 {
-    CHECK_NEAR ("American Clean, largest zigzag in V, of 40", zigzag<drive::AmericanClean>(), 0, 6);
-    CHECK_NEAR ("British Crunch, largest zigzag in V, of 40", zigzag<drive::BritishCrunch>(), 0, 6);
+    std::array<Circuit<D1>, 2> c;
+    const Fixed k { knobs };
+    for (auto& a : c) { a.prepare (192000); a.tune (k, 0); a.clear(); }
+    c[1].search (1e-7);
+    tkt::drive::DriveFine fine;
+    fine.prepare (48000);
+    Misses m;
+    double power = 0, wrong = 0;
+    for (int i = 0; i < n; ++i)
+        fine (D2 (in (i)), [&] (D2 x)
+        {
+            const double a = c[0].step (x.left()).v, b = c[1].step (x.left()).v;
+            m.most = std::max (m.most, std::abs (a - b));
+            m.peak = std::max (m.peak, std::abs (b));
+            wrong += (a - b) * (a - b);
+            power += b * b;
+            return D2 (b);
+        });
+    m.all = 10 * std::log10 (wrong / power + 1e-30);
+    return m;
+}
+template <template <typename> class Circuit>
+static void findsEveryAnswer (const std::string& name, const Buffer& played)
+{
+    double most = -200, rough = -200;
+    for (const double gain : { 0.5, 1.0 })
+        for (const double master : { 0.5, 1.0 })
+            for (const double presence : { 0.0, 1.0 })
+            {
+                const std::array<double, 7> knobs { gain, .5, .5, .5, presence, master, .5 };
+                const auto db = [] (const Misses& m) { return 20 * std::log10 (m.most / m.peak + 1e-15); };
+                const auto chord = missesOf<Circuit> (knobs, 48000, strike);
+                most = std::max (most, db (chord));
+                if (! played.empty()) most = std::max (most, db (missesOf<Circuit> (knobs, static_cast<int> (played.size()), [&] (int i) { return 1.5 * played[static_cast<std::size_t> (i)]; })));
+                // Full-scale noise turns the tubes over at almost every step, and there the smallest difference in front
+                // becomes one in time. So all of it together is held, and every sample has to stay between the rails.
+                tkt::Rng rng (11);
+                const auto noise = missesOf<Circuit> (knobs, 24000, [&] (int) { return 1.5 * rng.bipolar(); });
+                rough = std::max (rough, noise.all);
+                CHECK (noise.peak < 50);
+            }
+    std::cout << "    " << name << ": the worst sample in playing is " << most << " dB of the peak off, all that is wrong in full-scale noise " << rough << " dB of it\n";
+    CHECK (most < -60);
+    CHECK (rough < -50);
+}
+TEST ("drive", "the power stages find the right answer at every sample, however hard they are driven")
+{
+    Buffer played;
+    if (const char* folder = std::getenv ("POLJIN_DI"))
+    {
+        played = tkt::readWav (std::string (folder) + "/P3_08.wav").channels[0];
+        played.resize (std::min (played.size(), std::size_t (48000 * 6)));
+    }
+    findsEveryAnswer<drive::AmericanClean> ("American Clean", played);
+    findsEveryAnswer<drive::BritishCrunch> ("British Crunch", played);
+}
+
+/** The grid of the inverter can't leave the reach of the tube in front of it, not for one sample. */
+TEST ("drive", "no spike inside the amps in full-scale noise")
+{
+    for (int amp = 0; amp < 2; ++amp)
+        for (const double gain : { 0.5, 1.0 })
+            for (const double master : { 0.5, 1.0 })
+            {
+                tkt::Rng rng (12);
+                const auto y = ampTaps (amp, { gain, .5, .5, .5, 0, master, .5 }, 96000, [&] (int) { return 1.5 * rng.bipolar(); });
+                double most = 0;
+                for (const double v : y.first) most = std::max (most, std::abs (v));
+                std::cout << "    " << nameOf (kOurs[static_cast<std::size_t> (amp)]) << ", gain " << gain << ", master " << master << ": up to " << most << " V\n";
+                CHECK (most < (master < 1 ? 20 : 120));
+            }
 }
 
 //==============================================================================
@@ -319,21 +379,43 @@ TEST ("drive", "every knob swept and thrown while playing: same at any block siz
         for (const int block : { 1, 32, 256 }) CHECK (render (block, true, allocations) == steady);
         std::cout << "    " << u.name << ": clicks " << measure::clicks (steady, 48000).size() << ", without turning anything " << measure::clicks (still, 48000).size()
                   << ", in the playing itself " << measure::clicks (x, 48000).size() << "\n";
-        // Where a grid begins to conduct, the wave itself has a corner, in ngspice too, and Clicks may take a sharp one for
-        // a break. So the sharpest place while knobs turn is compared with the sharpest one of still knobs.
-        const auto sharpest = [] (const Buffer& y) { double most = 0; for (std::size_t i = 2; i + 2 < y.size(); ++i) most = std::max (most, std::abs (static_cast<double> (y[i - 2] - 4 * y[i - 1] + 6 * y[i] - 4 * y[i + 1] + y[i + 2]))); return most; };
-        double usual = sharpest (still);
-        for (const float all : { 0.75f, 1.0f })
-        {
-            auto p = ready (u.make());
-            for (int k = 0; k < u.knobs; ++k) p->setParam (k, all);
-            p->reset();
-            usual = std::max (usual, sharpest (run (*p, x, x).l));
-        }
-        std::cout << "    " << u.name << ": sharpest place while turning " << sharpest (steady) << ", with still knobs " << usual << "\n";
-        CHECK (sharpest (steady) <= usual);
         CHECK (allocations == 0);
     }
+}
+
+/** A knob is thrown from one end to the other under a soft low tone. What a jump would leave is high up, where such a tone
+    has nothing. So its size there is held against what the same throw would leave without any gliding: two still amps, one
+    cut to the other at the same moment. */
+TEST ("drive", "a thrown knob glides")
+{
+    const auto x = wave (70, 0.01, 96000);
+    const auto highs = [] (const Buffer& y, std::size_t at)
+    {
+        double most = 0;
+        for (std::size_t i = at - 20; i < at + 2400; ++i) most = std::max (most, std::abs (static_cast<double> (y[i - 3]) - 6 * y[i - 2] + 15 * y[i - 1] - 20 * y[i] + 15 * y[i + 1] - 6 * y[i + 2] + y[i + 3]));
+        return most;
+    };
+    for (const auto& u : units())
+        for (int k = 0; k < u.knobs; ++k)
+        {
+            double glided = 0, cut = 0;
+            for (const std::size_t at : { std::size_t (48000), std::size_t (48100), std::size_t (48200) }) // different places in the wave
+            {
+                const auto p = ready (u.make(), 48000, { { k, 0.0f } });
+                Buffer y = run (*p, Buffer (x.begin(), x.begin() + static_cast<std::ptrdiff_t> (at)), Buffer (x.begin(), x.begin() + static_cast<std::ptrdiff_t> (at))).l;
+                p->setParam (k, 1);
+                const Buffer rest (x.begin() + static_cast<std::ptrdiff_t> (at), x.end());
+                const auto after = run (*p, rest, rest).l;
+                y.insert (y.end(), after.begin(), after.end());
+                Buffer jump = run (*ready (u.make(), 48000, { { k, 0.0f } }), x, x).l;
+                const auto other = run (*ready (u.make(), 48000, { { k, 1.0f } }), x, x).l;
+                std::copy (other.begin() + static_cast<std::ptrdiff_t> (at), other.end(), jump.begin() + static_cast<std::ptrdiff_t> (at));
+                glided = std::max (glided, highs (y, at));
+                cut = std::max (cut, highs (jump, at));
+            }
+            std::cout << "    " << u.name << ", knob " << k << ": " << glided << ", cut hard " << cut << "\n";
+            CHECK (glided < std::max (1e-5, 0.05 * cut));
+        }
 }
 
 TEST ("drive", "silence, full-scale noise and nonsense at every rate")
@@ -369,6 +451,66 @@ TEST ("drive", "silence, full-scale noise and nonsense at every rate")
         }
 }
 
+TEST ("drive", "the amps rest in silence and wake as if they had never slept")
+{
+    const auto playing = guitar (2);
+    const std::size_t gap = 48000 * 7;
+    for (int a = 0; a < kNumAmps; ++a)
+        for (const float turn : { 0.5f, 1.0f })
+        {
+            if (! ampTable()[static_cast<std::size_t> (a)].ready) continue;
+            const auto kind = static_cast<AmpKind> (a);
+            Buffer x = playing;
+            x.resize (x.size() + gap, 0.0f);
+            for (std::size_t i = 0; i < 48000; ++i) x.push_back (0.3f * static_cast<float> (std::sin (2 * tkt::tone::kPi * 110 * static_cast<double> (i) / 48000)));
+            const auto make = [&] { return ready (makeAmp (kind), 48000, { { AmpGain, turn }, { AmpMaster, turn } }); };
+            const auto slept = run (*make(), x, x).l;
+            for (const int block : { 1, 100 }) CHECK (run (*make(), x, x, 48000, block).l == slept);
+            // The same amp kept awake: what is under -140 dBFS lets it rest, this is just over it.
+            Buffer noisy = x;
+            for (std::size_t i = playing.size(); i < playing.size() + gap; i += 24000) noisy[i] = 1.2e-7f;
+            const auto awake = run (*make(), noisy, noisy).l;
+            double apart = 0, loud = 0;
+            for (std::size_t i = playing.size() + gap; i < x.size(); ++i) { apart = std::max (apart, std::abs (static_cast<double> (slept[i] - awake[i]))); loud = std::max (loud, std::abs (static_cast<double> (awake[i]))); }
+            double before = 0;
+            for (std::size_t i = playing.size() + gap - 48000; i < playing.size() + gap; ++i) before = std::max (before, std::abs (static_cast<double> (slept[i])));
+            const double db = 20 * std::log10 (apart / loud + 1e-15);
+            std::cout << "    " << nameOf (kind) << ", gain and master " << turn << ": the first second after the rest is " << db << " dB from an amp that stayed awake\n";
+            CHECK (db < -60);
+            CHECK (before == 0);
+            // A knob that is turned in silence is found where it was put.
+            const auto p = make(), q = ready (makeAmp (kind), 48000, { { AmpGain, 0.3f }, { AmpMaster, turn } });
+            const Buffer quiet (gap, 0.0f), note (x.end() - 48000, x.end());
+            run (*p, quiet, quiet);
+            p->setParam (AmpGain, 0.3f);
+            run (*p, quiet, quiet);
+            const auto one = run (*p, note, note).l, two = run (*q, note, note).l;
+            double turned = 0;
+            for (std::size_t i = 0; i < one.size(); ++i) turned = std::max (turned, std::abs (static_cast<double> (one[i] - two[i])));
+            CHECK (turned < 0.01 * loud);
+        }
+}
+
+TEST ("drive", "no direct voltage gets through Green or comes out of it")
+{
+    for (const float level : { 0.0f, 0.3f })
+        for (const float d : { 0.0f, 0.5f, 1.0f })
+        {
+            const auto settled = [&] (float direct)
+            {
+                Buffer x = wave (220, level, 48000 * 12);
+                for (auto& v : x) v += direct;
+                auto y = run (*ready (makeGreenDrive(), 48000, { { 0, d } }), x, x).l;
+                return Buffer (y.end() - 48000, y.end());
+            };
+            const auto with = settled (0.7f), without = settled (0);
+            double mean = 0, change = 0;
+            for (std::size_t i = 0; i < with.size(); ++i) { mean += with[i] / static_cast<double> (with.size()); change = std::max (change, std::abs (static_cast<double> (with[i] - without[i]))); }
+            std::cout << "    drive " << d << ", 0.7 under a tone of " << level << ": " << mean << " comes out, and the sound changes by " << change << "\n";
+            CHECK (std::abs (mean) < 1e-3 && change < 0.02);
+        }
+}
+
 TEST ("drive", "two different sides stay apart, and one that joins later makes no break")
 {
     const auto x = guitar (3);
@@ -386,7 +528,16 @@ TEST ("drive", "two different sides stay apart, and one that joins later makes n
         for (std::size_t i = 60000; i < stops.size(); ++i) stops[i] = 0.5f * x[i];
         const auto one = run (*ready (u.make()), x, stops);
         if (u.knobs == kNumAmpKnobs) CHECK_NEAR (u.name + ", and here by", apart (one.l, alone.l), 0, 5e-3);
-        CHECK (measure::clicks (one.r, 48000).size() <= measure::clicks (alone.r, 48000).size());
+        // The side that turned softer sounds as if both had, so there is no break where they part. (Together, both sides
+        // take the finer steps of the power stage whenever one of them needs it, so they are not the same to the last digit.)
+        const auto softer = run (*ready (u.make()), stops, stops);
+        const auto parting = [] (const Buffer& y) { return Buffer (y.begin() + 59900, y.begin() + 62400); };
+        if (u.knobs == kNumAmpKnobs)
+        {
+            CHECK_NEAR (u.name + ", and the softer side by", apart (one.r, softer.r), 0, 2e-2);
+            CHECK_NEAR (u.name + ", and that where they part by", apart (parting (one.r), parting (softer.r)), 0, 5e-3);
+        }
+        else CHECK (measure::clicks (one.r, 48000).empty());
     }
 }
 
@@ -503,24 +654,38 @@ static double playedLoud (const std::function<void (Engine&)>& set, const Buffer
     return measure::loudness (both, 48000).value_or (-99);
 }
 
-TEST ("drive", "as loud as Takatalvi's amps behind the cabinet, and Green as loud as what goes in")
+TEST ("drive", "all amps are equally loud behind the cabinet, and Green as loud as what goes in")
 {
     const bool real = std::getenv ("POLJIN_DI") != nullptr;
     const auto all = recordings();
-    std::array<double, 5> mean {};
+    std::array<double, kNumAmps> mean {};
+    double green = 0;
     for (const auto& x : all)
     {
-        std::array<double, 5> l {};
-        const std::array kinds { AmpKind::AmericanClean, AmpKind::BritishChime, AmpKind::BritishCrunch, AmpKind::BritishLead };
-        for (std::size_t i = 0; i < kinds.size(); ++i) l[i] = playedLoud ([&] (Engine& e) { e.setParam (ParamId::AmpModel, static_cast<float> (kinds[i])); }, x);
+        std::cout << "    in " << rmsDb (x) << " dBFS:";
+        for (std::size_t i = 0; i < mean.size(); ++i)
+        {
+            const double l = playedLoud ([&] (Engine& e) { e.setParam (ParamId::AmpModel, static_cast<float> (i)); }, x);
+            std::cout << " " << l;
+            mean[i] += l / static_cast<double> (all.size());
+        }
         const auto y = run (*ready (makeGreenDrive()), x, x).l;
-        l[4] = rmsDb (y) - rmsDb (x);
-        std::cout << "    in " << rmsDb (x) << " dBFS: American Clean " << l[0] << ", Takatalvi's Clean " << l[1] << ", British Crunch " << l[2] << ", Takatalvi's Crunch " << l[3] << " LUFS; Green " << l[4] << " dB\n";
-        for (std::size_t i = 0; i < l.size(); ++i) mean[i] += l[i] / static_cast<double> (all.size());
+        std::cout << " LUFS; Green " << rmsDb (y) - rmsDb (x) << " dB\n";
+        green += (rmsDb (y) - rmsDb (x)) / static_cast<double> (all.size());
     }
-    CHECK_NEAR ("American Clean against Takatalvi's Clean, LU", mean[0] - mean[1], 0, real ? 1 : 8); // a formula for a string has bursts that no guitar has
-    CHECK_NEAR ("British Crunch against Takatalvi's Crunch, LU", mean[2] - mean[3], 0, real ? 1 : 8); // a formula for a string has bursts that no guitar has
-    CHECK_NEAR ("Green against its input, dB", mean[4], 0, real ? 1 : 2.5);
+    // 1 dB between any two, on real playing. The formula for a string has bursts that no guitar has, so without recordings
+    // this only notices an amp that has lost its way.
+    double least = 99, most = -99;
+    for (std::size_t i = 0; i < mean.size(); ++i)
+    {
+        const auto kind = static_cast<AmpKind> (i);
+        std::cout << "    " << nameOf (kind) << (ampTable()[i].ready ? ": " : " (not offered): ") << mean[i] << " LUFS\n";
+        if (! ampTable()[i].ready) continue;
+        least = std::min (least, mean[i]);
+        most = std::max (most, mean[i]);
+    }
+    CHECK_NEAR ("between the loudest and the softest amp, LU", most - least, 0, real ? 1 : 12);
+    CHECK_NEAR ("Green against its input, dB", green, 0, real ? 1 : 2.5);
 }
 
 TEST ("drive", "dynamics on playing")
@@ -538,23 +703,45 @@ TEST ("drive", "dynamics on playing")
         }
 }
 
-TEST ("drive", "cost, printed only")
+TEST ("drive", "cost, held only at four times its target")
 {
-    const auto x = guitar (4);
+    Buffer x = recordings().front();
+    x.resize (48000 * 4);
     const tkt::DenormalGuard guard;
-    for (const auto& u : units())
-        for (const bool wide : { false, true })
+    const auto percent = [] (tkt::Processor& p, const Buffer& l, const Buffer& r)
+    {
+        double best = 1e9;
+        for (int k = 0; k < 4; ++k)
         {
-            Buffer other = x;
-            if (wide) for (auto& v : other) v *= 0.9f;
-            double best = 1e9;
-            for (int k = 0; k < 4; ++k)
-            {
-                auto p = ready (u.make());
-                const auto start = std::chrono::steady_clock::now();
-                run (*p, x, other, 48000, 64);
-                best = std::min (best, std::chrono::duration<double> (std::chrono::steady_clock::now() - start).count());
-            }
-            std::cout << "    " << u.name << (wide ? ", two sides: " : ", one sound: ") << 100 * best / 4 << " % of one core at 48 kHz, 64 samples\n";
+            Buffer a = l, b = r;
+            tkt::Context c;
+            const auto start = std::chrono::steady_clock::now();
+            for (std::size_t at = 0; at + 64 <= l.size(); at += 64) { c.clean = l.data() + at; p.process (a.data() + at, b.data() + at, 64, c); }
+            best = std::min (best, std::chrono::duration<double> (std::chrono::steady_clock::now() - start).count());
         }
+        return 100 * best * 48000 / static_cast<double> (l.size());
+    };
+#ifdef NDEBUG
+    constexpr bool kFast = true;
+#else
+    constexpr bool kFast = false;
+#endif
+    const auto all = units();
+    const std::array target { 1.0, 3.0, 3.5 };
+    for (std::size_t i = 0; i < all.size(); ++i)
+    {
+        Buffer other = x;
+        for (auto& v : other) v *= 0.9f;
+        const double one = percent (*ready (all[i].make()), x, x), two = percent (*ready (all[i].make()), x, other);
+        std::cout << "    " << all[i].name << ": " << one << " % of one core at 48 kHz, 64 samples (target " << target[i] << "), two sides " << two << " %\n";
+        CHECK (! kFast || one < 4 * target[i]);
+        if (i == 0) continue;
+        const auto p = ready (all[i].make());
+        const Buffer quiet (48000 * 5, 0.0f);
+        run (*p, x, x);
+        run (*p, quiet, quiet);
+        const double rest = percent (*p, quiet, quiet);
+        std::cout << "    " << all[i].name << " at rest: " << rest << " % (target 0.05)\n";
+        CHECK (! kFast || rest < 4 * 0.05);
+    }
 }

@@ -6,13 +6,13 @@
 
 namespace poljin::drive {
 
-/** Lets an amp rest once nothing goes in and nothing has come out for a second. All that it remembers stays as it is, so
+/** Lets an amp rest once nothing goes in and nothing has come out for four seconds. All that it remembers stays as it is, so
     the first sample that is not silence finds it as if it had run all the time. By then every bias and supply voltage has
-    settled: the slowest of them takes a twentieth of that. It decides sample by sample, whatever the blocks are. */
+    settled. It decides sample by sample, whatever the blocks are. */
 class Rest
 {
 public:
-    void prepare (double sampleRate) noexcept { needs_ = static_cast<int> (sampleRate); wake(); knobs_.fill (-1); }
+    void prepare (double sampleRate) noexcept { needs_ = static_cast<int> (4 * sampleRate); wake(); knobs_.fill (-1); }
     void wake() noexcept { quiet_ = 0; }
     bool resting() const noexcept { return quiet_ >= needs_; }
     /** For a knob that may be set again and again to where it already is. */
