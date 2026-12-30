@@ -18,7 +18,7 @@ inline double smoothstep (double from, double to, double x) noexcept
     return u * u * (3 - 2 * u);
 }
 
-/** Follows the pitch of a single note, 60 to 1500 Hz, with McLeod's normalised square difference at 11 or 12 kHz, 250 times a
+/** Follows the pitch of a single note, B0 (30 Hz) to 1500 Hz at every sample rate, with McLeod's normalised square difference at 11 or 12 kHz, 250 times a
     second. The middle of what it looks at is 11 to 18 ms old. It also tells a note from a chord, and finds a chord's partials.
     Doubt is settled by likeness to the note before, like in ÄfÄX's src/dsp/WaveMarks.h. */
 class Pitch
@@ -31,8 +31,9 @@ public:
     {
         every_ = rate < 70000 ? 4 : rate < 140000 ? 8 : 16;
         rate_ = rate / every_;
+        longest_ = std::min (kLongest, static_cast<int> (rate_ / kLowest));
         for (std::size_t k = 0; k < 2; ++k) top_[k].c = tkt::tone::lowPass (3200, k == 0 ? 0.541 : 1.307, rate);
-        cut_.c = tkt::tone::highPass (45, 0.7, rate);
+        cut_.c = tkt::tone::highPass (25, 0.7, rate);
         for (std::size_t i = 0; i < kFrame; ++i)
         {
             const double t = 2 * tkt::tone::kPi * static_cast<double> (i) / kFrame;
@@ -88,7 +89,8 @@ public:
     static constexpr double seconds() noexcept { return 0.004; }
 
 private:
-    static constexpr int kFrame = 2048, kWindow = 240, kLongest = 200, kShortest = 8, kHop = 48;
+    static constexpr int kFrame = 2048, kWindow = 240, kLongest = 400, kShortest = 8, kHop = 48;
+    static constexpr double kLowest = 30; // Hz
 
     void listen() noexcept
     {
@@ -111,20 +113,20 @@ private:
             other += to * to - from * from;
             c[lag] = static_cast<float> (2 * static_cast<double> (c[lag]) / (r + 1e-9));
         }
-        const auto isPeak = [&] (int k) { return k >= kShortest && k <= kLongest && c[idx (k)] >= c[idx (k - 1)] && c[idx (k)] > c[idx (k + 1)]; };
+        const auto isPeak = [&] (int k) { return k >= kShortest && k <= longest_ && c[idx (k)] >= c[idx (k - 1)] && c[idx (k)] > c[idx (k + 1)]; };
 
         // The first hill after the one around zero that is nearly as high as the highest.
         int start = 1;
-        while (start < kLongest && c[idx (start)] > 0.2f) ++start;
+        while (start < longest_ && c[idx (start)] > 0.2f) ++start;
         float best = 0;
-        for (int k = std::max (start, kShortest); k <= kLongest; ++k) if (isPeak (k)) best = std::max (best, c[idx (k)]);
+        for (int k = std::max (start, kShortest); k <= longest_; ++k) if (isPeak (k)) best = std::max (best, c[idx (k)]);
         int chosen = 0;
-        for (int k = std::max (start, kShortest); k <= kLongest && chosen == 0; ++k) if (isPeak (k) && c[idx (k)] >= 0.93f * best) chosen = k;
+        for (int k = std::max (start, kShortest); k <= longest_ && chosen == 0; ++k) if (isPeak (k) && c[idx (k)] >= 0.93f * best) chosen = k;
         if (hz_ > 0 && clear_ > 0 && chosen > 0)
         {
             // Stay with the note that is there, unless the shorter answer is as good for a while.
             const int last = static_cast<int> (std::lround (rate_ / hz_)), reach = std::max (1, last / 25);
-            for (int k = std::max (kShortest, last - reach); k <= std::min (kLongest, last + reach); ++k)
+            for (int k = std::max (kShortest, last - reach); k <= std::min (longest_, last + reach); ++k)
                 if (isPeak (k) && c[idx (k)] > 0.88f * best && std::abs (chosen - k) > reach)
                 {
                     above_ = c[idx (chosen)] > 0.985f * c[idx (k)] ? above_ + 1 : 0;
@@ -133,7 +135,7 @@ private:
                 }
         }
         const double found = chosen > 0 ? rate_ / exact (c, chosen) : 0;
-        const bool one = chosen > 0 && best > 0.86f && hasGround (x, found);
+        const bool one = chosen > 0 && best > 0.86f && hasGround (found);
         clear_ = one ? 1 : 0;
         sure_ = one ? smoothstep (0.90, 0.985, static_cast<double> (best)) : 0;
         if (! one) { confirmed_ = 0; candidate_ = 0; return; }
@@ -168,15 +170,16 @@ private:
         return period;
     }
     /** Two notes repeat after a time that belongs to neither, a ground note that nobody plays. A true one is heard. */
-    template <typename X>
-    bool hasGround (const X& x, double hz) const noexcept
+    bool hasGround (double hz) const noexcept
     {
-        constexpr std::size_t n = kWindow + kLongest, harmonics = 6;
+        // Two swings of it, or it can't be told from the partial over it
+        constexpr std::size_t harmonics = 6;
+        const std::size_t n = static_cast<std::size_t> (std::clamp (2 * rate_ / hz, 440.0, 800.0));
         std::array<float, harmonics> twice, a {}, b {};
         for (std::size_t h = 0; h < harmonics; ++h) twice[h] = static_cast<float> (2 * std::cos (2 * tkt::tone::kPi * static_cast<double> (h + 1) * hz / rate_));
         for (std::size_t i = 0; i < n; ++i)
         {
-            const float in = x[i] * hann_[i * kFrame / n];
+            const float in = line_[static_cast<std::size_t> ((at_ - static_cast<int> (i)) & (kFrame - 1))] * hann_[i * kFrame / n];
             for (std::size_t h = 0; h < harmonics; ++h)
             {
                 const float y = in + twice[h] * a[h] - b[h];
@@ -244,7 +247,7 @@ private:
     std::array<std::size_t, kFrame / 2> back_ {};
     std::array<Peak, kPeaks> peaks_ {};
     double rate_ = 12000, hz_ = 0, sure_ = 0, candidate_ = 0;
-    int every_ = 4, at_ = 0, skip_ = 0, hop_ = 0, frames_ = 0, confirmed_ = 0, clear_ = 0, above_ = 0;
+    int every_ = 4, longest_ = kLongest, at_ = 0, skip_ = 0, hop_ = 0, frames_ = 0, confirmed_ = 0, clear_ = 0, above_ = 0;
 };
 
 /** When a string is struck and when it is let go, from the clean string. */

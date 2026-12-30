@@ -7,12 +7,14 @@
 #include "measure/Fft.h"
 #include "measure/Wav.h"
 #include <tkt/DenormalGuard.h>
+#include <atomic>
 #include <chrono>
 #include <complex>
 #include <filesystem>
 #include <limits>
 #include <numbers>
 #include <optional>
+#include <thread>
 
 using namespace poljin;
 using namespace testtools;
@@ -204,6 +206,37 @@ TEST ("dynamics", "Paine's classics: attack and release")
     CHECK_NEAR ("  half, ms, for a published 1100 at 63 %", t[1], 760, 350);
     t = times (kFet, 0.4, 0.4, 1);
     print ("Studio FET, defaults", t);
+}
+
+TEST ("dynamics", "Paine's opto: a loud first note after a rest doesn't jump out")
+{
+    // The takes begin after two seconds of nothing, their highest peak at 0 dBFS, and so does a chord that is there at once.
+    auto all = takes();
+    all.push_back ({ "a chord at once", {} });
+    for (std::size_t i = 0; i < samples (1); ++i)
+    {
+        double v = 0;
+        for (const double hz : { 82.41, 123.47, 164.81, 207.65 }) v += std::sin (kTau * hz * static_cast<double> (i) / kRate) * std::exp (-static_cast<double> (i) / (0.6 * kRate));
+        all.back().x.push_back (static_cast<float> (v));
+    }
+    double most = -99, settled = 99;
+    for (const auto& t : all)
+    {
+        Buffer x (samples (2), 0.0f);
+        x.insert (x.end(), t.x.begin(), t.x.begin() + static_cast<std::ptrdiff_t> (std::min (t.x.size(), samples (6))));
+        const auto gain = static_cast<float> (gainOf (-measure::samplePeakDb (x)));
+        for (auto& v : x) v *= gain;
+        for (const double squeeze : { 0.5, 1.0 })
+            for (const double attack : { 0.4, 1.0 })
+            {
+                const double peak = measure::samplePeakDb (play (*make (kOpto, { { Squeeze, squeeze }, { Attack, attack }, { PaineBlend, 1 } }), x).l);
+                if (peak > 2.5) std::cout << "    " << t.name << ", Squeeze " << squeeze << ", Attack " << attack << ": " << peak << " dBFS\n";
+                most = std::max (most, peak);
+                settled = std::min (settled, peak);
+            }
+    }
+    CHECK_NEAR ("highest peak out for 0 dBFS in, dB", most, 0, 2.5); // a sound that is there from one sample to the next gets a little past
+    CHECK (settled > -8); // and the stroke still stands out over the -10 dBFS where the cell settles
 }
 
 TEST ("dynamics", "Paine's classics: distortion")
@@ -474,6 +507,49 @@ TEST ("dynamics", "Railo's key: one that is chosen is right from the first note,
             const auto got = heard (y, 0.3 * static_cast<double> (k) + 0.2, 0.12);
             CHECK (got && std::abs (*got - *inKey (root, notes[k], 2)) < 0.3);
         }
+    }
+}
+
+TEST ("dynamics", "Railo's harmony: low strings down to B0 get their own interval at every rate")
+{
+    // The third above in C major. Where the listener hears no note, the voice stands an octave up.
+    for (const double rate : { 44100.0, 48000.0, 88200.0, 96000.0, 192000.0 })
+    {
+        int wrong = 0, count = 0;
+        for (const int note : { 23, 24, 26, 28, 29, 31, 33, 35, 36, 38, 40 })
+        {
+            Buffer x (samples (2, rate));
+            const double hz = 440 * std::exp2 ((note - 69) / 12.0);
+            for (int h = 1; h <= 25 && h * hz < 6000; ++h)
+                for (std::size_t i = 0; i < x.size(); ++i)
+                {
+                    const double t = static_cast<double> (i) / rate;
+                    x[i] += static_cast<float> (0.1 * (h == 1 ? 0.5 : 1) / h * std::exp (-t * (0.3 + 0.2 * h)) * std::min (1.0, t / 0.001) * std::sin (kTau * h * hz * t + h));
+                }
+            const auto y = play (*make (kHarmony, { { menuIndex (1), 2 }, { Down, 0 }, { Up, 1.0 / 6 }, { Dry, 0 }, { Tone, 1 } }, rate), x, rate).l;
+            // Which of the semitones up to an octave has the most power on its first three partials, in the last 1.4 s
+            int best = 0;
+            double most = 0;
+            for (int by = 0; by <= 12; ++by)
+            {
+                double power = 0;
+                for (int h = 1; h <= 3; ++h)
+                {
+                    std::complex<double> sum;
+                    const std::size_t n = samples (1.4, rate), from = y.size() - n;
+                    const auto turn = std::polar (1.0, -kTau * h * hz * std::exp2 (by / 12.0) / rate);
+                    std::complex<double> at = 1;
+                    for (std::size_t i = 0; i < n; ++i, at *= turn) sum += static_cast<double> (y[from + i]) * (0.5 - 0.5 * std::cos (kTau * static_cast<double> (i) / static_cast<double> (n))) * at;
+                    power += std::norm (sum);
+                }
+                if (power > most) { most = power; best = by; }
+            }
+            ++count;
+            if (best == *inKey (0, note, 2) - note) continue;
+            ++wrong;
+            std::cout << "    " << rate << " Hz, note " << note << ": " << best << " semitones up\n";
+        }
+        CHECK_NEAR ("at " + std::to_string (static_cast<int> (rate)) + " Hz, wrong of " + std::to_string (count), wrong, 0, 0);
     }
 }
 
@@ -779,6 +855,46 @@ TEST ("dynamics", "tuner: in the engine it mutes with a fade, and costs nothing 
     CHECK (100 * best < 4);
 }
 
+TEST ("dynamics", "tuner: no block has to do all the work, and the blocks change nothing")
+{
+    for (const double rate : { 48000.0, 192000.0 })
+    {
+        const auto x = stiff (110, 0.0001, 1.5, 1, 0.0002, rate);
+        std::vector<double> least; // of each block, the shortest of many runs: other programs on the machine only ever add
+        std::vector<float> first;
+        for (int k = 0; k < 24; ++k)
+        {
+            Tuner t;
+            t.prepare (rate);
+            std::vector<float> said;
+            for (std::size_t at = 0, i = 0; at + 32 <= x.size(); at += 32, ++i)
+            {
+                const auto from = std::chrono::steady_clock::now();
+                t.listen (x.data() + at, 32);
+                const double one = std::chrono::duration<double> (std::chrono::steady_clock::now() - from).count();
+                if (k == 0) least.push_back (one); else least[i] = std::min (least[i], one);
+                said.push_back (t.read().hz);
+            }
+            if (k == 0) first = said;
+        }
+        const double longest = 100 * *std::max_element (least.begin(), least.end()) * rate / 32;
+        std::cout << "    at " << rate << " Hz the dearest block of 32 samples takes " << longest << " % of its time\n";
+        CHECK (longest < 12);
+        for (const std::size_t block : { 1u, 96u, 4096u })
+        {
+            Tuner t;
+            t.prepare (rate);
+            int differ = 0;
+            for (std::size_t at = 0; at + block <= x.size(); at += block)
+            {
+                t.listen (x.data() + at, static_cast<int> (block));
+                if ((at + block) % 32 == 0) differ += std::abs (t.read().hz - first[(at + block) / 32 - 1]) > 0;
+            }
+            CHECK_NEAR ("  in blocks of " + std::to_string (block) + ", readings that differ", differ, 0, 0);
+        }
+    }
+}
+
 TEST ("dynamics", "input step: any guitar comes to where the drives expect it")
 {
     double heardFor = 0; // seconds
@@ -852,6 +968,119 @@ TEST ("dynamics", "input step: any guitar comes to where the drives expect it")
         gains[k] = static_cast<double> (e.inputStep().gainDb());
     }
     CHECK_NEAR ("with the input knob 12 dB up, another answer by, dB", gains[1] - gains[0], 0, 0);
+}
+
+TEST ("dynamics", "input step: hum and hiss are not a guitar, and a quiet guitar over them is one")
+{
+    // What it says of `x`: the gain in dB, or nothing, and after how many seconds
+    const auto ask = [] (const Buffer& x, double& seconds) -> std::optional<double>
+    {
+        InputStep s;
+        s.prepare (kRate);
+        s.start();
+        std::size_t at = 0;
+        for (; at + 64 <= x.size() && s.state() == InputStep::State::Listening; at += 64) s.listen (x.data() + at, x.data() + at, 64);
+        seconds = static_cast<double> (at) / kRate;
+        CHECK (s.state() == InputStep::State::Done || s.state() == InputStep::State::Nothing);
+        return s.state() == InputStep::State::Done ? std::optional (static_cast<double> (s.gainDb())) : std::nullopt;
+    };
+    enum { Pure, Buzz, Hiss, Turning };
+    const auto noise = [] (int kind, double hz, double decibels, double length)
+    {
+        Buffer x (samples (length));
+        tkt::Rng rng (8);
+        for (std::size_t i = 0; i < x.size(); ++i)
+        {
+            const double t = static_cast<double> (i) / kRate, turn = kTau * hz * t;
+            double v = 0;
+            if (kind == Buzz) for (int h = 1; h < 40; ++h) v += std::sin (h * turn + h * h) / h; else v = std::sin (turn);
+            if (kind == Hiss) v = static_cast<double> (rng.gaussian());
+            if (kind == Turning) v *= gainOf (6 * std::sin (kTau * 0.4 * t)); // somebody walks about with the guitar on
+            x[i] = static_cast<float> (v);
+        }
+        const double gain = gainOf (decibels - rmsDb (x));
+        for (auto& v : x) v *= static_cast<float> (gain);
+        return x;
+    };
+    double seconds = 0;
+    const char* names[] { "hum", "buzz", "hiss", "hum that comes and goes" };
+    for (const int kind : { Pure, Buzz, Hiss, Turning })
+        for (const double hz : { 50.0, 60.0 })
+            for (const double level : { -58.0, -50.0, -40.0 })
+            {
+                const bool heard = ask (noise (kind, hz, level, 16), seconds).has_value();
+                if (heard) std::cout << "    " << names[kind] << " of " << hz << " Hz at " << level << " dBFS rms was taken for a guitar\n";
+                CHECK (! heard);
+                CHECK_NEAR (std::string (names[kind]) + ", seconds until it gives up", seconds, 12, 0.2);
+            }
+    // Weak pickups, played softly: 26 dB too quiet, with hum 14 dB under them, from the start or after somebody has read the text first
+    double worst = 0;
+    for (const auto& t : takes())
+        for (const double late : { 0.0, 6.0 })
+        {
+            auto x = noise (Buzz, 50, -58, 20);
+            for (std::size_t i = 0; i < t.x.size() && samples (late) + i < x.size(); ++i) x[samples (late) + i] += static_cast<float> (gainOf (-26)) * t.x[i];
+            const auto gain = ask (x, seconds);
+            CHECK (gain.has_value());
+            if (gain && std::getenv ("POLJIN_VERBOSE")) std::cout << "      " << t.name << ", " << late << " s late: " << *gain << " dB after " << seconds << " s\n";
+            if (gain) worst = std::max (worst, std::abs (*gain - 24));
+        }
+    CHECK_NEAR ("a quiet guitar is brought up by 24 dB, the most there is; farthest from it, dB", worst, 0, 6);
+}
+
+TEST ("dynamics", "input step: a run that is started as another one ends is a run of its own")
+{
+    // The new start() falls into the very block in which the old run ends. The sound's thread takes only the blocks that it is given, so
+    // however the threads are run, the new one can't have come to an end of its own.
+    for (const bool plays : { false, true })
+    {
+        const auto block = [&] (int k)
+        {
+            std::array<float, 64> y {};
+            if (plays) for (std::size_t i = 0; i < y.size(); ++i) y[i] = (k % 4 == 0 ? 0.5f : 0.1f) * (i % 2 == 0 ? 1.0f : -1.0f);
+            return y;
+        };
+        InputStep s;
+        s.prepare (1000);
+        s.start();
+        int length = 0;
+        while (s.state() == InputStep::State::Listening) { const auto y = block (length++); s.listen (y.data(), y.data(), 64); }
+        CHECK (s.state() == (plays ? InputStep::State::Done : InputStep::State::Nothing));
+
+        std::atomic<int> given { 0 }, taken { 0 };
+        std::atomic<bool> quit { false };
+        std::thread sound ([&]
+        {
+            for (int k = 0; ! quit;)
+            {
+                if (taken == given) { if (++k % 4096 == 0) std::this_thread::yield(); continue; }
+                const auto y = block (taken);
+                s.listen (y.data(), y.data(), 64);
+                ++taken;
+            }
+        });
+        const auto wait = [&] { while (taken != given) std::this_thread::yield(); };
+        tkt::Rng rng (3);
+        int wrong = 0;
+        for (int k = 0; k < 5000; ++k)
+        {
+            s.start();
+            given = given + length - 1;
+            wait();
+            given = given + 1;
+            for (int j = static_cast<int> (rng.uniform() * 400); j > 0; --j) std::atomic_signal_fence (std::memory_order_seq_cst);
+            s.start();
+            wait();
+            given = given + 2;
+            wait();
+            if (s.state() != InputStep::State::Listening || s.progress() > 0.2f) ++wrong;
+            given = (given + 3) / 4 * 4; // the guitar strikes again at the same places
+            wait();
+        }
+        quit = true;
+        sound.join();
+        CHECK_NEAR (plays ? "a guitar, wrong answers in 5000" : "silence, wrong answers in 5000", wrong, 0, 0);
+    }
 }
 
 //==============================================================================

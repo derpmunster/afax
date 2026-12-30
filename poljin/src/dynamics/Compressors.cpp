@@ -20,13 +20,14 @@ struct Kind
     double bite, settle;               ///< the first bite goes too far by this part, and lets go in so many seconds
     double bend, bendMore, uneven;     ///< odd harmonics, how they grow with each dB of reduction, and even ones
     double dark;                       ///< Hz where the highs fall off, 0 for nowhere
+    double trust;                      ///< dB that a stroke may be ahead of the reduction before the makeup waits for it, 0 for any
     double usual, share;               ///< the peaks of a guitar at the usual level, and how much of their loss is given back
 };
 
 // Published figures of each class, as far as they are remembered here, are in the tests.
-constexpr Kind country { -8, 25, 12, 4,  0.002, 20,  0.150, 20,  0.012,  0, 0, 1,        0.24, 0.140,  0.5, 0, 0,         7500, -11.85, 1 };
-constexpr Kind opto    { -8, 30, 4, 7,   0.003, 20,  0.028, 6,   0.008,  0.06, 0.5, 0.6, 0, 0.1,       0.25, 0, 0.012,    0, -13.7, 1 };
-constexpr Kind fet     { -8, 22, 12, 2,  0.00002, 40, 0.050, 22, 0.002,  0.08, 0.15, 0.6, 0, 0.1,       0.35, 0.03, 0.03,  0, -11.36, 1 };
+constexpr Kind country { -8, 25, 12, 4,  0.002, 20,  0.150, 20,  0.012,  0, 0, 1,        0.24, 0.140,  0.5, 0, 0,         7500, 0, -11.85, 1 };
+constexpr Kind opto    { -8, 30, 4, 7,   0.003, 20,  0.028, 6,   0.008,  0.06, 0.5, 0.6, 0, 0.1,       0.25, 0, 0.012,    0, 10, -13.7, 1 };
+constexpr Kind fet     { -8, 22, 12, 2,  0.00002, 40, 0.050, 22, 0.002,  0.08, 0.15, 0.6, 0, 0.1,       0.35, 0.03, 0.03,  0, 0, -11.36, 1 };
 
 /** A compressor with a fixed threshold. The sound has nothing in its way but a gain and a soft bend, so the untouched one
     can be blended in without holes. */
@@ -48,13 +49,14 @@ public:
         long_ = perSample (10.0 / Grid::kStep, rate_);
         block_ = perSample (0.030, rate_);
         ease_ = perSample (0.000025, rate_);
+        wait_ = perSample (0.000012, rate_);
         dark_ = k_->dark > 0 ? 1 - std::exp (-2 * kPi * k_->dark / rate_) : 1;
         reset();
     }
     void reset() noexcept override
     {
         resetKnobs();
-        peak_ = late_ = steady_ = quick_ = slow_ = down_ = memory_ = 0;
+        peak_ = late_ = steady_ = quick_ = slow_ = down_ = memory_ = held_ = 0;
         dull_ = offset_ = D2 (0.0);
         tune (0);
         gain_ = makeup_.now;
@@ -66,7 +68,8 @@ public:
             slideKnobs();
             if (grid_()) tune (Grid::kStep);
             const D2 x (tame (l[i]), tame (r[i])), size = abs (x);
-            const double floor = floor_.next(), least = least_.next(), makeup = makeup_.next();
+            const double floor = floor_.next(), least = least_.next();
+            double makeup = makeup_.next();
             peak_ = std::max (std::max (size.left(), size.right()), peak_ * fall_);
 
             double want = 0;
@@ -94,6 +97,15 @@ public:
             down_ = now > 1.0e-4 ? now : 0; // a hundred-thousandth: nobody hears it end
             if (down_ == 0) quick_ = slow_ = 0;
 
+            if (k_->trust > 0)
+            {
+                // Makeup is for what the cell has taken away. A loud stroke after a rest meets a cell that is still dark, and with all
+                // the makeup on top it would jump out. So that waits, as much of it as the cell is behind, and comes as the cell grips.
+                double behind = want - down_ - k_->trust;
+                behind = behind > 0 ? std::min (behind, kDb * std::log (std::max (1.0, makeup))) : 0;
+                held_ += (behind - held_) * (behind > held_ ? wait_ : attack_);
+                if (held_ > 1.0e-5) makeup *= std::exp (-held_ / kDb); else held_ = 0;
+            }
             gain_ += (makeup * (down_ > 0 ? std::exp (-down_ / kDb) : 1) - gain_) * ease_; // a gain that jumps from one sample to the next is a tick
             const double gain = gain_;
             const D2 u = x * D2 (gain), b (k_->bend + k_->bendMore * down_), v = u * b;
@@ -133,10 +145,10 @@ private:
     }
 
     const Kind* k_;
-    double rate_ = 48000, fall_ = 0, settle_ = 1, lately_ = 1, long_ = 1, block_ = 1, dark_ = 1, ease_ = 1;
+    double rate_ = 48000, fall_ = 0, settle_ = 1, lately_ = 1, long_ = 1, block_ = 1, dark_ = 1, ease_ = 1, wait_ = 1;
     double attack_ = 1, release_ = 1, slowRelease_ = 1;
     Ramp floor_, least_, makeup_;
-    double peak_ = 0, late_ = 0, steady_ = 0, quick_ = 0, slow_ = 0, down_ = 0, memory_ = 0, gain_ = 1;
+    double peak_ = 0, late_ = 0, steady_ = 0, quick_ = 0, slow_ = 0, down_ = 0, memory_ = 0, held_ = 0, gain_ = 1;
     D2 dull_, offset_;
 };
 

@@ -198,6 +198,7 @@ public:
         rate_ = rate;
         horn_.prepare (static_cast<int> (0.006 * rate));
         drum_.prepare (static_cast<int> (0.006 * rate));
+        // They move against each other, so where they meet their powers add up and not their waves: 3 dB down each.
         low_.c = lowPass (800, 0.7071, rate);
         high_.c = highPass (800, 0.7071, rate);
         beam_.set (2500, rate);
