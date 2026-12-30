@@ -21,11 +21,12 @@ const std::array<AmpInfo, kNumAmps>& ampTable() noexcept
 
 namespace {
 
-/** And all of them down by this much: a guitar at -18 dBFS rms comes out near -16 LUFS, with room for its peaks. */
+/** And all of them down by this much: a guitar at -18 dBFS rms, which the input step aims for, comes out near -13 LUFS. */
 constexpr double kDown = -6;
 /** In dB, for each amp: what makes all of them equally loud with every knob in the middle, into the 2x12 open, as the mean
-    of twelve recorded guitar parts. British Crunch is the measure. The test is in DriveTests.cpp. */
-constexpr std::array<double, kNumAmps> kTrims { 1.9, -2, 0, 0.4, -3.5, 2.8, -5.9 };
+    of twelve recorded guitar parts of -18 dBFS rms each. The clean ones leave the peaks as they are, so they gain on the others
+    where a part has high ones, and stand up to half a dB lower for that. The test is in DriveTests.cpp. */
+constexpr std::array<double, kNumAmps> kTrims { -1.1, -0.3, -0.4, 1.0, -1.9, 4.5, -8.4 };
 
 /** Presence and Sag behind an amp that has none of its own. In the middle both change nothing, to the last bit: what they add
     is then 0 times something. Presence is a shelf from 2 kHz up, 6 dB either way. Sag takes up to 5 dB away from what is
