@@ -34,7 +34,8 @@ static constexpr std::array<PedalInfo, kNumPedalTypes> table { {
       { { { "mode", "Mode", { "Torn", "Round", "Wall", "Octave" }, 4 } } }, 1, false },
     { PedalType::Railo, "railo", "Railo", "Octave & Harmony", "Adds an octave or a harmony, or bends the pitch",
       { { { "down", "Down", 0.6f }, { "up", "Up", 0.0f }, { "dry", "Dry", 0.7f }, { "tone", "Tone", 0.5f } } }, 4,
-      { { { "mode", "Mode", { "Octaves", "Harmony", "Bend" }, 3 }, { "key", "Key", { "Follow", "Hold" }, 2 } } }, 2, false },
+      { { { "mode", "Mode", { "Octaves", "Harmony", "Bend" }, 3 }, { "key", "Key", { "Follow", "Hold", "C/Am", "Db/Bbm", "D/Bm", "Eb/Cm", "E/C#m", "F/Dm", "F#/D#m", "G/Em", "Ab/Fm", "A/F#m",
+          "Bb/Gm", "B/G#m" }, kKeyPlaces } } }, 2, false },
     { PedalType::Kide, "kide", "Kide", "Bitcrusher", "Crushes bits and sample rate",
       { { { "bits", "Bits", 0.4f }, { "rate", "Rate", 0.4f }, { "tone", "Tone", 0.6f }, { "blend", "Blend", 0.6f }, { "level", "Level", 0.5f } } }, 5,
       {}, 0, false },
@@ -116,8 +117,8 @@ std::unique_ptr<Processor> makePedal (PedalType t)
     }
     if (t == PedalType::Railo)
     {
-        const int harmony = v->add ({ makeHarmony(), kKeyParam, 2 }), bend = v->add ({ makePitchBend() });
-        for (const int key : { 0, 1 })
+        const int harmony = v->add ({ makeHarmony(), kKeyParam, kKeyPlaces }), bend = v->add ({ makePitchBend() });
+        for (int key = 0; key < kKeyPlaces; ++key)
         {
             v->at (0, key, 0);
             v->at (1, key, harmony, key);

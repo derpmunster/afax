@@ -414,7 +414,7 @@ TEST ("dynamics", "Railo's key: Hold keeps it, Follow goes along")
     p->reset();
     play (*p, song (0));
     CHECK (keyOf (*p) == 0);
-    p->setParam (kKeyParam, 1);
+    p->setParam (kKeyParam, 1.0f / (kKeyPlaces - 1));
     play (*p, song (6));
     CHECK (keyOf (*p) == 0);
     p->setParam (kKeyParam, 0);
@@ -422,6 +422,27 @@ TEST ("dynamics", "Railo's key: Hold keeps it, Follow goes along")
     while (keyOf (*p) != 6 && bars < 8) { play (*p, song (6)); ++bars; }
     std::cout << "    after 13 s in C, a change to F sharp is followed within " << 6.6 * bars << " s\n";
     CHECK (bars < 5);
+}
+
+TEST ("dynamics", "Railo's key: one that is chosen is right from the first note, whatever is played")
+{
+    for (const int root : { 0, 3, 11 })
+    {
+        const auto pedal = makePedal (PedalType::Railo);
+        const float place = menuValue (root + 2);
+        for (const auto& [i, v] : { std::pair { menuIndex (0), menuValue (1) }, std::pair { menuIndex (1), place }, std::pair<int, float> { Down, 0 }, std::pair<int, float> { Up, 1.0f / 6 }, std::pair<int, float> { Dry, 0 }, std::pair<int, float> { Tone, 1 } })
+            pedal->setParam (i, v);
+        pedal->prepare (kRate, 512);
+        pedal->reset();
+        std::vector<int> notes;
+        for (const int d : { 11, 9, 5, 2, 0, 4, 7 }) notes.push_back (50 + (root + 10) % 12 + d);
+        const auto y = play (*pedal, melody (notes, 0.3, [] (std::size_t, double) { return 0.0; })).l;
+        for (std::size_t k = 0; k < notes.size(); ++k)
+        {
+            const auto got = heard (y, 0.3 * static_cast<double> (k) + 0.2, 0.12);
+            CHECK (got && std::abs (*got - *inKey (root, notes[k], 2)) < 0.3);
+        }
+    }
 }
 
 TEST ("dynamics", "Railo's bend: at rest it is a wire, and it lands on a semitone")

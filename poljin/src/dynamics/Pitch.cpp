@@ -65,7 +65,7 @@ protected:
     semitones that is, and the voice is the played sound itself at that distance, so it bends and shakes with the hand.
     On a chord there is no single note, and a third above a chord is another chord: there the voices go to the octave, which is
     never wrong. */
-class Harmony final : public Shifting<2>
+class Harmony final : public Shifting<kKeyPlaces>
 {
 public:
     bool copyStateFrom (const Processor& other) noexcept override { *this = static_cast<const Harmony&> (other); return true; }
@@ -88,6 +88,7 @@ public:
         listener_.reset();
         tape_.reset();
         key_.reset();
+        choose();
         note_ = -1;
         other_ = -1;
         held_ = chord_ = otherFor_ = sinceStroke_ = 0;
@@ -148,6 +149,9 @@ private:
         return key_.interval (note_, v.sign * v.steps);
     }
 
+    int place() const noexcept { return static_cast<int> (std::lround (target (kMode) * (kKeyPlaces - 1))); }
+    void choose() noexcept { if (const int root = place() - 2; root >= 0 && key_.root() != root) key_.set (root); }
+
     /** News of the pitch, every 4 ms. */
     void follow() noexcept
     {
@@ -177,7 +181,7 @@ private:
             known_ = true;
             // The guitar may not be tuned to 440 Hz.
             off_ = std::clamp (off_ + 0.004 * (at - note_), -0.45, 0.45);
-            if (target (kMode) < 0.5 && held_ < 1)
+            if (place() == 0 && held_ < 1)
             {
                 key_.hear (note_, held_ < 0.05 + 1.5 * dt ? 0.15 : dt); // a short note counts as well
                 if (held_ < 0.05 + 1.5 * dt) key_.decide();
@@ -187,6 +191,7 @@ private:
     void turn() noexcept
     {
         tune (Grid::kStep);
+        choose();
         const double full = share();
         for (auto& v : voices_)
         {

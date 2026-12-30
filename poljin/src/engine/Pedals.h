@@ -33,7 +33,7 @@ struct KnobInfo
 struct Menu
 {
     std::string_view id, name;
-    std::array<std::string_view, kMaxModes> places {};
+    std::array<std::string_view, kMenuPlaces> places {};
     int count = 0;
 };
 

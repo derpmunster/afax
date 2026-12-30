@@ -32,6 +32,8 @@ public:
         for (int r = 0; r < 12; ++r) if (const double f = fit (r); f > most) { most = f; best = r; }
         root_ = best;
     }
+    /** The player has said it. What was heard is forgotten, so that following starts afresh from here. */
+    void set (int root) noexcept { heard_.fill (0); root_ = root; }
     /** Of the major key, 0 to 11. */
     int root() const noexcept { return root_; }
     bool has (int midi) const noexcept { return degree (midi) >= 0; }

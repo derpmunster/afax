@@ -29,3 +29,11 @@
 - **P15. Cabinets are voiced by hand towards curves of their class**, and their levels were set on four recordings. No
   recording is in the data.
 - **P16. An amp that clicks is not offered**, however well it follows ngspice (British Chime, British Lead).
+- **P17. The song's key is a menu on Railo itself**, not a setting of the whole plugin: Follow, Hold, or one of the twelve keys. It
+  stands where it is used and is saved with the board. Kantele gets the same menu. A key is right from the first note; Follow needs
+  a few.
+- **P18. P16 means no clicks at default gain.** So British Chime is offered, although it clicks on some notes with Gain at 0.8 and
+  above, and British Lead is not. Chime's faults stand in STATUS.md.
+- **P19. Bypass is stronger than the tuner.** The tuner makes the output silent, as a tuner pedal does, but a bypassed Poljin always
+  lets the sound through. The tuner reads in both cases.
+- **P20. `input_gain` belongs to the guitar.** The input step sets it, a project saves it, and no preset changes it.

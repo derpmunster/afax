@@ -18,7 +18,7 @@ class Voiced final : public Processor, public SlowTwin
 public:
     explicit Voiced (PedalType);
 
-    /** The next `places` of the first menu, or of all places of both menus counted as mode + 8 * second. */
+    /** A sound, and which of its parameters is its own switch with so many places. */
     struct Circuit { std::unique_ptr<Processor> sound; int modeParam = -1; int modes = 1; };
     /** Setting up only. Returns the circuit's number. */
     int add (Circuit);
@@ -61,7 +61,7 @@ private:
     const PedalInfo& info_;
     std::vector<Circuit> circuits_;
     std::vector<SlowTwin*> slow_;              ///< the same circuits, or null
-    std::array<std::array<Way, kMaxModes>, kMaxModes> ways_ {};
+    std::array<std::array<Way, kMenuPlaces>, kMenuPlaces> ways_ {};
     State s_;
     int fade_ = 960, unheard_ = 384, quietEnough_ = 48000, longest_ = 480000, end_ = 144000;
     std::vector<float> dryL_, dryR_, outL_, outR_;
