@@ -7,6 +7,9 @@
 /** What stands beside Takatalvi's in Tuisku, Revontuli, Kaiku and Usva. Knobs have the pedal's own numbers. */
 namespace poljin {
 
+/** Tuisku's Harmonic. */
+std::unique_ptr<tkt::Processor> makeHarmonic();
+
 /** Revontuli's Chorus, Lamp and Rotary. */
 std::unique_ptr<tkt::Processor> makeChorus();
 std::unique_ptr<tkt::Processor> makeLamp();

@@ -42,7 +42,7 @@ static constexpr std::array<PedalInfo, kNumPedalTypes> table { {
       { { { "mode", "Mode", { "By hand", "Playing", "In time" }, 3 } } }, 1, false },
     { PedalType::Tuisku, "tuisku", "Tuisku", "Tremolo & Chop", "Chops the sound in time with the song",
       { { { "depth", "Depth", 0.8f }, { "speed", "Speed", 0.5f }, { "shape", "Shape", 0.5f }, { "swing", "Swing", 0.0f }, { "blend", "Blend", 1.0f } } }, 5,
-      { { { "mode", "Mode", { "Tremolo", "Stutter", "Gate" }, 3 } } }, 1, false },
+      { { { "mode", "Mode", { "Tremolo", "Stutter", "Gate", "Harmonic" }, 4 } } }, 1, false },
     { PedalType::Revontuli, "revontuli", "Revontuli", "Phaser, Flanger & Chorus", "Slow moving colors, a chorus and a rotary speaker",
       { { { "speed", "Speed", 0.25f }, { "depth", "Depth", 0.6f }, { "feedback", "Feedback", 0.4f }, { "colour", "Color", 0.5f }, { "blend", "Blend", 0.5f } } }, 5,
       { { { "mode", "Mode", { "Phaser", "Flanger", "Chorus", "Lamp vibe", "Rotary" }, 5 } } }, 1, false },
@@ -100,6 +100,7 @@ std::unique_ptr<Processor> makePedal (PedalType t)
         v->at (2, 0, v->add ({ makeWall() }));
         v->at (3, 0, v->add ({ makeOctave() }));
     }
+    if (t == PedalType::Tuisku) v->at (3, 0, v->add ({ makeHarmonic() }));
     if (t == PedalType::Revontuli)
     {
         v->at (2, 0, v->add ({ makeChorus() }));

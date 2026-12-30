@@ -44,7 +44,7 @@ struct Place { PedalType type; int mode, voice; };
 const std::vector<Place>& places()
 {
     static const std::vector<Place> all { { PedalType::Kaiku, 0, 1 }, { PedalType::Kaiku, 0, 2 }, { PedalType::Kaiku, 0, 3 }, { PedalType::Usva, 2, 0 }, { PedalType::Usva, 3, 0 }, { PedalType::Usva, 4, 0 },
-        { PedalType::Revontuli, 2, 0 }, { PedalType::Revontuli, 3, 0 }, { PedalType::Revontuli, 4, 0 } };
+        { PedalType::Revontuli, 2, 0 }, { PedalType::Revontuli, 3, 0 }, { PedalType::Revontuli, 4, 0 }, { PedalType::Tuisku, 3, 0 } };
     return all;
 }
 std::string nameOf (const Place& c)
@@ -1356,5 +1356,52 @@ TEST ("space", "motion: wide from one string, and whole in mono")
             CHECK_NEAR ("  the most a third of an octave loses in mono, dB", loss, 0, blend < 1 ? 3 : 4.5);
             CHECK (alike < 0.97);
         }
+    }
+}
+
+TEST ("space", "harmonic: lows and highs take turns in time with the song, and the phase between them swings")
+{
+    const auto of = [] (double hz, double bpm, Turns turns)
+    {
+        turns.push_back ({ 0, 1 });
+        return play (*make ({ PedalType::Tuisku, 3, 0 }, turns), sine (hz, 9, 0.05f), kRate, 64, bpm).l;
+    };
+    constexpr double hop = 0.005;
+    for (const auto& [bpm, speed, beats] : { std::array { 120.0, 3.0 / 12, 0.5 }, std::array { 97.0, 0.5, 0.25 }, std::array { 60.0, 1.0 / 12, 1.0 } })
+    {
+        const Turns turns { { 1, speed }, { 2, 0 } };
+        const auto low = levels (of (100, bpm, turns), 100, hop), high = levels (of (5000, bpm, turns), 5000, hop);
+        // Loudness, not dB: the lows at 100 Hz and the highs at 5 kHz against each other
+        std::vector<double> a, b;
+        for (const double v : low) a.push_back (std::pow (10, v / 20));
+        for (std::size_t i = 0; i < high.size() && i < a.size(); ++i) b.push_back (std::pow (10, high[i] / 20));
+        a.resize (b.size());
+        const double due = bpm / 60 / beats;
+        std::cout << "    " << bpm << " bpm, " << beats << " beats, Depth 1: 100 Hz swings by " << swing (low) << " dB, 5 kHz by " << swing (high) << " dB, their likeness " << likeness (a, b) << "\n";
+        CHECK (swing (low) > 10 && swing (high) > 10 && likeness (a, b) < -0.85); // 100 Hz is measured over 30 ms, so it comes a little later
+        CHECK_NEAR ("  turns a second", turnsOf (a, hop), due, 0.02 * due);
+    }
+    for (const double depth : { 0.0, 0.4, 0.8 })
+    {
+        const auto one = [&] (double hz) { return play (*make ({ PedalType::Tuisku, 3, 0 }, { { 0, depth }, { 1, 0.25 }, { 2, 0 } }), sine (hz, 5, 0.05f)).l; };
+        std::cout << "    Depth " << depth << ": 100 Hz " << swing (levels (one (100), 100, hop)) << " dB, 5 kHz " << swing (levels (one (5000), 5000, hop)) << " dB\n";
+        if (depth == 0) CHECK (swing (levels (one (100), 100, hop)) < 0.05);
+    }
+    // The phase, at Depth 1
+    for (const double hz : { 200.0, 700.0, 2500.0 })
+    {
+        const auto x = of (hz, 120, { { 1, 0.25 }, { 2, 0 } });
+        const auto n = static_cast<std::size_t> (std::lround (std::ceil (0.01 * hz) * kRate / hz));
+        double least = 1e9, most = -1e9;
+        for (std::size_t at = 2 * kRate; at + n < 6 * kRate; at += 240)
+        {
+            std::complex<double> z;
+            for (std::size_t i = 0; i < n; ++i) z += static_cast<double> (x[at + i]) * std::polar (1.0, -2 * std::numbers::pi * hz * static_cast<double> (at + i) / kRate);
+            const double angle = std::remainder (std::arg (z) * 180 / std::numbers::pi + 90, 360); // a sine that goes in is at -90
+            least = std::min (least, angle);
+            most = std::max (most, angle);
+        }
+        std::cout << "    phase at " << hz << " Hz: from " << least << " to " << most << " degrees\n";
+        if (hz == 700) { CHECK_NEAR ("  all the way, degrees", most - least, 90, 12); }
     }
 }
