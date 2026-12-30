@@ -732,3 +732,13 @@ Tube leans the curve to one side: second overtone, rising with the level, as the
 Eetu: "Publish now, new reel after". Five new scenes, one for each effect that is new in 1.4, and all five play in the closing song; every other scene is v16's. Close relatives stay apart: Portsari sits between a phaser and a chorus, Hanuri between the fattener and the pitch correction, and Hella comes four scenes after Iikuu.
 
 **Majakka stands in the part with the long reverbs.** Its guitar plays in Kaivo's Hall 1978, and when the guitar stops, the light goes on sweeping over what rings. The hall is in the source there, so the source plays on through the tail (`rings`). **Portsari** gets the kicks and snares of NiilBongo's kit in a hall, because the drum loop has hits on every eighth and leaves a gate nothing to shut. **Tall hits:** one gain sets the whole film, so those two scenes go in 1.6 to 1.8 dB lower (`quieter`) and the film stays about as loud as v16. Approved by Eetu on 2026-12-29 ("Use it").
+
+## D174: Fourteen bass stacks for drum and bass (Eetu, 2026-12-30)
+"Let's create some contemporary drum and bass bass stacks. Some for bass character/boost, others for more wild 'solo' bass sound that are the highlight of a song portion." There was one before, *Reese With Teeth*, and it stays. The names begin alike, so the two kinds stand together under Electronic in the menu:
+
+- **Bass** (character and boost): Sub With Bite; Warm Roller; Liquid and Round; Reese Wide on Top; Heard on a Phone; Dancefloor Wall.
+- **Solo Bass** (the lead of a drop): Talking Machine; Metal Throat; Foghorn at the Harbor; Jump-Up Bounce; Cut to Pieces; Reese That Never Lands; Robot Two Octaves Up; Siren in the Breakdown.
+
+**The sub stays put.** Every effect that sweeps, spreads or cuts has Focus from 110 to 150 Hz up, or a Clean Low of its own. So the filter may do what it likes while the bottom stays even, and below 90 Hz the sides of a mono bass are at least 20 dB under the middle. The solo stacks start with some of Takakontti's Presence, which gives even a bare sine overtones to work on.
+
+**Solo means louder in the middle, not louder.** *Over the Top* sets how loud the mids are through its threshold, not its gain: with the Mid Threshold at -16 dB instead of -30, the growl comes up beside the sub. The level of each stack is then set to the middle of 12 basses, seven of them made for this at 174 BPM (`tools/reel/make_dnb_bass_loops.py`). `afax_preset_check` has `--bpm` for stacks that move in time, and `--stacks` takes names.

@@ -370,3 +370,9 @@ Brief: `docs/prompts/INSTALLER_1_0.md` (approved by Eetu, 2026-12-22). From here
 | Ten everyday stacks for vocals (D116) | done |
 | Version number, release notes | done; Eetu: "Publish now, new reel after" (2026-12-29) |
 | A demo reel with all 24 effects | done: reel v17, 6:54 (D173), approved by Eetu on 2026-12-29 ("Use it") |
+
+## After 1.4
+
+| Item | Status |
+| --- | --- |
+| Fourteen bass stacks for drum and bass (D174) | done, waits for Eetu's ears |
