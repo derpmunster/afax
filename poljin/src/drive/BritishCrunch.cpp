@@ -5,27 +5,31 @@ namespace poljin::drive {
 FollowerCurves::FollowerCurves (const TubeKind& t, double supply, double rk, double openGrid, double feed, double loadIn) : load (loadIn)
 {
     // The cathode's current is the plate's and the grid's together.
-    const auto solve = [&] (double open, double source, double r)
+    double g = 0;
+    const auto solve = [&] (double open, double source, double r, double sooner = 0.0)
     {
         return root (0, (supply - source) / r, [&] (double i)
         {
             const double vk = source + r * i;
-            const double g = root (0, std::max (1e-9, (open - vk) / feed), [&] (double x) { return GridCurrent::kLeak * std::exp (std::min (200.0, (open - vk - x * (feed + GridCurrent::kOwn)) / GridCurrent::kThermal)) - x; });
+            g = root (0, std::max (1e-9, (open - vk + 1) / feed), [&] (double x) { return GridCurrent::kLeak * std::exp (std::min (200.0, (sooner + open - vk - x * (feed + GridCurrent::kOwn)) / GridCurrent::kThermal)) - x; });
             return triode (t, open - vk - g * feed, supply - vk) + g - i;
         });
     };
     idle = solve (openGrid, 0, rk);
     const double source = idle * (rk - load);
     current = Curve (-260, 160, 1050, [&] (double x) { return solve (openGrid + x, source, load); });
+    grid = Curve (-260, 160, 1050, [&] (double x) { solve (openGrid + x, source, load); return g; });
+    early = Curve (-260, 160, 1050, [&] (double x) { return (solve (openGrid + x, source, load, 0.1) - solve (openGrid + x, source, load, -0.1)) / 0.2; });
+    gridEarly = Curve (-260, 160, 1050, [&] (double x) { solve (openGrid + x, source, load, 0.1); const double a = g; solve (openGrid + x, source, load, -0.1); return (a - g) / 0.2; });
 }
 
 struct BritishCrunch::Curves
 {
-    static constexpr double kSupply = 300, kPlate = 100;
+    static constexpr double kSupply = 300, kPlate = 100, kFeed = 60;
     GridCurrent grid;
     StageCurves one { k12AX7, 270, 100, 2.7, 100 * 700.0 / 800.0 };
     StageCurves two { k12AX7, kSupply, kPlate, 0.82, kPlate };
-    FollowerCurves follower { k12AX7, kSupply, 100, kSupply - two.idle * kPlate, kPlate, 21 };
+    FollowerCurves follower { k12AX7, kSupply, 100, kSupply - two.idle * kPlate, kFeed, 36 };
     PowerCurves power { { k12AX7, kEL34, 320, 10, 22, 5.6, 440, 38, 3.4, 95, 40, 4, 47 } };
 };
 
@@ -33,7 +37,7 @@ const BritishCrunch::Curves& BritishCrunch::curves() { static const Curves c; re
 
 BritishCrunch::BritishCrunch() : c_ (&curves()) {}
 
-static constexpr double kGridCapacitance = 0.137, kInverterCapacitance = 0.07, kInverterLeak = 1000;
+static constexpr double kGridCapacitance = Miller::kWhole, kInverterCapacitance = 0.07, kInverterLeak = 1000;
 
 void BritishCrunch::prepare (double rate) noexcept
 {
@@ -41,6 +45,7 @@ void BritishCrunch::prepare (double rate) noexcept
     one_.prepare (c_->one, k12AX7, 680, h_);
     two_.prepare (c_->two, k12AX7, 680, h_);
     follower_.prepare (c_->follower, k12AX7);
+    miller_.prepare (h_);
     inK_ = h_ / (h_ + 34 * kGridCapacitance);
     inFeed_ = GridCurrent::feed (34 * inK_);
     power_.prepare (c_->power, h_);
@@ -51,6 +56,7 @@ void BritishCrunch::clear() noexcept
     inGrid_ = D2 (0.0);
     one_.clear();
     two_.clear();
+    miller_.clear();
     follower_.clear();
     gain_.clear();
     tone_.clear();
@@ -100,7 +106,7 @@ void BritishCrunch::tone (double bass, double middle, double treble, double mast
     p.in (I);
     const auto s = p.solve (h_);
     tone_.go (s, { K }, samples);
-    lastFeed_ = GridCurrent::feed (s.b[4][1]);
+    lastFeed_ = GridCurrent::feed (s.b[4][1], power_.gridShare());
 }
 
 D2 BritishCrunch::before (D2 in) noexcept
@@ -115,12 +121,14 @@ D2 BritishCrunch::before (D2 in) noexcept
     gain_.add (0, D2 (0.0) - one_ (inGrid_, grid1, gain_.at (0), gain_.reach (0), hurry_));
 
     const D2 grid2 = c.grid (gain_.x[3] - two_.cathode, gridFeed_);
-    gain_.add (1, D2 (0.0) - grid2);
-    const D2 plate = two_ (gain_.x[3], grid2, D2 (0.0), Curves::kPlate, hurry_) * D2 (-Curves::kPlate);
+    gain_.add (1, miller_.missing - grid2);
+    const D2 pull = follower_.grid * D2 (Curves::kPlate);
+    const D2 plate = (two_ (gain_.x[3], grid2, D2 (0.0) - pull, Curves::kPlate, hurry_)) * D2 (-Curves::kPlate) - pull;
+    miller_ (gain_.x[3], plate);
     tone_.step();
-    tone_.add (0, follower_ (plate, tone_.at (0), tone_.reach (0)));
+    tone_.add (0, follower_ (plate + follower_.grid * D2 (Curves::kFeed), tone_.at (0), tone_.reach (0)));
 
-    const D2 grid3 = c.grid (tone_.x[4] - power_.cathode(), lastFeed_);
+    const D2 grid3 = power_.inverterGrid (c.grid, tone_.x[4], lastFeed_);
     tone_.add (1, power_.foot() * D2 (1 / kInverterLeak) - grid3);
     return tone_.x[4];
 }

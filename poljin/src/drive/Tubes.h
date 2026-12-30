@@ -96,6 +96,7 @@ public:
     }
     D2 operator() (D2 x) const noexcept { return height (find (x)); }
     double operator() (double x) const noexcept { return (*this) (D2 (x)).left(); }
+    double slopeAt (double x) const noexcept { return slope (find (D2 (x))).left(); }
 
 private:
     struct Cell { double area, c0, c1, c2, c3; };
@@ -135,9 +136,10 @@ public:
     static constexpr double kThermal = 0.025852, kOwn = 2.0, kLeak = 1e-6;
     /** What depends on the resistance outside, in kilohms. */
     struct Feed { double r = 1, shift = 0, scale = 0; };
-    static Feed feed (double kiloohm) noexcept
+    /** `share`: how much of the grid's fall is a fall against its cathode. */
+    static Feed feed (double kiloohm, double share = 1) noexcept
     {
-        const double all = kiloohm + kOwn;
+        const double all = kiloohm * share + kOwn;
         return { kiloohm, std::log (all * kLeak / kThermal), kThermal / all };
     }
 
@@ -230,6 +232,24 @@ struct Stage
         mean.nudge (dx, h, d);
         cathode = cathode + (D2 (gain) * (m + gridCurrent) - D2 (ease) * cathode) * D2 (hurry);
         return m - rest;
+    }
+};
+
+/** The plate pulls at its own grid through the capacitance between them. The network has that as one capacitor to ground,
+    right for the usual gain. This is the current that is missing when the plate moved otherwise, in the last step. */
+struct Miller
+{
+    static constexpr double kPlateToGrid = 0.0024, kOther = 0.0023, kGain = 55;
+    static constexpr double kWhole = kPlateToGrid * (1 + kGain) + kOther; ///< nF
+    double k = 0;
+    D2 grid, plate, missing;
+    void prepare (double h) noexcept { k = kPlateToGrid / h; clear(); }
+    void clear() noexcept { grid = plate = missing = D2 (0.0); }
+    void operator() (D2 g, D2 p) noexcept
+    {
+        missing = D2 (k) * ((p - plate) + D2 (kGain) * (g - grid));
+        grid = g;
+        plate = p;
     }
 };
 

@@ -23,6 +23,7 @@ struct PowerCurves
     static constexpr double kPlate1 = 82, kPlate2 = 100, kLeak = 220, kCathode = 0.47;
     PowerParts parts;
     double bias = 0, toFoot = 0, footRest = 0;
+    double share = 0.5;                        ///< of a step of the inverter's grid that its cathode doesn't follow, where grid current begins
     Curve plate1, plate2, cathode;             ///< of the inverter, against the difference between its grids
     Curve drive, grid;                         ///< of a power tube, against its open grid voltage; the plate's own part comes on top
 
@@ -65,6 +66,7 @@ struct PowerCurves
         cathode = take (2, base); // against the second grid
         toFoot = p.inverterTail / (p.inverterTail + kCathode);
         footRest = base * (1 - toFoot);
+        share = std::clamp (1 - cathode.slopeAt (root (0, kReach, [&] (double x) { return 0.25 + cathode (x) - x; })), 0.05, 1.0);
 
         // A power tube. A grid that is pushed over its cathode loads the inverter.
         const double g = std::atan (p.supply / p.tube.kvb);
@@ -136,7 +138,6 @@ public:
         load_.clear();
         back_.clear();
         e_ = held1_ = held2_ = D2 (0.0);
-        inverterCathode_ = D2 (c_->cathode (0.0));
         foot_ = D2 (0.0);
         plate_ = second_ = D2 (c_->parts.supply);
         mean1_.start (c_->plate1, 0);
@@ -144,8 +145,14 @@ public:
         meanA_.start (c_->drive, c_->bias);
         meanB_.start (c_->drive, c_->bias);
     }
-    /** How far the inverter's cathode stands over its grid at rest. */
-    D2 cathode() const noexcept { return inverterCathode_; }
+    /** The current that the inverter's grid draws when it would stand at `open` without it. `feed` is made with
+        gridShare(), because the cathode follows the grid and takes a part of every step away. */
+    D2 inverterGrid (const GridCurrent& diode, D2 open, const GridCurrent::Feed& feed) const noexcept
+    {
+        const D2 x = open - back_.at (0) - D2 (back_.d (0, 0) * toJack_ / c_->parts.feedback) * e_;
+        return diode (x - c_->cathode (x), feed);
+    }
+    double gridShare() const noexcept { return c_->share; }
     /** The foot of the cathode resistor, where the grid's 1 M ends, against its rest. It follows the grid, so the grid
         hardly loads what stands in front of it. */
     D2 foot() const noexcept { return foot_; }
@@ -167,7 +174,6 @@ public:
         const D2 h1 = Curve::height (s1), h2 = Curve::height (s2), d1 = c.plate1.slope (s1), d2 = c.plate2.slope (s2);
         const D2 v1 = mean1_ (c.plate1, s1, h1, d1), v2 = mean2_ (c.plate2, s2, h2, d2);
         const D2 overGrid = c.cathode (x);
-        inverterCathode_ = guess + overGrid;
         foot_ = guess + overGrid * D2 (c.toFoot) - D2 (c.footRest);
 
         // The power tubes' grids. The table is for one screen voltage, and another one only stretches it.
@@ -186,14 +192,15 @@ public:
         load_.step();
         const D2 open = load_.x[0], r (load_.b (0, 0)), k (c.parts.tube.kvb), perK (1 / c.parts.tube.kvb);
         D2 e = e_, pull, gA, gB, stiff;
-        for (int i = 0; i < 2; ++i)
+        for (int i = 0; i < 3; ++i)
         {
             const D2 pA = plate_ + e, pB = plate_ - e;
             gA = atanOf (pA * perK);
             gB = atanOf (pB * perK);
             pull = b * gB - a * gA;
             stiff = D2 (1.0) + r * k * (b / (k * k + pB * pB) + a / (k * k + pA * pA));
-            e = e - (e - open - r * pull) / stiff;
+            // Up to where a plate meets its cathode the curve only gets steeper, so from there the steps can't jump about.
+            e = max (min (e - (e - open - r * pull) / stiff, plate_), D2 (0.0) - plate_);
         }
         pull = (e - open) / r;
 
@@ -230,7 +237,7 @@ private:
     Network<1, 1, 1> back_;
     tkt::tone::Ramp source_;
     Mean mean1_, mean2_, meanA_, meanB_;
-    D2 e_, held1_, held2_, inverterCathode_, foot_, plate_, second_;
+    D2 e_, held1_, held2_, foot_, plate_, second_;
 };
 
 } // namespace poljin::drive

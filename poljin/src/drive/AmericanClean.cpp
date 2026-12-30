@@ -14,7 +14,7 @@ const AmericanClean::Curves& AmericanClean::curves() { static const Curves c; re
 
 AmericanClean::AmericanClean() : c_ (&curves()) {}
 
-static constexpr double kGridCapacitance = 0.137; // nF, with what the plate adds by moving against it
+static constexpr double kGridCapacitance = Miller::kWhole;
 static constexpr double kInverterCapacitance = 0.05, kInverterLeak = 1000;
 
 void AmericanClean::prepare (double rate) noexcept
@@ -22,6 +22,7 @@ void AmericanClean::prepare (double rate) noexcept
     h_ = 1e6 / rate;
     one_.prepare (c_->one, k12AX7, 25000, h_);
     two_.prepare (c_->two, k12AX7, 25000, h_);
+    miller_.prepare (h_);
     inK_ = h_ / (h_ + 34 * kGridCapacitance);
     inFeed_ = GridCurrent::feed (34 * inK_);
     power_.prepare (c_->power, h_);
@@ -32,6 +33,7 @@ void AmericanClean::clear() noexcept
     inGrid_ = D2 (0.0);
     one_.clear();
     two_.clear();
+    miller_.clear();
     tone_.clear();
     master_.clear();
     power_.clear();
@@ -78,7 +80,7 @@ void AmericanClean::master (double turn, int samples) noexcept
     p.in (I);
     const auto s = p.solve (h_);
     master_.go (s, { P2 }, samples);
-    lastFeed_ = GridCurrent::feed (s.b[2][1]);
+    lastFeed_ = GridCurrent::feed (s.b[2][1], power_.gridShare());
 }
 
 D2 AmericanClean::before (D2 in) noexcept
@@ -93,11 +95,13 @@ D2 AmericanClean::before (D2 in) noexcept
     tone_.add (0, D2 (0.0) - one_ (inGrid_, grid1, tone_.at (0), tone_.reach (0), hurry_));
 
     const D2 grid2 = c.grid (tone_.x[4] - two_.cathode, gridFeed_);
-    tone_.add (1, D2 (0.0) - grid2);
+    tone_.add (1, miller_.missing - grid2);
     master_.step();
-    master_.add (0, D2 (0.0) - two_ (tone_.x[4], grid2, master_.at (0), master_.reach (0), hurry_));
+    const D2 held = master_.at (0), current = two_ (tone_.x[4], grid2, held, master_.reach (0), hurry_);
+    master_.add (0, D2 (0.0) - current);
+    miller_ (tone_.x[4], held - D2 (master_.reach (0)) * current);
 
-    const D2 grid3 = c.grid (master_.x[2] - power_.cathode(), lastFeed_);
+    const D2 grid3 = power_.inverterGrid (c.grid, master_.x[2], lastFeed_);
     master_.add (1, power_.foot() * D2 (1 / kInverterLeak) - grid3);
     return master_.x[2];
 }

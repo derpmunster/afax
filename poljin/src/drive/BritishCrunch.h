@@ -9,8 +9,9 @@ namespace poljin::drive {
 struct FollowerCurves
 {
     double idle = 0, load;
-    Curve current;
-    /** `feed`: kilohms in front of its grid. `load`: the least that its cathode ever sees at one moment. */
+    Curve current, grid;                       ///< all that leaves the cathode, and the grid's part of it
+    Curve early, gridEarly;                    ///< how much they change for each volt that the grid conducts earlier
+    /** `feed`: kilohms in front of its grid. `load`: about what its cathode sees. */
     FollowerCurves (const TubeKind&, double supply, double rk, double openGrid, double feed, double load);
 };
 
@@ -18,16 +19,21 @@ struct Follower
 {
     const FollowerCurves* curves = nullptr;
     double perMu = 0.01;
-    D2 now;
+    D2 now, grid;
     Mean mean;
     void prepare (const FollowerCurves& c, const TubeKind& t) noexcept { curves = &c; perMu = 1 / t.mu; clear(); }
-    void clear() noexcept { now = D2 (curves->idle); mean.start (curves->current, 0); }
+    void clear() noexcept { now = D2 (curves->idle); grid = D2 (0.0); mean.start (curves->current, 0); }
     /** `load` is what the cathode sees now, `held` what the capacitors behind it add. Gives the mean change of its current. */
-    D2 operator() (D2 grid, D2 held, double load) noexcept
+    D2 operator() (D2 in, D2 held, double load) noexcept
     {
-        const D2 more ((1 + perMu) * std::max (0.0, load - curves->load)), rest (curves->idle);
-        const auto s = curves->current.find (grid - held * D2 (1 + perMu) - more * (now - rest));
-        const D2 h = Curve::height (s), d = max (curves->current.slope (s), D2 (0.0));
+        const D2 more ((1 + perMu) * (load - curves->load)), rest (curves->idle);
+        const auto s = curves->current.find (in - held * D2 (1 + perMu) - more * (now - rest));
+        // The plate's pull is in the curve, but the grid only sees the cathode. With another voltage held behind it,
+        // it conducts that much earlier or later.
+        const D2 sooner = (held + D2 (load - curves->load) * (now - rest)) * D2 (perMu);
+        const D2 h = Curve::height (s) + curves->early (s.x) * sooner;
+        grid = max (curves->grid (s.x) + curves->gridEarly (s.x) * sooner, D2 (0.0));
+        const D2 d = max (curves->current.slope (s), D2 (0.0));
         D2 m = mean (curves->current, s, h, d);
         // The current of this moment also decides where it stands.
         const D2 by = (h - now) / (D2 (1.0) + d * more), last = now;
@@ -78,6 +84,7 @@ private:
     GridCurrent::Feed inFeed_, gridFeed_, lastFeed_;
     D2 inGrid_;
     Stage one_, two_;
+    Miller miller_;
     Follower follower_;
     Network<4, 2, 1> gain_;
     Network<5, 2, 1> tone_;

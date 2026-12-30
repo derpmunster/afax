@@ -47,6 +47,7 @@ private:
     GridCurrent::Feed inFeed_, gridFeed_, lastFeed_;
     D2 inGrid_;
     Stage one_, two_;
+    Miller miller_;
     Network<5, 2, 1> tone_;
     Network<3, 2, 1> master_;
     PowerStage power_;
