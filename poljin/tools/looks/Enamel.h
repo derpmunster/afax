@@ -25,6 +25,7 @@ class Enamel final : public ui::Style
             { 0xff232f52, 0xffa9b8e6, 0xfff2f5ff, 0xffe6e9f4 }, // Napa: midwinter
             { 0xffe2ae38, 0xff6a4209, 0xff2c1a02, 0xff33200a }, // Kaiku: autumn hill
             { 0xff93aba4, 0xff2f4a45, 0xff10201d, 0xff24403b }, // Usva: mist
+            { 0xff3a3432, 0xffd9a15a, 0xfffff6ea, 0xffe9ddc8 }, // Höyry: soot and brass
         };
         return paints[static_cast<int> (t)];
     }

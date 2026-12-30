@@ -79,7 +79,7 @@ struct Opened
 /** What the amp, the cabinet and 12 pedals together can be set to: every type is on one of the two. */
 constexpr const char* fullBoards[] { "routa.1 paine.1 isku.1 pakkanen.1 ahjo.1 halla.1 | railo.1 kide.1 avanto.1 tuisku.1 revontuli.1 napa.1",
                                      "paine.2 napa.2 | kaiku.1 kaiku.2 usva.1 usva.2 revontuli.2 tuisku.2 avanto.2 railo.2 halla.2 pakkanen.2",
-                                     "routa.2 isku.2 ahjo.2 kide.2 |" };
+                                     "routa.2 isku.2 ahjo.2 kide.2 hoyry.1 | hoyry.2" };
 
 void eachIn (juce::Component& c, const std::function<void (juce::Component&)>& f)
 {
