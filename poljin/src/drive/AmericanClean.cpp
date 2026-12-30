@@ -2,7 +2,7 @@
 
 namespace poljin::drive {
 
-struct AmericanClean::Curves
+struct AmericanCleanCurves
 {
     GridCurrent grid;
     StageCurves one { k12AX7, 270, 100, 1.5, 100 * 95.0 / 195.0 };
@@ -10,14 +10,13 @@ struct AmericanClean::Curves
     PowerCurves power { { k12AT7, k6L6GC, 400, 22, 100, 1.5, 450, 38, 4.2, 82, 45, 4.5, 27 } };
 };
 
-const AmericanClean::Curves& AmericanClean::curves() { static const Curves c; return c; }
+static const AmericanCleanCurves& curves() { static const AmericanCleanCurves c; return c; }
 
-AmericanClean::AmericanClean() : c_ (&curves()) {}
+template <typename V> AmericanClean<V>::AmericanClean() : c_ (&curves()) {}
 
-static constexpr double kGridCapacitance = Miller::kWhole;
 static constexpr double kInverterCapacitance = 0.05, kInverterLeak = 1000;
 
-void AmericanClean::prepare (double rate) noexcept
+template <typename V> void AmericanClean<V>::prepare (double rate) noexcept
 {
     h_ = 1e6 / rate;
     one_.prepare (c_->one, k12AX7, 25000, h_);
@@ -28,9 +27,9 @@ void AmericanClean::prepare (double rate) noexcept
     power_.prepare (c_->power, h_);
 }
 
-void AmericanClean::clear() noexcept
+template <typename V> void AmericanClean<V>::clear() noexcept
 {
-    inGrid_ = D2 (0.0);
+    inGrid_ = V (0.0);
     one_.clear();
     two_.clear();
     miller_.clear();
@@ -39,7 +38,7 @@ void AmericanClean::clear() noexcept
     power_.clear();
 }
 
-void AmericanClean::tone (double gain, double bass, double middle, double treble, int samples) noexcept
+template <typename V> void AmericanClean<V>::tone (double gain, double bass, double middle, double treble, int samples) noexcept
 {
     const double volume = audioTaper (gain);
     Plan p;
@@ -59,11 +58,11 @@ void AmericanClean::tone (double gain, double bass, double middle, double treble
     p.in (P);
     p.in (G);
     const auto s = p.solve (h_);
-    tone_.go (s, { P }, samples);
+    tone_.go (s, P, samples);
     gridFeed_ = GridCurrent::feed (s.b[4][1]);
 }
 
-void AmericanClean::master (double turn, int samples) noexcept
+template <typename V> void AmericanClean<V>::master (double turn, int samples) noexcept
 {
     const double volume = audioTaper (turn);
     Plan p;
@@ -79,31 +78,34 @@ void AmericanClean::master (double turn, int samples) noexcept
     p.in (P2);
     p.in (I);
     const auto s = p.solve (h_);
-    master_.go (s, { P2 }, samples);
+    master_.go (s, P2, samples);
     lastFeed_ = GridCurrent::feed (s.b[2][1], power_.gridShare());
 }
 
-D2 AmericanClean::before (D2 in) noexcept
+template <typename V> V AmericanClean<V>::before (V in) noexcept
 {
     const auto& c = *c_;
     tone_.slide();
     master_.slide();
 
-    const D2 open1 = inGrid_ + (in - inGrid_) * D2 (inK_), grid1 = c.grid (open1 - one_.cathode, inFeed_);
-    inGrid_ = open1 - D2 (inFeed_.r) * grid1;
+    const V open1 = inGrid_ + (in - inGrid_) * V (inK_), grid1 = c.grid (open1 - one_.cathode, inFeed_);
+    inGrid_ = open1 - V (inFeed_.r) * grid1;
     tone_.step();
-    tone_.add (0, D2 (0.0) - one_ (inGrid_, grid1, tone_.at (0), tone_.reach (0), hurry_));
+    tone_.add (0, V (0.0) - one_ (inGrid_, grid1, tone_.held(), tone_.reach(), hurry_));
 
-    const D2 grid2 = c.grid (tone_.x[4] - two_.cathode, gridFeed_);
+    const V grid2 = c.grid (tone_.x[4] - two_.cathode, gridFeed_);
     tone_.add (1, miller_.missing - grid2);
     master_.step();
-    const D2 held = master_.at (0), current = two_ (tone_.x[4], grid2, held, master_.reach (0), hurry_);
-    master_.add (0, D2 (0.0) - current);
-    miller_ (tone_.x[4], held - master_.reach (0) * current);
+    const V held = master_.held(), current = two_ (tone_.x[4], grid2, held, master_.reach(), hurry_);
+    master_.add (0, V (0.0) - current);
+    miller_ (tone_.x[4], held - master_.reach() * current);
 
-    const D2 grid3 = power_.inverterGrid (c.grid, master_.x[2], lastFeed_);
-    master_.add (1, power_.foot() * D2 (1 / kInverterLeak) - grid3);
+    const V grid3 = power_.inverterGrid (c.grid, master_.x[2], lastFeed_);
+    master_.add (1, power_.foot() * V (1 / kInverterLeak) - grid3);
     return master_.x[2];
 }
+
+template class AmericanClean<D1>;
+template class AmericanClean<D2>;
 
 } // namespace poljin::drive

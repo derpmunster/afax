@@ -7,9 +7,12 @@ namespace poljin::drive {
 /** An audio pot's share of its track: 12 % in the middle. Never quite 0. */
 inline double audioTaper (double turn) noexcept { static const double k = 2 * std::log (1 / 0.12 - 1); return 0.0003 + 0.9997 * (std::exp (k * turn) - 1) / (std::exp (k) - 1); }
 
+struct AmericanCleanCurves;
+
 /** American Clean. The blackface circuit of the sixties: a triode, the tone stack straight behind it with its deep
     scoop, the volume, a second triode, and two 6L6GC with much feedback. Part values from the published AB763 drawings;
     the presence control and the bridge to it from the 5F6-A, and a master volume in front of the inverter. */
+template <typename V>
 class AmericanClean
 {
 public:
@@ -29,28 +32,41 @@ public:
         if (k.turned (AmpSag)) power_.sag (k.now (AmpSag), samples);
     }
     /** The whole amp, volts to volts. */
-    D2 step (D2 in) noexcept { return power_ (before (in), hurry_); }
+    V step (V in) noexcept { return power_ (before (in), hurry_); }
     /** For the tests: the inverter's grid, in volts. */
-    D2 atInverter() const noexcept { return master_.x[2]; }
+    V atInverter() const noexcept { return master_.x[2]; }
+    /** One sound becomes two, from here on. The knobs come along. */
+    template <typename W> void widenFrom (const AmericanClean<W>& o) noexcept
+    {
+        gridFeed_ = o.gridFeed_;
+        lastFeed_ = o.lastFeed_;
+        widen (o.inGrid_, inGrid_);
+        one_.widenFrom (o.one_);
+        two_.widenFrom (o.two_);
+        miller_.widenFrom (o.miller_);
+        tone_.widenFrom (o.tone_);
+        master_.widenFrom (o.master_);
+        power_.widenFrom (o.power_);
+    }
 
 private:
-    D2 before (D2 in) noexcept; ///< from the input jack to the inverter's grid
+    V before (V in) noexcept; ///< from the input jack to the inverter's grid
     enum { P, A, T, O, T2, M, G };
     enum { P2, X, W, Y, I };
     void tone (double gain, double bass, double middle, double treble, int samples) noexcept;
     void master (double turn, int samples) noexcept;
 
-    struct Curves;
-    static const Curves& curves();
-    const Curves* c_;
+    template <typename> friend class AmericanClean;
+    const AmericanCleanCurves* c_;
     double h_ = 5.2, hurry_ = 1, inK_ = 1;
     GridCurrent::Feed inFeed_, gridFeed_, lastFeed_;
-    D2 inGrid_;
-    Stage one_, two_;
-    Miller miller_;
-    Network<5, 2, 1> tone_;
-    Network<3, 2, 1> master_;
-    PowerStage power_;
+    V inGrid_;
+    Stage<V, false> one_;
+    Stage<V, true> two_;
+    Miller<V> miller_;
+    Network<V, 5, 2> tone_;
+    Network<V, 3, 2> master_;
+    PowerStage<V> power_;
 };
 
 } // namespace poljin::drive

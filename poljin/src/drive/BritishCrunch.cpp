@@ -26,7 +26,7 @@ FollowerCurves::FollowerCurves (const TubeKind& t, double supply, double rk, dou
     draws = begins - 0.4 / rises; // a millionth of what it draws there
 }
 
-struct BritishCrunch::Curves
+struct BritishCrunchCurves
 {
     static constexpr double kSupply = 300, kPlate = 100, kFeed = 60;
     GridCurrent grid;
@@ -36,13 +36,13 @@ struct BritishCrunch::Curves
     PowerCurves power { { k12AX7, kEL34, 320, 10, 22, 5.6, 440, 38, 3.4, 95, 40, 4, 47 } };
 };
 
-const BritishCrunch::Curves& BritishCrunch::curves() { static const Curves c; return c; }
+static const BritishCrunchCurves& curves() { static const BritishCrunchCurves c; return c; }
 
-BritishCrunch::BritishCrunch() : c_ (&curves()) {}
+template <typename V> BritishCrunch<V>::BritishCrunch() : c_ (&curves()) {}
 
-static constexpr double kGridCapacitance = Miller::kWhole, kInverterCapacitance = 0.07, kInverterLeak = 1000;
+static constexpr double kInverterCapacitance = 0.07, kInverterLeak = 1000;
 
-void BritishCrunch::prepare (double rate) noexcept
+template <typename V> void BritishCrunch<V>::prepare (double rate) noexcept
 {
     h_ = 1e6 / rate;
     one_.prepare (c_->one, k12AX7, 680, h_);
@@ -54,9 +54,9 @@ void BritishCrunch::prepare (double rate) noexcept
     power_.prepare (c_->power, h_);
 }
 
-void BritishCrunch::clear() noexcept
+template <typename V> void BritishCrunch<V>::clear() noexcept
 {
-    inGrid_ = D2 (0.0);
+    inGrid_ = V (0.0);
     one_.clear();
     two_.clear();
     miller_.clear();
@@ -66,7 +66,7 @@ void BritishCrunch::clear() noexcept
     power_.clear();
 }
 
-void BritishCrunch::gain (double turn, int samples) noexcept
+template <typename V> void BritishCrunch<V>::gain (double turn, int samples) noexcept
 {
     const double volume = audioTaper (turn);
     Plan p;
@@ -82,11 +82,11 @@ void BritishCrunch::gain (double turn, int samples) noexcept
     p.in (P);
     p.in (G);
     const auto s = p.solve (h_);
-    gain_.go (s, { P }, samples);
+    gain_.go (s, P, samples);
     gridFeed_ = GridCurrent::feed (s.b[3][1]);
 }
 
-void BritishCrunch::tone (double bass, double middle, double treble, double master, int samples) noexcept
+template <typename V> void BritishCrunch<V>::tone (double bass, double middle, double treble, double master, int samples) noexcept
 {
     const double volume = audioTaper (master);
     Plan p;
@@ -100,40 +100,43 @@ void BritishCrunch::tone (double bass, double middle, double treble, double mast
     p.r (M, MW, 25 * (1 - middle));
     p.r (MW, -1, 25 * middle);
     p.c (A, MW, 22);
-    p.r (O, V, 1000 * (1 - volume));
-    p.r (V, -1, 1000 * volume);
-    p.c (V, I, 22);
+    p.r (O, Q, 1000 * (1 - volume));
+    p.r (Q, -1, 1000 * volume);
+    p.c (Q, I, 22);
     p.r (I, -1, kInverterLeak);
     p.c (I, -1, kInverterCapacitance);
     p.in (K);
     p.in (I);
     const auto s = p.solve (h_);
-    tone_.go (s, { K }, samples);
+    tone_.go (s, K, samples);
     lastFeed_ = GridCurrent::feed (s.b[4][1], power_.gridShare());
 }
 
-D2 BritishCrunch::before (D2 in) noexcept
+template <typename V> V BritishCrunch<V>::before (V in) noexcept
 {
     const auto& c = *c_;
     gain_.slide();
     tone_.slide();
 
-    const D2 open1 = inGrid_ + (in - inGrid_) * D2 (inK_), grid1 = c.grid (open1 - one_.cathode, inFeed_);
-    inGrid_ = open1 - D2 (inFeed_.r) * grid1;
+    const V open1 = inGrid_ + (in - inGrid_) * V (inK_), grid1 = c.grid (open1 - one_.cathode, inFeed_);
+    inGrid_ = open1 - V (inFeed_.r) * grid1;
     gain_.step();
-    gain_.add (0, D2 (0.0) - one_ (inGrid_, grid1, gain_.at (0), gain_.reach (0), hurry_));
+    gain_.add (0, V (0.0) - one_ (inGrid_, grid1, gain_.held(), gain_.reach(), hurry_));
 
-    const D2 grid2 = c.grid (gain_.x[3] - two_.cathode, gridFeed_);
+    const V grid2 = c.grid (gain_.x[3] - two_.cathode, gridFeed_);
     gain_.add (1, miller_.missing - grid2);
-    const D2 pull = follower_.grid * D2 (Curves::kPlate);
-    const D2 plate = (two_ (gain_.x[3], grid2, D2 (0.0) - pull, D2 (Curves::kPlate), hurry_)) * D2 (-Curves::kPlate) - pull;
+    const V pull = follower_.grid * V (BritishCrunchCurves::kPlate);
+    const V plate = (two_ (gain_.x[3], grid2, V (0.0) - pull, V (BritishCrunchCurves::kPlate), hurry_)) * V (-BritishCrunchCurves::kPlate) - pull;
     miller_ (gain_.x[3], plate);
     tone_.step();
-    tone_.add (0, follower_ (plate + follower_.grid * D2 (Curves::kFeed), tone_.at (0), tone_.reach (0)));
+    tone_.add (0, follower_ (plate + follower_.grid * V (BritishCrunchCurves::kFeed), tone_.held(), tone_.reach()));
 
-    const D2 grid3 = power_.inverterGrid (c.grid, tone_.x[4], lastFeed_);
-    tone_.add (1, power_.foot() * D2 (1 / kInverterLeak) - grid3);
+    const V grid3 = power_.inverterGrid (c.grid, tone_.x[4], lastFeed_);
+    tone_.add (1, power_.foot() * V (1 / kInverterLeak) - grid3);
     return tone_.x[4];
 }
+
+template class BritishCrunch<D1>;
+template class BritishCrunch<D2>;
 
 } // namespace poljin::drive
