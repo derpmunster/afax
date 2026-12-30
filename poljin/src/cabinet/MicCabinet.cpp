@@ -77,7 +77,7 @@ Coefs matchedBandPass (double hz, double q, double rate) noexcept
 /** What an amp gives while a guitar plays, as the ear weighs it (ITU-R BS.1770), dB per hertz in third octaves from 40 Hz
     up: American Clean, British Crunch, Modern and Industrial at their defaults. The guitar is a formula, strings() in
     tests/CabinetTests.cpp, and a test there prints this table; no recording is in it. A tone that suits one of the amps is
-    louder there than with the others, so the level is set in between. */
+    louder there than with the others, so the level is set for the mean of them. */
 constexpr std::size_t kThirds = 25;
 constexpr std::array<std::array<double, kThirds>, 4> kPlayed { {
     { -20.2, -16.7, -14.6, -2.1, -1.7, -1.0, 0.0, -2.2, -2.2, -4.3, -7.7, -9.2, -10.3, -11.1, -11.7, -12.5, -12.4, -13.5, -15.7, -19.7, -23.6, -29.3, -34.9, -41.7, -63.4 },
@@ -85,6 +85,9 @@ constexpr std::array<std::array<double, kThirds>, 4> kPlayed { {
     { -19.5, -17.8, -16.0, -4.8, -4.6, -5.5, -6.3, -4.7, -1.8, 0.0, -1.5, -1.2, -2.5, -3.7, -3.2, -4.0, -2.5, -1.2, -1.3, -3.2, -6.7, -11.3, -16.7, -22.1, -27.5 },
     { -18.3, -16.7, -15.2, -4.2, -4.2, -5.2, -5.7, -5.7, -3.2, 0.0, -0.4, -0.2, -1.7, -3.9, -4.2, -7.0, -8.2, -8.2, -8.3, -9.8, -12.8, -16.3, -20.1, -23.9, -28.6 },
 } };
+/** Played guitars have more under 230 Hz than the formula. This one number, in dB, was set with the test of the levels on
+    recordings, like the trims of the amps. */
+constexpr double kPlayedLows = 2.5, kPlayedLowsHz = 230;
 constexpr std::size_t kTones = 2 * kThirds - 1;     // every sixth of an octave
 
 /** Reads between two samples: the four weights that miss the ideal delay by the least up to 11 kHz, where a cabinet ends.
@@ -519,7 +522,7 @@ public:
         {
             const auto& p = kPlayed[a];
             double all = 0;
-            for (std::size_t t = 0; t < kTones; ++t) all += weight[a][t] = std::pow (10.0, (t % 2 == 0 ? p[t / 2] : 0.5 * (p[t / 2] + p[t / 2 + 1])) / 10) * hz[t];
+            for (std::size_t t = 0; t < kTones; ++t) all += weight[a][t] = std::pow (10.0, ((t % 2 == 0 ? p[t / 2] : 0.5 * (p[t / 2] + p[t / 2 + 1])) + (hz[t] < kPlayedLowsHz ? kPlayedLows : 0)) / 10) * hz[t];
             for (auto& w : weight[a]) w /= all;
         }
         const auto sum = [&] (const Ways& ways, std::size_t t, Complex& round, Complex& front)
@@ -563,8 +566,9 @@ public:
                 }
                 for (std::size_t k = 0; k < kNumMics; ++k)
                 {
-                    const auto [least, most] = std::minmax ({ power[0][k], power[1][k], power[2][k], power[3][k] });
-                    db_[k][e][f] = levelDb - 5 * std::log10 (least * most);
+                    double mean = 0;
+                    for (const auto& p : power) mean += 10 * std::log10 (p[k]) / static_cast<double> (power.size());
+                    db_[k][e][f] = levelDb - mean;
                 }
                 double best = -1e9;
                 for (int i = 0; i <= 40; ++i)
