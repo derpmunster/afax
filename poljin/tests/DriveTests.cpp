@@ -491,6 +491,44 @@ TEST ("drive", "the amps rest in silence and wake as if they had never slept")
         }
 }
 
+TEST ("drive", "every amp gives the same samples again after reset() and after prepare()")
+{
+    const auto x = guitar (1.5);
+    Buffer other = x;
+    for (std::size_t i = 0; i < other.size(); ++i) other[i] = i % 7 == 0 ? 0.5f : -x[i];
+    for (int a = 0; a < kNumAmps; ++a)
+        for (const double rate : { 48000.0, 96000.0 })
+        {
+            const auto kind = static_cast<AmpKind> (a);
+            const auto set = [] (tkt::Processor& p, float turn) { for (int k = 0; k < kNumAmpKnobs; ++k) p.setParam (k, turn); };
+            const auto p = makeAmp (kind);
+            p->prepare (rate, 4096);
+            set (*p, 0.7f);
+            p->reset();
+            const auto fresh = run (*p, x, x, rate);
+            const auto same = [&] (const char* what)
+            {
+                const auto y = run (*p, x, x, rate);
+                std::size_t at = 0;
+                while (at < x.size() && y.l[at] == fresh.l[at] && y.r[at] == fresh.r[at]) ++at;
+                if (at < x.size()) std::cout << "    " << nameOf (kind) << ", " << rate << " Hz, after " << what << ": differs from sample " << at << " on\n";
+                CHECK (at == x.size());
+            };
+            // Loud, on two sides, and stopped in the middle of a turn of every knob.
+            const auto spoil = [&] { run (*p, x, other, rate); set (*p, 0.1f); run (*p, other, x, rate); run (*p, x, x, rate); set (*p, 0.7f); const Buffer few (x.begin(), x.begin() + 37); run (*p, few, few, rate); };
+            spoil();
+            p->reset();
+            same ("reset()");
+            spoil();
+            p->prepare (rate, 4096);
+            same ("prepare()");
+            p->prepare (44100, 4096);
+            spoil();
+            p->prepare (rate, 4096);
+            same ("another rate");
+        }
+}
+
 TEST ("drive", "no direct voltage gets through Green or comes out of it")
 {
     for (const float level : { 0.0f, 0.3f })

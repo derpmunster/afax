@@ -174,7 +174,7 @@ struct Mean
 {
     V x, area, y;          ///< the last point, the curve's area up to there and its height
     V lean;                ///< how much the mean gives way when this sample's point is moved
-    void start (const Curve& c, double at) noexcept { const auto s = c.find (V (at)); x = s.x; area = c.area (s); y = Curve::height (s); }
+    void start (const Curve& c, double at) noexcept { const auto s = c.find (V (at)); x = s.x; area = c.area (s); y = Curve::height (s); lean = V (0.0); }
     /** `nudged`: the last point may have been moved. */
     template <bool nudged = true> V go (const Curve& c, const Curve::Spot<V>& s, V height, V slope) noexcept
     {
@@ -312,7 +312,8 @@ struct Stage
         if constexpr (kFine)
         {
             const V dx = V (0.0) - more * by;
-            m = mean_ (curves->current, s, h, d) + mean_.lean * dx;
+            m = mean_ (curves->current, s, h, d); // gives the lean too, so it stands in a line of its own
+            m = m + mean_.lean * dx;
             mean_.nudge (dx, h, d);
         }
         else m = (now + last) * V (0.5);
