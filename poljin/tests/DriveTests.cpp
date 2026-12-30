@@ -118,15 +118,15 @@ static double responseError (const std::vector<double>& y, const reference::Leve
 }
 struct Off { double harmonics = 0, note = 0; };
 /** How far the note and its harmonics 2 to 7 are off in dB. Those under `least` of the note are left out. */
-static Off harmonicsError (const std::vector<double>& y, double hz, const reference::Harmonics& wanted, double least = 1e-3)
+static Off harmonicsError (const std::vector<double>& y, double hz, const reference::Harmonics& wanted, double least = 1e-3, int rate = 48000)
 {
     // Whole periods in whole samples, or the note leaks into its softer harmonics.
-    const auto n = y.size(), one = static_cast<std::size_t> (48000 / std::gcd (48000, std::lround (hz))), whole = one * std::max<std::size_t> (1, 2400 / one);
+    const auto n = y.size(), one = static_cast<std::size_t> (rate / std::gcd (static_cast<long> (rate), std::lround (hz))), whole = one * std::max<std::size_t> (1, 2400 / one);
     Off off;
     for (std::size_t h = 1; h <= 7; ++h)
     {
         std::complex<double> s = 0;
-        for (std::size_t i = n - whole; i < n; ++i) s += y[i] * std::polar (1.0, -2 * tkt::tone::kPi * hz * static_cast<double> (h * i) / 48000);
+        for (std::size_t i = n - whole; i < n; ++i) s += y[i] * std::polar (1.0, -2 * tkt::tone::kPi * hz * static_cast<double> (h * i) / rate);
         if (wanted[h - 1] < least * std::max (wanted[0], wanted[1])) continue; // an octave has its second harmonic for a note
         const double d = std::abs (20 * std::log10 (std::abs (s) * 2 / static_cast<double> (whole) / wanted[h - 1]));
         (h == 1 ? off.note : off.harmonics) = std::max (h == 1 ? off.note : off.harmonics, d);
@@ -160,6 +160,7 @@ struct Mode
     std::function<Taps (const std::array<double, 4>&, int, const std::function<double (int)>&)> taps;
     std::span<const reference::PedalResponse> responses;
     std::span<const reference::PedalTone> tones;
+    std::function<std::vector<double> (const reference::PedalTone&)> bare; ///< a tone through the circuit alone, at 192 kHz
 };
 template <typename Circuit>
 static Mode mode (std::string name, std::unique_ptr<tkt::Processor> (*make)(), std::span<const reference::PedalResponse> r, std::span<const reference::PedalTone> t)
@@ -174,7 +175,19 @@ static Mode mode (std::string name, std::unique_ptr<tkt::Processor> (*make)(), s
         c.clear();
         return through (n, [&] (auto& fine, int i) { return c.after (fine (D2 (in (i)), [&] (D2 x) { return c.step (x); })); });
     };
-    return { std::move (name), Circuit::kKnobs, make, taps, r, t };
+    const auto bare = [] (const reference::PedalTone& tone)
+    {
+        Circuit c;
+        c.prepare (48000, 192000);
+        typename Circuit::Knobs own {};
+        std::copy_n (tone.knobs.begin(), own.size(), own.begin());
+        c.tune (own, 0, 4);
+        c.clear();
+        std::vector<double> out;
+        for (int i = 0; i < 96000; ++i) out.push_back (c.step (D2 (tone.volts * std::sin (2 * tkt::tone::kPi * tone.hz * i / 192000))).left());
+        return out;
+    };
+    return { std::move (name), Circuit::kKnobs, make, taps, r, t, bare };
 }
 static const std::vector<Mode>& modes()
 {
@@ -209,7 +222,9 @@ TEST ("drive", "the other modes of pedals follow their circuits in ngspice")
         }
         for (const auto& t : m.tones)
         {
-            const auto o = harmonicsError (m.taps (t.knobs, 24000, sine (t.hz, t.volts)).first, t.hz, t.out, m.name == "Wall" || m.name == "Octave" ? 3e-3 : 1e-3);
+            // At 48 kHz nothing can be said about a harmonic at 24 kHz or above it, so such a tone is measured in front of the filters.
+            const double least = m.name == "Wall" || m.name == "Octave" ? 3e-3 : 1e-3;
+            const auto o = 7 * t.hz < 24000 ? harmonicsError (m.taps (t.knobs, 24000, sine (t.hz, t.volts)).first, t.hz, t.out, least) : harmonicsError (m.bare (t), t.hz, t.out, least, 192000);
             if (o.harmonics > 1.5 || o.note > 0.5) std::cout << "    " << m.name << " " << t.knobs[0] << ", " << t.hz << " Hz, " << t.volts << " V: note " << o.note << " dB, harmonics " << o.harmonics << " dB\n";
             off = { std::max (off.harmonics, o.harmonics), std::max (off.note, o.note) };
         }

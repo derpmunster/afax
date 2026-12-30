@@ -32,7 +32,9 @@ public:
     void tune (const Knobs& k, int samples, int fine) noexcept
     {
         const int n = samples * fine;
-        amp_.go ({ feedback (k[0]), 0.22, 1e6, 2.2, 100 }, n);
+        // 68 nF: https://aionfx.com/app/files/docs/titan_documentation.pdf, from the fourth version on, which has this one
+        // germanium diode, and https://pcbguitarmania.com/wp-content/uploads/2018/02/TOC-2v1-Building-Docs.pdf in all versions.
+        amp_.go ({ feedback (k[0]), 0.22, 1e6, 2.2, 68 }, n);
         dark_.go (10, dark (k[3]), h_, n);
         low_.go (tkt::tone::lowShelf (140, 20 * k[1] - 10, rate_), samples);
         mid_.go (tkt::tone::bell (650, 20 * k[2] - 10, 0.6, rate_), samples);

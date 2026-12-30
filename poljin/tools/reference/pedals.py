@@ -76,9 +76,8 @@ RP out 0 100k
 """
 
 def blues(drive=.2, tone=.5, tight=.6):
-    """NOT CONFIRMED. The parts list of a published clone has 47 nF at the input, 47 pF twice, the 250 k double pot and silicon
-    switching diodes, as here. It has no 3.3 k, and around the amplifiers stands a passive bass control with 5.6 and 18 nF, for
-    which there is a plain network here. The drawing itself could not be read, so nothing was changed.
+    """OPEN: these are not the published values. Around the amplifiers stand 1.5 k, 150 nF, 22 k, 47 pF and 2.2 k, 1 uF, 33 k, 100 pF,
+    and between them a fixed tone stack: see src/drive/Blues.h, which says where they are from and why they aren't here yet.
     Each amplifier of three transistors is one with rails that are not alike. A follower in front of the tone control."""
     return DIODES + f"""
 CI in p 47n
@@ -237,7 +236,7 @@ RO out 0 100k
 
 def box(gain=.6, low=.5, mid=.5, high=.5):
     """Compared with the parts list of a published clone: 22 nF, 1 M, 2.2 k, 18 k, the 1 M pot, 220 pF, 10 k, 1 uF, 33 k, 10 nF,
-    MOSFETs and germanium agree. It has 68 nF where 100 nF stands here; which of them is the original's stays open.
+    68 nF, MOSFETs and germanium agree. 68 nF is also in two others (aionfx.com, titan_documentation.pdf, and pcbguitarmania.com, TOC-2v1).
     The MOSFETs without capacitances, their body diodes drawn beside them. The second amplifier is a plain gain of 1."""
     return f"""
 .model MN NMOS(LEVEL=1 VTO=2 KP=.1 IS=1e-20)
@@ -248,7 +247,7 @@ RI p 0 1MEG
 {opamp('1', 'p', 'm', 'o', -4.2, 4.2)}RF o m {18e3 + 1e6 * taper(gain)}
 CF o m 220p
 R1 m l 2.2k
-CL l 0 100n
+CL l 0 68n
 CD o d1 1u
 RD d1 d 10k
 RL d 0 100k
@@ -258,7 +257,8 @@ M2 y y x x MN W=1u L=1u
 DB2 x y DB
 DG1 0 y DGO
 DG2 y 0 DBY
-.model DBY D(IS=1 N=.01)
+* DG2 is a way for one half of the wave past the germanium. It must hold back the other half, or that shorts it.
+.model DBY D(IS=1n N=.02)
 RX x 0 1G
 EF f 0 d 0 1
 RT f t {1e3 + 33e3 * (1 - high) ** 2}

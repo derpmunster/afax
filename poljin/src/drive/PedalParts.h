@@ -153,7 +153,7 @@ inline tkt::tone::Coefs fromS (double n0, double n1, double n2, double d0, doubl
     one a resistance and, beside it, a resistance with a capacitor lead to ground; feedback through a resistance beside a
     capacitor. While the output is at a rail the lower input goes its own way, as in the circuit.
     The feedback's capacitor goes by the end of the step alone: at a rail it is far quicker than a step, and the midpoint
-    rule would leave it ringing. That costs up to 1.2 dB at 8 kHz where it is large and the gain high. */
+    rule would leave it ringing. It is made a little smaller, so that off the rails it still falls as fast as the real one. */
 class OpAmp
 {
 public:
@@ -163,7 +163,7 @@ public:
     void go (const Parts& p, int samples) noexcept
     {
         const double into = h_ / (2 * p.leg2C);
-        to_ = { 1 / p.feedback, p.feedbackC / h_, 1 / p.leg, 1 / (p.leg2 + into), into };
+        to_ = { 1 / p.feedback, 1 / (p.feedback * std::expm1 (h_ / (p.feedback * p.feedbackC))), 1 / p.leg, 1 / (p.leg2 + into), into };
         left_ = samples;
         if (samples <= 0) { now_ = to_; settle(); return; }
         for (std::size_t i = 0; i < now_.size(); ++i) step_[i] = (to_[i] - now_[i]) / samples;
