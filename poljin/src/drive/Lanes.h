@@ -5,7 +5,8 @@
 #include <type_traits>
 
 /** The amps are written once for any number of sounds side by side. A guitar is one sound until a pedal makes it two,
-    and one costs little more than half. Every lane does the same sums in the same order, so both ways give the same bits. */
+    and one costs little more than half. Where one sound needs a further
+    round of Newton's, the other gets it too, so the two ways differ, but only far below what can be heard. */
 namespace poljin::drive {
 
 using tkt::tone::D2;

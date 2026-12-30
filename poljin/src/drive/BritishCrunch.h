@@ -32,7 +32,8 @@ struct Follower
         // The plate's pull is in the curve, but the grid only feels the cathode. With another voltage held behind it,
         // it begins to draw a little earlier or later. Below that the curve is straight, so it may be moved along itself.
         const V sooner = (held + over * (now - rest)) * V (perMu / curves->rises);
-        const V moved = max (min (sooner, V (12.0)), V (-12.0)) * max (min (at * V (0.1), V (1.0)), V (0.0));
+        const V share = max (min (at * V (1.0 / 30) + V (0.5), V (1.0)), V (0.0)); // comes in without a corner, where the curve is still straight
+        const V moved = max (min (sooner, V (12.0)), V (-12.0)) * share * share * (V (3.0) - V (2.0) * share);
         const V less = moved * V (curves->slope);
         const auto s = curves->current.find (at + moved);
         grid = biggest (s.x) > curves->draws ? curves->grid (s.x) : V (0.0);
@@ -59,7 +60,7 @@ class BritishCrunch
 {
 public:
     static constexpr std::array<double, kNumAmpKnobs> kDefaults { 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5 };
-    static constexpr double kIn = 1.5, kOut = 0.05;
+    static constexpr double kIn = 1.5, kOut = 0.0091;
 
     BritishCrunch();
     void prepare (double fineRate) noexcept;

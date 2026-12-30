@@ -64,7 +64,7 @@ def power(inv, tail, couple, stop, tube, supply, idle, raa, peak_hz, peak, q, fe
     w = 2 * math.pi * peak_hz
     lres = peak * m / (w * q)
     ratio = 2 / math.sqrt(raa / 8)
-    source = 20 * 20 ** sag
+    source = 15 * 50 ** sag
     grid, screens = bias(tube, supply, idle)
     tube = tube[0]
     return f"""
@@ -150,7 +150,7 @@ CPI y pg 1n
 """ + power("T12AT7", "22k", "100n", "1.5k", T6L6, 450, 38e-3, 4200, 82, 45, 4.5, "27k", 400, presence, sag)
 
 def british(gain=.5, bass=.5, middle=.5, treble=.5, presence=.5, master=.5, sag=.5):
-    v, mv = audio(gain), audio(master)
+    v, mv = 0.0003 + 0.9997 * gain, audio(master)
     return TUBES + pentode(*TEL34) + f"""
 RIN0 in 0 1MEG
 RGS in g1 34k

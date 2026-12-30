@@ -17,7 +17,7 @@ class AmericanClean
 {
 public:
     static constexpr std::array<double, kNumAmpKnobs> kDefaults { 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5 };
-    static constexpr double kIn = 1.5, kOut = 0.05;
+    static constexpr double kIn = 1.5, kOut = 0.111;
 
     AmericanClean();
     void prepare (double fineRate) noexcept;

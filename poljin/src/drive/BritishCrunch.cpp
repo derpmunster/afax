@@ -68,7 +68,7 @@ template <typename V> void BritishCrunch<V>::clear() noexcept
 
 template <typename V> void BritishCrunch<V>::gain (double turn, int samples) noexcept
 {
-    const double volume = audioTaper (turn);
+    const double volume = 0.0003 + 0.9997 * turn; // a linear pot here, so that the crunch begins before the middle
     Plan p;
     p.r (P, -1, 100);
     p.c (P, X, 22);

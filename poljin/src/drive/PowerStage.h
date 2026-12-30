@@ -174,7 +174,7 @@ public:
         back_.go (plan.solve (h_), 0, samples);
     }
     /** The supply's own resistance. At rest its voltage is the same wherever the knob stands. */
-    void sag (double amount, int samples) noexcept { source_.go (1 / (0.02 * std::pow (20.0, amount)), samples); }
+    void sag (double amount, int samples) noexcept { source_.go (1 / (0.015 * std::pow (50.0, amount)), samples); }
     void clear() noexcept
     {
         load_.clear();
@@ -191,7 +191,8 @@ public:
     {
         const V x = open - back_.held() - back_.reach() * V (toJack_ / c_->parts.feedback) * e_;
         if (biggest (x) < c_->draws) return V (0.0);
-        return diode (x - c_->inverter.height (c_->inverter.find (x), 2), feed);
+        // It can only pull the grid down to where it begins to draw.
+        return min (diode (x - c_->inverter.height (c_->inverter.find (x), 2), feed), max (x - V (c_->draws), V (0.0)) * V (1 / feed.r));
     }
     double gridShare() const noexcept { return c_->share; }
     /** The foot of the cathode resistor, where the grid's 1 M ends, against its rest. It follows the grid, so the grid
@@ -207,50 +208,80 @@ public:
         back_.slide();
         back_.step();
         back_.add (0, V (toJack_ / c.parts.feedback) * e_); // the last one, as good as the middle at these speeds
-        const V beta = back_.reach() * V (toJack_ / c.parts.feedback), guess = back_.held() + beta * e_;
-
-        // The inverter, and 47 pF between its plates with what the next grids add
-        const auto s = c.inverter.find (in - guess);
-        const P d = quick * c.inverter.slopes (s);
-        out_ = out_ + quick * (c.inverter.heights (s) - out_);
-        foot_ = guess + c.inverter.height (s, 2) * V (c.toFoot) - V (c.footRest);
-
-        // The power tubes' grids. The curve is for one screen voltage, and another one only stretches it.
+        const V beta = back_.reach() * V (toJack_ / c.parts.feedback), rest = in - back_.held();
         stretch_ = stretch_ * (V (2.0) - stretch_ * second_ * V (1 / c.parts.supply)); // the reciprocal, one step nearer
-        const P open = out_ - coupled_, bias (c.bias), stretch = Pair::both (stretch_);
-        const auto spot = c.drive.find ((bias + open) * stretch);
-        const P h = Curve::height (spot), dh = c.drive.slope (spot);
+        const P stretch = Pair::both (stretch_), bias (c.bias);
         const V off = second_ * V (1 / c.parts.supply) - one, ex (c.parts.tube.ex);
         const P strength = Pair::both (one + off * ex * (one + off * (ex - one) * V (0.5)));
-        const P current = mean_ (c.drive, spot, h, dh) * strength;
         const P toCoupled (h_ / c.parts.coupling * hurry);
-        coupled_ = coupled_ + toCoupled * open * P (1 / PowerCurves::kLeak);
-        if (biggest (open) > -c.bias - 0.5) coupled_ = coupled_ + toCoupled * c.grid (bias + open);
-
-        // The plates pull at the load from both ends, and what they reach decides how much they can pull. Up to where
-        // a plate meets its cathode the curve only gets steeper, so from there Newton's steps can't jump about.
-        const V free = load_.open(), r (load_.reach()), k (c.parts.tube.kvb);
+        const V free = load_.open(), r (load_.reach()), k (c.parts.tube.kvb), floor = none - plate_, last = e_;
         const P kk = Pair::both (k * k), perK (1 / c.parts.tube.kvb), plate = Pair::both (plate_), sides = Pair::join (one, V (-1.0));
-        const V floor = none - plate_, last = e_;
-        V e = max (min (e_ + e_ - before_, plate_), floor), stiff;
-        P g;
-        for (int i = 0; i < 4; ++i)
-        {
-            const P v = plate + sides * Pair::both (e);
-            g = atanOf (v * perK);
-            const P gives = current / (kk + v * v), pulls = current * g;
-            stiff = one + r * k * (Pair::second (gives) + Pair::first (gives));
-            const V next = max (min (e - (e - free - r * (Pair::second (pulls) - Pair::first (pulls))) / stiff, plate_), floor), moved = abs (next - e);
-            e = next;
-            if (biggest (moved) < 0.5) break;
-        }
+        const auto inside = [&] (V x) { return max (min (x, plate_), floor); }; // no plate goes under its cathode
 
-        // The feedback was a guess. How the whole chain gives way is known, so one step puts it right.
-        const P way = g * mean_.lean * d;
-        const V loop = max (r / stiff * Pair::first (strength) * stretch_ * (Pair::second (way) - Pair::first (way)) * beta, none);
-        e = (e + loop * last) / (one + loop);
-        const P by = d * Pair::both (beta * (last - e));
-        out_ = out_ + by;
+        // What comes back from the jack depends on what goes there. It is guessed, and how the whole chain gives way is
+        // known, so one step puts it right; after a large step it all goes round again.
+        V back = last, e = inside (e_ + e_ - before_), low = floor, high = plate_;
+        P out, h, dh, d, current, open, g, by;
+        Mean<P> mean;
+        for (int round = 0; ; ++round)
+        {
+            // The inverter, and 47 pF between its plates with what the next grids add
+            const auto s = c.inverter.find (rest - beta * back);
+            d = quick * c.inverter.slopes (s);
+            out = out_ + quick * (c.inverter.heights (s) - out_);
+            foot_ = in - rest + beta * back + c.inverter.height (s, 2) * V (c.toFoot) - V (c.footRest);
+
+            // The power tubes' grids. The curve is for one screen voltage, and another one only stretches it.
+            open = out - coupled_;
+            const auto spot = c.drive.find ((bias + open) * stretch);
+            h = Curve::height (spot);
+            dh = c.drive.slope (spot);
+            mean = mean_;
+            current = mean (c.drive, spot, h, dh) * strength;
+
+            // The plates pull at the load from both ends, and what they reach decides how much they can pull. Mostly one
+            // of Newton's steps does. Near a corner the curve's bend goes into the step too (Halley), or it would creep.
+            V stiff;
+            for (int i = 0; i < 6; ++i)
+            {
+                const P v = plate + sides * Pair::both (e);
+                g = atanOf (v * perK);
+                const P over = full / (kk + v * v), gives = current * over, pulls = current * g;
+                stiff = one + r * k * (Pair::second (gives) + Pair::first (gives));
+                const V wrong = e - free - r * (Pair::second (pulls) - Pair::first (pulls));
+                V step = wrong / stiff;
+                const bool far = biggest (abs (step)) > 0.5;
+                if (far)
+                {
+                    const P bends = gives * over * v;
+                    const V bend = V (2.0) * r * k * (Pair::second (bends) - Pair::first (bends));
+                    step = wrong / max (stiff - step * bend * V (0.5), stiff * V (0.3));
+                }
+                const V next = inside (e - step), moved = abs (next - e);
+                e = next;
+                if (! far || biggest (moved) < 3) break;
+            }
+
+            const P way = g * mean.lean * d;
+            const V loop = max (r / stiff * Pair::first (strength) * stretch_ * (Pair::second (way) - Pair::first (way)) * beta, none);
+            low = pick (e, back, back, low);    // the more comes back, the less goes out: so the answer lies between
+            high = pick (e, back, high, back);
+            V next = (e + loop * back) / (one + loop);
+            const V miss = abs (next - back) * beta;
+            if (round >= kRounds || biggest (miss) < 0.2)
+            {
+                e = next;
+                by = d * Pair::both (beta * (back - e));
+                break;
+            }
+            next = pick (next, low, next, (low + high) * V (0.5));
+            back = pick (high, next, next, (low + high) * V (0.5));
+        }
+        const P coupled = toCoupled * open * P (1 / PowerCurves::kLeak);
+        coupled_ = coupled_ + coupled;
+        if (biggest (open) > -c.bias - 0.5) coupled_ = coupled_ + toCoupled * c.grid (bias + open);
+        out_ = out + by;
+        mean_ = mean;
         mean_.nudge (by * stretch, h, dh);
         load_.finish (e);
         before_ = last;
@@ -279,6 +310,7 @@ private:
     template <typename> friend class PowerStage;
     static constexpr double kReservoir = 47000, kSecond = 20000, kChoke = 1; ///< nF and kilohms
     static constexpr double kPlates = 5.5; ///< microseconds
+    static constexpr int kRounds = 6;
 
     const PowerCurves* c_ = nullptr;
     double h_ = 5.2, toJack_ = 0.1, screens_ = 0.1, quick_ = 1, rest_ = 0;
