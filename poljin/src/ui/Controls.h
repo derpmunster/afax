@@ -65,6 +65,9 @@ public:
     /** For a macro, which every preset calls something else. */
     void rename (const juce::String& name, const juce::String& spokenName);
     const juce::String& shownName() const noexcept { return name_; }
+    /** What it says instead of 0 to 10: `shown` in its ring, `spoken` to a screen reader. Call it again when they mean something else. */
+    void setWords (std::function<juce::String (double)> shown, std::function<juce::String (double)> spoken);
+    juce::String shownText() const { return shown_ ? shown_ (getValue()) : shownValue (parameter_, getValue()).upToFirstOccurrenceOf (" ", false, false); }
     /** Where a double click takes it, 0 to 1, if that is not the parameter's own default. A mark stands there, and the
         ring fills from it. */
     void setRest (float);
@@ -75,6 +78,7 @@ private:
 
     juce::RangedAudioParameter& parameter_;
     juce::String name_;
+    std::function<juce::String (double)> shown_;
     std::optional<float> rest_;
     const float nameHeight_;
     std::unique_ptr<ScopedDragNotification> held_;
@@ -128,6 +132,8 @@ public:
     std::function<void (juce::PopupMenu&)> more; ///< adds what else belongs in the list
     std::function<void (juce::PopupMenu)> show; ///< shows the list; a test may look at it instead
     static int idealWidth (const std::vector<Place>&, bool list);
+    /** Of the marks under the words, one for each place. */
+    static constexpr int marksWidth (int places) noexcept { return places * 9 + (places - 1) * 4; }
 
 private:
     void reset();

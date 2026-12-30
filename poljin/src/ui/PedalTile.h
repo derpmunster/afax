@@ -104,8 +104,11 @@ public:
     std::vector<std::unique_ptr<MenuSwitch>>& menus() noexcept { return menus_; }
 
 private:
-    void lit (bool on) override { Tile::lit (on); for (auto& m : menus_) m->setDim (! on); }
+    void lit (bool) override;
+    void sayRailo(); ///< what its knobs and its key mean in the mode that it is in
     std::vector<std::unique_ptr<MenuSwitch>> menus_;
+    std::unique_ptr<juce::ParameterAttachment> onMode_; ///< Railo's
+    int mode_ = 0;
 };
 
 /** The amp. The pedals move, it does not. */

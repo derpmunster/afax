@@ -9,8 +9,10 @@
 #include "ui/Controls.h"
 #include "ui/Window.h"
 #include <algorithm>
+#include <atomic>
 #include <cmath>
 #include <set>
+#include <thread>
 
 using namespace poljin;
 using namespace testtools;
@@ -291,7 +293,7 @@ TEST ("plugin", "every parameter has a control that can be clicked, focused and 
         for (const auto& i : paramTable())
         {
             const juce::String id = ui::text (i.id);
-            if (id == "bypass" || id == "tuner" || id.startsWith ("quick_")) continue;
+            if (id == "bypass" || id.startsWith ("quick_")) continue;
             if (reached.count (&o.parameter (id)) == 0) std::cout << "    " << id << " can't be reached\n";
             CHECK (reached.count (&o.parameter (id)) == 1);
         }
@@ -345,6 +347,25 @@ TEST ("plugin", "no text is cut off or too small at the smallest size, whatever 
             if (tile != nullptr) static_cast<ui::Tile::Hand&> (o.pedals()).hover (tile, c.getHelpText());
             o.picture();
         });
+        // Whatever Railo's words are in its other modes.
+        for (const int mode : { 0, 1 })
+            for (const char* copy : { "1", "2" })
+            {
+                set (o.p, (juce::String ("ped_railo_") + copy + "_mode").toRawUTF8(), static_cast<float> (mode));
+                auto* tile = o.pedals().tileOf ({ PedalType::Railo, copy[0] - '0' });
+                if (tile == nullptr) continue;
+                for (auto* c : tile->getChildren()) { static_cast<ui::Tile::Hand&> (o.pedals()).hover (tile, c->getHelpText()); o.picture(); }
+            }
+        // and what lies over the board
+        auto& panel = o.window->inputPanel();
+        panel.start();
+        o.picture();
+        for (int i = 0; i < 20; ++i) { panel.update (1); o.picture(); }
+        CHECK (panel.shows() == ui::InputPanel::Shows::Unheard);
+        set (o.p, "tuner", 1);
+        o.picture();
+        set (o.p, "bypass", 1);
+        o.picture();
         ui::written = nullptr;
         CHECK (all.size() > 500);
         std::set<juce::String> cut;
@@ -566,6 +587,337 @@ TEST ("plugin", "the shelf and the tiles say what a pedal is")
     o.picture();
     ui::written = nullptr;
     CHECK (std::any_of (all.begin(), all.end(), [] (const ui::Written& w) { return w.text == "Overdrive"; }));
+}
+
+/** A string of a guitar, more or less: a few partials. */
+static Buffer note (double hz, double seconds, double rate = 48000, double level = 0.2)
+{
+    Buffer x (static_cast<std::size_t> (seconds * rate));
+    for (std::size_t i = 0; i < x.size(); ++i)
+        for (int k = 1; k <= 4; ++k) x[i] += static_cast<float> (level / k * std::sin (2 * juce::MathConstants<double>::pi * hz * k * static_cast<double> (i) / rate));
+    return x;
+}
+
+static double cents (double hz, double by) { return hz * std::exp2 (by / 1200); }
+
+/** Plays, while the window's clock runs beside it. */
+static juce::AudioBuffer<float> playTo (Opened& o, const Buffer& x)
+{
+    juce::AudioBuffer<float> all (2, static_cast<int> (x.size()));
+    for (std::size_t at = 0; at < x.size(); at += 1920)
+    {
+        const Buffer part (x.begin() + static_cast<std::ptrdiff_t> (at), x.begin() + static_cast<std::ptrdiff_t> (std::min (x.size(), at + 1920)));
+        const auto out = through (o.p, part);
+        for (int c = 0; c < 2; ++c) all.copyFrom (c, static_cast<int> (at), out, c, 0, out.getNumSamples());
+        o.window->tuner().update (0.04);
+        o.window->inputPanel().update (0.04);
+    }
+    return all;
+}
+
+static void prepare (Opened& o, double rate = 48000) { o.p.setRateAndBufferSizeDetails (rate, 256); o.p.prepareToPlay (rate, 256); }
+
+static void keep (Opened& o, const char* name)
+{
+    if (const auto folder = juce::SystemStats::getEnvironmentVariable ("POLJIN_PICTURES", {}); folder.isNotEmpty()) o.save (juce::File (folder).getChildFile (name));
+}
+
+TEST ("plugin", "the tuner shows the note, how far it is off, and when it is in tune")
+{
+    Opened o ("pakkanen.1 |", 900, 560);
+    prepare (o);
+    auto& tuner = o.window->tuner();
+    CHECK (! tuner.isVisible() && ! tuner.isRunning() && o.pedals().isVisible());
+    o.window->tunerButton().setToggleState (true, juce::sendNotificationSync);
+    CHECK (o.plain ("tuner") > 0.5f && tuner.isVisible() && tuner.isRunning() && ! o.pedals().isVisible() && ! o.window->setInputButton().isEnabled());
+    playTo (o, Buffer (9600));
+    CHECK (! tuner.shown().playing);
+    keep (o, "tuner-waiting.png");
+
+    struct Case { double hz, off; const char* note; int octave; bool good; const char* words; };
+    for (const auto& c : { Case { 110, -12, "A", 2, false, "12 cents flat" }, Case { 82.4069, 2, "E", 2, true, "In tune" }, Case { 329.6276, 21, "E", 4, false, "21 cents sharp" },
+                           Case { 233.0819, 0, "A#", 3, true, "In tune" }, Case { 61.7354, -5, "B", 1, false, "5 cents flat" } })
+    {
+        const auto out = playTo (o, note (cents (c.hz, c.off), 1));
+        const auto& s = tuner.shown();
+        CHECK (s.playing && s.note == c.note && s.octave == c.octave && s.inTune == c.good && s.words == c.words);
+        CHECK_NEAR (c.note, s.cents, c.off, 0.6);
+        CHECK (out.getMagnitude (24000, 24000) < 1e-6f && s.silence.contains ("silent"));
+        CHECK (tuner.getTitle().contains (c.words));
+        keep (o, ("tuner-" + juce::String (c.note).replace ("#", "sharp") + juce::String (c.octave) + ".png").toRawUTF8());
+        playTo (o, Buffer (24000));
+        CHECK (! tuner.shown().playing);
+    }
+    // In tune is said without any color: more words, and other shapes.
+    playTo (o, note (110, 1));
+    CHECK (tuner.shown().playing);
+    for (int i = 0; i < 20; ++i) tuner.update (0.04); // the host has stopped
+    CHECK (! tuner.shown().playing);
+}
+
+TEST ("plugin", "the tuner closes by its button, Esc and Close, and then reads no more")
+{
+    Opened o ("|");
+    const juce::KeyPress escape (juce::KeyPress::escapeKey);
+    int gestures = 0;
+    struct Count final : juce::AudioProcessorListener
+    {
+        explicit Count (int& n) : count (n) {}
+        void audioProcessorParameterChanged (juce::AudioProcessor*, int, float) override {}
+        void audioProcessorChanged (juce::AudioProcessor*, const ChangeDetails&) override {}
+        void audioProcessorParameterChangeGestureBegin (juce::AudioProcessor*, int) override { ++count; }
+        int& count;
+    } listener (gestures);
+    o.p.addListener (&listener);
+    const std::function<void()> ways[] { [&] { o.window->tunerButton().setToggleState (false, juce::sendNotificationSync); },
+                                         [&] { CHECK (o.window->keyPressed (escape)); }, [&] { o.window->tuner().closeButton().onClick(); } };
+    for (const auto& close : ways)
+    {
+        set (o.p, "tuner", 1); // by the host
+        CHECK (o.window->tuner().isVisible() && o.window->tunerButton().getToggleState());
+        CHECK (o.window->getComponentAt (o.window->getWidth() / 2, o.window->getHeight() / 2) == &o.window->tuner());
+        gestures = 0;
+        close();
+        CHECK (o.plain ("tuner") < 0.5f && ! o.window->tuner().isVisible() && ! o.window->tuner().isRunning() && o.pedals().isVisible() && gestures == 1);
+    }
+    CHECK (! o.window->keyPressed (escape)); // the host may have it
+    o.p.removeListener (&listener);
+}
+
+TEST ("plugin", "bypassed, the sound goes through and the tuner still reads")
+{
+    Opened o ("halla.1 |", 900, 560);
+    prepare (o);
+    set (o.p, "tuner", 1);
+    set (o.p, "bypass", 1);
+    playTo (o, Buffer (9600));
+    const auto x = note (cents (146.8324, -8), 1);
+    const auto out = playTo (o, x);
+    const auto& s = o.window->tuner().shown();
+    CHECK (s.playing && s.note == "D" && s.octave == 3 && s.words == "8 cents flat" && s.silence.contains ("goes through"));
+    const auto late = static_cast<std::size_t> (o.p.getLatencySamples());
+    int differ = 0;
+    for (std::size_t i = late; i < x.size(); ++i) differ += ! juce::exactlyEqual (out.getSample (0, static_cast<int> (i)), x[i - late]);
+    CHECK_NEAR ("samples that differ", differ, 0, 0);
+    // And back: the engine's own tuner takes over, and the output is silent.
+    set (o.p, "bypass", 0);
+    playTo (o, Buffer (24000));
+    const auto after = playTo (o, note (cents (196, 6), 1));
+    CHECK (s.playing && s.note == "G" && s.words == "6 cents sharp" && s.silence.contains ("silent") && after.getMagnitude (24000, 24000) < 1e-6f);
+    // The input step listens in bypass as well.
+    set (o.p, "tuner", 0);
+    set (o.p, "bypass", 1);
+    playTo (o, Buffer (9600));
+    o.window->inputPanel().start();
+    playTo (o, note (110, 6));
+    CHECK (o.window->inputPanel().shows() == ui::InputPanel::Shows::Done);
+}
+
+TEST ("plugin", "the tuner view stays open and right while the sample rate changes")
+{
+    Opened o ("pakkanen.1 | usva.1");
+    prepare (o);
+    set (o.p, "tuner", 1);
+    for (const double rate : { 44100.0, 96000.0, 48000.0 })
+    {
+        // The host prepares on a thread of its own while the window goes on reading.
+        std::atomic<bool> done { false };
+        std::thread host ([&]
+        {
+            for (int i = 0; i < 4; ++i) { prepare (o, i % 2 == 0 ? 192000 : rate); through (o.p, note (110, 0.1, rate)); }
+            done = true;
+        });
+        int reads = 0;
+        while (! done) { o.window->tuner().update (0.001); ++reads; }
+        host.join();
+        CHECK (reads > 0 && o.window->tuner().isVisible());
+        playTo (o, note (cents (110, 9), 1.5, rate));
+        const auto& s = o.window->tuner().shown();
+        CHECK (s.playing && s.note == "A" && s.octave == 2 && s.words == "9 cents sharp");
+    }
+}
+
+TEST ("plugin", "Set input listens and then sets the input in one gesture")
+{
+    Opened o ("pakkanen.1 |", 900, 560);
+    prepare (o);
+    auto& panel = o.window->inputPanel();
+    using Shows = ui::InputPanel::Shows;
+    struct Watch final : juce::AudioProcessorListener
+    {
+        void audioProcessorParameterChanged (juce::AudioProcessor*, int i, float) override { ++changes; index = i; }
+        void audioProcessorChanged (juce::AudioProcessor*, const ChangeDetails&) override {}
+        void audioProcessorParameterChangeGestureBegin (juce::AudioProcessor*, int) override { ++begun; }
+        void audioProcessorParameterChangeGestureEnd (juce::AudioProcessor*, int) override { ++ended; }
+        int changes = 0, begun = 0, ended = 0, index = -1;
+    } host;
+    o.p.addListener (&host);
+    CHECK (panel.shows() == Shows::Nothing && ! panel.isVisible());
+    o.window->setInputButton().onClick();
+    CHECK (panel.shows() == Shows::Listening && panel.isVisible() && panel.isRunning());
+    const auto x = guitar (10);
+    playTo (o, Buffer (x.begin(), x.begin() + 48000 * 2));
+    CHECK (panel.shows() == Shows::Listening && host.changes == 0);
+    CHECK (o.p.guitar().inputStep().progress() > 0.1f);
+    keep (o, "input-listening.png");
+    playTo (o, Buffer (x.begin() + 48000 * 2, x.end()));
+    CHECK (panel.shows() == Shows::Done && host.changes == 1 && host.begun == 1 && host.ended == 1 && host.index == o.parameter ("input_gain").getParameterIndex());
+    CHECK_NEAR ("input, dB", o.plain ("input_gain"), o.p.guitar().inputStep().gainDb(), 0.01);
+    keep (o, "input-done.png");
+    for (int i = 0; i < 200; ++i) panel.update (0.04); // it goes away by itself
+    CHECK (! panel.isVisible() && ! panel.isRunning());
+
+    // Nobody plays
+    const float before = o.plain ("input_gain");
+    panel.start();
+    playTo (o, Buffer (48000 * 13));
+    CHECK (panel.shows() == Shows::Unheard && panel.words().startsWith ("No guitar was heard") && panel.againButton().isVisible() && panel.isVisible());
+    keep (o, "input-unheard.png");
+    // The host sends nothing at all
+    panel.againButton().onClick();
+    for (int i = 0; i < 100; ++i) panel.update (0.04);
+    CHECK (panel.shows() == Shows::Listening && panel.words().startsWith ("Waiting for sound"));
+    for (int i = 0; i < 300; ++i) panel.update (0.04);
+    CHECK (panel.shows() == Shows::Unheard);
+    // Called off: by the button, by Esc, by the tuner
+    const std::function<void()> ways[] { [&] { panel.closeButton().onClick(); }, [&] { CHECK (o.window->keyPressed (juce::KeyPress (juce::KeyPress::escapeKey))); }, [&] { set (o.p, "tuner", 1); } };
+    for (const auto& stop : ways)
+    {
+        panel.start();
+        playTo (o, Buffer (x.begin(), x.begin() + 48000));
+        stop();
+        CHECK (panel.shows() == Shows::Nothing && ! panel.isVisible() && ! panel.isRunning() && o.p.guitar().inputStep().state() == InputStep::State::Idle);
+        playTo (o, Buffer (x.begin(), x.begin() + 48000 * 7));
+        CHECK (juce::exactlyEqual (o.plain ("input_gain"), before));
+    }
+    o.p.removeListener (&host);
+}
+
+TEST ("plugin", "a window that closes during the input step calls it off")
+{
+    Opened o ("|");
+    prepare (o);
+    const auto x = guitar (8);
+    o.window->inputPanel().start();
+    playTo (o, Buffer (x.begin(), x.begin() + 48000));
+    CHECK (o.p.guitar().inputStep().state() == InputStep::State::Listening);
+    o.p.editorBeingDeleted (o.window.get());
+    o.window.reset();
+    CHECK (o.p.guitar().inputStep().state() == InputStep::State::Idle);
+    through (o.p, x);
+    CHECK (o.p.guitar().inputStep().state() == InputStep::State::Idle && juce::exactlyEqual (o.plain ("input_gain"), 0.0f));
+    // A new one starts with nothing to say, and can begin again, also over a new sample rate.
+    o.window.reset (dynamic_cast<ui::Window*> (o.p.createEditor()));
+    auto& panel = o.window->inputPanel();
+    CHECK (panel.shows() == ui::InputPanel::Shows::Nothing);
+    panel.start();
+    playTo (o, Buffer (x.begin(), x.begin() + 48000));
+    prepare (o, 44100);
+    playTo (o, x);
+    CHECK (panel.shows() == ui::InputPanel::Shows::Done);
+}
+
+TEST ("plugin", "Railo's knobs say intervals in Harmony and semitones in Bend, in the window and to the host")
+{
+    Opened o ("railo.1 railo.2 |");
+    for (const juce::String copy : { "1", "2" })
+    {
+        const auto id = [&] (const char* what) { return "ped_railo_" + copy + "_" + what; };
+        auto* tile = o.pedals().tileOf ({ PedalType::Railo, copy.getIntValue() });
+        const auto says = [&] (int knob, int mode, float v, const juce::String& shown, const juce::String& spoken)
+        {
+            const auto name = id (knob == 0 ? "down" : "up");
+            set (o.p, id ("mode").toRawUTF8(), static_cast<float> (mode));
+            set (o.p, name.toRawUTF8(), v);
+            auto& k = *tile->knobs()[static_cast<std::size_t> (knob)];
+            const bool ok = k.shownText() == shown && k.getTextFromValue (k.getValue()) == spoken;
+            if (! ok) std::cout << "    " << name << " at " << v << " in mode " << mode << ": " << k.shownText() << ", " << k.getTextFromValue (k.getValue()) << "\n";
+            CHECK (ok);
+            if (mode != 0) CHECK (o.parameter (name).getCurrentValueAsText() == spoken);
+        };
+        const char* intervals[] { "off", "3rd", "4th", "5th", "6th", "7th", "octave" };
+        for (int knob = 0; knob < 2; ++knob)
+        {
+            for (int i = 0; i <= 6; ++i)
+            {
+                const auto v = static_cast<float> (i) / 6.0f;
+                says (knob, 1, v, i == 6 ? "oct" : intervals[i], intervals[i]);
+                CHECK_NEAR (intervals[i], o.parameter (id (knob == 0 ? "down" : "up")).getValueForText (intervals[i]), v, 0.001);
+            }
+            says (knob, 2, 0, "0", "0 semitones");
+            says (knob, 2, 1.0f / 12, "1", "1 semitone");
+            says (knob, 2, 0.6f, "7.2", "7.2 semitones");
+            says (knob, 2, 1, "12", "12 semitones");
+            says (knob, 0, 0.6f, "6.0", "6.0");
+            CHECK (o.parameter (id (knob == 0 ? "down" : "up")).getCurrentValueAsText() == "0.60");
+        }
+        // The key is dim where it does nothing, and says why.
+        auto& key = *tile->menus()[1];
+        for (int mode = 0; mode < 3; ++mode)
+        {
+            set (o.p, id ("mode").toRawUTF8(), static_cast<float> (mode));
+            CHECK (key.isDim() == (mode != 1) && ! tile->menus()[0]->isDim() && key.getHelpText().contains ("Only Harmony") == (mode != 1));
+        }
+        set (o.p, id ("mode").toRawUTF8(), 1);
+        set (o.p, id ("on").toRawUTF8(), 0);
+        CHECK (key.isDim());
+        set (o.p, id ("on").toRawUTF8(), 1);
+        CHECK (! key.isDim());
+    }
+    set (o.p, "ped_railo_2_mode", 2);
+    set (o.p, "ped_railo_1_up", 1);
+    keep (o, "railo.png");
+}
+
+/** Every interval as it sounds, so that the words can't drift from the sound. */
+TEST ("plugin", "Railo's words are what is heard")
+{
+    // Of A in C major, up the scale: C D E F G A
+    const int semis[] { 3, 5, 7, 8, 10, 12 };
+    const char* words[] { "3rd", "4th", "5th", "6th", "7th", "octave" };
+    for (int i = 0; i < 6; ++i)
+    {
+        PluginProcessor p;
+        p.board().setOrder (board ("railo.1 |"));
+        for (const auto& [id, v] : { std::pair { "amp_on", 0.0f }, { "cab_on", 0.0f }, { "ped_railo_1_mode", 1.0f }, { "ped_railo_1_key", 2.0f }, { "ped_railo_1_down", 0.0f }, { "ped_railo_1_dry", 0.0f } }) set (p, id, v);
+        auto* up = p.parameters().getParameter ("ped_railo_1_up");
+        up->setValueNotifyingHost (up->getValueForText (words[i]));
+        p.setRateAndBufferSizeDetails (48000, 256);
+        p.prepareToPlay (48000, 256);
+        const auto out = through (p, note (220, 1.5));
+        Tuner heard;
+        heard.prepare (48000);
+        heard.listen (out.getReadPointer (0), out.getNumSamples());
+        CHECK_NEAR (words[i], 12 * std::log2 (heard.read().hz / 220), semis[i], 0.15);
+    }
+}
+
+TEST ("plugin", "menus have room for their words and their marks")
+{
+    for (const auto* order : fullBoards)
+    {
+        Opened o (order, 900, 560);
+        eachIn (*o.window, [&] (juce::Component& c)
+        {
+            auto* m = dynamic_cast<ui::MenuSwitch*> (&c);
+            if (m == nullptr) return;
+            const bool ok = m->getWidth() >= ui::MenuSwitch::idealWidth (m->places(), m->opensList())
+                            && (m->opensList() || m->getWidth() >= ui::MenuSwitch::marksWidth (static_cast<int> (m->places().size())) + 4);
+            if (! ok) std::cout << "    " << m->getTitle() << " is too narrow: " << m->getWidth() << " of " << ui::MenuSwitch::idealWidth (m->places(), m->opensList()) << "\n";
+            CHECK (ok);
+        });
+    }
+}
+
+TEST ("plugin", "a new pedal from the list lands where most players put it")
+{
+    for (const auto& [type, order] : { std::pair { PedalType::Hoyry, "routa.1 ahjo.1 | kaiku.1 hoyry.1" }, std::pair { PedalType::Usva, "routa.1 ahjo.1 | kaiku.1 usva.1" }, std::pair { PedalType::Paine, "routa.1 ahjo.1 paine.1 | kaiku.1" } })
+    {
+        Opened o ("routa.1 ahjo.1 | kaiku.1");
+        auto& card = o.pedals().shelfCard (type);
+        card.mouseDoubleClick (mouse (card, {}, {}));
+        CHECK (o.p.board().order() == board (order));
+    }
 }
 
 /** The three looks to pick from, on the true window. POLJIN_PICTURES=<folder> keeps them as A.png, B.png and C.png at

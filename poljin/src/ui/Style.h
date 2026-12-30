@@ -83,6 +83,23 @@ struct BoardView
     juce::Rectangle<float> row[2]; ///< where tiles can stand
 };
 
+struct TunerView
+{
+    juce::Rectangle<float> area;
+    bool playing = false;       ///< false: nothing is heard, and the rest means nothing
+    juce::String note, words, silence; ///< "A#", "12 cents flat", and what the output does meanwhile
+    int octave = 0;
+    float cents = 0;            ///< -50 to 50
+    bool inTune = false;
+};
+
+struct StepView
+{
+    juce::Rectangle<float> area;
+    juce::String title, words;
+    std::optional<float> progress {}; ///< 0 to 1, while it listens
+};
+
 class Style
 {
 public:
@@ -102,6 +119,8 @@ public:
     virtual void speaker (juce::Graphics&, const SpeakerView&);
     virtual void mic (juce::Graphics&, const Ground&, juce::Rectangle<float>, int number, bool dim, bool busy, bool keys);
     virtual void button (juce::Graphics&, juce::Rectangle<float>, const juce::String&, bool enabled, bool over, bool down, bool keys);
+    virtual void tuner (juce::Graphics&, const TunerView&);
+    virtual void step (juce::Graphics&, const StepView&);
     /** Words that lie on the board itself or on the shelf's title line. */
     virtual juce::Colour ink (Ink) const;
 };

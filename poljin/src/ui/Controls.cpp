@@ -50,7 +50,9 @@ juce::PopupMenu parameterMenu (juce::Component& control, juce::RangedAudioParame
     else
     {
         menu.addSectionHeader (parameter.getName (64));
-        menu.addItem ("Reset to " + shownValue (parameter, parameter.convertFrom0to1 (parameter.getDefaultValue())), std::move (reset));
+        const double def = parameter.convertFrom0to1 (parameter.getDefaultValue());
+        auto* slider = dynamic_cast<juce::Slider*> (&control); // it may have words of its own
+        menu.addItem ("Reset to " + (slider != nullptr ? slider->getTextFromValue (def) : shownValue (parameter, def)), std::move (reset));
     }
     return menu;
 }
@@ -95,6 +97,15 @@ void Knob::rename (const juce::String& name, const juce::String& spokenName)
     if (std::exchange (name_, name) != name) repaint();
 }
 
+void Knob::setWords (std::function<juce::String (double)> shown, std::function<juce::String (double)> spoken)
+{
+    shown_ = std::move (shown);
+    textFromValueFunction = [this, spoken = std::move (spoken)] (double v) { return spoken ? spoken (v) : shownValue (parameter_, v); };
+    updateText();
+    if (auto* handler = getAccessibilityHandler()) handler->notifyAccessibilityEvent (juce::AccessibilityEvent::valueChanged);
+    repaint();
+}
+
 void Knob::setRest (float rest)
 {
     if (std::exchange (rest_, std::optional<float> (rest)) != rest) repaint();
@@ -110,7 +121,7 @@ juce::Rectangle<float> Knob::ring() const
 
 void Knob::paint (juce::Graphics& g)
 {
-    KnobView v { groundOf (*this), getLocalBounds().toFloat(), ring(), {}, shownValue (parameter_, getValue()).upToFirstOccurrenceOf (" ", false, false), name_ };
+    KnobView v { groundOf (*this), getLocalBounds().toFloat(), ring(), {}, shownText(), name_ };
     v.nameArea = v.area.withTop (v.area.getBottom() - nameHeight_ - 4.0f);
     v.nameSize = nameHeight_;
     v.part = static_cast<float> (valueToProportionOfLength (getValue()));
@@ -256,7 +267,7 @@ int MenuSwitch::idealWidth (const std::vector<Place>& places, bool list)
 {
     int w = 0;
     for (const auto& p : places) w = juce::jmax (w, juce::GlyphArrangement::getStringWidthInt (font (13.0f), p.name));
-    return w + (list ? 22 : 8);
+    return list ? w + 21 : juce::jmax (w, marksWidth (static_cast<int> (places.size()))) + 6;
 }
 
 void MenuSwitch::choose (int i)

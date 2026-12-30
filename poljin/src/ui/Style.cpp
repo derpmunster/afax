@@ -296,4 +296,85 @@ void Style::button (juce::Graphics& g, juce::Rectangle<float> area, const juce::
     if (keys) drawFocusRing (g, area, 6.0f);
 }
 
+//==============================================================================
+/** To be read from two meters: the note, a strip with a needle, and words. In tune, the box in the middle fills, a check mark
+    stands by the words and the needle is as wide as the box, so that nobody has to tell colors apart. */
+void Style::tuner (juce::Graphics& g, const TunerView& v)
+{
+    g.fillAll (colours::night);
+    const auto c = v.area.getCentre();
+    write (g, v.silence, v.area.withHeight (28.0f).translated (0, 22.0f).reduced (140.0f, 0), font (18.0f), colours::soft, Justification::centred);
+
+    if (v.playing)
+    {
+        const auto big = font (250.0f, true), small = font (80.0f, true);
+        const auto octave = juce::String (v.octave);
+        const float w = juce::GlyphArrangement::getStringWidth (big, v.note) + 4.0f, o = juce::GlyphArrangement::getStringWidth (small, octave) + 4.0f;
+        const juce::Rectangle<float> note { c.x - w * 0.5f, 70.0f, w, 270.0f }; // the letter stays in the middle, whatever the octave
+        write (g, v.note, note, big, colours::frost, Justification::centred);
+        write (g, octave, { note.getRight() + 10.0f, 230.0f, o, 90.0f }, small, colours::soft);
+    }
+    else
+        write (g, "Play one string", { c.x - 400.0f, 150.0f, 800.0f, 90.0f }, font (64.0f, true), colours::soft, Justification::centred);
+
+    const auto strip = juce::Rectangle<float> (900.0f, 90.0f).withCentre ({ c.x, 430.0f });
+    const auto at = [&] (float cents) { return strip.getCentreX() + cents / 50.0f * strip.getWidth() * 0.5f; };
+    const auto box = strip.withLeft (at (-3.0f)).withRight (at (3.0f)).expanded (0, 10.0f);
+    g.setColour (colours::well);
+    g.fillRoundedRectangle (strip.expanded (12.0f, 0), 8.0f);
+    g.setColour (colours::edge);
+    g.drawRoundedRectangle (strip.expanded (12.0f, 0), 8.0f, 1.4f);
+    for (int cents = -50; cents <= 50; cents += 10)
+        if (cents != 0)
+        {
+            const float tall = cents % 50 == 0 ? 50.0f : 26.0f;
+            g.fillRect (juce::Rectangle<float> (3.0f, tall).withCentre ({ at (static_cast<float> (cents)), strip.getCentreY() }));
+        }
+    const bool good = v.playing && v.inTune;
+    if (good) { g.setColour (colours::accent); g.fillRoundedRectangle (box, 6.0f); }
+    else if (v.playing)
+    {
+        g.setColour (colours::frost);
+        g.fillRoundedRectangle (juce::Rectangle<float> (14.0f, strip.getHeight()).withCentre ({ at (v.cents), strip.getCentreY() }), 5.0f);
+    }
+    g.setColour (v.playing ? colours::frost : colours::faint);
+    g.drawRoundedRectangle (box, 6.0f, good ? 5.0f : 3.0f);
+    const auto end = [&] (const char* s, float x) { write (g, s, juce::Rectangle<float> (120.0f, 26.0f).withCentre ({ x, strip.getBottom() + 24.0f }), font (20.0f), colours::soft, Justification::centred); };
+    end ("Flat", at (-46.0f));
+    end ("Sharp", at (46.0f));
+
+    if (! v.playing) return;
+    const auto f = font (52.0f, true);
+    const float needed = juce::GlyphArrangement::getStringWidth (f, v.words) + 4.0f, mark = good ? 70.0f : 0.0f;
+    const juce::Rectangle<float> words { c.x - (needed + mark) * 0.5f + mark, 530.0f, needed, 70.0f };
+    write (g, v.words, words, f, colours::frost);
+    if (good)
+    {
+        juce::Path check;
+        const float x = words.getX() - mark + 4.0f, y = words.getCentreY();
+        check.startNewSubPath (x, y + 2.0f);
+        check.lineTo (x + 16.0f, y + 18.0f);
+        check.lineTo (x + 46.0f, y - 18.0f);
+        g.setColour (colours::accent);
+        g.strokePath (check, juce::PathStrokeType (9.0f, juce::PathStrokeType::mitered, juce::PathStrokeType::rounded));
+    }
+}
+
+void Style::step (juce::Graphics& g, const StepView& v)
+{
+    g.setColour (colours::panel);
+    g.fillRoundedRectangle (v.area.reduced (0.5f), 8.0f);
+    g.setColour (colours::dim);
+    g.drawRoundedRectangle (v.area.reduced (1.0f), 8.0f, 1.6f);
+    auto in = v.area.reduced (18.0f, 12.0f);
+    write (g, v.title, in.removeFromTop (26.0f), font (17.0f, true), colours::frost);
+    write (g, v.words, in.removeFromTop (24.0f), font (14.0f), colours::soft);
+    if (! v.progress) return;
+    const auto track = in.removeFromTop (22.0f).withSizeKeepingCentre (in.getWidth(), 8.0f);
+    g.setColour (colours::edge);
+    g.fillRoundedRectangle (track, 4.0f);
+    g.setColour (colours::accent);
+    g.fillRoundedRectangle (track.withWidth (track.getWidth() * juce::jlimit (0.0f, 1.0f, *v.progress)), 4.0f);
+}
+
 } // namespace poljin::ui

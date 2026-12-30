@@ -2,6 +2,7 @@
 #include "PedalTile.h"
 #include "cabinet/CabinetData.h"
 #include "drive/Amps.h"
+#include "RailoWords.h"
 
 namespace poljin::ui {
 
@@ -143,8 +144,41 @@ PedalTile::PedalTile (Hand& h, poljin::PedalId p, juce::AudioProcessorValueTreeS
         menus_.push_back (std::make_unique<MenuSwitch> (*state.getParameter (parameterId (p, menu.id)), std::move (places), name() + " " + text (menu.name).toLowerCase()));
         add (*menus_.back());
     }
+    if (p.type == PedalType::Railo)
+    {
+        onMode_ = std::make_unique<juce::ParameterAttachment> (*state.getParameter (parameterId (p, "mode")),
+                                                               [this] (float v) { mode_ = juce::jlimit (0, 2, juce::roundToInt (v)); sayRailo(); showLit(); });
+        onMode_->sendInitialUpdate();
+    }
     showLit();
     resized();
+}
+
+/** The key does nothing outside of Harmony. It is dim then, and says why. It can still be set. */
+void PedalTile::lit (bool on)
+{
+    Tile::lit (on);
+    for (auto& m : menus_) m->setDim (! on);
+    if (pedal->type == PedalType::Railo && menus_.size() > 1) menus_[1]->setDim (! on || mode_ != railo::harmony);
+}
+
+void PedalTile::sayRailo()
+{
+    static constexpr const char* help[3][2] {
+        { "How much there is of the octave below", "How much there is of the octave above" },
+        { "The harmony below what you play: off, 3rd, 4th, 5th, 6th, 7th or octave, in the key", "The harmony above what you play: off, 3rd, 4th, 5th, 6th, 7th or octave, in the key" },
+        { "How many semitones the pitch goes down, up to 12. Up pulls against it", "How many semitones the pitch goes up, up to 12. Down pulls against it" } };
+    for (std::size_t k = 0; k < 2; ++k)
+    {
+        auto& knob = *knobs()[k];
+        knob.setHelpText (help[mode_][k]);
+        if (mode_ == railo::octaves) knob.setWords ({}, {});
+        else knob.setWords ([m = mode_] (double v) { return railo::shown (m, v); }, [m = mode_] (double v) { return railo::spoken (m, v); });
+    }
+    if (menus_.size() < 2) return;
+    menus_[0]->setHelpText ("Octaves adds an octave, Harmony a voice in the key, and Bend moves the pitch");
+    menus_[1]->setHelpText (mode_ == railo::harmony ? "The key of the song. Follow finds it as you play, Hold keeps the one it has"
+                                                    : "The key does nothing in this mode. Only Harmony needs it");
 }
 
 void PedalTile::resized()
@@ -154,11 +188,12 @@ void PedalTile::resized()
     if (! menus_.empty())
     {
         // Two stand side by side, and the one with the longer words gets more room.
-        auto row = area.removeFromBottom (26).reduced (6, 0);
-        area.removeFromBottom (2);
-        const int gap = 4, room = row.getWidth() - gap * (static_cast<int> (menus_.size()) - 1);
+        const int gap = 4, gaps = gap * (static_cast<int> (menus_.size()) - 1);
         int needed = 0;
         for (const auto& m : menus_) needed += MenuSwitch::idealWidth (m->places(), m->opensList());
+        auto row = area.removeFromBottom (26).reduced (needed + gaps > area.getWidth() - 12 ? 3 : 6, 0); // Railo's go nearer to the edge
+        area.removeFromBottom (2);
+        const int room = row.getWidth() - gaps;
         for (const auto& m : menus_)
         {
             m->setBounds (m == menus_.back() ? row : row.removeFromLeft (MenuSwitch::idealWidth (m->places(), m->opensList()) * room / needed));
