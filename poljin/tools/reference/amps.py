@@ -75,6 +75,7 @@ RPB b1 bi 100k
 XPA a1 pg ck {inv}
 XPB b1 pg2 ck {inv}
 RCK ck j 470
+CPP a1 b1 47p
 RTL j fb {tail}
 RG1 pg j 1MEG
 RG2 pg2 j 1MEG

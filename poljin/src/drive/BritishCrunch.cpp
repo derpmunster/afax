@@ -23,6 +23,7 @@ FollowerCurves::FollowerCurves (const TubeKind& t, double supply, double rk, dou
     const double begins = root (0, 160, [&] (double x) { return 0.22 - (openGrid + x - source - load * free (x)); });
     slope = (free (begins + 2) - free (begins - 2)) / 4;
     rises = 1 - load * slope;
+    draws = begins - 0.4 / rises; // a millionth of what it draws there
 }
 
 struct BritishCrunch::Curves
@@ -125,7 +126,7 @@ D2 BritishCrunch::before (D2 in) noexcept
     const D2 grid2 = c.grid (gain_.x[3] - two_.cathode, gridFeed_);
     gain_.add (1, miller_.missing - grid2);
     const D2 pull = follower_.grid * D2 (Curves::kPlate);
-    const D2 plate = (two_ (gain_.x[3], grid2, D2 (0.0) - pull, Curves::kPlate, hurry_)) * D2 (-Curves::kPlate) - pull;
+    const D2 plate = (two_ (gain_.x[3], grid2, D2 (0.0) - pull, D2 (Curves::kPlate), hurry_)) * D2 (-Curves::kPlate) - pull;
     miller_ (gain_.x[3], plate);
     tone_.step();
     tone_.add (0, follower_ (plate + follower_.grid * D2 (Curves::kFeed), tone_.at (0), tone_.reach (0)));

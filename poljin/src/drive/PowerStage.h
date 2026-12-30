@@ -23,8 +23,9 @@ struct PowerCurves
     static constexpr double kPlate1 = 82, kPlate2 = 100, kLeak = 220, kCathode = 0.47;
     PowerParts parts;
     double bias = 0, toFoot = 0, footRest = 0;
+    double draws = 0;                          ///< under this difference the inverter's grid draws nothing
     double share = 0.5;                        ///< of a step of the inverter's grid that its cathode doesn't follow, where grid current begins
-    Curve plate1, plate2, cathode;             ///< of the inverter, against the difference between its grids
+    Curves<3> inverter;                        ///< its first plate, second plate and cathode, against the difference between its grids
     Curve drive, grid;                         ///< of a power tube, against its open grid voltage; the plate's own part comes on top
 
     explicit PowerCurves (const PowerParts& p) : parts (p)
@@ -56,17 +57,14 @@ struct PowerCurves
         static constexpr int kCells = 480;
         static constexpr double kReach = 60;
         for (int i = 0; i <= kCells; ++i) all.push_back (solve (-kReach + 2 * kReach * i / kCells, true));
-        const auto take = [&] (std::size_t which, double off)
-        {
-            return Curve (-kReach, kReach, kCells, [&, which, off] (double x) { return all[static_cast<std::size_t> (std::lround ((x + kReach) * kCells / (2 * kReach)))][which] - off; });
-        };
         const auto middle = all[kCells / 2];
-        plate1 = take (0, middle[0]);
-        plate2 = take (1, middle[1]);
-        cathode = take (2, base); // against the second grid
+        inverter = Curves<3> (-kReach, kReach, kCells, [&] (std::size_t which, double x) { return all[static_cast<std::size_t> (std::lround ((x + kReach) * kCells / (2 * kReach)))][which] - (which < 2 ? middle[which] : base); });
         toFoot = p.inverterTail / (p.inverterTail + kCathode);
         footRest = base * (1 - toFoot);
-        share = std::clamp (1 - cathode.slopeAt (root (0, kReach, [&] (double x) { return 0.25 + cathode (x) - x; })), 0.05, 1.0);
+        const auto cathode = [&] (double x) { return inverter.height (inverter.find (D2 (x)), 2).left(); }; // against the second grid
+        const double begins = root (0, kReach, [&] (double x) { return 0.25 + cathode (x) - x; });
+        share = std::clamp (1 - (cathode (begins + 0.1) - cathode (begins - 0.1)) / 0.2, 0.05, 1.0);
+        draws = root (0, kReach, [&] (double x) { return cathode (x) - x - 0.4; });
 
         // A power tube. A grid that is pushed over its cathode loads the inverter.
         const double g = std::atan (p.supply / p.tube.kvb);
@@ -91,6 +89,49 @@ inline D2 atanOf (D2 x) noexcept
     return pick (D2 (0.0), x, D2 (0.0) - y, y);
 }
 
+/** The speaker as the plates see it: the voice coil's resistance, its half-hearted inductance and the cone's resonance in
+    one row, and across it all the transformer's own inductance and capacitance. Stepped by the implicit midpoint rule. */
+class SpeakerLoad
+{
+public:
+    void prepare (double h, double c, double l, double coilR, double edgeR, double edgeL, double coneR, double coneL, double coneC) noexcept
+    {
+        gc_ = 2 * c / h;
+        gc2_ = 2 * coneC / h;
+        z1_ = 1 / (1 / edgeR + h / (2 * edgeL));
+        z2_ = 1 / (1 / coneR + h / (2 * coneL) + gc2_);
+        row_ = 1 / (coilR + z1_ + z2_);
+        z_ = 1 / (gc_ + h / (2 * l) + row_);
+        l_ = h / l;
+        l1_ = h / edgeL;
+        l2_ = h / coneL;
+        clear();
+    }
+    void clear() noexcept { e_ = i_ = i1_ = i2_ = v2_ = j2_ = held_ = D2 (0.0); }
+    /** Its voltage after this step if no current came. */
+    D2 open() noexcept
+    {
+        j2_ = D2 (gc2_) * v2_ - i2_;
+        held_ = D2 (z2_) * j2_ - D2 (z1_) * i1_;
+        return D2 (2 * z_) * (D2 (gc_) * e_ - i_ + held_ * D2 (row_)) - e_;
+    }
+    /** What each mA adds to that. */
+    double reach() const noexcept { return 2 * z_; }
+    void finish (D2 e) noexcept
+    {
+        const D2 middle = (e + e_) * D2 (0.5), current = (middle - held_) * D2 (row_), v2 = (current + j2_) * D2 (z2_);
+        i1_ = i1_ + D2 (l1_ * z1_) * (current - i1_);
+        i2_ = i2_ + D2 (l2_) * v2;
+        v2_ = v2 + v2 - v2_;
+        i_ = i_ + D2 (l_) * middle;
+        e_ = e;
+    }
+
+private:
+    double gc_ = 0, gc2_ = 0, z1_ = 1, z2_ = 1, row_ = 1, z_ = 1, l_ = 0, l1_ = 0, l2_ = 0;
+    D2 e_, i_, i1_, i2_, v2_, j2_, held_;
+};
+
 class PowerStage
 {
 public:
@@ -98,24 +139,15 @@ public:
     {
         c_ = &c;
         h_ = h;
+        quick_ = h / (h + kPlates);
         const auto& p = c.parts;
         screens_ = p.tube.kg1 / (2 * p.tube.kg2);
         toJack_ = 2 / std::sqrt (p.load * 1000 / 8);
-        // The speaker as the plates see it: the voice coil's resistance, its half-hearted inductance, the cone's
-        // resonance, and the transformer's own inductance and capacitance. Half of the winding stands for all of it.
+        // Half of the winding stands for all of it.
         const double m = p.load / 4 / 0.008; // times larger than at the jack
         const double w = 2e-6 * tkt::tone::kPi * p.speakerPeakHz, peak = p.speakerPeak * 0.001 * m, coil = peak / (w * p.speakerQ);
-        Plan plan;
-        plan.c (0, -1, 1.9);
-        plan.l (0, -1, 6250);
-        plan.r (0, 1, 0.0064 * m);
-        plan.r (1, 2, 0.022 * m);
-        plan.l (1, 2, 0.6 * m);
-        plan.r (2, -1, peak);
-        plan.l (2, -1, coil);
-        plan.c (2, -1, 1 / (w * w * coil));
-        plan.in (0);
-        load_.go (plan.solve (h), {}, 0);
+        load_.prepare (h, 1.9, 6250, 0.0064 * m, 0.022 * m, 0.6 * m, peak, coil, 1 / (w * w * coil));
+        rest_ = 2 * screens_ * p.idle / std::atan (p.supply / p.tube.kvb);
         presence (0.5, 0);
         sag (0.5, 0);
         clear();
@@ -132,16 +164,15 @@ public:
         back_.go (plan.solve (h_), { 0 }, samples);
     }
     /** The supply's own resistance. At rest its voltage is the same wherever the knob stands. */
-    void sag (double amount, int samples) noexcept { source_.go (0.02 * std::pow (20.0, amount), samples); }
+    void sag (double amount, int samples) noexcept { source_.go (1 / (0.02 * std::pow (20.0, amount)), samples); }
     void clear() noexcept
     {
         load_.clear();
         back_.clear();
-        e_ = held1_ = held2_ = D2 (0.0);
+        e_ = before_ = out1_ = out2_ = held1_ = held2_ = D2 (0.0);
         foot_ = D2 (0.0);
         plate_ = second_ = D2 (c_->parts.supply);
-        mean1_.start (c_->plate1, 0);
-        mean2_.start (c_->plate2, 0);
+        stretch_ = D2 (1.0);
         meanA_.start (c_->drive, c_->bias);
         meanB_.start (c_->drive, c_->bias);
     }
@@ -149,8 +180,9 @@ public:
         gridShare(), because the cathode follows the grid and takes a part of every step away. */
     D2 inverterGrid (const GridCurrent& diode, D2 open, const GridCurrent::Feed& feed) const noexcept
     {
-        const D2 x = open - back_.at (0) - D2 (back_.d (0, 0) * toJack_ / c_->parts.feedback) * e_;
-        return diode (x - c_->cathode (x), feed);
+        const D2 x = open - back_.at (0) - back_.d (0, 0) * D2 (toJack_ / c_->parts.feedback) * e_;
+        if (std::max (x.left(), x.right()) < c_->draws) return D2 (0.0);
+        return diode (x - c_->inverter.height (c_->inverter.find (x), 2), feed);
     }
     double gridShare() const noexcept { return c_->share; }
     /** The foot of the cathode resistor, where the grid's 1 M ends, against its rest. It follows the grid, so the grid
@@ -161,83 +193,83 @@ public:
     D2 operator() (D2 in, double hurry) noexcept
     {
         const auto& c = *c_;
-        const D2 slow (hurry);
+        const D2 one (1.0), none (0.0), slow (hurry), quick (quick_);
         back_.slide();
         back_.step();
         back_.add (0, D2 (toJack_ / c.parts.feedback) * e_); // the last one, as good as the middle at these speeds
-        const double beta = back_.d (0, 0) * toJack_ / c.parts.feedback;
-        const D2 still = back_.at (0), guess = still + D2 (beta) * e_;
+        const D2 beta = back_.d (0, 0) * D2 (toJack_ / c.parts.feedback), guess = back_.at (0) + beta * e_;
 
-        // The inverter
-        const D2 x = in - guess;
-        const auto s1 = c.plate1.find (x), s2 = c.plate2.find (x);
-        const D2 h1 = Curve::height (s1), h2 = Curve::height (s2), d1 = c.plate1.slope (s1), d2 = c.plate2.slope (s2);
-        const D2 v1 = mean1_ (c.plate1, s1, h1, d1), v2 = mean2_ (c.plate2, s2, h2, d2);
-        const D2 overGrid = c.cathode (x);
-        foot_ = guess + overGrid * D2 (c.toFoot) - D2 (c.footRest);
+        // The inverter, and 47 pF between its plates with what the next grids add
+        const auto s = c.inverter.find (in - guess);
+        const D2 d1 = quick * c.inverter.slope (s, 0), d2 = quick * c.inverter.slope (s, 1);
+        out1_ = out1_ + quick * (c.inverter.height (s, 0) - out1_);
+        out2_ = out2_ + quick * (c.inverter.height (s, 1) - out2_);
+        foot_ = guess + c.inverter.height (s, 2) * D2 (c.toFoot) - D2 (c.footRest);
 
-        // The power tubes' grids. The table is for one screen voltage, and another one only stretches it.
-        const D2 stretch = D2 (c.parts.supply) / second_, bias (c.bias);
-        const D2 openA = v1 - held1_, openB = v2 - held2_;
-        const auto sA = c.drive.find ((bias + openA) * stretch), sB = c.drive.find ((bias + openB) * stretch);
+        // The power tubes' grids. The curve is for one screen voltage, and another one only stretches it.
+        stretch_ = stretch_ * (D2 (2.0) - stretch_ * second_ * D2 (1 / c.parts.supply)); // the reciprocal, one step nearer
+        const D2 openA = out1_ - held1_, openB = out2_ - held2_, bias (c.bias), ex (c.parts.tube.ex);
+        const auto sA = c.drive.find ((bias + openA) * stretch_), sB = c.drive.find ((bias + openB) * stretch_);
         const D2 hA = Curve::height (sA), hB = Curve::height (sB), dA = c.drive.slope (sA), dB = c.drive.slope (sB);
-        const D2 off = D2 (1.0) / stretch - D2 (1.0), ex (c.parts.tube.ex);
-        const D2 strength = D2 (1.0) + off * ex * (D2 (1.0) + off * (ex - D2 (1.0)) * D2 (0.5));
+        const D2 off = second_ * D2 (1 / c.parts.supply) - one;
+        const D2 strength = one + off * ex * (one + off * (ex - one) * D2 (0.5));
         const D2 a = meanA_ (c.drive, sA, hA, dA) * strength, b = meanB_ (c.drive, sB, hB, dB) * strength;
-        const D2 toHeld (h_ / c.parts.coupling);
-        held1_ = held1_ + toHeld * slow * (openA * D2 (1 / PowerCurves::kLeak) + c.grid (bias + openA));
-        held2_ = held2_ + toHeld * slow * (openB * D2 (1 / PowerCurves::kLeak) + c.grid (bias + openB));
+        const D2 toHeld (h_ / c.parts.coupling * hurry), leak (1 / PowerCurves::kLeak);
+        held1_ = held1_ + toHeld * openA * leak;
+        held2_ = held2_ + toHeld * openB * leak;
+        if (const D2 most = max (openA, openB); std::max (most.left(), most.right()) > -c.bias - 0.5)
+        {
+            held1_ = held1_ + toHeld * c.grid (bias + openA);
+            held2_ = held2_ + toHeld * c.grid (bias + openB);
+        }
 
-        // The plates pull at the load from both ends, and what they reach decides how much they can pull.
-        load_.step();
-        const D2 open = load_.x[0], r (load_.b (0, 0)), k (c.parts.tube.kvb), perK (1 / c.parts.tube.kvb);
-        D2 e = e_, pull, gA, gB, stiff;
-        for (int i = 0; i < 3; ++i)
+        // The plates pull at the load from both ends, and what they reach decides how much they can pull. Up to where
+        // a plate meets its cathode the curve only gets steeper, so from there Newton's steps can't jump about.
+        const D2 open = load_.open(), r (load_.reach()), k (c.parts.tube.kvb), kk = k * k, perK (1 / c.parts.tube.kvb);
+        const D2 floor = none - plate_, last = e_;
+        D2 e = max (min (e_ + e_ - before_, plate_), floor), gA, gB, stiff;
+        for (int i = 0; i < 4; ++i)
         {
             const D2 pA = plate_ + e, pB = plate_ - e;
             gA = atanOf (pA * perK);
             gB = atanOf (pB * perK);
-            pull = b * gB - a * gA;
-            stiff = D2 (1.0) + r * k * (b / (k * k + pB * pB) + a / (k * k + pA * pA));
-            // Up to where a plate meets its cathode the curve only gets steeper, so from there the steps can't jump about.
-            e = max (min (e - (e - open - r * pull) / stiff, plate_), D2 (0.0) - plate_);
+            stiff = one + r * k * (b / (kk + pB * pB) + a / (kk + pA * pA));
+            const D2 next = max (min (e - (e - open - r * (b * gB - a * gA)) / stiff, plate_), floor), moved = abs (next - e);
+            e = next;
+            if (std::max (moved.left(), moved.right()) < 0.5) break;
         }
-        pull = (e - open) / r;
 
         // The feedback was a guess. How the whole chain gives way is known, so one step puts it right.
-        const D2 gives = r / stiff * strength * stretch * (gB * meanB_.lean * mean2_.lean - gA * meanA_.lean * mean1_.lean);
-        const D2 loop = max (gives * D2 (beta), D2 (0.0));
-        const D2 right = (e + loop * e_) / (D2 (1.0) + loop), dx = D2 (-beta) * (right - e_);
-        mean1_.nudge (dx, h1, d1);
-        mean2_.nudge (dx, h2, d2);
-        meanA_.nudge (dx * mean1_.lean * stretch, hA, dA);
-        meanB_.nudge (dx * mean2_.lean * stretch, hB, dB);
-        pull = pull + (right - e) / r;
-        load_.add (0, pull);
-        e_ = load_.x[0];
+        const D2 way = r / stiff * strength * stretch_;
+        const D2 loop = max (way * (gB * meanB_.lean * d2 - gA * meanA_.lean * d1) * beta, none);
+        e = (e + loop * last) / (one + loop);
+        const D2 dx = beta * (last - e), by1 = d1 * dx, by2 = d2 * dx;
+        out1_ = out1_ + by1;
+        out2_ = out2_ + by2;
+        meanA_.nudge (by1 * stretch_, hA, dA);
+        meanB_.nudge (by2 * stretch_, hB, dB);
+        load_.finish (e);
+        before_ = last;
+        e_ = e;
 
         // The supply
-        const double source = source_.next();
-        const D2 screens = (a + b) * D2 (screens_);
-        const D2 all = a * gA + b * gB;
-        const D2 toScreens = (plate_ - second_) * D2 (1 / kChoke);
-        const D2 wanted = D2 (c.parts.supply + (2 * c.parts.idle) * source);
-        plate_ = max (plate_ + D2 (h_ / kReservoir) * slow * ((wanted - plate_) / D2 (source) - all - toScreens), D2 (50.0));
-        second_ = max (second_ + D2 (h_ / kSecond) * slow * (toScreens - (screens - D2 (restingScreens()))), D2 (50.0));
+        const D2 perSource (source_.next()), toScreens = (plate_ - second_) * D2 (1 / kChoke);
+        plate_ = max (plate_ + D2 (h_ / kReservoir) * slow * ((D2 (c.parts.supply) - plate_) * perSource + D2 (2 * c.parts.idle) - a * gA - b * gB - toScreens), D2 (50.0));
+        second_ = max (second_ + D2 (h_ / kSecond) * slow * (toScreens - (a + b) * D2 (screens_) + D2 (rest_)), D2 (50.0));
         return e_ * D2 (toJack_);
     }
 
 private:
-    static constexpr double kReservoir = 47000, kSecond = 20000, kChoke = 1;
-    double restingScreens() const noexcept { return 2 * screens_ * c_->parts.idle / std::atan (c_->parts.supply / c_->parts.tube.kvb); }
+    static constexpr double kReservoir = 47000, kSecond = 20000, kChoke = 1; ///< nF and kilohms
+    static constexpr double kPlates = 5.5; ///< microseconds
 
     const PowerCurves* c_ = nullptr;
-    double h_ = 5.2, toJack_ = 0.1, screens_ = 0.1;
-    Network<5, 1, 0> load_;
+    double h_ = 5.2, toJack_ = 0.1, screens_ = 0.1, quick_ = 1, rest_ = 0;
+    SpeakerLoad load_;
     Network<1, 1, 1> back_;
     tkt::tone::Ramp source_;
-    Mean mean1_, mean2_, meanA_, meanB_;
-    D2 e_, held1_, held2_, foot_, plate_, second_;
+    Mean meanA_, meanB_;
+    D2 e_, before_, stretch_, out1_, out2_, held1_, held2_, foot_, plate_, second_;
 };
 
 } // namespace poljin::drive

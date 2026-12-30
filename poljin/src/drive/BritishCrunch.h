@@ -10,7 +10,7 @@ struct FollowerCurves
 {
     double idle = 0, load;
     Curve current, grid;                       ///< all that leaves the cathode, and the grid's part of it
-    double rises = 0.04, slope = 0.027;        ///< near where the grid begins to draw: its voltage against the cathode, and the current, for each volt in front
+    double rises = 0.04, slope = 0.027, draws = 0;        ///< near where the grid begins to draw: its voltage against the cathode, and the current, for each volt in front
     /** `feed`: kilohms in front of its grid. `load`: about what its cathode sees. */
     FollowerCurves (const TubeKind&, double supply, double rk, double openGrid, double feed, double load);
 };
@@ -24,17 +24,17 @@ struct Follower
     void prepare (const FollowerCurves& c, const TubeKind& t) noexcept { curves = &c; perMu = 1 / t.mu; clear(); }
     void clear() noexcept { now = D2 (curves->idle); grid = D2 (0.0); mean.start (curves->current, 0); }
     /** `load` is what the cathode sees now, `held` what the capacitors behind it add. Gives the mean change of its current. */
-    D2 operator() (D2 in, D2 held, double load) noexcept
+    D2 operator() (D2 in, D2 held, D2 load) noexcept
     {
-        const D2 more ((1 + perMu) * (load - curves->load)), rest (curves->idle);
+        const D2 over = load - D2 (curves->load), more = D2 (1 + perMu) * over, rest (curves->idle);
         D2 at = in - held * D2 (1 + perMu) - more * (now - rest);
         // The plate's pull is in the curve, but the grid only feels the cathode. With another voltage held behind it,
         // it begins to draw a little earlier or later. Below that the curve is straight, so it may be moved along itself.
-        const D2 sooner = (held + D2 (load - curves->load) * (now - rest)) * D2 (perMu / curves->rises);
+        const D2 sooner = (held + over * (now - rest)) * D2 (perMu / curves->rises);
         const D2 moved = max (min (sooner, D2 (12.0)), D2 (-12.0)) * max (min (at * D2 (0.1), D2 (1.0)), D2 (0.0));
         const D2 less = moved * D2 (curves->slope);
         const auto s = curves->current.find (at + moved);
-        grid = curves->grid (s.x);
+        grid = std::max (s.x.left(), s.x.right()) > curves->draws ? curves->grid (s.x) : D2 (0.0);
         const D2 h = Curve::height (s), d = max (curves->current.slope (s), D2 (0.0));
         D2 m = mean (curves->current, s, h, d) - less;
         // The current of this moment also decides where it stands.

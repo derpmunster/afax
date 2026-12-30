@@ -89,7 +89,6 @@ public:
     }
     static D2 height (const Spot& s) noexcept { return s.c0 + s.t * (s.c1 + s.t * (s.c2 + s.t * s.c3)); }
     D2 slope (const Spot& s) const noexcept { return (s.c1 + s.t * (D2 (2.0) * s.c2 + s.t * D2 (3.0) * s.c3)) * D2 (perWidth_); }
-    D2 bend (const Spot& s) const noexcept { return (D2 (2.0) * s.c2 + s.t * D2 (6.0) * s.c3) * D2 (perWidth_ * perWidth_); }
     D2 area (const Spot& s) const noexcept
     {
         return s.area + D2 (width_) * s.t * (s.c0 + s.t * (s.c1 * D2 (0.5) + s.t * (s.c2 * D2 (1.0 / 3) + s.t * s.c3 * D2 (0.25))));
@@ -105,6 +104,44 @@ private:
     std::vector<Cell> cells_;
 };
 
+/** Several curves over the same cells, for one look-up. */
+template <std::size_t K>
+class Curves
+{
+public:
+    Curves() = default;
+    template <typename F>
+    Curves (double from, double to, int cells, F&& f) : from_ (from), to_ (to), perWidth_ (cells / (to - from)), last_ (cells), cells_ (static_cast<std::size_t> (cells))
+    {
+        const double width = 1 / perWidth_;
+        for (std::size_t k = 0; k < K; ++k)
+        {
+            const auto y = [&] (int i) { return f (k, from + width * std::clamp (i, 0, cells)); };
+            const auto slope = [&] (int i) { return (8 * (y (i + 1) - y (i - 1)) - (y (i + 2) - y (i - 2))) / 12; };
+            for (int i = 0; i < cells; ++i)
+            {
+                const double p = y (i), q = y (i + 1), s = slope (i), t = slope (i + 1);
+                cells_[static_cast<std::size_t> (i)][k] = { p, s, 3 * (q - p) - 2 * s - t, 2 * (p - q) + s + t };
+            }
+        }
+    }
+    struct Spot { D2 t; const std::array<std::array<double, 4>, K> *l, *r; };
+    Spot find (D2 at) const noexcept
+    {
+        const D2 u = (max (min (at, D2 (to_)), D2 (from_)) - D2 (from_)) * D2 (perWidth_);
+        const int i = std::min (static_cast<int> (u.left()), last_ - 1), j = std::min (static_cast<int> (u.right()), last_ - 1);
+        return { u - D2 (i, j), &cells_[static_cast<std::size_t> (i)], &cells_[static_cast<std::size_t> (j)] };
+    }
+    static D2 height (const Spot& s, std::size_t k) noexcept { return part (s, k, 0) + s.t * (part (s, k, 1) + s.t * (part (s, k, 2) + s.t * part (s, k, 3))); }
+    D2 slope (const Spot& s, std::size_t k) const noexcept { return (part (s, k, 1) + s.t * (D2 (2.0) * part (s, k, 2) + s.t * D2 (3.0) * part (s, k, 3))) * D2 (perWidth_); }
+
+private:
+    static D2 part (const Spot& s, std::size_t k, std::size_t c) noexcept { return D2 ((*s.l)[k][c], (*s.r)[k][c]); }
+    double from_ = 0, to_ = 1, perWidth_ = 1;
+    int last_ = 1;
+    std::vector<std::array<std::array<double, 4>, K>> cells_;
+};
+
 /** The mean of a curve on the way from the last sample's point to this one's, which keeps false tones out (antiderivative
     anti-aliasing of the first order). It is just what a capacitor behind the tube wants to know about its current. */
 struct Mean
@@ -115,7 +152,7 @@ struct Mean
     D2 operator() (const Curve& c, const Curve::Spot& s, D2 height, D2 slope) noexcept
     {
         const D2 now = c.area (s), step = s.x - x;
-        const D2 near = height - step * (slope * D2 (0.5) - step * c.bend (s) * D2 (1.0 / 6));
+        const D2 near = height - step * slope * D2 (0.5);
         const D2 small = pick (D2 (2e-3), abs (step), D2 (1.0), D2 (0.0));
         const D2 mean = pick (small, D2 (0.5), near, (now - area) / (step + small));
         lean = pick (small, D2 (0.5), slope * D2 (0.5), (height - mean) / (step + small));
@@ -221,9 +258,9 @@ struct Stage
     void clear() noexcept { cathode = D2 (curves->cathode); now = D2 (curves->idle); mean.start (curves->current, -curves->cathode); }
     /** Grid against ground, its current, and the plate's voltage as the capacitors hold it, which this current then
         pulls down by `load` for each mA. Gives the mean change of the plate current. */
-    D2 operator() (D2 grid, D2 gridCurrent, D2 held, double load, double hurry) noexcept
+    D2 operator() (D2 grid, D2 gridCurrent, D2 held, D2 load, double hurry) noexcept
     {
-        const D2 rest (curves->idle), more ((load - curves->load) * perMu);
+        const D2 rest (curves->idle), more = (load - D2 (curves->load)) * D2 (perMu);
         const auto s = curves->current.find (grid - cathode + (held - cathode + D2 (curves->cathode)) * D2 (perMu) - more * (now - rest));
         const D2 h = Curve::height (s), d = curves->current.slope (s);
         const D2 by = (h - now) / (D2 (1.0) + d * more), dx = D2 (0.0) - more * by;

@@ -130,7 +130,7 @@ template <std::size_t N, std::size_t U, std::size_t Y>
 class Network
 {
     static constexpr std::size_t kMain = (N + Y) * (N + U), kAll = kMain + Y;
-    using Numbers = std::array<double, kAll>;
+    using Numbers = std::array<D2, kAll>; ///< each twice, so that a product needs no shuffling
 
 public:
     void clear() noexcept { x.fill (D2 (0.0)); if (left_ > 0) now_ = to_; left_ = 0; }
@@ -146,20 +146,20 @@ public:
         for (std::size_t y = 0; y < Y; ++y)
         {
             const auto node = static_cast<std::size_t> (nodes[y]);
-            to_[k] = s.d[node][0];
-            for (std::size_t j = 0; j < N; ++j) to_[k] += s.c[node][j] * s.b[j][0];
-            ++k;
+            double all = s.d[node][0];
+            for (std::size_t j = 0; j < N; ++j) all += s.c[node][j] * s.b[j][0];
+            to_[k++] = D2 (all);
         }
         left_ = samples;
         if (samples <= 0) { now_ = to_; return; }
-        for (std::size_t i = 0; i < kAll; ++i) step_[i] = (to_[i] - now_[i]) / samples;
+        for (std::size_t i = 0; i < kAll; ++i) step_[i] = (to_[i] - now_[i]) * D2 (1.0 / samples);
     }
     /** Once for each sample, before the rest. */
     void slide() noexcept
     {
         if (left_ <= 0) return;
         if (--left_ == 0) now_ = to_;
-        else for (std::size_t i = 0; i < kAll; ++i) now_[i] += step_[i];
+        else for (std::size_t i = 0; i < kAll; ++i) now_[i] = now_[i] + step_[i];
     }
     /** Every state from its last value, as if nothing came in. add() brings the inputs. */
     void step() noexcept
@@ -167,27 +167,27 @@ public:
         std::array<D2, N> y;
         for (std::size_t i = 0; i < N; ++i)
         {
-            const double* row = now_.data() + i * (N + U);
-            D2 sum = D2 (row[0]) * x[0];
-            for (std::size_t j = 1; j < N; ++j) sum = sum + D2 (row[j]) * x[j];
+            const D2* row = now_.data() + i * (N + U);
+            D2 sum = row[0] * x[0];
+            for (std::size_t j = 1; j < N; ++j) sum = sum + row[j] * x[j];
             y[i] = sum;
         }
         x = y;
     }
     /** What another input adds to them. */
-    void add (std::size_t input, D2 u) noexcept { for (std::size_t i = 0; i < N; ++i) x[i] = x[i] + D2 (b (i, input)) * u; }
-    double b (std::size_t state, std::size_t input) const noexcept { return now_[state * (N + U) + N + input]; }
+    void add (std::size_t input, D2 u) noexcept { for (std::size_t i = 0; i < N; ++i) x[i] = x[i] + b (i, input) * u; }
+    D2 b (std::size_t state, std::size_t input) const noexcept { return now_[state * (N + U) + N + input]; }
     /** A node's voltage as the states make it, without the inputs. */
     D2 at (std::size_t node) const noexcept
     {
-        const double* row = now_.data() + (N + node) * (N + U);
-        D2 sum = D2 (row[0]) * x[0];
-        for (std::size_t j = 1; j < N; ++j) sum = sum + D2 (row[j]) * x[j];
+        const D2* row = now_.data() + (N + node) * (N + U);
+        D2 sum = row[0] * x[0];
+        for (std::size_t j = 1; j < N; ++j) sum = sum + row[j] * x[j];
         return sum;
     }
-    double d (std::size_t node, std::size_t input) const noexcept { return now_[(N + node) * (N + U) + N + input]; }
+    D2 d (std::size_t node, std::size_t input) const noexcept { return now_[(N + node) * (N + U) + N + input]; }
     /** How far the first input moves a node by the end of a step: straight away and through the states. */
-    double reach (std::size_t node) const noexcept { return now_[kMain + node]; }
+    D2 reach (std::size_t node) const noexcept { return now_[kMain + node]; }
 
     std::array<D2, N> x {};
 

@@ -99,7 +99,7 @@ D2 AmericanClean::before (D2 in) noexcept
     master_.step();
     const D2 held = master_.at (0), current = two_ (tone_.x[4], grid2, held, master_.reach (0), hurry_);
     master_.add (0, D2 (0.0) - current);
-    miller_ (tone_.x[4], held - D2 (master_.reach (0)) * current);
+    miller_ (tone_.x[4], held - master_.reach (0) * current);
 
     const D2 grid3 = power_.inverterGrid (c.grid, master_.x[2], lastFeed_);
     master_.add (1, power_.foot() * D2 (1 / kInverterLeak) - grid3);
