@@ -457,7 +457,7 @@ int main (int argc, char** argv)
         std::printf ("      %d parameters\n", a.p->Info->NumParams);
         check (a.p->Info->NumParams > 200 && named && ascii, "every parameter has a name and a value text FL can show");
         check ((a.p->Dispatcher (FPD_GetParamInfo, ampModel, 0) & PI_CantInterpolate) != 0
-                   && (a.p->Dispatcher (FPD_GetParamInfo, outGain, 0) & PI_Centered) != 0, "choices and centred gains are marked for FL's event editor");
+                   && (a.p->Dispatcher (FPD_GetParamInfo, a.find ("Input"), 0) & PI_Centered) != 0, "choices and centred gains are marked for FL's event editor");
     }
 
     {
@@ -527,7 +527,7 @@ int main (int argc, char** argv)
         wc.lpszClassName = L"PoljinFlHost";
         wc.hbrBackground = CreateSolidBrush (backdrop);
         RegisterClassW (&wc);
-        HWND parent = CreateWindowExW (WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW, L"PoljinFlHost", L"Poljin FL test", WS_POPUP | WS_CLIPCHILDREN, 40, 40, 1000, 700, nullptr, nullptr, nullptr, nullptr);
+        HWND parent = CreateWindowExW (WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW, L"PoljinFlHost", L"Poljin FL test", WS_POPUP | WS_CLIPCHILDREN, 0, 0, 1240, 800, nullptr, nullptr, nullptr, nullptr);
         ShowWindow (parent, SW_SHOWNOACTIVATE);
         testParent = parent;
         // Calibration: the empty window must read as its own backdrop, or "covered" below means
@@ -555,7 +555,7 @@ int main (int argc, char** argv)
         pump (300);
 
         auto at = [scale] (int v) { return (int) std::lround (v * scale); };
-        // On an empty board the amp stands first. Its lamp switches it on and off.
+        // On an empty board the amp stands first. Its lamp switches it on and off. PluginTests.cpp checks the place.
         const int x = at (180), y = at (110), was = a.get (amp), before = host.changes;
         check (clickUntil (w, WM_LBUTTONDOWN, WM_LBUTTONUP, x, y, [&] { return a.get (amp) != was; }) && host.changes > before && host.lastChanged == amp && host.lastHint.find ("Amp On") == 0,
                "clicking the amp's lamp tells FL, so it can be recorded as automation");

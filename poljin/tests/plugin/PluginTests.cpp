@@ -3,6 +3,7 @@
 #include "../Test.h"
 #include "../Tools.h"
 #include "plugin/PluginProcessor.h"
+#include "ui/Controls.h"
 #include "ui/Window.h"
 #include <set>
 
@@ -10,6 +11,8 @@ using namespace poljin;
 using namespace testtools;
 
 namespace {
+
+constexpr int kAmpLamp[] { 180, 110 };
 
 void set (PluginProcessor& p, const char* id, float plain)
 {
@@ -129,7 +132,7 @@ TEST ("plugin", "a menu keeps its place in a host's automation however long it g
 TEST ("plugin", "the window opens, and draws at its smallest and at twice its size")
 {
     PluginProcessor p;
-    p.board().setOrder (board ("routa.1 paine.1 pakkanen.1 | kaiku.1 usva.1"));
+    p.board().setOrder (board (juce::SystemStats::getEnvironmentVariable ("POLJIN_PICTURE_BOARD", "routa.1 paine.1 pakkanen.1 | kaiku.1 usva.1").toStdString()));
     for (const auto& [w, h] : { std::pair { 900, 560 }, std::pair { ui::Window::width, ui::Window::height }, std::pair { 2 * ui::Window::width, 2 * ui::Window::height } })
     {
         const std::unique_ptr<juce::AudioProcessorEditor> window (p.createEditor());
@@ -147,4 +150,13 @@ TEST ("plugin", "the window opens, and draws at its smallest and at twice its si
         }
         p.editorBeingDeleted (window.get());
     }
+}
+
+TEST ("plugin", "the amp's lamp is where tests/plugin/FlHost.cpp clicks it")
+{
+    PluginProcessor p;
+    const std::unique_ptr<juce::AudioProcessorEditor> window (p.createEditor());
+    window->setSize (ui::Window::width, ui::Window::height);
+    CHECK (dynamic_cast<ui::Lamp*> (window->getComponentAt (kAmpLamp[0], kAmpLamp[1])) != nullptr);
+    p.editorBeingDeleted (window.get());
 }
