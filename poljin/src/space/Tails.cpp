@@ -9,7 +9,7 @@ double tailSeconds (PedalType type, const std::array<float, static_cast<std::siz
     const auto place = [&] (int menu) { return menuPlace (pedalInfo (type).menus[static_cast<std::size_t> (menu)], set[static_cast<std::size_t> (menuIndex (menu))]); };
     constexpr double never = std::numeric_limits<double>::infinity();
 
-    // Times, returns and losses as in takatalvi/src/pedals/Kaiku.cpp and Usva.cpp, TapeEcho.cpp and Plate.cpp
+    // Times, returns and losses as in takatalvi/src/pedals/Kaiku.cpp and Usva.cpp, TapeEcho.cpp and Space.h
     if (type == PedalType::Kaiku)
     {
         if (knob (5) <= 0) return 0;
@@ -24,7 +24,7 @@ double tailSeconds (PedalType type, const std::array<float, static_cast<std::siz
         if (knob (4) <= 0) return 0;
         const int mode = place (0);
         if (mode == 1) return never;
-        return 0.12 * std::pow (knob (3), 1.2) + (mode == 2 ? plateSeconds (knob (1)) : 0.2 * std::exp2 (6.6 * knob (1)));
+        return 0.12 * std::pow (knob (3), 1.2) + (mode == 2 ? plateSeconds (knob (1)) : mode == 3 ? hallSeconds (knob (1)) : mode == 4 ? oldHallSeconds (knob (1)) : 0.2 * std::exp2 (6.6 * knob (1)));
     }
     return 0;
 }

@@ -16,8 +16,10 @@ std::unique_ptr<tkt::Processor> makeRotary();
 std::unique_ptr<tkt::Processor> makeTapeEcho();
 inline constexpr int kTapeMode = 6;
 
-/** Usva's Plate. */
+/** Usva's Plate, Hall and Hall 1978. */
 std::unique_ptr<tkt::Processor> makePlate();
+std::unique_ptr<tkt::Processor> makeHall();
+std::unique_ptr<tkt::Processor> makeOldHall();
 
 /** How much of an echo goes round again. Over 1 the loop sings. */
 inline double tapeGivesBack (double repeats) noexcept
@@ -25,8 +27,10 @@ inline double tapeGivesBack (double repeats) noexcept
     const double past = std::max (0.0, (repeats - 0.75) / 0.25);
     return 0.98 * repeats + 0.32 * past * past;
 }
-/** The time for 60 dB. */
+/** The times for 60 dB. */
 inline double plateSeconds (double decay) noexcept { return 0.4 * std::exp2 (6.3 * decay); }
+inline double hallSeconds (double decay) noexcept { return 0.8 * std::exp2 (5.2 * decay); }
+inline double oldHallSeconds (double decay) noexcept { return 0.6 * std::exp2 (4.7 * decay); }
 
 /** How long Kaiku or Usva goes on after the last sound until it is 60 dB softer, from what it is set to: the values
     that Processor::setParam gets, knobs from 0 and menus from kMaxKnobs. Infinite for one that never ends. 0 for every other

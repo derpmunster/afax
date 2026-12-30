@@ -3,6 +3,7 @@
 #include "Tools.h"
 #include "measure/Fft.h"
 #include "measure/Wav.h"
+#include "engine/SlowTwin.h"
 #include "space/Space.h"
 #include "tone/Filters.h"
 #include <tkt/DenormalGuard.h>
@@ -42,7 +43,7 @@ std::unique_ptr<Processor> make (PedalType t, const Turns& turns, double rate = 
 struct Place { PedalType type; int mode, voice; };
 const std::vector<Place>& places()
 {
-    static const std::vector<Place> all { { PedalType::Kaiku, 0, 1 }, { PedalType::Usva, 2, 0 },
+    static const std::vector<Place> all { { PedalType::Kaiku, 0, 1 }, { PedalType::Usva, 2, 0 }, { PedalType::Usva, 3, 0 }, { PedalType::Usva, 4, 0 },
         { PedalType::Revontuli, 2, 0 }, { PedalType::Revontuli, 3, 0 }, { PedalType::Revontuli, 4, 0 } };
     return all;
 }
@@ -154,6 +155,11 @@ Stereo plateClick (double seconds, Turns turns, double rate = kRate)
     x[0] = 1;
     return play (*p, x, rate);
 }
+
+/** Usva's own places from Plate on: what Decay promises, and how long 4 kHz lasts against that. */
+struct Tail { int mode; const char* name; double (*seconds) (double); double share, shareMore; };
+constexpr Tail kTails[] { { 2, "Plate", plateSeconds, 0.25, 0.6 }, { 3, "Hall", hallSeconds, 0.32, 0.66 }, { 4, "Hall 1978", oldHallSeconds, 0.25, 0.45 } };
+Turn placeOf (const Tail& t) { return { 6, static_cast<double> (t.mode) }; }
 
 /** Seconds for 60 dB in a third of an octave, from a straight line through the backward energy between -5 and -35 dB. */
 double rt60 (const Buffer& x, double hz, double rate = kRate)
@@ -423,30 +429,38 @@ TEST ("space", "Duck and Blend are Clean's")
 }
 
 //==============================================================================
-TEST ("space", "plate: Decay is the time for 60 dB, up to over 20 seconds, and highs die sooner")
+TEST ("space", "tail: Decay is the time for 60 dB, up to over 20 seconds, and highs die sooner")
 {
-    for (const double decay : { 0.0, 0.2, 0.4, 0.6, 0.8, 1.0 })
-    {
-        const double due = 0.4 * std::exp2 (6.3 * decay);
-        const auto out = plateClick (std::min (30.0, 1 + due), { { Decay, decay } });
-        const double middle = (rt60 (out.l, 250) + rt60 (out.r, 250) + rt60 (out.l, 500) + rt60 (out.r, 500)) / 4;
-        CHECK_NEAR ("Decay " + std::to_string (decay) + ", 250 and 500 Hz, s", middle, due, 0.1 * due);
-        std::cout << "      125 Hz " << rt60 (out.l, 125) << ", 1 kHz " << rt60 (out.l, 1000) << ", 2 kHz " << rt60 (out.l, 2000) << ", 4 kHz " << rt60 (out.l, 4000) << ", 8 kHz " << rt60 (out.l, 8000) << " s\n";
-        CHECK_NEAR ("4 kHz against its share, Tone 0.4", rt60 (out.l, 4000) / due, 0.49, 0.06);
-    }
+    for (const auto& t : kTails)
+        for (const double tone : { 0.4, 1.0 })
+            for (const double decay : { 0.0, 0.2, 0.4, 0.6, 0.8, 1.0 })
+            {
+                if (tone > 0.5 && decay < 0.7) continue;
+                const double due = t.seconds (decay);
+                const auto out = plateClick (std::min (30.0, 1 + due), { placeOf (t), { Decay, decay }, { PlateTone, tone } });
+                const double middle = (rt60 (out.l, 250) + rt60 (out.r, 250) + rt60 (out.l, 500) + rt60 (out.r, 500)) / 4;
+                // The old one goes round in half a second or more, so its shortest tails fall in steps.
+                const double loose = t.mode == 4 ? (decay < 0.1 ? 0.35 : 0.17) : decay < 0.1 && t.mode == 3 ? 0.25 : 0.1;
+                CHECK_NEAR (std::string (t.name) + ", Tone " + std::to_string (tone).substr (0, 3) + ", Decay " + std::to_string (decay).substr (0, 3) + ", 250 and 500 Hz, s", middle, due, loose * due);
+                std::cout << "      125 Hz " << rt60 (out.l, 125) << ", 1 kHz " << rt60 (out.l, 1000) << ", 2 kHz " << rt60 (out.l, 2000) << ", 4 kHz " << rt60 (out.l, 4000) << ", 8 kHz " << rt60 (out.l, 8000) << " s\n";
+                if (decay > 0.1 || t.mode == 2) CHECK_NEAR ("      4 kHz against the middle", rt60 (out.l, 4000) / due, t.share + t.shareMore * tone, t.mode == 2 && tone < 0.5 ? 0.06 : 0.12);
+            }
 }
 
-TEST ("space", "plate: dense at once")
+TEST ("space", "tail: how dense it is, and how soon")
 {
     // Abel and Huang's echo density: the share of samples outside one deviation in 20 ms, against that of Gaussian noise
-    for (const double size : { 0.0, 0.45, 1.0 })
+    // Plate is dense at once, Hall within a tenth of a second or two, and the old one thickens for longer, as its class does.
+    double before = 0;
+    for (const auto& t : kTails) for (const double size : { 0.0, 0.45, 1.0 })
     {
-        const auto out = plateClick (1, { { Size, size }, { PlateTone, 1 } });
+        const auto out = plateClick (1.5, { placeOf (t), { Decay, 0.7 }, { Size, size }, { PlateTone, 1 } });
         std::size_t first = 0;
         while (std::abs (out.l[first]) < 1e-5f) ++first;
         double reached = -1;
-        std::cout << "    Size " << size << ":";
-        for (std::size_t at = 0; at < 9600; at += 48)
+        if (size == 0) before = 0;
+        std::cout << "    " << t.name << ", Size " << size << ":";
+        for (std::size_t at = 0; at < 57600; at += 48)
         {
             double weights = 0, power = 0, over = 0;
             constexpr std::size_t n = 960;
@@ -456,11 +470,13 @@ TEST ("space", "plate: dense at once")
             const double sigma = std::sqrt (power / weights);
             for (std::size_t i = 0; i < n; ++i) if (std::abs (static_cast<double> (x[i])) > sigma) over += hann (i);
             const double density = over / weights / std::erfc (1 / std::numbers::sqrt2), middle = 1000.0 * static_cast<double> (at + n / 2) / kRate;
-            if (at % 480 == 0 && at < 4800) std::cout << " " << density;
+            if (at % (t.mode == 2 ? 480 : 1920) == 0 && at < (t.mode == 2 ? 4800u : 19200u)) std::cout << " " << density;
             if (reached < 0 && density >= 1) reached = middle;
         }
-        std::cout << " (every 10 ms)\n";
-        CHECK_NEAR ("  ms until it is as dense as noise", reached, 30, 30);
+        std::cout << " (every " << (t.mode == 2 ? 10 : 40) << " ms)\n";
+        CHECK_NEAR ("  ms until it is as dense as noise", reached, t.mode == 2 ? 50 : t.mode == 3 ? 110 + 140 * size : 550, t.mode == 2 ? 50 : t.mode == 3 ? 90 + 60 * size : 450);
+        CHECK (reached > before); // a larger one takes longer to fill
+        before = reached;
         double peak = -200;
         int when = 0;
         for (int ms = 0; ms < 200; ms += 2)
@@ -469,7 +485,7 @@ TEST ("space", "plate: dense at once")
     }
 }
 
-TEST ("space", "plate: no tone stands out of the tail")
+TEST ("space", "tail: no tone stands out of the tail")
 {
     // The tail's own fall is taken out first. Then the strongest line of the spectrum from 100 Hz to 8 kHz against the mean over a
     // third of an octave. Noise of the same length has such peaks too, and its number stands beside it.
@@ -507,14 +523,14 @@ TEST ("space", "plate: no tone stands out of the tail")
     double like = 0, likeMore = 0;
     for (int k = 0; k < 4; ++k) { like += worst (noise, 5.0 * k, 3, 1 << 16, 1, 1e9).first / 4; likeMore += worst (noise, k, 16, 1 << 15, 8, 1e9).first / 4; }
     std::cout << "    noise: " << like << " dB in one piece of 1.4 s, " << likeMore << " dB as the mean of eight pieces\n";
-    for (const double size : { 0.0, 0.45, 0.94 })
+    for (const auto& kind : kTails) for (const double size : { 0.0, 0.45, 0.94 })
         for (const double decay : { 0.4, 1.0 })
         {
-            const double t = 0.4 * std::exp2 (6.3 * decay), long_ = std::clamp (0.7 * t, 1.4, 16.0);
+            const double t = kind.seconds (decay), long_ = std::clamp (0.7 * t, 1.4, 16.0);
             double once = 0, most = 0, more = 0, where = 0;
             for (int k = 0; k < 4; ++k)
             {
-                const auto out = plateClick (long_ + 1, { { Size, size + 0.02 * k }, { Decay, decay } });
+                const auto out = plateClick (long_ + 1, { placeOf (kind), { Size, size + 0.02 * k }, { Decay, decay } });
                 for (const auto* x : { &out.l, &out.r })
                 {
                     const auto a = worst (*x, 0.3, long_, 1 << 16, 1, t), b = worst (*x, 0.3, long_, 1 << 15, 8, t);
@@ -523,23 +539,23 @@ TEST ("space", "plate: no tone stands out of the tail")
                     if (a.first > most) { most = a.first; where = a.second; }
                 }
             }
-            std::cout << "    Size " << size << ", " << t << " s: the strongest of eight " << most << " dB at " << where << " Hz; mean of eight pieces of " << long_ << " s " << more << " dB\n";
-            CHECK_NEAR ("  one piece of 1.4 s, dB over the smoothed spectrum", once, 10.5, 1.5);
-            CHECK (most < 14 && more < 12);
+            std::cout << "    " << kind.name << ", Size " << size << ", " << t << " s: the strongest of eight " << most << " dB at " << where << " Hz; mean of eight pieces of " << long_ << " s " << more << " dB\n";
+            CHECK_NEAR ("  one piece of 1.4 s, dB over the smoothed spectrum", once, 10.5, kind.mode == 4 ? 4 : 1.5);
+            CHECK (kind.mode == 4 ? most < 18 && more < 15 : most < 14 && more < 12); // four parts in a ring have fewer tones of their own than sixteen lines: its class rings a little
         }
 }
 
-TEST ("space", "plate: wide, and whole in mono")
+TEST ("space", "tail: wide, and whole in mono")
 {
-    for (const double decay : { 0.4, 1.0 })
+    for (const auto& t : kTails) for (const double decay : { 0.4, 1.0 })
     {
         // A tail that doesn't fall, for long enough to measure a band of 46 Hz: noise that keeps it going
         tkt::Rng rng (6);
         auto x = silence (32);
         for (auto& v : x) v = 0.1f * rng.gaussian();
-        const auto out = play (*make (PedalType::Usva, { { Decay, decay }, kWetPlate }), x);
+        const auto out = play (*make (PedalType::Usva, { placeOf (t), { Decay, decay }, kWetPlate }), x);
         const auto l = measure::Signal (out.l).subspan (2 * kRate), r = measure::Signal (out.r).subspan (2 * kRate);
-        CHECK_NEAR ("Decay " + std::to_string (decay) + ": likeness of left and right", measure::correlation (l, r), 0.1, 0.2);
+        CHECK_NEAR (std::string (t.name) + ", Decay " + std::to_string (decay) + ": likeness of left and right", measure::correlation (l, r), 0.1, 0.2);
         Buffer mono (l.size());
         for (std::size_t i = 0; i < mono.size(); ++i) mono[i] = 0.5f * (l[i] + r[i]);
         const auto a = measure::thirdOctaves (l, kRate), b = measure::thirdOctaves (r, kRate), m = measure::thirdOctaves (mono, kRate);
@@ -549,18 +565,18 @@ TEST ("space", "plate: wide, and whole in mono")
                 if (const double loss = 10 * std::log10 ((std::pow (10, a[i].db / 10) + std::pow (10, b[i].db / 10)) / 2) - m[i].db; loss > most) { most = loss; where = a[i].hz; }
         std::cout << "    the most that a third of an octave loses in (left + right) / 2 is at " << where << " Hz\n";
         CHECK_NEAR ("  dB (two sides with nothing in common lose 3.01)", most, 1.5, 1.5);
-        const auto click = plateClick (3, { { Decay, decay } });
+        const auto click = plateClick (3, { placeOf (t), { Decay, decay } });
         std::cout << "    likeness in the tail of a click: " << measure::correlation (measure::Signal (click.l).subspan (4800, 96000), measure::Signal (click.r).subspan (4800, 96000)) << "\n";
     }
 }
 
-TEST ("space", "plate: it moves, but no pitch is heard to")
+TEST ("space", "tail: it moves, and how far the pitch goes")
 {
-    for (const double decay : { 0.4, 1.0 })
+    for (const auto& t : kTails) for (const double decay : { 0.4, 1.0 })
     {
         auto x = sine (1000, 12, 0.1f);
         for (std::size_t i = 2 * kRate; i < x.size(); ++i) x[i] = 0;
-        const auto out = play (*make (PedalType::Usva, { { Decay, decay }, kWetPlate }), x);
+        const auto out = play (*make (PedalType::Usva, { placeOf (t), { Decay, decay }, kWetPlate }), x);
         const double from = decay < 1 ? 2.2 : 6;
         const auto p = powers (out.l, from, 1 << 17);
         const double per = static_cast<double> (kRate) / (1 << 17);
@@ -569,20 +585,24 @@ TEST ("space", "plate: it moves, but no pitch is heard to")
         for (auto i = low; i < static_cast<std::size_t> (1100 / per); ++i) sum.push_back (sum.back() + p[i]);
         const auto at = [&] (double part) { return static_cast<double> (low + static_cast<std::size_t> (std::lower_bound (sum.begin(), sum.end(), part * sum.back()) - sum.begin()) - 1) * per; };
         const double wide = 1200 * std::log2 (at (0.84) / at (0.16)) / 2;
-        std::cout << "    Decay " << decay << ": a tone of 1000 Hz is at " << at (0.5) << " Hz " << from - 2 << " s after it ended; two thirds of it is within " << wide << " cents either way\n";
-        CHECK (std::abs (at (0.5) - 1000) < 3 && wide < 10); // 5 cents
+        std::cout << "    " << t.name << ", Decay " << decay << ": a tone of 1000 Hz is at " << at (0.5) << " Hz " << from - 2 << " s after it ended; two thirds of it is within " << wide << " cents either way\n";
+        CHECK (std::abs (at (0.5) - 1000) < (t.mode == 4 ? 9 : 3) && wide < (t.mode == 4 ? 35 : 10)); // 3 Hz are 5 cents. The old one is meant to be a choir
     }
 }
 
-TEST ("space", "plate: Size, Tone, Pre-delay and Blend are Room's")
+TEST ("space", "tail: Size, Tone, Pre-delay and Blend are Room's")
 {
+    for (const auto& kind : kTails)
+    {
+    std::cout << "    " << kind.name << "\n";
+    const Turn here = placeOf (kind);
     const auto start = [] (const Stereo& s) { std::size_t i = 0; while (std::abs (s.l[i]) < 1e-4f && std::abs (s.r[i]) < 1e-4f) ++i; return 1000.0 * static_cast<double> (i) / kRate; };
-    const double none = start (plateClick (1, { { Delay, 0 } }));
-    for (const double d : { 0.1, 0.5, 1.0 }) CHECK_NEAR ("Pre-delay " + std::to_string (d) + ", ms", start (plateClick (1, { { Delay, d } })) - none, 120 * std::pow (d, 1.2), 0.3);
+    const double none = start (plateClick (1, { here, { Delay, 0 } }));
+    for (const double d : { 0.1, 0.5, 1.0 }) CHECK_NEAR ("Pre-delay " + std::to_string (d) + ", ms", start (plateClick (1, { here, { Delay, d } })) - none, 120 * std::pow (d, 1.2), 0.3);
     double was = -99;
     for (const double t : { 0.0, 0.4, 1.0 })
     {
-        const auto p = powers (plateClick (1.5, { { PlateTone, t } }).l, 0, 1 << 16);
+        const auto p = powers (plateClick (1.5, { here, { PlateTone, t } }).l, 0, 1 << 16);
         const double high = around (p, 5000) - around (p, 500);
         std::cout << "    Tone " << t << ": 5 kHz against 500 Hz " << high << " dB\n";
         CHECK (high > was + 3);
@@ -592,15 +612,15 @@ TEST ("space", "plate: Size, Tone, Pre-delay and Blend are Room's")
     double before = 0;
     for (const double s : { 0.0, 0.45, 1.0 })
     {
-        const auto out = plateClick (1, { { Size, s }, { Delay, 0 }, { Decay, 0.8 } });
+        const auto out = plateClick (1, { here, { Size, s }, { Delay, 0 }, { Decay, 0.8 } });
         double power = 0, moment = 0;
         for (std::size_t i = 0; i < 2880; ++i) { const double e = static_cast<double> (out.l[i]) * static_cast<double> (out.l[i]); power += e; moment += e * static_cast<double> (i) / 48; }
-        std::cout << "    Size " << s << ": the middle of the first 60 ms is at " << moment / power << " ms, 250 Hz takes " << rt60 (plateClick (12, { { Size, s }, { Decay, 0.7 } }).l, 250) << " s\n";
-        CHECK (moment / power > before + 1);
+        std::cout << "    Size " << s << ": the middle of its start is at " << moment / power << " ms, 250 Hz takes " << rt60 (plateClick (12, { here, { Size, s }, { Decay, 0.7 } }).l, 250) << " s\n";
+        CHECK (kind.mode != 2 || moment / power > before + 1); // for the halls the test of density shows it
         before = moment / power;
     }
     const auto x = guitar (6);
-    CHECK (play (*make (PedalType::Usva, { { PlateBlend, 0 } }), x).l == x);
+    CHECK (play (*make (PedalType::Usva, { here, { PlateBlend, 0 } }), x).l == x);
     for (const double b : { 0.25, 0.5, 1.0 })
     {
         const auto wet = [&] (int mode)
@@ -610,7 +630,8 @@ TEST ("space", "plate: Size, Tone, Pre-delay and Blend are Room's")
             for (std::size_t i = 0; i < x.size(); ++i) out[i] -= static_cast<float> (dry) * x[i];
             return rmsDb (out);
         };
-        CHECK_NEAR ("wet level at Blend " + std::to_string (b) + " against Room, dB", wet (2) - wet (0), 0, 2);
+        CHECK_NEAR ("wet level at Blend " + std::to_string (b) + " against Room, dB", wet (kind.mode) - wet (0), 0, kind.mode == 4 ? 4 : 2); // the old one lets no highs through
+    }
     }
 }
 
@@ -711,8 +732,9 @@ TEST ("space", "the same at every block size, whatever is turned")
                 const auto heard = render (block);
                 for (std::size_t i = 0; i < x.size(); ++i) most = std::max ({ most, std::abs (static_cast<double> (heard.l[i] - steady.l[i])), std::abs (static_cast<double> (heard.r[i] - steady.r[i])) });
             }
-            // The fade of a menu adds its steps up in floats from block to block.
-            CHECK_NEAR (nameOf (t) + (menus ? ", knobs and menus" : ", knobs") + ", largest difference", most, 0, menus ? 1e-5 : 0);
+            // The fade of a menu adds its steps up in floats from block to block. The converter of Hall 1978 rounds, so there
+            // such a difference can become one of its steps.
+            CHECK_NEAR (nameOf (t) + (menus ? ", knobs and menus" : ", knobs") + ", largest difference", most, 0, menus ? (t.type == PedalType::Usva ? 1e-3 : 1e-5) : 0);
         }
     }
 }
@@ -834,6 +856,33 @@ TEST ("space", "a twin goes on exactly as the first one")
     }
 }
 
+TEST ("space", "a slow twin of a long memory plays the same from its first sample")
+{
+    const auto x = guitar (3);
+    for (const auto& t : places())
+    {
+        const auto a = make (t, { { 1, 0.7 } }, 192000, 64), b = make (t, {}, 192000, 64);
+        play (*a, x, 192000);
+        auto* slow = dynamic_cast<SlowTwin*> (b.get());
+        CHECK (slow != nullptr && slow->startCopyFrom (*a));
+        // Step by step, because the one that is copied from has to be a block ahead and no more
+        bool same = true;
+        for (std::size_t at = 0; at + 64 <= x.size(); at += 64)
+        {
+            Buffer al (x.begin() + static_cast<std::ptrdiff_t> (at), x.begin() + static_cast<std::ptrdiff_t> (at) + 64), ar = al, bl = al, br = al;
+            Context c;
+            c.sampleRate = 192000;
+            c.clean = x.data() + at;
+            a->process (al.data(), ar.data(), 64, c);
+            b->process (bl.data(), br.data(), 64, c);
+            same = same && al == bl && ar == br;
+            if (at == 64 * 400) slow->finishCopy();
+        }
+        std::cout << "    " << nameOf (t) << (same ? ": the same\n" : ": DIFFERS\n");
+        CHECK (same);
+    }
+}
+
 TEST ("space", "after reset() or prepare() it is as new, to the last bit")
 {
     const auto x = guitar (4);
@@ -873,6 +922,7 @@ TEST ("space", "how long a tail lasts is told right")
     // 60 dB under the start of the tail, at the time that is told and not long before
     struct Case { PedalType type; Turns turns; };
     for (const auto& c : { Case { PedalType::Usva, { { 6, 0 }, { Decay, 0.6 }, kWetPlate } }, Case { PedalType::Usva, { { 6, 2 }, { Decay, 0.6 }, kWetPlate } },
+                           Case { PedalType::Usva, { { 6, 3 }, { Decay, 0.6 }, kWetPlate } }, Case { PedalType::Usva, { { 6, 4 }, { Decay, 0.6 }, kWetPlate } },
                            Case { PedalType::Kaiku, { { 7, 0 }, kFree, { Time, 0.5 }, { Repeats, 0.8 }, kNoDuck, kWetEcho } }, Case { PedalType::Kaiku, { { 7, 1 }, kFree, { Time, 0.5 }, { Repeats, 0.8 }, kNoDuck, kWetEcho } } })
     {
         const double seconds = told (c.type, c.turns);

@@ -54,7 +54,7 @@ static constexpr std::array<PedalInfo, kNumPedalTypes> table { {
       { { { "mode", "Mode", { "In time", "Free" }, 2 }, { "voice", "Voice", { "Clean", "Tape" }, 2 } } }, 2, true },
     { PedalType::Usva, "usva", "Usva", "Reverb", "Reverb from a small room to a frozen drone",
       { { { "size", "Size", 0.45f }, { "decay", "Decay", 0.4f }, { "tone", "Tone", 0.4f }, { "delay", "Pre-delay", 0.1f }, { "blend", "Blend", 0.25f } } }, 5,
-      { { { "mode", "Mode", { "Room", "Frozen", "Plate" }, 3 } } }, 1, true },
+      { { { "mode", "Mode", { "Room", "Frozen", "Plate", "Hall", "Hall 1978" }, 5 } } }, 1, true },
     // No twin in Takatalvi. The menu `version` is TEMPORARY: it goes away when Eetu has picked one by ear, before the first release.
     { PedalType::Hoyry, "hoyry", "Höyry", "Steam", "Steam that builds under a held note, whistles and hisses out",
       { { { "steam", "Steam", 0.5f }, { "pressure", "Pressure", 0.5f }, { "whistle", "Whistle", 0.4f }, { "valve", "Valve", 0.5f }, { "tone", "Tone", 0.5f }, { "blend", "Blend", 0.5f } } }, 6,
@@ -111,7 +111,12 @@ std::unique_ptr<Processor> makePedal (PedalType t)
         const int tape = v->add ({ makeTapeEcho(), kTapeMode, 2 });
         for (const int mode : { 0, 1 }) v->at (mode, 1, tape, mode);
     }
-    if (t == PedalType::Usva) v->at (2, 0, v->add ({ makePlate() }));
+    if (t == PedalType::Usva)
+    {
+        v->at (2, 0, v->add ({ makePlate() }));
+        v->at (3, 0, v->add ({ makeHall() }));
+        v->at (4, 0, v->add ({ makeOldHall() }));
+    }
     if (t == PedalType::Hoyry)
     {
         const int steam = v->add ({ makeSteam(), kSteamPlace, kSteamModes * kSteamVersions });
