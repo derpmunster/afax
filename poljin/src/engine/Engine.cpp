@@ -46,6 +46,8 @@ void Engine::prepare (double rate, int maxBlock)
     amp_.prepare (rate);
     cabinet_.prepare (rate);
     board_.prepare (rate, maxBlock_);
+    tuner_.prepare (rate);
+    inputStep_.prepare (rate);
     for (const auto& p : paramTable()) apply (p.param);
     reset();
 }
@@ -60,6 +62,8 @@ void Engine::reset() noexcept
     retireCabinet();
     input_.snap();
     output_.snap();
+    mute_.snap();
+    tuner_.reset();
 }
 
 bool Engine::resetSome (int n) noexcept
@@ -156,8 +160,12 @@ void Engine::apply (ParamId p) noexcept
         case ParamId::CabPosition2: cabinet (CabPosition2, v); break;
         case ParamId::CabDistance2: cabinet (CabDistance2, v); break;
         case ParamId::CabBlend:     cabinet (CabBlend, v); break;
+        case ParamId::Tuner:
+            mute_.aim (v >= 0.5f ? 0.0f : 1.0f, rampSteps_);
+            tuner_.reset(); // for the string that is played now, or for nothing
+            break;
         // The plugin around the engine sees to these.
-        case ParamId::Bypass: case ParamId::Tuner:
+        case ParamId::Bypass:
         case ParamId::QuickDrive: case ParamId::QuickBody: case ParamId::QuickBite: case ParamId::QuickMotion: case ParamId::QuickSpace:
         case ParamId::Count: break;
     }
@@ -198,6 +206,7 @@ void Engine::process (float* l, float* r, int n, const Transport& t) noexcept
         board_.begin();
         const int run = board_.longestRun (std::min (n - done, maxBlock_));
         float *a = l + done, *b = r + done;
+        inputStep_.listen (a, b, run);
         for (int i = 0; i < run; ++i)
         {
             const float g = input_.next();
@@ -206,6 +215,7 @@ void Engine::process (float* l, float* r, int n, const Transport& t) noexcept
             b[i] = std::isfinite (b[i]) ? std::clamp (b[i] * g, -64.0f, 64.0f) : 0.0f;
             clean_[static_cast<std::size_t> (i)] = 0.5f * (a[i] + b[i]);
         }
+        if (value (ParamId::Tuner) >= 0.5f) tuner_.listen (clean_.data(), run);
         c.beat = t.beat + (t.playing ? done * c.bpm / (60.0 * rate_) : 0.0);
         c.clean = clean_.data();
         board_.before (0, a, b, run, c);
@@ -215,7 +225,7 @@ void Engine::process (float* l, float* r, int n, const Transport& t) noexcept
         board_.end (run);
         for (int i = 0; i < run; ++i)
         {
-            const float g = output_.next();
+            const float g = output_.next() * mute_.next();
             a[i] *= g;
             b[i] *= g;
         }
