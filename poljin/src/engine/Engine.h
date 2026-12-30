@@ -36,6 +36,9 @@ public:
     void setPedalFactory (PedalFactory f) { board_.setFactory (std::move (f)); }
 
     void reset() noexcept;
+    /** While nobody listens, instead of a reset() that takes longer than a block of `n` samples lasts: does what there is time for.
+        After it has said true, reset() is quick. Not to be mixed with process(). */
+    bool resetSome (int n) noexcept;
     /** In the parameter's own unit; clamped. */
     void setParam (ParamId, float) noexcept;
     /** `index` is a place in pedalParams(); the value is plain, as there. */

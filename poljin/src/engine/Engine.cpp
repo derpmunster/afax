@@ -62,6 +62,12 @@ void Engine::reset() noexcept
     output_.snap();
 }
 
+bool Engine::resetSome (int n) noexcept
+{
+    // Two seconds of sound at 192 kHz are emptied in a third of a millisecond or less.
+    return board_.resetSome (1 + static_cast<int> (n / (0.001 * rate_)));
+}
+
 //==============================================================================
 void Engine::setOwnCabinet (const tkt::Impulse& impulse)
 {

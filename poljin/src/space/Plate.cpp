@@ -1,6 +1,8 @@
 // Sixteen lines that feed one another through a Hadamard matrix, as in Takatalvi's pedals/Usva.cpp, whose knobs and tools
 // (pedals/SpaceKit.h) it shares. The way in, the lengths, the movement and the losses are Plate's own.
+#include "Memory.h"
 #include "Space.h"
+#include "engine/SlowTwin.h"
 #include "pedals/SpaceKit.h"
 
 namespace poljin {
@@ -27,38 +29,7 @@ void mix (Row& x) noexcept
     for (auto& v : x) v *= 0.25f;
 }
 
-/** Sixteen delay lines side by side. */
-class Lines
-{
-public:
-    /** Allocates. */
-    void prepare (double samples)
-    {
-        std::size_t frames = 16;
-        while (frames < static_cast<std::size_t> (samples) + 8) frames *= 2;
-        if (data_.size() != frames * kLines) data_.assign (frames * kLines, 0.0f);
-        mask_ = frames - 1;
-        written_ = frames; // so that the first clear() reaches all of it
-        clear();
-    }
-    /** Costs only as much as was written. */
-    void clear() noexcept
-    {
-        std::fill_n (data_.begin(), static_cast<std::ptrdiff_t> (std::min (written_ * kLines, data_.size())), 0.0f);
-        written_ = 0;
-    }
-    void push (const Row& x) noexcept
-    {
-        std::copy (x.begin(), x.end(), data_.begin() + static_cast<std::ptrdiff_t> ((written_ & mask_) * kLines));
-        ++written_;
-    }
-    /** `late` samples before the next one to be pushed, at least 1. */
-    float at (std::size_t k, int late) const noexcept { return data_[((written_ - static_cast<std::size_t> (late)) & mask_) * kLines + k]; }
-
-private:
-    std::vector<float> data_;
-    std::size_t mask_ = 0, written_ = 0;
-};
+using Lines = Memory<float, static_cast<int> (kLines)>;
 
 /** A sheet of steel in a frame: dense from its first milliseconds, without any single reflection, open at the top, and
     able to ring for half a minute.
@@ -70,20 +41,32 @@ private:
 
     Real steel also carries highs faster than lows. That is left out: delays that depend on the frequency are not used
     here until the patent named in docs/prompts/POLJIN.md for the spring has been read. */
-class Plate final : public tkt::Processor
+class Plate final : public tkt::Processor, public SlowTwin
 {
 public:
     bool copyStateFrom (const Processor& other) noexcept override { *this = static_cast<const Plate&> (other); return true; }
-
-    void prepare (double sampleRate, int) override
+    bool startCopyFrom (const Processor& other) noexcept override
     {
+        input_.copySlowly();
+        for (auto* lines : all()) lines->copySlowly();
+        return copyStateFrom (other);
+    }
+    void finishCopy() noexcept override
+    {
+        input_.finishCopy();
+        for (auto* lines : all()) lines->finishCopy();
+    }
+
+    void prepare (double sampleRate, int maxBlock) override
+    {
+        const auto room = [=] (double seconds) { return static_cast<int> ((seconds + 0.002) * sampleRate) + 8; };
         rate_ = sampleRate;
         knobs_.prepare (sampleRate);
-        input_.prepare (static_cast<int> ((kLongestWait + 0.001 * kTaps.back() * kLargest + 0.002) * sampleRate));
-        second_.prepare ((0.001 * 20 * kLargest + 0.002) * sampleRate);
-        fourth_.prepare ((0.001 * 8 * kLargest + 0.002) * sampleRate);
-        third_.prepare ((0.001 * 32 * kLargest + 0.002) * sampleRate);
-        ring_.prepare ((0.001 * kMs.back() * kLargest + 4 * kSway + 0.002) * sampleRate);
+        input_.prepare (room (kLongestWait + 0.001 * kTaps.back() * kLargest), maxBlock, sampleRate);
+        second_.prepare (room (0.001 * 20 * kLargest), maxBlock, sampleRate);
+        fourth_.prepare (room (0.001 * 8 * kLargest), maxBlock, sampleRate);
+        third_.prepare (room (0.001 * 32 * kLargest), maxBlock, sampleRate);
+        ring_.prepare (room (0.001 * kMs.back() * kLargest + 4 * kSway), maxBlock, sampleRate);
         thin_.c = highPass (110, 0.7, sampleRate);
         fade_ = 1 / (0.060 * sampleRate);
         longest_ = 0.5 * sampleRate; // more than all the lines on the way
@@ -93,10 +76,7 @@ public:
     {
         knobs_.snap();
         input_.clear();
-        second_.clear();
-        third_.clear();
-        fourth_.clear();
-        ring_.clear();
+        for (auto* lines : all()) lines->clear();
         clearFilters();
         grid_ = {};
         turn_.fill (0.0);
@@ -110,6 +90,21 @@ public:
     void setParam (int index, float normalised) noexcept override { knobs_.set (index, normalised); }
 
     void process (float* l, float* r, int n, const tkt::Context&) noexcept override
+    {
+        if (n <= 0) return;
+        input_.goOnCopying (n);
+        bool plain = input_.plain();
+        for (auto* lines : all()) { lines->goOnCopying (n); plain = plain && lines->plain(); }
+        if (plain) play<false> (l, r, n);
+        else       play<true> (l, r, n);
+    }
+    int latencySamples() const noexcept override { return 0; }
+
+private:
+    std::array<Lines*, 4> all() noexcept { return { &second_, &third_, &fourth_, &ring_ }; }
+
+    template <bool Careful>
+    void play (float* l, float* r, int n) noexcept
     {
         for (int i = 0; i < n; ++i)
         {
@@ -128,24 +123,26 @@ public:
                 }
                 idle_ = 0;
             }
-            input_.push (thin_ (x));
+            const D2 in = thin_ (x);
+            const std::array<float, 2> both { static_cast<float> (in.left()), static_cast<float> (in.right()) };
+            input_.push (both.data());
 
             fading_ = std::min (1.0, fading_ + fade_);
             alignas (16) Row first, line;
-            faded (first, [this] (const Shape& s, Row& to) { readInput (s, to); });
+            faded (first, [this] (const Shape& s, Row& to) { readInput<Careful> (s, to); });
             mix (first);
-            second_.push (first);
-            faded (first, [this] (const Shape& s, Row& to) { for (std::size_t k = 0; k < kLines; ++k) to[k] = second_.at (k, s.second[k]); });
+            second_.push (first.data());
+            faded (first, [this] (const Shape& s, Row& to) { for (std::size_t k = 0; k < kLines; ++k) to[k] = second_.at<Careful> (static_cast<int> (k), s.second[k]); });
             mix (first);
-            third_.push (first);
-            faded (first, [this] (const Shape& s, Row& to) { for (std::size_t k = 0; k < kLines; ++k) to[k] = third_.at (k, s.third[k]); });
+            third_.push (first.data());
+            faded (first, [this] (const Shape& s, Row& to) { for (std::size_t k = 0; k < kLines; ++k) to[k] = third_.at<Careful> (static_cast<int> (k), s.third[k]); });
             mix (first);
-            fourth_.push (first);
-            faded (first, [this] (const Shape& s, Row& to) { for (std::size_t k = 0; k < kLines; ++k) to[k] = fourth_.at (k, s.fourth[k]); });
+            fourth_.push (first.data());
+            faded (first, [this] (const Shape& s, Row& to) { for (std::size_t k = 0; k < kLines; ++k) to[k] = fourth_.at<Careful> (static_cast<int> (k), s.fourth[k]); });
             mix (first);
 
             for (std::size_t k = 0; k < kLines; ++k) sway_[k] += swayStep_[k];
-            faded (line, [this] (const Shape& s, Row& to) { readLines (s, to); });
+            faded (line, [this] (const Shape& s, Row& to) { readLines<Careful> (s, to); });
 
             float left = 0, right = 0, leftFirst = 0, rightFirst = 0, most = 0;
             for (std::size_t k = 0; k < kLines; ++k)
@@ -172,16 +169,14 @@ public:
             }
             mix (line);
             for (std::size_t k = 0; k < kLines; ++k) line[k] += first[k] * into;
-            ring_.push (line);
+            ring_.push (line.data());
 
             const D2 y = x * D2 (dry) + wet * D2 (wet_.next());
             l[i] = static_cast<float> (y.left());
             r[i] = static_cast<float> (y.right());
         }
     }
-    int latencySamples() const noexcept override { return 0; }
 
-private:
     enum { Size, Decay, Tone, Delay, Blend };
     static constexpr double kLongestWait = 0.120; // as in Room
     static constexpr double kLargest = 1.2;       // of the lengths below, with Size all the way up
@@ -242,24 +237,25 @@ private:
         const auto share = static_cast<float> (fading_);
         for (std::size_t k = 0; k < kLines; ++k) x[k] = old[k] + (x[k] - old[k]) * share;
     }
+    template <bool Careful>
     void readInput (const Shape& s, Row& x) const noexcept
     {
-        const auto newest = input_.written() - 1;
         for (std::size_t k = 0; k < kLines; k += 2)
         {
-            x[k] = static_cast<float> (input_.at (newest - s.tap[k]).left());
-            x[k + 1] = static_cast<float> (input_.at (newest - s.tap[k + 1]).right());
+            x[k] = input_.at<Careful> (0, s.tap[k] + 1);
+            x[k + 1] = input_.at<Careful> (1, s.tap[k + 1] + 1);
         }
     }
     /** Between the samples with a cubic: a straight line would take the highs out of a long tail. */
+    template <bool Careful>
     void readLines (const Shape& s, Row& x) const noexcept
     {
         for (std::size_t k = 0; k < kLines; ++k)
         {
-            const auto whole = static_cast<int> (sway_[k]);
+            const int channel = static_cast<int> (k), whole = static_cast<int> (sway_[k]);
             const float t = sway_[k] - static_cast<float> (whole);
             const int late = s.line[k] + whole;
-            const float a = ring_.at (k, late - 1), b = ring_.at (k, late), c = ring_.at (k, late + 1), d = ring_.at (k, late + 2);
+            const float a = ring_.at<Careful> (channel, late - 1), b = ring_.at<Careful> (channel, late), c = ring_.at<Careful> (channel, late + 1), d = ring_.at<Careful> (channel, late + 2);
             x[k] = b + 0.5f * t * (c - a + t * (2 * a - 5 * b + 4 * c - d + t * (3 * (b - c) + d - a)));
         }
     }
@@ -289,7 +285,7 @@ private:
         if (samples == 0 || is != lossesFor_)
         {
             lossesFor_ = is;
-            const double seconds = 0.4 * std::exp2 (6.3 * knobs_[Decay]), highShare = 0.25 + 0.6 * knobs_[Tone];
+            const double seconds = plateSeconds (knobs_[Decay]), highShare = 0.25 + 0.6 * knobs_[Tone];
             const double c = std::cos (2 * kPi * 4000 / rate_);
             loss_ = 0;
             for (std::size_t k = 0; k < kLines; ++k)
@@ -338,7 +334,7 @@ private:
     double rate_ = 48000, fade_ = 1, fading_ = 1, longest_ = 1, loss_ = 1, dullFor_ = 0, idle_ = 0;
     Grid grid_;
     Shape now_, was_;
-    Tape input_;
+    Memory<float, 2> input_;
     Lines second_, third_, fourth_, ring_;
     alignas (16) Row low_ {}, keep_ {}, keepTo_ {}, keepStep_ {}, dark_ {}, darkTo_ {}, darkStep_ {}, sway_ {}, swayStep_ {};
     std::array<double, 4> turn_ {};

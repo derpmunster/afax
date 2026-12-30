@@ -9,6 +9,7 @@
 #include "ui/Controls.h"
 #include "ui/Window.h"
 #include <algorithm>
+#include <cmath>
 #include <set>
 
 using namespace poljin;
@@ -153,6 +154,58 @@ TEST ("plugin", "bypassed, it is a wire that is as late as the plugin")
     int differ = 0;
     for (std::size_t i = late; i < x.size(); ++i) differ += ! juce::exactlyEqual (out.getSample (0, static_cast<int> (i)), x[i - late]);
     CHECK_NEAR ("samples that differ", differ, 0, 0);
+}
+
+TEST ("plugin", "when a bypass ends nothing of before it is heard")
+{
+    // With only what stands behind the amp, whose own rest is not silent: the last blocks of a long bypass and of one that is
+    // shorter than the emptying takes.
+    const auto x = guitar (2);
+    for (const int bypassed : { 1, 400 })
+    {
+        PluginProcessor p, fresh;
+        for (auto* q : { &p, &fresh })
+        {
+            q->board().setOrder (board ("| kaiku.1 usva.1 kaiku.2 usva.2"));
+            set (*q, "amp_on", 0);
+            set (*q, "cab_on", 0);
+            set (*q, "ped_kaiku_1_voice", 1);
+            set (*q, "ped_usva_1_mode", 2);
+            q->setRateAndBufferSizeDetails (48000, 64);
+            q->prepareToPlay (48000, 64);
+        }
+        through (p, x, 64);
+        const Buffer silence (static_cast<std::size_t> (64 * bypassed) + 1024);
+        CHECK (through (p, Buffer (4800), 64).getRMSLevel (0, 2400, 2400) > 1e-4f); // it rings
+        set (p, "bypass", 1);
+        through (p, silence, 64);
+        set (p, "bypass", 0);
+        const auto after = through (p, Buffer (48000), 64);
+        CHECK (after.getMagnitude (0, after.getNumSamples()) < 1e-6f);
+        // And it plays again
+        const auto a = through (p, x, 64), b = through (fresh, x, 64);
+        CHECK_NEAR ("level after the bypass against a new one, dB", juce::Decibels::gainToDecibels (a.getRMSLevel (0, 0, a.getNumSamples()) / b.getRMSLevel (0, 0, b.getNumSamples())), 0, 0.5);
+    }
+}
+
+TEST ("plugin", "the host is told how long the board rings")
+{
+    PluginProcessor p;
+    p.board().setOrder (board ("pakkanen.1 | napa.1"));
+    CHECK (juce::exactlyEqual (p.getTailLengthSeconds(), 0.0));
+    p.board().setOrder (board ("pakkanen.1 | kaiku.1 usva.1"));
+    set (p, "ped_usva_1_mode", 2);
+    set (p, "ped_usva_1_decay", 1);
+    CHECK_NEAR ("Plate at its longest, s", p.getTailLengthSeconds(), 31.5, 0.5);
+    set (p, "ped_usva_1_on", 0);
+    CHECK_NEAR ("switched off, the delay is left, s", p.getTailLengthSeconds(), 6, 3);
+    set (p, "ped_kaiku_1_voice", 1);
+    set (p, "ped_kaiku_1_repeats", 1);
+    CHECK (std::isinf (p.getTailLengthSeconds()));
+    p.board().setOrder (board ("| usva.2"));
+    CHECK (p.getTailLengthSeconds() < 3);
+    set (p, "ped_usva_2_mode", 1);
+    CHECK (std::isinf (p.getTailLengthSeconds()));
 }
 
 TEST ("plugin", "playing allocates nothing, whatever the block size")

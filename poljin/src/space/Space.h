@@ -1,5 +1,7 @@
 #pragma once
-#include <tkt/Processor.h>
+#include "engine/Pedals.h"
+#include <algorithm>
+#include <cmath>
 #include <memory>
 
 /** Delays and reverbs that stand beside Takatalvi's in Kaiku and Usva. Knobs have the pedal's own numbers. */
@@ -11,5 +13,19 @@ inline constexpr int kTapeMode = 6;
 
 /** Usva's Plate. */
 std::unique_ptr<tkt::Processor> makePlate();
+
+/** How much of an echo goes round again. Over 1 the loop sings. */
+inline double tapeGivesBack (double repeats) noexcept
+{
+    const double past = std::max (0.0, (repeats - 0.75) / 0.25);
+    return 0.98 * repeats + 0.32 * past * past;
+}
+/** The time for 60 dB. */
+inline double plateSeconds (double decay) noexcept { return 0.4 * std::exp2 (6.3 * decay); }
+
+/** How long Kaiku or Usva goes on after the last sound until it is 60 dB softer, from what it is set to: the values
+    that Processor::setParam gets, knobs from 0 and menus from kMaxKnobs. Infinite for one that never ends. 0 for every other
+    pedal. An echo in time with the song is counted as at 60 bpm, so at most tempos this is too long rather than too short. */
+double tailSeconds (PedalType, const std::array<float, static_cast<std::size_t> (kPedalSlots)>&) noexcept;
 
 } // namespace poljin
