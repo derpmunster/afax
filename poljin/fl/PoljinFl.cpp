@@ -119,7 +119,7 @@ public:
 
             case FPD_GetParamInfo:
                 if (auto* p = param (index))
-                    return (p->isDiscrete() ? PI_CantInterpolate : 0)
+                    return (p->isDiscrete() || p->getNumSteps() <= 256 ? PI_CantInterpolate : 0) // JUCE does not call a whole number discrete
                          | (std::abs (p->getDefaultValue() - 0.5f) < 1.0e-4f ? PI_Centered : 0);
                 break;
 
