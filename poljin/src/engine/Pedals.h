@@ -11,7 +11,7 @@ using tkt::Context;
 using tkt::Processor;
 
 /** The order is internal; only the text IDs are saved. New ones at the end. */
-enum class PedalType { Routa, Paine, Isku, Pakkanen, Ahjo, Halla, Railo, Kide, Avanto, Tuisku, Revontuli, Napa, Kaiku, Usva, Count };
+enum class PedalType { Routa, Paine, Isku, Pakkanen, Ahjo, Halla, Railo, Kide, Avanto, Tuisku, Revontuli, Napa, Kaiku, Usva, Hoyry, Count };
 inline constexpr int kNumPedalTypes = static_cast<int> (PedalType::Count);
 inline constexpr int kPedalCopies = 2;
 inline constexpr int kNumPedals = kNumPedalTypes * kPedalCopies;

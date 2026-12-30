@@ -1,6 +1,7 @@
 #include "Voiced.h"
 #include "drive/Green.h"
 #include "space/Space.h"
+#include "unique/Unique.h"
 #include <tkt/Pedals.h>
 #include <algorithm>
 #include <cmath>
@@ -53,6 +54,10 @@ static constexpr std::array<PedalInfo, kNumPedalTypes> table { {
     { PedalType::Usva, "usva", "Usva", "Reverb", "Reverb from a small room to a frozen drone",
       { { { "size", "Size", 0.45f }, { "decay", "Decay", 0.4f }, { "tone", "Tone", 0.4f }, { "delay", "Pre-delay", 0.1f }, { "blend", "Blend", 0.25f } } }, 5,
       { { { "mode", "Mode", { "Room", "Frozen", "Plate" }, 3 } } }, 1, true },
+    // No twin in Takatalvi. The menu `version` is TEMPORARY: it goes away when Eetu has picked one by ear, before the first release.
+    { PedalType::Hoyry, "hoyry", "Höyry", "Steam", "Steam that builds under a held note, whistles and hisses out",
+      { { { "steam", "Steam", 0.5f }, { "pressure", "Pressure", 0.5f }, { "whistle", "Whistle", 0.4f }, { "valve", "Valve", 0.5f }, { "tone", "Tone", 0.5f }, { "blend", "Blend", 0.5f } } }, 6,
+      { { { "mode", "Mode", { "Kettle", "Locomotive" }, 2 }, { "version", "Version", { "A", "B", "C" }, 3 } } }, 2, false },
 } };
 
 const std::array<PedalInfo, kNumPedalTypes>& pedalTable() noexcept { return table; }
@@ -75,7 +80,7 @@ static int takatalvi (Voiced& v, PedalType t)
 std::unique_ptr<Processor> makePedal (PedalType t)
 {
     auto v = std::make_unique<Voiced> (t);
-    takatalvi (*v, t);
+    if (static_cast<int> (t) < tkt::kNumPedalTypes) takatalvi (*v, t);
     if (t == PedalType::Pakkanen) v->at (2, 0, v->add ({ makeGreenDrive() }));
     if (t == PedalType::Kaiku)
     {
@@ -83,6 +88,12 @@ std::unique_ptr<Processor> makePedal (PedalType t)
         for (const int mode : { 0, 1 }) v->at (mode, 1, tape, mode);
     }
     if (t == PedalType::Usva) v->at (2, 0, v->add ({ makePlate() }));
+    if (t == PedalType::Hoyry)
+    {
+        const int steam = v->add ({ makeSteam(), kSteamPlace, kSteamModes * kSteamVersions });
+        for (int version = 0; version < kSteamVersions; ++version)
+            for (int mode = 0; mode < kSteamModes; ++mode) v->at (mode, version, steam, mode + kSteamModes * version);
+    }
     return v;
 }
 
