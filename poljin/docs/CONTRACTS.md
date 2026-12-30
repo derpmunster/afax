@@ -22,7 +22,7 @@ files goes into Poljin's own file with the source named in the first line. ÄfÄ
 C++ and name the source.
 
 CMake picks up new `.cpp` files in a lane's folder and new `tests/*Tests.cpp` by itself. A lane's tests use its own
-group name, `TEST ("drive", "…")`, and the group is listed in `tests/CMakeLists.txt`.
+group name, `TEST ("drive", "…")` in `DriveTests.cpp`, and ctest finds it by the file's name.
 
 ## The sound code
 
