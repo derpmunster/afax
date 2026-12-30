@@ -1,6 +1,6 @@
 // Clock, glides and blend are Takatalvi's (pedals/SpaceKit.h).
 #include "Unique.h"
-#include "Steams.h"
+#include "Whisper.h"
 #include "engine/Pedals.h"
 #include "pedals/SpaceKit.h"
 
@@ -127,9 +127,7 @@ public:
         pitch_.prepare (rate);
         hand_.prepare (rate);
         clock_.prepare (rate);
-        reeds_.prepare (rate, tick_);
         whisper_.prepare (rate, tick_);
-        jet_.prepare (rate, tick_);
         reset();
     }
     void reset() noexcept override
@@ -145,7 +143,6 @@ public:
         duck_ = 1;
         hz_ = 0;
         loco_ = isLoco() ? 1 : 0;
-        for (std::size_t v = 0; v < kSteamVersions; ++v) share_[v].set (v == version() ? 1 : 0);
     }
     void setParam (int index, float value) noexcept override
     {
@@ -157,7 +154,7 @@ public:
             knobs_[static_cast<std::size_t> (index)].aim (v);
         }
         else if (index == kSteamPlace)
-            place_ = static_cast<int> (std::lround (v * (kSteamModes * kSteamVersions - 1)));
+            place_ = static_cast<int> (std::lround (v * (kSteamModes - 1)));
     }
     int latencySamples() const noexcept override { return 0; }
     bool copyStateFrom (const Processor& other) noexcept override { *this = static_cast<const Steam&> (other); return true; }
@@ -184,11 +181,7 @@ public:
             double y = 0;
             if (awake_)
             {
-                double steam = 0;
-                for (std::size_t v = 0; v < kSteamVersions; ++v)
-                    if (share_[v].now > 0 || share_[v].step > 0)
-                        steam += share_[v].next() * static_cast<double> (v == 0 ? reeds_.next (x) : v == 1 ? whisper_.next (x) : jet_.next (x));
-                y = steam * gain_.next();
+                y = static_cast<double> (whisper_.next (x)) * gain_.next();
                 if (kettle_.sounds()) y += kettle_.next() * whistle_.next();
                 if (psst_.sounds()) y += psst_.next();
             }
@@ -201,16 +194,13 @@ public:
 private:
     /** No wild numbers get in. +24 dBFS does. */
     static float tame (float x) noexcept { return std::isfinite (x) ? std::clamp (x, -64.0f, 64.0f) : 0.0f; }
-    std::size_t version() const noexcept { return static_cast<std::size_t> (place_ / kSteamModes); }
-    bool isLoco() const noexcept { return place_ % kSteamModes == 1; }
+    bool isLoco() const noexcept { return place_ == 1; }
 
     /** Nothing in it sounds, and nothing is left over. */
     void rest() noexcept
     {
         awake_ = false;
-        reeds_.clear();
         whisper_.clear();
-        jet_.clear();
         kettle_.clear();
         psst_.clear();
         gain_.set (0);
@@ -242,7 +232,7 @@ private:
             news_ = false;
             if (pitch_.hz() > 0 && (hz_ <= 0 || std::abs (std::log2 (pitch_.hz() / hz_)) > 0.12)) { hz_ = pitch_.hz(); first_ = 0; }
         }
-        if (pitch_.hz() > 0 && hz_ > 0) 
+        if (pitch_.hz() > 0 && hz_ > 0)
         {
             // Quick when it is sure, slow when another string beats with the note.
             const double sure = pitch_.single() ? pitch_.sure() : 0;
@@ -276,41 +266,21 @@ private:
         const double steam = level * played * duck_ * puff * kSteam * std::pow (knobs_[Amount].now(), 1.6) * fromDb (-11 + 11 * pressure_);
         const double bloom = smoothstep (0.45, 0.95, pressure_) * smoothstep (0.6, 1.0, single_) * smoothstep (0.45, 0.8, sure_) * played;
         const bool wanted = level * played > 1e-7 || let;
-        if (! awake_ && ! wanted) { gain_.set (0); followVersion (true); return; }
+        if (! awake_ && ! wanted) { gain_.set (0); return; }
         awake_ = true;
         gain_.aim (steam > 1e-7 ? steam : 0, tick_);
-        followVersion (false);
 
         const double knob = knobs_[Whistle].now();
         kettle_.onTick (hz_, bloom, struck, rate_, tick_);
         whistle_.aim (0.62 * knob * knob * level, tick_);
         psst_.onTick (knobs_[Tone].now(), rate_, tick_);
 
-        const Note note { std::max (50.0, hz_), hz_ > 0 ? single_ : 0, pressure_, knobs_[Tone].now(), &pitch_.peaks() };
-        if (playing (0)) reeds_.onTick (note);
-        if (playing (1)) whisper_.onTick (note);
-        if (playing (2)) jet_.onTick (note);
+        whisper_.onTick ({ hz_ > 0 ? single_ : 0, pressure_, knobs_[Tone].now() });
 
         if (! wanted && gain_.now <= 0 && ! kettle_.sounds() && ! psst_.sounds()) rest();
     }
 
     static double buildSeconds (double knob) noexcept { return 3 * std::pow (1.0 / 6, knob); }
-
-    bool playing (std::size_t v) const noexcept { return share_[v].now > 0 || share_[v].to > 0; }
-    /** The version that is chosen takes over within 30 ms, and starts from nothing. */
-    void followVersion (bool atOnce) noexcept
-    {
-        const std::size_t chosen = version();
-        const double step = tick_ / (0.030 * rate_);
-        for (std::size_t v = 0; v < kSteamVersions; ++v)
-        {
-            const bool was = playing (v);
-            share_[v].aim (atOnce ? (v == chosen ? 1.0 : 0.0) : std::clamp (share_[v].to + (v == chosen ? step : -step), 0.0, 1.0), tick_);
-            if (atOnce) share_[v].set (share_[v].to);
-            if (was || ! playing (v)) continue;
-            if (v == 0) reeds_.clear(); else if (v == 1) whisper_.clear(); else jet_.clear();
-        }
-    }
 
     /** One puff on every eighth note, the first of each beat a little stronger. */
     double puffAt() const noexcept
@@ -329,12 +299,9 @@ private:
     tkt::space::SongClock clock_;
     Pitch pitch_;
     Hand hand_;
-    Reeds reeds_;
     Whisper whisper_;
-    Jet jet_;
     Kettle kettle_;
     Psst psst_;
-    std::array<Line, kSteamVersions> share_;
     Line gain_, whistle_;
     std::array<double, 2> power_ {};
     double rate_ = 48000, heard_ = 0, pressure_ = 0, single_ = 0, sure_ = 0, duck_ = 1, hz_ = 0, first_ = 0, loco_ = 0;
