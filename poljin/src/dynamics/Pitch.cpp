@@ -92,6 +92,7 @@ public:
         other_ = -1;
         held_ = chord_ = otherFor_ = sinceStroke_ = 0;
         off_ = 0;
+        known_ = false;
         for (auto& v : voices_)
         {
             v.steps = stepsOf (v);
@@ -115,7 +116,7 @@ public:
             if (grid_()) turn();
             double sum = 0;
             const bool struck = hand_.takeStruck();
-            if (struck) sinceStroke_ = 0;
+            if (struck) { sinceStroke_ = 0; known_ = false; }
             for (auto& v : voices_)
             {
                 const double gain = v.gain.next();
@@ -155,8 +156,8 @@ private:
         sinceStroke_ += dt;
         if (! one)
         {
-            // A new note is not clear at first, and one that dies away isn't either
-            chord_ += listener_.sure() <= 0 && hand_.ringing() ? dt : 0;
+            // A new note is not clear at first, and one that dies away among others isn't either: what was heard after a stroke counts until the next.
+            if (! known_) chord_ += hand_.ringing() ? dt : 0;
             held_ = 0;
             return;
         }
@@ -173,6 +174,7 @@ private:
         held_ += dt;
         if (held_ > 0.05 && nearest == note_)
         {
+            known_ = true;
             // The guitar may not be tuned to 440 Hz.
             off_ = std::clamp (off_ + 0.004 * (at - note_), -0.45, 0.45);
             if (target (kMode) < 0.5 && held_ < 1)
@@ -210,6 +212,7 @@ private:
     std::array<OneVoice, 2> voices_ { OneVoice { {}, Down, -1, 0, 0, 0, 1, 0, {} }, OneVoice { {}, Up, 1, 0, 0, 0, 1, 0, {} } };
     int note_ = -1, other_ = -1;
     double held_ = 0, chord_ = 0, otherFor_ = 0, sinceStroke_ = 0, off_ = 0, soon_ = 1, later_ = 1, fade_ = 1;
+    bool known_ = false; ///< the note of the last stroke
 };
 
 //==============================================================================
