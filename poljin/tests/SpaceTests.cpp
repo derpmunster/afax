@@ -38,6 +38,26 @@ std::unique_ptr<Processor> make (PedalType t, const Turns& turns, double rate = 
     return p;
 }
 
+/** One of this lane's circuits: a place in the pedal's menus. */
+struct Place { PedalType type; int mode, voice; };
+const std::vector<Place>& places()
+{
+    static const std::vector<Place> all { { PedalType::Kaiku, 0, 1 }, { PedalType::Usva, 2, 0 },
+        { PedalType::Revontuli, 2, 0 }, { PedalType::Revontuli, 3, 0 }, { PedalType::Revontuli, 4, 0 } };
+    return all;
+}
+std::string nameOf (const Place& c)
+{
+    const auto& info = pedalInfo (c.type);
+    return std::string (info.name) + " " + std::string (info.numMenus > 1 ? info.menus[1].places[static_cast<std::size_t> (c.voice)] : info.menus[0].places[static_cast<std::size_t> (c.mode)]);
+}
+int blendOf (PedalType t) { return pedalInfo (t).numKnobs - 1; }
+std::unique_ptr<Processor> make (const Place& c, Turns turns, double rate = kRate, int block = 512)
+{
+    turns.insert (turns.begin(), { { menuIndex (0), static_cast<double> (c.mode) }, { menuIndex (1), static_cast<double> (c.voice) } });
+    return make (c.type, turns, rate, block);
+}
+
 /** Runs `out` on in place, `block` samples at a time. `each` is called before every block with its first sample. */
 template <typename Each>
 void run (Processor& p, Stereo& out, const Buffer& clean, double rate, int block, double bpm, Each&& each)
@@ -595,7 +615,7 @@ TEST ("space", "plate: Size, Tone, Pre-delay and Blend are Room's")
 }
 
 //==============================================================================
-TEST ("space", "at their defaults both are as loud as the guitar that goes in")
+TEST ("space", "at their defaults they are as loud as the guitar that goes in")
 {
     const char* folder = std::getenv ("POLJIN_DI"); // 48 kHz mono recordings of a direct guitar
     std::vector<std::pair<std::string, Buffer>> takes;
@@ -604,7 +624,7 @@ TEST ("space", "at their defaults both are as loud as the guitar that goes in")
             if (f.path().extension() == ".wav") takes.push_back ({ f.path().stem().string(), tkt::readWav (f.path().string()).channels[0] });
     if (takes.empty()) takes.push_back ({ "a string by a formula", guitar (12) });
     std::sort (takes.begin(), takes.end());
-    for (const auto t : { PedalType::Kaiku, PedalType::Usva })
+    for (const auto& t : places())
     {
         double low = 99, high = -99;
         for (auto& [name, x] : takes)
@@ -617,14 +637,14 @@ TEST ("space", "at their defaults both are as loud as the guitar that goes in")
             high = std::max (high, by);
         }
         std::cout << "    " << takes.size() << " takes\n";
-        CHECK_NEAR (std::string (pedalInfo (t).name) + ", least dB", low, 0, 1);
-        CHECK_NEAR (std::string (pedalInfo (t).name) + ", most dB", high, 0, 1);
+        CHECK_NEAR (nameOf (t) + ", least dB", low, 0, 1);
+        CHECK_NEAR (nameOf (t) + ", most dB", high, 0, 1);
     }
 }
 
 TEST ("space", "cost, and rest after the tail")
 {
-    for (const auto t : { PedalType::Kaiku, PedalType::Usva })
+    for (const auto& t : places())
     {
         const auto p = make (t, {}, kRate, 64);
         const auto share = [&] (const Buffer& x, bool guard)
@@ -639,7 +659,7 @@ TEST ("space", "cost, and rest after the tail")
             }
             return 100 * best;
         };
-        const auto name = std::string (pedalInfo (t).name);
+        const auto name = nameOf (t);
         // Prints. It fails only at four times the target, because the machines that build this are shared and slow.
         const double busy = share (guitar (1.8), true);
         std::cout << "    " << name << ": " << busy << " % of a core (target 1.5)\n";
@@ -658,15 +678,15 @@ TEST ("space", "cost, and rest after the tail")
         CHECK (out.l == quiet && out.r == quiet);
         // And it wakes as if nothing had been
         auto x = guitar (2);
-        const auto again = play (*p, x), fresh = play (*make (t, { { Drift, t == PedalType::Kaiku ? 0.0 : 0.4 } }), x);
-        CHECK_NEAR (name + ", level after waking, dB", rmsDb (again.l) - rmsDb (fresh.l), 0, 0.5);
+        const auto again = play (*p, x), fresh = play (*make (t, {}), x);
+        CHECK_NEAR (name + ", level after waking, dB", rmsDb (again.l) - rmsDb (fresh.l), 0, t.type == PedalType::Revontuli ? 1.5 : 0.5);
     }
 }
 
 TEST ("space", "the same at every block size, whatever is turned")
 {
     const auto x = guitar (8);
-    for (const auto t : { PedalType::Kaiku, PedalType::Usva })
+    for (const auto& t : places())
     {
         for (const bool menus : { false, true })
         {
@@ -678,9 +698,9 @@ TEST ("space", "the same at every block size, whatever is turned")
                 run (*p, out, x, kRate, block, 120, [&] (std::size_t at)
                 {
                     if (at % 4096 != 0) return;
-                    const int k = static_cast<int> (rng.uniform() * static_cast<float> (menus ? kPedalSlots : pedalInfo (t).numKnobs));
+                    const int k = static_cast<int> (rng.uniform() * static_cast<float> (menus ? kPedalSlots : pedalInfo (t.type).numKnobs));
                     const float v = rng.uniform();
-                    p->setParam (k, k < kMaxKnobs ? v : menuValue (static_cast<int> (v * 3)));
+                    p->setParam (k, k < kMaxKnobs ? v : menuValue (static_cast<int> (v * static_cast<float> (kMaxModes))));
                 });
                 return out;
             };
@@ -692,7 +712,7 @@ TEST ("space", "the same at every block size, whatever is turned")
                 for (std::size_t i = 0; i < x.size(); ++i) most = std::max ({ most, std::abs (static_cast<double> (heard.l[i] - steady.l[i])), std::abs (static_cast<double> (heard.r[i] - steady.r[i])) });
             }
             // The fade of a menu adds its steps up in floats from block to block.
-            CHECK_NEAR (std::string (pedalInfo (t).name) + (menus ? ", knobs and menus" : ", knobs") + ", largest difference", most, 0, menus ? 1e-5 : 0);
+            CHECK_NEAR (nameOf (t) + (menus ? ", knobs and menus" : ", knobs") + ", largest difference", most, 0, menus ? 1e-5 : 0);
         }
     }
 }
@@ -700,23 +720,24 @@ TEST ("space", "the same at every block size, whatever is turned")
 TEST ("space", "the same sound at every rate")
 {
     // The third octaves of the wet sound of one noise, the noise being under 9 kHz at every rate
-    std::vector<measure::Band> first[2];
+    std::vector<std::vector<measure::Band>> first (places().size());
     for (const double rate : { 48000.0, 44100.0, 88200.0, 96000.0, 192000.0 })
-        for (const auto t : { PedalType::Kaiku, PedalType::Usva })
+        for (std::size_t c = 0; c < places().size(); ++c)
         {
+            const auto& t = places()[c];
             auto x = silence (6, rate);
             tkt::Rng rng (2);
             for (int k = 0; k < 600; ++k) ping (x, 0.008 * k, 60 * std::exp2 (7 * static_cast<double> (rng.uniform())), 0.1, rate);
-            const auto p = make (t, { { t == PedalType::Kaiku ? static_cast<int> (EchoBlend) : static_cast<int> (PlateBlend), 1 }, { t == PedalType::Kaiku ? static_cast<int> (Repeats) : static_cast<int> (Decay), 0.6 } }, rate);
+            const auto p = make (t, { { blendOf (t.type), 1 }, { 1, 0.6 } }, rate);
             const auto out = play (*p, x, rate);
             auto bands = measure::thirdOctaves (out.l, rate);
-            auto& reference = first[t == PedalType::Usva];
+            auto& reference = first[c];
             if (reference.empty()) { reference = bands; continue; }
             double most = 0, where = 0;
             for (std::size_t i = 0; i < std::min (bands.size(), reference.size()); ++i)
                 if (bands[i].hz > 75 && bands[i].hz < 7000)
                     if (const double by = std::abs (bands[i].db - reference[i].db); by > most) { most = by; where = bands[i].hz; }
-            std::cout << "    " << pedalInfo (t).name << " at " << rate << " Hz, at " << where << " Hz\n";
+            std::cout << "    " << nameOf (t) << " at " << rate << " Hz, at " << where << " Hz\n";
             CHECK_NEAR ("  the most a third of an octave differs from 48 kHz, dB", most, 0, 1);
         }
 }
@@ -724,7 +745,7 @@ TEST ("space", "the same sound at every rate")
 TEST ("space", "anything at any time, at every rate: no allocation, no wild number")
 {
     for (const int rate : { 44100, 48000, 88200, 96000, 192000 })
-        for (const auto t : { PedalType::Kaiku, PedalType::Usva })
+        for (const auto& t : places())
         {
             const auto p = make (t, {}, rate, 512);
             CHECK (p->latencySamples() == 0);
@@ -735,14 +756,15 @@ TEST ("space", "anything at any time, at every rate: no allocation, no wild numb
             for (int done = 0; done < 15 * rate;)
             {
                 const int n = static_cast<int> (rng.uniform() * 513);
-                const float loud = rng.uniform() < 0.3f ? 1.0f : rng.uniform() < 0.3f ? 0.0f : 0.1f;
+                const float loud = rng.uniform() < 0.05f ? 15.8f : rng.uniform() < 0.3f ? 1.0f : rng.uniform() < 0.3f ? 0.0f : 0.1f;
                 for (std::size_t i = 0; i < 512; ++i) l[i] = clean[i] = loud * rng.bipolar(), r[i] = loud * rng.bipolar();
                 if (rng.uniform() < 0.01f) l[0] = std::numeric_limits<float>::quiet_NaN(), r[0] = std::numeric_limits<float>::infinity();
                 if (rng.uniform() < 0.01f) clean[0] = std::numeric_limits<float>::quiet_NaN();
                 {
                     const AllocationCounter counter;
-                    const int k = static_cast<int> (rng.uniform() * static_cast<float> (kPedalSlots));
-                    p->setParam (k, rng.uniform() < 0.01f ? std::numeric_limits<float>::quiet_NaN() : k < kMaxKnobs ? rng.uniform() : menuValue (static_cast<int> (rng.uniform() * 3)));
+                    const int k = static_cast<int> (rng.uniform() * static_cast<float> (rng.uniform() < 0.1f ? kPedalSlots : kMaxKnobs));
+                    p->setParam (k, rng.uniform() < 0.01f ? std::numeric_limits<float>::quiet_NaN() : k < kMaxKnobs ? rng.uniform() : menuValue (static_cast<int> (rng.uniform() * static_cast<float> (kMaxModes))));
+                    if (rng.uniform() < 0.05f) { p->setParam (menuIndex (0), menuValue (t.mode)); p->setParam (menuIndex (1), menuValue (t.voice)); } // home again
                     Context c;
                     c.sampleRate = rate;
                     c.bpm = 20 + 400 * static_cast<double> (rng.uniform());
@@ -755,19 +777,19 @@ TEST ("space", "anything at any time, at every rate: no allocation, no wild numb
                         if (! std::isfinite (v)) ++bad; else peak = std::max (peak, std::abs (static_cast<double> (v)));
                 done += n;
             }
-            std::cout << "    " << pedalInfo (t).name << " at " << rate << " Hz: peak " << 20 * std::log10 (peak) << " dBFS, " << bad << " bad samples, " << allocations << " allocations\n";
-            CHECK (bad == 0 && allocations == 0 && peak < 8);
+            std::cout << "    " << nameOf (t) << " at " << rate << " Hz: peak " << 20 * std::log10 (peak) << " dBFS, " << bad << " bad samples, " << allocations << " allocations\n";
+            CHECK (bad == 0 && allocations == 0 && peak < 40);
         }
 }
 
 TEST ("space", "no click while the knobs are swept")
 {
     // A tone, because it hides nothing. Each knob goes through its whole range twice a second, in the steps a host makes, and then jumps.
-    for (const auto t : { PedalType::Kaiku, PedalType::Usva })
-        for (int k = 0; k < pedalInfo (t).numKnobs; ++k)
+    for (const auto& t : places())
+        for (int k = 0; k < pedalInfo (t.type).numKnobs; ++k)
         {
             const auto x = sine (220, 8, 0.15f);
-            const auto p = make (t, { { t == PedalType::Kaiku ? static_cast<int> (EchoBlend) : static_cast<int> (PlateBlend), 0.5 } });
+            const auto p = make (t, { { blendOf (t.type), 0.5 } });
             Stereo out { x, x };
             run (*p, out, x, kRate, 64, 120, [&] (std::size_t at)
             {
@@ -776,26 +798,26 @@ TEST ("space", "no click while the knobs are swept")
                 else if (s >= 5 && at % 9600 == 0) p->setParam (k, at / 9600 % 2 == 0 ? 1.0f : 0.0f);
             });
             const auto found = measure::clicks (measure::Signal (out.l).subspan (4800), kRate);
-            CHECK_NEAR (std::string (pedalInfo (t).name) + " " + std::string (pedalInfo (t).knobs[static_cast<std::size_t> (k)].name) + ", clicks", static_cast<double> (found.size()), 0, 0);
+            CHECK_NEAR (nameOf (t) + " " + std::string (pedalInfo (t.type).knobs[static_cast<std::size_t> (k)].name) + ", clicks", static_cast<double> (found.size()), 0, 0);
             for (std::size_t i = 0; i < std::min<std::size_t> (3, found.size()); ++i) std::cout << "      at " << found[i].seconds + 0.1 << " s, " << found[i].stepDb << " dB\n";
         }
     // And the switches, every 700 ms
-    for (const auto t : { PedalType::Kaiku, PedalType::Usva })
-        for (int m = 0; m < pedalInfo (t).numMenus; ++m)
+    for (const auto& t : places())
+        for (int m = 0; m < pedalInfo (t.type).numMenus; ++m)
         {
             const auto x = sine (220, 8, 0.15f);
             const auto p = make (t, {});
             Stereo out { x, x };
             int place = 0;
-            run (*p, out, x, kRate, 64, 120, [&] (std::size_t at) { if (at > 0 && at % 33600 == 0) p->setParam (menuIndex (m), menuValue (place++ % pedalInfo (t).menus[static_cast<std::size_t> (m)].count)); });
-            CHECK_NEAR (std::string (pedalInfo (t).name) + " " + std::string (pedalInfo (t).menus[static_cast<std::size_t> (m)].name) + ", clicks", static_cast<double> (measure::clicks (measure::Signal (out.l).subspan (4800), kRate).size()), 0, 0);
+            run (*p, out, x, kRate, 64, 120, [&] (std::size_t at) { if (at > 0 && at % 33600 == 0) p->setParam (menuIndex (m), menuValue (place++ % pedalInfo (t.type).menus[static_cast<std::size_t> (m)].count)); });
+            CHECK_NEAR (nameOf (t) + " " + std::string (pedalInfo (t.type).menus[static_cast<std::size_t> (m)].name) + ", clicks", static_cast<double> (measure::clicks (measure::Signal (out.l).subspan (4800), kRate).size()), 0, 0);
         }
 }
 
 TEST ("space", "a twin goes on exactly as the first one")
 {
     const auto x = guitar (4);
-    for (const auto t : { PedalType::Kaiku, PedalType::Usva })
+    for (const auto& t : places())
     {
         const auto a = make (t, {}, kRate, 64), b = make (t, {}, kRate, 64);
         a->setParam (0, 0.8f);
@@ -815,17 +837,17 @@ TEST ("space", "a twin goes on exactly as the first one")
 TEST ("space", "after reset() or prepare() it is as new, to the last bit")
 {
     const auto x = guitar (4);
-    for (const auto t : { PedalType::Kaiku, PedalType::Usva })
+    for (const auto& t : places())
     {
-        const Turns most = t == PedalType::Kaiku ? Turns { { Drift, 1 }, { Repeats, 0.8 }, { EchoBlend, 0.5 } } : Turns { { Decay, 0.9 }, { PlateBlend, 0.5 } };
+        const Turns most = t.type == PedalType::Revontuli ? Turns { { 0, 0.9 }, { 1, 1 }, { 2, 0.8 } } : t.type == PedalType::Kaiku ? Turns { { Drift, 1 }, { Repeats, 0.8 }, { EchoBlend, 0.5 } } : Turns { { Decay, 0.9 }, { PlateBlend, 0.5 } };
         const auto p = make (t, most);
         const auto first = play (*p, x);
         for (const bool prepared : { false, true })
         {
             // Something else in between, and everything turned there and back
-            for (int k = 0; k < pedalInfo (t).numKnobs; ++k) p->setParam (k, 0.77f);
+            for (int k = 0; k < pedalInfo (t.type).numKnobs; ++k) p->setParam (k, 0.77f);
             play (*p, guitar (3, kRate, 0.9f), kRate, 64, 173);
-            for (int k = 0; k < pedalInfo (t).numKnobs; ++k) p->setParam (k, pedalInfo (t).knobs[static_cast<std::size_t> (k)].def);
+            for (int k = 0; k < pedalInfo (t.type).numKnobs; ++k) p->setParam (k, pedalInfo (t.type).knobs[static_cast<std::size_t> (k)].def);
             for (const auto& k : most) p->setParam (k.knob, static_cast<float> (k.value));
             if (prepared) p->prepare (kRate, 512); else p->reset();
             const auto again = play (*p, x);
@@ -904,6 +926,260 @@ TEST ("space", "what rings goes on when the mode changes, the pedal is switched 
             CHECK_NEAR (std::string (c.name) + ", " + names[what] + ": difference in what rings, dB", level (d, 1.5, 6) - level (steady.l, 1.5, 6), -100, 60);
             const auto found = measure::clicks (measure::Signal (heard.l).subspan (67200, 24000), kRate), before = measure::clicks (measure::Signal (steady.l).subspan (67200, 24000), kRate);
             CHECK (found.size() <= before.size());
+        }
+    }
+}
+
+//==============================================================================
+namespace {
+
+const Turn kWetMotion { 4, 1.0 };
+
+/** The delay of a stretch of sound, in ms, `hop` seconds apart: where noise is most like what went in, between the samples too. */
+std::vector<double> delays (const Buffer& in, const Buffer& out, double hop, double longestMs)
+{
+    std::vector<double> found;
+    constexpr std::size_t n = 1024;
+    const auto far = static_cast<std::size_t> (0.001 * longestMs * kRate);
+    for (std::size_t at = kRate; at + n < in.size(); at += static_cast<std::size_t> (hop * kRate))
+    {
+        std::vector<double> like (far);
+        for (std::size_t k = 0; k < far; ++k)
+            for (std::size_t i = 0; i < n; ++i) like[k] += static_cast<double> (out[at + i]) * static_cast<double> (in[at + i - k]);
+        const auto k = static_cast<std::size_t> (std::max_element (like.begin() + 1, like.end() - 1) - like.begin());
+        const double a = like[k - 1], b = like[k], c = like[std::min (k + 1, far - 1)];
+        found.push_back ((static_cast<double> (k) + 0.5 * (a - c) / (a - 2 * b + c)) * 1000 / kRate);
+    }
+    return found;
+}
+/** How often a value that swings goes round in a second, from where it passes its middle upwards. */
+double turnsOf (const std::vector<double>& x, double hop)
+{
+    const auto [low, high] = std::minmax_element (x.begin(), x.end());
+    const double middle = 0.5 * (*low + *high), edge = 0.15 * (*high - *low);
+    double first = -1, last = -1;
+    int count = 0;
+    bool under = false;
+    for (std::size_t i = 0; i < x.size(); ++i)
+    {
+        if (x[i] < middle - edge) under = true;
+        else if (under && x[i] > middle)
+        {
+            under = false;
+            last = static_cast<double> (i) * hop;
+            if (first < 0) first = last; else ++count;
+        }
+    }
+    return count > 0 ? count / (last - first) : 0;
+}
+Buffer noise (double seconds, float loud, double rate = kRate)
+{
+    tkt::Rng rng (12);
+    auto x = silence (seconds, rate);
+    for (auto& v : x) v = loud * rng.gaussian();
+    return x;
+}
+/** Level of one frequency in short stretches, in dB. */
+std::vector<double> levels (const Buffer& x, double hz, double hop)
+{
+    std::vector<double> found;
+    const auto n = static_cast<std::size_t> (std::lround (std::max (3 / hz, 0.008) * hz) * kRate / hz);
+    for (std::size_t at = kRate; at + n < x.size(); at += static_cast<std::size_t> (hop * kRate))
+    {
+        std::complex<double> z;
+        for (std::size_t i = 0; i < n; ++i) z += static_cast<double> (x[at + i]) * std::polar (1.0, -2 * std::numbers::pi * hz * static_cast<double> (at + i) / kRate);
+        found.push_back (20 * std::log10 (2 * std::abs (z) / static_cast<double> (n) + 1e-9));
+    }
+    return found;
+}
+double likeness (const std::vector<double>& x, const std::vector<double>& y)
+{
+    double mx = 0, my = 0, xy = 0, xx = 0, yy = 0;
+    for (std::size_t i = 0; i < x.size(); ++i) { mx += x[i] / static_cast<double> (x.size()); my += y[i] / static_cast<double> (x.size()); }
+    for (std::size_t i = 0; i < x.size(); ++i) { xy += (x[i] - mx) * (y[i] - my); xx += (x[i] - mx) * (x[i] - mx); yy += (y[i] - my) * (y[i] - my); }
+    return xy / std::sqrt (xx * yy + 1e-30);
+}
+double swing (const std::vector<double>& x) { const auto [a, b] = std::minmax_element (x.begin(), x.end()); return *b - *a; }
+
+/** The likeness of the sides, and the most that a third of an octave between 100 Hz and 8 kHz loses in mono. */
+std::pair<double, double> widthOf (const Stereo& out, double from)
+{
+    const auto l = measure::Signal (out.l).subspan (static_cast<std::size_t> (from * kRate)), r = measure::Signal (out.r).subspan (static_cast<std::size_t> (from * kRate));
+    Buffer mono (l.size());
+    for (std::size_t i = 0; i < mono.size(); ++i) mono[i] = 0.5f * (l[i] + r[i]);
+    const auto a = measure::thirdOctaves (l, kRate), b = measure::thirdOctaves (r, kRate), m = measure::thirdOctaves (mono, kRate);
+    double most = 0;
+    for (std::size_t i = 0; i < a.size(); ++i)
+        if (a[i].hz > 98 && a[i].hz < 8100) most = std::max (most, 10 * std::log10 ((std::pow (10, a[i].db / 10) + std::pow (10, b[i].db / 10)) / 2) - m[i].db);
+    return { measure::correlation (l, r), most };
+}
+
+} // namespace
+
+TEST ("space", "motion: the chorus moves as fast as Speed says and as far as Depth, one side against the other")
+{
+    const auto x = noise (22, 0.05f);
+    for (const double speed : { 0.4, 0.6, 0.8 })
+        for (const double depth : { 0.3, 1.0 })
+        {
+            const auto out = play (*make ({ PedalType::Revontuli, 2, 0 }, { { 0, speed }, { 1, depth }, { 2, 0 }, kWetMotion }), x);
+            const auto l = delays (x, out.l, 0.01, 25), r = delays (x, out.r, 0.01, 25);
+            const double hz = 0.04 * std::exp2 (7.3 * speed);
+            std::cout << "    Speed " << speed << ", Depth " << depth << ": left " << *std::min_element (l.begin(), l.end()) << " to " << *std::max_element (l.begin(), l.end()) << " ms, likeness of the two sides' ways " << likeness (l, r) << "\n";
+            CHECK (likeness (l, r) < -0.6);
+            CHECK_NEAR ("  turns a second", turnsOf (l, 0.01), hz, 0.12 * hz);
+            CHECK (swing (l) > depth && swing (l) < 7 * depth);
+        }
+    for (const double colour : { 0.0, 0.5, 1.0 })
+    {
+        const auto out = play (*make ({ PedalType::Revontuli, 2, 0 }, { { 0, 0.5 }, { 1, 0 }, { 2, 0 }, { 3, colour }, kWetMotion }), x);
+        const auto l = delays (x, out.l, 0.5, 25);
+        CHECK_NEAR ("Color " + std::to_string (colour) + ", Depth 0, delay in ms", l[4], 4.5 * std::exp2 (1.9 * colour), 0.1);
+        CHECK (swing (l) < 0.01);
+    }
+}
+
+TEST ("space", "motion: the lamp hurries up and dawdles down, and throbs")
+{
+    for (const double speed : { 0.55, 0.7, 0.85, 1.0 })
+    {
+        // The turned phase of one tone, which goes with the stages' places, and its level
+        const double hz = 700, due = 0.04 * std::exp2 (7.3 * speed), hop = 0.004;
+        const auto out = play (*make ({ PedalType::Revontuli, 3, 0 }, { { 0, speed }, { 1, 1 }, { 2, 0 }, kWetMotion }), sine (hz, 12, 0.05f));
+        std::vector<double> angle;
+        constexpr std::size_t n = 480; // 7 periods
+        double was = 0, all = 0;
+        for (std::size_t at = kRate; at + n < out.l.size(); at += static_cast<std::size_t> (hop * kRate))
+        {
+            std::complex<double> z;
+            for (std::size_t i = 0; i < n; ++i) z += static_cast<double> (out.l[at + i]) * std::polar (1.0, -2 * std::numbers::pi * hz * static_cast<double> (at + i) / kRate);
+            const double now = std::arg (z) * 180 / std::numbers::pi;
+            all += std::remainder (now - was, 360);
+            was = now;
+            angle.push_back (all);
+        }
+        // How long one way takes against the other
+        int up = 0, down = 0;
+        for (std::size_t i = 1; i < angle.size(); ++i) (angle[i] > angle[i - 1] ? up : down) += 1;
+        std::cout << "    Speed " << speed << ": the phase at 700 Hz swings by " << swing (angle) << " degrees, " << 100.0 * std::max (up, down) / (up + down) << " % of the time one way; level swings by " << swing (levels (out.l, hz, hop))
+                  << " dB at 700 Hz\n";
+        CHECK_NEAR ("  turns a second", turnsOf (angle, hop), due, 0.06 * due);
+        CHECK (swing (angle) > 30);
+    }
+    // Notches of the pedal at Blend 0.5 while the lamp stands still in the middle
+    const auto x = noise (12, 0.05f);
+    const auto out = play (*make ({ PedalType::Revontuli, 3, 0 }, { { 1, 0 }, { 2, 0 }, { 4, 0.5 } }), x);
+    const auto a = measure::thirdOctaves (x, kRate), b = measure::thirdOctaves (out.l, kRate);
+    std::cout << "    at rest, third octaves:";
+    double least = 0;
+    for (std::size_t i = 0; i < a.size(); ++i) if (a[i].hz > 60 && a[i].hz < 12000) { std::cout << " " << std::lround (a[i].hz) << ":" << std::round (10 * (b[i].db - a[i].db)) / 10; least = std::min (least, b[i].db - a[i].db); }
+    std::cout << " dB\n";
+    CHECK (least < -6);
+}
+
+TEST ("space", "motion: horn and drum turn as Speed says, bend the pitch, and take their time to a new speed")
+{
+    // Bands of noise, because the ways from horn, wall and drum add up and cancel at any single tone
+    const double hop = 0.005;
+    const auto bandOfNoise = [] (double hz)
+    {
+        auto x = noise (16, 0.2f);
+        tkt::tone::Biquad a, b;
+        a.c = b.c = tkt::tone::bilinear (0, 1, 0, 1, 1, 1, hz, kRate);
+        for (auto& v : x) v = static_cast<float> (b (a (tkt::tone::D2 (static_cast<double> (v)))).left());
+        return x;
+    };
+    // Level against that of what went in, so that the noise's own ups and downs are out
+    const auto levelsOf = [hop] (const Buffer& x, const Buffer& y)
+    {
+        std::vector<double> found;
+        for (double t = 1; t + 0.03 < static_cast<double> (x.size()) / kRate; t += hop) found.push_back (level (y, t, t + 0.03) - level (x, t, t + 0.03));
+        return found;
+    };
+    const auto strongest = [hop] (const std::vector<double>& x)
+    {
+        double mean = 0, most = 0, where = 0;
+        for (const double v : x) mean += v / static_cast<double> (x.size());
+        for (double hz = 0.3; hz < 10; hz *= 1.005)
+        {
+            std::complex<double> z;
+            for (std::size_t i = 0; i < x.size(); ++i) z += (x[i] - mean) * std::polar (1.0, -2 * std::numbers::pi * hz * hop * static_cast<double> (i));
+            if (std::abs (z) > most) { most = std::abs (z); where = hz; }
+        }
+        return where;
+    };
+    const auto high = bandOfNoise (4000), low = bandOfNoise (200);
+    for (const double speed : { 0.25, 0.6, 1.0 })
+    {
+        const double due = 0.4 * std::exp2 (4.1 * speed);
+        const Turns turns { { 0, speed }, { 1, 1 }, { 2, 0 }, kWetMotion };
+        const auto horn = levelsOf (high, play (*make ({ PedalType::Revontuli, 4, 0 }, turns), high).l), drum = levelsOf (low, play (*make ({ PedalType::Revontuli, 4, 0 }, turns), low).l);
+        CHECK_NEAR ("Speed " + std::to_string (speed) + ", horn, turns a second", strongest (horn), due, 0.05 * due);
+        CHECK_NEAR ("  drum", strongest (drum), 0.85 * due, 0.05 * due);
+        // The Doppler effect: the turning of the phase of 3 kHz where it is loud
+        const auto out = play (*make ({ PedalType::Revontuli, 4, 0 }, turns), sine (3000, 16, 0.05f));
+        double was = 0;
+        std::vector<double> cents;
+        for (std::size_t at = kRate; at + 240 < out.l.size(); at += 240)
+        {
+            std::complex<double> z;
+            for (std::size_t i = 0; i < 240; ++i) z += static_cast<double> (out.l[at + i]) * std::polar (1.0, -2 * std::numbers::pi * 3000 * static_cast<double> (at + i) / kRate);
+            const double by = std::remainder (std::arg (z) - was, 2 * std::numbers::pi) / (2 * std::numbers::pi * 0.005);
+            was = std::arg (z);
+            if (at > kRate) cents.push_back (1200 * std::log2 (1 + by / 3000));
+        }
+        std::sort (cents.begin(), cents.end());
+        const auto part = [&] (double p) { return cents[static_cast<std::size_t> (p * static_cast<double> (cents.size() - 1))]; };
+        std::cout << "    level swings by " << swing (horn) << " dB around 4 kHz and " << swing (drum) << " dB around 200 Hz; the pitch of 3 kHz is within " << part (0.05) << " and " << part (0.95) << " cents nine tenths of the time\n";
+        CHECK (swing (horn) > 4 && swing (drum) > 2);
+    }
+    // From slow to fast: when the time between two loudest moments says two thirds of the new speed
+    for (const bool isHorn : { true, false })
+    {
+        const auto& x = isHorn ? high : low;
+        const auto p = make ({ PedalType::Revontuli, 4, 0 }, { { 0, 0.25 }, { 1, 1 }, { 2, 0 }, kWetMotion });
+        Stereo out { x, x };
+        run (*p, out, x, kRate, 64, 120, [&] (std::size_t at) { if (at == 3 * kRate) p->setParam (0, 1.0f); });
+        const auto heard = levelsOf (x, out.l);
+        const double fast = (isHorn ? 1 : 0.85) * 0.4 * std::exp2 (4.1);
+        double reached = -1;
+        int inARow = 0;
+        const std::size_t span = isHorn ? 60 : 100;
+        for (std::size_t i = 400; i + span < heard.size() && reached < 0; i += 2)
+        {
+            // A short stretch, 0.3 or 0.5 s, against the wave of the speed it looks for and those under it
+            double most = 0, where = 0;
+            for (double hz = 0.5; hz < 8; hz *= 1.05)
+            {
+                double c = 0, s = 0, cc = 0, ss = 0, mean = 0;
+                for (std::size_t k = 0; k < span; ++k) mean += heard[i + k] / static_cast<double> (span);
+                for (std::size_t k = 0; k < span; ++k)
+                {
+                    const double a = 2 * std::numbers::pi * hz * hop * static_cast<double> (k), v = heard[i + k] - mean;
+                    c += v * std::cos (a); s += v * std::sin (a); cc += std::cos (a) * std::cos (a); ss += std::sin (a) * std::sin (a);
+                }
+                if (const double fit = c * c / (cc + 1e-9) + s * s / (ss + 1e-9); fit > most) { most = fit; where = hz; }
+            }
+            inARow = where > 0.63 * fast && where < 1.2 * fast ? inARow + 1 : 0;
+            if (inARow == 10) reached = 1 + static_cast<double> (i - 18 + span / 2) * hop - 3;
+        }
+        CHECK_NEAR (std::string (isHorn ? "horn" : "drum") + ": seconds from slow to two thirds of fast", reached, isHorn ? 0.5 : 1.8, isHorn ? 0.4 : 0.9);
+    }
+}
+
+TEST ("space", "motion: wide from one string, and whole in mono")
+{
+    const auto x = noise (20, 0.05f);
+    for (const auto& c : places())
+    {
+        if (c.type != PedalType::Revontuli) continue;
+        for (const double blend : { 0.5, 1.0 })
+        {
+            const auto [alike, loss] = widthOf (play (*make (c, { { 0, 0.5 }, { 4, blend } }), x), 1);
+            std::cout << "    " << nameOf (c) << ", Blend " << blend << ": likeness of left and right " << alike << "\n";
+            // At Blend 1 there is nothing in the middle any more, and two sides with nothing in common lose 3 dB by themselves.
+            CHECK_NEAR ("  the most a third of an octave loses in mono, dB", loss, 0, blend < 1 ? 3 : 4.5);
+            CHECK (alike < 0.97);
         }
     }
 }

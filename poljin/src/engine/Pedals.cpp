@@ -43,9 +43,9 @@ static constexpr std::array<PedalInfo, kNumPedalTypes> table { {
     { PedalType::Tuisku, "tuisku", "Tuisku", "Tremolo & Chop", "Chops the sound in time with the song",
       { { { "depth", "Depth", 0.8f }, { "speed", "Speed", 0.5f }, { "shape", "Shape", 0.5f }, { "swing", "Swing", 0.0f }, { "blend", "Blend", 1.0f } } }, 5,
       { { { "mode", "Mode", { "Tremolo", "Stutter", "Gate" }, 3 } } }, 1, false },
-    { PedalType::Revontuli, "revontuli", "Revontuli", "Phaser & Flanger", "Slow moving colors",
+    { PedalType::Revontuli, "revontuli", "Revontuli", "Phaser, Flanger & Chorus", "Slow moving colors, a chorus and a rotary speaker",
       { { { "speed", "Speed", 0.25f }, { "depth", "Depth", 0.6f }, { "feedback", "Feedback", 0.4f }, { "colour", "Color", 0.5f }, { "blend", "Blend", 0.5f } } }, 5,
-      { { { "mode", "Mode", { "Phaser", "Flanger" }, 2 } } }, 1, false },
+      { { { "mode", "Mode", { "Phaser", "Flanger", "Chorus", "Lamp vibe", "Rotary" }, 5 } } }, 1, false },
     { PedalType::Napa, "napa", "Napa", "Equalizer", "Equalizer with a tight low cut",
       { { { "cut", "Low cut", 0.3f }, { "low", "Low", 0.5f }, { "mud", "Low mid", 0.5f }, { "bite", "High mid", 0.5f }, { "high", "High", 0.5f }, { "level", "Level", 0.5f } } }, 6,
       {}, 0, false },
@@ -99,6 +99,12 @@ std::unique_ptr<Processor> makePedal (PedalType t)
         v->at (1, 0, v->add ({ makeRound() }));
         v->at (2, 0, v->add ({ makeWall() }));
         v->at (3, 0, v->add ({ makeOctave() }));
+    }
+    if (t == PedalType::Revontuli)
+    {
+        v->at (2, 0, v->add ({ makeChorus() }));
+        v->at (3, 0, v->add ({ makeLamp() }));
+        v->at (4, 0, v->add ({ makeRotary() }));
     }
     if (t == PedalType::Kaiku)
     {
