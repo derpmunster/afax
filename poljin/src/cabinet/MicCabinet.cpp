@@ -75,13 +75,15 @@ Coefs matchedBandPass (double hz, double q, double rate) noexcept
 }
 
 /** What an amp gives while a guitar plays, as the ear weighs it (ITU-R BS.1770), dB per hertz in third octaves from 40 Hz
-    up: a clean, a crunching and a high-gain one at their defaults, measured over four recordings of real playing
-    (Guitar-TECHS). A tone that suits one of them is louder there than with the others, so the level is set in between. */
+    up: American Clean, British Crunch, Modern and Industrial at their defaults. The guitar is a formula, strings() in
+    tests/CabinetTests.cpp, and a test there prints this table; no recording is in it. A tone that suits one of the amps is
+    louder there than with the others, so the level is set in between. */
 constexpr std::size_t kThirds = 25;
-constexpr std::array<std::array<double, kThirds>, 3> kPlayed { {
-    { -35.1, -29.1, -22.4, -6.3, -1.4, -1.3, 0.0, -5.0, -6.2, -7.5, -12.2, -16.5, -18.9, -24.4, -29.7, -29.1, -24.4, -20.4, -21.4, -24.7, -31.1, -37.6, -42.7, -49.3, -54.1 },
-    { -25.8, -22.6, -21.9, -8.6, -2.5, -0.1, 0.0, -2.5, -5.2, -7.2, -10.7, -11.8, -12.9, -14.8, -16.5, -16.0, -13.4, -10.7, -11.4, -14.9, -20.2, -26.3, -32.7, -38.8, -44.8 },
-    { -19.5, -17.6, -15.4, -3.2, -3.2, -3.7, 0.0, -4.5, -1.6, -1.1, -2.4, -1.3, -3.9, -6.0, -8.5, -8.6, -7.5, -7.5, -9.6, -11.8, -15.1, -19.2, -23.3, -27.4, -32.3 },
+constexpr std::array<std::array<double, kThirds>, 4> kPlayed { {
+    { -20.2, -16.7, -14.6, -2.1, -1.7, -1.0, 0.0, -2.2, -2.2, -4.3, -7.7, -9.2, -10.3, -11.1, -11.7, -12.5, -12.4, -13.5, -15.7, -19.7, -23.6, -29.3, -34.9, -41.7, -63.4 },
+    { -17.6, -13.2, -12.0, -7.6, -5.3, -3.0, -0.3, -0.8, -0.0, 0.0, -2.7, -4.1, -6.4, -8.3, -8.8, -10.7, -11.0, -12.7, -15.2, -18.2, -21.8, -26.1, -30.3, -34.6, -40.2 },
+    { -19.5, -17.8, -16.0, -4.8, -4.6, -5.5, -6.3, -4.7, -1.8, 0.0, -1.5, -1.2, -2.5, -3.7, -3.2, -4.0, -2.5, -1.2, -1.3, -3.2, -6.7, -11.3, -16.7, -22.1, -27.5 },
+    { -18.3, -16.7, -15.2, -4.2, -4.2, -5.2, -5.7, -5.7, -3.2, 0.0, -0.4, -0.2, -1.7, -3.9, -4.2, -7.0, -8.2, -8.2, -8.3, -9.8, -12.8, -16.3, -20.1, -23.9, -28.6 },
 } };
 constexpr std::size_t kTones = 2 * kThirds - 1;     // every sixth of an octave
 
@@ -147,7 +149,10 @@ public:
 
         warm_ = perSample (0.3, rate);
         warmFast_ = perSample (0.004, rate);
-        cooler_ = 1 / (d.hot * d.hot);
+        hot_ = d.hot * d.hot;
+        pressIn_ = perSample (0.0005, rate);
+        pressOut_ = perSample (0.030, rate);
+        paper_.set (400, rate);
 
         const double g = std::tan (kPi * d.resonanceHz / rate);
         res1_ = 1 / (1 + g * (g + 1 / d.q));
@@ -249,7 +254,8 @@ public:
     }
     void clear() noexcept
     {
-        heat_ = res_[0] = res_[1] = held_[0] = held_[1] = D2 (0.0);
+        paper_.clear();
+        press_ = heat_ = res_[0] = res_[1] = held_[0] = held_[1] = D2 (0.0);
         for (std::size_t i = 0; i < 2; ++i) { air_[i].clear(); top_[i].clear(); past_[i] = D2 (0.0); }
         before_ = D2 (0.0);
         light_.clear();
@@ -265,17 +271,26 @@ public:
 
     void push (D2 x) noexcept
     {
-        // A warm coil has a higher resistance and takes less from the amp.
+        // A warm coil has a higher resistance and takes less from the amp: slowly, and never more than kMostHeat.
         heat_ = heat_ + (x * x - heat_) * D2 (hurry_ ? warmFast_ : warm_);
-        x = x / root (D2 (1.0) + heat_ * D2 (cooler_));
+        x = x * (D2 (1.0) - D2 (kMostHeat) * heat_ / (heat_ + D2 (hot_)));
 
-        // The resonance as a state variable filter: `high` is what the cone radiates, `low` is where the cone stands. The
-        // suspension holds back a wide swing, a little more outwards than inwards. What it takes away is a change of place,
-        // so its second difference is the change of sound. Only slow swings are wide, so this makes no false tones.
+        // A wide swing takes the coil out of its magnet. Within the first quarter of a wave the lows then get less push. That
+        // happens before the resonance, whose own inertia smooths it: a change of push alone makes no click and no false tone.
+        x = x + (D2 (1.0) / root (D2 (1.0) + press_) - D2 (1.0)) * paper_.low (x);
+
+        // The resonance as a state variable filter: `high` is what the cone radiates, `low` is where the cone stands and v1
+        // how fast it goes. The two are a quarter turn apart, so together they tell how wide it swings without a ripple.
         const D2 v3 = x - res_[1], v1 = D2 (res1_) * res_[0] + D2 (res2_) * v3, low = res_[1] + D2 (res2_) * res_[0] + D2 (res3_) * v3;
         res_[0] = D2 (2.0) * v1 - res_[0];
         res_[1] = D2 (2.0) * low - res_[1];
         const D2 high = x - D2 (resK_) * v1 - low;
+
+        const D2 swing = (low * low + v1 * v1) * D2 (1 / (travel_ * travel_));
+        press_ = press_ + (swing - press_) * pick (swing, press_, D2 (pressIn_), D2 (pressOut_));
+
+        // What stays of the swing stretches the suspension and is bent, a little more outwards than inwards. That is a change
+        // of place, so its second difference is the change of sound. Only slow swings are wide: no false tones.
         const D2 u = low * D2 (1 / travel_), uu = u * u, near = D2 (1.0) / (D2 (1.0) + uu);
         const D2 held = (u * root (near) - u + D2 (0.12) * uu * near) * D2 (travel_ * bend_);
         x = high + held - D2 (2.0) * held_[0] + held_[1];
@@ -372,8 +387,10 @@ private:
     Box box_ {};
     double cone_ = 0;
     Between between_;
-    D2 heat_;
-    double warm_ = 1, warmFast_ = 1, cooler_ = 0;
+    static constexpr double kMostHeat = 0.2;    // 2 dB
+    D2 heat_, press_;
+    Pole paper_;
+    double warm_ = 1, warmFast_ = 1, hot_ = 1, pressIn_ = 1, pressOut_ = 1;
     bool hurry_ = false;
     std::array<D2, 2> res_, held_, past_;
     D2 before_;
@@ -454,6 +471,7 @@ struct Voice
     double all = 0, front = 0;
     Coefs low, presence, air, top;
 
+    Voice() = default;
     Voice (const Place& p, double rate) noexcept
     {
         Microphone m {};
@@ -543,7 +561,7 @@ public:
                 }
                 for (std::size_t k = 0; k < kNumMics; ++k)
                 {
-                    const auto [least, most] = std::minmax ({ power[0][k], power[1][k], power[2][k] });
+                    const auto [least, most] = std::minmax ({ power[0][k], power[1][k], power[2][k], power[3][k] });
                     db_[k][e][f] = levelDb - 5 * std::log10 (least * most);
                 }
                 double best = -1e9;
@@ -593,11 +611,18 @@ public:
     /** At once, or over the next samples. */
     void tune (const Speakers& s, const Levels& levels, const Place& p, int samples) noexcept
     {
-        const Voice v (p, s.rate());
-        low_.go (v.low, samples);
-        presence_.go (v.presence, samples);
-        air_.go (v.air, samples);
-        top_.go (v.top, samples);
+        // Across the cone only the ways change, not the microphone's own tone.
+        if (samples == 0 || p.far != far_ || p.kind != kind_)
+        {
+            voice_ = Voice (p, s.rate());
+            far_ = p.far;
+            kind_ = p.kind;
+            low_.go (voice_.low, samples);
+            presence_.go (voice_.presence, samples);
+            air_.go (voice_.air, samples);
+            top_.go (voice_.top, samples);
+        }
+        const auto& v = voice_;
 
         now_ ^= 1;
         auto& taps = taps_[now_];
@@ -646,11 +671,13 @@ private:
     std::array<Taps, 2> taps_ {};
     std::size_t now_ = 0;
     int left_ = 0;
-    double step_ = 0;
+    double step_ = 0, far_ = 0;
+    std::array<double, kNumMics> kind_ {};
+    Voice voice_;
     Biquad low_, presence_, air_, top_;
 };
 
-/** Goes to its target in about 25 ms. One step for each tick of the grid. */
+/** Goes to its target in about 25 ms. One step for each tick. */
 struct Glide
 {
     double now = 0, to = 0;
@@ -672,14 +699,16 @@ public:
     {
         speakers_.prepare (rate, *model_);
         levels_.prepare (speakers_, model_->levelDb);
-        share_ = perSample (0.008, rate / Grid::kStep);
-        settleTicks_ = static_cast<int> (0.010 * rate / Grid::kStep);
+        tick_ = 32;
+        for (double r = rate; r > 70000; r /= 2) tick_ *= 2;
+        share_ = perSample (0.008, rate / tick_);
+        settleTicks_ = static_cast<int> (0.010 * rate / tick_);
         reset();
     }
     void reset() noexcept override
     {
         speakers_.clear();
-        grid_ = {};
+        at_ = 0;
         settle_ = 0;
         blend_.snap();
         for (std::size_t i = 0; i < mic_.size(); ++i)
@@ -709,7 +738,8 @@ public:
     {
         for (int i = 0; i < n; ++i)
         {
-            if (grid_()) turn();
+            if (at_ == 0) turn();
+            if (++at_ == tick_) at_ = 0;
             speakers_.push (D2 (tame (l[i]), tame (r[i])));
             D2 y;
             for (auto& m : mic_) if (m.heard) y = y + m.ear (speakers_) * D2 (m.loud.next());
@@ -754,7 +784,7 @@ private:
         m.ear.tune (speakers_, levels_, m.place(), 0);
         m.heard = loudness (static_cast<std::size_t> (&m - mic_.data())) > 0;
     }
-    /** Every sixteenth sample since reset(), so that the blocks don't matter. */
+    /** Every tick_ samples since reset(), so that the blocks don't matter. */
     void turn() noexcept
     {
         // One that comes in listens for a moment before it is heard, so that its filters have settled.
@@ -767,14 +797,14 @@ private:
         {
             auto& m = mic_[i];
             if (! m.heard) continue;
-            if (blending) m.loud.go (loudness (i), Grid::kStep);
+            if (blending) m.loud.go (loudness (i), tick_);
             else if (! blend_.moving() && m.loud.to <= 0) { m.heard = false; continue; }
             m.aim();
             if (! m.moving()) continue;
             m.edge.step (share_);
             m.far.step (share_);
             for (auto& k : m.is) k.step (share_);
-            m.ear.tune (speakers_, levels_, m.place(), Grid::kStep);
+            m.ear.tune (speakers_, levels_, m.place(), tick_);
         }
     }
 
@@ -783,7 +813,7 @@ private:
     Levels levels_;
     std::array<Mic, 2> mic_;
     Glide blend_;
-    Grid grid_;
+    int tick_ = 32, at_ = 0;   // samples from one look at the knobs to the next, about 0.7 ms
     double share_ = 1;
     int settle_ = 0, settleTicks_ = 0;
 };
