@@ -23,5 +23,10 @@ Machine: the cloud container, Linux, GCC, Release. "Machine" means nobody has li
 | 2026-12-30 | Cabinet, 40 dB decay; false tones | 13 ms; -104 dB | `poljin_tests cabinet` |
 | 2026-12-30 | Longest work after a reorder, Tape and Plate, 192 kHz | 31 to 44 % of a 64-sample block | `poljin_tests engine`, "longest block" |
 | 2026-12-30 | Windows, Mac (universal, with AU), Linux; Windows installer | all tests and pluginval 10 pass at cbbe4dd | run 52801354271 |
+| 2026-12-30 | New drive modes against ngspice: response, harmonics | 0.4 to 1.4 dB (Wall 2.4); 0.5 to 2.2 dB (Round 4.0) | `poljin_tests drive`, "other modes" |
+| 2026-12-30 | Their aliasing, worst of 1 to 5 kHz | Boost -72, Rodent -68, Wall -63, Gold and Round -60, Box -58, Blues -55, Octave -40 dB | "aliasing of the other" |
+| 2026-12-30 | Eight cabinets: nearest pair; level; one microphone | 3.1 dB apart; within 0.01 LU; 1.0 % | `poljin_tests cabinet` |
+| 2026-12-30 | Höyry A, B, C: steam near the harmonics against between | 14, 13, 11 to 24 dB | `poljin_tests unique`, "harmonics" |
+| 2026-12-30 | Höyry A, B, C: cost | 1.0, 1.2, 0.8 % | "cost" |
 
 ÄfÄX: no file of it has changed since 3b99c06, so its renders are the same by definition.

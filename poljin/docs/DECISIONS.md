@@ -25,3 +25,7 @@
 - **P12. The heat of a speaker takes at most 2 dB.** More of it made a slow limiter that let every first note overshoot.
 - **P13. A pedal with a long memory implements `SlowTwin`** (`src/engine/SlowTwin.h`): when the order changes, its memory
   follows over 50 ms instead of in one block. Its `clear()` doesn't write over the whole memory at once.
+- **P14. 4x12 vintage has new numbers in phase 2**: before, it was too near the 2x12 open (1.3 dB apart; now all pairs 3 dB).
+- **P15. Cabinets are voiced by hand towards curves of their class**, and their levels were set on four recordings. No
+  recording is in the data.
+- **P16. An amp that clicks is not offered**, however well it follows ngspice (British Chime, British Lead).

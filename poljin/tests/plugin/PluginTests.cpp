@@ -442,8 +442,8 @@ TEST ("plugin", "a pedal that is dragged lands where the gap was")
 
 TEST ("plugin", "menus show and set the place that the engine hears")
 {
-    Opened o ("pakkanen.1 | kaiku.1 paine.1");
-    for (const char* id : { "ped_pakkanen_1_mode", "ped_kaiku_1_mode", "ped_kaiku_1_voice", "cab_mic", "cab_mic2" })
+    Opened o ("paine.1 | kaiku.1 usva.1");
+    for (const char* id : { "ped_usva_1_mode", "ped_kaiku_1_mode", "ped_kaiku_1_voice", "cab_mic", "cab_mic2" })
     {
         auto* m = menuFor (*o.window, o.parameter (id));
         CHECK (m != nullptr && ! m->opensList());
@@ -538,7 +538,7 @@ TEST ("plugin", "what does nothing in a cabinet is dim, and only there")
     {
         set (o.p, "cab_model", static_cast<float> (i));
         if (! menuReady (ParamId::CabModel, i)) continue;
-        const bool mics = i == static_cast<int> (CabinetKind::TwoOpen) || i == static_cast<int> (CabinetKind::FourVintage);
+        const bool mics = i != static_cast<int> (CabinetKind::Own);
         CHECK (kind->isDim() != mics && kind2->isDim() != mics && cabinet.mic (1).isDim() != mics);
         CHECK (cabinet.mic (0).isDim() == (i == static_cast<int> (CabinetKind::Own)));
     }
