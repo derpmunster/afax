@@ -34,10 +34,57 @@ public:
         smooth_ = {};
     }
     void search (double near) noexcept { near_ = near; }
+    /** So many microseconds without a sound. The capacitors in front of the diodes empty through the diodes' leakage alone, which
+        takes some ten seconds: C dv/dt = -leak (e^((v - u) / thermal) - 1), where u is what that current leaves across the feedback.
+        Gives how much of the current is left, and all else that isn't at rest yet hangs on that. */
+    D2 slept (double t) noexcept
+    {
+        static constexpr double kEach = 5e5;
+        double by[4];
+        for (const int side : { 0, 1 })
+        {
+            const auto of = [side] (D2 x) { return side == 0 ? x.left() : x.right(); };
+            const double v = std::abs (of (diodeC_)), u = std::abs (of (across_)), perC = of (now_[5]) / h_;
+            const auto current = [] (double x) { return kSilicon.leak * std::expm1 (x / kSilicon.thermal); };
+            double x = std::max (0.0, v - u);
+            const double first = current (x), behind = first > 0 ? u / first : 0; // kilohm
+            double left = t;
+            for (int i = 0; i < 100 && left > 0 && x > 1e-9; ++i)
+            {
+                const double step = i < 99 ? std::min (left, kEach) : left;
+                const auto falls = [&] (double y) { return current (y) * perC / (1 + behind * (kSilicon.leak + current (y)) / kSilicon.thermal) / y; };
+                x *= std::exp (-step * falls (x * std::exp (-0.5 * step * falls (x))));
+                left -= step;
+            }
+            by[side] = first > 0 ? current (x) / first : 1;
+            const double now = std::copysign (x + behind * current (x), of (diodeC_));
+            diodeC_ = side == 0 ? D2 (now, diodeC_.right()) : D2 (diodeC_.left(), now);
+            by[side + 2] = -std::copysign (x, now);
+        }
+        const D2 less (by[0], by[1]);
+        across_ = across_ * less;
+        base_ = base_ * less;
+        before_ = before_ * less;
+        smooth_.x = D2 (by[2], by[3]);
+        smooth_.y = smooth_.y * less;
+        smooth_.later = smooth_.later * less;
+        input_ = input_ * D2 (by[0]); // both hang on the first one, whose output feeds the second
+        return less;
+    }
 
     D2 operator() (D2 in) noexcept
     {
-        if (left_ > 0) { if (--left_ == 0) now_ = to_; else for (std::size_t i = 0; i < now_.size(); ++i) now_[i] = now_[i] + step_[i]; }
+        if (left_ > 0)
+        {
+            if (--left_ == 0) now_ = to_;
+            else
+            {
+                for (std::size_t i = 0; i < now_.size(); ++i) now_[i] = now_[i] + step_[i];
+                // The current at rest and its logarithm don't go along one straight line, and what is between them would be a thump.
+                const D2 q = now_[8] * now_[7] * D2 (1 / kVt);
+                now_[10] = q + q + D2 (std::log (q.left()), std::log (q.right()));
+            }
+        }
         const D2 one (1.0), zero (0.0), perSource = now_[0], perBase = now_[2], feed = now_[3], load = now_[6], idle = now_[8], shift = now_[10];
         const D2 comes = (in - input_) * perSource, held = now_[4] * across_;
         D2 low (-20.0), high (20.0), base = base_ + base_ - before_, u, current, collector, open;
@@ -128,6 +175,8 @@ public:
         if (left_ > 0) { now_ = to_; left_ = 0; settle(); }
         input_ = across_ = last_ = before_ = D2 (0.0);
     }
+    /** All that isn't at rest yet, to this share. */
+    void fades (D2 by) noexcept { for (auto* v : { &input_, &across_, &last_, &before_ }) *v = *v * by; }
     D2 operator() (D2 in) noexcept
     {
         if (left_ > 0) { if (--left_ == 0) now_ = to_; else for (std::size_t i = 0; i < now_.size(); ++i) now_[i] = now_[i] + step_[i]; settle(); }
@@ -180,7 +229,13 @@ class WallCircuit
 {
 public:
     static constexpr int kKnobs = 5;
-    static constexpr double kOut = 0.35;
+    static constexpr bool kMatched = true;
+    static constexpr Loud<4> kLoud { {
+        { 4.6, 5.2, 5.6, 5.9, 6.0, 6.1, 6.2, 6.3, 6.5 },
+        { 6.3, 6.3, 6.3, 6.3, 6.3, 6.3, 6.3, 6.1, 4.8 },
+        { 2.8, 2.9, 3.2, 3.8, 4.5, 5.5, 6.8, 8.3, 10.2 },
+        { 12.1, 11.9, 11.3, 10.3, 9.1, 7.5, 5.7, 4.1, 4.7 },
+    } };
     using Knobs = std::array<double, 4>;    ///< Fuzz, Tear, Body, Tone
 
     /** What a clipping transistor with this current at rest is to the one before it, in kilohm: its 10 k and, at low notes, what
@@ -253,6 +308,20 @@ public:
         return apart_ ? D2 (y, sides_[1].step (r, turn)) : D2 (y);
     }
     D2 after (D2 y) noexcept { return scoop_ (low_ (y)); }
+    /** What a PedalRig calls when it wakes. */
+    void slept (double t) noexcept
+    {
+        for (auto& s : sides_)
+        {
+            const D2 less = s.clips.slept (t);
+            s.ends.fades (bothRight (less));
+            s.tone.z1 = s.tone.z1 * bothRight (less);
+            s.tone.z2 = s.tone.z2 * bothRight (less);
+            s.out.held = s.out.held * bothRight (less);
+            s.last[1] *= less.left();
+            s.last[2] *= less.right();
+        }
+    }
     void search (double near) noexcept { for (auto& s : sides_) s.clips.search (near); }
 
 private:

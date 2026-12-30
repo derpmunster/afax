@@ -11,7 +11,13 @@ class BoxCircuit
 {
 public:
     static constexpr int kKnobs = 5;
-    static constexpr double kOut = 0.13;
+    static constexpr bool kMatched = true;
+    static constexpr Loud<4> kLoud { {
+        { 7.6, 8.1, 9.4, 11.6, 14.5, 17.6, 19.9, 21.1, 21.7 },
+        { 19.3, 19.3, 19.4, 19.5, 19.7, 19.9, 20.3, 21.0, 22.0 },
+        { 15.6, 15.7, 16.1, 16.7, 17.7, 19.0, 20.9, 23.3, 26.4 },
+        { 18.3, 18.4, 18.6, 19.0, 19.4, 19.9, 20.3, 20.6, 20.7 },
+    } };
     using Knobs = std::array<double, 4>;    ///< Gain, Low, Mid, High
 
     static double feedback (double gain) noexcept { const double k = 2 * std::log (1 / 0.12 - 1); return 18 + 1000 * (std::exp (k * gain) - 1) / (std::exp (k) - 1); }

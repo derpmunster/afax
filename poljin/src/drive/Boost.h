@@ -10,7 +10,12 @@ class BoostCircuit
 {
 public:
     static constexpr int kKnobs = 4;
-    static constexpr double kOut = 0.6;
+    static constexpr bool kMatched = false;
+    static constexpr Loud<3> kLoud { {
+        { 2.1, 2.1, 2.3, 2.8, 3.7, 5.7, 9.7, 16.4, 23.0 },
+        { 2.5, 2.5, 2.6, 2.8, 3.0, 3.2, 3.2, 3.2, 3.1 },
+        { 3.9, 3.9, 3.9, 3.8, 3.8, 3.7, 3.3, 2.5, 0.6 },
+    } };
     using Knobs = std::array<double, 3>;    ///< Drive, Tone, Tight
 
     void prepare (double, double fine) noexcept { h_ = 1e6 / fine; amp_.prepare (h_, -4.2, 4.2); out_.set (15000, 10.47, h_); clear(); }

@@ -19,7 +19,12 @@ class BluesCircuit
 {
 public:
     static constexpr int kKnobs = 4;
-    static constexpr double kOut = 0.3;
+    static constexpr bool kMatched = true;
+    static constexpr Loud<3> kLoud { {
+        { -2.5, 0.5, 5.9, 9.0, 10.4, 11.1, 11.4, 11.6, 11.8 },
+        { 8.9, 8.9, 9.0, 9.2, 9.4, 9.7, 10.1, 10.6, 11.1 },
+        { 11.2, 11.2, 11.2, 11.1, 10.9, 10.6, 10.1, 9.3, 8.3 },
+    } };
     using Knobs = std::array<double, 3>;    ///< Drive, Tone, Tight
     static constexpr double kLow1 = -4.4, kHigh1 = 2.6, kLow2 = -2.9, kHigh2 = 4.2;
 

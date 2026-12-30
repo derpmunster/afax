@@ -10,6 +10,8 @@
 namespace poljin::drive {
 
 using tkt::tone::Ramp;
+/** See PedalRig: for each knob but Level, dB at nine places, the squares of 0, 1/8, ... 1. Most happens near 0. */
+template <std::size_t Knobs> using Loud = std::array<std::array<double, 9>, Knobs>;
 
 inline const GridCurrent& omegaTable() { static const GridCurrent c; return c; }
 

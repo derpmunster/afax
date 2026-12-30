@@ -13,7 +13,13 @@ class RodentCircuit
 {
 public:
     static constexpr int kKnobs = 5;
-    static constexpr double kOut = 0.2;
+    static constexpr bool kMatched = true;
+    static constexpr Loud<4> kLoud { {
+        { 1.4, 3.2, 6.0, 7.7, 8.8, 9.5, 9.9, 10.1, 10.2 },
+        { 8.7, 8.7, 8.8, 8.9, 9.2, 9.6, 10.2, 11.1, 12.5 },
+        { 6.0, 6.1, 6.4, 7.0, 7.8, 8.9, 10.5, 12.7, 15.7 },
+        { 7.9, 8.0, 8.3, 8.7, 9.2, 9.7, 10.0, 10.2, 10.2 },
+    } };
     using Knobs = std::array<double, 4>;    ///< Gain, Low, Mid, High
 
     static double feedback (double gain) noexcept { const double k = 2 * std::log (1 / 0.12 - 1); return 0.1 + 100 * (std::exp (k * gain) - 1) / (std::exp (k) - 1); }

@@ -16,7 +16,13 @@ class OctaveCircuit
 {
 public:
     static constexpr int kKnobs = 5;
-    static constexpr double kOut = 0.15;
+    static constexpr bool kMatched = true;
+    static constexpr Loud<4> kLoud { {
+        { 9.4, 9.9, 11.5, 13.7, 15.8, 16.4, 15.6, 13.8, 11.7 },
+        { 14.5, 14.5, 14.5, 14.5, 14.5, 14.5, 14.3, 14.0, 13.2 },
+        { 12.5, 12.6, 12.7, 12.9, 13.2, 13.9, 14.8, 16.4, 18.7 },
+        { 12.8, 12.8, 12.9, 13.1, 13.4, 13.9, 14.8, 16.3, 18.6 },
+    } };
     using Knobs = std::array<double, 4>;    ///< Fuzz, Tear, Body, Tone
 
     static double leg (double fuzz) noexcept { return std::pow (100.0, 1 - fuzz); }
@@ -54,8 +60,13 @@ public:
     {
         if (tear_.left > 0)
         {
-            // The areas are differences along one curve, so when the curve moves, the last point has to come along.
+            // The areas are differences along one curve, so when the curve moves, the last point has to come along. So does what
+            // comes out at rest: Tear lifts it by up to a volt, which would be a thump behind the capacitor there.
+            const D2 before = look (D2 (0.0)).y;
             tear_.next();
+            const D2 lifts = look (D2 (0.0)).y - before;
+            out_.held = out_.held + lifts;
+            mean_.later = mean_.later + lifts * D2 (0.5);
             const auto last = look (mean_.x);
             mean_.y = last.y; mean_.area = last.area; mean_.deep = last.deep;
         }
