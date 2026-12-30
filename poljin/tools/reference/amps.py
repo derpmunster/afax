@@ -1,5 +1,5 @@
 """The two amps as ngspice netlists, written from the published drawings without looking at the C++.
-Tubes: Koren's equations and numbers (1996). Volts, amperes, ohms. Used by make_reference.py."""
+Tubes: Koren's equations and numbers (1996); 12AX7, 6L6 and 6550 compared with the table in his article. Volts, amperes, ohms. Used by make_reference.py."""
 
 TUBES = """
 .subckt T12AX7 p g k
@@ -54,6 +54,13 @@ def audio(x):
     import math
     k = 2 * math.log(1 / 0.12 - 1)
     return 0.0003 + 0.9997 * (math.exp(k * x) - 1) / (math.exp(k) - 1)
+
+def warm(netlist):
+    """Grids that begin to draw as measured, over some tenths of a volt: Dempwolf and Zoelzer, DAFx 2011, the 12AX7 RSD-1, whose
+    cathode is 1100 K. Koren's own diode is one at room temperature. It makes a corner in each wave that no tube has."""
+    out = netlist.replace("D3 5 k DX", "G3 5 k VALUE={19U*EXP(MIN(60,V(5,k)/0.101))}\nC3 5 k 0.05p").replace("R2 g 5 2000", "R2 g 5 1000")
+    assert out.count("19U") >= 2 and "D3 " not in out # a real diode would let 19 uA back out of a negative grid
+    return out
 
 def r(name, a, b, ohms): return f"R{name} {a} {b} {max(ohms, 1):.6g}\n"
 
@@ -123,7 +130,7 @@ CSCR vs 0 20u
 
 T6L6 = ("T6L6", 8.7, 1.35, 1460, 4500, 48, 12)
 T6550 = ("T6550", 7.9, 1.35, 890, 4800, 60, 24)
-TEL84 = ("TEL84", 21.29, 1.24, 401.7, 4500, 111.04, 17.9)
+TEL84 = ("TEL84", 21.29, 1.24, 401.7, 1155, 111.04, 17.9) # a fit by others; screen current from a maker's data sheet (5.5 mA at 250 V, 250 V, -7.3 V)
 TEL34 = ("TEL34", 11, 1.35, 650, 4200, 60, 24)
 
 def american(gain=.5, bass=.5, middle=.5, treble=.5, presence=.5, master=.5, sag=.5):
@@ -246,7 +253,7 @@ RS k3 a 33k
 def chime(gain=.5, bass=.5, middle=.5, treble=.5, presence=.5, master=.5, sag=.5):
     """No feedback. Presence is a cut control across the inverter's grid. One pair of EL84, its bias held still."""
     v, mv = 0.0003 + 0.9997 * gain, audio(master)
-    return TUBES + pentode(*TEL84) + f"""
+    return warm(TUBES + pentode(*TEL84)) + f"""
 RIN0 in 0 1MEG
 RGS in g1 34k
 VB1 b1p 0 270

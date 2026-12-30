@@ -3,7 +3,7 @@
 
 namespace poljin::drive {
 
-/** Four transistors beside each other, each with its emitter on a resistor and with feedback
+/** Two transistors beside each other, each with its emitter on a resistor and with feedback
     from its collector to its base: a resistor, a small capacitor, and a pair of diodes behind another capacitor. All
     voltages but the idle ones are against rest.
 
@@ -19,91 +19,156 @@ public:
         double idle, collector;                                                     ///< mA and V at rest
     };
     void prepare (double h) noexcept { h_ = h; omega_ = &omegaTable(); }
-    void go (const std::array<Parts, 4>& p, int samples) noexcept
+    void go (const std::array<Parts, 2>& p, int samples) noexcept
     {
-        const std::array n { numbers (p[0]), numbers (p[1]), numbers (p[2]), numbers (p[3]) };
-        for (std::size_t i = 0; i < to_.size(); ++i) to_[i] = { D2 (n[0][i], n[1][i]), D2 (n[2][i], n[3][i]) };
+        const std::array n { numbers (p[0], h_), numbers (p[1], h_) };
+        for (std::size_t i = 0; i < to_.size(); ++i) to_[i] = D2 (n[0][i], n[1][i]);
         left_ = samples;
         if (samples <= 0) now_ = to_;
-        else for (std::size_t i = 0; i < to_.size(); ++i) step_[i] = (to_[i] - now_[i]) * D4 (1.0 / samples);
+        else for (std::size_t i = 0; i < to_.size(); ++i) step_[i] = (to_[i] - now_[i]) * D2 (1.0 / samples);
     }
     void clear() noexcept
     {
         if (left_ > 0) { now_ = to_; left_ = 0; }
-        input_ = across_ = diodeC_ = base_ = D4 (0.0);
+        input_ = across_ = diodeC_ = base_ = before_ = D2 (0.0);
         smooth_ = {};
     }
     void search (double near) noexcept { near_ = near; }
 
-    D4 operator() (D4 in) noexcept
+    D2 operator() (D2 in) noexcept
     {
         if (left_ > 0) { if (--left_ == 0) now_ = to_; else for (std::size_t i = 0; i < now_.size(); ++i) now_[i] = now_[i] + step_[i]; }
-        const D4 one (1.0), zero (0.0), perSource = now_[0], perBase = now_[2], feed = now_[3], load = now_[6], idle = now_[8], shift = now_[10];
-        const D4 comes = (in - input_) * perSource, held = now_[4] * across_;
-        D4 low (-20.0), high (20.0), base = base_, u, current, collector, open;
+        const D2 one (1.0), zero (0.0), perSource = now_[0], perBase = now_[2], feed = now_[3], load = now_[6], idle = now_[8], shift = now_[10];
+        const D2 comes = (in - input_) * perSource, held = now_[4] * across_;
+        D2 low (-20.0), high (20.0), base = base_ + base_ - before_, u, current, collector, open;
         for (int round = 1; ; ++round)
         {
             // The transistor, straight around this guess
-            const D4 w = omega ((base - idle * now_[7]) * D4 (1 / kVt) + shift);
-            const D4 now = w * now_[9], g = w / ((one + w) * now_[7]), rest = now - idle - g * base;
-            const D4 b = one / (perBase + g * D4 (1 / kBeta)), a = (comes - rest * D4 (1 / kBeta)) * b, gain = load * g + one;
+            const D2 w = omega ((base - idle * now_[7]) * D2 (1 / kVt) + shift);
+            const D2 now = w * now_[9], g = w / ((one + w) * now_[7]), rest = now - idle - g * base;
+            const D2 b = one / (perBase + g * D2 (1 / kBeta)), a = (comes - rest * D2 (1 / kBeta)) * b, gain = load * g + one;
             // In front of the feedback stand `free` volts behind `inner` kilohms, and in front of the diodes
-            const D4 free = zero - load * rest - gain * a, inner = gain * b + load, per = one / (one + inner * feed);
-            const D4 r = inner * per;
+            const D2 free = zero - load * rest - gain * a, inner = gain * b + load, per = one / (one + inner * feed);
+            const D2 r = inner * per;
             open = (free + inner * held) * per - diodeC_;
-            const D4 e = diodes (open, r);
-            current = (open - e) * now_[11] * (one + inner * feed) * (one / inner);
+            const D2 e = diodes (open, r);
+            current = (open - e) * (one + inner * feed) * (one / inner);
             u = e + diodeC_;
-            const D4 all = feed * u - held + current;
-            const D4 next = a + b * all;
+            const D2 all = feed * u - held + current;
+            const D2 next = a + b * all;
             collector = max (zero - load * (rest + g * next + all), zero - now_[12]);
-            const D4 by = next - base;
+            const D2 by = next - base;
             if (biggest (abs (by)) < near_ || round == 60) { base = next; break; }
             low = pick (by, zero, base, low);
             high = pick (zero, by, base, high);
-            const D4 middle = (low + high) * D4 (0.5), at = round % 6 == 0 ? middle : next;
+            const D2 middle = (low + high) * D2 (0.5), at = round % 6 == 0 ? middle : next;
             base = pick (low, at, middle, pick (at, high, middle, at));
         }
+        before_ = base_;
         base_ = base;
         across_ = max (u, zero - now_[12] - base);
         diodeC_ = diodeC_ + current * now_[5];
         input_ = input_ + (comes - base * perSource) * now_[1];
         // Where the diodes are full on the output hardly moves, and all of the way between lies within half a volt.
-        const D4 inside = max (min (open, D4 (kKnee)), D4 (-kKnee));
-        return smooth_ ({ pick (now_[11], zero, open, zero), pick (now_[11], zero, inside, zero) }, collector);
+        const D2 inside = max (min (open, D2 (kKnee)), D2 (-kKnee));
+        return smooth_ ({ open, inside }, collector);
     }
 
-private:
     static constexpr double kVt = 0.025865, kBeta = 600, kIs = 5.911e-12, kKnee = 0.6;
-    std::array<double, 15> numbers (const Parts& p) const noexcept
+    static std::array<double, 15> numbers (const Parts& p, double h) noexcept
     {
-        const double source = p.source + h_ / (2 * p.inputC), re = p.emitter * (1 + 1 / kBeta) + 0.1 / kBeta;
+        const double source = p.source + h / (2 * p.inputC), re = p.emitter * (1 + 1 / kBeta) + 0.1 / kBeta;
         // The current at rest just as the table has it, or a hair of it would creep out of every start
         const double shift = std::log (p.idle * re / kVt) + 2 * p.idle * re / kVt, rests = omegaTable().omega (D1 (shift - p.idle * re / kVt)).v * kVt / re;
         // and what the diodes have in front of them at rest: its logarithm is taken from there
-        const double share = kVt * rests * re / kVt, g = rests / (kVt + share), feed = 1 / p.feedback + p.feedbackC / h_;
+        const double share = kVt * rests * re / kVt, g = rests / (kVt + share), feed = 1 / p.feedback + p.feedbackC / h;
         const double b = 1 / (1 / source + 1 / p.toGround + g / kBeta), inner = (p.load * g + 1) * b + p.load, near = inner / (1 + inner * feed);
-        return { 1 / source, h_ / p.inputC, 1 / source + 1 / p.toGround, 1 / p.feedback + p.feedbackC / h_, p.feedbackC / h_, p.diodes > 0 ? h_ / p.diodes : 0,
+        return { 1 / source, h / p.inputC, 1 / source + 1 / p.toGround, 1 / p.feedback + p.feedbackC / h, p.feedbackC / h, p.diodes > 0 ? h / p.diodes : 0,
                  p.load, re, rests, kVt / re, shift - (p.idle - rests) * re / kVt, p.diodes > 0 ? 1.0 : 0.0, p.collector - 0.25, 1 / near, std::log (near * kSilicon.leak / kSilicon.thermal) };
     }
-    D4 omega (const D4& z) const noexcept { return { omega_->omega (z.a), omega_->omega (z.b) }; }
+    
+private:
+    D2 omega (D2 z) const noexcept { return omega_->omega (z); }
     /** The voltage across the pair when `open` stands behind r. */
-    D4 diodes (D4 open, D4 r) const noexcept
+    D2 diodes (D2 open, D2 r) const noexcept
     {
-        const D4 on = now_[11], leak = r * D4 (kSilicon.leak), vt (kSilicon.thermal);
+        const D2 leak = r * D2 (kSilicon.leak), vt (kSilicon.thermal);
         // r is nearly always that of the feedback's capacitor, so its logarithm needs no table
-        const D4 x = r * now_[13] - D4 (1.0), log = x * (D4 (1.0) - x * (D4 (0.5) - x * (D4 (1.0 / 3) - x * D4 (0.25))));
-        const D4 size = abs (open), z = (size + leak) * D4 (1 / kSilicon.thermal) + log + now_[14];
-        const D4 v = max (size + leak - vt * omega (z), D4 (0.0));
-        return pick (on, D4 (0.0), pick (open, D4 (0.0), v, D4 (0.0) - v), open);
+        const D2 x = r * now_[13] - D2 (1.0), log = x * (D2 (1.0) - x * (D2 (0.5) - x * (D2 (1.0 / 3) - x * D2 (0.25))));
+        const D2 size = abs (open), z = (size + leak) * D2 (1 / kSilicon.thermal) + log + now_[14];
+        const D2 v = max (size + leak - vt * omega (z), D2 (0.0));
+        return pick (open, D2 (0.0), v, D2 (0.0) - v);
     }
 
     const GridCurrent* omega_ = nullptr;
     double h_ = 5.2, near_ = 2e-4;
-    std::array<D4, 15> now_ {}, to_ {}, step_ {};
+    std::array<D2, 15> now_ {}, to_ {}, step_ {};
     int left_ = 0;
-    D4 input_, across_, diodeC_, base_;
-    SmoothRamp<D4> smooth_;
+    D2 input_, across_, diodeC_, base_, before_; ///< the last two answers: the first guess goes on in a straight line
+    SmoothRamp<D2> smooth_;
+};
+
+/** The same without diodes, for the first and the last one. Then all but the transistor is straight, and that has one
+    formula together with what stands around it (Wright's omega once more), so nothing is searched. */
+class Straight
+{
+public:
+    using Parts = Inverters::Parts;
+    void prepare (double h) noexcept { h_ = h; omega_ = &omegaTable(); }
+    void go (const std::array<Parts, 2>& p, int samples) noexcept
+    {
+        const auto a = numbers (p[0]), b = numbers (p[1]);
+        for (std::size_t i = 0; i < to_.size(); ++i) to_[i] = D2 (a[i], b[i]);
+        left_ = samples;
+        if (samples <= 0) { now_ = to_; settle(); }
+        else for (std::size_t i = 0; i < to_.size(); ++i) step_[i] = (to_[i] - now_[i]) * D2 (1.0 / samples);
+    }
+    void clear() noexcept
+    {
+        if (left_ > 0) { now_ = to_; left_ = 0; settle(); }
+        input_ = across_ = last_ = before_ = D2 (0.0);
+    }
+    D2 operator() (D2 in) noexcept
+    {
+        if (left_ > 0) { if (--left_ == 0) now_ = to_; else for (std::size_t i = 0; i < now_.size(); ++i) now_[i] = now_[i] + step_[i]; settle(); }
+        const D2 comes = (in - input_) * now_[0], held = now_[4] * across_;
+        // What would stand at the base without the transistor
+        const D2 open = (comes - held * per_) * perAll_;
+        const D2 current = omega_->omega (open * D2 (1 / Inverters::kVt) + shift_) * scale_ - rests_, base = open - current * pulls_;
+        const D2 back = D2 (0.0) - (now_[3] * (now_[5] * current + base) + held) * per_;   // through the feedback, to the base
+        const D2 free = D2 (0.0) - now_[5] * (current + back), least = D2 (0.0) - now_[9];
+        across_ = max (free - base, least - base);
+        input_ = input_ + (comes - base * now_[0]) * now_[1];
+        // Smoothed like those with diodes, a triangle two steps wide
+        const D2 y = max (free, least), out = (before_ + y) * D2 (1.0 / 6) + last_ * D2 (2.0 / 3);
+        before_ = last_;
+        last_ = y;
+        return out;
+    }
+
+private:
+    std::array<double, 10> numbers (const Parts& p) const noexcept
+    {
+        const auto n = Inverters::numbers (p, h_);
+        return { n[0], n[1], n[2], n[3], n[4], n[6], n[7], n[8], n[10], n[12] };
+    }
+    void settle() noexcept
+    {
+        const D2 one (1.0), feed = now_[3], load = now_[5], re = now_[6];
+        per_ = one / (one + load * feed);
+        perAll_ = one / (now_[2] + feed * per_);
+        pulls_ = (D2 (1 / Inverters::kBeta) + feed * load * per_) * perAll_;        // V at the base for each mA of the collector
+        const D2 all = re + pulls_, k = all / re;
+        scale_ = D2 (Inverters::kVt) / all;
+        shift_ = now_[8] + (now_[7] * pulls_ - now_[7] * re) * D2 (1 / Inverters::kVt) + D2 (std::log (k.left()), std::log (k.right()));
+        rests_ = omega_->omega (shift_) * scale_; // the current at rest just as the table has it here
+    }
+    const GridCurrent* omega_ = nullptr;
+    double h_ = 5.2;
+    std::array<D2, 10> now_ {}, to_ {}, step_ {};
+    int left_ = 0;
+    D2 per_, perAll_, pulls_, scale_, shift_, rests_;
+    D2 input_, across_, last_, before_;
 };
 
 /** Halla's Wall: the four transistors of the seventies' sustaining fuzz. The first makes it loud, the second and the third
@@ -144,14 +209,14 @@ public:
     void prepare (double rate, double fine) noexcept
     {
         rate_ = rate;
-        for (auto& s : sides_) { s.all.prepare (1e6 / fine); s.out.set (100, 100, 1e6 / fine); }
+        for (auto& s : sides_) { s.clips.prepare (1e6 / fine); s.ends.prepare (1e6 / fine); s.out.set (100, 100, 1e6 / fine); }
         h_ = 1e6 / fine;
         patience_ = static_cast<int> (3 * fine);
         clear();
     }
     void clear() noexcept
     {
-        for (auto& s : sides_) { s.all.clear(); s.tone.clear(); s.out.clear(); s.last = {}; }
+        for (auto& s : sides_) { s.clips.clear(); s.ends.clear(); s.tone.clear(); s.out.clear(); s.last = {}; }
         if (turn_.left > 0) turn_.go (turn_.to, 0);
         apart_ = false;
         same_ = 0;
@@ -171,7 +236,8 @@ public:
         const Inverters::Parts recovery { 0.001, 100, 1 / (1 / 100.0 + 1 / 430.0), 1e6, 0, 0, 9.1, 2.2, last, 9 - 10 * last - 2.2 * last };
         for (auto& s : sides_)
         {
-            s.all.go ({ booster, clip1, clip2, recovery }, n);
+            s.ends.go ({ booster, recovery }, n);
+            s.clips.go ({ clip1, clip2 }, n);
             s.tone.go (stack (k[3]), n);
         }
         turn_.go (turn, n);
@@ -187,7 +253,7 @@ public:
         return apart_ ? D2 (y, sides_[1].step (r, turn)) : D2 (y);
     }
     D2 after (D2 y) noexcept { return scoop_ (low_ (y)); }
-    void search (double near) noexcept { for (auto& s : sides_) s.all.search (near); }
+    void search (double near) noexcept { for (auto& s : sides_) s.clips.search (near); }
 
 private:
     /** 39 k and 10 nF to ground at one end of a 100 k pot, 4 nF and 22 k to ground at the other, 81 k behind its wiper. */
@@ -200,16 +266,17 @@ private:
     }
     struct Side
     {
-        Inverters all;
+        Straight ends;      ///< the first and the last transistor
+        Inverters clips;    ///< and the two between them
         tkt::tone::Biquad tone;
         Couple out;
         std::array<double, 3> last {};
         /** Each transistor works on what the one before it gave a step ago, 5 microseconds. */
         double step (double in, double turn) noexcept
         {
-            const D4 y = all ({ D2 (in, last[0] * turn), D2 (last[1], last[2]) });
-            last = { y.a.left(), y.a.right(), tone (D2 (y.b.left())).left() };
-            return out (D2 (y.b.right())).left();
+            const D2 a = ends (D2 (in, last[2])), b = clips (D2 (last[0] * turn, last[1]));
+            last = { a.left(), b.left(), tone (D2 (b.right())).left() };
+            return out (D2 (a.right())).left();
         }
     };
     std::array<Side, 2> sides_;

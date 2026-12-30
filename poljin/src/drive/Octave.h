@@ -6,7 +6,8 @@ namespace poljin::drive {
 /** Halla's Octave: an amplifier drives a transformer whose two ends go through a germanium diode each into one load, so
     both halves of a wave come out upwards and the note an octave higher. That second half is the sixties' octave fuzz; the
     amplifier in front is an op-amp on 9 V in the place of its transistors. Tear holds the diodes back by a voltage: soft
-    sounds don't get past it, and a dying note chokes.
+    sounds don't get past it, and a dying note chokes. The transformer passes up to 13 kHz, as small ones do by their leakage.
+    Without that the notch where a square wave turns over lasts a microsecond, and no rate here can hold it.
 
     Both diodes and the load have one formula: with a = the diodes' thermal voltage, x e^x = 2 R Is / a cosh (v / a) e^((2 R Is - tear) / a)
     gives x = R (i + 2 Is) / a. It hangs on v and on Tear alone, so there is a table for each of some places of Tear, and
@@ -30,11 +31,12 @@ public:
         amp_.prepare (h, -4.2, 4.2);
         first_.set (1000, 100, h);
         out_.set (1000, 100, h);
+        transformer_.go (12, 1, h, 0);
         clear();
     }
     void clear() noexcept
     {
-        in_.clear(); amp_.clear(); first_.clear(); low_.clear(); tone_.clear();
+        in_.clear(); transformer_.clear(); amp_.clear(); first_.clear(); low_.clear(); tone_.clear();
         if (tear_.left > 0) tear_.go (tear_.to, 0);
         const auto now = look (D2 (0.0));
         mean_.start (now.y, now.area, now.deep);
@@ -57,10 +59,9 @@ public:
             const auto last = look (mean_.x);
             mean_.y = last.y; mean_.area = last.area; mean_.deep = last.deep;
         }
-        const Railed r = amp_.point (in_ (in));
-        const D2 v = first_ (r.at);
+        const D2 v = transformer_ (first_ (amp_ (in_ (in))));
         const auto now = look (v);
-        return out_ (mean_ (r.open - r.at, v, now.y, now.area, now.deep));
+        return out_ (mean_ (D2 (0.0), v, now.y, now.area, now.deep));
     }
     D2 after (D2 y) noexcept { return tone_ (low_ (y)); }
 
@@ -110,6 +111,7 @@ private:
     double rate_ = 48000;
     Ramp tear_;
     Couple in_, first_, out_;
+    Dull transformer_;
     OpAmp amp_;
     Smooth mean_;
     tkt::tone::Biquad low_, tone_;

@@ -6,7 +6,7 @@
 
 namespace poljin::drive {
 
-/** Lets an amp rest once nothing goes in and nothing has come out for four seconds. All that it remembers stays as it is, so
+/** Lets an amp or a pedal rest once nothing goes in and nothing has come out for four seconds. All that it remembers stays as it is, so
     the first sample that is not silence finds it as if it had run all the time. By then every bias and supply voltage has
     settled. It decides sample by sample, whatever the blocks are. */
 class Rest
@@ -46,6 +46,9 @@ public:
             at += m;
         }
     }
+
+    /** For a pedal whose setParam() can't be reached: where each knob should stand, at the start of a block. */
+    template <typename F> void look (int knobs, F&& target) noexcept { for (int i = 0; i < knobs; ++i) turned (i, static_cast<float> (target (i))); }
 
 private:
     static constexpr float kIn = 1e-7f, kOut = 1e-5f;   ///< -140 dBFS goes in, -100 dBFS comes out

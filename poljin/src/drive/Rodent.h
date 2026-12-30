@@ -34,7 +34,7 @@ public:
     void clear() noexcept
     {
         in_.clear(); hiss_.clear(); clip_.clear(); dark_.clear(); out_.clear(); low_.clear(); mid_.clear();
-        v_ = pulls_ = area_ = u_ = feedbackV_ = leg1V_ = leg2V_ = D2 (0.0);
+        v_ = pulls_ = area_ = u_ = aim_ = feedbackV_ = leg1V_ = leg2V_ = D2 (0.0);
         if (feedback_.left > 0) { feedback_.go (feedback_.to, 0); }
         settle();
     }
@@ -111,7 +111,8 @@ private:
         // At a rail the output waits until u has changed its sign, somewhere within a step, and only what comes after counts.
         const D2 stuck = pick (abs (v_), D2 (kRail - 1e-9), pick (v_ * pulls_, zero, one, zero), zero), side = v_;
         const D2 from = area_ * (one - stuck);
-        D2 low = aim - g, high = aim + g, u = aim - g * pulls_, height, area, pull; // most often within a hair already
+        D2 low = aim - g, high = aim + g, u = max (min (u_ + aim - aim_, high), low), height, area, pull; // most often within a hair already
+        aim_ = aim;
         for (int round = 1; ; ++round)
         {
             const auto s = tanh_->find (u);
@@ -152,7 +153,7 @@ private:
     Dull hiss_, dark_;
     Shunt clip_;
     tkt::tone::Biquad low_, mid_;
-    D2 v_, pulls_, area_, u_, feedbackV_, leg1V_, leg2V_;
+    D2 v_, pulls_, area_, u_, aim_, feedbackV_, leg1V_, leg2V_;
 };
 
 } // namespace poljin::drive

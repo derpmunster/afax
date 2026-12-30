@@ -40,7 +40,9 @@ RP out 0 10k
 """
 
 def gold(drive=.2, tone=.5, tight=.6):
-    """The buffer in front is left out, and the clean way is made simpler: two branches in the place of three."""
+    """Values compared with the parts list of a published clone (a builders' site) and a circuit analysis on the web:
+    422 k, 390 pF, 15 k, 2 k, 82 nF, 1 uF and 1 k, 47 k, 392 k, 820 pF, 1.8 k, 4.7 k, 100 k, 3.9 nF, 4.7 uF and 560 ohm agree.
+    The buffer in front is left out, and the clean way is made simpler: two branches in the place of three."""
     turn = .02 + .98 * drive
     clean = 1 - .8 * drive
     return DIODES + f"""
@@ -74,7 +76,10 @@ RP out 0 100k
 """
 
 def blues(drive=.2, tone=.5, tight=.6):
-    """Each amplifier of three transistors is one with rails that are not alike. A follower in front of the tone control."""
+    """NOT CONFIRMED. The parts list of a published clone has 47 nF at the input, 47 pF twice, the 250 k double pot and silicon
+    switching diodes, as here. It has no 3.3 k, and around the amplifiers stands a passive bass control with 5.6 and 18 nF, for
+    which there is a plain network here. The drawing itself could not be read, so nothing was changed.
+    Each amplifier of three transistors is one with rails that are not alike. A follower in front of the tone control."""
     return DIODES + f"""
 CI in p 47n
 RI p 0 1MEG
@@ -105,7 +110,8 @@ RO out 0 100k
 """
 
 def rodent(gain=.6, low=.5, mid=.5, high=.5):
-    """A slow op-amp: 0.3 V/us and 0.9 MHz. A follower behind the tone control."""
+    """Every value agrees with a published circuit analysis on the web, which has the slew rate from the maker's data sheet.
+    A slow op-amp: 0.3 V/us and 0.9 MHz. A follower behind the tone control."""
     return DIODES + f"""
 CI in p0 22n
 RI p0 0 1MEG
@@ -134,7 +140,8 @@ TRANSISTORS = """
 """
 
 def round_(fuzz=.7, tear=.4, body=.5, tone=.5):
-    """With the poles of the battery turned round, which changes nothing but the sign. The transistors have no capacitances."""
+    """Every value agrees with a published circuit analysis on the web. Its transistors have a gain of 85 and 120, here both 90.
+    With the poles of the battery turned round, which changes nothing but the sign. The transistors have no capacitances."""
     return TRANSISTORS + f"""
 VCC cc 0 9
 RS in a 10k
@@ -153,7 +160,10 @@ RO out 0 500k
 """
 
 def wall(fuzz=.7, tear=.4, body=.5, tone=.5):
-    """The volume pot behind it is only its 100 k. The transistors have no Early effect."""
+    """Compared with a published history of its versions and an analysis of the third one, on the web: 39 k, 470 k, 100 k, 10 k,
+    1 uF, 10 nF, 4 nF and 22 k agree; 500 pF, 100 ohm and 2.2 k are those of the maker's drawing of October 1975 (the pedals had
+    470 or 560 pF, and 3.3 k was usual). 430 k was not found.
+    The volume pot behind it is only its 100 k. The transistors have no Early effect."""
     turn, ground = .01 + .99 * fuzz, 100e3 * .2 ** (tear - .4)
     clip = lambda n, a, c: f"""
 RIN{n} {a} b{n} 10k
@@ -199,7 +209,7 @@ RO out 0 100k
 """
 
 def octave(fuzz=.7, tear=.4, body=.5, tone=.5):
-    """An ideal transformer. The diodes' own resistance is in the 2.2 k behind them. Followers around them."""
+    """A transformer without losses that passes up to 13 kHz: 1 k and 12 nF stand for its leakage. The diodes' own resistance is in the 2.2 k behind them. Followers around them."""
     return f"""
 .model DGO D(IS=2.6u N=1.6)
 CI in p 100n
@@ -210,8 +220,11 @@ R1 m l {1e3 * 100 ** (1 - fuzz)}
 CL l 0 1u
 CT o t 1u
 RT t 0 100k
-EA a 0 t 0 1
-EB b 0 0 t 1
+ELK lt 0 t 0 1
+RLK lt lk 1k
+CLK lk 0 12n
+EA a 0 lk 0 1
+EB b 0 0 lk 1
 DA a c DGO
 DB b c DGO
 RC c d 2.2k
@@ -223,7 +236,9 @@ RO out 0 100k
 """
 
 def box(gain=.6, low=.5, mid=.5, high=.5):
-    """The MOSFETs without capacitances, their body diodes drawn beside them. The second amplifier is a plain gain of 1."""
+    """Compared with the parts list of a published clone: 22 nF, 1 M, 2.2 k, 18 k, the 1 M pot, 220 pF, 10 k, 1 uF, 33 k, 10 nF,
+    MOSFETs and germanium agree. It has 68 nF where 100 nF stands here; which of them is the original's stays open.
+    The MOSFETs without capacitances, their body diodes drawn beside them. The second amplifier is a plain gain of 1."""
     return f"""
 .model MN NMOS(LEVEL=1 VTO=2 KP=.1 IS=1e-20)
 .model DB D(IS=1p N=1.1)

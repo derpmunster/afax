@@ -8,12 +8,13 @@
 namespace poljin::drive {
 
 struct TubeKind { double mu, ex, kg1, kp, kvb, kg2 = 1; };
+// 12AX7, 6L6GC and 6550: compared with table 1 of that article. 12AT7 and EL34: from his library, not compared.
 inline constexpr TubeKind k12AX7 { 100, 1.4, 1060, 600, 300 };
 inline constexpr TubeKind k12AT7 { 60, 1.35, 460, 300, 300 };
 inline constexpr TubeKind k6L6GC { 8.7, 1.35, 1460, 48, 12, 4500 };
 inline constexpr TubeKind kEL34 { 11, 1.35, 650, 60, 24, 4200 };
 inline constexpr TubeKind k6550 { 7.9, 1.35, 890, 60, 24, 4800 };
-inline constexpr TubeKind kEL84 { 21.29, 1.24, 401.7, 111.04, 17.9, 4500 }; ///< fitted by others to his equations
+inline constexpr TubeKind kEL84 { 21.29, 1.24, 401.7, 111.04, 17.9, 1155 }; ///< fitted by others to his equations. Against a maker's data sheet at 250 V, 250 V, -7.3 V: 51 mA (48), 11.8 mA/V (11.3); kg2 is set by its 5.5 mA of the screen
 
 inline double softPlus (double x) noexcept { return x > 40 ? x : std::log1p (std::exp (x)); }
 /** Plate current in mA. */
@@ -199,19 +200,35 @@ struct Mean
 };
 
 //==============================================================================
-/** Grid current: a diode of 1 nA behind 2 kilohms, as in Koren's circuits, fed through a resistance. With one
+/** How a grid begins to draw: V for each factor e, kilohms of its own, mA at 0 V, how far under its cathode nothing is left of it
+    and the logarithm under which it isn't worked out. What is left there is taken off everywhere, or it would be a step. */
+struct GridKind { double thermal, own, leak, silent, from; };
+/** A diode of 1 nA behind 2 kilohms, as in Koren's circuits: at room temperature, so it begins within a tenth of a volt. */
+inline constexpr GridKind kColdGrid { 0.025852, 2, 1e-6, 0.4, -14 };
+/** As measured. The electrons come from a cathode of about 1100 K, so the current grows by e for each 0.1 V and not for each
+    0.026 V. Slope and size are about those of a measured 12AX7 in Dempwolf and Zoelzer, "A physically-motivated triode model for circuit
+    simulations", DAFx 2011 (the RSD-1: 9.9 for each volt, 6.2e-4, 1.314: 19 uA at 0 V and 250 uA at 0.5 V). Those numbers are from memory, only the paper's abstract was at hand. */
+inline constexpr GridKind kWarmGrid { 0.101, 1, 0.019, 1.8, -8 };
+
+/** Grid current: a diode behind its own resistance, fed through a resistance. With one
     resistance in the row it has an exact answer, y + ln y = z (Wright's omega), and the resistance only moves z. */
 class GridCurrent
 {
 public:
     static constexpr double kThermal = 0.025852, kOwn = 2.0, kLeak = 1e-6;
     /** What depends on the resistance outside, in kilohms. */
-    struct Feed { double r = 1, shift = 0, scale = 0; };
+    struct Feed { double r = 1, shift = 0, scale = 0, per = 1 / kThermal, rest = 0, from = kFrom, all = 0; }; ///< all: `rest` and what is left at `from`
     /** `share`: how much of the grid's fall is a fall against its cathode. */
-    static Feed feed (double kiloohm, double share = 1) noexcept
+    static Feed feed (double kiloohm, double share = 1, const GridKind& k = kColdGrid) noexcept
     {
-        const double all = kiloohm * share + kOwn;
-        return { kiloohm, std::log (all * kLeak / kThermal), kThermal / all };
+        const double all = kiloohm * share + k.own, scale = k.thermal / all;
+        return { kiloohm, std::log (all * k.leak / k.thermal), scale, 1 / k.thermal, 0, k.from, k.from > kFrom ? std::exp (k.from) * scale : 0 };
+    }
+    /** The same for a grid that already draws a little `at` rest, in V against its cathode. That part belongs to the bias. */
+    Feed feed (double kiloohm, const GridKind& k, double at) const noexcept
+    {
+        Feed f = feed (kiloohm, 1, k);
+        return resting (f, at);
     }
 
     GridCurrent() : cells_ (static_cast<std::size_t> (kFine + kCoarse))
@@ -231,11 +248,12 @@ public:
         }
     }
     /** The current in mA when `open` is what the grid would have against the cathode without it. */
+    Feed resting (Feed f, double at) const noexcept { f.rest = std::max (0.0, (*this) (D1 (at), f).v); f.all += f.rest; return f; }
     template <typename V> V operator() (V open, const Feed& f) const noexcept
     {
-        const V z = open * V (1 / kThermal) + V (f.shift);
-        if (biggest (z) < kFrom) return V (0.0);
-        return omega (z) * V (f.scale);
+        const V z = open * V (f.per) + V (f.shift);
+        if (biggest (z) < f.from) return V (0.0 - f.rest);
+        return max (omega (z) * V (f.scale) - V (f.all), V (0.0 - f.rest)); // one of two sounds may lie under it
     }
     /** The y of y + ln y = z. */
     D1 omega (D1 z) const noexcept { return one (z.v); }

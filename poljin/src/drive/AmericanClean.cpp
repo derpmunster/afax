@@ -85,7 +85,7 @@ template <typename V, American kKind> void AmericanAmp<V, kKind>::master (double
     p.in (I);
     const auto s = p.solve (h_);
     master_.go (s, P2, samples);
-    lastFeed_ = GridCurrent::feed (s.b[2][1], power_.gridShare());
+    lastFeed_ = power_.gridFeed (c_->grid, s.b[2][1]);
 }
 
 template <typename V, American kKind> V AmericanAmp<V, kKind>::before (V in) noexcept
