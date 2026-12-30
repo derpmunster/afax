@@ -173,6 +173,8 @@ public:
 
         // The rings, from the cap to the rim.
         const double c = d.coil, r = d.cone;
+        // Where the paper starts to beam and to shade goes with its size. The numbers are for a twelve-inch one.
+        const double small = 0.128 / r, shadeHz = 1500 * small, sideHz = 1400 * small, backHz = 1100 * small;
         const std::array<double, kRings + 1> border { 0, c * 1.25, c + 0.36 * (r - c), c + 0.61 * (r - c), c + 0.84 * (r - c), r };
         double all = 0;
         for (std::size_t k = 0; k < kRings; ++k)
@@ -182,7 +184,7 @@ public:
             if (k < kDeep) area_[k] *= k == 0 ? 2.0 : 1.4; // the wall of the cone is a short horn in front of them
             all += area_[k];
             depth_[k] = d.depth * std::clamp ((r - radius_[k]) / (r - c), 0.0, 1.0);
-            if (k < kDeep) shade_[k].set (1500, rate);
+            if (k < kDeep) shade_[k].set (shadeHz, rate);
             loose_[k].set (d.loosenHz * std::pow (r / radius_[k], 1.4), rate);
         }
         for (std::size_t k = 0; k < kRings; ++k) area_[k] /= all;
@@ -228,8 +230,8 @@ public:
             else mix_[m][0] = size * 1.6 * (draw.uniform() < 0.5f ? -1 : 1);
         }
 
-        side_.c = matchedLowPass (1400, 0.6, rate);
-        back_.set (1100, rate);
+        side_.c = matchedLowPass (sideHz, 0.6, rate);
+        back_.set (backHz, rate);
 
         // A digital low pass of this kind is a part of a sample earlier than its analogue twin, and another part at another rate. Where ways
         // cancel each other that would move the notches, so the ways of these lines are that much longer.
@@ -243,9 +245,9 @@ public:
         // the low passes of the outer rings lead by about the other half.
         const Complex top = answer (matchedBandPass (3000, 6, rate), std::polar (1.0, -2 * kPi * 3000 / rate));
         behind_ = 0.5 * std::arg (top) / (2 * kPi * 3000) * rate;
-        for (std::size_t k = 0; k < kDeep; ++k) early_[kShade + k] = lead (shade_[k], 1500, 1, 5000);
-        early_[kSide] = lead (side_.c, 1400, 0.6, 1400);
-        early_[kBack] = early_[kSide] + lead (back_, 1100, 1, 500);
+        for (std::size_t k = 0; k < kDeep; ++k) early_[kShade + k] = lead (shade_[k], shadeHz, 1, 5000);
+        early_[kSide] = lead (side_.c, sideHz, 0.6, sideHz);
+        early_[kBack] = early_[kSide] + lead (back_, backHz, 1, 500);
 
         size_ = 1;
         while (static_cast<double> (size_) < 0.016 * rate + 8) size_ *= 2;
@@ -708,14 +710,10 @@ public:
     void reset() noexcept override
     {
         speakers_.clear();
+        speakers_.hurry (false);
         at_ = 0;
         settle_ = 0;
-        blend_.snap();
-        for (std::size_t i = 0; i < mic_.size(); ++i)
-        {
-            start (mic_[i]);
-            mic_[i].loud.go (loudness (i), 0);
-        }
+        fresh_ = true;
     }
     void setParam (int index, float normalised) noexcept override
     {
@@ -736,6 +734,17 @@ public:
     }
     void process (float* l, float* r, int n, const tkt::Context&) noexcept override
     {
+        // What was set before the first sample stands there from the start. So it doesn't matter what was played or set earlier.
+        if (fresh_ && n > 0)
+        {
+            fresh_ = false;
+            blend_.snap();
+            for (std::size_t i = 0; i < mic_.size(); ++i)
+            {
+                start (mic_[i]);
+                mic_[i].loud.go (loudness (i), 0);
+            }
+        }
         for (int i = 0; i < n; ++i)
         {
             if (at_ == 0) turn();
@@ -815,6 +824,7 @@ private:
     Glide blend_;
     int tick_ = 32, at_ = 0;   // samples from one look at the knobs to the next, about 0.7 ms
     double share_ = 1;
+    bool fresh_ = true;
     int settle_ = 0, settleTicks_ = 0;
 };
 
