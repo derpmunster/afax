@@ -1,4 +1,4 @@
-"""python3 tools/reference/make_reference.py [amps|green|gold|blues|... ...]
+"""python3 tools/reference/make_reference.py [amps|green|gold|blues|... ...], or some amps alone: chime lead
 Runs the circuits in ngspice (some minutes) and writes tests' data beside this file: ReferenceAmps.h, ReferenceGreen.h, and
 for the other modes of pedals Reference<Name>.h each."""
 import os, sys
@@ -24,12 +24,18 @@ def tone(netlist, nodes, f, volts, settle):
 
 def numbers(x): return "{ " + ", ".join(f"{v:.5g}" for v in x) + " }"
 
-def amps():
+def amps(only=None):
+    """With `only`, the other amps' numbers stay as they are in the file."""
+    import re
     from amps import AMPS
+    path = os.path.join(HERE, "ReferenceAmps.h")
+    old = [t.split("};")[0] for t in open(path).read().split("[] {\n")[1:]] if only else ["", ""]
+    kept = [{p: [r for r in re.findall(r"    \{ \d+, \{.*?\} \},\n", t, re.S) if r.startswith(f"    {{ {p},")] for p in range(len(AMPS))} for t in old]
     order = ["gain", "bass", "middle", "treble", "presence", "master", "sag"]
     responses, tones = [], []
     with ThreadPoolExecutor(2) as pool:
         for place, (name, build) in enumerate(AMPS.items()):
+            if only and name not in only: continue
             knobs = [dict(gain=g) for g in DRIVES]
             knobs += [{k: v} for k in ["bass", "middle", "treble", "presence"] for v in (0.0, 1.0)] + [dict(master=0.25), dict(master=1.0)]
             for k in knobs:
@@ -37,17 +43,20 @@ def amps():
             for f, volts in ((220, 0.3), (1000, 0.3)):
                 for k in [dict(gain=g) for g in DRIVES] + [dict(master=1.0)]:
                     tones.append((place, k, f, volts, pool.submit(tone, build(**k), ["pg", "jack"], f, volts, 0.25)))
-        with open(os.path.join(HERE, "ReferenceAmps.h"), "w") as out:
+        rows = [{p: [] for p in range(len(AMPS))} for _ in range(2)]
+        row = lambda k: numbers([k.get(o, 0.5) for o in order])
+        for place, k, job in responses:
+            a, b = job.result()
+            rows[0][place].append(f"    {{ {place}, {row(k)},\n      {numbers(a)},\n      {numbers(b)} }},\n")
+        for place, k, f, volts, job in tones:
+            a, b = job.result()
+            rows[1][place].append(f"    {{ {place}, {row(k)}, {f}, {volts},\n      {numbers(a)},\n      {numbers(b)} }},\n")
+        with open(path, "w") as out:
             out.write("// Written by make_reference.py from ngspice. Don't edit.\n#pragma once\n#include \"Reference.h\"\n\nnamespace reference {\n\n")
-            row = lambda k: numbers([k.get(o, 0.5) for o in order])
-            out.write("inline constexpr AmpResponse kAmpResponses[] {\n")
-            for place, k, job in responses:
-                a, b = job.result()
-                out.write(f"    {{ {place}, {row(k)},\n      {numbers(a)},\n      {numbers(b)} }},\n")
-            out.write("};\n\ninline constexpr AmpTone kAmpTones[] {\n")
-            for place, k, f, volts, job in tones:
-                a, b = job.result()
-                out.write(f"    {{ {place}, {row(k)}, {f}, {volts},\n      {numbers(a)},\n      {numbers(b)} }},\n")
+            for part, (kind, name) in enumerate((("AmpResponse", "kAmpResponses"), ("AmpTone", "kAmpTones"))):
+                out.write(f"inline constexpr {kind} {name}[] {{\n")
+                for p in range(len(AMPS)): out.write("".join(rows[part][p] or kept[part][p]))
+                if part == 0: out.write("};\n\n")
             out.write("};\n\n} // namespace reference\n")
 
 def green():
@@ -93,6 +102,9 @@ def pedal(name):
 
 if __name__ == "__main__":
     from pedals import PEDALS
-    for what in sys.argv[1:] or ["amps", "green", *PEDALS]:
+    from amps import AMPS
+    some = [a for a in sys.argv[1:] if a in AMPS]
+    if some: amps(some)
+    for what in [a for a in sys.argv[1:] if a not in AMPS] or ([] if some else ["amps", "green", *PEDALS]):
         if what in PEDALS: pedal(what)
         else: globals()[what]()

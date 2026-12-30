@@ -2,7 +2,7 @@
 
 namespace poljin::drive {
 
-FollowerCurves::FollowerCurves (const TubeKind& t, double supply, double rk, double openGrid, double feed, double loadIn) : load (loadIn)
+FollowerCurves::FollowerCurves (const TubeKind& t, const GridKind& kind, double supply, double rk, double openGrid, double feed, double loadIn) : load (loadIn)
 {
     // The cathode's current is the plate's and the grid's together.
     double g = 0;
@@ -11,7 +11,7 @@ FollowerCurves::FollowerCurves (const TubeKind& t, double supply, double rk, dou
         return root (0, (supply - source) / r, [&] (double i)
         {
             const double vk = source + r * i;
-            g = ! draws ? 0 : root (0, std::max (1e-9, (open - vk) / feed), [&] (double x) { return GridCurrent::kLeak * std::exp (std::min (200.0, (open - vk - x * (feed + GridCurrent::kOwn)) / GridCurrent::kThermal)) - x; });
+            g = ! draws ? 0 : root (0, std::max (0.0, (open - vk) / feed) + kind.leak, [&] (double x) { return kind.leak * std::exp (std::min (200.0, (open - vk - x * (feed + kind.own)) / kind.thermal)) - x; });
             return triode (t, open - vk - g * feed, supply - vk) + g - i;
         });
     };
@@ -23,7 +23,7 @@ FollowerCurves::FollowerCurves (const TubeKind& t, double supply, double rk, dou
     const double begins = root (0, 160, [&] (double x) { return 0.22 - (openGrid + x - source - load * free (x)); });
     slope = (free (begins + 2) - free (begins - 2)) / 4;
     rises = 1 - load * slope;
-    draws = begins - 0.4 / rises; // a millionth of what it draws there
+    draws = begins - kind.silent / rises; // a millionth of what it draws there
     gridRest = draws < 0 ? grid (D1 (0.0)).v : 0;
 }
 
@@ -32,12 +32,13 @@ struct BritishParts
 {
     double plate1 = 100, rk1 = 2.7, ck1 = 680, coupling = 22, bright = 0.1, rk2 = 0.82, ck2 = 680, follower = 100;
     double treble = 0.47, slope = 33, trebles = 250, middles = 25; ///< the stack: its small capacitor, its resistor, two of its pots
+    GridKind grid = kColdGrid;                  ///< Crunch and Lead stay with Koren's until somebody has listened
 };
 static constexpr BritishParts partsOf (British k) noexcept
 {
     BritishParts p;
     if (k == British::Lead) { p.coupling = 4.7; p.bright = 0.47; }
-    if (k == British::Chime) p = { 220, 1.5, 25000, 4.7, 0.12, 1.5, 25000, 56, 0.056, 100, 1000, 20 };
+    if (k == British::Chime) p = { 220, 1.5, 25000, 4.7, 0.12, 1.5, 25000, 56, 0.056, 100, 1000, 20, kWarmGrid };
     return p;
 }
 static constexpr double kColdFoot = 10; ///< kilohm under the cold clipper
@@ -50,15 +51,16 @@ struct BritishCurves
     StageCurves one { k12AX7, 270, parts.plate1, parts.rk1, beside (parts.plate1, 700) };
     StageCurves cold { k12AX7, kSupply, 100, kColdFoot, beside (100, 800), true };
     StageCurves two { k12AX7, kSupply, kPlate, parts.rk2, kPlate };
-    FollowerCurves follower { k12AX7, kSupply, parts.follower, kSupply - two.idle * kPlate, kFeed, parts.follower < 100 ? 40.0 : 32.0 };
+    FollowerCurves follower { k12AX7, parts.grid, kSupply, parts.follower, kSupply - two.idle * kPlate, kFeed, parts.follower < 100 ? 40.0 : 32.0 };
     PowerCurves power;
     BritishCurves (const BritishParts& p, const PowerParts& last) : parts (p), power (last) {}
 };
 template <British kKind> static const BritishCurves& curves()
 {
+    // Steps in parts would cost both of these half as much again, for 1 to 5 dB less aliasing in Chime and none in Lead.
     // Chime's one pair of EL84 runs at 9 W a tube and meets its load of 8 k before either of them shuts by much.
-    static const BritishCurves c (partsOf (kKind), kKind == British::Chime ? PowerParts { k12AX7, kEL84, 290, 47, 100, 1.5, 320, 36, 8, 90, 40, 3.5, 1e6 }
-                                                                          : PowerParts { k12AX7, kEL34, 320, 10, 22, 5.6, 440, 38, 3.4, 95, 40, 4, 47 });
+    static const BritishCurves c (partsOf (kKind), kKind == British::Chime ? PowerParts { k12AX7, kEL84, 290, 47, 100, 1.5, 320, 36, 8, 90, 40, 3.5, 1e6, partsOf (kKind).grid, 1e9, 0.2 }
+                                                                          : PowerParts { k12AX7, kEL34, 320, 10, 22, 5.6, 440, 38, 3.4, 95, 40, 4, 47, partsOf (kKind).grid, kKind == British::Lead ? 1e9 : 3, kKind == British::Lead ? 0.2 : 0.02 });
     return c;
 }
 
@@ -75,7 +77,7 @@ template <typename V, British kKind> void BritishAmp<V, kKind>::prepare (double 
     follower_.prepare (c_->follower, k12AX7);
     miller_.prepare (h_);
     inK_ = h_ / (h_ + 34 * kGridCapacitance);
-    inFeed_ = GridCurrent::feed (34 * inK_);
+    inFeed_ = c_->grid.feed (34 * inK_, c_->parts.grid, -c_->one.cathode);
     power_.prepare (c_->power, h_);
     if constexpr (kLead) { cold_.prepare (c_->cold, k12AX7, 1e12, h_); between(); }
 }
@@ -110,7 +112,7 @@ template <typename V, British kKind> void BritishAmp<V, kKind>::gain (double tur
     p.in (G);
     const auto s = p.solve (h_);
     gain_.go (s, P, samples);
-    gridFeed_ = GridCurrent::feed (s.b[3][1]);
+    gridFeed_ = c_->grid.feed (s.b[3][1], c_->parts.grid, kLead ? -c_->cold.cathode : -c_->two.cathode);
 }
 
 /** From the cold clipper to the second triode. Nothing there is turned. */
@@ -128,7 +130,7 @@ template <typename V, British kKind> void BritishAmp<V, kKind>::between() noexce
     p.in (G);
     const auto s = p.solve (h_);
     between_.go (s, P, 0);
-    coldFeed_ = GridCurrent::feed (s.b[2][1]);
+    coldFeed_ = c_->grid.feed (s.b[2][1], c_->parts.grid, -c_->two.cathode);
 }
 
 template <typename V, British kKind> void BritishAmp<V, kKind>::tone (double bass, double middle, double treble, double master, double presence, int samples) noexcept
@@ -160,7 +162,7 @@ template <typename V, British kKind> void BritishAmp<V, kKind>::tone (double bas
     p.in (I);
     const auto s = p.solve (h_);
     tone_.go (s, K, samples);
-    lastFeed_ = GridCurrent::feed (s.b[4][1], power_.gridShare());
+    lastFeed_ = power_.gridFeed (c_->grid, s.b[4][1]);
 }
 
 template <typename V, British kKind> V BritishAmp<V, kKind>::before (V in) noexcept

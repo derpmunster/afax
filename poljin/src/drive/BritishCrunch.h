@@ -12,7 +12,7 @@ struct FollowerCurves
     Curve current, grid;                       ///< all that leaves the cathode, and the grid's part of it
     double rises = 0.04, slope = 0.027, draws = 0, gridRest = 0;        ///< near where the grid begins to draw: its voltage against the cathode, and the current, for each volt in front
     /** `feed`: kilohms in front of its grid. `load`: about what its cathode sees. */
-    FollowerCurves (const TubeKind&, double supply, double rk, double openGrid, double feed, double load);
+    FollowerCurves (const TubeKind&, const GridKind&, double supply, double rk, double openGrid, double feed, double load);
 };
 
 template <typename V>
