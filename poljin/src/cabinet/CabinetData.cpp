@@ -4,19 +4,19 @@ namespace poljin::cab {
 
 /** No recording and no impulse response went into these. Sizes, resonances and boxes are what is commonly published about
     twelve-inch guitar speakers: free-air resonance 75 to 110 Hz, voice coil 1.75 inches, about flat to 1 kHz, 5 to 8 dB
-    up between 2 and 4 kHz, and a steep end from 5 kHz. The paper's numbers (from `loosenHz` to `seed`) were searched for,
+    up between 2 and 4 kHz, and a steep end from 5 kHz. The paper's numbers (q, depth, and from `loosenHz` to `seed`) were searched for,
     so that the curve in third octaves follows that description at the middle and the edge of the cone, near and far. */
 static constexpr CabinetModel twoOpen
 {
-    { 92, 1.0, 0.024, 0.128, 0.064, 1507, 500, { { { 4795, 0, 1.60 }, { 7500, 0, 1.40 } } }, { 2511, 12.0, 0.48 },
-      859, 9000, 6.0, 6.0, 2000, 0.80, 1785, 0.5, 0.5 },
+    { 92, 0.80, 0.024, 0.128, 0.065, 1786, 500, { { { 4730, 0, 1.59 }, { 7500, 0, 1.40 } } }, { 2457, 12.0, 0.53 },
+      900, 8703, 8.3, 6.1, 2000, 0.80, 318, 0.5, 0.5 },
     { 2, 1, { { { 0.34, 0.0 } } }, 0.75, 0.55, { 0.17, 0.26 }, 0.30, { { { 215, 1.5, 1.2 }, { 480, -1.5, 1.5 } } } },
     5.05
 };
 static constexpr CabinetModel fourVintage
 {
-    { 112, 1.25, 0.022, 0.128, 0.041, 1776, 500, { { { 4037, 0, 1.60 }, { 7375, 0, 1.40 } } }, { 2785, 12.0, 0.40 },
-      654, 8076, 9.0, 9.0, 2054, 0.80, 644, 0.45, 0.45 },
+    { 112, 0.94, 0.022, 0.128, 0.049, 1707, 500, { { { 4112, 0, 1.60 }, { 7092, 0, 1.40 } } }, { 2789, 12.0, 0.40 },
+      694, 9000, 9.0, 8.7, 2000, 0.80, 1453, 0.45, 0.45 },
     { 4, 3, { { { 0.33, 0.0 }, { 0.0, 0.33 }, { 0.33, 0.33 } } }, 0.0, 0.0, { 0.19, 0.21 }, 0.55, { { { 245, -1.5, 2.0 }, { 430, 2.0, 1.6 } } } },
     5.4
 };

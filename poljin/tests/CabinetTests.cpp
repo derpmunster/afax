@@ -14,6 +14,7 @@
 #include <cstdlib>
 #include <iomanip>
 #include <limits>
+#include <numbers>
 #include <sstream>
 
 using namespace poljin;
@@ -401,7 +402,7 @@ TEST ("cabinet", "every knob swept and thrown: no click, no zipper")
     for (std::size_t i = 0; i < x.size(); ++i)
     {
         const double t = static_cast<double> (i) / 48000;
-        x[i] = static_cast<float> (0.08 * (std::sin (2 * M_PI * 110 * t) + std::sin (2 * M_PI * 187 * t) + std::sin (2 * M_PI * 391 * t)) * std::min (1.0, 10 * t));
+        x[i] = static_cast<float> (0.08 * (std::sin (2 * std::numbers::pi * 110 * t) + std::sin (2 * std::numbers::pi * 187 * t) + std::sin (2 * std::numbers::pi * 391 * t)) * std::min (1.0, 10 * t));
     }
     const auto over3k = [] (const Buffer& y)
     {
@@ -409,7 +410,7 @@ TEST ("cabinet", "every knob swept and thrown: no click, no zipper")
         std::vector<std::complex<double>> s (n);
         for (std::size_t i = 0; i < n; ++i)
         {
-            const double w = 2 * M_PI * static_cast<double> (i) / static_cast<double> (n);
+            const double w = 2 * std::numbers::pi * static_cast<double> (i) / static_cast<double> (n);
             s[i] = static_cast<double> (y[y.size() - n + i]) * (0.35875 - 0.48829 * std::cos (w) + 0.14128 * std::cos (2 * w) - 0.01168 * std::cos (3 * w));
         }
         measure::fft (s);
@@ -507,7 +508,7 @@ TEST ("cabinet", "pushed: it gives way, and makes no false tones")
         const auto tone = [&] (double hz, float level, double rate, std::size_t length)
         {
             Buffer x (static_cast<std::size_t> (rate) + length);
-            for (std::size_t i = 0; i < x.size(); ++i) x[i] = level * static_cast<float> (std::sin (2 * M_PI * hz * static_cast<double> (i) / rate));
+            for (std::size_t i = 0; i < x.size(); ++i) x[i] = level * static_cast<float> (std::sin (2 * std::numbers::pi * hz * static_cast<double> (i) / rate));
             const auto y = run (*cabinet (k, {}, rate), x);
             return Buffer (y.end() - static_cast<std::ptrdiff_t> (length), y.end());
         };
@@ -600,7 +601,7 @@ TEST ("cabinet", "beside a real amp and microphone")
         for (std::size_t at = 0; at + n <= x.size(); at += n)
         {
             std::vector<std::complex<double>> s (n);
-            for (std::size_t i = 0; i < n; ++i) s[i] = static_cast<double> (x[at + i]) * (0.5 - 0.5 * std::cos (2 * M_PI * static_cast<double> (i) / n));
+            for (std::size_t i = 0; i < n; ++i) s[i] = static_cast<double> (x[at + i]) * (0.5 - 0.5 * std::cos (2 * std::numbers::pi * static_cast<double> (i) / n));
             measure::fft (s);
             for (std::size_t i = 0; i < n / 2; ++i) power[i] += std::norm (s[i]);
         }

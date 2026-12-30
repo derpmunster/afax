@@ -471,7 +471,7 @@ struct Voice
             topHz += w * t.topHz;            m.topQ += w * t.topQ;
         }
         // Pressure difference grows towards the lows as 1 + c / (jwr) near a source. A cone is wide, so it is never very near.
-        const double r = metres (p.far) + 0.05, lift = front / (all + front) * kSound / (2 * kPi * r), end = 30, unit = 100;
+        const double r = metres (p.far) + 0.09, lift = front / (all + front) * kSound / (2 * kPi * r), end = 30, unit = 100;
         low = bilinear (1, (lift + end) / unit, 0, 1, (end + lowHz) / unit, end * lowHz / (unit * unit), unit, rate);
         presence = matchedBell (presenceHz, m.presence.db, m.presence.q, rate);
         air = matchedBell (airHz, m.air.db, m.air.q, rate);
