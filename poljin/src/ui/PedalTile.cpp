@@ -49,9 +49,10 @@ void Tile::resized() { if (lamp_ != nullptr) lamp_->setBounds (getWidth() - 32, 
 
 TileView Tile::view() const
 {
-    TileView v { ground(), getLocalBounds().toFloat(), getLocalBounds().toFloat().withHeight (headerHeight), { 11, 24, width - 44, 22 }, { 11, 44, width - 16, 17 }, name_, {}, getPosition() };
+    TileView v { ground(), getLocalBounds().toFloat(), getLocalBounds().toFloat().withHeight (headerHeight), { 11, 3, width - 44, 22 }, { 11, 22, width - 13, 17 },
+                 { 0, 40, width, headerHeight - 40 }, name_, {}, getPosition() };
     if (pedal) v.kind = text (poljin::pedalInfo (pedal->type).kind);
-    else v.nameArea.setY (8.0f); // their menu stands where a pedal's kind is
+    else { v.nameArea.setY (8.0f); v.picture = {}; } // their menu stands where a pedal has its kind and its picture
     v.chosen = chosen_;
     v.keys = hasKeyboardFocus (true);
     v.lifted = lifted_;
@@ -200,7 +201,7 @@ void AmpTile::resized()
 {
     Tile::resized();
     model_.setBounds (5, modelY, width - 10, modelHeight);
-    layKnobs (getLocalBounds().withTrimmedTop (headerHeight).withTrimmedBottom (6), { 2, 3, 2 });
+    layKnobs (getLocalBounds().withTrimmedTop (modelY + modelHeight).withTrimmedBottom (6), { 2, 3, 2 });
 }
 
 //==============================================================================

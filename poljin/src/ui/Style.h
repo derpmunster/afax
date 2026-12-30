@@ -49,8 +49,7 @@ struct LevelView
 struct TileView
 {
     Ground ground;
-    juce::Rectangle<float> area, header; ///< the picture and the words are in the header
-    juce::Rectangle<float> nameArea, kindArea;
+    juce::Rectangle<float> area, header, nameArea, kindArea, picture; ///< the last three lie in the header, the picture below the words
     juce::String name, kind;    ///< the amp and the cabinet have a menu where the kind would be
     juce::Point<int> at;        ///< on the board
     bool chosen = false, keys = false, lifted = false;

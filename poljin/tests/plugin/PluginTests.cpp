@@ -2,6 +2,9 @@
 #include "../AllocationCounter.h"
 #include "../Test.h"
 #include "../Tools.h"
+#include "../../tools/looks/Bench.h"
+#include "../../tools/looks/Enamel.h"
+#include "../../tools/looks/Fells.h"
 #include "plugin/PluginProcessor.h"
 #include "ui/Controls.h"
 #include "ui/Window.h"
@@ -13,7 +16,7 @@ using namespace testtools;
 
 namespace {
 
-constexpr int kAmpLamp[] { 177, 76 };
+constexpr int kAmpLamp[] { 177, 74 };
 
 void set (PluginProcessor& p, const char* id, float plain)
 {
@@ -60,6 +63,12 @@ struct Opened
     void settle() { p.board().dispatchPendingMessages(); for (int i = 0; i < 100; ++i) pedals().advance (0.05); }
     juce::RangedAudioParameter& parameter (const juce::String& id) { return *p.parameters().getParameter (id); }
     float plain (const juce::String& id) { return parameter (id).convertFrom0to1 (static_cast<juce::AudioProcessorParameter&> (parameter (id)).getValue()); }
+    void save (const juce::File& file)
+    {
+        file.deleteFile();
+        juce::FileOutputStream stream (file);
+        juce::PNGImageFormat().writeImageToStream (picture(), stream);
+    }
     juce::Image picture() { return window->createComponentSnapshot (window->getLocalBounds()); }
 
     PluginProcessor p;
@@ -502,4 +511,38 @@ TEST ("plugin", "the shelf and the tiles say what a pedal is")
     o.picture();
     ui::written = nullptr;
     CHECK (std::any_of (all.begin(), all.end(), [] (const ui::Written& w) { return w.text == "Overdrive"; }));
+}
+
+/** The three looks to pick from, on the true window. POLJIN_PICTURES=<folder> keeps them as A.png, B.png and C.png at
+    twice the size, POLJIN_LOOK=A draws only one, and POLJIN_PICTURE_BOARD sets the board. */
+TEST ("plugin", "the look sketches draw the whole window with no text cut off")
+{
+    looks::Enamel a;
+    looks::Fells b;
+    looks::Bench c;
+    const auto env = [] (const char* name, const char* otherwise) { return juce::SystemStats::getEnvironmentVariable (name, otherwise); };
+    for (const auto& [name, style] : { std::pair<const char*, ui::Style*> { "A", &a }, { "B", &b }, { "C", &c } })
+    {
+        if (! env ("POLJIN_LOOK", name).containsIgnoreCase (name)) continue;
+        ui::useStyle (style);
+        std::vector<ui::Written> all;
+        ui::written = &all;
+        {
+            Opened full (fullBoards[1], 900, 560);
+            full.picture();
+        }
+        {
+            Opened o (env ("POLJIN_PICTURE_BOARD", "paine.1 pakkanen.1 | kaiku.1 usva.1").toRawUTF8(), 2 * ui::Window::width, 2 * ui::Window::height);
+            for (const auto& [id, v] : { std::pair { "ped_pakkanen_1_drive", 0.45f }, { "ped_kaiku_1_repeats", 0.55f }, { "ped_usva_1_blend", 0.4f }, { "cab_blend", 0.35f }, { "amp_gain", 0.4f } }) set (o.p, id, v);
+            o.picture();
+            if (const auto folder = env ("POLJIN_PICTURES", ""); folder.isNotEmpty()) o.save (juce::File (folder).getChildFile (juce::String (name) + ".png"));
+        }
+        ui::written = nullptr;
+        ui::useStyle (nullptr);
+        for (const auto& w : all)
+        {
+            if (w.needed > w.room + 0.01f) std::cout << "    " << name << " cuts off: " << w.text << "\n";
+            CHECK (w.needed <= w.room + 0.01f);
+        }
+    }
 }

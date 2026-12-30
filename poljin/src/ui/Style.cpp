@@ -91,9 +91,9 @@ void Style::tile (juce::Graphics& g, const TileView& v)
         const juce::Graphics::ScopedSaveState state (g);
         g.reduceClipRegion (shape);
         g.setColour (top);
-        g.fillRect (v.ground.pedal ? v.header.withBottom (v.nameArea.getY()) : v.header);
+        g.fillRect (v.header);
         if (v.ground.pedal)
-            drawPedalArt (g, *v.ground.pedal, v.header.withBottom (v.nameArea.getY()), v.ground.lit ? colours::soft : colours::faint, top);
+            drawPedalArt (g, *v.ground.pedal, v.picture, v.ground.lit ? colours::soft : colours::faint, top);
     }
     write (g, v.name, v.nameArea, font (17.0f, true), v.ground.lit ? colours::frost : colours::dim);
     write (g, v.kind, v.kindArea, font (13.0f), v.ground.lit ? colours::soft : colours::dim);

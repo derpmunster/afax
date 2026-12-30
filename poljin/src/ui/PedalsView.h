@@ -93,7 +93,7 @@ private:
     int lastCell() const { return count_ + 1 + (drag_ && drag_->place >= 0 ? 1 : 0); }
     juce::String words() const; ///< for the shelf's title line
 
-    static constexpr int top = 10, shelfHeight = 132, titleHeight = 28, gapX = 10, gapY = 14, capWidth = 49;
+    static constexpr int top = 8, shelfHeight = 130, titleHeight = 28, gapX = 10, gapY = 12, capWidth = 49;
 
     BoardModel& model_;
     std::vector<std::unique_ptr<PedalTile>> tiles_; ///< as in the order, and the one from the shelf that is in the hand

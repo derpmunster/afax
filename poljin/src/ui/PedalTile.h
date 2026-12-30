@@ -13,7 +13,7 @@ namespace poljin::ui {
 class Tile : public juce::Component, public Grounded
 {
 public:
-    static constexpr int width = 146, height = 264, headerHeight = 62;
+    static constexpr int width = 146, height = 268, headerHeight = 76;
 
     /** The board. Positions are on it. */
     struct Hand

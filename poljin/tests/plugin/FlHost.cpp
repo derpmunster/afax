@@ -556,7 +556,7 @@ int main (int argc, char** argv)
 
         auto at = [scale] (int v) { return (int) std::lround (v * scale); };
         // On an empty board the amp stands first. Its lamp switches it on and off. PluginTests.cpp checks the place.
-        const int x = at (177), y = at (76), was = a.get (amp), before = host.changes;
+        const int x = at (177), y = at (74), was = a.get (amp), before = host.changes;
         check (clickUntil (w, WM_LBUTTONDOWN, WM_LBUTTONUP, x, y, [&] { return a.get (amp) != was; }) && host.changes > before && host.lastChanged == amp && host.lastHint.find ("Amp On") == 0,
                "clicking the amp's lamp tells FL, so it can be recorded as automation");
         check (clickUntil (w, WM_LBUTTONDOWN, WM_LBUTTONUP, x, y, [&] { return a.get (amp) == was; }), "and clicking again brings the amp back");
