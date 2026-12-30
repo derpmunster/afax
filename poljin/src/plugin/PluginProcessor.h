@@ -59,6 +59,7 @@ private:
     std::vector<float> lateL_, lateR_, spareL_, spareR_, mono_;
     std::size_t lateAt_ = 0;
     float through_ = 1, throughStep_ = 1; ///< 1 is the engine, 0 the untouched sound
+    bool empty_ = false;                  ///< nothing of before the bypass is left in the engine
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (PluginProcessor)
 };

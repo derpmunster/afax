@@ -137,6 +137,7 @@ std::unique_ptr<Board::Stage> Board::buildStage (PedalId id) const
     s->id = id;
     s->tail = hasTail (id.type);
     s->pedal = factory_ (id.type);
+    s->slow = dynamic_cast<SlowTwin*> (s->pedal.get());
     s->pedal->prepare (rate_, maxBlock_);
     const auto& info = pedalInfo (id.type);
     for (int k = 0; k < kPedalSlots; ++k)
@@ -258,18 +259,36 @@ void Board::reset() noexcept
         take (newest);
         finish();
     }
-    everyStage ([this] (Stage& s)
-    {
-        refresh (s);
-        s.pedal->reset();
-        s.state = {};
-        s.state.on = s.ghost < 0 && values_.isOn (s.id.index());
-        s.state.turn = s.state.on ? 1.0f : 0.0f;
-        s.state.asleep = ! s.state.on;
-        s.follow = 0;
-    });
+    everyStage ([this] (Stage& s) { resetStage (s); });
+    resetAt_ = 0;
     for (std::size_t lane = 0; lane <= takes_; ++lane)
         for (int g = 0; g < kMaxGhosts; ++g) gone (lane, g).store (true, std::memory_order_relaxed);
+}
+
+void Board::resetStage (Stage& s) noexcept
+{
+    refresh (s);
+    s.pedal->reset();
+    s.state = {};
+    s.state.on = s.ghost < 0 && values_.isOn (s.id.index());
+    s.state.turn = s.state.on ? 1.0f : 0.0f;
+    s.state.asleep = ! s.state.on;
+    s.follow = 0;
+}
+
+bool Board::resetSome (int tails) noexcept
+{
+    std::size_t at = 0, done = resetAt_;
+    bool all = true;
+    everyStage ([&] (Stage& s)
+    {
+        if (at++ < resetAt_ || ! all) return;
+        if (s.tail && tails-- <= 0) { all = false; return; }
+        resetStage (s);
+        ++done;
+    });
+    resetAt_ = all ? 0 : done;
+    return all;
 }
 
 /** Settings that have changed since the pedal was built. */
@@ -304,6 +323,12 @@ void Board::take (Order* order) noexcept
 
 void Board::finish() noexcept
 {
+    for (auto& lane : next_->lanes) // none may need the old ones any more
+        for (auto& s : lane)
+        {
+            if (s->slow != nullptr) s->slow->finishCopy();
+            for (auto& t : s->trail) if (t->slow != nullptr) t->slow->finishCopy();
+        }
     now_->done.store (true, std::memory_order_release); // not ours from here on
     now_ = next_;
     next_ = nullptr;
@@ -318,7 +343,10 @@ void Board::begin() noexcept
 {
     if (next_ == nullptr && mailbox_.load (std::memory_order_relaxed) != nullptr)
         if (auto* order = mailbox_.exchange (nullptr, std::memory_order_acq_rel))
+        {
+            resetAt_ = 0;
             take (order);
+        }
 }
 
 void Board::end (int n) noexcept
@@ -357,7 +385,8 @@ void Board::startStage (std::size_t lane, Stage& s, const Lane& old, int offset)
     const auto isOn = [this] (const Stage& stage) { return values_.isOn (stage.id.index()); };
     const auto becomeTwin = [] (Stage& to, const Stage* of)
     {
-        if (of == nullptr || of->state.asleep || ! to.pedal->copyStateFrom (*of->pedal)) return false;
+        if (of == nullptr || of->state.asleep) return false;
+        if (! (to.slow != nullptr ? to.slow->startCopyFrom (*of->pedal) : to.pedal->copyStateFrom (*of->pedal))) return false;
         to.state = of->state;
         return true;
     };

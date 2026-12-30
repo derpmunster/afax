@@ -1,5 +1,6 @@
 #pragma once
 #include "Pedals.h"
+#include "SlowTwin.h"
 #include <vector>
 
 namespace poljin {
@@ -12,7 +13,7 @@ namespace poljin {
     A circuit that has not run starts from silence.
 
     A circuit has the pedal's knobs with the same numbers. Its own switch, if it has one, is its parameter `modeParam`. */
-class Voiced final : public Processor
+class Voiced final : public Processor, public SlowTwin
 {
 public:
     explicit Voiced (PedalType);
@@ -30,7 +31,10 @@ public:
     void process (float* l, float* r, int n, const Context&) noexcept override;
     int latencySamples() const noexcept override { return 0; }
     void hurry (bool) noexcept override;
-    bool copyStateFrom (const Processor&) noexcept override;
+    bool copyStateFrom (const Processor& other) noexcept override { return copy (other, false); }
+    /** Slowly where a circuit can, and at once where it can't. */
+    bool startCopyFrom (const Processor& other) noexcept override { return copy (other, true); }
+    void finishCopy() noexcept override;
 
 private:
     static constexpr double kFade = 0.020, kUnheard = 0.008; ///< as in tkt::KindSwitch
@@ -48,6 +52,7 @@ private:
         bool hurried = false;
     };
 
+    bool copy (const Processor&, bool slowly) noexcept;
     Way way() const noexcept;
     void follow() noexcept;                    ///< the menus
     void processFading (float*, float*, int, const Context&) noexcept;
@@ -55,6 +60,7 @@ private:
 
     const PedalInfo& info_;
     std::vector<Circuit> circuits_;
+    std::vector<SlowTwin*> slow_;              ///< the same circuits, or null
     std::array<std::array<Way, kMaxModes>, kMaxModes> ways_ {};
     State s_;
     int fade_ = 960, unheard_ = 384, quietEnough_ = 48000, longest_ = 480000, end_ = 144000;

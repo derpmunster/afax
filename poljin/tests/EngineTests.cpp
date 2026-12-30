@@ -2,6 +2,7 @@
 #include "Test.h"
 #include "Tools.h"
 #include <tkt/Pedals.h>
+#include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <set>
@@ -265,4 +266,156 @@ TEST ("engine", "boards and cabinets from another thread while it plays")
     CHECK_NEAR ("allocations and frees on the audio thread", allocations, 0, 0);
     CHECK_NEAR ("samples out of all bounds", wild, 0, 0);
     CHECK (e.board() == last);
+}
+
+/** A real pedal that can only be copied at once. */
+struct AtOnce final : Processor
+{
+    explicit AtOnce (PedalType t) : p (makePedal (t)) {}
+    void prepare (double rate, int block) override { p->prepare (rate, block); }
+    void reset() noexcept override { p->reset(); }
+    void setParam (int k, float v) noexcept override { p->setParam (k, v); }
+    void process (float* l, float* r, int n, const Context& c) noexcept override { p->process (l, r, n, c); }
+    int latencySamples() const noexcept override { return 0; }
+    void hurry (bool on) noexcept override { p->hurry (on); }
+    bool copyStateFrom (const Processor& o) noexcept override { return p->copyStateFrom (*static_cast<const AtOnce&> (o).p); }
+    std::unique_ptr<Processor> p;
+};
+
+TEST ("engine", "a memory that is copied a little at a time sounds as one that is copied at once")
+{
+    for (const int rate : { 48000, 192000 })
+        for (const int block : { 64, 2048 })
+        {
+            const auto x = guitar (4, rate);
+            const auto render = [&] (bool slowly)
+            {
+                Engine e;
+                if (! slowly) e.setPedalFactory ([] (PedalType t) -> std::unique_ptr<Processor> { return std::make_unique<AtOnce> (t); });
+                e.setParam (ParamId::AmpOn, 0);
+                e.setParam (ParamId::CabOn, 0);
+                e.setBoard (board ("| kaiku.1 usva.1 napa.1"));
+                e.setPedalParam (findPedalParam ("ped_kaiku_1_voice"), 1);
+                e.setPedalParam (findPedalParam ("ped_usva_1_mode"), 2);
+                e.setPedalParam (findPedalParam ("ped_usva_1_decay"), 0.8f);
+                e.prepare (rate, block);
+                Stereo out { x, x };
+                tkt::Rng rng (3);
+                const char* orders[] { "| napa.1 kaiku.1 usva.1", "| usva.1 napa.1 kaiku.1", "| kaiku.1 usva.1 napa.1", "kaiku.1 | napa.1 usva.1", "| usva.1 avanto.1", "| kaiku.1 usva.1" };
+                const std::string knobs[] { "ped_usva_1_size", "ped_usva_1_delay", "ped_kaiku_1_time", "ped_kaiku_1_drift", "ped_usva_1_decay" };
+                for (std::size_t at = 0; at < x.size(); at += static_cast<std::size_t> (block))
+                {
+                    if (at > 0 && at % (3 * 8192) == 0) e.setBoard (board (orders[at / (3 * 8192) % 6]));
+                    if (at % 4096 == 0) e.setPedalParam (findPedalParam (knobs[static_cast<std::size_t> (rng.uniform() * 5)]), rng.uniform());
+                    if (at % 65536 == 32768) e.setPedalParam (findPedalParam ("ped_kaiku_1_voice"), static_cast<float> (at / 65536 % 2));
+                    const auto n = std::min (x.size() - at, static_cast<std::size_t> (block));
+                    e.process (out.l.data() + at, out.r.data() + at, static_cast<int> (n), { 120, static_cast<double> (at) / (0.5 * rate), true });
+                }
+                return out;
+            };
+            const auto a = render (true), b = render (false);
+            CHECK (a.l == b.l && a.r == b.r);
+            CHECK (rmsDb (a.l) > -60);
+        }
+}
+
+TEST ("engine", "emptied a little at a time it is as new")
+{
+    const auto x = guitar (3);
+    const auto set = [&] (Engine& e)
+    {
+        e.setParam (ParamId::AmpOn, 0); // the amps and cabinets are not quite as new after a reset()
+        e.setParam (ParamId::CabOn, 0);
+        e.setBoard (board ("pakkanen.1 | kaiku.1 usva.1 kaiku.2 usva.2"));
+        e.setPedalParam (findPedalParam ("ped_kaiku_1_voice"), 1);
+        e.setPedalParam (findPedalParam ("ped_usva_1_mode"), 2);
+        e.prepare (48000, 64);
+    };
+    Engine a, b;
+    set (a);
+    set (b);
+    testtools::play (a, x, 64);
+    int blocks = 1;
+    {
+        const AllocationCounter counter;
+        while (! a.resetSome (64)) ++blocks;
+        a.reset();
+        CHECK (counter.count() == 0);
+    }
+    CHECK_NEAR ("blocks of 64 samples, with four tails on the board", blocks, 3, 2);
+    const auto one = testtools::play (a, x, 64), two = testtools::play (b, x, 64);
+    CHECK (one.l == two.l && one.r == two.r);
+}
+
+TEST ("engine", "the longest block after a reorder and when a bypass ends")
+{
+    // Prints. It fails only at four times the target, because the machines that build this are shared and slow.
+    using Clock = std::chrono::steady_clock;
+    for (const int rate : { 96000, 192000 })
+    {
+        const double lasts = 64.0 / rate;
+        const auto x = guitar (4, rate);
+        Engine e;
+        e.setParam (ParamId::AmpOn, 0);
+        e.setParam (ParamId::CabOn, 0);
+        e.setBoard (board ("| kaiku.1 usva.1 napa.1"));
+        e.setPedalParam (findPedalParam ("ped_kaiku_1_voice"), 1);
+        e.setPedalParam (findPedalParam ("ped_usva_1_mode"), 2);
+        e.prepare (rate, 64);
+        Buffer l (64), r (64);
+        std::size_t at = 0;
+        const auto one = [&]
+        {
+            std::copy_n (x.begin() + static_cast<std::ptrdiff_t> (at), 64, l.begin());
+            std::copy_n (l.begin(), 64, r.begin());
+            const auto start = Clock::now();
+            e.process (l.data(), r.data(), 64, {});
+            at = (at + 64) % (x.size() - 64);
+            return 100 * std::chrono::duration<double> (Clock::now() - start).count() / lasts;
+        };
+        for (int k = 0; k < 3 * rate / 64; ++k) one();
+        std::vector<double> usual, worst, calm;
+        std::vector<std::vector<double>> each (static_cast<std::size_t> (rate / 10 / 64)); // the same block of every reorder
+        for (int k = 0; k < 4000; ++k) usual.push_back (one());
+        for (int k = 0; k < 7; ++k)
+        {
+            e.setBoard (board (k % 2 == 0 ? "| usva.1 kaiku.1 napa.1" : "| kaiku.1 usva.1 napa.1"));
+            double most = 0;
+            for (auto& block : each) { block.push_back (one()); most = std::max (most, block.back()); }
+            worst.push_back (most);
+            e.collect();
+            for (int i = 0; i < 11 * rate / 64; ++i) one(); // until the echoes of the place before have rung out
+            most = 0;
+            for (int i = 0; i < rate / 10 / 64; ++i) most = std::max (most, one());
+            calm.push_back (most);
+        }
+        std::sort (usual.begin(), usual.end());
+        std::sort (worst.begin(), worst.end());
+        std::sort (calm.begin(), calm.end());
+        // What the machine does beside this hits another block every time. What the code does hits the same.
+        double own = 0;
+        for (auto& block : each) { std::sort (block.begin(), block.end()); own = std::max (own, block[3]); }
+        std::cout << "    " << rate << " Hz, Tape and Plate, % of a block of 64 samples: usual " << usual[2000] << "; after a reorder " << own << " (target 60; the longest block, each taken as the middle of seven reorders). The longest of a single reorder: least " << worst[0] << ", middle " << worst[3] << ", most " << worst[6] << ". Of as many blocks without one: middle " << calm[3] << ", most " << calm[6] << "\n";
+        CHECK (own < 4 * 60);
+
+        for (const char* pedals : { "| kaiku.1 usva.1", "| kaiku.2 usva.2" }) // the second is Takatalvi's own delay and reverb, whose memory is emptied in one piece
+        {
+            e.setBoard (board (pedals));
+            std::vector<double> whole, some, last;
+            for (int k = 0; k < 10; ++k)
+            {
+                for (int i = 0; i < 3 * rate / 64; ++i) one();
+                e.collect();
+                const auto timed = [&] (auto&& f) { const auto start = Clock::now(); f(); return 100 * std::chrono::duration<double> (Clock::now() - start).count() / lasts; };
+                if (k % 2 == 0) { whole.push_back (timed ([&] { e.reset(); })); continue; }
+                double most = 0;
+                for (bool done = false; ! done;) most = std::max (most, timed ([&] { done = e.resetSome (64); }));
+                some.push_back (most);
+                last.push_back (timed ([&] { e.reset(); }) + one());
+            }
+            for (auto* v : { &whole, &some, &last }) std::sort (v->begin(), v->end());
+            std::cout << "      " << pedals << ", emptied at once " << whole[2] << "; a little at a time, the longest block " << some[2] << ", and the first that plays " << last[2] << "\n";
+            CHECK (last[2] < 4 * 60);
+        }
+    }
 }

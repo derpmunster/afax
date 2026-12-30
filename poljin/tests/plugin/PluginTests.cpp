@@ -156,6 +156,38 @@ TEST ("plugin", "bypassed, it is a wire that is as late as the plugin")
     CHECK_NEAR ("samples that differ", differ, 0, 0);
 }
 
+TEST ("plugin", "when a bypass ends nothing of before it is heard")
+{
+    // With only what stands behind the amp, whose own rest is not silent: the last blocks of a long bypass and of one that is
+    // shorter than the emptying takes.
+    const auto x = guitar (2);
+    for (const int bypassed : { 1, 400 })
+    {
+        PluginProcessor p, fresh;
+        for (auto* q : { &p, &fresh })
+        {
+            q->board().setOrder (board ("| kaiku.1 usva.1 kaiku.2 usva.2"));
+            set (*q, "amp_on", 0);
+            set (*q, "cab_on", 0);
+            set (*q, "ped_kaiku_1_voice", 1);
+            set (*q, "ped_usva_1_mode", 2);
+            q->setRateAndBufferSizeDetails (48000, 64);
+            q->prepareToPlay (48000, 64);
+        }
+        through (p, x, 64);
+        const Buffer silence (static_cast<std::size_t> (64 * bypassed) + 1024);
+        CHECK (through (p, Buffer (4800), 64).getRMSLevel (0, 2400, 2400) > 1e-4f); // it rings
+        set (p, "bypass", 1);
+        through (p, silence, 64);
+        set (p, "bypass", 0);
+        const auto after = through (p, Buffer (48000), 64);
+        CHECK (after.getMagnitude (0, after.getNumSamples()) < 1e-6f);
+        // And it plays again
+        const auto a = through (p, x, 64), b = through (fresh, x, 64);
+        CHECK_NEAR ("level after the bypass against a new one, dB", juce::Decibels::gainToDecibels (a.getRMSLevel (0, 0, a.getNumSamples()) / b.getRMSLevel (0, 0, b.getNumSamples())), 0, 0.5);
+    }
+}
+
 TEST ("plugin", "the host is told how long the board rings")
 {
     PluginProcessor p;

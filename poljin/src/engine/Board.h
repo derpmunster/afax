@@ -2,6 +2,7 @@
 // After Takatalvi's core/src/Board.h at 38f3e2b, with menus of more than one switch and pedals that say themselves
 // whether they have a tail. The method is the same; its tests came along in tests/BoardTests.cpp.
 #include "PedalParams.h"
+#include "SlowTwin.h"
 #include <array>
 #include <atomic>
 #include <functional>
@@ -80,6 +81,10 @@ public:
 
     // Audio thread.
     void reset() noexcept;
+    /** The same bit by bit, for when nobody listens and a block has no time for all: at least one pedal, and no more than
+        `tails` with a tail, whose memory is what takes long. Call it until it says true, and don't play in between. Then a reset()
+        costs little, because what is empty already is not emptied again. A new order or a full reset() starts it over. */
+    bool resetSome (int tails) noexcept;
     /** How many of the next n samples can be played in one run, after begin(). Less than n when a change ends in
         between, so that the block size makes no difference to when the next one begins, or to how the parts are
         added up. */
@@ -117,6 +122,7 @@ private:
         Source source;
         bool tail = false;
         std::unique_ptr<Processor> pedal;
+        SlowTwin* slow = nullptr;    ///< the same pedal, if its memory can be copied a little at a time
         std::array<float, PedalValues::kPerPedal> applied {};
 
         struct State
@@ -156,6 +162,7 @@ private:
     void take (Order*) noexcept;
     void finish() noexcept;
     void refresh (Stage&) noexcept;
+    void resetStage (Stage&) noexcept;
     void startStage (std::size_t lane, Stage&, const Lane& old, int offset) noexcept;
     void playLane (std::size_t lane, float* l, float* r, int n, const Context&) noexcept;
     void playStage (Stage&, float* l, float* r, int n, int offset, const Context&) noexcept;
@@ -180,6 +187,7 @@ private:
 
     // The audio thread's.
     Order *now_ = nullptr, *next_ = nullptr;
+    std::size_t resetAt_ = 0;                   ///< of resetSome(): how many stages are done
     int at_ = 0;                                ///< samples since the change began
     int copyEnd_ = 0, warmEnd_ = 0, fadeEnd_ = 0;
     int warm_ = 0, fade_ = 0, turn_ = 1, ring_ = 0, quiet_ = 0;

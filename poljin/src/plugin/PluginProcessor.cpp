@@ -97,6 +97,7 @@ void PluginProcessor::reset()
     std::fill (lateR_.begin(), lateR_.end(), 0.0f);
     lateAt_ = 0;
     through_ = bypass_->getValue() >= 0.5f ? 0.0f : 1.0f;
+    empty_ = true;
 }
 
 bool PluginProcessor::isBusesLayoutSupported (const BusesLayout& layout) const
@@ -120,13 +121,16 @@ void PluginProcessor::play (float* l, float* r, int n, const Transport& t) noexc
         std::swap (spareR_[k], lateR_[lateAt_]);
         if (++lateAt_ == lateL_.size()) lateAt_ = 0;
     }
-    if (off && through_ <= 0) // asleep
+    // Asleep. Meanwhile the engine is emptied, a little in each block. If the bypass ends before that is done, it lasts until then.
+    if (through_ <= 0 && (off || ! empty_))
     {
+        if (! empty_) empty_ = engine_.resetSome (n);
         std::copy_n (spareL_.data(), n, l);
         std::copy_n (spareR_.data(), n, r);
         return;
     }
-    if (! off && through_ <= 0) engine_.reset();
+    if (through_ <= 0) engine_.reset(); // quick now, and with every knob where it stands
+    empty_ = false;
     engine_.process (l, r, n, t);
     if (! off && through_ >= 1) return;
     for (int i = 0; i < n; ++i)

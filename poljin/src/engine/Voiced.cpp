@@ -11,6 +11,7 @@ Voiced::Voiced (PedalType t) : info_ (pedalInfo (t)) {}
 
 int Voiced::add (Circuit c)
 {
+    slow_.push_back (dynamic_cast<SlowTwin*> (c.sound.get()));
     circuits_.push_back (std::move (c));
     return static_cast<int> (circuits_.size()) - 1;
 }
@@ -84,14 +85,22 @@ void Voiced::hurry (bool on) noexcept
     for (auto& c : circuits_) c.sound->hurry (on);
 }
 
-bool Voiced::copyStateFrom (const Processor& other) noexcept
+bool Voiced::copy (const Processor& other, bool slowly) noexcept
 {
     const auto& o = static_cast<const Voiced&> (other);
     for (std::size_t i = 0; i < circuits_.size(); ++i) // the others start from silence anyway
         if (circuits_.size() == 1 || o.s_.runs[i] || static_cast<int> (i) == o.s_.now || static_cast<int> (i) == o.s_.next)
-            if (! circuits_[i].sound->copyStateFrom (*o.circuits_[i].sound)) return false;
+        {
+            const auto& from = *o.circuits_[i].sound;
+            if (! (slowly && slow_[i] != nullptr ? slow_[i]->startCopyFrom (from) : circuits_[i].sound->copyStateFrom (from))) return false;
+        }
     s_ = o.s_;
     return true;
+}
+
+void Voiced::finishCopy() noexcept
+{
+    for (auto* s : slow_) if (s != nullptr) s->finishCopy();
 }
 
 void Voiced::process (float* l, float* r, int n, const Context& c) noexcept
