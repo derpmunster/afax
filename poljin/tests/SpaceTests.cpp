@@ -1421,3 +1421,26 @@ TEST ("space", "harmonic: lows and highs take turns in time with the song, and t
         if (hz == 700) { CHECK_NEAR ("  all the way, degrees", most - least, 90, 12); }
     }
 }
+
+TEST ("space", "motion: no zipper while a knob is swept")
+{
+    // A host moves a knob in steps, one a block. Steps that are heard lie at the rate of the blocks and its multiples, far over a tone of
+    // 220 Hz, where nothing else is: from 5 kHz up, against the tone.
+    for (const auto& c : places())
+    {
+        if (c.type != PedalType::Revontuli && c.type != PedalType::Tuisku) continue;
+        std::cout << "    " << nameOf (c) << ":";
+        for (int k = 0; k < pedalInfo (c.type).numKnobs; ++k)
+        {
+            const auto x = sine (220, 4, 0.1f);
+            const auto p = make (c, {});
+            Stereo out { x, x };
+            run (*p, out, x, kRate, 64, 120, [&] (std::size_t at) { p->setParam (k, static_cast<float> (0.5 - 0.5 * std::cos (2 * std::numbers::pi * 2 * static_cast<double> (at) / kRate))); });
+            const auto z = powers (out.l, 1, 1 << 17);
+            const double over = band (z, 5000, 20000) - band (z, 180, 260);
+            std::cout << " " << pedalInfo (c.type).knobs[static_cast<std::size_t> (k)].name << " " << std::round (over);
+            CHECK (over < -70);
+        }
+        std::cout << " dB\n";
+    }
+}
