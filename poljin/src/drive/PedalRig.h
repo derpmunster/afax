@@ -1,5 +1,6 @@
 #pragma once
 #include "PedalParts.h"
+#include "Rest.h"
 #include <memory>
 
 namespace poljin::drive {
@@ -26,6 +27,7 @@ public:
     void prepare (double sampleRate, int) override
     {
         this->prepareKnobs (sampleRate);
+        rest_.prepare (sampleRate);
         jack_.set (20, 510, 1e6 / sampleRate); // 16 Hz
         loud_.prepare (sampleRate);
         match_.prepare (sampleRate);
@@ -36,6 +38,7 @@ public:
     void reset() noexcept override
     {
         this->resetKnobs();
+        rest_.wake();
         loud_.reset();
         match_.reset();
         fine_.clear();
@@ -43,7 +46,14 @@ public:
         tune (0);
         circuit_.clear();
     }
-    void process (float* l, float* r, int n, const tkt::Context&) noexcept override
+    void process (float* l, float* r, int n, const tkt::Context& c) noexcept override
+    {
+        rest_.look (Circuit::kKnobs, [this] (int i) { return this->target (i); });
+        rest_ (l, r, n, c, [this] (float* left, float* right, int m, const tkt::Context&) { run (left, right, m); });
+    }
+
+private:
+    void run (float* l, float* r, int n) noexcept
     {
         for (int i = 0; i < n; ++i)
         {
@@ -56,8 +66,6 @@ public:
             tkt::drive::give (y * D2 (this->level() * even_.next()), l[i], r[i]);
         }
     }
-
-private:
     void tune (int samples) noexcept
     {
         bool moved = samples == 0;
@@ -67,6 +75,7 @@ private:
         even_.go (match_.gain(), samples);
     }
 
+    Rest rest_;
     Couple jack_;
     tkt::drive::DriveLoudness loud_;
     tkt::drive::DriveMatch match_;

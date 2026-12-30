@@ -1,4 +1,5 @@
 #include "Green.h"
+#include "Rest.h"
 #include <pedals/DriveTools.h>
 
 namespace poljin {
@@ -77,6 +78,7 @@ public:
     void prepare (double sampleRate, int) override
     {
         prepareKnobs (sampleRate);
+        rest_.prepare (sampleRate);
         jack_.set (20, 510, 1e6 / sampleRate); // 16 Hz
         loud_.prepare (sampleRate);
         match_.prepare (sampleRate);
@@ -87,6 +89,7 @@ public:
     void reset() noexcept override
     {
         resetKnobs();
+        rest_.wake();
         loud_.reset();
         match_.reset();
         fine_.clear();
@@ -94,7 +97,14 @@ public:
         tune (0);
         circuit_.clear();
     }
-    void process (float* l, float* r, int n, const tkt::Context&) noexcept override
+    void process (float* l, float* r, int n, const tkt::Context& c) noexcept override
+    {
+        rest_.look (4, [this] (int i) { return target (i); });
+        rest_ (l, r, n, c, [this] (float* left, float* right, int m, const tkt::Context&) { run (left, right, m); });
+    }
+
+private:
+    void run (float* l, float* r, int n) noexcept
     {
         for (int i = 0; i < n; ++i)
         {
@@ -107,8 +117,6 @@ public:
             give (y * D2 (level() * even_.next()), l[i], r[i]);
         }
     }
-
-private:
     void tune (int samples) noexcept
     {
         if (samples == 0 || turned (Drive, Tone, Tight))
@@ -119,6 +127,7 @@ private:
         even_.go (match_.gain(), samples);
     }
 
+    poljin::drive::Rest rest_;
     poljin::drive::GreenCircuit::Coupling jack_; ///< at the input jack
     DriveLoudness loud_;
     DriveMatch match_;
