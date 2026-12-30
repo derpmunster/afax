@@ -46,6 +46,14 @@ void Style::bar (juce::Graphics& g, juce::Rectangle<float> area)
     write (g, "POLJIN", area.withTrimmedLeft (24.0f), font (17.0f, true).withExtraKerningFactor (0.18f), colours::frost);
 }
 
+void Style::strip (juce::Graphics& g, juce::Rectangle<float> area)
+{
+    g.setColour (colours::well);
+    g.fillRect (area);
+    g.setColour (colours::line);
+    g.fillRect (area.withTop (area.getBottom() - 1.0f));
+}
+
 void Style::board (juce::Graphics& g, const BoardView& v)
 {
     g.fillAll (colours::night);

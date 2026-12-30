@@ -37,3 +37,11 @@
 - **P19. Bypass is stronger than the tuner.** The tuner makes the output silent, as a tuner pedal does, but a bypassed Poljin always
   lets the sound through. The tuner reads in both cases.
 - **P20. `input_gain` belongs to the guitar.** The input step sets it, a project saves it, and no preset changes it.
+- **P21. Poljin is also an app of its own** (Eetu, 2026-12-30), in `src/app`, in place of JUCE's own window for it. What differs: nothing is
+  heard until it is turned on, as in JUCE, but the output is silenced and not the input, so that the bar, the tuner and Set input show the
+  guitar before. The consent belongs to one pair of devices. If a guitar interface is unplugged and the system goes over to the laptop's
+  microphone, it is silent. A mono guitar comes from one chosen input and goes to both sides.
+- **P22. No ASIO without Eetu.** JUCE 8.0.15 has the headers, but their license is either GPLv3, which a closed app can't use, or
+  Steinberg's own, which costs nothing and has to be signed before anything is given out, free or not. So the app uses WASAPI, which JUCE
+  has in three modes; the one with the short delay comes first. With a signed agreement it is `JUCE_ASIO=1` and a line in
+  `Devices::createAudioDeviceTypes`.

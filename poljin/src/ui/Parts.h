@@ -27,6 +27,8 @@ public:
     virtual InputStep& inputStep() noexcept = 0;
     /** Another number whenever sound has come in. */
     virtual std::uint32_t blocks() const noexcept = 0;
+    /** Poljin is an app of its own, with no host around it. */
+    virtual bool isApp() const noexcept { return false; }
 };
 
 } // namespace poljin::ui

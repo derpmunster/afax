@@ -23,10 +23,15 @@ add_test(NAME poljin_originals COMMAND ${CMAKE_COMMAND} -DDIR=${PROJECT_SOURCE_D
 
 if(POLJIN_BUILD_PLUGIN)
     file(GLOB plugin_test_sources CONFIGURE_DEPENDS plugin/*Tests.cpp)
-    add_executable(poljin_plugin_tests main.cpp AllocationCounter.cpp ${plugin_test_sources})
+    file(GLOB app_sources CONFIGURE_DEPENDS ${PROJECT_SOURCE_DIR}/src/app/*.cpp)
+    list(FILTER app_sources EXCLUDE REGEX "/Main.cpp$") # the tests start themselves
+    add_executable(poljin_plugin_tests main.cpp AllocationCounter.cpp ${plugin_test_sources} ${app_sources})
     # Reuses the plugin's JUCE without compiling the modules again, as in ÄfÄX's tests.
     target_link_libraries(poljin_plugin_tests PRIVATE Poljin poljin_measure poljin_flags Threads::Threads)
     target_include_directories(poljin_plugin_tests PRIVATE $<TARGET_PROPERTY:Poljin,INCLUDE_DIRECTORIES>)
-    target_compile_definitions(poljin_plugin_tests PRIVATE $<TARGET_PROPERTY:Poljin,COMPILE_DEFINITIONS> POLJIN_MAIN=runTests)
+    target_compile_definitions(poljin_plugin_tests PRIVATE $<TARGET_PROPERTY:Poljin,COMPILE_DEFINITIONS> POLJIN_MAIN=runTests
+        "POLJIN_APP=\"$<TARGET_FILE:Poljin_Standalone>\"")
+    add_dependencies(poljin_plugin_tests Poljin_Standalone)
     add_test(NAME poljin_plugin COMMAND poljin_plugin_tests plugin)
+    add_test(NAME poljin_app COMMAND poljin_plugin_tests app)
 endif()

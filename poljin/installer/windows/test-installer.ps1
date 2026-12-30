@@ -10,6 +10,9 @@ $ErrorActionPreference = 'Stop'
 $vst3 = "$env:CommonProgramFiles\VST3\Poljin.vst3"
 $clap = "$env:CommonProgramFiles\CLAP\Poljin.clap"
 $app = "$env:ProgramFiles\Poljin"
+$exe = "$app\Poljin.exe"
+$startMenu = "$env:ProgramData\Microsoft\Windows\Start Menu\Programs\Poljin.lnk"
+$desktop = "$env:PUBLIC\Desktop\Poljin.lnk"
 $imageLine = "$env:ProgramFiles\Image-Line"
 $fl = @("$imageLine\FL Studio 2025", "$imageLine\FL Studio 2026")
 $folders = $fl | ForEach-Object { "$_\Plugins\Fruity\Effects\Poljin" }
@@ -27,17 +30,33 @@ $fl | ForEach-Object { New-Item -ItemType Directory -Force "$_\Plugins\Fruity\Ef
 
 $silent = @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART')
 foreach ($round in 'installed', 'installed over itself') {
-    Check ((Run $Setup ($silent + "/LOG=`"$env:RUNNER_TEMP\install.log`"")) -eq 0) $round
-    foreach ($f in @("$vst3\Contents\x86_64-win\Poljin.vst3", $clap) + ($folders | ForEach-Object { "$_\Poljin_x64.dll" })) {
+    # The desktop icon only where it is asked for: the second time.
+    $icon = $round -ne 'installed'
+    $arguments = $silent + "/LOG=`"$env:RUNNER_TEMP\install.log`""
+    if ($icon) { $arguments += '/TASKS=desktopicon' }
+    Check ((Run $Setup $arguments) -eq 0) $round
+    foreach ($f in @("$vst3\Contents\x86_64-win\Poljin.vst3", $clap, $exe, $startMenu) + ($folders | ForEach-Object { "$_\Poljin_x64.dll" })) {
         Check (Test-Path -LiteralPath $f -PathType Leaf) $f
     }
+    Check ((Test-Path -LiteralPath $desktop) -eq $icon) "an icon on the desktop: $icon"
 }
 & $FlHost "$($folders[1])\Poljin_x64.dll"
 Check ($LASTEXITCODE -eq 0) 'the installed FL Studio plugin works'
 Check ((Run $Pluginval @('--strictness-level', '5', '--validate-in-process', "`"$vst3`"")) -eq 0) 'the installed VST3 works'
 
+# The app opens its window with no audio device on this machine, and closes like any other program.
+$p = Start-Process -FilePath $exe -PassThru
+$null = $p.Handle # or its exit code is lost
+for ($k = 0; $k -lt 120 -and -not $p.HasExited -and $p.MainWindowHandle -eq 0; $k++) { Start-Sleep -Milliseconds 250; $p.Refresh() }
+Check (-not $p.HasExited -and $p.MainWindowTitle -eq 'Poljin') 'the app opens'
+Start-Sleep -Seconds 2
+if (-not $p.HasExited) { $null = $p.CloseMainWindow() }
+Check ($p.WaitForExit(15000) -and $p.ExitCode -eq 0) 'the app closes'
+if (-not $p.HasExited) { $p.Kill() }
+Check (Test-Path -LiteralPath "$env:APPDATA\Poljin\Poljin.settings") 'the app remembers'
+
 Check ((Run "$app\unins000.exe" $silent) -eq 0) 'removed'
 for ($k = 0; $k -lt 40 -and (Test-Path $app); $k++) { Start-Sleep -Milliseconds 250 }
-foreach ($f in @($vst3, $clap, $app) + $folders) { Check (-not (Test-Path -LiteralPath $f)) "gone: $f" }
+foreach ($f in @($vst3, $clap, $app, $startMenu, $desktop) + $folders) { Check (-not (Test-Path -LiteralPath $f)) "gone: $f" }
 
 if ($failed) { Write-Host "$failed failed"; exit 1 }

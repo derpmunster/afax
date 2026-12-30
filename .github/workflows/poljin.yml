@@ -103,9 +103,10 @@ jobs:
           mkdir -p dist
           cp -R "$OUT/VST3/Poljin.vst3" "$OUT/CLAP/Poljin.clap" dist/
           if [ "$RUNNER_OS" = "macOS" ]; then
-            cp -R "$OUT/AU/Poljin.component" dist/
+            cp -R "$OUT/AU/Poljin.component" "$OUT/Standalone/Poljin.app" dist/
             (cd dist && ditto -c -k --sequesterRsrc . "../${{ matrix.artifact }}.zip")
           else
+            cp "$OUT/Standalone/Poljin.exe" dist/
             mkdir -p "dist/FL Studio"
             cp -R "$OUT/FL/Poljin" "dist/FL Studio/"
             (cd dist && 7z a -tzip -r "../${{ matrix.artifact }}.zip" . > /dev/null)
