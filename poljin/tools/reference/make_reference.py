@@ -74,15 +74,20 @@ def pedal(name):
     others = [o for o in defaults if o != drives and build(**{o: 0.0}) != build(**{o: 1.0})]
     with ThreadPoolExecutor(3) as pool:
         knobs = [{drives: d} for d in DRIVES] + [{k: v} for k in others for v in (0.0, 1.0)]
-        responses = [(k, pool.submit(response, build(**k), ["out"])) for k in knobs]
-        tones = [(k, f, volts, pool.submit(tone, build(**k), ["out"], f, volts, 0.5))
-                 for f, volts in ((220, 0.3), (1000, 0.3), (1000, 0.03)) for k in [{drives: d} for d in DRIVES]]
+        responses = [(k, pool.submit(response, build(**k), ["out"])) for k in knobs if name != "octave"]
+        notes = [(k, f, volts) for f, volts in ((220, 0.3), (1000, 0.3), (1000, 0.03)) for k in knobs[:len(DRIVES)]]
+        if name == "octave":
+            # A rectifier gives nothing at all for a very soft sound. In the place of a response: notes from low to high.
+            notes += [(dict(fuzz=0.0), f, 0.1) for f in (80, 400, 2000, 4000)] + [({k: v}, 220, 0.03) for k in others for v in (0.0, 1.0)]
+        tones = [(k, f, volts, pool.submit(tone, build(**k), ["out"], f, volts, 0.5)) for k, f, volts in notes]
         title = "".join(p.capitalize() for p in name.split("_"))
         with open(os.path.join(HERE, f"Reference{title}.h"), "w") as out:
             out.write("// Written by make_reference.py from ngspice. Don't edit.\n#pragma once\n#include \"Reference.h\"\n\nnamespace reference {\n\n")
-            out.write(f"inline constexpr PedalResponse k{title}Responses[] {{\n")
-            for k, job in responses: out.write(f"    {{ {row(k)}, {numbers(job.result()[0])} }},\n")
-            out.write(f"}};\n\ninline constexpr PedalTone k{title}Tones[] {{\n")
+            if responses:
+                out.write(f"inline constexpr PedalResponse k{title}Responses[] {{\n")
+                for k, job in responses: out.write(f"    {{ {row(k)}, {numbers(job.result()[0])} }},\n")
+                out.write("};\n\n")
+            out.write(f"inline constexpr PedalTone k{title}Tones[] {{\n")
             for k, f, volts, job in tones: out.write(f"    {{ {row(k)}, {f}, {volts}, {numbers(job.result()[0])} }},\n")
             out.write("};\n\n} // namespace reference\n")
 

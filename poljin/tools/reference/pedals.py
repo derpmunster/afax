@@ -198,6 +198,61 @@ CO4 c4 out 100n
 RO out 0 100k
 """
 
+def octave(fuzz=.7, tear=.4, body=.5, tone=.5):
+    """An ideal transformer. The diodes' own resistance is in the 2.2 k behind them. Followers around them."""
+    return f"""
+.model DGO D(IS=2.6u N=1.6)
+CI in p 100n
+RI p 0 1MEG
+{opamp('1', 'p', 'm', 'o', -4.2, 4.2)}RF o m 470k
+CF o m 100p
+R1 m l {1e3 * 100 ** (1 - fuzz)}
+CL l 0 1u
+CT o t 1u
+RT t 0 100k
+EA a 0 t 0 1
+EB b 0 0 t 1
+DA a c DGO
+DB b c DGO
+RC c d 2.2k
+RL d k 22k
+VK k 0 {1.2 * tear ** 2}
+EF f 0 d 0 1
+CO f out 1u
+RO out 0 100k
+"""
+
+def box(gain=.6, low=.5, mid=.5, high=.5):
+    """The MOSFETs without capacitances, their body diodes drawn beside them. The second amplifier is a plain gain of 1."""
+    return f"""
+.model MN NMOS(LEVEL=1 VTO=2 KP=.1 IS=1e-20)
+.model DB D(IS=1p N=1.1)
+.model DGO D(IS=2.6u RS=6.5 N=1.6)
+CI in p 22n
+RI p 0 1MEG
+{opamp('1', 'p', 'm', 'o', -4.2, 4.2)}RF o m {18e3 + 1e6 * taper(gain)}
+CF o m 220p
+R1 m l 2.2k
+CL l 0 100n
+CD o d1 1u
+RD d1 d 10k
+RL d 0 100k
+M1 d d x x MN W=1u L=1u
+DB1 x d DB
+M2 y y x x MN W=1u L=1u
+DB2 x y DB
+DG1 0 y DGO
+DG2 y 0 DBY
+.model DBY D(IS=1 N=.01)
+RX x 0 1G
+EF f 0 d 0 1
+RT f t {1e3 + 33e3 * (1 - high) ** 2}
+CT t 0 10n
+EG g 0 t 0 1
+CO g out 1u
+RO out 0 100k
+"""
+
 # circuit, its knobs' defaults, the one that drives
 PEDALS = {
     "gold": (gold, dict(drive=.2, tone=.5, tight=.6), "drive"),
@@ -206,4 +261,6 @@ PEDALS = {
     "rodent": (rodent, dict(gain=.6, low=.5, mid=.5, high=.5), "gain"),
     "round": (round_, dict(fuzz=.7, tear=.4, body=.5, tone=.5), "fuzz"),
     "wall": (wall, dict(fuzz=.7, tear=.4, body=.5, tone=.5), "fuzz"),
+    "octave": (octave, dict(fuzz=.7, tear=.4, body=.5, tone=.5), "fuzz"),
+    "box": (box, dict(gain=.6, low=.5, mid=.5, high=.5), "gain"),
 }

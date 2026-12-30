@@ -2,6 +2,7 @@
 #include "Tubes.h"
 #include <pedals/DriveTools.h>
 #include <array>
+#include <vector>
 
 /** What the pedals' circuits are put together from. Units as in Network.h: V, mA, kilohm, nF, microseconds. Left and right
     beside each other. Every value stands for the middle of a step, so capacitors go by the implicit midpoint rule, which
@@ -69,6 +70,45 @@ struct SmoothRamp
         over = nowOver; x = now.at; y = height;
         return out;
     }
+};
+
+/** Any curve with the area under it and the area under that, for a Smooth: what a formula can't give is looked up. The cells
+    lie from 0 to `to`; an even curve needs only that half, and an odd one too. */
+class DeepCurve
+{
+public:
+    DeepCurve() = default;
+    template <typename F> DeepCurve (double to, int cells, F&& f) : to_ (to * (1 - 1e-9)), width_ (to / cells), per_ (cells / to), cells_ (static_cast<std::size_t> (cells))
+    {
+        double area = 0, deep = 0;
+        for (int i = 0; i < cells; ++i)
+        {
+            // Four points of a cubic give it back.
+            const double p = f (width_ * i), q = f (width_ * (i + 1)), a = f (width_ * (i + 1.0 / 3)), b = f (width_ * (i + 2.0 / 3));
+            Cell& now = cells_[static_cast<std::size_t> (i)];
+            now = { p, (-11 * p + 18 * a - 9 * b + 2 * q) / 2, (18 * p - 45 * a + 36 * b - 9 * q) / 2, (-9 * p + 27 * a - 27 * b + 9 * q) / 2, area, deep };
+            deep += width_ * (area + width_ * (now[0] / 2 + now[1] / 6 + now[2] / 12 + now[3] / 20));
+            area += width_ * (now[0] + now[1] / 2 + now[2] / 3 + now[3] / 4);
+        }
+    }
+    struct Point { D2 y, area, deep; };
+    /** Of the positive half; `size` isn't below 0. */
+    Point operator() (D2 size) const noexcept
+    {
+        const D2 u = min (size, D2 (to_)) * D2 (per_);
+        const auto i = whole (u);
+        const D2 t = u - i.back, w (width_);
+        const Cell &a = cells_[static_cast<std::size_t> (i.l)], &b = cells_[static_cast<std::size_t> (i.r)];
+        const auto c = [&] (std::size_t k) { return D2 (a[k], b[k]); };
+        const D2 c0 = c (0), c1 = c (1), c2 = c (2), c3 = c (3), area = c (4);
+        return { c0 + t * (c1 + t * (c2 + t * c3)),
+                 area + w * t * (c0 + t * (c1 * D2 (0.5) + t * (c2 * D2 (1.0 / 3) + t * c3 * D2 (0.25)))),
+                 c (5) + w * t * (area + w * t * (c0 * D2 (0.5) + t * (c1 * D2 (1.0 / 6) + t * (c2 * D2 (1.0 / 12) + t * c3 * D2 (0.05))))) };
+    }
+private:
+    using Cell = std::array<double, 6>;
+    double to_ = 1, width_ = 1, per_ = 1;
+    std::vector<Cell> cells_;
 };
 
 /** A coupling capacitor into a resistance, both ends' resistances in one. */
