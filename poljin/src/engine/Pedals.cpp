@@ -1,5 +1,6 @@
 #include "Voiced.h"
 #include "drive/Green.h"
+#include "dynamics/Dynamics.h"
 #include "drive/Modes.h"
 #include "space/Space.h"
 #include "unique/Unique.h"
@@ -18,7 +19,7 @@ static constexpr std::array<PedalInfo, kNumPedalTypes> table { {
       { { { "mode", "Mode", { "Clean string", "Own input" }, 2 } } }, 1, false },
     { PedalType::Paine, "paine", "Paine", "Compressor", "Compressor with the untouched sound blended back in",
       { { { "squeeze", "Squeeze", 0.5f }, { "attack", "Attack", 0.4f }, { "release", "Release", 0.4f }, { "blend", "Blend", 0.6f }, { "level", "Level", 0.5f } } }, 5,
-      { { { "mode", "Mode", { "Blend" }, 1 } } }, 1, false },
+      { { { "mode", "Mode", { "Blend", "Country squash", "Studio opto", "Studio FET" }, 4 } } }, 1, false },
     { PedalType::Isku, "isku", "Isku", "Attack Shaper", "Makes the start of each stroke harder or softer",
       { { { "strike", "Strike", 0.7f }, { "body", "Body", 0.5f }, { "focus", "Focus", 0.5f }, { "level", "Level", 0.5f } } }, 4,
       {}, 0, false },
@@ -82,6 +83,12 @@ std::unique_ptr<Processor> makePedal (PedalType t)
 {
     auto v = std::make_unique<Voiced> (t);
     if (static_cast<int> (t) < tkt::kNumPedalTypes) takatalvi (*v, t);
+    if (t == PedalType::Paine)
+    {
+        v->at (1, 0, v->add ({ makeCountrySquash() }));
+        v->at (2, 0, v->add ({ makeStudioOpto() }));
+        v->at (3, 0, v->add ({ makeStudioFet() }));
+    }
     if (t == PedalType::Pakkanen)
     {
         v->at (2, 0, v->add ({ makeGreenDrive() }));
