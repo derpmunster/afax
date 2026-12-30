@@ -95,46 +95,40 @@ template <typename V>
 class SpeakerLoad
 {
 public:
-    void prepare (double h, double c, double l, double coilR, double edgeR, double edgeL, double coneR, double coneL, double coneC) noexcept
+    /** What depends on the length of a step. */
+    struct Pace
     {
-        gc_ = 2 * c / h;
-        gc2_ = 2 * coneC / h;
-        z1_ = 1 / (1 / edgeR + h / (2 * edgeL));
-        z2_ = 1 / (1 / coneR + h / (2 * coneL) + gc2_);
-        row_ = 1 / (coilR + z1_ + z2_);
-        z_ = 1 / (gc_ + h / (2 * l) + row_);
-        l_ = h / l;
-        l1_ = h / edgeL;
-        l2_ = h / coneL;
-        clear();
-    }
+        Pace() = default;
+        Pace (double h, double c, double l, double coilR, double edgeR, double edgeL, double coneR, double coneL, double coneC) noexcept
+            : gc (2 * c / h), gc2 (2 * coneC / h), z1 (1 / (1 / edgeR + h / (2 * edgeL))), z2 (1 / (1 / coneR + h / (2 * coneL) + gc2)),
+              row (1 / (coilR + z1 + z2)), z (1 / (gc + h / (2 * l) + row)), i (h / l), i1 (h / edgeL), i2 (h / coneL) {}
+        double gc = 0, gc2 = 0, z1 = 1, z2 = 1, row = 1, z = 1, i = 0, i1 = 0, i2 = 0;
+    };
     void clear() noexcept { e_ = i_ = i1_ = i2_ = v2_ = j2_ = held_ = V (0.0); }
-    /** Its voltage after this step if no current came. */
-    V open() noexcept
+    /** Its voltage after this step if no current came. Each mA adds 2 z to that. */
+    V open (const Pace& p) noexcept
     {
-        j2_ = V (gc2_) * v2_ - i2_;
-        held_ = V (z2_) * j2_ - V (z1_) * i1_;
-        return V (2 * z_) * (V (gc_) * e_ - i_ + held_ * V (row_)) - e_;
+        j2_ = V (p.gc2) * v2_ - i2_;
+        held_ = V (p.z2) * j2_ - V (p.z1) * i1_;
+        return V (2 * p.z) * (V (p.gc) * e_ - i_ + held_ * V (p.row)) - e_;
     }
-    /** What each mA adds to that. */
-    double reach() const noexcept { return 2 * z_; }
-    void finish (V e) noexcept
+    void finish (const Pace& p, V e) noexcept
     {
-        const V middle = (e + e_) * V (0.5), current = (middle - held_) * V (row_), v2 = (current + j2_) * V (z2_);
-        i1_ = i1_ + V (l1_ * z1_) * (current - i1_);
-        i2_ = i2_ + V (l2_) * v2;
+        const V middle = (e + e_) * V (0.5), current = (middle - held_) * V (p.row), v2 = (current + j2_) * V (p.z2);
+        i1_ = i1_ + V (p.i1 * p.z1) * (current - i1_);
+        i2_ = i2_ + V (p.i2) * v2;
         v2_ = v2 + v2 - v2_;
-        i_ = i_ + V (l_) * middle;
+        i_ = i_ + V (p.i) * middle;
         e_ = e;
     }
-    template <typename W> void widenFrom (const SpeakerLoad<W>& o) noexcept
+    /** Calls f with each voltage and current of one and the same of another. */
+    template <typename O, typename F> void each (const O& o, F&& f) noexcept
     {
-        widen (o.e_, e_); widen (o.i_, i_); widen (o.i1_, i1_); widen (o.i2_, i2_); widen (o.v2_, v2_); widen (o.j2_, j2_); widen (o.held_, held_);
+        f (e_, o.e_); f (i_, o.i_); f (i1_, o.i1_); f (i2_, o.i2_); f (v2_, o.v2_); f (j2_, o.j2_); f (held_, o.held_);
     }
 
 private:
     template <typename> friend class SpeakerLoad;
-    double gc_ = 0, gc2_ = 0, z1_ = 1, z2_ = 1, row_ = 1, z_ = 1, l_ = 0, l1_ = 0, l2_ = 0;
     V e_, i_, i1_, i2_, v2_, j2_, held_;
 };
 
@@ -143,20 +137,45 @@ class PowerStage
 {
     using Pair = PairOf<V>;
     using P = typename Pair::Type;      ///< something of both power tubes
+    /** What depends on the length of a step. */
+    struct Pace { double h = 5.2, stays = 0, was = 0, is = 1; typename SpeakerLoad<V>::Pace load; Network<V, 1, 1> back; };
+
+    struct State
+    {
+        V in, e, before, older;         ///< at its grid, at the load, and that one and two steps ago
+        V foot, plate, second;          ///< the inverter's foot, and the supply for the plates and for the screens
+        V back;                         ///< in the feedback's capacitor
+        P out, plates, coupled;         ///< the inverter's plates, the same without their capacitance, and what the capacitors behind them hold
+        SpeakerLoad<V> load;
+        Mean<P> mean;
+        template <typename O, typename F> void each (const O& o, F&& f) noexcept
+        {
+            f (in, o.in); f (e, o.e); f (before, o.before); f (older, o.older); f (foot, o.foot); f (plate, o.plate); f (second, o.second);
+            f (back, o.back); f (out, o.out); f (plates, o.plates); f (coupled, o.coupled); load.each (o.load, f);
+        }
+    };
 
 public:
     void prepare (const PowerCurves& c, double h) noexcept
     {
         c_ = &c;
-        h_ = h;
-        quick_ = h / (h + kPlates);
+        whole_.h = h;
+        part_.h = h / kParts;
         const auto& p = c.parts;
         screens_ = p.tube.kg1 / (2 * p.tube.kg2);
         toJack_ = 2 / std::sqrt (p.load * 1000 / 8);
         // Half of the winding stands for all of it.
         const double m = p.load / 4 / 0.008; // times larger than at the jack
         const double w = 2e-6 * tkt::tone::kPi * p.speakerPeakHz, peak = p.speakerPeak * 0.001 * m, coil = peak / (w * p.speakerQ);
-        load_.prepare (h, 1.9, 6250, 0.0064 * m, 0.022 * m, 0.6 * m, peak, coil, 1 / (w * w * coil));
+        for (Pace* pace : { &whole_, &part_ })
+        {
+            // exactly right for a voltage that goes from one value to the next in a straight line
+            const double x = pace->h / kPlates, stays = std::exp (-x);
+            pace->stays = stays;
+            pace->was = (1 - stays) / x - stays;
+            pace->is = 1 - (1 - stays) / x;
+            pace->load = { pace->h, 1.9, 6250, 0.0064 * m, 0.022 * m, 0.6 * m, peak, coil, 1 / (w * w * coil) };
+        }
         rest_ = 2 * screens_ * p.idle / std::atan (p.supply / p.tube.kvb);
         presence (0.5, 0);
         sag (0.5, 0);
@@ -171,25 +190,27 @@ public:
         plan.r (1, -1, 5 * amount + 0.001);
         plan.c (1, -1, 100);
         plan.in (0);
-        back_.go (plan.solve (h_), 0, samples);
+        whole_.back.go (plan.solve (whole_.h), 0, samples);
+        part_.back.go (plan.solve (part_.h), 0, samples);
     }
     /** The supply's own resistance. At rest its voltage is the same wherever the knob stands. */
     void sag (double amount, int samples) noexcept { source_.go (1 / (0.015 * std::pow (50.0, amount)), samples); }
     void clear() noexcept
     {
-        load_.clear();
-        back_.clear();
-        e_ = before_ = older_ = foot_ = V (0.0);
-        out_ = coupled_ = P (0.0);
-        plate_ = second_ = V (c_->parts.supply);
+        s_.load.clear();
+        whole_.back.clear();
+        part_.back.clear();
+        s_.in = s_.e = s_.before = s_.older = s_.foot = s_.back = V (0.0);
+        s_.out = s_.plates = s_.coupled = P (0.0);
+        s_.plate = s_.second = V (c_->parts.supply);
         stretch_ = V (1.0);
-        mean_.start (c_->drive, c_->bias);
+        s_.mean.start (c_->drive, c_->bias);
     }
     /** The current that the inverter's grid draws when it would stand at `open` without it. `feed` is made with
         gridShare(), because the cathode follows the grid and takes a part of every step away. */
     V inverterGrid (const GridCurrent& diode, V open, const GridCurrent::Feed& feed) const noexcept
     {
-        const V x = open - back_.held() - back_.reach() * V (toJack_ / c_->parts.feedback) * e_;
+        const V x = open - whole_.back.held() - whole_.back.reach() * V (toJack_ / c_->parts.feedback) * s_.e;
         if (biggest (x) < c_->draws) return V (0.0);
         // It can only pull the grid down to where it begins to draw.
         return min (diode (x - c_->inverter.height (c_->inverter.find (x), 2), feed), max (x - V (c_->draws), V (0.0)) * V (1 / feed.r));
@@ -199,59 +220,115 @@ public:
     double gridShare() const noexcept { return c_->share; }
     /** The foot of the cathode resistor, where the grid's 1 M ends, against its rest. It follows the grid, so the grid
         hardly loads what stands in front of it. */
-    V foot() const noexcept { return foot_; }
+    V foot() const noexcept { return s_.foot; }
 
-    /** One step from the voltage at the inverter's grid to the voltage at the jack. */
+    /** One step from the voltage at the inverter's grid to the voltage at the jack, given as its mean over the step.
+        Where the tubes switch over, the voltage crosses all it has within a step or two, and points that far apart fold
+        what lies above them down into the sound. So wherever it leaves its course, the step is taken again in parts. */
     V operator() (V in, double hurry) noexcept
     {
+        whole_.back.slide();
+        part_.back.slide();
+        const V perSource (source_.next()), half (0.5), last = s_.e;
+        stretch_ = stretch_ * (V (2.0) - stretch_ * s_.second * V (1 / c_->parts.supply)); // the reciprocal, one step nearer
+        const double off = step (whole_, in, perSource, hurry, false);
+        V sum = (last + s_.e) * half;
+        if (off > kLeaves)
+        {
+            // Between one and two times the limit both ways are mixed, so that a hair more or less never makes a break.
+            const bool both = off < 2 * kLeaves;
+            const State whole = s_;
+            if (both) s_ = spare_;
+            s_.older = s_.e - (s_.e - s_.older) * V (2.0 / kParts);   // the same way, in smaller steps
+            s_.before = s_.e - (s_.e - s_.before) * V (1.0 / kParts);
+            const V by = (in - s_.in) * V (1.0 / kParts);
+            V parts (0.0);
+            for (int i = 0; i < kParts; ++i)
+            {
+                const V from = s_.e;
+                step (part_, s_.in + by, perSource, hurry, true);
+                parts = parts + (from + s_.e) * V (0.5 / kParts);
+            }
+            s_.older = s_.e - (s_.e - s_.older) * V (kParts / 2.0);
+            s_.before = s_.e - (s_.e - s_.before) * V (kParts);
+            if (both)
+            {
+                const double share = off / kLeaves - 1;
+                s_.each (whole, [share] (auto& to, const auto& from) { using T = std::remove_reference_t<decltype (to)>; to = from + (to - from) * T (share); });
+                s_.mean.x = whole.mean.x + (s_.mean.x - whole.mean.x) * P (share);
+                s_.mean.area = c_->drive.area (c_->drive.find (s_.mean.x));
+                parts = sum + (parts - sum) * V (share);
+            }
+            sum = parts;
+        }
+        return sum * V (toJack_);
+    }
+
+private:
+    /** Goes one step and says how far the voltage was from its course, in V. Unless it has to go `anyway` it stops when
+        that is more than twice the limit, and keeps the old state in spare_ when it is more than the limit. */
+    double step (Pace& pace, V in, V perSource, double hurry, bool anyway) noexcept
+    {
         const auto& c = *c_;
+        const double h1 = pace.h;
         const V one (1.0), none (0.0), slow (hurry);
-        const P quick (quick_);
-        back_.slide();
-        back_.step();
-        back_.add (0, V (toJack_ / c.parts.feedback) * e_); // the last one, as good as the middle at these speeds
-        const V beta = back_.reach() * V (toJack_ / c.parts.feedback), rest = in - back_.held();
-        stretch_ = stretch_ * (V (2.0) - stretch_ * second_ * V (1 / c.parts.supply)); // the reciprocal, one step nearer
+        const P is (pace.is), before = P (pace.stays) * s_.out + P (pace.was) * s_.plates;
+        pace.back.x[0] = s_.back;
+        pace.back.step();
+        pace.back.add (0, V (toJack_ / c.parts.feedback) * s_.e); // the last one, as good as the middle at these speeds
+        const V beta = pace.back.reach() * V (toJack_ / c.parts.feedback), rest = in - pace.back.held();
         const P stretch = Pair::both (stretch_), bias (c.bias);
-        const V off = second_ * V (1 / c.parts.supply) - one, ex (c.parts.tube.ex);
+        const V off = s_.second * V (1 / c.parts.supply) - one, ex (c.parts.tube.ex);
         const P strength = Pair::both (one + off * ex * (one + off * (ex - one) * V (0.5)));
-        const P toCoupled (h_ / c.parts.coupling * hurry);
-        const V free = load_.open(), r (load_.reach()), k (c.parts.tube.kvb), last = e_;
-        const P kk = Pair::both (k * k), perK (1 / c.parts.tube.kvb), plate = Pair::both (plate_), sides = Pair::join (one, V (-1.0));
+        const P toCoupled (h1 / c.parts.coupling * hurry);
+        const V free = s_.load.open (pace.load), r (2 * pace.load.z), k (c.parts.tube.kvb), last = s_.e;
+        const P kk = Pair::both (k * k), perK (1 / c.parts.tube.kvb), plate = Pair::both (s_.plate), sides = Pair::join (one, V (-1.0)), zero (0.0), under (kUnder / c.parts.tube.kvb);
         const V bends = r * stretch_ * Pair::first (strength) * beta;
 
         // What voltage at the load fits with itself? It decides how much the plates can pull, and it comes back to the
         // inverter. The higher it is, the more it holds itself down on both ways, so there is one answer, and these are
         // Newton's steps to it. An answer always lies between two voltages that were tried or the ends; a step that
         // would leave them, or a search that takes long, halves the space instead, so it always ends.
-        V high = plate_ * V (8.0), low = none - high, e = max (min (V (3.0) * (e_ - before_) + older_, high), low), next;
-        P out, h, dh, d, current, open, g;
+        V high = s_.plate * V (8.0), low = none - high, e = max (min (V (3.0) * (s_.e - s_.before) + s_.older, high), low), next;
+        P out, plates, steep, h, dh, d, current, open, g, pulls;
         Mean<P> mean;
+        double first = 0;
         for (int round = 1; ; ++round)
         {
             // The inverter, and 47 pF between its plates with what the next grids add
             const V back = beta * e;
             const auto s = c.inverter.find (rest - back);
-            d = quick * c.inverter.slopes (s);
-            out = out_ + quick * (c.inverter.heights (s) - out_);
-            foot_ = in - rest + back + c.inverter.height (s, 2) * V (c.toFoot) - V (c.footRest);
+            steep = c.inverter.slopes (s);
+            plates = c.inverter.heights (s);
+            d = is * steep;
+            out = before + is * plates;
+            s_.foot = in - rest + back + c.inverter.height (s, 2) * V (c.toFoot) - V (c.footRest);
 
             // The power tubes' grids. The curve is for one screen voltage, and another one only stretches it.
-            open = out - coupled_;
+            open = out - s_.coupled;
             const auto spot = c.drive.find ((bias + open) * stretch);
             h = Curve::height (spot);
             dh = c.drive.slope (spot);
-            mean = mean_;
+            mean = s_.mean;
             current = mean (c.drive, spot, h, dh) * strength;
 
-            // The plates pull at the load from both ends.
+            // The plates pull at the load from both ends. When the load swings one of them under its cathode it is held
+            // as by a diode there. That doesn't depend on the grid, or there could be two answers.
             const P v = plate + sides * Pair::both (e);
             g = atanOf (v * perK);
-            const P gives = current / (kk + v * v), pulls = current * g, way = g * mean.lean * d;
+            const P gives = pick (v, zero, current / (kk + v * v), under * perK);
+            pulls = pick (v, zero, current * g, under * v);
+            const P way = max (g, zero) * mean.lean * d;
             const V wrong = e - free - r * (Pair::second (pulls) - Pair::first (pulls));
             const V step = wrong / (one + r * k * (Pair::second (gives) + Pair::first (gives)) + bends * (Pair::second (way) - Pair::first (way)));
             next = e - step;
-            if (biggest (abs (step)) < near_ || round == kRounds) break;
+            const double size = biggest (abs (wrong));
+            if (round == 1)
+            {
+                first = size;
+                if (! anyway && size > kLeaves) { if (size >= 2 * kLeaves) return first; spare_ = s_; }
+            }
+            if (size < near_ || round == kRounds) break;
             low = pick (wrong, none, low, e);
             high = pick (wrong, none, e, high);
             const V middle = (low + high) * V (0.5);
@@ -259,53 +336,56 @@ public:
             next = pick (next, low, next, middle);
             e = pick (high, next, next, middle);
         }
-        const P by = d * Pair::both (beta * (e - next)); // the last step is so small that everything goes along in a straight line
+        const P way = Pair::both (beta * (e - next)), by = d * way; // the last step is so small that everything goes along in a straight line
         e = next;
         const P coupled = toCoupled * open * P (1 / PowerCurves::kLeak);
-        coupled_ = coupled_ + coupled;
-        if (biggest (open) > -c.bias - 0.5) coupled_ = coupled_ + toCoupled * c.grid (bias + open);
-        out_ = out + by;
-        mean_ = mean;
-        mean_.nudge (by * stretch, h, dh);
-        load_.finish (e);
-        older_ = before_;
-        before_ = last;
-        e_ = e;
+        s_.coupled = s_.coupled + coupled;
+        if (biggest (open) > -c.bias - 0.5) s_.coupled = s_.coupled + toCoupled * c.grid (bias + open);
+        s_.out = out + by;
+        s_.plates = plates + steep * way;
+        s_.mean = mean;
+        s_.mean.nudge (by * stretch, h, dh);
+        s_.load.finish (pace.load, e);
+        s_.older = s_.before;
+        s_.before = last;
+        s_.e = e;
 
         // The supply
-        const V perSource (source_.next()), toScreens = (plate_ - second_) * V (1 / kChoke);
-        const P pulls = current * g;
-        plate_ = max (plate_ + V (h_ / kReservoir) * slow * ((V (c.parts.supply) - plate_) * perSource + V (2 * c.parts.idle) - Pair::first (pulls) - Pair::second (pulls) - toScreens), V (50.0));
-        second_ = max (second_ + V (h_ / kSecond) * slow * (toScreens - (Pair::first (current) + Pair::second (current)) * V (screens_) + V (rest_)), V (50.0));
-        return e_ * V (toJack_);
+        const V toScreens = (s_.plate - s_.second) * V (1 / kChoke);
+        s_.plate = max (s_.plate + V (h1 / kReservoir) * slow * ((V (c.parts.supply) - s_.plate) * perSource + V (2 * c.parts.idle) - Pair::first (pulls) - Pair::second (pulls) - toScreens), V (50.0));
+        s_.second = max (s_.second + V (h1 / kSecond) * slow * (toScreens - (Pair::first (current) + Pair::second (current)) * V (screens_) + V (rest_)), V (50.0));
+        s_.back = pace.back.x[0];
+        s_.in = in;
+        return first;
     }
 
+public:
     /** One sound becomes two, from here on. */
     template <typename W> void widenFrom (const PowerStage<W>& o) noexcept
     {
-        load_.widenFrom (o.load_);
-        back_.widenFrom (o.back_);
+        whole_.back.widenFrom (o.whole_.back);
+        part_.back.widenFrom (o.part_.back);
         source_ = o.source_;
-        mean_.widenFrom (o.mean_);
-        widen (o.e_, e_); widen (o.before_, before_); widen (o.older_, older_); widen (o.stretch_, stretch_); widen (o.foot_, foot_);
-        widen (o.plate_, plate_); widen (o.second_, second_); widen (o.out_, out_); widen (o.coupled_, coupled_);
+        widen (o.stretch_, stretch_);
+        s_.mean.widenFrom (o.s_.mean);
+        s_.each (o.s_, [] (auto& to, const auto& from) { widen (from, to); });
     }
 
 private:
     template <typename> friend class PowerStage;
     static constexpr double kReservoir = 47000, kSecond = 20000, kChoke = 1; ///< nF and kilohms
+    static constexpr double kUnder = 200;   ///< mA for each kvb under the cathode
     static constexpr double kPlates = 5.5; ///< microseconds
-    static constexpr int kRounds = 200;
+    static constexpr int kRounds = 200, kParts = 4;
+    static constexpr double kLeaves = 1; ///< V at the plates, of over 400
 
     const PowerCurves* c_ = nullptr;
-    double near_ = 0.5;                 ///< V at the plates. What is left after such a step is its square, far less
-    double h_ = 5.2, toJack_ = 0.1, screens_ = 0.1, quick_ = 1, rest_ = 0;
-    SpeakerLoad<V> load_;
-    Network<V, 1, 1> back_;
+    double near_ = 0.01;                 ///< V at the plates. What is left after such a step is its square, far less
+    double toJack_ = 0.1, screens_ = 0.1, rest_ = 0;
+    Pace whole_, part_;
     tkt::tone::Ramp source_;
-    Mean<P> mean_;
-    V e_, before_, older_, stretch_, foot_, plate_, second_;
-    P out_, coupled_;                   ///< the inverter's plates, and what the capacitors behind them hold
+    V stretch_;                         ///< the supply over what the screens have now
+    State s_, spare_;
 };
 
 } // namespace poljin::drive

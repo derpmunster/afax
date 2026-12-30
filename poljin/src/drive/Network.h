@@ -191,6 +191,7 @@ public:
     V b (std::size_t state, std::size_t input) const noexcept { return number (state, N + input); }
     /** The node's voltage after step(), still without an input ... */
     V held() const noexcept { return held_; }
+    void hold (const Network& o) noexcept { held_ = o.held_; }
     /** ... and what each mA of an input adds to it by the end of the step. */
     V reach (std::size_t input = 0) const noexcept { return number (N, N + input); }
 
