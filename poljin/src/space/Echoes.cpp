@@ -174,8 +174,8 @@ public:
     {
         const D2 line = out_ (read (0));
         far_ = followed (far_, line);
-        heard = line * max (far_, D2 (kLeast));
-        const D2 pressed = in_ (thin_ (x + heard * D2 (again))) / max (near_, D2 (kLeast));
+        heard = line * pressedBy (far_);
+        const D2 pressed = in_ (thin_ (x + heard * D2 (again))) / pressedBy (near_);
         const D2 kept = bend_ (pressed * D2 (1 / kFull)) * D2 (kFull);
         near_ = followed (near_, kept);
         const double left = rng_.bipolar(), right = rng_.bipolar();
@@ -184,6 +184,8 @@ public:
 
 private:
     static constexpr double kBuckets = 16384, kQ = 0.62, kLeast = 0.03, kFull = 1.35;
+    /** The level that the sound is pressed by, never under kLeast. It gets there round a bend: a corner in it is a tick in the echo. */
+    static D2 pressedBy (D2 level) noexcept { return root (level * level + D2 (kLeast * kLeast)); }
     D2 followed (D2 now, D2 x) const noexcept
     {
         const D2 level = abs (x);

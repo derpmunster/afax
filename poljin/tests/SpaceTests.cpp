@@ -377,6 +377,22 @@ TEST ("space", "echo: another time bends the pitch and arrives, without a click"
     CHECK_NEAR ("three seconds after the change, ms", lateness (out.l, sound, 4.25, 0.05) - 4000, 250, 1);
 }
 
+TEST ("space", "buckets: the first echo after silence has no corner in it")
+{
+    const double rate = 44100;
+    Buffer x (static_cast<std::size_t> (rate));
+    int clicks = 0;
+    for (const double hz : { 110.0, 220.0, 330.0 })
+        for (const double level : { 0.05, 0.15, 0.5 })
+            for (const double time : { 0.1, 0.29, 0.4 })
+            {
+                for (std::size_t i = 0; i < x.size(); ++i) x[i] = static_cast<float> (level * std::sin (2 * std::numbers::pi * hz * static_cast<double> (i) / rate));
+                auto out = play (*make (Place { PedalType::Kaiku, 1, 2 }, { { Time, time }, { Duck, 0 }, { EchoBlend, 1 } }, rate), x, rate);
+                clicks += static_cast<int> (measure::clicks (out.l, rate).size());
+            }
+    CHECK_NEAR ("clicks", clicks, 0, 0);
+}
+
 TEST ("space", "tape: echoes stay on the beat while the tempo moves")
 {
     // 100 to 140 bpm in ten seconds. An echo of a quarter note comes when a beat has passed.
