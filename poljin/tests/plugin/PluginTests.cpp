@@ -446,12 +446,14 @@ TEST ("plugin", "menus show and set the place that the engine hears")
     for (const char* id : { "ped_usva_1_mode", "ped_kaiku_1_mode", "ped_kaiku_1_voice", "cab_mic", "cab_mic2" })
     {
         auto* m = menuFor (*o.window, o.parameter (id));
-        CHECK (m != nullptr && ! m->opensList());
+        CHECK (m != nullptr);
         if (m == nullptr) continue;
         const int first = juce::roundToInt (o.plain (id)), n = static_cast<int> (m->places().size());
+        CHECK (m->opensList() == (n > 3)); // up to three places a click steps, more open a list
         for (int i = 1; i <= n; ++i)
         {
-            m->clicked();
+            if (m->opensList()) m->choose ((first + i) % n);
+            else m->clicked();
             CHECK (juce::roundToInt (o.plain (id)) == (first + i) % n && m->index() == (first + i) % n);
             CHECK (m->getTitle().endsWith (o.parameter (id).getCurrentValueAsText()));
         }
