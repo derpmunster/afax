@@ -198,8 +198,8 @@ public:
         rate_ = rate;
         horn_.prepare (static_cast<int> (0.006 * rate));
         drum_.prepare (static_cast<int> (0.006 * rate));
-        low_.c = lowPass (800, 0.5, rate);
-        high_.c = highPass (800, 0.5, rate);
+        low_.c = lowPass (800, 0.7071, rate);
+        high_.c = highPass (800, 0.7071, rate);
         beam_.set (2500, rate);
     }
     void clear() noexcept
@@ -267,7 +267,7 @@ public:
 
 private:
     static double hornHz (double speed) noexcept { return 0.4 * std::exp2 (4.1 * speed); }
-    static constexpr double kGear = 0.85, kHornLoud = 1.23, kDrumLoud = 0.92;
+    static constexpr double kGear = 0.85, kHornLoud = 1.33, kDrumLoud = 0.83;
     double rate_ = 48000, hornAt_ = 0, drumAt_ = 0, hornHz_ = 1, drumHz_ = 1, colourFor_ = -1;
     Tape horn_, drum_;
     Biquad low_, high_, driver_;
