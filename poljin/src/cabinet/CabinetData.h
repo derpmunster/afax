@@ -47,7 +47,7 @@ struct CabinetModel
     double levelDb;                     ///< so that a riff is as loud through all of them
 };
 
-/** Null while another one stands in for it. */
+/** Null for the user's own, which is a recording. */
 const CabinetModel* cabinetModel (CabinetKind) noexcept;
 
 /** A microphone: how it hears by angle, and its own tone. */

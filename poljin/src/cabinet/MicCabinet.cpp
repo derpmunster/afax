@@ -77,7 +77,7 @@ Coefs matchedBandPass (double hz, double q, double rate) noexcept
 /** What an amp gives while a guitar plays, as the ear weighs it (ITU-R BS.1770), dB per hertz in third octaves from 40 Hz
     up: American Clean, British Crunch, Modern and Industrial at their defaults. The guitar is a formula, strings() in
     tests/CabinetTests.cpp, and a test there prints this table; no recording is in it. A tone that suits one of the amps is
-    louder there than with the others, so the level is set in between. */
+    louder there than with the others, so the level is set for the mean of them. */
 constexpr std::size_t kThirds = 25;
 constexpr std::array<std::array<double, kThirds>, 4> kPlayed { {
     { -20.2, -16.7, -14.6, -2.1, -1.7, -1.0, 0.0, -2.2, -2.2, -4.3, -7.7, -9.2, -10.3, -11.1, -11.7, -12.5, -12.4, -13.5, -15.7, -19.7, -23.6, -29.3, -34.9, -41.7, -63.4 },
@@ -85,6 +85,9 @@ constexpr std::array<std::array<double, kThirds>, 4> kPlayed { {
     { -19.5, -17.8, -16.0, -4.8, -4.6, -5.5, -6.3, -4.7, -1.8, 0.0, -1.5, -1.2, -2.5, -3.7, -3.2, -4.0, -2.5, -1.2, -1.3, -3.2, -6.7, -11.3, -16.7, -22.1, -27.5 },
     { -18.3, -16.7, -15.2, -4.2, -4.2, -5.2, -5.7, -5.7, -3.2, 0.0, -0.4, -0.2, -1.7, -3.9, -4.2, -7.0, -8.2, -8.2, -8.3, -9.8, -12.8, -16.3, -20.1, -23.9, -28.6 },
 } };
+/** Played guitars have more under 230 Hz than the formula. This one number, in dB, was set with the test of the levels on
+    recordings, like the trims of the amps. */
+constexpr double kPlayedLows = 2.5, kPlayedLowsHz = 230;
 constexpr std::size_t kTones = 2 * kThirds - 1;     // every sixth of an octave
 
 /** Reads between two samples: the four weights that miss the ideal delay by the least up to 11 kHz, where a cabinet ends.
@@ -173,6 +176,8 @@ public:
 
         // The rings, from the cap to the rim.
         const double c = d.coil, r = d.cone;
+        // Where the paper starts to beam and to shade goes with its size. The numbers are for a twelve-inch one.
+        const double small = 0.128 / r, shadeHz = 1500 * small, sideHz = 1400 * small, backHz = 1100 * small;
         const std::array<double, kRings + 1> border { 0, c * 1.25, c + 0.36 * (r - c), c + 0.61 * (r - c), c + 0.84 * (r - c), r };
         double all = 0;
         for (std::size_t k = 0; k < kRings; ++k)
@@ -182,7 +187,7 @@ public:
             if (k < kDeep) area_[k] *= k == 0 ? 2.0 : 1.4; // the wall of the cone is a short horn in front of them
             all += area_[k];
             depth_[k] = d.depth * std::clamp ((r - radius_[k]) / (r - c), 0.0, 1.0);
-            if (k < kDeep) shade_[k].set (1500, rate);
+            if (k < kDeep) shade_[k].set (shadeHz, rate);
             loose_[k].set (d.loosenHz * std::pow (r / radius_[k], 1.4), rate);
         }
         for (std::size_t k = 0; k < kRings; ++k) area_[k] /= all;
@@ -228,8 +233,8 @@ public:
             else mix_[m][0] = size * 1.6 * (draw.uniform() < 0.5f ? -1 : 1);
         }
 
-        side_.c = matchedLowPass (1400, 0.6, rate);
-        back_.set (1100, rate);
+        side_.c = matchedLowPass (sideHz, 0.6, rate);
+        back_.set (backHz, rate);
 
         // A digital low pass of this kind is a part of a sample earlier than its analogue twin, and another part at another rate. Where ways
         // cancel each other that would move the notches, so the ways of these lines are that much longer.
@@ -243,9 +248,9 @@ public:
         // the low passes of the outer rings lead by about the other half.
         const Complex top = answer (matchedBandPass (3000, 6, rate), std::polar (1.0, -2 * kPi * 3000 / rate));
         behind_ = 0.5 * std::arg (top) / (2 * kPi * 3000) * rate;
-        for (std::size_t k = 0; k < kDeep; ++k) early_[kShade + k] = lead (shade_[k], 1500, 1, 5000);
-        early_[kSide] = lead (side_.c, 1400, 0.6, 1400);
-        early_[kBack] = early_[kSide] + lead (back_, 1100, 1, 500);
+        for (std::size_t k = 0; k < kDeep; ++k) early_[kShade + k] = lead (shade_[k], shadeHz, 1, 5000);
+        early_[kSide] = lead (side_.c, sideHz, 0.6, sideHz);
+        early_[kBack] = early_[kSide] + lead (back_, backHz, 1, 500);
 
         size_ = 1;
         while (static_cast<double> (size_) < 0.016 * rate + 8) size_ *= 2;
@@ -517,7 +522,7 @@ public:
         {
             const auto& p = kPlayed[a];
             double all = 0;
-            for (std::size_t t = 0; t < kTones; ++t) all += weight[a][t] = std::pow (10.0, (t % 2 == 0 ? p[t / 2] : 0.5 * (p[t / 2] + p[t / 2 + 1])) / 10) * hz[t];
+            for (std::size_t t = 0; t < kTones; ++t) all += weight[a][t] = std::pow (10.0, ((t % 2 == 0 ? p[t / 2] : 0.5 * (p[t / 2] + p[t / 2 + 1])) + (hz[t] < kPlayedLowsHz ? kPlayedLows : 0)) / 10) * hz[t];
             for (auto& w : weight[a]) w /= all;
         }
         const auto sum = [&] (const Ways& ways, std::size_t t, Complex& round, Complex& front)
@@ -561,8 +566,9 @@ public:
                 }
                 for (std::size_t k = 0; k < kNumMics; ++k)
                 {
-                    const auto [least, most] = std::minmax ({ power[0][k], power[1][k], power[2][k], power[3][k] });
-                    db_[k][e][f] = levelDb - 5 * std::log10 (least * most);
+                    double mean = 0;
+                    for (const auto& p : power) mean += 10 * std::log10 (p[k]) / static_cast<double> (power.size());
+                    db_[k][e][f] = levelDb - mean;
                 }
                 double best = -1e9;
                 for (int i = 0; i <= 40; ++i)
@@ -708,14 +714,10 @@ public:
     void reset() noexcept override
     {
         speakers_.clear();
+        speakers_.hurry (false);
         at_ = 0;
         settle_ = 0;
-        blend_.snap();
-        for (std::size_t i = 0; i < mic_.size(); ++i)
-        {
-            start (mic_[i]);
-            mic_[i].loud.go (loudness (i), 0);
-        }
+        fresh_ = true;
     }
     void setParam (int index, float normalised) noexcept override
     {
@@ -736,6 +738,17 @@ public:
     }
     void process (float* l, float* r, int n, const tkt::Context&) noexcept override
     {
+        // What was set before the first sample stands there from the start. So it doesn't matter what was played or set earlier.
+        if (fresh_ && n > 0)
+        {
+            fresh_ = false;
+            blend_.snap();
+            for (std::size_t i = 0; i < mic_.size(); ++i)
+            {
+                start (mic_[i]);
+                mic_[i].loud.go (loudness (i), 0);
+            }
+        }
         for (int i = 0; i < n; ++i)
         {
             if (at_ == 0) turn();
@@ -815,6 +828,7 @@ private:
     Glide blend_;
     int tick_ = 32, at_ = 0;   // samples from one look at the knobs to the next, about 0.7 ms
     double share_ = 1;
+    bool fresh_ = true;
     int settle_ = 0, settleTicks_ = 0;
 };
 
