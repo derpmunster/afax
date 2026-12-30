@@ -4,6 +4,8 @@
 #include "Space.h"
 #include "engine/SlowTwin.h"
 #include "pedals/SpaceKit.h"
+#include <tkt/Rng.h>
+#include <cstdint>
 
 namespace poljin {
 using namespace tkt::space;
@@ -13,25 +15,34 @@ namespace {
 constexpr std::size_t kParts = 4;
 using Four = std::array<float, kParts>;
 
-/** A converter of twelve bits with a gain in front of it that moves in steps of 6 dB, so its noise follows the level.
-    Silence stays silence. */
+/** A converter of twelve bits with a gain in front of it that moves in steps of 6 dB, so its noise follows the level, 74 to
+    80 dB under the peaks, and silence stays silence. The noise is drawn and not made by rounding: a rounded value jumps a whole step
+    for a difference in the last bit of what goes in, and then a render would hang on how the host cuts its blocks. */
 class Converter
 {
 public:
-    void prepare (double rate) noexcept { fall_ = std::exp (-1 / (0.060 * rate)); }
-    void clear() noexcept { peak_ = { 0.0, 0.0 }; }
-    D2 operator() (D2 x) noexcept { return D2 (side (x.left(), peak_[0]), side (x.right(), peak_[1])); }
+    explicit Converter (std::uint64_t seed) noexcept : seed_ (seed), rng_ (seed) {}
+    void prepare (double rate) noexcept { fall_ = std::exp (-1 / (0.060 * rate)); spread_ = std::sqrt (rate / 48000); }
+    void clear() noexcept { peak_ = {}; rng_ = tkt::Rng (seed_); }
+    D2 operator() (D2 x) noexcept
+    {
+        const double left = side (x.left(), peak_[0]), right = side (x.right(), peak_[1]);
+        return D2 (left, right);
+    }
 
 private:
-    double side (double x, double& peak) const noexcept
+    double side (double x, double& peak) noexcept
     {
         peak = std::max (std::abs (x), fall_ * peak);
+        const double drawn = rng_.bipolar();
+        if (peak < 1.0e-9) return x;
         int range = 0;
-        std::frexp (std::max (peak, 1.0 / 1024), &range);
-        const double size = std::ldexp (1.0, range - 11);
-        return size * std::floor (x / size + 0.5);
+        std::frexp (peak, &range);
+        return x + std::ldexp (0.5 * spread_ * drawn, range - 11); // half a step either way, and as much under every tone at any rate
     }
-    double fall_ = 1;
+    std::uint64_t seed_;
+    tkt::Rng rng_;
+    double fall_ = 1, spread_ = 1;
     std::array<double, 2> peak_ {};
 };
 
@@ -369,7 +380,7 @@ private:
     Ramp into_, dry_, wet_;
     Biquad thin_, bandOut_, dull_;
     std::array<Biquad, 2> bandIn_;
-    Converter in_, out_;
+    Converter in_ { 1978 }, out_ { 12 };
     float peak_ = 0, split_ = 1;
 };
 

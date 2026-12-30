@@ -863,9 +863,8 @@ TEST ("space", "the same at every block size, whatever is turned")
                 const auto heard = render (block);
                 for (std::size_t i = 0; i < x.size(); ++i) most = std::max ({ most, std::abs (static_cast<double> (heard.l[i] - steady.l[i])), std::abs (static_cast<double> (heard.r[i] - steady.r[i])) });
             }
-            // The fade of a menu adds its steps up in floats from block to block. The converter of Hall 1978 rounds, so there
-            // such a difference can become one of its steps.
-            CHECK_NEAR (nameOf (t) + (menus ? ", knobs and menus" : ", knobs") + ", largest difference", most, 0, menus ? (t.type == PedalType::Usva ? 1e-3 : 1e-5) : 0);
+            // The fade of a menu adds its steps up in floats from block to block.
+            CHECK_NEAR (nameOf (t) + (menus ? ", knobs and menus" : ", knobs") + ", largest difference", most, 0, menus ? 1e-5 : 0);
         }
     }
 }
@@ -1190,6 +1189,23 @@ std::pair<double, double> widthOf (const Stereo& out, double from)
 }
 
 } // namespace
+
+TEST ("space", "tail: the old hall's converters hiss only under a sound, and end the highs at 10 kHz")
+{
+    for (const float loud : { 0.5f, 0.05f, 0.005f })
+    {
+        // Between the harmonics of a tone that has gone on for long enough to fill the ring, at Tone 1
+        const auto out = play (*make ({ PedalType::Usva, 4, 0 }, { { Decay, 0 }, { PlateTone, 1 }, kWetPlate }), sine (400, 8, loud));
+        const auto p = powers (out.l, 4, 1 << 17);
+        const double hiss = band (p, 1000, 9000) - band (p, 380, 420);
+        std::cout << "    a tone with peaks of " << loud << ": 1 to 9 kHz is " << hiss << " dB against it\n";
+        CHECK (hiss < -55 && hiss > -95);
+    }
+    const auto p = powers (play (*make ({ PedalType::Usva, 4, 0 }, { { PlateTone, 1 }, kWetPlate }), noise (8, 0.05f)).l, 3, 1 << 17);
+    std::cout << "    16 kHz against 5 kHz " << around (p, 16000) - around (p, 5000) << " dB\n";
+    CHECK (around (p, 16000) - around (p, 5000) < -20);
+    CHECK (rmsDb (play (*make ({ PedalType::Usva, 4, 0 }, {}), silence (1)).l) < -199);
+}
 
 TEST ("space", "motion: the chorus moves as fast as Speed says and as far as Depth, one side against the other")
 {
