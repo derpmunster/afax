@@ -16,4 +16,8 @@ struct AmpTone { int amp; std::array<double, 7> knobs; double hz, volts; Harmoni
 struct GreenResponse { std::array<double, 3> knobs; Levels out; };
 struct GreenTone { std::array<double, 3> knobs; double hz, volts; Harmonics out; };
 
+/** The other modes: the knobs in the order of the pedal's row, without Level, and 0 for those it doesn't have. */
+struct PedalResponse { std::array<double, 4> knobs; Levels out; };
+struct PedalTone { std::array<double, 4> knobs; double hz, volts; Harmonics out; };
+
 } // namespace reference

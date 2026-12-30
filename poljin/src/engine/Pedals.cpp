@@ -1,5 +1,6 @@
 #include "Voiced.h"
 #include "drive/Green.h"
+#include "drive/Modes.h"
 #include "space/Space.h"
 #include <tkt/Pedals.h>
 #include <algorithm>
@@ -22,10 +23,10 @@ static constexpr std::array<PedalInfo, kNumPedalTypes> table { {
       {}, 0, false },
     { PedalType::Pakkanen, "pakkanen", "Pakkanen", "Overdrive", "Tight overdrive that cuts the lows before the amp",
       { { { "drive", "Drive", 0.2f }, { "tone", "Tone", 0.5f }, { "tight", "Tight", 0.6f }, { "level", "Level", 0.5f } } }, 4,
-      { { { "mode", "Mode", { "Tight", "Bite", "Green" }, 3 } } }, 1, false },
+      { { { "mode", "Mode", { "Tight", "Bite", "Green", "Gold", "Blues", "Boost" }, 6 } } }, 1, false },
     { PedalType::Ahjo, "ahjo", "Ahjo", "Distortion", "High-gain distortion that needs no amp to be loud",
       { { { "gain", "Gain", 0.6f }, { "low", "Low", 0.5f }, { "mid", "Mid", 0.5f }, { "high", "High", 0.5f }, { "level", "Level", 0.5f } } }, 5,
-      { { { "mode", "Mode", { "Forge", "Saw" }, 2 } } }, 1, false },
+      { { { "mode", "Mode", { "Forge", "Saw", "Rodent" }, 3 } } }, 1, false },
     { PedalType::Halla, "halla", "Halla", "Fuzz", "Torn fuzz that chokes when the note dies",
       { { { "fuzz", "Fuzz", 0.7f }, { "tear", "Tear", 0.4f }, { "body", "Body", 0.5f }, { "tone", "Tone", 0.5f }, { "level", "Level", 0.5f } } }, 5,
       { { { "mode", "Mode", { "Torn" }, 1 } } }, 1, false },
@@ -76,7 +77,14 @@ std::unique_ptr<Processor> makePedal (PedalType t)
 {
     auto v = std::make_unique<Voiced> (t);
     takatalvi (*v, t);
-    if (t == PedalType::Pakkanen) v->at (2, 0, v->add ({ makeGreenDrive() }));
+    if (t == PedalType::Pakkanen)
+    {
+        v->at (2, 0, v->add ({ makeGreenDrive() }));
+        v->at (3, 0, v->add ({ makeGoldDrive() }));
+        v->at (4, 0, v->add ({ makeBluesDrive() }));
+        v->at (5, 0, v->add ({ makeBoost() }));
+    }
+    if (t == PedalType::Ahjo) v->at (2, 0, v->add ({ makeRodent() }));
     if (t == PedalType::Kaiku)
     {
         const int tape = v->add ({ makeTapeEcho(), kTapeMode, 2 });

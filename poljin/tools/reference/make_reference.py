@@ -1,5 +1,6 @@
-"""python3 tools/reference/make_reference.py [amps|green ...]
-Runs the circuits in ngspice (about four minutes) and writes tests' data, ReferenceAmps.h and ReferenceGreen.h, beside this file."""
+"""python3 tools/reference/make_reference.py [amps|green|gold|blues|... ...]
+Runs the circuits in ngspice (some minutes) and writes tests' data beside this file: ReferenceAmps.h, ReferenceGreen.h, and
+for the other modes of pedals Reference<Name>.h each."""
 import os, sys
 from concurrent.futures import ThreadPoolExecutor
 import numpy as np
@@ -66,6 +67,27 @@ def green():
             for k, f, volts, job in tones: out.write(f"    {{ {row(k)}, {f}, {volts}, {numbers(job.result()[0])} }},\n")
             out.write("};\n\n} // namespace reference\n")
 
+def pedal(name):
+    from pedals import PEDALS
+    build, defaults, drives = PEDALS[name]
+    row = lambda k: numbers([k.get(o, d) for o, d in defaults.items()] + [0] * (4 - len(defaults)))
+    others = [o for o in defaults if o != drives and build(**{o: 0.0}) != build(**{o: 1.0})]
+    with ThreadPoolExecutor(3) as pool:
+        knobs = [{drives: d} for d in DRIVES] + [{k: v} for k in others for v in (0.0, 1.0)]
+        responses = [(k, pool.submit(response, build(**k), ["out"])) for k in knobs]
+        tones = [(k, f, volts, pool.submit(tone, build(**k), ["out"], f, volts, 0.5))
+                 for f, volts in ((220, 0.3), (1000, 0.3), (1000, 0.03)) for k in [{drives: d} for d in DRIVES]]
+        title = "".join(p.capitalize() for p in name.split("_"))
+        with open(os.path.join(HERE, f"Reference{title}.h"), "w") as out:
+            out.write("// Written by make_reference.py from ngspice. Don't edit.\n#pragma once\n#include \"Reference.h\"\n\nnamespace reference {\n\n")
+            out.write(f"inline constexpr PedalResponse k{title}Responses[] {{\n")
+            for k, job in responses: out.write(f"    {{ {row(k)}, {numbers(job.result()[0])} }},\n")
+            out.write(f"}};\n\ninline constexpr PedalTone k{title}Tones[] {{\n")
+            for k, f, volts, job in tones: out.write(f"    {{ {row(k)}, {f}, {volts}, {numbers(job.result()[0])} }},\n")
+            out.write("};\n\n} // namespace reference\n")
+
 if __name__ == "__main__":
-    for what in sys.argv[1:] or ["amps", "green"]:
-        globals()[what]()
+    from pedals import PEDALS
+    for what in sys.argv[1:] or ["amps", "green", *PEDALS]:
+        if what in PEDALS: pedal(what)
+        else: globals()[what]()
