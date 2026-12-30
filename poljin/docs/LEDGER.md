@@ -22,6 +22,6 @@ Machine: the cloud container, Linux, GCC, Release. "Machine" means nobody has li
 | 2026-12-30 | Cost: cabinet with one or two microphones, Green, Tape, Plate | 1.0 to 1.2, 1.4, 0.9, 0.3, 1.0 % | "cost" in each group |
 | 2026-12-30 | Cabinet, 40 dB decay; false tones | 13 ms; -104 dB | `poljin_tests cabinet` |
 | 2026-12-30 | Longest work after a reorder, Tape and Plate, 192 kHz | 31 to 44 % of a 64-sample block | `poljin_tests engine`, "longest block" |
-| 2026-12-30 | Windows, Mac (universal, with AU), Linux | builds, tests and pluginval 10 pass on Mac and Linux at 69586dd | run 52775361010 |
+| 2026-12-30 | Windows, Mac (universal, with AU), Linux; Windows installer | all tests and pluginval 10 pass at cbbe4dd | run 52801354271 |
 
 ÄfÄX: no file of it has changed since 3b99c06, so its renders are the same by definition.

@@ -19,4 +19,5 @@ Quick knobs and the tuner have parameters that do nothing yet.
 - A drive needs up to half a second to find its level after a change of mode (Takatalvi's own loudness matching).
 
 ## Next
-Phase 2: those faults, then the other modes, amps, cabinets, tuner, input step, and Höyry in three versions.
+Phase 2 is running (lanes Drive, Cabinet, Unique; then Dynamics and Space): those faults, the other modes, amps, cabinets, tuner,
+input step, and Höyry in three versions.
