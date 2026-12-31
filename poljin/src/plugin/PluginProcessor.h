@@ -1,5 +1,6 @@
 #pragma once
 #include "BoardKeeper.h"
+#include "Boards.h"
 #include "OwnCabinet.h"
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <atomic>
@@ -40,6 +41,7 @@ public:
 
     juce::AudioProcessorValueTreeState& parameters() noexcept { return parameters_; }
     BoardKeeper& board() noexcept { return board_; }
+    Boards& boards() noexcept { return boards_; }
     OwnCabinet& ownCabinet() noexcept { return ownCabinet_; }
     ui::GuitarModel& guitar() noexcept { return ears_; }
     /** Every parameter in the order in which FL Studio knows them. */
@@ -66,6 +68,7 @@ private:
     EngineKeeper keeper_ { engine_ };
     juce::AudioProcessorValueTreeState parameters_;
     BoardKeeper board_;
+    Boards boards_ { board_ };
     OwnCabinet ownCabinet_;
     std::array<juce::RangedAudioParameter*, static_cast<std::size_t> (kNumParams)> own_ {};
     std::vector<juce::RangedAudioParameter*> pedals_;

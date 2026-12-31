@@ -1,0 +1,17 @@
+poljin board 1
+name = Last Light
+category = Ambient
+tags = slow, long echoes, soft
+for = Single notes with room to fade
+board = paine.1 | kaiku.1 usva.1
+
+amp_gain = 0.3
+ped_paine_1_mode = 2   # Studio opto
+ped_kaiku_1_voice = 2   # Bucket
+ped_kaiku_1_time = 0.6
+ped_kaiku_1_repeats = 0.5
+ped_kaiku_1_blend = 0.45
+ped_usva_1_mode = 4   # Hall 1978
+ped_usva_1_size = 0.8
+ped_usva_1_decay = 0.7
+ped_usva_1_blend = 0.45

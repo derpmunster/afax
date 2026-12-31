@@ -14,6 +14,8 @@ static constexpr float kSilence = 1.0e-5f; // -100 dBFS
 
 static bool hasTail (PedalType t) noexcept { return pedalInfo (t).tail; }
 
+static_assert (kNumPedals <= 64); // the bits of Order::stands
+
 static bool isUsed (const PedalInfo& info, int slot) noexcept { return slot < kMaxKnobs ? slot < info.numKnobs : slot - kMaxKnobs < info.numMenus; }
 
 PedalValues::PedalValues()
@@ -183,6 +185,7 @@ std::unique_ptr<Board::Order> Board::build (const BoardOrder& order, const Order
         same = lastSlots != nullptr && was == pedals;
         slots = same ? *lastSlots : slotsFor (pedals, before, lastSlots != nullptr ? *lastSlots : std::vector<Slot> {});
     };
+    for (int i = 0; i < order.count; ++i) out->stands |= std::uint64_t { 1 } << order.pedals[static_cast<std::size_t> (i)].index();
     lane (true, out->before, last != nullptr ? &last->before : nullptr, out->sameBefore);
     lane (false, out->after, last != nullptr ? &last->after : nullptr, out->sameAfter);
     for (std::size_t take = 0; take < takes_; ++take)
@@ -303,6 +306,23 @@ void Board::refresh (Stage& s) noexcept
         }
 }
 
+bool Board::isStanding (int pedal) const noexcept
+{
+    const auto* newest = next_ != nullptr ? next_ : now_;
+    return newest != nullptr && (newest->stands >> pedal & 1) != 0;
+}
+
+void Board::stayAsItWas (Stage& s, const Stage& before) noexcept
+{
+    const auto& info = pedalInfo (s.id.type);
+    for (int k = 0; k < kPedalSlots; ++k)
+        if (const auto i = static_cast<std::size_t> (k); isUsed (info, k) && s.applied[i] != before.applied[i])
+        {
+            s.applied[i] = before.applied[i];
+            s.pedal->setParam (k, s.applied[i]);
+        }
+}
+
 void Board::take (Order* order) noexcept
 {
     next_ = order;
@@ -314,7 +334,7 @@ void Board::take (Order* order) noexcept
         most = std::max (most, order->lanes[lane].size());
         fades_[lane] = {};
     }
-    everyStage ([this] (Stage& s) { refresh (s); });
+    everyStage ([this] (Stage& s) { if (isStanding (s.id.index())) refresh (s); });
     at_ = 0;
     copyEnd_ = kStep * static_cast<int> (most);
     warmEnd_ = copyEnd_ + warm_;
@@ -341,7 +361,7 @@ int Board::longestRun (int n) const noexcept
 
 void Board::begin() noexcept
 {
-    if (next_ == nullptr && mailbox_.load (std::memory_order_relaxed) != nullptr)
+    if (next_ == nullptr && hasNews())
         if (auto* order = mailbox_.exchange (nullptr, std::memory_order_acq_rel))
         {
             resetAt_ = 0;
@@ -362,6 +382,7 @@ bool Board::hasAfter() const noexcept
 
 void Board::valueChanged (int pedal, int index, float normalised) noexcept
 {
+    if (! isStanding (pedal)) return;
     everyStage ([&] (Stage& s)
     {
         if (s.id.index() != pedal) return;
@@ -372,6 +393,7 @@ void Board::valueChanged (int pedal, int index, float normalised) noexcept
 
 void Board::switched (int pedal, bool on) noexcept
 {
+    if (! isStanding (pedal)) return;
     everyStage ([&] (Stage& s) { if (s.id.index() == pedal && s.ghost < 0) s.state.on = on; });
 }
 
@@ -394,6 +416,7 @@ void Board::startStage (std::size_t lane, Stage& s, const Lane& old, int offset)
     const int wait = copyEnd_ - at_ - offset;
     s.state = {};
     s.follow = 0;
+    if (from != nullptr && ! isStanding (s.id.index())) stayAsItWas (s, *from);
     const bool twin = becomeTwin (s, from);
     if (twin && from->ghost < 0 && s.tail && s.state.turn > 0)
     {
@@ -432,6 +455,7 @@ void Board::startStage (std::size_t lane, Stage& s, const Lane& old, int offset)
         if (source == nullptr && ! t->tail)
             for (const auto& o : old) if (o->ghost < 0 && o->id == t->id) source = o.get();
         t->state = {};
+        if (source != nullptr && ! isStanding (t->id.index())) stayAsItWas (*t, *source);
         const bool goesOn = becomeTwin (*t, source);
         t->state.on = isOn (*t);
         if (! goesOn)

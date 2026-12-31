@@ -24,6 +24,9 @@ Engine::Engine()
     for (std::size_t i = 0; i < amps_.size(); ++i) amps_[i] = makeAmp (static_cast<AmpKind> (i));
     for (std::size_t i = 0; i < cabinets_.size(); ++i) cabinets_[i] = makeCabinet (static_cast<CabinetKind> (i));
     for (const auto& p : paramTable()) params_[static_cast<std::size_t> (p.param)] = p.def;
+    for (int p = 0; p < kNumPedals; ++p)
+        for (int k = 0; k < kPedalSlots; ++k) hands_[static_cast<std::size_t> (p)][static_cast<std::size_t> (k)] = pedals_.get (p, k);
+    plans_.give (makePlan());
 }
 
 Engine::~Engine() = default;
@@ -45,6 +48,8 @@ void Engine::prepare (double rate, int maxBlock)
     if (own_ != nullptr && own_->cabinet != nullptr) own_->cabinet->prepare (rate, maxBlock_);
     amp_.prepare (rate);
     cabinet_.prepare (rate);
+    takePlan();
+    for (const auto& t : plan_->targets) if (t.pedal >= 0) settlePedal (t.pedal, t.slot); // the knobs may have been turned since
     board_.prepare (rate, maxBlock_);
     tuner_.prepare (rate);
     inputStep_.prepare (rate);
@@ -55,6 +60,7 @@ void Engine::prepare (double rate, int maxBlock)
 void Engine::reset() noexcept
 {
     takeNews();
+    takePlan();
     board_.reset();
     choose (true);
     amp_.reset();
@@ -84,9 +90,19 @@ void Engine::setOwnCabinet (const tkt::Impulse& impulse)
     news_.give (std::move (next));
 }
 
+void Engine::setBoard (const BoardOrder& order, const std::optional<QuickMap>& map)
+{
+    const bool same = tidy (order) == board_.order() && map == quick_;
+    board_.setOrder (order);
+    if (same) return;
+    quick_ = map;
+    plans_.give (makePlan()); // after the board, see takePlan()
+}
+
 void Engine::collect()
 {
     board_.collect();
+    plans_.collect();
     news_.collect();
 }
 
@@ -100,6 +116,18 @@ void Engine::takeNews() noexcept
             choose (false);
             retireCabinet(); // at once if nobody listens to it
         }
+}
+
+/** Never before the board that it was made for, because then it would move the knobs of pedals that are about to leave. */
+void Engine::takePlan() noexcept
+{
+    if (auto* next = plans_.take())
+    {
+        auto* before = std::exchange (plan_, next);
+        if (before != nullptr) for (const auto& t : before->targets) settle (t);
+        for (const auto& t : next->targets) settle (t);
+        tkt::Handover<QuickPlan>::finish (before);
+    }
 }
 
 void Engine::retireCabinet() noexcept
@@ -130,12 +158,50 @@ void Engine::setParam (ParamId p, float v) noexcept
     v = std::isfinite (v) ? std::clamp (v, info.min, info.max) : info.def;
     if (info.kind == ParamInfo::Kind::Menu || info.kind == ParamInfo::Kind::Switch) v = std::round (v);
     auto& stored = params_[static_cast<std::size_t> (p)];
-    if (std::exchange (stored, v) != v && maxBlock_ > 0) apply (p);
+    if (std::exchange (stored, v) == v || maxBlock_ == 0) return;
+    apply (p);
+    if (const auto q = static_cast<std::size_t> (static_cast<int> (p) - static_cast<int> (ParamId::QuickDrive)); q < static_cast<std::size_t> (kNumQuick) && plan_ != nullptr)
+        for (const auto& t : plan_->targets) if (t.amounts[q] != 0) settle (t);
+}
+
+QuickPlan::Amounts Engine::quickKnobs() const noexcept
+{
+    QuickPlan::Amounts at;
+    for (std::size_t q = 0; q < at.size(); ++q) at[q] = params_[static_cast<std::size_t> (ParamId::QuickDrive) + q];
+    return at;
+}
+
+float Engine::moved (ParamId p) const noexcept
+{
+    const int t = plan_ != nullptr ? plan_->ofParam[static_cast<std::size_t> (p)] : -1;
+    return t < 0 ? value (p) : quickValue (value (p), plan_->targets[static_cast<std::size_t> (t)].amounts, quickKnobs());
+}
+
+float Engine::moved (int pedal, int slot) const noexcept
+{
+    const auto i = static_cast<std::size_t> (pedal), k = static_cast<std::size_t> (slot);
+    const int t = plan_ != nullptr ? plan_->ofPedal[i][k] : -1;
+    return t < 0 ? hands_[i][k] : quickValue (hands_[i][k], plan_->targets[static_cast<std::size_t> (t)].amounts, quickKnobs());
+}
+
+/** Whatever the plan before said: in the sound the knob stands where it should now. */
+void Engine::settle (const QuickPlan::Target& t) noexcept
+{
+    if (t.pedal >= 0) settlePedal (t.pedal, t.slot);
+    else if (maxBlock_ > 0 && moved (t.param) != heard_[static_cast<std::size_t> (t.param)]) apply (t.param);
+}
+
+void Engine::settlePedal (int pedal, int slot) noexcept
+{
+    const float to = moved (pedal, slot);
+    if (pedals_.get (pedal, slot) == to) return;
+    pedals_.at (pedal, slot).store (to, std::memory_order_relaxed);
+    board_.valueChanged (pedal, slot, to);
 }
 
 void Engine::apply (ParamId p) noexcept
 {
-    const float v = value (p);
+    const float v = heard_[static_cast<std::size_t> (p)] = moved (p);
     const auto amp = [&] (int knob) { for (auto& a : amps_) a->setParam (knob, v); };
     const auto cabinet = [&] (int knob, float to) { for (auto& c : cabinets_) c->setParam (knob, to); };
     switch (p)
@@ -164,8 +230,7 @@ void Engine::apply (ParamId p) noexcept
             mute_.aim (v >= 0.5f ? 0.0f : 1.0f, rampSteps_);
             tuner_.reset(); // for the string that is played now, or for nothing
             break;
-        // The plugin around the engine sees to these.
-        case ParamId::Bypass:
+        case ParamId::Bypass: // the plugin around the engine sees to it
         case ParamId::QuickDrive: case ParamId::QuickBody: case ParamId::QuickBite: case ParamId::QuickMotion: case ParamId::QuickSpace:
         case ParamId::Count: break;
     }
@@ -186,9 +251,7 @@ void Engine::setPedalParam (int index, float v) noexcept
         return;
     }
     const float to = std::clamp (p.normalized (v), 0.0f, 1.0f);
-    if (pedals_.get (pedal, p.slot) == to) return;
-    pedals_.at (pedal, p.slot).store (to, std::memory_order_relaxed);
-    board_.valueChanged (pedal, p.slot, to);
+    if (std::exchange (hands_[static_cast<std::size_t> (pedal)][static_cast<std::size_t> (p.slot)], to) != to) settlePedal (pedal, p.slot);
 }
 
 //==============================================================================
@@ -204,6 +267,7 @@ void Engine::process (float* l, float* r, int n, const Transport& t) noexcept
     for (int done = 0; done < n;)
     {
         board_.begin();
+        if (! board_.hasNews()) takePlan();
         const int run = board_.longestRun (std::min (n - done, maxBlock_));
         float *a = l + done, *b = r + done;
         inputStep_.listen (a, b, run);

@@ -2,6 +2,7 @@
 #include "Board.h"
 #include "BoardText.h"
 #include "Params.h"
+#include "Quick.h"
 #include "../cabinet/Cabinets.h"
 #include "../drive/Amps.h"
 #include "../dynamics/InputStep.h"
@@ -19,7 +20,7 @@ struct Transport { double bpm = 120, beat = 0; bool playing = false; };
 
 /** Poljin without a host: input, pedals, amp, cabinet, pedals, output.
 
-    Threads. setBoard(), setOwnCabinet() and collect(): any thread but the audio thread, one at a time, also while it
+    Threads. setBoard(), setQuick(), setOwnCabinet() and collect(): any thread but the audio thread, one at a time, also while it
     plays. prepare(): nothing may be playing. The rest belongs to the audio thread, which never waits, allocates or
     frees. The output doesn't depend on how the audio is cut into blocks. */
 class Engine
@@ -29,7 +30,10 @@ public:
     ~Engine();
 
     void prepare (double sampleRate, int maxBlock);
-    void setBoard (const BoardOrder& o) { board_.setOrder (o); }
+    void setBoard (const BoardOrder& o) { setBoard (o, quick_); }
+    /** With what the quick knobs move. Nothing: the usual map, which follows the board. */
+    void setBoard (const BoardOrder&, const std::optional<QuickMap>&);
+    void setQuick (const std::optional<QuickMap>& map) { setBoard (board(), map); }
     const BoardOrder& board() const noexcept { return board_.order(); }
     /** An empty one takes it away. */
     void setOwnCabinet (const tkt::Impulse&);
@@ -84,13 +88,23 @@ private:
         int left = 0;
     };
 
+    /** Where the knob stands. */
     float value (ParamId p) const noexcept { return params_[static_cast<std::size_t> (p)]; }
     void apply (ParamId) noexcept;
     void choose (bool atOnce) noexcept;
     void takeNews() noexcept;
+    QuickPlan makePlan() const { return quickPlan (quick_.value_or (usualQuick (board_.order())), board_.order()); }
+    void takePlan() noexcept;
+    QuickPlan::Amounts quickKnobs() const noexcept;
+    /** The same in the sound, with what the quick knobs add. */
+    float moved (ParamId) const noexcept;
+    float moved (int pedal, int slot) const noexcept;
+    void settle (const QuickPlan::Target&) noexcept;
+    void settlePedal (int pedal, int slot) noexcept;
     void retireCabinet() noexcept;
 
-    PedalValues pedals_;
+    PedalValues pedals_; ///< as in the sound
+    std::array<std::array<float, static_cast<std::size_t> (kPedalSlots)>, static_cast<std::size_t> (kNumPedals)> hands_ {}; ///< as the knobs stand
     Board board_ { 1, pedals_ };
     std::array<std::unique_ptr<Processor>, kNumAmps> amps_;
     std::array<std::unique_ptr<Processor>, kNumModelledCabinets> cabinets_;
@@ -99,7 +113,11 @@ private:
     tkt::Handover<Own> news_;
     Own *own_ = nullptr, *ownBefore_ = nullptr;
 
-    std::array<float, static_cast<std::size_t> (kNumParams)> params_ {};
+    std::optional<QuickMap> quick_;      ///< the project's own. Not the audio thread's
+    tkt::Handover<QuickPlan> plans_;
+    QuickPlan* plan_ = nullptr;
+
+    std::array<float, static_cast<std::size_t> (kNumParams)> params_ {}, heard_ {}; ///< as the knobs stand, and as in the sound
     Ramp input_, output_, mute_;
     Tuner tuner_;
     InputStep inputStep_;

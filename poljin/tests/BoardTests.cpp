@@ -3,13 +3,19 @@
 #include "Test.h"
 #include "TestPedals.h"
 #include "engine/Board.h"
+#include "engine/BoardFile.h"
 #include "engine/BoardText.h"
+#include "engine/Engine.h"
 #include "measure/Measure.h"
 #include <tkt/Rng.h>
 #include <chrono>
+#include <filesystem>
+#include <fstream>
 #include <functional>
+#include <iterator>
 #include <memory>
 #include <numeric>
+#include <set>
 
 using namespace poljin;
 namespace measure = tkt::measure;
@@ -462,4 +468,112 @@ TEST ("board", "every real pedal can be made the twin of another, without alloca
         std::cout << "    " << info.name << ": " << (copied ? "copied in " + std::to_string (micros) + " us" : "cannot be copied") << (l == l2 && r == r2 ? "" : ", but does not go on the same") << "\n";
         CHECK (copied && allocations == 0 && l == l2 && r == r2);
     }
+}
+
+//============================================================================== ready boards
+static BoardFile boardFile (std::string_view text)
+{
+    std::string why;
+    const auto b = parseBoardFile (text, why);
+    if (! b) throw std::runtime_error (why);
+    return *b;
+}
+
+TEST ("board", "the file of a ready board: there and back, and what is wrong with a bad one")
+{
+    const std::string head = "poljin board 1\nname = A\ncategory = Clean\nboard = pakkanen.1 | usva.1\n";
+    const auto b = boardFile ("\xEF\xBB\xBFpoljin board 1\r\n# made by hand\r\nname = J\xC3\xA4\xC3\xA4 # 2 = \"x/y\"\r\ncategory = Own ones\r\ntags = one,  two words\r\nfor = This\r\nboard = pakkanen.1 | usva.1 # both\r\n"
+                              "quick = space: ped_usva_1_blend +0.4 # more\r\n\r\n  ped_usva_1_mode=2  # Plate\r\namp_gain = 0.3\r\noutput_gain = -3.25\r\namp_bass = 0.5\r\n");
+    CHECK (b.name == "J\xC3\xA4\xC3\xA4 # 2 = \"x/y\"" && b.category == "Own ones" && b.use == "This" && b.tags == (std::vector<std::string> { "one", "two words" }));
+    CHECK (b.order == order ("pakkanen.1 | usva.1") && b.quick && (*b.quick)[4].size() == 1);
+    // In the order of the tables, and a default isn't kept
+    CHECK (b.values == (std::vector<std::pair<std::string, float>> { { "output_gain", -3.25f }, { "amp_gain", 0.3f }, { "ped_usva_1_mode", 2.0f } }));
+    CHECK (boardFile (boardFileText (b)) == b);
+    std::cout << boardFileText (b);
+
+    Rng rng (6);
+    std::vector<PedalType> all;
+    for (const auto& p : pedalTable()) all.push_back (p.type);
+    for (int i = 0; i < 300; ++i)
+    {
+        BoardFile any { "Name", "Pop", "", {}, randomOrder (rng, all), {}, {} };
+        if (i % 3 == 0) any.quick = usualQuick (any.order);
+        for (const auto& p : paramTable())
+            if (! keptByBoards (p.id) && ! p.id.starts_with ("quick_") && rng.uniform() < 0.5f)
+                if (const float v = p.kind == ParamInfo::Kind::Menu ? std::floor (rng.uniform() * static_cast<float> (menuCount (p.param))) : p.kind == ParamInfo::Kind::Switch ? std::round (rng.uniform()) : std::round (1000 * (p.min + (p.max - p.min) * rng.uniform())) / 1000; v != p.def)
+                    any.values.emplace_back (p.id, v);
+        for (const auto& p : pedalParams())
+            if (stands (any.order, p.pedal) && p.kind == PedalParam::Kind::Knob && rng.uniform() < 0.5f)
+                if (const float v = std::round (1000 * rng.uniform()) / 1000; v != p.def) any.values.emplace_back (p.id, v);
+        CHECK (boardFile (boardFileText (any)) == any);
+    }
+
+    std::string why;
+    for (const std::string& bad : { std::string(), std::string ("hello"), std::string ("poljin board 2\nname = A\n"), std::string ("poljin board 1\nname = A\nboard = |\n"), std::string ("poljin board 1\nname = A\ncategory = B\n"),
+                                    std::string ("poljin board 1\nname =  \ncategory = B\nboard = |\n"), std::string ("poljin board 1\nname = A\ncategory = B\nboard = fuzz.1 |\n"),
+                                    head + "name = B\n", head + "amp_gain\n", head + "amp_gian = 0.3\n", head + "color = red\n", head + "amp_gain = 0.3\namp_gain = 0.4\n", head + "amp_gain = loud\n", head + "amp_gain =\n", head + "amp_gain = 1.2\n",
+                                    head + "output_gain = 13\n", head + "amp_model = 7\n", head + "amp_model = 1.5\n", head + "ped_usva_1_mode = 5\n", head + "ped_usva_1_on = 2\n", head + "ped_kaiku_1_blend = 0.4\n", head + "ped_usva_2_blend = 0.4\n",
+                                    head + "input_gain = 3\n", head + "tuner = 1\n", head + "bypass = 0\n", head + "quick_space = 0.7\n", head + "quick = space: ped_usva_1_mode +0.4\n", head + "tags = a,,b\n" })
+    {
+        why.clear();
+        CHECK (! parseBoardFile (bad, why) && why.starts_with ("line "));
+        std::cout << "    " << why << "\n";
+    }
+    CHECK (parseBoardFile (head + "quick_space = 0.7\n", why, true).has_value());
+}
+
+TEST ("board", "a board of any name has a file that every system takes")
+{
+    std::set<std::string> files;
+    for (const std::string name : { "A/B", "A:B", "a:b", "CON", "con", "nul.txt", "..", ".", " ", "J\xC3\xA4rvi", "Jarvi", "<>:\"/\\|?*", "\xF0\x9F\x8E\xB8", "end.", "end", "A long name that goes on and on, much longer than any player would ever make it, and on" })
+    {
+        const auto file = boardFileName (name);
+        CHECK (file.size() < 80 && file.ends_with (".board"));
+        auto lower = file;
+        for (auto& c : lower) { CHECK ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == ' ' || c == '-' || c == '.'); if (c >= 'A' && c <= 'Z') c = static_cast<char> (c + 32); }
+        CHECK (files.insert (lower).second);
+    }
+    CHECK (boardFileName ("Glass Morning").starts_with ("Glass Morning-"));
+}
+
+TEST ("board", "every ready board in content/boards can be loaded")
+{
+    std::set<std::string> names;
+    int count = 0;
+    for (const auto& file : std::filesystem::directory_iterator (std::string (POLJIN_CONTENT) + "/boards"))
+    {
+        CHECK (file.path().extension() == ".board");
+        std::ifstream in (file.path(), std::ios::binary);
+        const std::string text (std::istreambuf_iterator<char> (in), {});
+        std::string why;
+        const auto b = parseBoardFile (text, why);
+        if (! b) std::cout << "    " << file.path().filename().string() << ", " << why << "\n";
+        CHECK (b.has_value());
+        if (! b) continue;
+        ++count;
+        const auto& known = boardCategories();
+        CHECK (std::find (known.begin(), known.end(), b->category) != known.end());
+        CHECK (names.insert (b->name).second && ! b->tags.empty() && ! b->use.empty());
+        Engine e;
+        e.setBoard (b->order);
+        e.setQuick (b->quick);
+        for (const auto& [id, v] : b->values)
+        {
+            if (const int k = findPedalParam (id); k >= 0) { e.setPedalParam (k, v); continue; }
+            for (const auto& p : paramTable())
+                if (p.id == id)
+                {
+                    e.setParam (p.param, v);
+                    // Not one that only another stands in for, and not a cabinet that only one player has.
+                    if (p.kind == ParamInfo::Kind::Menu) CHECK (menuReady (p.param, static_cast<int> (v)) && ! (p.param == ParamId::CabModel && static_cast<int> (v) == static_cast<int> (CabinetKind::Own)));
+                }
+        }
+        e.prepare (kRate, 256);
+        auto l = buzz (3), r = l;
+        for (std::size_t at = 0; at < l.size(); at += 256) e.process (l.data() + at, r.data() + at, static_cast<int> (std::min<std::size_t> (256, l.size() - at)), {});
+        const double loud = level (l, l.size() / 2, l.size() / 2);
+        std::cout << "    " << b->category << ": " << b->name << ", " << loud << " dBFS\n";
+        CHECK (loud > -40 && loud < 0);
+    }
+    CHECK (count >= 5);
 }

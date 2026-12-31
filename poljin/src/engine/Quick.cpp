@@ -1,0 +1,194 @@
+#include "Quick.h"
+#include "BoardText.h"
+#include "PedalParams.h"
+#include <tkt/TextUtil.h>
+#include <algorithm>
+#include <cmath>
+#include <utility>
+
+namespace poljin {
+
+namespace {
+
+enum Knob { Drive, Body, Bite, Motion, Space };
+constexpr std::array<std::string_view, static_cast<std::size_t> (kNumQuick)> kNames { "drive", "body", "bite", "motion", "space" };
+
+/** What a pedal gives to a quick knob. The same in all of its modes, since its knobs mean the same in all of them. From the
+    defaults, both ends of a quick knob stay in the range that a player would choose by hand. */
+struct Gives { PedalType pedal; Knob quick; std::string_view knob; float amount; };
+constexpr Gives kGives[] {
+    // The first one of a pedal is what is taken when there isn't room for all.
+    { PedalType::Pakkanen,  Drive,  "drive",   0.3f },
+    { PedalType::Ahjo,      Drive,  "gain",    0.25f },
+    { PedalType::Halla,     Drive,  "fuzz",    0.25f },
+    { PedalType::Pakkanen,  Body,   "tight",  -0.3f }, // it cuts the lows
+    { PedalType::Ahjo,      Body,   "low",     0.2f },
+    { PedalType::Halla,     Body,   "body",    0.25f },
+    { PedalType::Isku,      Body,   "body",    0.2f },
+    { PedalType::Napa,      Body,   "low",     0.15f },
+    { PedalType::Pakkanen,  Bite,   "tone",    0.25f },
+    { PedalType::Ahjo,      Bite,   "high",    0.2f },
+    { PedalType::Halla,     Bite,   "tone",    0.25f },
+    { PedalType::Napa,      Bite,   "bite",    0.15f },
+    { PedalType::Tuisku,    Motion, "depth",   0.4f }, // of 0.8: from a gentle one to all the way down
+    { PedalType::Revontuli, Motion, "blend",   0.3f },
+    { PedalType::Revontuli, Motion, "depth",   0.25f },
+    { PedalType::Avanto,    Motion, "blend",   0.5f }, // of 1: half of the filter at the start
+    { PedalType::Avanto,    Motion, "amount",  0.3f },
+    { PedalType::Kaiku,     Space,  "blend",   0.25f },
+    { PedalType::Kaiku,     Space,  "repeats", 0.15f }, // more, and it would soon never end
+    { PedalType::Usva,      Space,  "blend",   0.25f },
+    { PedalType::Usva,      Space,  "decay",   0.2f },
+    { PedalType::Kaamos,    Space,  "blend",   0.3f },
+    { PedalType::Jarvenjaa, Space,  "blend",   0.25f },
+    { PedalType::Jarvenjaa, Space,  "repeats", 0.15f },
+};
+
+std::string quoted (std::string_view s) { return "'" + std::string (s) + "'"; }
+
+} // namespace
+
+QuickMap usualQuick (const BoardOrder& board)
+{
+    QuickMap map;
+    const auto add = [&map] (Knob q, std::string id, float amount)
+    {
+        if (auto& to = map[static_cast<std::size_t> (q)]; to.size() < kMostTargets) to.push_back ({ std::move (id), amount });
+    };
+    // The amp hears everything, so it always has a place.
+    add (Drive, "amp_gain", 0.2f);
+    add (Body, "amp_bass", 0.25f);
+    add (Bite, "amp_treble", 0.2f);
+    add (Bite, "amp_presence", 0.2f);
+    for (const bool first : { true, false })
+        for (int i = 0; i < board.count; ++i)
+        {
+            const auto pedal = board.pedals[static_cast<std::size_t> (i)];
+            std::array<bool, static_cast<std::size_t> (kNumQuick)> seen {};
+            for (const auto& g : kGives)
+                if (g.pedal == pedal.type && std::exchange (seen[static_cast<std::size_t> (g.quick)], true) != first)
+                    add (g.quick, "ped_" + std::string (pedalInfo (g.pedal).id) + "_" + std::to_string (pedal.copy) + "_" + std::string (g.knob), g.amount);
+        }
+    return map;
+}
+
+//==============================================================================
+bool canBeQuick (std::string_view id, std::string& why)
+{
+    if (const int k = findPedalParam (id); k >= 0)
+    {
+        const auto& p = pedalParams()[static_cast<std::size_t> (k)];
+        if (p.kind == PedalParam::Kind::On) { why = quoted (id) + " is a switch"; return false; }
+        if (p.kind == PedalParam::Kind::Menu) { why = quoted (id) + " is a menu"; return false; }
+        if (pedalInfo (p.pedal.type).knobs[static_cast<std::size_t> (p.slot)].id == "level") { why = quoted (id) + " is a level knob, which no quick knob moves"; return false; }
+        return true;
+    }
+    for (const auto& p : paramTable())
+        if (p.id == id)
+        {
+            if (p.kind == ParamInfo::Kind::Switch) { why = quoted (id) + " is a switch"; return false; }
+            if (p.kind == ParamInfo::Kind::Menu) { why = quoted (id) + " is a menu"; return false; }
+            if (p.kind == ParamInfo::Kind::Decibels) { why = quoted (id) + " is in dB and no knob from 0 to 1"; return false; }
+            if (p.param >= ParamId::QuickDrive) { why = quoted (id) + " is a quick knob itself"; return false; }
+            return true;
+        }
+    why = "there is no parameter called " + quoted (id);
+    return false;
+}
+
+bool isValid (const QuickMap& map, std::string& why)
+{
+    for (std::size_t q = 0; q < map.size(); ++q)
+    {
+        const auto& all = map[q];
+        if (all.size() > kMostTargets) { why = std::string (kNames[q]) + " moves more than " + std::to_string (kMostTargets) + " knobs"; return false; }
+        for (std::size_t i = 0; i < all.size(); ++i)
+        {
+            if (! canBeQuick (all[i].id, why)) return false;
+            if (! (std::abs (all[i].amount) <= 1)) { why = "the amount of " + quoted (all[i].id) + " isn't from -1 to 1"; return false; }
+            for (std::size_t k = 0; k < i; ++k)
+                if (all[k].id == all[i].id) { why = std::string (kNames[q]) + " moves " + quoted (all[i].id) + " twice"; return false; }
+        }
+    }
+    return true;
+}
+
+std::string quickText (const QuickMap& map)
+{
+    std::string s;
+    for (std::size_t q = 0; q < map.size(); ++q)
+        for (std::size_t i = 0; i < map[q].size(); ++i)
+        {
+            const auto& t = map[q][i];
+            s += i > 0 ? ", " : (s.empty() ? "" : "; ") + std::string (kNames[q]) + ": ";
+            const auto amount = tkt::text::plain (t.amount);
+            s += t.id + (amount.front() == '-' ? " " : " +") + amount;
+        }
+    return s;
+}
+
+/** Without what stands before the next `mark`, which `rest` keeps the end of. */
+static std::string_view upTo (std::string_view& rest, char mark)
+{
+    const auto at = rest.find (mark);
+    const auto part = rest.substr (0, at);
+    rest = at == std::string_view::npos ? std::string_view {} : rest.substr (at + 1);
+    return tkt::text::trim (part);
+}
+
+std::optional<QuickMap> parseQuick (std::string_view text, std::string& why)
+{
+    QuickMap map;
+    std::array<bool, static_cast<std::size_t> (kNumQuick)> seen {};
+    while (! tkt::text::trim (text).empty())
+    {
+        auto part = upTo (text, ';');
+        if (part.find (':') == std::string_view::npos) { why = "'" + std::string (part) + "' doesn't begin with a quick knob and a colon, as in 'space: ped_usva_1_blend +0.5'"; return {}; }
+        const auto name = upTo (part, ':');
+        const auto q = static_cast<std::size_t> (std::find (kNames.begin(), kNames.end(), name) - kNames.begin());
+        if (q == kNames.size()) { why = "there is no quick knob called " + quoted (name) + "; they are drive, body, bite, motion and space"; return {}; }
+        if (std::exchange (seen[q], true)) { why = std::string (name) + " stands there twice"; return {}; }
+        do
+        {
+            const auto target = upTo (part, ',');
+            const auto words = tkt::text::words (target);
+            const auto amount = words.size() == 2 ? tkt::text::number (words[1]) : std::nullopt;
+            if (! amount) { why = quoted (target) + " isn't a parameter and an amount, as in 'ped_usva_1_blend +0.5'"; return {}; }
+            map[q].push_back ({ std::string (words[0]), static_cast<float> (*amount) });
+        }
+        while (! part.empty());
+    }
+    if (! isValid (map, why)) return {};
+    return map;
+}
+
+//==============================================================================
+QuickPlan quickPlan (const QuickMap& map, const BoardOrder& board)
+{
+    QuickPlan plan;
+    for (auto& pedal : plan.ofPedal) pedal.fill (-1);
+    plan.ofParam.fill (-1);
+    const auto place = [&plan] (std::int8_t& at, const QuickPlan::Target& t) -> QuickPlan::Target&
+    {
+        if (at < 0) { at = static_cast<std::int8_t> (plan.targets.size()); plan.targets.push_back (t); }
+        return plan.targets[static_cast<std::size_t> (at)];
+    };
+    static_assert (kNumQuick * kMostTargets < 127);
+    for (std::size_t q = 0; q < map.size(); ++q)
+        for (const auto& t : map[q])
+        {
+            if (const int k = findPedalParam (t.id); k >= 0)
+            {
+                const auto& p = pedalParams()[static_cast<std::size_t> (k)];
+                if (! stands (board, p.pedal) || p.kind != PedalParam::Kind::Knob) continue;
+                const auto pedal = static_cast<std::size_t> (p.pedal.index());
+                place (plan.ofPedal[pedal][static_cast<std::size_t> (p.slot)], { p.pedal.index(), p.slot, ParamId::Count, {} }).amounts[q] += t.amount;
+            }
+            else
+                for (const auto& p : paramTable())
+                    if (p.id == t.id) place (plan.ofParam[static_cast<std::size_t> (p.param)], { -1, 0, p.param, {} }).amounts[q] += t.amount;
+        }
+    return plan;
+}
+
+} // namespace poljin
