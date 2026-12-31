@@ -41,7 +41,7 @@ public:
     /** The smallest size it can be laid out in. */
     static constexpr int minWidth = 1180, minHeight = 692;
 
-    PedalsView (BoardModel&, CabinetModel&);
+    PedalsView (BoardModel&, OwnFiles);
     ~PedalsView() override;
 
     void paint (juce::Graphics&) override;

@@ -3,6 +3,7 @@
 #include <tkt/DenormalGuard.h>
 #include <algorithm>
 #include <cmath>
+#include <limits>
 #include <numbers>
 #include <utility>
 
@@ -137,7 +138,8 @@ void Engine::prepare (double rate, int maxBlock)
         h.wire.setLate (latency_);
         h.wire.prepare (rate, maxBlock_);
         for (auto& c : h.cabinets) c->prepare (rate, maxBlock_);
-        if (own_ != nullptr && own_->cabinet[i] != nullptr) own_->cabinet[i]->prepare (rate, maxBlock_);
+        if (auto* own = ownCabinet_.at (i)) own->prepare (rate, maxBlock_);
+        if (auto* own = ownAmp_.at (i)) { own->setLate (latency_); own->prepare (rate, maxBlock_); }
         h.amp.prepare (rate);
         h.cabinet.prepare (rate);
     }
@@ -162,6 +164,7 @@ void Engine::reset() noexcept
     head.amp.reset();
     head.cabinet.reset();
     retireOwn();
+    rinseOwnAmps (std::numeric_limits<int>::max(), true);
     head.output.snap();
     input_.snap();
     mute_.snap();
@@ -174,20 +177,37 @@ bool Engine::resetSome (int n) noexcept
     arrive();
     hurryThrough();
     // Two seconds of sound at 192 kHz are emptied in a third of a millisecond or less.
-    return now_->board.resetSome (1 + static_cast<int> (n / (0.001 * rate_)));
+    const bool rinsed = rinseOwnAmps (n, true);
+    return now_->board.resetSome (1 + static_cast<int> (n / (0.001 * rate_))) && rinsed;
 }
 
 //==============================================================================
 void Engine::setOwnCabinet (const tkt::Impulse& impulse)
 {
-    Own next;
+    OwnCabinets next;
     if (! impulse.l.empty())
-        for (auto& cabinet : next.cabinet)
+        for (auto& cabinet : next.each)
         {
             cabinet = makeOwnCabinet (impulse);
             if (maxBlock_ > 0) cabinet->prepare (rate_, maxBlock_);
         }
-    news_.give (std::move (next));
+    ownCabinet_.news.give (std::move (next));
+}
+
+bool Engine::setOwnAmp (std::shared_ptr<const Capture> capture)
+{
+    OwnAmps next;
+    if (capture != nullptr)
+        for (auto& amp : next.each)
+        {
+            amp = makeOwnAmp (capture);
+            if (maxBlock_ == 0) continue;
+            amp->setLate (latency_);
+            amp->prepare (rate_, maxBlock_);
+            if (! amp->works()) return false;
+        }
+    ownAmp_.news.give (std::move (next));
+    return true;
 }
 
 void Engine::setBoard (const BoardOrder& order, const std::optional<QuickMap>& map)
@@ -239,7 +259,8 @@ void Engine::rehearse (Stand& s) const
     std::unique_ptr<Processor> amp, cabinet; // the ones it will have are not this thread's
     if (behind && s.value (ParamId::AmpOn) >= 0.5f)
     {
-        amp = makeAmp (static_cast<AmpKind> (wanted (ParamId::AmpModel, kNumAmps)));
+        const int kind = wanted (ParamId::AmpModel, kNumAmpPlaces);
+        amp = makeAmp (kind < kNumAmps ? static_cast<AmpKind> (kind) : AmpKind::AmericanClean);
         amp->prepare (rate_, maxBlock_);
         for (int k = 0; k < kNumAmpKnobs; ++k) amp->setParam (k, s.moved (static_cast<ParamId> (static_cast<int> (ParamId::AmpGain) + k)));
         amp->reset();
@@ -278,20 +299,37 @@ void Engine::collect()
     std::erase_if (stands_, [] (const auto& s) { return s->finished.load (std::memory_order_acquire); });
     latest_->board.collect();
     latest_->plans.collect();
-    news_.collect();
+    ownCabinet_.news.collect();
+    ownAmp_.news.collect();
 }
 
 void Engine::takeNews() noexcept
 {
     retireOwn();
-    if (ownBefore_ == nullptr)
-        if (auto* next = news_.take())
-        {
-            ownBefore_ = std::exchange (own_, next);
-            choose (head_, false);
-            if (next_ != nullptr) choose (1 - head_, false);
-            retireOwn(); // at once if nobody listens to it
-        }
+    const bool cabinet = ownCabinet_.take(), amp = ownAmp_.take();
+    if (! cabinet && ! amp) return;
+    for (std::size_t i = 0; i < kHeads; ++i)
+    {
+        if (i != head_ && next_ == nullptr) continue; // it is dressed when it is needed
+        if (amp) tuneOwnAmp (i);
+        choose (i, false);
+    }
+    retireOwn(); // at once if nobody listens to it
+}
+
+void Engine::tuneOwnAmp (std::size_t head) noexcept
+{
+    if (auto* own = ownAmp_.at (head))
+        for (int k = 0; k < kNumAmpKnobs; ++k) own->setParam (k, standAt (head).heard[static_cast<std::size_t> (static_cast<int> (ParamId::AmpGain) + k)]);
+}
+
+/** Those that aren't heard, or `all`. True when nothing is left to do. */
+bool Engine::rinseOwnAmps (int n, bool all) noexcept
+{
+    bool done = true;
+    for (std::size_t i = 0; i < kHeads; ++i)
+        if (auto* own = ownAmp_.at (i); own != nullptr && (all || ! heads_[i].amp.uses (own))) done = own->rinse (n) && done;
+    return done;
 }
 
 /** Never before the board that it was made for, because then it would move the knobs of pedals that are about to leave. */
@@ -309,9 +347,8 @@ void Engine::takePlan() noexcept
 
 void Engine::retireOwn() noexcept
 {
-    if (ownBefore_ == nullptr) return;
-    for (std::size_t i = 0; i < kHeads; ++i) if (heads_[i].cabinet.uses (ownBefore_->cabinet[i].get())) return;
-    tkt::Handover<Own>::finish (std::exchange (ownBefore_, nullptr));
+    ownCabinet_.retire ([this] (std::size_t i, const Processor* p) { return heads_[i].cabinet.uses (p); });
+    ownAmp_.retire ([this] (std::size_t i, const Processor* p) { return heads_[i].amp.uses (p); });
 }
 
 void Engine::choose (std::size_t head, bool atOnce) noexcept
@@ -319,13 +356,18 @@ void Engine::choose (std::size_t head, bool atOnce) noexcept
     auto& h = heads_[head];
     const auto& s = standAt (head);
     const auto place = [&s] (ParamId p, int count) { return static_cast<std::size_t> (std::clamp (static_cast<int> (s.value (p)), 0, count - 1)); };
-    h.amp.choose (s.value (ParamId::AmpOn) >= 0.5f ? h.amps[place (ParamId::AmpModel, kNumAmps)].get() : &h.wire);
+    const auto amp = place (ParamId::AmpModel, kNumAmpPlaces);
+    auto* own = ownAmp_.at (head);
+    if (s.value (ParamId::AmpOn) < 0.5f) h.amp.choose (&h.wire);
+    else if (amp < h.amps.size())        h.amp.choose (h.amps[amp].get());
+    else if (own != nullptr && own->works()) h.amp.choose (own);
+    else h.amp.choose (h.amps[static_cast<std::size_t> (AmpKind::AmericanClean)].get()); // nothing is loaded yet
 
     const auto cabinet = place (ParamId::CabModel, kNumCabinets);
     Processor* c = nullptr;
     if (s.value (ParamId::CabOn) >= 0.5f)
         c = cabinet < h.cabinets.size() ? h.cabinets[cabinet].get()
-          : own_ != nullptr && own_->cabinet[head] != nullptr ? own_->cabinet[head].get()
+          : ownCabinet_.at (head) != nullptr ? ownCabinet_.at (head)
           : h.cabinets[static_cast<std::size_t> (CabinetKind::TwoOpen)].get(); // nothing is loaded yet, and a bare amp would be a shock
     h.cabinet.choose (c);
     if (atOnce) { h.amp.snap(); h.cabinet.snap(); }
@@ -365,7 +407,7 @@ void Engine::apply (ParamId p) noexcept
     const float v = s.heard[static_cast<std::size_t> (p)] = s.moved (p);
     if (waiting_ != nullptr && ! isPlayers (p)) return;
     auto& head = heads_[newestHead()];
-    const auto amp = [&] (int knob) { for (auto& a : head.amps) a->setParam (knob, v); };
+    const auto amp = [&] (int knob) { for (auto& a : head.amps) a->setParam (knob, v); if (auto* own = ownAmp_.at (newestHead())) own->setParam (knob, v); };
     const auto cabinet = [&] (int knob, float to) { for (auto& c : head.cabinets) c->setParam (knob, to); };
     switch (p)
     {
@@ -630,6 +672,7 @@ void Engine::process (float* l, float* r, int n, const Transport& t) noexcept
     playing_.store (t.playing, std::memory_order_relaxed);
     arrive();
     takeNews();
+    rinseOwnAmps (n, false);
     for (int done = 0; done < n;)
     {
         startNext();

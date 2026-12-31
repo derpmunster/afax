@@ -1,9 +1,11 @@
 // From Takatalvi's ui/PedalTile.cpp at 38f3e2b, changed for Poljin.
 #include "PedalTile.h"
 #include "cabinet/CabinetData.h"
-#include "drive/Amps.h"
+#include "ownamp/OwnAmp.h"
 #include "PedalArt.h"
 #include "RailoWords.h"
+#include <array>
+#include <utility>
 
 namespace poljin::ui {
 
@@ -227,27 +229,70 @@ static std::vector<MenuSwitch::Place> placesOf (poljin::ParamId id)
 
 static constexpr int modelY = 35, modelHeight = 26;
 
-AmpTile::AmpTile (Hand& h, juce::AudioProcessorValueTreeState& state)
-    : Tile (h, Stand::Amp, std::nullopt, state, "amp_on", "Amp"),
-      model_ (*state.getParameter ("amp_model"), placesOf (poljin::ParamId::AmpModel), "Amp model", true)
+AmpTile::AmpTile (Hand& h, juce::AudioProcessorValueTreeState& state, CaptureModel& own)
+    : Tile (h, Stand::Amp, std::nullopt, state, "amp_on", "Amp"), own_ (own),
+      model_ (*state.getParameter ("amp_model"), placesOf (poljin::ParamId::AmpModel), "Amp model", true),
+      onModel_ (*state.getParameter ("amp_model"), [this] (float v) { if (std::exchange (isOwn_, juce::roundToInt (v) == poljin::kOwnAmpPlace) != isOwn_) { showLit(); resized(); } })
 {
     add (model_);
-    addKnob ("amp_gain", "Gain", "How far the preamp is driven");
-    addKnob ("amp_master", "Master", "How loud the power amp works, and how much it adds of its own");
-    addKnob ("amp_bass", "Bass");
-    addKnob ("amp_middle", "Middle");
-    addKnob ("amp_treble", "Treble");
-    addKnob ("amp_presence", "Presence", "The highest part of the sound, set in the power amp");
-    addKnob ("amp_sag", "Sag", "How far the amp gives in under a hard stroke");
+    model_.more = [this] (juce::PopupMenu& m)
+    {
+        m.addSeparator();
+        m.addItem ("Load your own amp...", [safe = SafePointer<AmpTile> (this)] { if (safe != nullptr) safe->load(); });
+    };
+    for (const auto& [id, name] : { std::pair { "amp_gain", "Gain" }, std::pair { "amp_master", "Master" }, std::pair { "amp_bass", "Bass" }, std::pair { "amp_middle", "Middle" },
+                                    std::pair { "amp_treble", "Treble" }, std::pair { "amp_presence", "Presence" }, std::pair { "amp_sag", "Sag" } }) addKnob (id, name);
+    own_.addChangeListener (this);
+    onModel_.sendInitialUpdate();
     showLit();
     resized();
+}
+
+AmpTile::~AmpTile() { own_.removeChangeListener (this); }
+
+void AmpTile::load()
+{
+    chooser_ = std::make_unique<juce::FileChooser> ("Choose an amp capture (NAM)", juce::File(), "*.nam");
+    chooser_->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles, [safe = SafePointer<AmpTile> (this)] (const juce::FileChooser& c)
+    {
+        if (safe == nullptr || c.getResult() == juce::File()) return;
+        if (const auto wrong = safe->own_.load (c.getResult()); wrong.isNotEmpty())
+            juce::AlertWindow::showAsync (juce::MessageBoxOptions().withTitle ("This amp can't be used").withMessage (wrong).withButton ("OK").withAssociatedComponent (safe.getComponent()), nullptr);
+        else
+            safe->onModel_.setValueAsCompleteGesture (static_cast<float> (poljin::kOwnAmpPlace));
+    });
+}
+
+juce::String AmpTile::line() const { return own_.exists() ? own_.name() : own_.problem().isNotEmpty() ? juce::String ("Load your amp again") : juce::String ("No capture yet"); }
+
+/** What the knobs do depends on whether it is an amp of Poljin's or a capture. */
+void AmpTile::lit (bool on)
+{
+    Tile::lit (on);
+    model_.setDim (! on);
+    model_.setHelpText (! isOwn_ ? juce::String()
+                        : own_.problem().isNotEmpty() ? own_.problem()
+                        : own_.exists() ? juce::String ("If your capture includes a cabinet, turn the cabinet off")
+                        : juce::String ("Load your own amp from this list. Until then you hear the clean one"));
+    const std::array<const char*, 7> usual { "How far the preamp is driven", "How loud the power amp works, and how much it adds of its own", "", "", "", "The highest part of the sound, set in the power amp", "How far the amp gives in under a hard stroke" },
+                                     captured { "How loud the guitar goes into your capture", "How loud your capture comes out", "", "", "", "The highest part of the sound", "Your capture has its own sag, so this does nothing" };
+    for (std::size_t i = 0; i < knobs().size(); ++i) knobs()[i]->setHelpText (isOwn_ && own_.exists() ? captured[i] : usual[i]);
+    auto& sag = *knobs().back();
+    sag.setAlpha (isOwn_ && own_.exists() ? 0.55f : 1.0f); // a knob that does nothing looks the same as the others on a tile that is on
+    if (isOwn_ && own_.exists()) sag.setDim (true);
 }
 
 void AmpTile::resized()
 {
     Tile::resized();
     model_.setBounds (5, modelY, width - 10, modelHeight);
-    layKnobs (getLocalBounds().withTrimmedTop (modelY + modelHeight).withTrimmedBottom (6), { 2, 3, 2 });
+    layKnobs (getLocalBounds().withTrimmedTop (modelY + modelHeight + (isOwn_ ? 17 : 0)).withTrimmedBottom (6), { 2, 3, 2 });
+}
+
+void AmpTile::paint (juce::Graphics& g)
+{
+    Tile::paint (g);
+    if (isOwn_) write (g, line(), juce::Rectangle<int> (6, modelY + modelHeight + 1, width - 12, 17).toFloat(), font (13), paintOf (ground()).words, juce::Justification::centred);
 }
 
 //==============================================================================

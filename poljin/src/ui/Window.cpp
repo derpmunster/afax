@@ -59,7 +59,7 @@ bool VersionButton::keyPressed (const juce::KeyPress& key)
 }
 
 //==============================================================================
-Window::Window (juce::AudioProcessor& p, BoardModel& board, CabinetModel& own, GuitarModel& guitar, Boards& ready) : AudioProcessorEditor (p), model_ (board), boards_ (ready), pedals_ (board, own),
+Window::Window (juce::AudioProcessor& p, BoardModel& board, OwnFiles own, GuitarModel& guitar, Boards& ready) : AudioProcessorEditor (p), model_ (board), boards_ (ready), pedals_ (board, own),
     input_ (*board.parameters().getParameter ("input_gain"), "Input", 40, 56), output_ (*board.parameters().getParameter ("output_gain"), "Output", 48, 56),
     tunerButton_ (*board.parameters().getParameter ("tuner"), "Tuner"), tuner_ (guitar), boardsPanel_ (ready), inputPanel_ (guitar, *board.parameters().getParameter ("input_gain")),
     onTuner_ (*board.parameters().getParameter ("tuner"), [this] (float v) { showTuner (v > 0.5f); }),

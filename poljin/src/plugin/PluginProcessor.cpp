@@ -74,7 +74,8 @@ PluginProcessor::PluginProcessor()
     : AudioProcessor (BusesProperties().withInput ("Input", juce::AudioChannelSet::stereo()).withOutput ("Output", juce::AudioChannelSet::stereo())),
       parameters_ (*this, nullptr, "poljin", createLayout()),
       board_ (keeper_, *this, parameters_),
-      ownCabinet_ (keeper_, *this)
+      ownCabinet_ (keeper_, *this),
+      ownAmp_ (keeper_, *this)
 {
     for (const auto& p : paramTable()) own_[static_cast<std::size_t> (p.param)] = parameters_.getParameter (text (p.id));
     for (const auto& p : pedalParams()) pedals_.push_back (parameters_.getParameter (text (p.id)));
@@ -228,7 +229,7 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& audio, juce::MidiB
     }
 }
 
-juce::AudioProcessorEditor* PluginProcessor::createEditor() { return new ui::Window (*this, board_, ownCabinet_, ears_, boards_); }
+juce::AudioProcessorEditor* PluginProcessor::createEditor() { return new ui::Window (*this, board_, { ownCabinet_, ownAmp_ }, ears_, boards_); }
 
 void PluginProcessor::getStateInformation (juce::MemoryBlock& block)
 {
@@ -237,6 +238,7 @@ void PluginProcessor::getStateInformation (juce::MemoryBlock& block)
     state.setProperty ("version", JucePlugin_VersionString, nullptr);
     board_.save (state);
     ownCabinet_.save (state);
+    ownAmp_.save (state);
     if (const auto xml = state.createXml()) copyXmlToBinary (*xml, block);
 }
 
@@ -249,6 +251,7 @@ void PluginProcessor::setStateInformation (const void* data, int size)
     parameters_.replaceState (state);
     board_.load (state);
     ownCabinet_.open (state);
+    ownAmp_.open (state);
 }
 
 } // namespace poljin

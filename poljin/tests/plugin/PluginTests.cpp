@@ -74,7 +74,7 @@ struct Opened
     {
         p.board().setOrder (board (order));
         if (map != nullptr) mapped = std::make_unique<Mapped> (p.board(), *map);
-        window.reset (map != nullptr ? new ui::Window (p, *mapped, p.ownCabinet(), p.guitar(), p.boards()) : dynamic_cast<ui::Window*> (p.createEditor()));
+        window.reset (map != nullptr ? new ui::Window (p, *mapped, { p.ownCabinet(), p.ownAmp() }, p.guitar(), p.boards()) : dynamic_cast<ui::Window*> (p.createEditor()));
         window->setVisible (true); // or nothing is found under a point
         window->setSize (w, h);
         settle();
@@ -1564,6 +1564,126 @@ TEST ("plugin", "a board, a version and an undo come in one fade, never louder t
         std::cout << "    blocks of " << block << ": at most " << over << " dB over the louder one\n";
         CHECK (over < 1.5);
     }
+}
+
+/** A capture of an echo that is easy to know: so many taps, all the same but the first. */
+static juce::String captureOf (int taps, double first)
+{
+    juce::String s = "{\"version\":\"0.5.4\",\"architecture\":\"Linear\",\"config\":{\"receptive_field\":" + juce::String (taps) + ",\"bias\":false},\"sample_rate\":48000,\"weights\":[" + juce::String (first, 3);
+    for (int i = 1; i < taps; ++i) s << ",0.0001";
+    return s + "]}";
+}
+
+TEST ("plugin", "an amp of one's own is saved with the project, or found again, and what is wrong is said")
+{
+    const Folder folder;
+    const auto file = folder.file.getChildFile ("My Amp.nam"), large = folder.file.getChildFile ("Large.nam"), bad = folder.file.getChildFile ("Bad.nam");
+    folder.file.createDirectory();
+    file.replaceWithText (captureOf (400, 0.5));
+    large.replaceWithText (captureOf (300, 0.7) + juce::String::repeatedString (" ", static_cast<int> (OwnCapture::largestKept)));
+    bad.replaceWithText ("{\"version\":\"0.5.4\"}");
+    const auto x = guitar (1);
+    const auto soundOf = [&] (PluginProcessor& p) { p.prepareToPlay (48000, 256); return through (p, x); };
+    const auto stateOf = [] (PluginProcessor& p) { juce::MemoryBlock m; p.getStateInformation (m); return m; };
+    const auto wordsOf = [] (const juce::MemoryBlock& m) { return juce::AudioProcessor::getXmlFromBinary (m.getData(), static_cast<int> (m.getSize()))->toString(); };
+    const auto opened = [] (PluginProcessor& p, const juce::MemoryBlock& m) { p.setStateInformation (m.getData(), static_cast<int> (m.getSize())); };
+
+    Opened o ("|", 900, 560);
+    auto& own = o.p.ownAmp();
+    ui::AmpTile* tile = nullptr;
+    eachIn (*o.window, [&] (juce::Component& c) { if (auto* t = dynamic_cast<ui::AmpTile*> (&c)) tile = t; });
+    auto* model = menuFor (*tile, o.parameter ("amp_model"));
+    CHECK (itemsOf (model->list()).back().text == "Load your own amp..." && model->places().back().number == kOwnAmpPlace && model->places().back().name == "Own amp");
+    const auto clean = soundOf (o.p);
+    set (o.p, "amp_model", static_cast<float> (kOwnAmpPlace));
+    o.settle();
+    CHECK (tile->line() == "No capture yet" && model->getHelpText().contains ("Load your own") && ! tile->knobs().back()->isDim());
+    CHECK (same (soundOf (o.p), clean)); // another amp stands in
+
+    const auto changed = [&] { own.dispatchPendingMessages(); o.settle(); };
+    for (const auto& [f, why] : { std::pair { bad, "damaged" }, std::pair { folder.file.getChildFile ("none.nam"), "opened" }, std::pair { folder.file, "opened" } })
+        CHECK (own.load (f).contains (why) && ! own.exists());
+    CHECK (own.load (file).isEmpty() && own.exists() && own.name() == "My Amp");
+    changed();
+    CHECK (tile->line() == "My Amp" && model->getHelpText().contains ("turn the cabinet off") && tile->knobs().back()->isDim() && ! tile->knobs().front()->isDim());
+    const auto loaded = soundOf (o.p);
+    CHECK (! same (loaded, clean));
+    CHECK (own.load (bad).isNotEmpty() && own.name() == "My Amp" && same (soundOf (o.p), loaded)); // a bad one leaves the good one alone
+
+    if (const auto to = juce::SystemStats::getEnvironmentVariable ("POLJIN_OWN_PICTURE", {}); to.isNotEmpty()) o.save (juce::File (to));
+
+    // The project has it, wherever the file is now.
+    const auto project = stateOf (o.p);
+    CHECK (wordsOf (project).contains ("capture_data") && ! wordsOf (project).contains (folder.file.getFileName()));
+    file.deleteFile();
+    PluginProcessor other;
+    opened (other, project);
+    CHECK (other.ownAmp().exists() && other.ownAmp().name() == "My Amp" && same (soundOf (other), loaded) && stateOf (other) == project);
+
+    // A large one stays where it is, and is known again.
+    CHECK (own.load (large).isEmpty());
+    changed();
+    const auto second = soundOf (o.p);
+    const auto withLarge = stateOf (o.p);
+    std::cout << "    the project is " << project.getSize() / 1000 << " kB with a capture in it, and " << withLarge.getSize() / 1000 << " kB with the way to one\n";
+    CHECK (! same (second, loaded) && withLarge.getSize() < project.getSize() + 1000);
+    opened (other, withLarge);
+    CHECK (other.ownAmp().name() == "Large" && same (soundOf (other), second));
+    large.appendText (" ");
+    PluginProcessor third;
+    opened (third, withLarge);
+    CHECK (! third.ownAmp().exists() && third.ownAmp().problem().contains ("has changed"));
+    large.deleteFile();
+    opened (third, withLarge);
+    CHECK (! third.ownAmp().exists() && third.ownAmp().problem().contains ("is gone") && third.ownAmp().name() == "Large");
+    CHECK (same (soundOf (third), clean));
+    CHECK (stateOf (third).getSize() == withLarge.getSize()); // it still knows which one it was
+    opened (o.p, project);
+    opened (o.p, withLarge);
+    changed();
+    CHECK (tile->line() == "Load your amp again" && model->getHelpText().contains ("is gone"));
+    o.picture();
+
+    // Undo and the versions keep the choice, but no file does.
+    auto& boards = o.p.boards();
+    boards.setFolder (folder.file.getChildFile ("Boards"));
+    opened (o.p, project);
+    CHECK (boards.save ("With my amp", "Clean", {}, {}).isEmpty());
+    for (const auto& f : folder.file.getChildFile ("Boards").findChildFiles (juce::File::findFiles, true)) CHECK (! f.loadFileAsString().contains ("amp_model"));
+    o.p.board().chooseVersion (1);
+    set (o.p, "amp_model", 1);
+    o.p.board().chooseVersion (0);
+    CHECK (juce::roundToInt (o.plain ("amp_model")) == kOwnAmpPlace);
+    PluginProcessor again;
+    opened (again, stateOf (o.p));
+    again.board().chooseVersion (1);
+    again.board().chooseVersion (0);
+    CHECK_NEAR ("the version's amp", again.parameters().getRawParameterValue ("amp_model")->load(), kOwnAmpPlace, 0);
+
+    // Whatever stands in a project: nothing of it may do harm.
+    const auto broken = [&] (std::initializer_list<std::pair<const char*, juce::String>> what)
+    {
+        auto tree = o.p.parameters().copyState();
+        for (const char* id : { "capture_name", "capture_path", "capture_hash", "capture_data" }) tree.removeProperty (id, nullptr);
+        for (const auto& [id, v] : what) tree.setProperty (id, v, nullptr);
+        PluginProcessor p;
+        p.ownAmp().open (tree);
+        CHECK (! p.ownAmp().exists() && p.ownAmp().problem().isNotEmpty());
+    };
+    broken ({ { "capture_data", "nonsense" } });
+    broken ({ { "capture_data", juce::Base64::toBase64 ("not packed") } });
+    juce::MemoryOutputStream bomb;
+    {
+        juce::GZIPCompressorOutputStream zip (bomb, 9);
+        const std::vector<char> zeros (1 << 20);
+        for (int i = 0; i < 200; ++i) zip.write (zeros.data(), zeros.size());
+    }
+    broken ({ { "capture_data", juce::Base64::toBase64 (bomb.getData(), bomb.getDataSize()) } });
+    for (const char* path : { "relative.nam", "\\\\server\\share\\a.nam", "//server/share/a.nam", "/dev/zero", "/" }) broken ({ { "capture_path", path }, { "capture_hash", "0:0" } });
+
+    own.clear();
+    changed();
+    CHECK (! own.exists() && own.name().isEmpty() && tile->line() == "No capture yet" && ! wordsOf (stateOf (o.p)).contains ("capture_"));
 }
 
 TEST ("plugin", "a quick knob's menu goes back to the middle, and to the usual map if there is another one")

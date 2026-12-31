@@ -1,5 +1,6 @@
 #include "BoardFile.h"
 #include "PedalParams.h"
+#include "../drive/Amps.h"
 #include <tkt/TextUtil.h>
 #include <algorithm>
 #include <cstdint>
@@ -178,7 +179,8 @@ std::optional<BoardFile> parseBoardFile (std::string_view text, std::string& why
             continue;
         }
 
-        const auto info = settable (key);
+        auto info = settable (key);
+        if (info && ! ofProject && key == "amp_model") info->max = static_cast<float> (kNumAmps - 1); // a file can't bring the capture along
         if (! info) return fail ("there is no parameter called '" + std::string (key) + "'");
         if (keptByBoards (key)) return fail ("'" + std::string (key) + "' belongs to the player, and no board sets it");
         if (isQuick (key) && ! ofProject) return fail ("'" + std::string (key) + "' rests in the middle when a board is loaded");

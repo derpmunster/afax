@@ -145,6 +145,8 @@ juce::String Boards::save (const juce::String& name, const juce::String& categor
 {
     read(); // somebody else may have saved one of this name
     auto b = keeper_.capture (true);
+    // The user's own amp stays in the project. A file has the usual one in its place.
+    std::erase_if (b.values, [] (const auto& v) { return v.first == "amp_model" && v.second >= static_cast<float> (kOwnAmpPlace); });
     b.name = cleaned (name);
     b.category = cleaned (category);
     b.use = cleaned (use);

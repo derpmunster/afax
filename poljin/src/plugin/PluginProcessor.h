@@ -2,6 +2,7 @@
 #include "BoardKeeper.h"
 #include "Boards.h"
 #include "OwnCabinet.h"
+#include "OwnCapture.h"
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <atomic>
 #include <cstdint>
@@ -43,6 +44,7 @@ public:
     BoardKeeper& board() noexcept { return board_; }
     Boards& boards() noexcept { return boards_; }
     OwnCabinet& ownCabinet() noexcept { return ownCabinet_; }
+    OwnCapture& ownAmp() noexcept { return ownAmp_; }
     ui::GuitarModel& guitar() noexcept { return ears_; }
     /** Every parameter in the order in which FL Studio knows them. */
     std::vector<juce::RangedAudioParameter*> inOrder() const;
@@ -70,6 +72,7 @@ private:
     BoardKeeper board_;
     Boards boards_ { board_ };
     OwnCabinet ownCabinet_;
+    OwnCapture ownAmp_;
     std::array<juce::RangedAudioParameter*, static_cast<std::size_t> (kNumParams)> own_ {};
     std::vector<juce::RangedAudioParameter*> pedals_;
     juce::RangedAudioParameter* bypass_ = nullptr;

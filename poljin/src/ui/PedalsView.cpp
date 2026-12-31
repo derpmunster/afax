@@ -142,7 +142,7 @@ void StartCard::paint (juce::Graphics& g)
 }
 
 //==============================================================================
-PedalsView::PedalsView (BoardModel& m, CabinetModel& own) : model_ (m)
+PedalsView::PedalsView (BoardModel& m, OwnFiles own) : model_ (m)
 {
     setOpaque (true);
     setTitle ("Pedals");
@@ -178,8 +178,8 @@ PedalsView::PedalsView (BoardModel& m, CabinetModel& own) : model_ (m)
     addChildComponent (start_);
     model_.addChangeListener (this);
     setSize (minWidth, minHeight);
-    amp_ = std::make_unique<AmpTile> (*this, model_.parameters());
-    cabinet_ = std::make_unique<CabinetTile> (*this, model_.parameters(), own);
+    amp_ = std::make_unique<AmpTile> (*this, model_.parameters(), own.amp);
+    cabinet_ = std::make_unique<CabinetTile> (*this, model_.parameters(), own.cabinet);
     addAndMakeVisible (*amp_);
     addAndMakeVisible (*cabinet_);
     refresh();

@@ -29,13 +29,15 @@ else()
     target_compile_options(poljin_flags INTERFACE -Wall -Wextra -ffp-contract=off)
 endif()
 
+include(cmake/OwnAmp.cmake)
+
 # The sound, without JUCE.
 file(GLOB_RECURSE poljin_from_takatalvi CONFIGURE_DEPENDS takatalvi/src/*.cpp)
 file(GLOB poljin_engine_sources CONFIGURE_DEPENDS
-    src/engine/*.cpp src/drive/*.cpp src/cabinet/*.cpp src/dynamics/*.cpp src/space/*.cpp src/unique/*.cpp)
+    src/engine/*.cpp src/drive/*.cpp src/cabinet/*.cpp src/dynamics/*.cpp src/space/*.cpp src/unique/*.cpp src/ownamp/*.cpp)
 add_library(poljin_engine STATIC ${poljin_from_takatalvi} ${poljin_engine_sources})
 target_include_directories(poljin_engine PUBLIC src takatalvi/include takatalvi/src)
-target_link_libraries(poljin_engine PRIVATE $<BUILD_INTERFACE:poljin_flags>)
+target_link_libraries(poljin_engine PRIVATE $<BUILD_INTERFACE:poljin_flags> poljin_nam)
 set_target_properties(poljin_engine PROPERTIES CXX_VISIBILITY_PRESET hidden VISIBILITY_INLINES_HIDDEN ON)
 
 if(POLJIN_BUILD_TESTS)

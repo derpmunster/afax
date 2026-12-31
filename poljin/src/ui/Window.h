@@ -30,7 +30,7 @@ private:
 class Window final : public juce::AudioProcessorEditor, private juce::ChangeListener, private juce::Timer
 {
 public:
-    Window (juce::AudioProcessor&, BoardModel&, CabinetModel&, GuitarModel&, Boards&);
+    Window (juce::AudioProcessor&, BoardModel&, OwnFiles, GuitarModel&, Boards&);
     ~Window() override;
 
     PedalsView& pedals() noexcept { return pedals_; }

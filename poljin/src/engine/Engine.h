@@ -5,6 +5,7 @@
 #include "Quick.h"
 #include "../cabinet/Cabinets.h"
 #include "../drive/Amps.h"
+#include "../ownamp/OwnAmp.h"
 #include "../dynamics/InputStep.h"
 #include "../dynamics/Tuner.h"
 #include <KindSwitch.h>
@@ -14,6 +15,7 @@
 #include <atomic>
 #include <cstdint>
 #include <memory>
+#include <utility>
 #include <vector>
 
 namespace poljin {
@@ -33,7 +35,8 @@ Settings settingsOf (const BoardFile&);
 
 /** Poljin without a host: input, pedals, amp, cabinet, pedals, output.
 
-    Threads. setBoard(), load(), setQuick(), setOwnCabinet() and collect(): any thread but the audio thread, one at a time, also
+    Threads. setBoard(), load(), setQuick(), setOwnCabinet(), setOwnAmp() and
+    collect(): any thread but the audio thread, one at a time, also
     while it plays. prepare(): nothing may be playing. The rest belongs to the audio thread, which never waits, allocates or
     frees. The output doesn't depend on how the audio is cut into blocks.
 
@@ -63,6 +66,8 @@ public:
     const BoardOrder& board() const noexcept { return latest_->board.order(); }
     /** An empty one takes it away. */
     void setOwnCabinet (const tkt::Impulse&);
+    /** The same for the amp. False when there is no memory for it, and then all stays as it was. */
+    bool setOwnAmp (std::shared_ptr<const Capture>);
     void collect();
     /** For tests: other pedals than makePedal(). */
     void setPedalFactory (PedalFactory f) { latest_->board.setFactory (factory_ = std::move (f)); }
@@ -110,7 +115,32 @@ private:
     };
     static constexpr std::size_t kHeads = 2;            ///< one for the board that plays, and one for the board that comes
     /** One for each head, since both may play it at once. */
-    struct Own { std::array<std::unique_ptr<Processor>, kHeads> cabinet; };
+    struct OwnCabinets { std::array<std::unique_ptr<Processor>, kHeads> each; };
+    struct OwnAmps { std::array<std::unique_ptr<OwnAmp>, kHeads> each; };
+    /** What the user loaded, what it replaces as long as that is heard, and what comes next. */
+    template <typename T> struct Own
+    {
+        /** Null if there is none. */
+        auto* at (std::size_t head) const noexcept { return now != nullptr ? now->each[head].get() : nullptr; }
+        /** True if there is something new. Not while the one before is still heard. */
+        bool take() noexcept
+        {
+            if (before != nullptr) return false;
+            auto* next = news.take();
+            if (next == nullptr) return false;
+            before = std::exchange (now, next);
+            return true;
+        }
+        /** `isUsed (head, processor)` */
+        template <typename F> void retire (F&& isUsed) noexcept
+        {
+            if (before == nullptr) return;
+            for (std::size_t i = 0; i < kHeads; ++i) if (isUsed (i, before->each[i].get())) return;
+            tkt::Handover<T>::finish (std::exchange (before, nullptr));
+        }
+        tkt::Handover<T> news;
+        T *now = nullptr, *before = nullptr;
+    };
     /** Arrives after 20 ms, in a straight line. */
     struct Ramp
     {
@@ -180,6 +210,8 @@ private:
     void settle (const QuickPlan::Target&) noexcept;
     void settlePedal (int pedal, int slot) noexcept;
     void retireOwn() noexcept;
+    void tuneOwnAmp (std::size_t head) noexcept;
+    bool rinseOwnAmps (int n, bool all) noexcept;
     void dress (std::size_t head) noexcept;
     void hurryThrough() noexcept;
     void drop (Ringing&) noexcept;
@@ -218,8 +250,8 @@ private:
     double powerStep_ = 1, forget_ = 1, levelDown_ = 1, levelUp_ = 1;
     float endStep_ = 1;
 
-    tkt::Handover<Own> news_;
-    Own *own_ = nullptr, *ownBefore_ = nullptr;
+    Own<OwnCabinets> ownCabinet_;
+    Own<OwnAmps> ownAmp_;
 
     Ramp input_, mute_;
     Tuner tuner_;
