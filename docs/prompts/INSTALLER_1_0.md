@@ -1,6 +1,6 @@
 # ÄfÄX 1.0 installer prompt
 
-Approved by Eetu on 2026-12-22 ("Run it"), with the recommended answers. The full text with its sources is the [Claude Doc](https://claude.ai/artifact/Uh6F5Z4iSQ5prEjPR4VsqK). Progress: `docs/ROADMAP.md`.
+Approved by Eetu on 2026-12-22 ("Run it"), with the recommended answers. The full text with its sources is the Claude Doc (the owner has it). Progress: `docs/ROADMAP.md`.
 
 This prompt takes ÄfÄX from v0.8.0 to v1.0.0: one installer for Windows, one for Mac, and an installer with every release after that. It adds no new effects, so the work goes into installing, updating and removing ÄfÄX without surprises.
 
@@ -10,7 +10,7 @@ This prompt takes ÄfÄX from v0.8.0 to v1.0.0: one installer for Windows, one f
 | --- | --- | --- |
 | Pay Apple to sign the Mac installer? | **Yes, 99 USD a year.** Mac users can then open the installer normally. The holder's legal name becomes visible in its signature. | macOS blocks the installer until the user allows it in System Settings. Signing can be added in a later version. |
 | Pay to sign the Windows installer? | **Not for 1.0.** Microsoft's own service accepts individuals only in the USA and Canada; in the EU it needs a registered business. Other certificates cost 150 to 300 USD a year, and new ones still show a warning at first. | With a registered business in the EU, Microsoft's service is the one to try. |
-| What about the findings in the [v0.8.0 audit](https://claude.ai/artifact/K37fh8EUX3Gmx75u6Q6dgR)? | **Do what the audit recommends, before 1.0.** Old projects keep their sound, except that Output no longer works in Bypass. | They stay as they are, and 1.0 is only about the installer. |
+| What about the findings in the v0.8.0 audit (the owner has it)? | **Do what the audit recommends, before 1.0.** Old projects keep their sound, except that Output no longer works in Bypass. | They stay as they are, and 1.0 is only about the installer. |
 
 After this was approved, Eetu called off the signing for the Mac (2026-12-23), so 1.0 has both installers unsigned. The standalone app is out too: plugins only (Eetu, 2026-12-23).
 
