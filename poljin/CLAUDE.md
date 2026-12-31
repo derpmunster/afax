@@ -54,10 +54,10 @@ ctest --test-dir build-poljin --parallel 3
 ## Relatives
 
 - **Takatalvi**, the guitar instrument: source of `takatalvi/`. Files that begin "From" or "After Takatalvi's" were changed here.
-- **Takatalvi FX**: Poljin replaces it for good (owner, 2026-12-31). It is frozen: built and tested, not extended.
+- **Takatalvi FX**: Poljin replaces it for good (owner, 2026-12-31). It is frozen.
 - **ÄfÄX**: source of ideas and code; files name it in their first lines.
 
-Fixes are carried over by hand (owner, 2026-12-31): say in your report which relative may need one.
+Fixes are carried over by hand (owner, 2026-12-31): report which relative may need one.
 
 ## Open question
 
