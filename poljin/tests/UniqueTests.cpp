@@ -3,6 +3,8 @@
 #include "Tools.h"
 #include "measure/Fft.h"
 #include "measure/Wav.h"
+#include "unique/Strokes.h"
+#include "unique/Unique.h"
 #include "unique/Whisper.h"
 #include <tkt/DenormalGuard.h>
 #include <chrono>
@@ -675,7 +677,7 @@ namespace {
 struct Place { PedalType type; int mode; };
 const std::vector<Place>& places()
 {
-    static const std::vector<Place> all { { PedalType::Kaamos, 0 }, { PedalType::Kaamos, 1 }, { PedalType::Kantele, 0 }, { PedalType::Kantele, 1 } };
+    static const std::vector<Place> all { { PedalType::Kaamos, 0 }, { PedalType::Kaamos, 1 }, { PedalType::Kantele, 0 }, { PedalType::Kantele, 1 }, { PedalType::Jarvenjaa, 0 }, { PedalType::Jarvenjaa, 1 } };
     return all;
 }
 std::string nameOf (const Place& p) { const auto& i = pedalInfo (p.type); return std::string (i.name) + " " + std::string (i.menus[0].places[static_cast<std::size_t> (p.mode)]); }
@@ -864,6 +866,27 @@ TEST ("unique", "new pedals: the same at every block size, whatever is turned")
         for (const int block : { 1, 16, 64, 512 }) { const auto heard = render (block); same = same && heard.l == steady.l && heard.r == steady.r; }
         std::cout << "    " << nameOf (t) << (same ? ": the same to the last bit\n" : ": DIFFERS\n");
         CHECK (same);
+    }
+}
+
+TEST ("unique", "new pedals: strokes are heard at every rate alike")
+{
+    for (const int higher : { 0, 2, 5, -1, 3 })
+    {
+        std::vector<double> first;
+        for (const double rate : { 48000.0, 44100.0, 96000.0, 192000.0 })
+        {
+            ear::Strokes hand;
+            hand.prepare (rate);
+            std::vector<double> at;
+            const auto& x = song (rate, higher);
+            for (std::size_t i = 0; i < x.size(); ++i) { hand.write (x[i]); if (hand.takeStruck()) at.push_back (static_cast<double> (i) / rate); }
+            if (first.empty()) { first = at; std::cout << "    " << at.size() << " strokes in a song with 13\n"; for (double t : at) std::cout << " " << t; std::cout << "\n"; }
+            bool same = at.size() == first.size();
+            for (std::size_t i = 0; same && i < at.size(); ++i) same = std::abs (at[i] - first[i]) < 0.002;
+            if (! same) { std::cout << "      at " << rate << " Hz " << at.size() << ":"; for (double t : at) std::cout << " " << t; std::cout << "\n"; }
+            CHECK (same);
+        }
     }
 }
 
@@ -1359,4 +1382,150 @@ TEST ("unique", "Kantele: Ring, Touch and Range do what they say, strokes count 
         std::cout << "    " << hz << " Hz at full scale for 30 s, Ring and Touch at the top: the strings never pass " << 20 * std::log10 (top) << " dBFS\n";
         CHECK (top < 5);
     }
+}
+
+//==============================================================================
+// Järvenjää
+
+namespace {
+const Place kStrokes { PedalType::Jarvenjaa, 0 }, kAlways { PedalType::Jarvenjaa, 1 };
+enum { Crack, Ice, Distance, Repeats, IceTone, IceBlend };
+/** Eight swings of a tone in a smooth envelope, whose middle can be found. */
+void ping (Buffer& x, double at, double hz, double loud, double rate = kRate)
+{
+    const double lasts = 8 / hz;
+    for (std::size_t i = 0; i < static_cast<std::size_t> (lasts * rate); ++i)
+    {
+        const double t = static_cast<double> (i) / rate;
+        x[static_cast<std::size_t> (at * rate) + i] += static_cast<float> (loud * std::pow (std::sin (kPi * t / lasts), 2) * std::sin (2 * kPi * hz * t));
+    }
+}
+/** Seconds to the middle of the energy of what is near `hz`, from sample 0 to `until`. */
+double middleOf (const Buffer& x, double hz, double until, double rate = kRate)
+{
+    // How large the tone is around each moment, from its product with a wave
+    std::complex<double> sum;
+    const auto width = static_cast<std::size_t> (4 / hz * rate);
+    std::vector<std::complex<double>> all { 0 };
+    for (std::size_t i = 0; static_cast<double> (i) < until * rate && i < x.size(); ++i) { sum += static_cast<double> (x[i]) * std::polar (1.0, -2 * kPi * hz * static_cast<double> (i) / rate); all.push_back (sum); }
+    double power = 0, at = 0;
+    for (std::size_t i = width; i < all.size(); ++i) { const double p = std::pow (std::norm (all[i] - all[i - width]), 2); power += p; at += p * (static_cast<double> (i) - 0.5 * static_cast<double> (width)) / rate; }
+    return at / power;
+}
+}
+
+TEST ("unique", "Jarvenjaa: highs first and lows later, on the curve of the ice, at every rate")
+{
+    for (const double rate : { 48000.0, 44100.0, 192000.0 })
+        for (const double ice : { 0.0, 0.5, 1.0 })
+        {
+            // The clean string says that nobody plays, so there is no stroke and all of it is a filter: its group delay from its answer to one sample.
+            Buffer x (static_cast<std::size_t> (2.5 * rate)), quiet = x;
+            x[0] = 0.01f;
+            Stereo out { x, x };
+            run (*make (kAlways, { { Ice, ice }, { Distance, 0 }, { Repeats, 0 }, { IceBlend, 1 }, { IceTone, 1 } }, rate), out, quiet, rate, 64, [] (std::size_t, Context&) {});
+            const auto answer = middle (out);
+            std::vector<double> hz { 150, 220, 330, 500, 750, 1100, 1700, 2500, 3700, 5000 }, late;
+            for (const double f : hz)
+            {
+                std::complex<double> all, slow;
+                for (std::size_t i = 0; i < answer.size(); ++i)
+                {
+                    const auto y = static_cast<double> (answer[i]) * std::polar (1.0, -2 * kPi * f * static_cast<double> (i) / rate);
+                    all += y;
+                    slow += y * (static_cast<double> (i) / rate);
+                }
+                late.push_back ((slow / all).real());
+            }
+            // The straight line through the delays over 1 / sqrt (f). Its slope is the ice, and where it begins is only a few milliseconds of distance.
+            double mx = 0, my = 0, xx = 0, xy = 0, worst = 0;
+            const auto count = static_cast<double> (hz.size());
+            for (std::size_t i = 0; i < hz.size(); ++i) { mx += std::sqrt (100 / hz[i]) / count; my += late[i] / count; }
+            for (std::size_t i = 0; i < hz.size(); ++i) { const double u = std::sqrt (100 / hz[i]) - mx; xx += u * u; xy += u * (late[i] - my); }
+            const double slope = xy / xx, begins = my - slope * mx;
+            if (rate == 48000) std::cout << "    Ice " << ice << ", ms late:";
+            for (std::size_t i = 0; i < hz.size(); ++i)
+            {
+                worst = std::max (worst, std::abs (late[i] - begins - slope * std::sqrt (100 / hz[i])));
+                if (rate == 48000) std::cout << " " << hz[i] << " Hz " << 1000 * late[i];
+            }
+            if (rate == 48000) std::cout << "\n";
+            const auto name = std::to_string (static_cast<int> (rate)) + " Hz, Ice " + std::to_string (ice);
+            CHECK_NEAR (name + ": the line's slope, ms, against the formula's", 1000 * slope, 1000 * sweepSeconds (ice), 50 * sweepSeconds (ice));
+            CHECK_NEAR ("      farthest from the line, % of the sweep", 100 * worst / (late.front() - late.back()), 0, 3);
+        }
+}
+
+TEST ("unique", "Jarvenjaa: a stroke sends a chirp, and what rings on between strokes does not")
+{
+    auto x = silence (4);
+    pluck (x, 0.5, 3, hzOf (52));
+    const auto of = [&] (const Place& at, Turns turns) { turns.push_back ({ IceBlend, 1 }); turns.push_back ({ Repeats, 0 }); turns.push_back ({ Distance, 0 }); return middle (both (*make (at, turns), x)); };
+    const auto out = of (kStrokes, {}), all = of (kAlways, {});
+    const double chirp = front (out, 0.5, 0.75), later = front (out, 1.2, 3);
+    std::cout << "    Strokes: the chirp reaches " << chirp << " dBFS, the held note after it " << later << " dBFS; Always: " << front (all, 0.5, 0.75) << " and " << front (all, 1.2, 3) << "\n";
+    CHECK (chirp > level (x, 0.6, 0.9) - 14);
+    CHECK (later < chirp - 60);
+    CHECK (front (all, 1.2, 3) > front (all, 0.5, 0.75) - 25);
+    // Its pitch falls: the middle of the energy of the octaves
+    double before = -1;
+    std::cout << "    the chirp passes";
+    for (const double f : { 4000.0, 2000.0, 1000.0, 500.0, 250.0 })
+    {
+        tkt::tone::Biquad a, b;
+        a.c = b.c = tkt::tone::bilinear (0, 1 / 1.5, 0, 1, 1 / 1.5, 1, f, kRate);
+        double power = 0, at = 0;
+        for (std::size_t i = kRate / 2; i < kRate; ++i) { const double y = b (a (tkt::tone::D2 (static_cast<double> (out[i])))).left(); power += y * y; at += y * y * static_cast<double> (i); }
+        const double t = 1000 * (at / power / kRate - 0.5);
+        std::cout << " " << f << " Hz after " << t << " ms,";
+        CHECK (t > before + 3);
+        before = t;
+    }
+    std::cout << "\n";
+    double loud = -99;
+    for (const double crack : { 0.0, 0.5, 1.0 }) { const double now = front (of (kStrokes, { { Crack, crack } }), 0.5, 0.75); std::cout << "    Crack " << crack << ": " << now << " dBFS\n"; CHECK (now > loud + 8); loud = now; }
+}
+
+TEST ("unique", "Jarvenjaa: Distance is a plain delay, and every repeat is a longer chirp")
+{
+    const auto of = [] (Turns turns)
+    {
+        auto x = silence (4);
+        ping (x, 0.1, 700, 0.1);
+        turns.push_back ({ IceBlend, 1 });
+        return middle (both (*make (kAlways, turns), x));
+    };
+    const double near = middleOf (of ({ { Repeats, 0 }, { Distance, 0 } }), 700, 2), far = middleOf (of ({ { Repeats, 0 }, { Distance, 0.6 } }), 700, 2);
+    CHECK_NEAR ("Distance 0.6, ms", 1000 * (far - near), 950 * 0.36, 1);
+    // The distance from high to low in the first, second and third
+    std::vector<double> gap;
+    for (int k = 0; k < 3; ++k)
+    {
+        std::array<double, 2> at {};
+        for (std::size_t f = 0; f < 2; ++f)
+        {
+            const double hz = f == 0 ? 2000 : 200;
+            auto x = silence (5);
+            ping (x, 0.1, hz, 0.1);
+            const auto out = middle (both (*make (kAlways, { { Repeats, 0.8 }, { Distance, 0.8 }, { Ice, 0.3 }, { IceTone, 1 }, { IceBlend, 1 } }), x));
+            const double each = 0.95 * 0.64 + sweepSeconds (0.3) * std::sqrt (100 / hz), first = 0.1 + 4 / hz + each;
+            auto one = out;
+            for (std::size_t i = 0; i < one.size(); ++i) if (std::abs (static_cast<double> (i) / kRate - first - k * each) > 0.3) one[i] = 0;
+            at[f] = middleOf (one, hz, 5) - 4 / hz;
+        }
+        gap.push_back (at[1] - at[0]);
+    }
+    std::cout << "    200 Hz comes after 2 kHz by " << 1000 * gap[0] << " ms, in the repeats by " << 1000 * gap[1] << " and " << 1000 * gap[2] << " ms\n";
+    CHECK_NEAR ("the second against the first", gap[1] / gap[0], 2, 0.15);
+    CHECK_NEAR ("the third against the first", gap[2] / gap[0], 3, 0.25);
+}
+
+TEST ("unique", "Jarvenjaa: Repeats end, also at the top")
+{
+    auto x = silence (45);
+    for (int k = 0; k < 10; ++k) pluck (x, 0.2 + 0.3 * k, 0.28, hzOf (45 + 3 * k));
+    const auto out = both (*make (kAlways, { { Repeats, 1 }, { Crack, 1 }, { IceBlend, 1 }, { IceTone, 1 } }), x).l;
+    std::cout << "    5 s after the last note " << level (out, 8, 9) << " dBFS, 25 s after it " << level (out, 28, 29) << ", at the loudest " << front (out, 0, 8) << "\n";
+    CHECK (level (out, 28, 29) < level (out, 8, 9) - 30);
+    CHECK (front (out, 0, 8) < 12);
 }

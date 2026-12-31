@@ -18,7 +18,10 @@ inline constexpr int kKaamosPlace = 6, kKaamosModes = 2;
 std::unique_ptr<tkt::Processor> makeKantele();
 inline constexpr int kKantelePlace = 6, kKantelePlaces = 2 * kKeyPlaces;
 
-/** TEMPORARY: a wire in the place of a pedal that is not built yet. */
-std::unique_ptr<tkt::Processor> makeNothing();
+/** Järvenjää (Lake Ice). Parameter kIcePlace is its switch: Strokes or Always. */
+std::unique_ptr<tkt::Processor> makeJarvenjaa();
+inline constexpr int kIcePlace = 6, kIceModes = 2;
+/** What the knob Ice means: how long 100 Hz takes through the sheet. */
+double sweepSeconds (double ice) noexcept;
 
 } // namespace poljin
