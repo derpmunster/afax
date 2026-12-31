@@ -4,8 +4,6 @@ category = Metal
 tags = buzzing, dirty, old school
 for = Tremolo-picked riffs with a chainsaw in them
 board = routa.1 ahjo.1 | napa.1
-# The usual map, but for Drive: the Gain of this amp is loudness first, so its Master goes the other way
-quick = drive: amp_gain +0.15, amp_master -0.12, ped_ahjo_1_gain +0.25; body: amp_bass +0.25, ped_ahjo_1_low +0.2, ped_napa_1_low +0.15; bite: amp_treble +0.05, amp_presence +0.05, ped_ahjo_1_high +0.2, ped_napa_1_bite +0.15
 # check: Metal high P3_04
 
 output_gain = -5.5
@@ -21,4 +19,4 @@ ped_ahjo_1_mid = 0.5
 ped_ahjo_1_high = 0.58
 ped_napa_1_cut = 0.5
 ped_napa_1_bite = 0.53
-ped_napa_1_level = 0.261
+ped_napa_1_level = 0.283

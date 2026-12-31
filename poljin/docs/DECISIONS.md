@@ -14,7 +14,7 @@
   cabinet to the same ear), and one place for the pair keeps dragging simple.
 - **P6. FL Studio's parameter numbers follow the tables until the first release.** Then they are frozen in a written list,
   as in ÄfÄX (`fl/ParameterOrder.h`).
-- **P7. Poljin has a workflow of its own**, `.github/workflows/poljin.yml`, which only builds and tests. ÄfÄX's `build.yml`
+- **P7. Poljin has a workflow of its own**, `.github/workflows/poljin.yml`, which builds and tests, and publishes only by hand on `main`. ÄfÄX's `build.yml`
   is not changed. Releasing is added in phase 5, after Eetu's yes.
 - **P8. The first new modes are Pakkanen's Green, Kaiku's Tape and Usva's Plate.** Spring waits until US 8,391,504 has been
   read, and so does any dispersion in Plate. Tape has no hysteresis model: biased tape follows a curve without a loop.
@@ -54,3 +54,26 @@
   would keep to the same: one path, tuned by ear. This is a careful reading and not legal advice.
 - **P24. Quick knobs have a usual map for every board**, so that they work without setting anything up (CONTRACTS.md).
 - **P25. Kaamos and Kantele hold in the pedal, not in the board:** what they hold ends when the pedal is switched off, with a fade.
+- **P26. Gain changes the sound first and the volume second.** Fixed curves into and behind each amp (`GainLaw.h`) leave 8 to 12 LU over the
+  range, and are neutral to the last bit at the default. Tapers are frozen at the first release.
+- **P27. P16 is measured behind a cabinet**, at default gain on recorded guitar, because nobody hears the jack. British Lead stays hidden
+  until a person has heard it: its clicks are at the jack too, and three attempts didn't take them away.
+- **P28. A ready board, a version, an undo step and a project come in as one fade of 30 ms**, and what rings goes on ringing.
+- **P29. Own Amp plays Linear, LSTM and WaveNet captures** in mono, held in the project up to 1 MB, else by path and hash. No ready board
+  holds one.
+- **P30. A project keeps everything it needs to sound the same later:** every value of versions, and the quick map in use, not only
+  what differs from today's defaults.
+- **P31. The parts of a loaded board come in one by one,** 32 samples apart and in the order of the sound, before the 100 ms unheard begin:
+  the first samples of a part cost up to three times as much as the later ones. So the fade begins at most 17 parts, 11 ms at 48 kHz, later.
+  Counted in samples, so blocks of any size give the same sound. A board that leaves keeps the amp and cabinet that it had.
+- **P32. A capture may take about a third of a core.** Its weights times its sample rate are counted, with an extra for what isn't a weight
+  (`Capture.cpp`, kMostASecond), and not timed, so that a project opens the same on every computer. The heaviest that are taken need 38 % of a
+  core here: 16 wide at 192 kHz, 24 at 96 kHz, 32 at 48 kHz. The window reads a file on a thread of its own. A project's capture is read
+  while the project opens, because a host may render at once afterwards.
+- **P33. Quick maps of projects are read kindly, those of files strictly:** in a project, a target that isn't known is kept and does nothing, since only
+  the first release can protect what later ones save. In a `.board` file it is an error.
+- **P34. FL Studio's numbers are a written list** (`fl/ParameterIds.inc`) from here on, in today's order.
+- **P35. Projects and files are checked before JUCE reads them:** no comments or declarations, 32 elements deep at most, board texts of 64 kB
+  at most, WAV files of 64 channels at most.
+- **P36. 1.0 is published before anybody has heard it all** (Eetu, 2026-12-31, on a card that said so), with the license text after ÄfÄX's and the
+  Spring reverb of P23.

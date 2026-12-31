@@ -498,9 +498,9 @@ TEST ("board", "the file of a ready board: there and back, and what is wrong wit
     {
         BoardFile any { "Name", "Pop", "", {}, randomOrder (rng, all), {}, {} };
         if (i % 3 == 0) any.quick = usualQuick (any.order);
-        for (const auto& p : paramTable())
+        for (const auto& p : paramTable()) // the user's own amp can't be in a file
             if (! keptByBoards (p.id) && ! p.id.starts_with ("quick_") && rng.uniform() < 0.5f)
-                if (const float v = p.kind == ParamInfo::Kind::Menu ? std::floor (rng.uniform() * static_cast<float> (menuCount (p.param))) : p.kind == ParamInfo::Kind::Switch ? std::round (rng.uniform()) : std::round (1000 * (p.min + (p.max - p.min) * rng.uniform())) / 1000; v != p.def)
+                if (const float v = p.kind == ParamInfo::Kind::Menu ? std::floor (rng.uniform() * static_cast<float> (p.param == ParamId::AmpModel ? kNumAmps : menuCount (p.param))) : p.kind == ParamInfo::Kind::Switch ? std::round (rng.uniform()) : std::round (1000 * (p.min + (p.max - p.min) * rng.uniform())) / 1000; v != p.def)
                     any.values.emplace_back (p.id, v);
         for (const auto& p : pedalParams())
             if (stands (any.order, p.pedal) && p.kind == PedalParam::Kind::Knob && rng.uniform() < 0.5f)

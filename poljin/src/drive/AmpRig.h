@@ -1,6 +1,7 @@
 #pragma once
 // After an idea from Takatalvi's core/src/tone/Rig.h: knobs that slide and a circuit that runs at a finer rate.
 #include "Amps.h"
+#include "GainLaw.h"
 #include "Lanes.h"
 #include "Rest.h"
 #include <pedals/DriveTools.h>
@@ -56,7 +57,7 @@ class AmpRig final : public tkt::Processor
 
 public:
     /** `trim`: how much louder than the circuit, to stand level with the other amps. */
-    explicit AmpRig (double trim) noexcept : out_ (One::kOut * trim) {}
+    AmpRig (double trim, const GainLaw& law) noexcept : law_ (law), out_ (One::kOut * trim) {}
     void prepare (double sampleRate, int) override
     {
         rest_.prepare (sampleRate);
@@ -73,7 +74,9 @@ public:
         knobs_.reset();
         grid_ = {};
         fine_.clear();
-        one_.tune (knobs_, 0);
+        turned_ = -1;
+        one_.tune (lawful_, 0);
+        behind (0);
         one_.clear();
         two_.clear();
         two_.widenFrom (one_);
@@ -105,21 +108,33 @@ private:
             if (grid_())
             {
                 const int samples = tkt::tone::Grid::kStep * fine_.times();
-                if (wide_) two_.tune (knobs_, samples); else one_.tune (knobs_, samples);
+                if (wide_) two_.tune (lawful_, samples); else one_.tune (lawful_, samples);
+                behind (tkt::tone::Grid::kStep);
             }
             const D2 in = D2 (left, right) * D2 (One::kIn);
-            const D2 y = D2 (out_) * (wide_ ? fine_ (in, [this] (D2 x) { return two_.step (x); })
+            const D2 y = D2 (out_ * behind_.next()) * (wide_ ? fine_ (in, [this] (D2 x) { return two_.step (x); })
                                                  : fine_ (in, [this] (D2 x) { return D2 (one_.step (x.left()).v); }));
             l[i] = static_cast<float> (y.left());
             r[i] = static_cast<float> (y.right());
         }
     }
 
+    void behind (int samples) noexcept
+    {
+        if (knobs_.now (AmpGain) == turned_) return;
+        turned_ = knobs_.now (AmpGain);
+        behind_.go (GainLaw::at (law_.behind, turned_), samples);
+    }
+
+    using Knobs = tkt::tone::Knobs<static_cast<std::size_t> (kNumAmpKnobs)>;
     Rest rest_;
-    double out_;
+    GainLaw law_;
+    double out_, turned_ = -1;
+    tkt::tone::Ramp behind_;
     AmpFine fine_;
     tkt::tone::Grid grid_;
-    tkt::tone::Knobs<static_cast<std::size_t> (kNumAmpKnobs)> knobs_ { One::kDefaults };
+    Knobs knobs_ { One::kDefaults };
+    Lawful<Knobs> lawful_ { knobs_, law_ };
     One one_;
     Two two_;
     bool wide_ = false;

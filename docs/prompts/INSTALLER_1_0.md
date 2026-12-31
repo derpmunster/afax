@@ -1,5 +1,7 @@
 # ÄfÄX 1.0 installer prompt
 
+> **Carried out in v1.0.0, history.** Signing was decided against (D65). How releases are made now: [RELEASING.md](../RELEASING.md).
+
 Approved by Eetu on 2026-12-22 ("Run it"), with the recommended answers. The full text with its sources is the Claude Doc (the owner has it). Progress: `docs/ROADMAP.md`.
 
 This prompt takes ÄfÄX from v0.8.0 to v1.0.0: one installer for Windows, one for Mac, and an installer with every release after that. It adds no new effects, so the work goes into installing, updating and removing ÄfÄX without surprises.

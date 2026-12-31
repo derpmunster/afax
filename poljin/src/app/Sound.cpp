@@ -1,10 +1,11 @@
 #include "Sound.h"
+#include "Tempo.h"
 #include <array>
 #include <utility>
 
 namespace poljin::app {
 
-static constexpr const char *kDevices = "audioSetup", *kOnFor = "soundOnFor";
+static constexpr const char *kDevices = "audioSetup", *kOnFor = "soundOnFor", *kTempo = "tempo";
 static constexpr int kBuffer = 128; ///< 2.7 ms at 48 kHz, which every computer of today can play
 
 void Devices::createAudioDeviceTypes (juce::OwnedArray<juce::AudioIODeviceType>& list)
@@ -50,8 +51,9 @@ bool looksLikeMicrophone (const juce::String& name)
 
 //==============================================================================
 Sound::Sound (juce::AudioProcessor& p, juce::PropertySet& kept, std::unique_ptr<juce::AudioDeviceManager> devices)
-    : processor_ (p), kept_ (kept), devices_ (std::move (devices)), onFor_ (kept.getValue (kOnFor))
+    : processor_ (p), kept_ (kept), devices_ (std::move (devices)), onFor_ (kept.getValue (kOnFor)), tempo_ (Tempo::sane (kept.getDoubleValue (kTempo)))
 {
+    processor_.setPlayHead (this);
     processor_.disableNonMainBuses();
     devices_->addAudioCallback (this);
     open();
@@ -63,6 +65,21 @@ Sound::~Sound()
     devices_->removeChangeListener (this);
     devices_->removeAudioCallback (this);
     devices_->closeAudioDevice();
+    processor_.setPlayHead (nullptr);
+}
+
+void Sound::setTempo (double bpm)
+{
+    bpm = Tempo::sane (bpm);
+    if (juce::exactlyEqual (tempo_.exchange (bpm), bpm)) return;
+    kept_.setValue (kTempo, bpm);
+}
+
+juce::Optional<juce::AudioPlayHead::PositionInfo> Sound::getPosition() const
+{
+    PositionInfo now;
+    now.setBpm (tempo());
+    return now;
 }
 
 /** What was chosen last or, if that isn't there, what the computer itself uses. */

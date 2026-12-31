@@ -4,7 +4,7 @@ category = Ambient
 tags = unique, blurred, submerged
 for = Slow lines heard from below a frozen lake
 board = paine.1 | jarvenjaa.1 usva.1
-quick = drive: amp_gain +0.25, amp_master -0.22; body: amp_bass +0.25; bite: ped_jarvenjaa_1_tone +0.3, amp_treble +0.2; motion: ped_jarvenjaa_1_ice +0.25; space: ped_jarvenjaa_1_blend +0.15, ped_usva_1_blend +0.2, ped_usva_1_decay +0.15
+quick = drive: amp_gain +0.25, amp_master -0.05; body: amp_bass +0.25; bite: ped_jarvenjaa_1_tone +0.3, amp_treble +0.2; motion: ped_jarvenjaa_1_ice +0.25; space: ped_jarvenjaa_1_blend +0.15, ped_usva_1_blend +0.2, ped_usva_1_decay +0.15
 # check: Unique ambient P3_05
 
 output_gain = -5.5
@@ -13,7 +13,7 @@ amp_treble = 0.45
 amp_master = 0.44
 ped_paine_1_mode = 2   # Studio opto
 ped_paine_1_squeeze = 0.5
-ped_paine_1_level = 0.447
+ped_paine_1_level = 0.488
 ped_jarvenjaa_1_mode = 1   # Always
 ped_jarvenjaa_1_crack = 0.3
 ped_jarvenjaa_1_ice = 0.7

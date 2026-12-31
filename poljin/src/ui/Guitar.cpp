@@ -102,6 +102,7 @@ void TunerPanel::update (double seconds)
 InputPanel::InputPanel (GuitarModel& m, juce::RangedAudioParameter& p) : model_ (m), gain_ (p, [] (float) {})
 {
     setWantsKeyboardFocus (true);
+    setFocusContainerType (FocusContainerType::keyboardFocusContainer);
     close_.onClick = [this] { cancel(); };
     again_.onClick = [this] { start(); };
     addAndMakeVisible (close_);

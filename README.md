@@ -29,15 +29,15 @@ One plugin, twenty-four effects, up to eight of them in a chain. Pick an effect 
 | Majakka | Tremolo in four kinds (lows against highs, lamp, tube, side to side), in time or as fast as you play; Shape, Lean and rhythms | A lighthouse at night |
 | Hella | Vintage EQ: Low and Low Cut that work together, broad Mid and High on fixed rings, tube or console Drive | A kitchen stove and a pot |
 
-Formats: **VST3** (Windows, macOS), a **native FL Studio plugin** (Windows), plus CLAP and AU (macOS).
+Formats: **VST3** and **CLAP** (Windows, macOS), a **native FL Studio plugin** (Windows) and **AU** (macOS).
 
 The controls sit in the same places on every effect; the faceplate and its working instrument change. How the look is built: [docs/themes.md](docs/themes.md).
 
 ## Status
 
-All 24 effects have a Simple and an Advanced view and 1,835 factory presets sorted by purpose and source, plus Amount (one knob for the whole setting), Motion (one control that moves by itself), user presets, four versions to compare, Level Match and undo/redo. See [PLAN.md](PLAN.md), [PROGRESS.md](PROGRESS.md) and [KNOWN_ISSUES.md](KNOWN_ISSUES.md).
+All 24 effects have a Simple and an Advanced view and 1,835 factory presets sorted by purpose and source, plus Amount (one knob for the whole setting), Motion (one control that moves by itself), user presets, four versions to compare, Level Match and undo/redo. Limits and faults that are known: [KNOWN_ISSUES.md](KNOWN_ISSUES.md). What is released and what is being worked on: [docs/STATUS.md](docs/STATUS.md).
 
-Screenshots of every effect are in [docs/gallery](docs/gallery). The demo reel (almost six minutes, attached to every numbered release; its brief is [docs/prompts/DEMO_REEL.md](docs/prompts/DEMO_REEL.md)) is rendered by `tools/DemoReel.cpp`: build the `afax_demo_reel` target and run `xvfb-run -a build/afax_demo_reel <folder> --loops <folder of dry loops>` on Linux (needs ffmpeg). `tools/reel/make_standin_loops.py` `tools/reel/make_recorded_loops.py` and `tools/reel/make_kit_loops.py` (which needs a checkout of NiilBongo) fill the folder of loops. It also writes the chapter timings for a website: `timings.json` (when each scene starts, when its effect comes on and when it ends), `chapters.vtt` (WebVTT chapters for an HTML5 video) and `timings.txt` (a plain list that also works as YouTube chapters); the MP4 carries the same chapters.
+Screenshots of every effect are in [docs/gallery](docs/gallery). The demo reel (nearly seven minutes, attached to every numbered release; its brief is [docs/prompts/DEMO_REEL.md](docs/prompts/DEMO_REEL.md)) is rendered by `tools/DemoReel.cpp`: build the `afax_demo_reel` target and run `xvfb-run -a build/afax_demo_reel <folder> --loops <folder of dry loops>` on Linux (needs ffmpeg). `tools/reel/make_standin_loops.py`, `tools/reel/make_recorded_loops.py` and `tools/reel/make_kit_loops.py` (which needs a checkout of NiilBongo) fill the folder of loops. It also writes the chapter timings for a website: `timings.json` (when each scene starts, when its effect comes on and when it ends), `chapters.vtt` (WebVTT chapters for an HTML5 video) and `timings.txt` (a plain list that also works as YouTube chapters); the MP4 carries the same chapters.
 
 ## Downloads
 
@@ -77,9 +77,9 @@ The FL SDK headers belong to Image-Line and are downloaded at configure time, no
 - **Windows:** copy `AfAX.vst3` to `C:\Program Files\Common Files\VST3\`, then in FL Studio open *Options → Manage plugins → Find installed plugins*.
 - **macOS:** copy `AfAX.vst3` to `/Library/Audio/Plug-Ins/VST3/`, where the installer puts it too, then rescan in FL Studio's plugin manager.
 
-## Long-running build prompt
+## Working on the code
 
-[docs/BUILD_PROMPT.md](docs/BUILD_PROMPT.md) is the full spec an autonomous coding agent works from.
+[CLAUDE.md](CLAUDE.md) is where to start, for people and coding agents alike: the rules that must hold, how to build and test, and what to read for which task. How the parts fit together is in [docs/architecture.md](docs/architecture.md). The first specification, [docs/BUILD_PROMPT.md](docs/BUILD_PROMPT.md), is history: ÄfÄX has moved on from it.
 
 ## License
 

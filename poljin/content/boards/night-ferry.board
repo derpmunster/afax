@@ -4,11 +4,9 @@ category = Ambient
 tags = swirling, tape, drifting
 for = Slow broken chords on dark water
 board = | revontuli.1 kaiku.1 usva.1
-# The usual map, but for Drive: the Gain of this amp is loudness first, so its Master goes the other way
-quick = drive: amp_gain +0.25, amp_master -0.22; body: amp_bass +0.25; bite: amp_treble +0.2, amp_presence +0.2; motion: ped_revontuli_1_blend +0.3, ped_revontuli_1_depth +0.25; space: ped_kaiku_1_blend +0.25, ped_usva_1_blend +0.25, ped_kaiku_1_repeats +0.15, ped_usva_1_decay +0.2
 # check: Ambient ambient P3_05
 
-output_gain = -3.8
+output_gain = -4.6
 amp_gain = 0.52
 amp_treble = 0.45
 amp_master = 0.44

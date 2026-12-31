@@ -6,7 +6,7 @@ for = Fast legato runs and wide bends
 board = routa.1 pakkanen.1 | kaiku.1 usva.1
 # check: Lead high P3_10 meant: thin
 
-output_gain = -4
+output_gain = -4.6
 amp_model = 4   # Modern
 amp_gain = 0.6
 amp_middle = 0.65

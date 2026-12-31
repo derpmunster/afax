@@ -4,10 +4,10 @@ category = Metal
 tags = doubled, wide, big chords
 for = Big choruses that should sound like two guitars
 board = routa.1 pakkanen.1 | kaiku.1
-quick = drive: ped_pakkanen_1_drive +0.3, amp_gain +0.2; body: ped_pakkanen_1_tight -0.3, amp_bass +0.2; bite: ped_pakkanen_1_tone +0.25, amp_treble +0.15, amp_presence +0.15; motion: ped_kaiku_1_drift +0.3; space: ped_kaiku_1_blend +0.2
+quick = drive: ped_pakkanen_1_drive +0.3, amp_gain +0.15, amp_master -0.015; body: ped_pakkanen_1_tight -0.3, amp_bass +0.2; bite: ped_pakkanen_1_tone +0.25, amp_treble +0.15, amp_presence +0.15; motion: ped_kaiku_1_drift +0.3; space: ped_kaiku_1_blend +0.2
 # check: Metal high P3_07
 
-output_gain = -3.8
+output_gain = -4.1
 amp_model = 4   # Modern
 amp_gain = 0.55
 amp_bass = 0.58

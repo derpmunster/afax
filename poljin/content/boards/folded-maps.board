@@ -6,9 +6,9 @@ for = Single-note figures that weave with the echo
 board = paine.1 | kaiku.1 usva.1
 # check: Indie clean P3_06
 
-output_gain = -6.8
+output_gain = -6.4
 amp_model = 1   # British Chime
-amp_gain = 0.25
+amp_gain = 0.45
 amp_treble = 0.55
 ped_paine_1_mode = 0   # Blend
 ped_paine_1_squeeze = 0.45

@@ -1,0 +1,43 @@
+Poljin Freeware License
+Copyright (c) 2026 derpmunster (github.com/derpmunster). All rights reserved.
+
+Poljin is free. This license covers the Poljin plugins (VST3, AU, CLAP and the
+native FL Studio plugin), the app and the source code in the poljin
+folder of this repository.
+
+1. Free to use
+   You may download, install and use Poljin at no cost, on any number of
+   computers, for personal and commercial work. The music and audio you make
+   with Poljin is yours: there are no royalties and no credit is required.
+
+2. Sharing
+   You may share the unmodified installers and zip files from the official
+   download page (eetusalin.fi/projects/poljin), free of charge and
+   with this license included.
+
+3. You may not
+   - sell Poljin, or bundle it with anything you sell, without written
+     permission;
+   - change, rebrand or repackage Poljin and distribute the result;
+   - remove or change this license or the third-party notices.
+
+4. Source code
+   The source code is published so people can see how Poljin works and build it
+   for their own use. It is not open source: reusing parts of it in other
+   software needs written permission from the copyright holder.
+
+5. No warranty
+   Poljin is provided "as is", without warranty of any kind. To the extent the
+   law allows, the copyright holder is not liable for any damage or loss that
+   comes from using it.
+
+6. Third-party software
+   Poljin is built with JUCE under the JUCE 8 End User License Agreement
+   (Starter tier) and includes other third-party components under their own
+   licenses. See THIRD_PARTY_NOTICES.md.
+
+7. Trademarks
+   VST is a trademark of Steinberg Media Technologies GmbH. FL Studio is a
+   trademark of Image-Line Software. Audio Units is a trademark of Apple Inc.
+   Other names belong to their owners. Poljin is not affiliated with or endorsed
+   by any of them.

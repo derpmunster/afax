@@ -28,7 +28,7 @@ bool looksLikeMicrophone (const juce::String& deviceName);
     Nothing is heard until setOn (true). That belongs to one input device with one output device: when either becomes another one,
     whoever changed it, nothing is heard again, so that a guitar that is unplugged never leaves an open microphone in front of
     speakers. The devices and their setting are kept, and so is setOn. */
-class Sound final : private juce::AudioIODeviceCallback, private juce::ChangeListener
+class Sound final : private juce::AudioIODeviceCallback, private juce::ChangeListener, private juce::AudioPlayHead
 {
 public:
     Sound (juce::AudioProcessor&, juce::PropertySet& kept, std::unique_ptr<juce::AudioDeviceManager> = std::make_unique<Devices>());
@@ -36,6 +36,10 @@ public:
 
     bool isOn() const noexcept { return on_.load(); }
     void setOn (bool);
+
+    /** Of everything that keeps time, in beats per minute. It is kept too. There is no song, so nothing ever plays or has a place in it. */
+    double tempo() const noexcept { return tempo_.load (std::memory_order_relaxed); }
+    void setTempo (double);
 
     using Setup = juce::AudioDeviceManager::AudioDeviceSetup;
     juce::AudioDeviceManager& devices() noexcept { return *devices_; }
@@ -56,6 +60,7 @@ private:
     void audioDeviceAboutToStart (juce::AudioIODevice*) override;
     void audioDeviceStopped() override;
     void audioDeviceError (const juce::String&) override;
+    juce::Optional<PositionInfo> getPosition() const override; ///< the audio thread asks once in each block
     void changeListenerCallback (juce::ChangeBroadcaster*) override;
 
     void open();
@@ -73,6 +78,8 @@ private:
     juce::String onFor_;
     std::atomic<bool> on_ { false };
     std::atomic<float> peak_ { 0 };
+    std::atomic<double> tempo_;
+    static_assert (std::atomic<double>::is_always_lock_free);
     float gain_ = 0, step_ = 1;
     juce::AudioBuffer<float> audio_;
     juce::MidiBuffer noMidi_;

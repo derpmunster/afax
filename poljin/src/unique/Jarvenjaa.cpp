@@ -6,6 +6,7 @@
 #include "engine/Pedals.h"
 #include "pedals/SpaceKit.h"
 #include "space/Memory.h"
+#include <vector>
 
 namespace poljin {
 using namespace tkt::tone;
@@ -25,6 +26,8 @@ public:
         clear();
     }
     void clear() noexcept { line_ = {}; need_.fill (0); at_ = 0; most_ = peak_ = 0; gain_ = from_ = to_ = 1; }
+    double gain() const noexcept { return gain_; }
+    double peak() const noexcept { return peak_; }
     /** A peak of what goes in. */
     void hear (double loud) noexcept { peak_ = std::max (peak_, loud); }
     /** The middle and what one side has more than it. */
@@ -63,6 +66,47 @@ private:
     double most_ = 0, peak_ = 0, gain_ = 1, from_ = 1, to_ = 1, back_ = 1, falls_ = 1;
 };
 
+/** Makes a stroke that Crack has made too large smaller as a whole, before the ice draws it out. Over there it would be the ceiling's work, and a hole in the
+    chirp. How high a chirp stands follows from the energy of its stroke over some 300 Hz, whose waves come out one after the other, and from how
+    long the ice draws it out: over 1100 strokes of real playing it comes within 1.3 dB (one sigma). Nearly all of that energy is known before the first of it goes on. */
+class Budget
+{
+public:
+    void prepare (double rate) noexcept
+    {
+        line_.assign (static_cast<std::size_t> (std::lround (0.008 * rate)), D2 (0));
+        low_ = perSample (1 / (2 * tkt::tone::kPi * 300), rate);
+        leaks_ = std::exp (-1 / (0.250 * rate)); // chirps of strokes that follow each other fast lie over each other
+        down_ = perSample (0.0015, rate);
+        up_ = perSample (0.030, rate);
+        clear();
+    }
+    void clear() noexcept { std::fill (line_.begin(), line_.end(), D2 (0)); at_ = 0; under_ = energy_ = peak_ = 0; gain_ = 1; }
+    /** The highest peak of the playing, the way the ceiling sees it. */
+    void hear (double peak) noexcept { peak_ = peak; }
+    /** `seconds`: what the ice makes of 100 Hz. */
+    void set (double seconds) noexcept { stands_ = 0.182 * std::cbrt (0.05 / seconds); }
+    /** What a stroke sends in on the left, and what goes past on the right. Both come out 8 ms later. */
+    double operator() (D2 in) noexcept
+    {
+        const double x = in.left();
+        under_ += (x - under_) * low_;
+        energy_ = energy_ * leaks_ + (x - under_) * (x - under_);
+        const double u = stands_ * stands_ * energy_ / std::max (kMost * kMost * peak_ * peak_, 1e-18), u3 = u * u * u, to = u < 0.1 ? 1 : 1 / std::sqrt (std::cbrt (1 + u3));
+        gain_ += (to - gain_) * (to < gain_ ? down_ : up_);
+        const D2 y = line_[at_];
+        line_[at_] = in;
+        if (++at_ == line_.size()) at_ = 0;
+        return y.left() * gain_ + y.right();
+    }
+
+private:
+    static constexpr double kMost = 1.6;
+    std::vector<D2> line_;
+    std::size_t at_ = 0;
+    double low_ = 1, leaks_ = 0, down_ = 1, up_ = 1, under_ = 0, energy_ = 0, peak_ = 0, gain_ = 1, stands_ = 0.1;
+};
+
 /** Every stroke is a crack in the ice: the sheet bends it into a chirp, and a plain delay says how far away it was. What comes back goes through
     the same sheet once more, so every repeat is a longer chirp than the one before. */
 class Jarvenjaa final : public Processor
@@ -71,6 +115,7 @@ public:
     Jarvenjaa() noexcept { for (std::size_t k = 0; k < kKnobs; ++k) target_[k] = static_cast<double> (pedalInfo (PedalType::Jarvenjaa).knobs[k].def); }
     bool copyStateFrom (const Processor& other) noexcept override { *this = static_cast<const Jarvenjaa&> (other); return true; }
     int latencySamples() const noexcept override { return 0; }
+    double held() const noexcept { return ceiling_.gain(); }
 
     void prepare (double rate, int maxBlock) override
     {
@@ -92,6 +137,7 @@ public:
         opens_ = perSample (0.0006, low_);
         shuts_ = perSample (0.009, low_);
         fade_ = 1 / (0.050 * low_);
+        budget_.prepare (low_);
         ceiling_.prepare (low_);
         reset();
     }
@@ -168,6 +214,7 @@ private:
         open_ = 0;
         gate_ = 0;
         back_ = 0;
+        budget_.clear();
         ceiling_.clear();
         fading_ = 1;
         loudest_ = 0;
@@ -183,8 +230,9 @@ private:
         if (open_ > 0) --open_;
         gate_ += (gate - gate_) * (gate > gate_ ? opens_ : shuts_);
         if (gate_ < 1e-7) gate_ = 0;
-        const double hit = late * (gate_ * crack_.next() + base_.next());
-        const double sent = bright_ (D2 (hit)).left() + again_.next() * back_;
+        budget_.hear (ceiling_.peak());
+        const D2 hit = bright_ (D2 (late) * D2 (gate_ * crack_.next(), base_.next()));
+        const double sent = budget_ (hit) + again_.next() * back_;
         const auto bent = sheet_ (static_cast<float> (bounded (dark_ (thin_ (D2 (sent))).left())));
         far_.push (&bent);
         const auto heard = [&] (int more)
@@ -225,13 +273,14 @@ private:
         {
             iceFor_ = knobs_[Ice].now();
             sheet_.set (sweepSeconds (iceFor_), samples);
+            budget_.set (sweepSeconds (iceFor_));
         }
         if (samples == 0 || knobs_[Tone].now() != toneFor_)
         {
             toneFor_ = knobs_[Tone].now();
             dark_.go (matchedLowPass (1000 * std::pow (8.0, toneFor_), 0.6, low_), samples);
         }
-        const double crack = fromDb (-12 + 24 * knobs_[Crack].now());
+        const double crack = fromDb (-12 + 12 * knobs_[Crack].now() * (1 + knobs_[Crack].now()));
         crack_.go (crack, samples);
         base_.go (0.13 * always_, samples);
         again_.go (iceGivesBack (knobs_[Repeats].now()), samples);
@@ -247,6 +296,7 @@ private:
     ice::Sheet sheet_;
     Memory<float, 1> before_, far_;
     Biquad bright_, dark_, thin_;
+    Budget budget_;
     Ceiling ceiling_;
     Ramp crack_, base_, again_, dry_, wet_;
     double rate_ = 48000, low_ = 24000, always_ = 0, gate_ = 0, opens_ = 1, shuts_ = 1, back_ = 0, fading_ = 1, fade_ = 1, loudest_ = 0, quiet_ = 0, iceFor_ = -1, toneFor_ = -1;
@@ -256,6 +306,7 @@ private:
 } // namespace
 
 double sweepSeconds (double ice) noexcept { return 0.05 * std::pow (8.0, ice); }
+double iceHeldDown (const Processor& pedal) noexcept { return static_cast<const Jarvenjaa&> (pedal).held(); }
 std::unique_ptr<Processor> makeJarvenjaa() { return std::make_unique<Jarvenjaa>(); }
 
 } // namespace poljin

@@ -1,5 +1,7 @@
 # ÄfÄX design prompt: a professional look and feel
 
+> **Carried out in v0.6.0, history.** The rules that came of it are in [themes.md](../themes.md). It speaks of 16 effects; there are 24.
+
 2026-12-22. Asked for by Eetu; the living copy is this Claude Doc (the owner has it). What came of it is in [../themes.md](../themes.md).
 
 This prompt runs after the 16 new looks are drawn and before v0.6.0 is built.

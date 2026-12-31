@@ -1,7 +1,7 @@
 #include "Params.h"
 #include "Pedals.h"
 #include "../cabinet/Cabinets.h"
-#include "../drive/Amps.h"
+#include "../ownamp/OwnAmp.h"
 #include <algorithm>
 
 namespace poljin {
@@ -54,7 +54,7 @@ const ParamInfo& paramInfo (ParamId p) noexcept { return table[static_cast<std::
 
 int menuCount (ParamId p) noexcept
 {
-    if (p == ParamId::AmpModel) return kNumAmps;
+    if (p == ParamId::AmpModel) return kNumAmpPlaces;
     if (p == ParamId::CabModel) return kNumCabinets;
     return p == ParamId::CabMic || p == ParamId::CabMic2 ? kNumMics : 0;
 }
@@ -62,7 +62,7 @@ int menuCount (ParamId p) noexcept
 std::string_view menuName (ParamId p, int place) noexcept
 {
     const auto i = static_cast<std::size_t> (std::clamp (place, 0, std::max (0, menuCount (p) - 1)));
-    if (p == ParamId::AmpModel) return ampTable()[i].name;
+    if (p == ParamId::AmpModel) return i < ampTable().size() ? ampTable()[i].name : kOwnAmpName;
     if (p == ParamId::CabModel) return cabinetTable()[i].name;
     return micNames()[i % kNumMics];
 }
@@ -70,7 +70,7 @@ std::string_view menuName (ParamId p, int place) noexcept
 bool menuReady (ParamId p, int place) noexcept
 {
     const auto i = static_cast<std::size_t> (place);
-    if (p == ParamId::AmpModel) return place < kNumAmps && ampTable()[i].ready;
+    if (p == ParamId::AmpModel) return place == kOwnAmpPlace || (place < kNumAmps && ampTable()[i].ready);
     if (p == ParamId::CabModel) return place < kNumCabinets && cabinetTable()[i].ready;
     return place < menuCount (p);
 }

@@ -2,7 +2,7 @@
 
 Guitar pedals, amps and cabinets as a free plugin (VST3, CLAP, AU on Mac, native FL Studio on Windows) and an app of its own. C++20, JUCE 8. A separate product inside ÄfÄX's repository, with its own CMake project, version, IDs, installer and workflow. Paths are relative to `poljin/`.
 
-**State:** unreleased, being built by an orchestrator and its lanes. `git log --oneline -15 -- poljin` shows the latest; `docs/STATUS.md` says what works and what is faulty, but can lag.
+**State:** 1.0.0 was released on 2026-12-31 (`poljin-v1.0.0`), so IDs, numbers and names are frozen. Work goes on by an orchestrator and its lanes. `git log --oneline -15 -- poljin` shows the latest; `docs/STATUS.md` says what works and what is faulty, but can lag.
 
 ## Read this for that task
 
@@ -13,6 +13,10 @@ Guitar pedals, amps and cabinets as a free plugin (VST3, CLAP, AU on Mac, native
 | A pedal or a mode | `src/engine/Pedals.h` and `Pedals.cpp`, the only list of pedals; CONTRACTS, "Pedals" |
 | An amp or a cabinet | `src/drive/Amps.h`, `src/cabinet/Cabinets.h` |
 | A ready board | CONTRACTS, "Ready boards"; the top of `tools/boards/check.py` |
+| The user's own amp or cabinet | `src/ownamp/`; DECISIONS P29 and P32 |
+| What a project or board saves | CONTRACTS, "Fixed for good"; `tests/plugin/StateTests.cpp` |
+| The manual | `docs/manual/README.md` |
+| A release | `docs/STATUS.md`, "A new version" |
 | Measured numbers; dependencies | `docs/LEDGER.md`; `docs/LICENSES.md` |
 | The whole brief | `../docs/prompts/POLJIN.md`; DECISIONS and this file overrule it (app, MIDI, latency, Takatalvi FX) |
 
@@ -20,12 +24,13 @@ Guitar pedals, amps and cabinets as a free plugin (VST3, CLAP, AU on Mac, native
 
 | Rule | Why | Guard |
 |---|---|---|
-| Never edit `takatalvi/`; only `tools/sync-takatalvi.sh` writes it, until the first release | Takatalvi's modes stay the same to the last bit (P1) | Test `poljin_originals`, but not if `SHA256SUMS` is rewritten too |
+| Never edit `takatalvi/`; `tools/sync-takatalvi.sh` was for the time before 1.0.0. Improvements go into Poljin's own files | Takatalvi's modes stay the same to the last bit (P1) | Test `poljin_originals`, but not if `SHA256SUMS` is rewritten too |
 | Change only files your lane owns; CMake files and `docs/` are the orchestrator's | Several agents work at once | No test |
 | Leave ÄfÄX's files alone; never push to Takatalvi | Other products | No test |
-| Never rename or reuse an ID. Lists only grow at the end; menus have 16 places. Frozen at the first release | Projects and automation (P2) | Test `plugin`: the 16 places. No test for a rename |
+| Never rename or reuse an ID. Lists only grow at the end; menus have 16 places. Frozen since 1.0.0 | Projects and automation (P2) | Test `plugin`: the 16 places. No test for a rename |
 | Keep the plugin codes, `com.afaxaudio.poljin` and the installer's `AppId` | Hosts and Windows find Poljin by them | No test |
-| FL Studio's numbers follow the tables now; freeze them in a list for the release | FL Studio saves by number (P6) | No test |
+| A new parameter goes at the END of `fl/ParameterIds.inc`, wherever its pedal stands in the tables, and gets version hint 2 (`since` in `src/plugin/PluginProcessor.cpp`) | FL Studio saves by number (P34), Audio Unit hosts by hint | Test `plugin` finds a missing one, not two swapped lines |
+| What a newer Poljin saved and this one doesn't know is told once and saved again unchanged | Projects survive going back a version | Test `plugin` |
 | No allocation, lock, file or exception on the audio thread | Dropouts | Allocation tests; none for locks |
 | The same samples at any block size, no fast-math | Repeatable renders | "The same at every block size" tests |
 | Pedals have no latency, all amps the same | The board never changes the delay (P3) | Test `engine` |

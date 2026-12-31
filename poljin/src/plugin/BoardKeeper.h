@@ -9,6 +9,7 @@
 #include <memory>
 #include <mutex>
 #include <optional>
+#include <utility>
 #include <vector>
 
 namespace poljin {
@@ -21,6 +22,7 @@ public:
     static constexpr std::size_t maxSteps = 100;
 
     BoardKeeper (EngineKeeper& e, juce::AudioProcessor& p, juce::AudioProcessorValueTreeState&);
+    ~BoardKeeper() override;
 
     BoardOrder order() const override { const std::scoped_lock l (lock_); return now_.order; }
     bool setOrder (const BoardOrder&) override;
@@ -47,6 +49,12 @@ public:
     /** Puts all of it in place, and the quick knobs at rest. One step of undo, which brings the parameters back as well. Window thread. */
     void load (const BoardFile&, bool own);
 
+    News takeNews() override { const std::scoped_lock l (lock_); return std::exchange (news_, {}); }
+    /** For the window that is open, or the next one. */
+    void tell (const News&);
+    /** Pedals on the board that this Poljin doesn't have, by name. */
+    juce::StringArray strangers() const;
+
     //============================================================================== versions 1 to 4 (Versions.h). Window thread
     int version() const override { const std::scoped_lock l (lock_); return versions_->now; }
     bool hasVersion (int i) const override { const std::scoped_lock l (lock_); return i == versions_->now || versions_->kept[static_cast<std::size_t> (i)].has_value(); }
@@ -57,14 +65,22 @@ public:
 
     //==============================================================================
     void save (juce::ValueTree&) const;
-    /** What is not there, or cannot be read, is an empty board and the usual map. Forgets all steps of undo. */
+    /** What is not there, or cannot be read, is an empty board and the usual map. Forgets all steps of undo. What a newer Poljin has put there
+        and this one doesn't know is saved again, and told once. */
     void load (const juce::ValueTree&);
     /** How long echoes go on after the last sound, from the settings of the pedals that stand on the board and are on: that of the
         longest. Infinite for one that never ends. Any thread. */
     double tailSeconds() const noexcept;
 
 private:
-    struct Board { BoardOrder order {}; std::optional<QuickMap> quick; };
+    struct Board
+    {
+        BoardOrder order {};
+        std::optional<QuickMap> quick {};
+        // Of a newer Poljin, as in BoardFile
+        std::vector<Stranger> strangers {};
+        std::vector<std::pair<std::string, std::string>> strangeLines {};
+    };
     /** Values as touched_. There are none for a step that has changed no sound, and then the way back turns nothing. */
     struct Everything { std::vector<float> values; std::shared_ptr<const Ready> ready; std::shared_ptr<const Versions> versions; };
     struct Step { Board board; std::optional<Everything> all; }; ///< the rest only where a ready board or a version was loaded
@@ -72,7 +88,10 @@ private:
     struct Touched { juce::RangedAudioParameter* parameter; std::string id; float def; int pedal; int places; ///< -1: none; 0: no menu
                      int quick; }; ///< which of the quick knobs, or -1
 
+    void take (const Board&);
     void play (const Board&);
+    /** The board and every parameter as they stand now, in one fade. Within a Hold that began before the parameters were set. */
+    void playAll();
     void remember();
     /** The board and every parameter in one step of undo. `quickToo`: also where the quick knobs stand, which otherwise rest. */
     void put (const BoardFile&, bool quickToo, std::shared_ptr<const Versions>);
@@ -92,6 +111,17 @@ private:
     std::shared_ptr<const Ready> ready_;
     std::shared_ptr<const Versions> versions_ = std::make_shared<const Versions>();
     std::vector<Step> undo_, redo_; // the last step last
+    News news_;
+    juce::String told_;             // of the project that is open
+
+    /** Which parameters are in somebody's hand. */
+    struct Hands final : juce::AudioProcessorParameter::Listener
+    {
+        void parameterValueChanged (int, float) override {}
+        void parameterGestureChanged (int index, bool begins) override { if (juce::isPositiveAndBelow (index, held.size())) held[static_cast<std::size_t> (index)] += begins ? 1 : -1; }
+        std::vector<std::atomic<int>> held;
+    };
+    Hands hands_;
 
     // For tailSeconds()
     std::atomic<std::uint64_t> stands_ { 0 }; // one bit for each pedal on the board that has a tail

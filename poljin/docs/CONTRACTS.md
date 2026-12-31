@@ -14,7 +14,8 @@ Only the orchestrator changes this file, and tells every running lane. The whole
 | App | `src/app/` | `installer/`, the workflow |
 | Unique | `src/unique/`, `tests/UniqueTests.cpp` | Its new rows |
 | Window | `src/ui/`, `tests/plugin/PluginTests.cpp` | |
-| Presets | `content/` | |
+| Presets | `content/`, `tools/boards/` | |
+| Own amp | `src/ownamp/`, `cmake/OwnAmp.cmake`, `tests/OwnampTests.cpp` | |
 | Orchestrator | Everything else: `docs/`, CMake files, `tests/*.h`, `tools/`, merges | |
 
 `takatalvi/` is a copy that nobody edits; the test `poljin_originals` checks it. Code with an idea from one of its
@@ -79,8 +80,20 @@ group name, `TEST ("drive", "…")` in `DriveTests.cpp`, and ctest finds it by t
 
 - One text file each in `content/boards/*.board`, format and parser in `src/engine` and `src/plugin/Boards.h`. It names only what
   differs from the defaults. It never holds `input_gain`, `tuner` or `bypass`.
+- A user's own board and the versions in a project name everything that is heard, also what stands at its default (P30). They may have three more
+  lines: `usual = ` holds what the usual quick map was when it was saved, and counts as the board's own map if the usual one has changed
+  since; `own amp = ` and `own cabinet = ` hold the names of the user's recordings that were chosen, never the recordings.
+- The app's file (`.poljin`, **Save file**) isn't a board: it is all of Poljin, as a host keeps it in a project.
 - Loudness at an input of -18 dBFS rms: within 1.5 LU of the others of its kind (clean, crunch, high gain, ambient), peaks under -1 dBFS.
 - Names in US English, by style and job. No brand, model, artist, band or song.
+
+## Fixed for good
+
+From the first public release: parameter IDs, places in menus, `fl/ParameterIds.inc` (FL Studio's numbers: add at the end only), the
+plugin's IDs, the identifiers of both installers, and the lines of projects and boards.
+
+A project may come from a newer Poljin. What isn't known here (pedals, knobs, targets of quick knobs, whole versions) isn't heard, is
+told to the user once, and is saved again unchanged. The one exception: a sixth quick knob would be lost.
 
 ## Threads
 

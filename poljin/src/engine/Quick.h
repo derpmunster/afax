@@ -1,5 +1,6 @@
 #pragma once
 #include "Params.h"
+#include "BoardText.h"
 #include "Pedals.h"
 #include <cstdint>
 #include <optional>
@@ -24,6 +25,13 @@ QuickMap usualQuick (const BoardOrder&);
     map that moves nothing at all is an empty text. */
 std::string quickText (const QuickMap&);
 std::optional<QuickMap> parseQuick (std::string_view, std::string& why);
+/** For a project, which may come from a newer Poljin: nothing that isn't known here makes it refuse the rest. A target that has the look of
+    an ID stays in the map, where it moves nothing and is saved again. More quick knobs than five are left out. */
+std::optional<QuickMap> parseProjectQuick (std::string_view, std::string& why);
+/** A knob that this Poljin doesn't have, but for those of a pedal it doesn't have either. */
+bool hasUnknown (const QuickMap&, const std::vector<Stranger>&);
+/** Without all targets that aren't known here. */
+QuickMap onlyKnown (QuickMap);
 /** The rules that parseQuick() keeps, for a map that was made in another way. */
 bool isValid (const QuickMap&, std::string& why);
 /** False for what no quick knob moves; `why` says what it is. */

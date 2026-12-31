@@ -116,15 +116,28 @@ private:
 };
 
 /** The amp. The pedals move, it does not. */
-class AmpTile final : public Tile
+class AmpTile final : public Tile, private juce::ChangeListener
 {
 public:
-    AmpTile (Hand&, juce::AudioProcessorValueTreeState&);
+    AmpTile (Hand&, juce::AudioProcessorValueTreeState&, CaptureModel&);
+    ~AmpTile() override;
+    void paint (juce::Graphics&) override;
     void resized() override;
+    /** Of the user's own amp: its name, or what is missing. */
+    juce::String line() const;
 
 private:
-    void lit (bool on) override { Tile::lit (on); model_.setDim (! on); }
+    void lit (bool) override;
+    void load();
+    void changeListenerCallback (juce::ChangeBroadcaster*) override { showLit(); resized(); }
+    /** Under the amp's name, for the user's own. While one is read it says so, whatever amp plays until then. */
+    bool hasLine() const { return isOwn_ || own_.isLoading(); }
+
+    CaptureModel& own_;
     MenuSwitch model_;
+    juce::ParameterAttachment onModel_;
+    std::unique_ptr<juce::FileChooser> chooser_;
+    bool isOwn_ = false;
 };
 
 /** The cabinet, which stands right after the amp: a speaker with the microphones in front of it. */
@@ -142,7 +155,7 @@ public:
 private:
     void lit (bool) override;
     void load();
-    void changeListenerCallback (juce::ChangeBroadcaster*) override { repaint(); }
+    void changeListenerCallback (juce::ChangeBroadcaster*) override { showLit(); }
     juce::RangedAudioParameter& parameter (poljin::ParamId) const;
 
     CabinetModel& own_;

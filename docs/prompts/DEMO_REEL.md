@@ -1,5 +1,7 @@
 # ÄfÄX demo reel prompt: show the whole family
 
+> **Still in use:** the brief of the present reel, v17. How to make one, and when: [the playbook](../playbooks/manual-website-reel.md#demo-reel).
+
 2026-12-22. Asked for by Eetu; the living copy is this Claude Doc (the owner has it). It made reel v8 for v0.7.0 and, with Peikko added, reel v10 for v0.8.0 (v9 with smoother reverb tails). v13 for v1.0.0 follows what Eetu said on 2026-12-23. v14 adds Takakontti, the 18th effect, at 1:14 and on the drums of the closing song ("Yes for Takakontti in demo reel"; D100), and leaves the rest of v13 as it was. v15 for v1.3.0 adds Viritys, the 19th effect, at 1:50 and on the voice of the closing song, and leaves every other scene as it was. v16 puts the stacks before the closing song ("we need stacks in the demo reel", "quick cuts to each channel", "and then on off for the whole stack"; D115). v17 for v1.4.0 adds Portsari, Hanuri, Majakka, Tuiske and Hella, and all 24 effects play in the closing song (D173); the other scenes are v16's. Its times are used here:
 
 - Real guitarists play at 0:42 and 1:26 ("a guitar part that sounds better and more like natural playing"), and a piano in a hall at 1:02 ("a piano bit with reverb"; D66).
@@ -96,7 +98,7 @@ Three scripts fill the folder of loops that the reel plays, all at 120 BPM in A:
 
 - `tools/reel/make_standin_loops.py` makes the drums, bass, synth, keys, pad, voices and a rock organ: one sine for each wheel of the real instrument, a click for each key, and a small amplifier that growls.
 - `tools/reel/make_recorded_loops.py` fetches the recordings and cuts them to four bars: strumming from [GuitarSet](https://zenodo.org/records/3371780), a blues riff from [Guitar-TECHS](https://zenodo.org/records/14963133) (both [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), so the end card names them), and a piano phrase played with the [University of Iowa's Steinway](https://theremin.music.uiowa.edu/MISpiano.html) (free for any use), and a singer from [VocalSet](https://zenodo.org/records/1193957) (CC BY 4.0), whom it bends out of tune for Viritys and leaves as sung for Tuiske. It also plays the bass guitar, a line written for the reel, with Frank Wen's FluidR3 soundfont (MIT licence). Every struck note starts in time and keeps its own speed. Nothing is stretched.
-- `tools/reel/make_kit_loops.py` plays the Synthwave kit of NiilBongo, Eetu's drum synth, with each of its eight tracks in a file of its own. It needs a checkout of the TapparSAW repository.
+- `tools/reel/make_kit_loops.py` plays the Synthwave kit of NiilBongo, Eetu's drum synth, with each of its eight tracks in a file of its own. It needs a checkout of the NiilBongo repository (`niilbongo/engine`; until 2026-12-31 it was in TapparSAW's).
 
 `tools/DemoReel.cpp` mixes them. For Maisteri it makes a bad mix on purpose: 6 dB too much around 270 Hz, the highs 7 dB down, and a third of the width. For Takakontti it turns the drums and the bass guitar down by 11 dB below 150 Hz, as a laptop would play them.
 

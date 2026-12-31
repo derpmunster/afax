@@ -4,7 +4,7 @@ category = Post-Rock
 tags = unique, steam, whistling
 for = Long held notes; hold one until it starts to whistle
 board = paine.1 pakkanen.1 | hoyry.1 kaiku.1 usva.1
-quick = drive: ped_pakkanen_1_drive +0.3, amp_gain +0.15, amp_master -0.12; body: amp_bass +0.25; bite: ped_hoyry_1_tone +0.25, amp_treble +0.15; motion: ped_hoyry_1_steam +0.3, ped_hoyry_1_whistle +0.35; space: ped_kaiku_1_blend +0.2, ped_usva_1_blend +0.25
+quick = drive: ped_pakkanen_1_drive +0.3, amp_gain +0.15, amp_master -0.015; body: amp_bass +0.25; bite: ped_hoyry_1_tone +0.25, amp_treble +0.13; motion: ped_hoyry_1_steam +0.3, ped_hoyry_1_whistle +0.35; space: ped_kaiku_1_blend +0.2, ped_usva_1_blend +0.25
 # check: Unique crunch P3_10
 
 output_gain = -5.5
@@ -14,7 +14,7 @@ ped_paine_1_mode = 2   # Studio opto
 ped_paine_1_squeeze = 0.6
 ped_pakkanen_1_mode = 4   # Blues
 ped_pakkanen_1_drive = 0.35
-ped_pakkanen_1_level = 0.226
+ped_pakkanen_1_level = 0.369
 ped_hoyry_1_mode = 0   # Kettle
 ped_hoyry_1_steam = 0.5
 ped_hoyry_1_pressure = 0.6

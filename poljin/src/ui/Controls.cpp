@@ -198,6 +198,7 @@ bool Knob::keyPressed (const juce::KeyPress& key)
         return true;
     if (key.getModifiers().isCommandDown() || key.getModifiers().isCtrlDown() || key.getModifiers().isAltDown())
         return false;
+    if (held_ != nullptr) return true; // the hand is on it
     const double step = key.getModifiers().isShiftDown() ? 0.01 : 0.05;
     const int k = key.getKeyCode();
     if (k == KeyPress::upKey || k == KeyPress::rightKey) moveBy (step);
@@ -453,6 +454,7 @@ bool MicControl::keyPressed (const juce::KeyPress& key)
     if (showParameterMenu (*this, key, *across_.parameter, [this] { reset(); })) return true;
     const auto mods = key.getModifiers();
     if (mods.isCommandDown() || mods.isCtrlDown() || mods.isAltDown()) return false;
+    if (held_) return true;
     const float step = mods.isShiftDown() ? 0.01f : 0.05f;
     const int k = key.getKeyCode();
     if (k == KeyPress::leftKey) across_.moveBy (-step);
@@ -502,7 +504,7 @@ void LevelBar::mouseDown (const juce::MouseEvent& e)
     else Slider::mouseDown (e);
 }
 
-bool LevelBar::keyPressed (const juce::KeyPress& key) { return showParameterMenu (*this, key, parameter_, [this] { reset(); }) || Slider::keyPressed (key); }
+bool LevelBar::keyPressed (const juce::KeyPress& key) { return showParameterMenu (*this, key, parameter_, [this] { reset(); }) || isMouseButtonDown() || Slider::keyPressed (key); }
 
 void LevelBar::reset()
 {

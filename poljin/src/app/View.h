@@ -1,9 +1,10 @@
 #pragma once
 #include "Session.h"
+#include "Tempo.h"
 #include "ui/Controls.h"
 #include "ui/Window.h"
 
-/** What the app shows: Poljin's own window, a strip above it for the sound and the files, and a card with the audio settings. */
+/** What the app shows: Poljin's own window, a strip above it for the sound, the tempo and the files, and a card with the audio settings. */
 namespace poljin::app {
 
 /** One thing out of a list. */
@@ -92,15 +93,21 @@ public:
     void paint (juce::Graphics& g) override { g.fillAll (ui::colours::felt); }
     void resized() override;
     bool keyPressed (const juce::KeyPress&) override;
+    void focusGained (FocusChangeType) override;
 
     void showCard (bool);
     SoundCard& card() noexcept { return card_; }
     SoundButton& soundButton() noexcept { return sound_button_; }
+    TempoBox& tempo() noexcept { return tempo_; }
+    TapButton& tapButton() noexcept { return tap_; }
     juce::Button& settingsButton() noexcept { return settings_; }
     ui::Window& editor() noexcept { return *editor_; }
     /** What stands beside the sound's button. */
     juce::String status() const;
     void update(); ///< the strip. A clock calls it, and a test may
+    /** Opens it, and asks before if what is heard now would be lost. */
+    void open (const juce::File&);
+    ui::AskSheet& question() noexcept { return ask_; }
     /** Says that a file couldn't be opened or saved. */
     void say (const juce::String& title, const juce::String& words);
 
@@ -108,6 +115,8 @@ public:
 
 private:
     void timerCallback() override { update(); }
+    void openNow (const juce::File&);
+    void reach();   ///< the keys don't go to what lies under a card
     void askToOpen();
     void askToSave();
     juce::File folder() const;
@@ -130,9 +139,12 @@ private:
     std::unique_ptr<ui::Window> editor_;
     Strip strip_;
     SoundButton sound_button_;
+    TempoBox tempo_;
+    TapButton tap_;
     ui::TextButton open_ { "Open file" }, save_ { "Save file" }, settings_ { "Audio settings" };
     Shade shade_;
     SoundCard card_;
+    ui::AskSheet ask_;
     std::unique_ptr<juce::FileChooser> chooser_;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (View)

@@ -1,5 +1,7 @@
 # Progress log
 
+> **History. This log ends on 2026-12-19,** when there was one effect per instance, a standalone app and a hockey look. What followed is in [docs/ROADMAP.md](docs/ROADMAP.md) and [DECISIONS.md](DECISIONS.md); where things stand is in [docs/STATUS.md](docs/STATUS.md).
+
 ## 2026-12-19: Phase 0
 - Scaffolded CMake + JUCE 8.0.15 project; formats VST3, CLAP, AU (macOS), Standalone.
 - clap-juce-extensions 0.26.0 does not compile against JUCE 8.0.15 (module split into `juce_audio_processors_headless`); pinned to main commit `cacbc07` which supports it.

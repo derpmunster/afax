@@ -4,7 +4,7 @@ category = Blues
 tags = vocal, wah, nasal
 for = Leads with the wah half open; Motion moves it
 board = avanto.1 pakkanen.1 | usva.1
-quick = drive: ped_pakkanen_1_drive +0.3, amp_gain +0.15, amp_master -0.12; body: amp_bass +0.25; bite: ped_pakkanen_1_tone +0.15, amp_treble +0.15; motion: ped_avanto_1_frequency +0.22; space: ped_usva_1_blend +0.25, ped_usva_1_decay +0.2
+quick = drive: ped_pakkanen_1_drive +0.3, amp_gain +0.15, amp_master -0.015; body: amp_bass +0.25; bite: ped_pakkanen_1_tone +0.15, amp_treble +0.12, amp_master -0.045; motion: ped_avanto_1_frequency +0.22; space: ped_usva_1_blend +0.25, ped_usva_1_decay +0.2
 # check: Blues crunch P3_08
 
 output_gain = -5.5
@@ -17,6 +17,6 @@ ped_avanto_1_blend = 0.85
 ped_pakkanen_1_mode = 4   # Blues
 ped_pakkanen_1_drive = 0.45
 ped_pakkanen_1_tight = 0.4
-ped_pakkanen_1_level = 0.155
+ped_pakkanen_1_level = 0.337
 ped_usva_1_mode = 0   # Room
 ped_usva_1_blend = 0.2

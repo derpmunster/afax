@@ -87,28 +87,31 @@ void AskSheet::open (const juce::String& title, const juce::String& words, const
     category_.setVisible (more);
     no_.setVisible (done_ != nullptr);
     setTitle (title);
-    setDescription (words);
+    setDescription (note_.isEmpty() ? words : note_);
     setVisible (true);
     resized();
     repaint();
     if (isShowing()) { if (fields) name_.grabKeyboardFocus(); else yes_.grabKeyboardFocus(); }
-    announce (title + ". " + words);
+    announce (title + ". " + words + note_);
 }
 
 void AskSheet::ask (const juce::String& title, const juce::String& words, const juce::String& yes, std::function<void()> f)
 {
+    note_ = {};
     done_ = [f = std::move (f)] (const Answer&) { f(); return juce::String(); };
     open (title, words, yes, false, false);
 }
 
 void AskSheet::tell (const juce::String& title, const juce::String& words)
 {
+    note_ = {};
     done_ = nullptr;
     open (title, words, "OK", false, false);
 }
 
-void AskSheet::form (const juce::String& title, const Answer& start, const juce::StringArray& categories, const juce::String& yes, std::function<juce::String (const Answer&)> done)
+void AskSheet::form (const juce::String& title, const Answer& start, const juce::StringArray& categories, const juce::String& yes, std::function<juce::String (const Answer&)> done, const juce::String& note)
 {
+    note_ = note;
     done_ = std::move (done);
     categories_ = categories;
     name_.setText (start.name, false);
@@ -146,7 +149,40 @@ void AskSheet::close()
 
 juce::Rectangle<int> AskSheet::card() const
 {
-    return getLocalBounds().withSizeKeepingCentre (520, more_ ? 270 : fields_ ? 178 : 170).withY (120);
+    const int words = wordsHeight(), height = fields_ ? (more_ ? 270 : 178) + (words > 0 ? words + 10 : 0) : juce::jmax (170, words + 112);
+    return getLocalBounds().withSizeKeepingCentre (cardWidth, height).withY (juce::jlimit (8, 120, (getHeight() - height) / 2));
+}
+
+/** A path can be longer than a line, and only words are wrapped. */
+static juce::String broken (const juce::String& s, float room)
+{
+    juce::String out, word;
+    for (auto c = s.getCharPointer(); ! c.isEmpty(); ++c)
+    {
+        const auto letter = juce::String::charToString (*c);
+        if (juce::CharacterFunctions::isWhitespace (*c)) { out << word << letter; word = {}; continue; }
+        if (word.length() > 20 && juce::GlyphArrangement::getStringWidth (font (14), word + letter) > room) { out << word << "\n"; word = {}; }
+        word << letter;
+    }
+    return out + word;
+}
+
+juce::TextLayout AskSheet::laid() const
+{
+    juce::AttributedString s;
+    s.append (broken (fields_ ? note_ : words_, cardWidth - 42.0f), font (14), colours::soft);
+    s.setLineSpacing (3);
+    juce::TextLayout layout;
+    layout.createLayout (s, static_cast<float> (cardWidth - 40));
+    return layout;
+}
+
+int AskSheet::wordsHeight() const { return (fields_ ? note_ : words_).isEmpty() ? 0 : juce::roundToInt (std::ceil (laid().getHeight())); }
+bool AskSheet::hasRoom() const
+{
+    const auto layout = laid();
+    for (int i = 0; i < layout.getNumLines(); ++i) if (layout.getLine (i).getLineBoundsX().getEnd() > cardWidth - 40.0f) return false;
+    return getLocalBounds().contains (card());
 }
 
 void AskSheet::resized()
@@ -176,15 +212,10 @@ void AskSheet::paint (juce::Graphics& g)
         label (name_, "Name");
         if (more_) { label (use_, "What it is for"); label (category_, "Category"); }
         if (words_.isNotEmpty()) write (g, words_, juce::Rectangle<int> (in.getX(), (more_ ? category_ : static_cast<const juce::Component&> (name_)).getBottom() + 5, in.getWidth(), 20).toFloat(), font (14, true), colours::light);
+        if (note_.isNotEmpty()) laid().draw (g, in.withTop (yes_.getY() - 12 - wordsHeight()).withBottom (yes_.getY() - 12).toFloat());
         return;
     }
-    // Words of any length, a file's path for one, in as many lines as there are
-    juce::AttributedString s;
-    s.append (words_, font (14), colours::soft);
-    s.setLineSpacing (3);
-    juce::TextLayout layout;
-    layout.createLayout (s, static_cast<float> (in.getWidth()));
-    layout.draw (g, in.withTrimmedTop (8).withTrimmedBottom (38).toFloat());
+    laid().draw (g, in.withTrimmedTop (8).withTrimmedBottom (38).toFloat()); // of any length, a file's path for one
 }
 
 bool AskSheet::keyPressed (const KeyPress& key)
@@ -251,7 +282,7 @@ BoardsPanel::BoardsPanel (Boards& b) : boards_ (b)
     rename_.onClick = [this] { rename(); };
     remove_.onClick = [this] { remove(); };
     close_.onClick = [this] { close(); };
-    unread_.onClick = [this] { sheet_.tell ("These files can't be read", boards_.unreadable().joinIntoString (".\n") + "."); };
+    unread_.onClick = [this] { sheet_.tell ("These files can't be read", unread()); };
     sheet_.onClosed = [this] { if (isShowing()) list_.grabKeyboardFocus(); };
     boards_.addChangeListener (this);
 }
@@ -335,6 +366,17 @@ void BoardsPanel::typed()
     if (shown_.empty() && searched_.trim().isNotEmpty()) groups_.selectRow (0); // it may stand in another category
 }
 
+/** A few of them, and how many more there are and where. */
+juce::String BoardsPanel::unread()
+{
+    static constexpr int most = 4;
+    const auto& all = boards_.unreadable();
+    juce::StringArray lines;
+    for (int i = 0; i < juce::jmin (most, all.size()); ++i) lines.add ((all[i].length() > 160 ? all[i].substring (0, 160) + "..." : all[i] + "."));
+    if (all.size() > most) lines.add ("And " + juce::String (all.size() - most) + " more in " + boards_.folder().getFullPathName());
+    return lines.joinIntoString ("\n");
+}
+
 void BoardsPanel::choiceChanged()
 {
     const auto* e = chosen();
@@ -384,7 +426,9 @@ void BoardsPanel::save()
 {
     const auto now = boards_.current();
     if (! now.own || ! boards_.isTaken (now.name)) { saveAs(); return; }
-    sheet_.ask ("Save your changes?", "This writes over your board \"" + now.name + "\".", "Save", [this, now]
+    const auto lost = boards_.notSaved();
+    sheet_.ask ("Save your changes?", (boards_.isNewer (now.name) ? "Another project has saved a newer board \"" + now.name + "\" in the meantime. This writes over it."
+                                                                  : "This writes over your board \"" + now.name + "\".") + (lost.isEmpty() ? juce::String() : "\n" + lost), "Save", [this, now]
     {
         const auto wrong = boards_.save (now.name, now.category, now.use, now.tags);
         show (boards_.current());
@@ -420,7 +464,7 @@ void BoardsPanel::saveAs()
         else
             overwrite (a, tags);
         return juce::String();
-    });
+    }, boards_.notSaved());
 }
 
 void BoardsPanel::rename()
@@ -514,7 +558,9 @@ void BoardsPanel::paint (juce::Graphics& g)
     if (shown_.empty())
     {
         const bool searched = search_.getText().trim().isNotEmpty();
-        write (g, searched ? "No board has all of these words" : "You have no boards of your own yet. Choose Save as to keep what you hear now",
+        const bool own = groups_.getSelectedRow() == yours;
+        write (g, searched ? own ? "None of your own boards has all of these words" : groups_.getSelectedRow() > yours ? "No board in this category has all of these words" : "No board has all of these words"
+                           : boards_.unreadable().isEmpty() ? "You have no boards of your own yet. Choose Save as to keep what you hear now" : "None of your own boards can be read",
                list_.getBounds().withHeight (60).toFloat(), font (15), colours::soft, juce::Justification::centred);
     }
     const int bad = boards_.unreadable().size();

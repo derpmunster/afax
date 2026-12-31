@@ -45,6 +45,7 @@ def gold(drive=.2, tone=.5, tight=.6):
     The buffer in front is left out, and the clean way is made simpler: two branches in the place of three."""
     turn = .02 + .98 * drive
     clean = 1 - .8 * drive
+    tone = 1 - (1 - tone) ** 2.3219  # the pot stands at .8 in the middle of the knob, see Gold.h
     return DIODES + f"""
 CI in x 100n
 RI x 0 100k

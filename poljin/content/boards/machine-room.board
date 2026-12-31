@@ -6,7 +6,7 @@ for = Hold a chord and let the gate play the sixteenths
 board = routa.1 | tuisku.1 usva.1
 # check: Metal high P3_07
 
-output_gain = -5.7
+output_gain = -6.1
 amp_model = 5   # Industrial
 amp_gain = 0.55
 cab_model = 4   # 4x12 modern

@@ -4,11 +4,9 @@ category = Ambient
 tags = dark, swaying, endless
 for = Low, slow chords under a voice or a film
 board = | tuisku.1 kaiku.1 usva.1
-# The usual map, but for Drive: the Gain of this amp is loudness first, so its Master goes the other way
-quick = drive: amp_gain +0.25, amp_master -0.22; body: amp_bass +0.25; bite: amp_treble +0.2, amp_presence +0.2; motion: ped_tuisku_1_depth +0.4; space: ped_kaiku_1_blend +0.25, ped_usva_1_blend +0.25, ped_kaiku_1_repeats +0.15, ped_usva_1_decay +0.2
 # check: Ambient ambient P3_05
 
-output_gain = -8.6
+output_gain = -8.8
 amp_gain = 0.49
 amp_treble = 0.4
 amp_master = 0.44

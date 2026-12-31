@@ -13,6 +13,8 @@ static constexpr int kStep = 32;           // samples between one copy and the n
 static constexpr float kSilence = 1.0e-5f; // -100 dBFS
 
 static bool hasTail (PedalType t) noexcept { return pedalInfo (t).tail; }
+/** It repeats what it hears. A pad holds a tone instead, and needs a while to swell, so it may begin before anybody hears it. */
+static bool echoes (PedalType t) noexcept { return hasTail (t) && t != PedalType::Kaamos; }
 
 static_assert (kNumPedals <= 64); // the bits of Order::stands
 
@@ -256,6 +258,7 @@ void Board::reset() noexcept
 {
     if (now_ == nullptr)
         return;
+    entered_ = kAll;
     if (next_ != nullptr) finish();
     if (auto* newest = mailbox_.exchange (nullptr, std::memory_order_acq_rel))
     {
@@ -281,6 +284,7 @@ void Board::resetStage (Stage& s) noexcept
 
 bool Board::resetSome (int tails) noexcept
 {
+    entered_ = kAll;
     std::size_t at = 0, done = resetAt_;
     bool all = true;
     everyStage ([&] (Stage& s)
@@ -373,6 +377,51 @@ void Board::end (int n) noexcept
 {
     if (next_ != nullptr && (at_ += n) >= fadeEnd_)
         finish();
+}
+
+void Board::mute() noexcept
+{
+    everyStage ([] (Stage& s)
+    {
+        if (! echoes (s.id.type)) return;
+        s.state = {};
+        s.state.on = false;
+        s.state.turn = 0;
+        s.state.asleep = true;
+    });
+}
+
+void Board::enter (int samples) noexcept
+{
+    const int before = countBefore(), at = entered_++;
+    auto& lane = now_->lanes[at < before ? 0 : takes_];
+    const auto i = static_cast<std::size_t> (at < before ? at : at - before);
+    if (i >= lane.size()) return;
+    auto& s = *lane[i];
+    if (! echoes (s.id.type) || s.ghost >= 0) return;
+    s.state = {};
+    s.state.on = values_.isOn (s.id.index());
+    s.state.turn = 0;
+    s.state.asleep = ! s.state.on;
+    s.state.wait = samples;
+}
+
+void Board::hurry (bool on) noexcept
+{
+    everyStage ([on] (Stage& s) { if (! s.tail) s.pedal->hurry (on); });
+}
+
+void Board::leave() noexcept
+{
+    if (next_ != nullptr) finish();
+    for (auto& s : now_->lanes[takes_]) if (s->tail) s->state.on = false;
+}
+
+bool Board::rings() const noexcept
+{
+    if (now_ == nullptr) return false;
+    const auto& lane = now_->lanes[takes_];
+    return std::any_of (lane.begin(), lane.end(), [] (const auto& s) { return s->tail && ! s->state.asleep; });
 }
 
 bool Board::hasAfter() const noexcept
@@ -488,7 +537,8 @@ void Board::playLane (std::size_t lane, float* l, float* r, int n, const Context
     if (next_ == nullptr || (lane < takes_ ? next_->sameBefore : next_->sameAfter))
     {
         auto& stages = next_ == nullptr ? old : next_->lanes[lane];
-        play (stages, stages.size(), l, r, n, 0);
+        const int entered = lane < takes_ || entered_ == kAll ? entered_ : entered_ - countBefore();
+        play (stages, std::min (stages.size(), static_cast<std::size_t> (std::max (0, entered))), l, r, n, 0);
         return;
     }
 

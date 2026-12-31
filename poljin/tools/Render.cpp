@@ -45,10 +45,7 @@ static void apply (Engine& e, const std::string& id, const std::string& value)
         std::string why;
         const auto b = parseBoardFile (std::string (std::istreambuf_iterator<char> (in), {}), why);
         if (! b) throw std::runtime_error (value + ", " + why);
-        e.setBoard (b->order, b->quick);
-        const auto wanted = [&] (std::string_view which, float def) { for (const auto& [name, v] : b->values) if (name == which) return v; return def; };
-        for (const auto& p : paramTable()) if (! keptByBoards (p.id)) e.setParam (p.param, wanted (p.id, p.def));
-        for (std::size_t k = 0; k < pedalParams().size(); ++k) e.setPedalParam (static_cast<int> (k), wanted (pedalParams()[k].id, pedalParams()[k].def));
+        e.load (b->order, b->quick, settingsOf (*b));
         return;
     }
     const float v = std::stof (value);

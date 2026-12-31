@@ -4,10 +4,10 @@ category = Ambient
 tags = flanger, low, foggy
 for = Low drones and slow chords in the fog
 board = railo.1 | revontuli.1 usva.1
-quick = drive: amp_gain +0.25, amp_master -0.22; body: ped_railo_1_down +0.35, amp_bass +0.15; bite: amp_treble +0.2, amp_presence +0.2; motion: ped_revontuli_1_blend +0.25, ped_revontuli_1_depth +0.25; space: ped_usva_1_blend +0.3, ped_usva_1_decay +0.2
+quick = drive: amp_gain +0.25, amp_master -0.05; body: ped_railo_1_down +0.35, amp_bass +0.15; bite: amp_treble +0.2, amp_presence +0.2; motion: ped_revontuli_1_blend +0.25, ped_revontuli_1_depth +0.25; space: ped_usva_1_blend +0.3, ped_usva_1_decay +0.2
 # check: Ambient ambient P3_05
 
-output_gain = -6.3
+output_gain = -5.8
 amp_gain = 0.52
 amp_treble = 0.45
 amp_master = 0.44

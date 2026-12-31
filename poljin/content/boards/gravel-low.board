@@ -4,8 +4,6 @@ category = Bass
 tags = growl, picked, rock
 for = Picked lines that have to cut through loud guitars
 board = paine.1 pakkanen.1 | napa.1
-# The usual map, but for Drive: the Gain of this amp is loudness first, so its Master goes the other way
-quick = drive: amp_gain +0.15, amp_master -0.12, ped_pakkanen_1_drive +0.3; body: amp_bass +0.25, ped_pakkanen_1_tight -0.3, ped_napa_1_low +0.15; bite: amp_treble +0.12, amp_presence +0.12, ped_pakkanen_1_tone +0.25, ped_napa_1_bite +0.15
 # check: Bass bass P3_04
 
 output_gain = -5.5
@@ -22,4 +20,4 @@ ped_pakkanen_1_drive = 0.4
 ped_pakkanen_1_tight = 0.05
 ped_napa_1_cut = 0.12
 ped_napa_1_low = 0.53
-ped_napa_1_level = 0.102
+ped_napa_1_level = 0.288

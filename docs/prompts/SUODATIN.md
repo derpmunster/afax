@@ -1,5 +1,7 @@
 # Prompt: add Suodatin, the ÄfÄX filter (effect 16)
 
+> **Carried out in v0.3.0, history.** What it says of one effect per instance, a standalone app and `docs/BUILD_PROMPT.md` no longer holds. Start at [CLAUDE.md](../../CLAUDE.md).
+
 You are extending ÄfÄX, a free JUCE 8 multi-effect plugin (one effect per instance, low CPU,
 VST3 + native FL Studio + CLAP/AU/Standalone). Read `docs/BUILD_PROMPT.md` and `DECISIONS.md`
 first, and follow their rules. Work on the PR branch, build and

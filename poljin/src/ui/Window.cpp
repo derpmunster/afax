@@ -59,7 +59,7 @@ bool VersionButton::keyPressed (const juce::KeyPress& key)
 }
 
 //==============================================================================
-Window::Window (juce::AudioProcessor& p, BoardModel& board, CabinetModel& own, GuitarModel& guitar, Boards& ready) : AudioProcessorEditor (p), model_ (board), boards_ (ready), pedals_ (board, own),
+Window::Window (juce::AudioProcessor& p, BoardModel& board, OwnFiles own, GuitarModel& guitar, Boards& ready) : AudioProcessorEditor (p), model_ (board), boards_ (ready), pedals_ (board, own),
     input_ (*board.parameters().getParameter ("input_gain"), "Input", 40, 56), output_ (*board.parameters().getParameter ("output_gain"), "Output", 48, 56),
     tunerButton_ (*board.parameters().getParameter ("tuner"), "Tuner"), tuner_ (guitar), boardsPanel_ (ready), inputPanel_ (guitar, *board.parameters().getParameter ("input_gain")),
     onTuner_ (*board.parameters().getParameter ("tuner"), [this] (float v) { showTuner (v > 0.5f); }),
@@ -79,6 +79,13 @@ Window::Window (juce::AudioProcessor& p, BoardModel& board, CabinetModel& own, G
     stage_.addChildComponent (tuner_);
     stage_.addChildComponent (boardsPanel_);
     stage_.addChildComponent (inputPanel_);
+    stage_.addChildComponent (notice_);
+    notice_.onClosed = [this]
+    {
+        reach();
+        if (! isShowing()) return;
+        if (boardsPanel_.isVisible()) boardsPanel_.list().grabKeyboardFocus(); else if (tuner_.isVisible()) tuner_.grabKeyboardFocus(); else pedals_.grabKeyboardFocus();
+    };
 
     undo_.setHelpText ("Undoes the last change of the board: a pedal moved, a ready board or a version");
     redo_.setHelpText ("Brings back what was undone");
@@ -96,7 +103,7 @@ Window::Window (juce::AudioProcessor& p, BoardModel& board, CabinetModel& own, G
     {
         if (open && tuner_.isVisible()) tuner_.onClose(); // or the boards would be silent
         if (open) inputPanel_.cancel();
-        pedals_.setAccessible (! open);
+        reach();
         boardButton_.setOpen (open);
         if (! open && boardButton_.isShowing()) boardButton_.grabKeyboardFocus();
         // Whoever began with a ready board hasn't seen the second line on the empty one again.
@@ -134,8 +141,27 @@ Window::~Window()
     setLookAndFeel (nullptr);
 }
 
+void Window::reach()
+{
+    const bool under = boardsPanel_.isVisible() || notice_.isVisible();
+    pedals_.setAccessible (! under);
+    pedals_.setEnabled (! under);
+    for (juce::Component* c : std::initializer_list<juce::Component*> { &boardsPanel_, &tuner_, &inputPanel_ })
+    {
+        c->setAccessible (! notice_.isVisible());
+        c->setEnabled (! notice_.isVisible());
+    }
+}
+
 void Window::update()
 {
+    if (const auto news = model_.takeNews(); news.words.isNotEmpty())
+    {
+        inputPanel_.cancel();
+        notice_.tell (news.title, news.words);
+        reach();
+        if (notice_.isShowing()) notice_.yesButton().grabKeyboardFocus();
+    }
     const auto now = boards_.current();
     boardButton_.show (now);
     boardsPanel_.show (now);
@@ -174,6 +200,7 @@ bool Window::keyPressed (const juce::KeyPress& key)
     const int command = juce::ModifierKeys::commandModifier;
     const bool back = key == juce::KeyPress ('z', command, 0), forth = key == juce::KeyPress ('y', command, 0) || key == juce::KeyPress ('z', command | juce::ModifierKeys::shiftModifier, 0);
     const bool escape = key == juce::KeyPress (juce::KeyPress::escapeKey);
+    if (notice_.isVisible()) return notice_.keyPressed (key);
     if (tuner_.isVisible() || boardsPanel_.isVisible()) // the pedals lie under it
     {
         if (boardsPanel_.isVisible() && boardsPanel_.keyPressed (key)) return true;
@@ -197,6 +224,7 @@ void Window::resized()
     pedals_.setBounds (area);
     tuner_.setBounds (area);
     boardsPanel_.setBounds (area);
+    notice_.setBounds (area);
 
     // Left to right: what the board is, and then what belongs to the guitar. A wider window gives the room to the name and the levels.
     auto bar = bar_.getLocalBounds().reduced (24, 9);

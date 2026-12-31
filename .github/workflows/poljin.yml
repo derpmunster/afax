@@ -1,7 +1,7 @@
 name: Poljin
 
-# Builds and tests the pedal plugin in poljin/ on its own. It publishes nothing: what it builds is
-# kept with the run for two weeks. ÄfÄX's own workflow is build.yml.
+# Builds and tests the pedal plugin in poljin/ on its own. What it builds is kept with the run for two weeks.
+# It publishes only when it is started by hand on main with a release name. ÄfÄX's own workflow is build.yml.
 on:
   push:
     branches: [main]
@@ -9,6 +9,10 @@ on:
   pull_request:
     paths: ["poljin/**", "src/dsp/**", ".github/workflows/poljin.yml"]
   workflow_dispatch:
+    inputs:
+      release:
+        description: "Publish as this release, such as poljin-v1.0.0. Leave empty to only build and test."
+        default: ""
 
 permissions:
   contents: read
@@ -20,6 +24,7 @@ concurrency:
 jobs:
   build:
     name: ${{ matrix.name }}
+    needs: manual # its pages are in the installers and the zips
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -60,7 +65,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: build/_deps
-          key: poljin-deps-${{ runner.os }}-${{ hashFiles('poljin/cmake/Plugin.cmake', 'poljin/fl/CMakeLists.txt') }}
+          key: poljin-deps-${{ runner.os }}-${{ hashFiles('poljin/cmake/Plugin.cmake', 'poljin/fl/CMakeLists.txt', 'poljin/cmake/OwnAmp.cmake') }}
 
       - name: Configure
         shell: bash
@@ -79,7 +84,7 @@ jobs:
       - name: Download pluginval
         shell: bash
         run: |
-          curl -sSfL -o pluginval.zip https://github.com/Tracktion/pluginval/releases/latest/download/${{ matrix.pluginval_zip }}
+          curl -sSfL -o pluginval.zip https://github.com/Tracktion/pluginval/releases/download/v1.0.4/${{ matrix.pluginval_zip }}
           if command -v unzip > /dev/null; then unzip -q pluginval.zip; else 7z x -y pluginval.zip > /dev/null; fi
 
       - name: pluginval (VST3, strictness 10)
@@ -95,20 +100,39 @@ jobs:
           killall -9 AudioComponentRegistrar || true
           ${{ matrix.pluginval_bin }} --strictness-level 10 --validate-in-process --timeout-ms 300000 ~/Library/Audio/Plug-Ins/Components/Poljin.component
 
-      # A bundle is zipped first: upload-artifact alone drops its file permissions.
+      - uses: actions/download-artifact@v4
+        if: matrix.artifact
+        with:
+          name: Poljin-Manual
+          path: manual
+
       - name: Collect the files
         if: matrix.artifact
         shell: bash
         run: |
-          mkdir -p dist
+          mkdir -p dist/Manual pdf
+          cp manual/Poljin-{Quick-Start,Manual,Boards-Reference}.pdf pdf/ # without the HTML files
+          cp pdf/*.pdf dist/Manual/
+          cp poljin/LICENSE.txt dist/
+          cp poljin/THIRD_PARTY_NOTICES.md dist/THIRD_PARTY_NOTICES.txt
           cp -R "$OUT/VST3/Poljin.vst3" "$OUT/CLAP/Poljin.clap" dist/
           if [ "$RUNNER_OS" = "macOS" ]; then
-            cp -R "$OUT/AU/Poljin.component" "$OUT/Standalone/Poljin.app" dist/
-            (cd dist && ditto -c -k --sequesterRsrc . "../${{ matrix.artifact }}.zip")
+            cp -R "$OUT/AU/Poljin.component" "$OUT/Standalone/Poljin.app" poljin/installer/macos/README.txt dist/
+            poljin/installer/macos/sign.sh dist
           else
-            cp "$OUT/Standalone/Poljin.exe" dist/
+            cp "$OUT/Standalone/Poljin.exe" poljin/installer/windows/README.txt dist/
             mkdir -p "dist/FL Studio"
             cp -R "$OUT/FL/Poljin" "dist/FL Studio/"
+          fi
+
+      # A bundle is zipped first: upload-artifact alone drops its file permissions.
+      - name: Zip for those who copy by hand
+        if: matrix.artifact
+        shell: bash
+        run: |
+          if [ "$RUNNER_OS" = "macOS" ]; then
+            (cd dist && ditto -c -k --sequesterRsrc . "../${{ matrix.artifact }}.zip")
+          else
             (cd dist && 7z a -tzip -r "../${{ matrix.artifact }}.zip" . > /dev/null)
           fi
 
@@ -117,7 +141,7 @@ jobs:
         shell: pwsh
         run: |
           $version = [regex]::Match((Get-Content poljin\CMakeLists.txt -Raw), 'project\(POLJIN VERSION ([0-9.]+)').Groups[1].Value
-          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" /Qp "/DAppVersion=$version" "/DFiles=$PWD\dist" "/O$PWD" poljin\installer\windows\Poljin.iss
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" /Qp "/DAppVersion=$version" "/DFiles=$PWD\dist" "/DManual=$PWD\pdf" "/O$PWD" poljin\installer\windows\Poljin.iss
           exit $LASTEXITCODE
 
       # Beside two stand-ins for FL Studio, with the installed plugins loaded, and removed again.
@@ -128,6 +152,27 @@ jobs:
         run: >
           poljin\installer\windows\test-installer.ps1 -Setup "$PWD\Poljin-Windows-x64-Setup.exe" -Pluginval "$PWD\pluginval.exe"
           -FlHost (Get-ChildItem build -Recurse -Filter poljin_fl_host.exe | Select-Object -First 1).FullName
+
+      - name: Build the Mac installer
+        if: runner.os == 'macOS'
+        run: |
+          version=$(sed -n 's/^project(POLJIN VERSION \([0-9.]*\).*/\1/p' poljin/CMakeLists.txt)
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+          poljin/installer/macos/build-pkg.sh dist pdf "$version" Poljin-macOS-Universal.pkg
+
+      # Beside stand-ins for ÄfÄX, which nothing may touch.
+      - name: Test the Mac installer
+        if: runner.os == 'macOS'
+        timeout-minutes: 20
+        run: poljin/installer/macos/test-installer.sh Poljin-macOS-Universal.pkg dist "$VERSION" "${{ matrix.pluginval_bin }}"
+
+      - uses: actions/upload-artifact@v4
+        if: runner.os == 'macOS'
+        with:
+          name: Poljin-macOS-Universal-Installer
+          path: Poljin-macOS-Universal.pkg
+          retention-days: 14
+          if-no-files-found: error
 
       - uses: actions/upload-artifact@v4
         if: runner.os == 'Windows'
@@ -144,3 +189,78 @@ jobs:
           path: ${{ matrix.artifact }}.zip
           retention-days: 14
           if-no-files-found: error
+
+  # The Quick Start, the manual and the Boards Reference, made from the program itself. It stops if a text is missing.
+  manual:
+    name: Manual
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Linux dependencies
+        run: tools/ci/install-linux.sh
+
+      - name: Cache dependencies
+        uses: actions/cache@v4
+        with:
+          path: build/_deps
+          key: poljin-deps-${{ runner.os }}-${{ hashFiles('poljin/cmake/Plugin.cmake', 'poljin/fl/CMakeLists.txt', 'poljin/cmake/OwnAmp.cmake') }}
+
+      - name: Build the pages
+        run: |
+          cmake -S poljin -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DPOLJIN_LTO=OFF
+          cmake --build build --target poljin_manual_dump --parallel 4
+          xvfb-run -a build/tools/manual/poljin_manual_dump manual-data
+          python3 poljin/tools/manual/build_manual.py manual-data manual-out
+          pw="$RUNNER_TEMP/playwright"
+          mkdir -p "$pw"
+          (cd "$pw" && npm init -y > /dev/null && npm install --silent playwright@1 && npx playwright install --with-deps chromium)
+          NODE_PATH="$pw/node_modules" node poljin/tools/manual/pdf.js manual-out
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Poljin-Manual
+          path: manual-out/
+          retention-days: 14
+          if-no-files-found: error
+
+  # Never "latest": ÄfÄX's download links follow the latest release of this repository.
+  release:
+    name: Release
+    needs: [manual, build]
+    if: github.event_name == 'workflow_dispatch' && inputs.release != '' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: Poljin-*
+          merge-multiple: true
+          path: files
+
+      - name: Everything there?
+        env:
+          TAG: ${{ inputs.release }}
+        run: |
+          version=$(sed -n 's/^project(POLJIN VERSION \([0-9.]*\).*/\1/p' poljin/CMakeLists.txt)
+          if [[ "$TAG" != "poljin-v$version" ]]; then echo "::error::The program says $version, not $TAG"; exit 1; fi
+          test -s "poljin/docs/releases/$TAG.md"
+          if grep -rl "test version" poljin/installer; then echo "::error::The installers still say that this is a test version"; exit 1; fi
+          mkdir out
+          for f in Poljin-Windows-x64-Setup.exe Poljin-macOS-Universal.pkg Poljin-Windows-x64.zip Poljin-macOS-Universal.zip; do
+            if [[ ! -s "files/$f" ]]; then echo "::error::$f is missing"; exit 1; fi
+            mv "files/$f" out/
+          done
+          cd out && sha256sum Poljin-* | tee SHA256SUMS.txt
+
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ inputs.release }}
+        run: |
+          gh release create "$TAG" out/* --target "$GITHUB_SHA" --title "Poljin ${TAG#poljin-v}" \
+            --notes-file "poljin/docs/releases/$TAG.md" --latest=false

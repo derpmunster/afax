@@ -1,6 +1,6 @@
 ﻿; Poljin for Windows. Built on GitHub by .github/workflows/poljin.yml, after installer/windows/AfAX.iss:
-;   ISCC /DAppVersion=0.1.0 /DFiles=<folder with the built files> Poljin.iss
-; For the release: the license page (its text needs Eetu's yes), the manual, an icon, the wizard's pictures.
+;   ISCC /DAppVersion=1.0.0 /DFiles=<folder with the built files> /DManual=<folder with the PDFs> Poljin.iss
+; For the release: the license page (its text needs Eetu's yes).
 ; Keep this file in UTF-8 with a byte order mark, or the umlauts break.
 
 #ifndef AppVersion
@@ -8,6 +8,9 @@
 #endif
 #ifndef Files
   #error Give the folder with the built files: /DFiles=...
+#endif
+#ifndef Manual
+  #error Give the folder with the manual: /DManual=...
 #endif
 #ifndef OutputName
   #define OutputName "Poljin-Windows-x64-Setup"
@@ -28,6 +31,7 @@ VersionInfoVersion={#AppVersion}
 VersionInfoProductName=Poljin
 VersionInfoDescription=Poljin Setup
 UninstallDisplayName=Poljin
+UninstallDisplayIcon={app}\Poljin.ico
 DefaultDirName={autopf64}\Poljin
 DefaultGroupName=Poljin
 DisableDirPage=yes
@@ -41,7 +45,11 @@ Compression=lzma2/max
 SolidCompression=yes
 CloseApplications=yes
 RestartApplications=no
+LicenseFile=..\..\LICENSE.txt
+SetupIconFile=..\..\tools\icon\Poljin.ico
 WizardStyle=modern
+WizardImageFile=..\..\tools\icon\wizard.png
+WizardSmallImageFile=..\..\tools\icon\wizard-small.png
 OutputBaseFilename={#OutputName}
 OutputDir=.
 SetupLogging=yes
@@ -49,7 +57,7 @@ SetupLogging=yes
 [Messages]
 SetupWindowTitle=Poljin {#AppVersion}
 WelcomeLabel1=Poljin {#AppVersion}
-WelcomeLabel2=Guitar pedals, amps and cabinets, as a plugin and as an app of its own. This is a test version.%n%nThis puts the plugin where FL Studio and your other music programs look for it. An older Poljin is replaced.%n%nClose Poljin and your music program before you go on.
+WelcomeLabel2=Guitar pedals, amps and cabinets, as a plugin and as an app of its own.%n%nThis puts the plugin where FL Studio and your other music programs look for it. An older Poljin is replaced.%n%nClose Poljin and your music program before you go on.
 FinishedHeadingLabel=Poljin is ready
 FinishedLabelNoIcons=FL Studio: open Options, Manage plugins, and click Find installed plugins. Poljin is then among the effects.%n%nOther programs: start them again. If Poljin doesn't show up, let them scan for new plugins.
 FinishedLabel=The app: open Poljin from the Start menu.%n%nFL Studio: open Options, Manage plugins, and click Find installed plugins. Poljin is then among the effects.%n%nOther programs: start them again. If Poljin doesn't show up, let them scan for new plugins.
@@ -74,6 +82,10 @@ Type: filesandordirs; Name: "{commoncf64}\VST3\Poljin.vst3"; Components: vst3
 Type: filesandordirs; Name: "{commoncf64}\CLAP\Poljin.clap"; Components: clap
 
 [Files]
+Source: "{#Manual}\*.pdf"; DestDir: "{app}\Manual"; Flags: ignoreversion
+Source: "..\..\LICENSE.txt"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\..\THIRD_PARTY_NOTICES.md"; DestDir: "{app}"; DestName: "THIRD_PARTY_NOTICES.txt"; Flags: ignoreversion
+Source: "..\..\tools\icon\Poljin.ico"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#Files}\Poljin.exe"; DestDir: "{app}"; Components: app; Flags: ignoreversion
 Source: "{#Files}\Poljin.vst3\*"; DestDir: "{commoncf64}\VST3\Poljin.vst3"; Components: vst3; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "{#Files}\Poljin.clap"; DestDir: "{commoncf64}\CLAP"; Components: clap; Flags: ignoreversion
@@ -84,8 +96,14 @@ Source: "{#Files}\FL Studio\Poljin\*"; DestDir: "{code:FlTarget|{#Slot}}"; Compo
 #for {Slot = 0; Slot < FlSlots; Slot++} FlFile
 
 [Icons]
+Name: "{group}\Quick Start"; Filename: "{app}\Manual\Poljin-Quick-Start.pdf"
+Name: "{group}\Manual"; Filename: "{app}\Manual\Poljin-Manual.pdf"
+Name: "{group}\Boards Reference"; Filename: "{app}\Manual\Poljin-Boards-Reference.pdf"
 Name: "{autoprograms}\Poljin"; Filename: "{app}\Poljin.exe"; Components: app
 Name: "{autodesktop}\Poljin"; Filename: "{app}\Poljin.exe"; Components: app; Tasks: desktopicon
+
+[Run]
+Filename: "{app}\Manual\Poljin-Quick-Start.pdf"; Description: "Open the Quick Start (two pages)"; Flags: postinstall shellexec nowait skipifsilent skipifdoesntexist
 
 [UninstallDelete]
 ; Setup leaves a folder that was there before it, so one made by hand would stay behind empty.
