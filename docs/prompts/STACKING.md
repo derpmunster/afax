@@ -1,6 +1,6 @@
 # ÄfÄX 1.0 prompt: up to 8 effects in one instance
 
-Approved by Eetu on 2026-12-23 ("Run the prompt in its thread", and "Put stacking into 1.0"). The same text is in the [Claude Doc](https://claude.ai/artifact/1n3VGQZuWrNZNvJCJnHtCc). What was decided while building it: `DECISIONS.md` D71 to D75.
+Approved by Eetu on 2026-12-23 ("Run the prompt in its thread", and "Put stacking into 1.0"). The same text is in the Claude Doc (the owner has it). What was decided while building it: `DECISIONS.md` D71 to D75.
 
 ## The job
 

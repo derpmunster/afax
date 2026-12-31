@@ -192,7 +192,7 @@ Measured at 48 kHz, on real recordings where nothing else is said (nobody has li
 
 ### 3. Audit of all 17 effects
 
-The [report](https://claude.ai/artifact/K37fh8EUX3Gmx75u6Q6dgR) uses the same tool and loops as the one for v0.4.0. Everything in the v0.4.0 backlog is done except the first-run hint (part of C6): the tooltips and the Quick Start do that job.
+The report (the owner has it) uses the same tool and loops as the one for v0.4.0. Everything in the v0.4.0 backlog is done except the first-run hint (part of C6): the tooltips and the Quick Start do that job.
 
 ### 4. Release
 
