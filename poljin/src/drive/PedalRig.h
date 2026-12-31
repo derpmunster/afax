@@ -5,9 +5,29 @@
 
 namespace poljin::drive {
 
+/** Takatalvi's DriveMatch, but it may take 24 dB away: a distorted sound is as loud however softly one plays, and with 12 a guitar
+    at -38 dBFS came out 8 dB too loud for good. */
+class Match
+{
+public:
+    void prepare (double rate) noexcept { learn_ = tkt::tone::perSample (2.0, rate); reset(); }
+    void reset() noexcept { in_ = out_ = tkt::drive::DriveLoudness::kStart * tkt::drive::DriveLoudness::kStart; }
+    /** `out` is the pedal's sound without this gain. Not to be called in rests, or it learns from noise. */
+    void operator() (D2 in, D2 out) noexcept
+    {
+        in_ += (power (in) - in_) * learn_;
+        out_ += (power (out) - out_) * learn_;
+    }
+    double gain() const noexcept { return std::clamp (std::sqrt (std::max (in_, 1.0e-12) / std::max (out_, 1.0e-12)), 0.063, 4.0); }
+
+private:
+    static double power (D2 x) noexcept { return x.left() * x.left() + x.right() * x.right(); }
+    double learn_ = 1, in_ = 1, out_ = 1;
+};
+
 /** A circuit in volts becomes a mode of a pedal of Takatalvi's, with that pedal's knobs in their order. The level comes out
     as it went in, and the last knob, Level, goes from there. Two things see to that. A circuit's own table says how much louder each
-    knob makes it for a guitar at -18 dBFS rms, so a knob or a mode that is turned is right at once; and Takatalvi's loudness matching
+    knob makes it for a guitar at -18 dBFS rms, so a knob or a mode that is turned is right at once; and the loudness matching
     learns over two seconds what is left, which hangs on the guitar and on how hard it is played. A circuit has
 
         kKnobs                          how many knobs
@@ -107,7 +127,7 @@ private:
     Rest rest_;
     Couple jack_;
     tkt::drive::DriveLoudness loud_;
-    tkt::drive::DriveMatch match_;
+    Match match_;
     tkt::drive::DriveFine fine_;
     Circuit circuit_;
     Ramp even_, brings_;
