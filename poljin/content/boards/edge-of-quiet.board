@@ -6,9 +6,9 @@ for = Play softly for clean, dig in for a little hair
 board = pakkanen.1 | usva.1
 # check: Clean clean P3_09
 
-output_gain = -6.3
+output_gain = -5.9
 amp_model = 1   # British Chime
-amp_gain = 0.23
+amp_gain = 0.44
 ped_pakkanen_1_mode = 5   # Boost
 ped_pakkanen_1_drive = 0.3
 ped_pakkanen_1_tight = 0.4

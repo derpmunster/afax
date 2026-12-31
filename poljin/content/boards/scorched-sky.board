@@ -6,9 +6,9 @@ for = Single notes above the twelfth fret, neck pickup
 board = halla.1 | usva.1
 # check: Lead high P3_10
 
-output_gain = -5.6
+output_gain = -5.7
 amp_model = 2   # British Crunch
-amp_gain = 0.4
+amp_gain = 0.46
 amp_middle = 0.6
 cab_model = 3   # 4x12 vintage
 ped_halla_1_mode = 3   # Octave

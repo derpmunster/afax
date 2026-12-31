@@ -4,8 +4,6 @@ category = Blues
 tags = fuzzy, raw, garage
 for = Dirty one-string riffs with old fuzz
 board = halla.1 | usva.1
-# The usual map, but for Drive: the Gain of this amp is loudness first, so its Master goes the other way
-quick = drive: amp_gain +0.15, amp_master -0.12, ped_halla_1_fuzz +0.25; body: amp_bass +0.25, ped_halla_1_body +0.25; bite: amp_treble +0.05, amp_presence +0.05, ped_halla_1_tone +0.25; space: ped_usva_1_blend +0.25, ped_usva_1_decay +0.2
 # check: Blues crunch P3_02
 
 output_gain = -5.5
@@ -19,7 +17,7 @@ ped_halla_1_mode = 1   # Round
 ped_halla_1_fuzz = 0.35
 ped_halla_1_body = 0.55
 ped_halla_1_tone = 0.33
-ped_halla_1_level = 0.348
+ped_halla_1_level = 0.525
 ped_usva_1_mode = 0   # Room
 ped_usva_1_size = 0.3
 ped_usva_1_blend = 0.18

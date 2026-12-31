@@ -6,9 +6,9 @@ for = Very slow power chords, tuned as low as you like
 board = halla.1 | usva.1
 # check: Metal high P3_07 meant: dull
 
-output_gain = -5.6
+output_gain = -5.7
 amp_model = 2   # British Crunch
-amp_gain = 0.45
+amp_gain = 0.48
 amp_treble = 0.6
 amp_bass = 0.55
 amp_sag = 0.7

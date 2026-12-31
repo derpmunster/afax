@@ -4,7 +4,7 @@ category = Lo-Fi
 tags = wobbly, worn, soft
 for = Sleepy chords that sound like an old cassette
 board = paine.1 | kide.1 revontuli.1 kaiku.1
-quick = drive: ped_kide_1_blend +0.25, amp_gain +0.25, amp_master -0.22; body: amp_bass +0.25; bite: ped_kide_1_tone +0.3, amp_treble +0.2; motion: ped_revontuli_1_depth +0.3, ped_kaiku_1_drift +0.3; space: ped_kaiku_1_blend +0.25, ped_kaiku_1_repeats +0.15
+quick = drive: ped_kide_1_blend +0.25, amp_gain +0.15, amp_master -0.03; body: amp_bass +0.25; bite: ped_kide_1_tone +0.3, amp_treble +0.2; motion: ped_revontuli_1_depth +0.3, ped_kaiku_1_drift +0.3; space: ped_kaiku_1_blend +0.25, ped_kaiku_1_repeats +0.15
 # check: Indie clean P3_09 meant: dull
 
 output_gain = -5.5
@@ -20,7 +20,7 @@ ped_kide_1_bits = 0.3
 ped_kide_1_rate = 0.3
 ped_kide_1_tone = 0.4
 ped_kide_1_blend = 0.35
-ped_kide_1_level = 0.373
+ped_kide_1_level = 0.467
 ped_revontuli_1_mode = 2   # Chorus
 ped_revontuli_1_speed = 0.4
 ped_revontuli_1_depth = 0.8

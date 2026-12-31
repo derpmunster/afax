@@ -4,12 +4,10 @@ category = Clean
 tags = dry, honest, studio
 for = Rhythm parts that sound finished as they are
 board = paine.1 | napa.1
-# The usual map, but for Drive: the Gain of this amp is loudness first, so its Master goes the other way
-quick = drive: amp_gain +0.25, amp_master -0.22; body: amp_bass +0.25, ped_napa_1_low +0.15; bite: amp_treble +0.2, amp_presence +0.2, ped_napa_1_bite +0.15
 # check: Clean clean P3_09
 
 output_gain = -5.5
-amp_gain = 0.47
+amp_gain = 0.46
 amp_master = 0.44
 cab_mic = 2   # Condenser
 cab_position = 0.35
@@ -20,4 +18,4 @@ ped_paine_1_squeeze = 0.35
 ped_napa_1_cut = 0.35
 ped_napa_1_mud = 0.45
 ped_napa_1_high = 0.53
-ped_napa_1_level = 0.585
+ped_napa_1_level = 0.565

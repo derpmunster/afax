@@ -6,9 +6,9 @@ for = Single notes with room to fade
 board = paine.1 | kaiku.1 usva.1
 # check: Ambient ambient P3_05
 
-output_gain = -7.9
+output_gain = -8
 amp_model = 2   # British Crunch
-amp_gain = 0.32
+amp_gain = 0.41
 amp_middle = 0.45
 ped_paine_1_mode = 2   # Studio opto
 ped_kaiku_1_mode = 0   # In time

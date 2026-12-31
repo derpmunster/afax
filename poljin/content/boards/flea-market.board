@@ -6,9 +6,9 @@ for = Scratchy riffs on gear from the bargain bin
 board = ahjo.1 | usva.1
 # check: Indie crunch P3_06 meant: thin
 
-output_gain = -4.4
+output_gain = -4.1
 amp_model = 1   # British Chime
-amp_gain = 0.35
+amp_gain = 0.47
 amp_bass = 0.55
 cab_model = 7   # Small practice box
 ped_ahjo_1_mode = 3   # Box

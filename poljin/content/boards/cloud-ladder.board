@@ -4,15 +4,15 @@ category = Ambient
 tags = octave up, shimmer, bright
 for = Slow chords with light growing over them
 board = paine.1 | railo.1 kaiku.1 usva.1
-quick = drive: amp_gain +0.25, amp_master -0.22; body: amp_bass +0.25; bite: ped_railo_1_tone +0.3, amp_treble +0.2; motion: ped_railo_1_up +0.3; space: ped_usva_1_blend +0.3, ped_usva_1_decay +0.2
+quick = drive: amp_gain +0.25, amp_master -0.05; body: amp_bass +0.25; bite: ped_railo_1_tone +0.3, amp_treble +0.2; motion: ped_railo_1_up +0.3; space: ped_usva_1_blend +0.3, ped_usva_1_decay +0.2
 # check: Ambient ambient P3_05
 
 output_gain = -5.5
-amp_gain = 0.45
+amp_gain = 0.44
 amp_master = 0.44
 ped_paine_1_mode = 2   # Studio opto
 ped_paine_1_squeeze = 0.5
-ped_paine_1_level = 0.652
+ped_paine_1_level = 0.611
 ped_railo_1_mode = 0   # Octaves
 ped_railo_1_down = 0
 ped_railo_1_up = 0.4

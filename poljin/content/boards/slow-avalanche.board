@@ -4,7 +4,7 @@ category = Doom
 tags = octave down, thick, crushing
 for = One-note riffs with a second guitar an octave under them
 board = routa.1 railo.1 pakkanen.1 | usva.1
-quick = drive: ped_pakkanen_1_drive +0.3, amp_gain +0.2; body: ped_railo_1_down +0.35, ped_pakkanen_1_tight -0.2; bite: ped_pakkanen_1_tone +0.25, amp_treble +0.15, amp_presence +0.15; space: ped_usva_1_blend +0.25, ped_usva_1_decay +0.2
+quick = drive: ped_pakkanen_1_drive +0.3, amp_gain +0.15, amp_master -0.015; body: ped_railo_1_down +0.35, ped_pakkanen_1_tight -0.2; bite: ped_pakkanen_1_tone +0.25, amp_treble +0.15, amp_presence +0.15; space: ped_usva_1_blend +0.25, ped_usva_1_decay +0.2
 # check: Metal high P3_07
 
 output_gain = -3.7

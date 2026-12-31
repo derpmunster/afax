@@ -6,9 +6,9 @@ for = Ringing chords with the top turned up
 board = pakkanen.1 | usva.1
 # check: Rock crunch P3_06
 
-output_gain = -5.2
+output_gain = -5.6
 amp_model = 1   # British Chime
-amp_gain = 0.53
+amp_gain = 0.6
 amp_treble = 0.55
 ped_pakkanen_1_mode = 5   # Boost
 ped_pakkanen_1_drive = 0.45

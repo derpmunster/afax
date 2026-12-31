@@ -4,7 +4,7 @@ category = Hard Rock
 tags = lead, harmony, two guitars
 for = Melodies in thirds; set Railo's Key to the song's
 board = railo.1 pakkanen.1 | kaiku.1 usva.1
-quick = drive: ped_pakkanen_1_drive +0.3, amp_gain +0.2; body: amp_bass +0.25; bite: ped_pakkanen_1_tone +0.2, amp_treble +0.2; motion: ped_railo_1_dry -0.25; space: ped_kaiku_1_blend +0.25, ped_usva_1_blend +0.2
+quick = drive: ped_pakkanen_1_drive +0.3, amp_gain +0.15, amp_master -0.015; body: amp_bass +0.25; bite: ped_pakkanen_1_tone +0.2, amp_treble +0.2; motion: ped_railo_1_dry -0.25; space: ped_kaiku_1_blend +0.25, ped_usva_1_blend +0.2
 # check: Lead high P3_10
 
 output_gain = -7.3

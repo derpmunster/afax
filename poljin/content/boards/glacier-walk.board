@@ -6,9 +6,9 @@ for = A few notes to the bar, each with a long shine
 board = paine.1 | kaiku.1 usva.1
 # check: Ambient ambient P3_05
 
-output_gain = -8.6
+output_gain = -8.1
 amp_model = 1   # British Chime
-amp_gain = 0.23
+amp_gain = 0.44
 ped_paine_1_mode = 0   # Blend
 ped_paine_1_squeeze = 0.45
 ped_kaiku_1_mode = 0   # In time

@@ -4,8 +4,6 @@ category = Blues
 tags = slide, sustain, vocal
 for = Slide guitar that needs long, even notes
 board = paine.1 pakkanen.1 | kaiku.1 usva.1
-# The usual map, but for Drive: the Gain of this amp is loudness first, so its Master goes the other way
-quick = drive: amp_gain +0.15, amp_master -0.12, ped_pakkanen_1_drive +0.3; body: amp_bass +0.25, ped_pakkanen_1_tight -0.3; bite: amp_treble +0.12, amp_presence +0.12, ped_pakkanen_1_tone +0.25; space: ped_kaiku_1_blend +0.25, ped_usva_1_blend +0.25, ped_kaiku_1_repeats +0.15, ped_usva_1_decay +0.2
 # check: Blues crunch P3_08
 
 output_gain = -5.5
@@ -19,7 +17,7 @@ ped_pakkanen_1_mode = 4   # Blues
 ped_pakkanen_1_drive = 0.45
 ped_pakkanen_1_tone = 0.45
 ped_pakkanen_1_tight = 0.45
-ped_pakkanen_1_level = 0.205
+ped_pakkanen_1_level = 0.386
 ped_kaiku_1_mode = 1   # Free
 ped_kaiku_1_voice = 1   # Tape
 ped_kaiku_1_time = 0.38

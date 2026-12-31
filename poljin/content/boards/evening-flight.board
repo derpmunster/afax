@@ -6,7 +6,7 @@ for = Long melodic solos over a full band
 board = pakkanen.1 | kaiku.1 usva.1
 # check: Lead high P3_10
 
-output_gain = -8.1
+output_gain = -8.2
 amp_model = 2   # British Crunch
 amp_treble = 0.7
 amp_presence = 0.75

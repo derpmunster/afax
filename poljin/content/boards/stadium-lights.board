@@ -6,7 +6,7 @@ for = Slow riffs that have to fill a big place
 board = pakkanen.1 | kaiku.1 usva.1
 # check: Rock high P3_07
 
-output_gain = -7.2
+output_gain = -7.3
 amp_model = 2   # British Crunch
 amp_gain = 0.7
 amp_middle = 0.55

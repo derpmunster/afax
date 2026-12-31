@@ -4,8 +4,6 @@ category = Clean
 tags = airy, slapback, studio
 for = Bright picking with a short echo behind it
 board = paine.1 | kaiku.1 usva.1
-# The usual map, but for Drive: the Gain of this amp is loudness first, so its Master goes the other way
-quick = drive: amp_gain +0.25, amp_master -0.22; body: amp_bass +0.25; bite: amp_treble +0.2, amp_presence +0.2; space: ped_kaiku_1_blend +0.25, ped_usva_1_blend +0.25, ped_kaiku_1_repeats +0.15, ped_usva_1_decay +0.2
 # check: Clean clean P3_01
 
 output_gain = -5.5
@@ -17,7 +15,7 @@ cab_mic = 2   # Condenser
 cab_distance = 0.35
 ped_paine_1_mode = 2   # Studio opto
 ped_paine_1_squeeze = 0.45
-ped_paine_1_level = 0.545
+ped_paine_1_level = 0.536
 ped_kaiku_1_mode = 1   # Free
 ped_kaiku_1_voice = 0   # Clean
 ped_kaiku_1_time = 0.33
