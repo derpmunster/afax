@@ -13,6 +13,53 @@ using kantele::Strings;
 
 namespace {
 
+/** How far from A = 440 the guitar is tuned, from the ground tones of the notes that sound. Only a tone that stands still from one look to the next counts, so a bend on
+    its way or a vibrato says little, and what it says is the mean of some thirty seconds of playing: a harp isn't tuned again for one note. */
+class Tuning
+{
+public:
+    static constexpr double kMost = 35;
+    void clear() noexcept { *this = {}; }
+    double cents() const noexcept { return now_; }
+    /** The nearest note, on a guitar that is tuned like this. */
+    int noteOf (double hz) const noexcept { return static_cast<int> (std::lround (69 + 12 * std::log2 (hz / 440) - now_ / 100)); }
+    void hear (const ear::Note* notes, int count, float least) noexcept
+    {
+        std::array<double, 8> hz {};
+        double x = 0, y = 0, all = 0;
+        for (int i = 0; i < count; ++i)
+        {
+            const auto& n = notes[i];
+            if (n.size < least) continue;
+            hz[static_cast<std::size_t> (i)] = n.hz;
+            const bool still = std::any_of (before_.begin(), before_.end(), [&] (double b) { return std::abs (n.hz - b) < 0.0018 * n.hz; }); // 3 cents
+            if (! still) continue;
+            // A cent of a low note is a smaller part of what the frame can tell apart.
+            const double turn = 2 * tkt::tone::kPi * 12 * std::log2 (n.hz / 440), counts = static_cast<double> (n.size) * std::min (1.0, n.hz / 200);
+            x += counts * std::cos (turn);
+            y += counts * std::sin (turn);
+            all += counts;
+        }
+        before_ = hz;
+        if (all <= 0) return;
+        const double stays = std::exp (-ear::Spectrum::kSeconds / kRemembers);
+        x_ = x_ * stays + x / all;
+        y_ = y_ * stays + y / all;
+        looks_ = looks_ * stays + 1;
+        if (std::hypot (x_, y_) < std::max (2.0, kAgrees * looks_)) return; // not yet sure, or everything is bent
+        double to = 100 / (2 * tkt::tone::kPi) * std::atan2 (y_, x_);
+        if (std::abs (to) > 43 && to * now_ < 0) to = -to; // half way between two notes: stay on the side where it is
+        to_ = std::clamp (to, -kMost, kMost);
+    }
+    /** Goes there, at most a fifth of a semitone in a second. */
+    void pass (double seconds) noexcept { now_ += std::clamp ((to_ - now_) * std::min (1.0, seconds / 0.3), -20 * seconds, 20 * seconds); }
+
+private:
+    std::array<double, 8> before_ {};
+    static constexpr double kRemembers = 30, kAgrees = 0.7; ///< seconds, and how much of all looks have to say the same
+    double x_ = 0, y_ = 0, looks_ = 0, to_ = 0, now_ = 0;
+};
+
 /** Strings that ring along. For 70 ms after a stroke they hear everything, and later only a little, so they answer what is played and don't drone under a
     held note. Then those that took up most get a soft touch, one after the other: that lets a string sound with its own ground tone when
     it was woken by an overtone, and is what makes a harmony out of a single line. */
@@ -23,6 +70,7 @@ public:
     bool copyStateFrom (const Processor& other) noexcept override { *this = static_cast<const Kantele&> (other); return true; }
     int latencySamples() const noexcept override { return 0; }
     int key() const noexcept { return key_.root(); }
+    double tuned() const noexcept { return tuning_.cents(); }
 
     void prepare (double rate, int) override
     {
@@ -48,6 +96,7 @@ public:
         at_ = 0;
         quiet_ = 0;
         turn_ = 0;
+        tuning_.clear();
         rest();
         tune (0);
     }
@@ -131,6 +180,7 @@ private:
         waiting_.fill ({});
         before_.fill (0);
         played_ = 0;
+        strings_.tune (tuning_.cents());
         for (std::size_t n = 0; n < Strings::kCount; ++n) set (n);
     }
 
@@ -194,6 +244,8 @@ private:
         const double to = (since_ < kBurst ? 1.0 : 0.25 * touch) * fromDb (-14 + 24 * touch);
         drive_.go (drive_.to + (to - drive_.to) * perSample (to > drive_.to ? 0.001 : 0.015, ticks), tick_ / every_);
 
+        tuning_.pass (passed);
+        strings_.tune (tuning_.cents());
         if (spectrum_.work()) onNotes();
         if (owed_ && ! chordMode() && since_ >= kBurst) wake();
 
@@ -222,13 +274,15 @@ private:
         if (! hand_.ringing()) return;
         float most = 0;
         for (int i = 0; i < count; ++i) most = std::max (most, notes[static_cast<std::size_t> (i)].size);
+        if (since_ > 0.10) tuning_.hear (notes.data(), count, 0.17f * most);
         unsigned classes = 0;
         for (int i = 0; i < count; ++i)
         {
             const auto& n = notes[static_cast<std::size_t> (i)];
             if (n.size < 0.17f * most) continue;
-            classes |= 1u << classOf (n.midi);
-            if (keyPlace() == 0) key_.hear (n.midi, ear::Spectrum::kSeconds);
+            const int midi = tuning_.noteOf (n.hz);
+            classes |= 1u << classOf (midi);
+            if (keyPlace() == 0) key_.hear (midi, ear::Spectrum::kSeconds);
         }
         if (keyPlace() == 0 && classes != 0) key_.decide();
         // Most of what was heard has to be younger than the stroke.
@@ -278,6 +332,7 @@ private:
     ear::Strokes hand_;
     pitch::Key key_;
     Strings strings_;
+    Tuning tuning_;
     Biquad bright_;
     Ramp dry_, wet_, drive_;
     std::array<Touching, kTouched> waiting_ {};
@@ -292,6 +347,7 @@ private:
 
 } // namespace
 
+double harpTuned (const Processor& pedal) noexcept { return static_cast<const Kantele&> (pedal).tuned(); }
 std::unique_ptr<Processor> makeKantele() { return std::make_unique<Kantele>(); }
 
 } // namespace poljin

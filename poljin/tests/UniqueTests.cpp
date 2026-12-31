@@ -5,6 +5,7 @@
 #include "measure/Wav.h"
 #include "space/Space.h"
 #include "unique/Strokes.h"
+#include "unique/Strings.h"
 #include "unique/Unique.h"
 #include "unique/Whisper.h"
 #include <tkt/DenormalGuard.h>
@@ -1693,6 +1694,116 @@ TEST ("unique", "Kantele: every string is in tune at every rate")
         }
         CHECK_NEAR (std::to_string (static_cast<int> (rate)) + " Hz, " + std::to_string (heard) + " strings: the worst is off by cents", worst, 0, 2);
     }
+}
+
+TEST ("unique", "Kantele: its strings are tuned to the guitar, at every rate")
+{
+    const std::vector<int> tune { 57, 60, 64, 67, 69, 72, 64, 60 };
+    for (const double rate : { 48000.0, 44100.0, 88200.0, 96000.0, 192000.0 })
+        for (const double off : { -33.0, -20.0, 0.0, 12.0, 33.0 })
+        {
+            if (rate != kRate && std::abs (off) == 20) continue;
+            auto x = silence (13, rate);
+            for (std::size_t k = 0; k < tune.size(); ++k) pluck (x, 0.2 + 0.6 * static_cast<double> (k), 0.58, hzOf (tune[k] + off / 100), rate);
+            const auto pedal = makeKantele();
+            pedal->prepare (rate, 64);
+            pedal->setParam (kKantelePlace, menuValue (0));
+            for (const auto& k : Turns { { 0, 0.7 }, { 4, 1 } }) pedal->setParam (k.knob, static_cast<float> (k.value));
+            pedal->reset();
+            Stereo out { x, x };
+            double before = 0, step = 0;
+            const int block = static_cast<int> (rate / 1000);
+            run (*pedal, out, x, rate, block, [&] (std::size_t, Context&) { step = std::max (step, std::abs (harpTuned (*pedal) - before)); before = harpTuned (*pedal); });
+            // What rings on after the last note, by itself
+            const std::size_t n = 1 << 20;
+            const auto p = powers (out.l, 5.6, n, static_cast<std::size_t> (4 * rate), rate);
+            const double per = rate / static_cast<double> (n);
+            double worst = 0;
+            for (const int midi : { 57, 60, 64, 67, 69, 72 })
+            {
+                std::size_t best = static_cast<std::size_t> (hzOf (midi - 0.45) / per);
+                for (auto i = best; static_cast<double> (i) * per < hzOf (midi + 0.45); ++i) if (p[i] > p[best]) best = i;
+                worst = std::max (worst, std::abs (1200 * std::log2 (static_cast<double> (best) * per / hzOf (midi + off / 100))));
+            }
+            CHECK_NEAR (std::to_string (static_cast<int> (rate)) + " Hz, a guitar " + std::to_string (static_cast<int> (off)) + " cents off: the worst string is off from it by cents", worst, 0, 2);
+            CHECK (step < 0.03); // it glides: 20 cents a second, and a block of a millisecond has one step of 1/3 ms more or less in it
+        }
+}
+
+TEST ("unique", "Kantele: no beating with a guitar that isn't tuned to 440, and no step while the strings are tuned")
+{
+    for (const double off : { -20.0, 20.0 })
+    {
+        // Two notes to learn from, and then one that is held
+        auto x = silence (9);
+        const double hz = hzOf (57 + off / 100);
+        for (int k = 0; k < 4; ++k) pluck (x, 0.2 + 0.7 * k, 0.68, hzOf ((k % 2 == 0 ? 64 : 60) + off / 100));
+        pluck (x, 3.2, 5.5, hz);
+        const auto swing = [&] (const Buffer& y)
+        {
+            std::vector<double> size;
+            for (double t = 3.6; t < 6; t += 0.01)
+            {
+                std::complex<double> z;
+                constexpr int n = 2400;
+                for (int i = 0; i < n; ++i) z += static_cast<double> (y[static_cast<std::size_t> (t * kRate) + static_cast<std::size_t> (i)]) * (0.5 - 0.5 * std::cos (2 * kPi * i / n)) * std::polar (1.0, -2 * kPi * hz * i / kRate);
+                size.push_back (20 * std::log10 (std::abs (z)));
+            }
+            const double falls = (size.back() - size.front()) / static_cast<double> (size.size() - 1);
+            double low = 1e9, high = -1e9;
+            for (std::size_t i = 0; i < size.size(); ++i) { const double v = size[i] - falls * static_cast<double> (i); low = std::min (low, v); high = std::max (high, v); }
+            return high - low;
+        };
+        const double now = swing (middle (both (*make (kScale, { { 7, kC } }), x)));
+        std::cout << "    " << off << " cents: the ground tone of a held note swings by " << now << " dB, without the pedal by " << swing (x) << "\n";
+        CHECK (now < 1);
+    }
+    // A string that rings by itself while the harp is tuned: its size goes on falling as it did.
+    kantele::Strings strings;
+    strings.prepare (12000);
+    const auto set = [&] { for (std::size_t n = 0; n < kantele::Strings::kCount; ++n) strings.set (n, 8, 0, 255); };
+    set();
+    strings.touch (31, 0.5);
+    double last = strings.measure (31), least = 1, most = 0;
+    for (int k = 0; k < 175; ++k)
+    {
+        strings.tune (0.2 * (k + 1)); // 20 cents a second
+        set();
+        float l = 0, r = 0;
+        for (int i = 0; i < 120; ++i) strings.next (0, l, r);
+        const double now = strings.measure (31);
+        least = std::min (least, now / last);
+        most = std::max (most, now / last);
+        last = now;
+    }
+    std::cout << "    a string that is tuned 35 cents up while it rings loses between " << -20 * std::log10 (most) << " and " << -20 * std::log10 (least) << " dB in every 10 ms\n";
+    CHECK (most < 1);
+    CHECK (-20 * std::log10 (least) < 0.3);
+}
+
+TEST ("unique", "Kantele: bends and a wild hand don't take the strings out of tune")
+{
+    // The same tuning, and every other note bent up by a semitone and back, or shaken
+    auto x = silence (16);
+    for (int k = 0; k < 14; ++k)
+    {
+        const double seconds = 1.0;
+        pluck (x, 0.2 + 1.1 * k, seconds, hzOf (64 + (k % 3) * 3 - 0.10), [&] (double t) { return k < 4 || k % 2 == 0 ? 0.0 : k % 4 == 1 ? 100 * std::pow (std::sin (kPi * t / seconds), 2) : 40 * std::sin (2 * kPi * 5.5 * t); });
+    }
+    const auto farthest = [] (const Buffer& in, double from, double truth)
+    {
+        const auto pedal = makeKantele();
+        pedal->prepare (kRate, 64);
+        pedal->reset();
+        Stereo out { in, in };
+        double worst = 0;
+        run (*pedal, out, in, kRate, 48, [&] (std::size_t i, Context&) { if (static_cast<double> (i) > from * kRate) worst = std::max (worst, std::abs (harpTuned (*pedal) - truth)); });
+        return worst;
+    };
+    CHECK_NEAR ("bends and vibrato on a guitar 10 cents low: the strings are at most so many cents from it", farthest (x, 3, -10), 0, 5);
+    // Real ones, against what was measured from the whole take
+    for (const auto& [name, truth] : { std::pair { "P3_01", -12.3 }, { "P3_05", -13.9 }, { "P3_06", -14.8 }, { "P3_09", -5.5 }, { "P3_10", 8.9 }, { "P3_12", -6.0 }, { "P2_Bendings", 3.1 }, { "P2_Vibrato", -1.5 } })
+        for (const auto& t : takes()) if (t.name == name) CHECK_NEAR (t.name + ", from 8 s on", farthest (t.x, 8, truth), 0, 7);
 }
 
 TEST ("unique", "Kantele: it rings only at the pitches of the key, whatever is played")
