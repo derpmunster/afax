@@ -53,9 +53,9 @@ ctest --test-dir build-poljin --parallel 3
 
 ## Relatives
 
-- **Takatalvi**, the guitar instrument: source of `takatalvi/`. Files that begin "From" or "After Takatalvi's" were changed here.
+- **Takatalvi**, the guitar instrument: source of `takatalvi/`, 46 files at the commit in `takatalvi/COMMIT`. Up to 2026-12-31 five of them have changed there, none in the sound of a pedal or an amp. Files that begin "From" or "After Takatalvi's" were changed here.
 - **Takatalvi FX**: Poljin replaces it for good (owner, 2026-12-31). It is frozen.
-- **ÄfÄX**: source of ideas and code; files name it in their first lines.
+- **ÄfÄX**: source of ideas and code; files name it in their first lines. `fl/PoljinFl.cpp` and `installer/windows/Poljin.iss` are still close to its `fl/AfaxFl.cpp` and `installer/windows/AfAX.iss`: a fix to one may fit the other.
 
 Fixes are carried over by hand (owner, 2026-12-31): report which relative may need one.
 
