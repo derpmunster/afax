@@ -512,7 +512,7 @@ TEST ("board", "the file of a ready board: there and back, and what is wrong wit
     for (const std::string& bad : { std::string(), std::string ("hello"), std::string ("poljin board 2\nname = A\n"), std::string ("poljin board 1\nname = A\nboard = |\n"), std::string ("poljin board 1\nname = A\ncategory = B\n"),
                                     std::string ("poljin board 1\nname =  \ncategory = B\nboard = |\n"), std::string ("poljin board 1\nname = A\ncategory = B\nboard = fuzz.1 |\n"),
                                     head + "name = B\n", head + "amp_gain\n", head + "amp_gian = 0.3\n", head + "color = red\n", head + "amp_gain = 0.3\namp_gain = 0.4\n", head + "amp_gain = loud\n", head + "amp_gain =\n", head + "amp_gain = 1.2\n",
-                                    head + "output_gain = 13\n", head + "amp_model = 7\n", head + "amp_model = 1.5\n", head + "ped_usva_1_mode = 5\n", head + "ped_usva_1_on = 2\n", head + "ped_kaiku_1_blend = 0.4\n", head + "ped_usva_2_blend = 0.4\n",
+                                    head + "output_gain = 13\n", head + "amp_model = 7\n", head + "amp_model = 1.5\n", head + "ped_usva_1_mode = 6\n", head + "ped_usva_1_on = 2\n", head + "ped_kaiku_1_blend = 0.4\n", head + "ped_usva_2_blend = 0.4\n",
                                     head + "input_gain = 3\n", head + "tuner = 1\n", head + "bypass = 0\n", head + "quick_space = 0.7\n", head + "quick = space: ped_usva_1_mode +0.4\n", head + "tags = a,,b\n" })
     {
         why.clear();

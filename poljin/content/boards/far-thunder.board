@@ -2,7 +2,7 @@ poljin board 1
 name = Far Thunder
 category = Post-Rock
 tags = space into drive, rumbling, big
-for = Slow chords; echo and hall stand before the amp and break up with it
+for = Slow chords, with echoes that break up in the amp
 board = kaiku.1 usva.1 pakkanen.1 | napa.1
 # The usual map, but for Drive: the Gain of this amp is loudness first, so its Master goes the other way
 quick = drive: amp_gain +0.15, amp_master -0.12, ped_pakkanen_1_drive +0.3; body: amp_bass +0.25, ped_pakkanen_1_tight -0.3, ped_napa_1_low +0.15; bite: amp_treble +0.12, amp_presence +0.12, ped_pakkanen_1_tone +0.25, ped_napa_1_bite +0.15; space: ped_kaiku_1_blend +0.25, ped_usva_1_blend +0.25, ped_kaiku_1_repeats +0.15, ped_usva_1_decay +0.2

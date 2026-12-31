@@ -325,7 +325,7 @@ TEST ("quick", "a user's boards: saved, renamed and deleted, with any name")
 
     // It sounds as it did, though the quick knobs rest
     other.boards().load (called (other.boards(), names[0]));
-    CHECK (juce::exactlyEqual (plain (other, "quick_drive"), 0.5f) && std::abs (plain (other, "ped_ahjo_1_gain") - 1) < 1e-5f && juce::exactlyEqual (plain (other, "ped_usva_1_mode"), 4.0f));
+    CHECK (juce::exactlyEqual (plain (other, "quick_drive"), 0.5f) && std::abs (plain (other, "ped_ahjo_1_gain") - 1) < 1e-5f && juce::exactlyEqual (plain (other, "ped_usva_1_mode"), static_cast<float> (pedalInfo (PedalType::Usva).menus[0].count - 1)));
     for (auto* q : { &p, &other }) start (*q);
     auto a = through (p, x);
     const auto b = through (other, x);

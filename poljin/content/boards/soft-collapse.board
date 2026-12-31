@@ -2,7 +2,7 @@ poljin board 1
 name = Soft Collapse
 category = Shoegaze
 tags = reverb into fuzz, blurred, huge
-for = Slow strumming; the reverb stands before the fuzz so that all of it melts
+for = Slow strumming, with a reverb that melts into the fuzz
 board = usva.1 halla.1 | kaiku.1
 # The usual map, but for Drive: the Gain of this amp is loudness first, so its Master goes the other way
 quick = drive: amp_gain +0.15, amp_master -0.12, ped_halla_1_fuzz +0.25; body: amp_bass +0.25, ped_halla_1_body +0.25; bite: amp_treble +0.05, amp_presence +0.05, ped_halla_1_tone +0.25; space: ped_usva_1_blend +0.25, ped_kaiku_1_blend +0.25, ped_usva_1_decay +0.2, ped_kaiku_1_repeats +0.15
