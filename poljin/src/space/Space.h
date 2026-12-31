@@ -15,6 +15,8 @@ std::unique_ptr<tkt::Processor> makeChorus();
 std::unique_ptr<tkt::Processor> makeLamp();
 std::unique_ptr<tkt::Processor> makeRotary();
 
+/** Kaiku's first voice: Takatalvi's own to the last bit, but it can become a twin little by little (P13). Its switch is parameter kTapeMode as well. */
+std::unique_ptr<tkt::Processor> makeCleanEcho();
 /** Kaiku's voices Tape, Bucket and Drum. Parameter kTapeMode is their switch: 0 in time, 1 free. */
 std::unique_ptr<tkt::Processor> makeTapeEcho();
 std::unique_ptr<tkt::Processor> makeBucketEcho();

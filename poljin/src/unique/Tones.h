@@ -5,6 +5,106 @@
 
 namespace poljin::kaamos {
 
+/** How loud each part of the spectrum is at this moment. The highs of a chord are gone long before its lows, and a look at the last third of a second still has
+    the pick in it: this says what is left of it. */
+class Bands
+{
+public:
+    static constexpr std::size_t kCount = 8;
+    using Row = std::array<double, kCount>;
+
+    void prepare (double rate) noexcept
+    {
+        rate_ = rate;
+        static constexpr Row hz { 110, 220, 440, 880, 1500, 2250, 3050, 3900 }, q { 1.4, 1.4, 1.4, 1.6, 2.2, 3, 4, 5 };
+        for (std::size_t b = 0; b < kCount; ++b)
+        {
+            const double w = 2 * tkt::tone::kPi * hz[b] / rate, a = std::sin (w) / (2 * q[b]);
+            in_[b] = a / (1 + a);
+            turn_[b] = 2 * std::cos (w) / (1 + a);
+            keep_[b] = (1 - a) / (1 + a);
+        }
+        soon_ = tkt::tone::perSample (0.012, rate);
+        clear();
+    }
+    void clear() noexcept { a_ = b_ = c_ = d_ = power_ = {}; for (auto& p : past_) p = {}; at_ = 0; }
+    void push (double x) noexcept
+    {
+        for (std::size_t b = 0; b < kCount; ++b)
+        {
+            const double u = in_[b] * x, y = u + a_[b];
+            a_[b] = turn_[b] * y + b_[b];
+            b_[b] = -u - keep_[b] * y;
+            const double v = in_[b] * y, z = v + c_[b];
+            c_[b] = turn_[b] * z + d_[b];
+            d_[b] = -v - keep_[b] * z;
+            power_[b] += (z * z - power_[b]) * soon_;
+        }
+    }
+    /** About 3000 times a second. `highs`: how much of them is let through at the moment. */
+    void tick (double highs) noexcept
+    {
+        for (std::size_t b = 0; b < kCount; ++b)
+        {
+            if (power_[b] < 1e-18) power_[b] = 0;
+            if (std::abs (a_[b]) + std::abs (b_[b]) + std::abs (c_[b]) + std::abs (d_[b]) < 1e-12) a_[b] = b_[b] = c_[b] = d_[b] = 0;
+        }
+        past_[at_] = power_;
+        for (std::size_t b = 5; b < kCount; ++b) past_[at_][b] *= 0.6 * highs * highs; // and a little less, because steady tones have higher peaks than strings
+        at_ = (at_ + 1) % past_.size();
+    }
+    /** As it was so many ticks ago, up to 255 with the steps. The finger or the pick that comes for the next stroke is heard in the highs some milliseconds before it, so there
+        the least of four looks counts, each `step` ticks before the other. */
+    Row before (int ticks, int step) const noexcept
+    {
+        const auto at = [&] (int ago) -> const Row& { return past_[(at_ + 2 * past_.size() - 1 - static_cast<std::size_t> (ago)) % past_.size()]; };
+        Row now = at (ticks);
+        for (int k = 1; k < 4; ++k) for (std::size_t b = 4; b < kCount; ++b) now[b] = std::min (now[b], at (ticks + k * step)[b]);
+        return now;
+    }
+    /** For each tone, how much of it is left when the bands are like that. Never more than all of it. */
+    std::array<float, ear::Spectrum::kMost> left (const ear::Spectrum::Tones& tones, const Row& now) const noexcept
+    {
+        std::array<Row, ear::Spectrum::kMost> through;
+        std::array<double, ear::Spectrum::kMost> power {}, part {}, weight {};
+        const auto count = static_cast<std::size_t> (tones.count);
+        for (std::size_t i = 0; i < count; ++i)
+        {
+            const double w = 2 * tkt::tone::kPi * tones.peaks[i].hz / rate_, c = std::cos (w), s = std::sin (w), c2 = c * c - s * s, s2 = 2 * s * c, size = static_cast<double> (tones.peaks[i].size);
+            power[i] = 0.5 * size * size;
+            part[i] = 1;
+            for (std::size_t b = 0; b < kCount; ++b)
+            {
+                const double re = 1 - turn_[b] * c + keep_[b] * c2, im = turn_[b] * s - keep_[b] * s2, one = in_[b] * in_[b] * 4 * s * s / (re * re + im * im);
+                through[i][b] = one * one;
+                weight[i] += one * one;
+            }
+        }
+        // Bands overlap: what they say together is found in a few rounds.
+        for (int round = 0; round < 6; ++round)
+        {
+            Row then {};
+            for (std::size_t i = 0; i < count; ++i) for (std::size_t b = 0; b < kCount; ++b) then[b] += power[i] * part[i] * through[i][b];
+            for (std::size_t b = 0; b < kCount; ++b) then[b] = now[b] / std::max (then[b], 1e-20);
+            for (std::size_t i = 0; i < count; ++i)
+            {
+                double sum = 0;
+                for (std::size_t b = 0; b < kCount; ++b) sum += through[i][b] * then[b];
+                part[i] = std::min (1.0, part[i] * sum / (weight[i] + 1e-30));
+            }
+        }
+        std::array<float, ear::Spectrum::kMost> all {};
+        for (std::size_t i = 0; i < count; ++i) all[i] = static_cast<float> (std::sqrt (part[i]));
+        return all;
+    }
+
+private:
+    Row in_ {}, turn_ {}, keep_ {}, a_ {}, b_ {}, c_ {}, d_ {}, power_ {};
+    std::array<Row, 256> past_ {};
+    std::size_t at_ = 0;
+    double rate_ = 12000, soon_ = 1;
+};
+
 /** The tones of a chord, each from an oscillator of its own that stays exactly on its pitch, so that nothing is ever repeated and nothing has to be
     joined. They breathe and wander from side to side, each at its own slow pace. A tone that goes to the left leaves as
     much on the right, so left and right together are always the same: width costs nothing in mono. */
@@ -16,8 +116,8 @@ public:
     void silence() noexcept { on_ = false; }
     bool on() const noexcept { return on_; }
 
-    /** `ahead`: how many samples after the middle of the frame its first sample is. `loud`: against the frame. */
-    void start (const ear::Spectrum::Tones& tones, double ahead, double loud, double rate, double width, tkt::Rng& rng) noexcept
+    /** `ahead`: how many samples after the middle of the frame its first sample is. `loud`: each tone against the frame, or null. */
+    void start (const ear::Spectrum::Tones& tones, double ahead, const std::array<float, ear::Spectrum::kMost>* loud, double rate, double width, tkt::Rng& rng) noexcept
     {
         count_ = tones.count;
         on_ = count_ > 0;
@@ -32,7 +132,7 @@ public:
             s_[i] = static_cast<float> (std::sin (at));
             wc_[i] = static_cast<float> (std::cos (w));
             ws_[i] = static_cast<float> (std::sin (w));
-            size_[i] = p.size * static_cast<float> (loud);
+            size_[i] = loud != nullptr ? p.size * (*loud)[i] : p.size;
             hz_[i] = p.hz;
             // Low tones stay in the middle. Neighbors go to different sides.
             const double far = std::min (1.0, p.hz / 400) * (0.55 + 0.4 * static_cast<double> (rng.uniform()));

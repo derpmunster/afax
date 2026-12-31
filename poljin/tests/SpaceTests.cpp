@@ -1058,6 +1058,77 @@ TEST ("space", "a slow twin of a long memory plays the same from its first sampl
     }
 }
 
+TEST ("space", "Kaiku: its first voice is Takatalvi's to the last bit at any tempo and rate, and becomes a twin little by little")
+{
+    const Place clean { PedalType::Kaiku, 0, 0 };
+    /** A knob now and then, a tempo that moves or jumps, and a host that stops. Block `k` of what happens. */
+    const auto turn = [] (Processor& p, bool own, std::size_t k)
+    {
+        if (k % 97 != 50) return;
+        tkt::Rng rng (k);
+        const int knob = static_cast<int> (rng.uniform() * 7);
+        const float to = rng.uniform();
+        p.setParam (knob < 6 ? knob : own ? menuIndex (0) : 6, knob < 6 ? to : own ? menuValue (to < 0.5f ? 0 : 1) : to < 0.5f ? 0.0f : 1.0f);
+    };
+    const auto song = [] (const Buffer& x, std::size_t at, std::size_t k, double rate)
+    {
+        Context c;
+        c.sampleRate = rate;
+        c.clean = x.data() + at;
+        c.bpm = k % 900 < 300 ? 120 + 0.05 * static_cast<double> (k % 300) : k % 900 < 600 ? 93 : 171;
+        c.playing = k % 700 < 500;
+        c.beat = static_cast<double> (k) * 0.01;
+        return c;
+    };
+    for (const double rate : { 44100.0, 48000.0, 96000.0, 192000.0 })
+    {
+        const auto x = guitar (rate > 50000 ? 5 : 9, rate);
+        const auto original = tkt::makePedal (tkt::PedalType::Kaiku);
+        const auto own = make (clean, {}, rate, 96), twin = make (clean, {}, rate, 96);
+        original->prepare (rate, 96);
+        original->reset();
+        auto* slow = dynamic_cast<SlowTwin*> (twin.get());
+        CHECK (slow != nullptr);
+        bool same = true, asTwin = true;
+        std::size_t at = 0;
+        for (std::size_t k = 0; at + 96 <= x.size(); ++k)
+        {
+            const std::size_t n = k % 5 == 0 ? 7 : 96; // blocks of any size
+            const Buffer in (x.begin() + static_cast<std::ptrdiff_t> (at), x.begin() + static_cast<std::ptrdiff_t> (at + n));
+            auto al = in, ar = in, bl = in, br = in, cl = in, cr = in;
+            const auto c = song (x, at, k, rate);
+            turn (*original, false, k);
+            turn (*own, true, k);
+            if (k > 1500) turn (*twin, true, k);
+            original->process (al.data(), ar.data(), static_cast<int> (n), c);
+            own->process (bl.data(), br.data(), static_cast<int> (n), c);
+            same = same && al == bl && ar == br;
+            if (k > 1500)
+            {
+                twin->process (cl.data(), cr.data(), static_cast<int> (n), c);
+                asTwin = asTwin && al == cl && ar == cr;
+            }
+            if (k % 1500 == 0 && k > 0) { const AllocationCounter counter; CHECK (slow->startCopyFrom (*own) && counter.count() == 0); }
+            if (k % 1500 == 1400) slow->finishCopy();
+            at += n;
+        }
+        std::cout << "    " << rate << " Hz: " << (same ? "the same" : "DIFFERS") << ", its twin " << (asTwin ? "the same" : "DIFFERS") << "\n";
+        CHECK (same && asTwin);
+        if (rate < 96000) continue;
+        // The start of the slow copy against all of it at once, the quickest of twenty
+        double begins = 1e9, whole = 1e9;
+        const auto seconds = [] (auto&& what) { const auto t = std::chrono::steady_clock::now(); what(); return std::chrono::duration<double> (std::chrono::steady_clock::now() - t).count(); };
+        for (int k = 0; k < 20; ++k)
+        {
+            begins = std::min (begins, seconds ([&] { slow->startCopyFrom (*own); }));
+            slow->finishCopy();
+            whole = std::min (whole, seconds ([&] { twin->copyStateFrom (*own); }));
+        }
+        std::cout << "      a new order costs " << 1e6 * begins << " us at once instead of " << 1e6 * whole << "\n";
+        CHECK (begins < 0.1 * whole);
+    }
+}
+
 TEST ("space", "after reset() or prepare() it is as new, to the last bit")
 {
     const auto x = guitar (4);

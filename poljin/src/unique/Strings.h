@@ -24,6 +24,7 @@ public:
             {
                 const double hz = hzOf (kLowest + static_cast<int> (n)) * kTimes[k], w = 2 * tkt::tone::kPi * hz / rate;
                 fits_[n][k] = hz < 4300;
+                turns_[n][k] = w;
                 cos_[n][k] = std::cos (w);
                 sin_[n][k] = std::sin (w);
                 loud_[n][k] = fits_[n][k] ? static_cast<float> (1 / (1 + (hz / 3500) * (hz / 3500))) : 0;
@@ -38,6 +39,9 @@ public:
         on_.fill (false);
     }
 
+    /** All of them this much higher than at A = 440. Each goes there when it is set the next time: a wave that turns a little faster from now on has no step
+        in it and is as large as before. */
+    void tune (double cents) noexcept { higher_ = std::exp2 (cents / 1200) - 1; }
     /** How a string is now. `seconds` for 60 dB of the ground tone, `takes`: how much of what comes in, `partials`: one bit for each that may ring. */
     void set (std::size_t n, double seconds, double takes, unsigned partials) noexcept
     {
@@ -45,8 +49,10 @@ public:
         {
             const bool may = (partials >> k & 1u) != 0;
             const double lasts = may ? seconds / (1 + 0.28 * (kTimes[k] - 1)) : std::min (seconds, 0.12), r = fits_[n][k] ? std::exp (-6.9078 / (lasts * rate_)) : 0;
-            wc_[n][k] = static_cast<float> (r * cos_[n][k]);
-            ws_[n][k] = static_cast<float> (r * sin_[n][k]);
+            // The turn at A = 440 and a very small one more, whose cosine and sine need two terms
+            const double a = turns_[n][k] * higher_, c = 1 - 0.5 * a * a, s = a * (1 - a * a / 6);
+            wc_[n][k] = static_cast<float> (r * (cos_[n][k] * c - sin_[n][k] * s));
+            ws_[n][k] = static_cast<float> (r * (sin_[n][k] * c + cos_[n][k] * s));
             take_[n][k] = may && fits_[n][k] ? 1.0f : 0.0f;
         }
         in_[n] = static_cast<float> (takes);
@@ -105,12 +111,12 @@ private:
     using Row = std::array<float, kPartials>;
     template <typename T> using All = std::array<std::array<T, kPartials>, kCount>;
     alignas (16) std::array<Row, kCount> c_ {}, s_ {}, wc_ {}, ws_ {}, take_ {}, loud_ {};
-    All<double> cos_ {}, sin_ {};
+    All<double> cos_ {}, sin_ {}, turns_ {};
     All<bool> fits_ {};
     std::array<float, kCount> in_ {};
     std::array<double, kCount> size_ {};
     std::array<bool, kCount> on_ {};
-    double rate_ = 12000;
+    double rate_ = 12000, higher_ = 0;
 };
 
 } // namespace poljin::kantele
