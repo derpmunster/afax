@@ -32,7 +32,7 @@ static constexpr std::array<PedalInfo, kNumPedalTypes> table { {
     { PedalType::Halla, "halla", "Halla", "Fuzz", "Torn fuzz that chokes when the note dies",
       { { { "fuzz", "Fuzz", 0.7f }, { "tear", "Tear", 0.4f }, { "body", "Body", 0.5f }, { "tone", "Tone", 0.5f }, { "level", "Level", 0.5f } } }, 5,
       { { { "mode", "Mode", { "Torn", "Round", "Wall", "Octave" }, 4 } } }, 1, false },
-    { PedalType::Railo, "railo", "Railo", "Octave & Harmony", "Adds an octave or a harmony, or bends the pitch",
+    { PedalType::Railo, "railo", "Railo", "Octave, Harmony", "Adds an octave or a harmony, or bends the pitch",
       { { { "down", "Down", 0.6f }, { "up", "Up", 0.0f }, { "dry", "Dry", 0.7f }, { "tone", "Tone", 0.5f } } }, 4,
       { { { "mode", "Mode", { "Octaves", "Harmony", "Bend" }, 3 }, { "key", "Key", { "Follow", "Hold", "C/Am", "Db/Bbm", "D/Bm", "Eb/Cm", "E/C#m", "F/Dm", "F#/D#m", "G/Em", "Ab/Fm", "A/F#m",
           "Bb/Gm", "B/G#m" }, kKeyPlaces } } }, 2, false },

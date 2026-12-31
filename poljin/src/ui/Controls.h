@@ -60,6 +60,9 @@ public:
     void focusGained (FocusChangeType) override { attention (true); }
     void focusLost (FocusChangeType) override { attention (false); }
 
+    /** Instead of "Reset to ..." in its menu. */
+    std::function<void (juce::PopupMenu&)> own;
+
     void reset();
     void setDim (bool d) { if (std::exchange (dim_, d) != d) repaint(); } ///< it does nothing now; it can still be turned
     bool isDim() const noexcept { return dim_; }

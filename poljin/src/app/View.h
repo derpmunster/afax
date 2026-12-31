@@ -130,7 +130,7 @@ private:
     std::unique_ptr<ui::Window> editor_;
     Strip strip_;
     SoundButton sound_button_;
-    ui::TextButton open_ { "Open" }, save_ { "Save" }, settings_ { "Audio settings" };
+    ui::TextButton open_ { "Open file" }, save_ { "Save file" }, settings_ { "Audio settings" };
     Shade shade_;
     SoundCard card_;
     std::unique_ptr<juce::FileChooser> chooser_;

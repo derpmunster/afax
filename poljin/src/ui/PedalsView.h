@@ -12,6 +12,23 @@ juce::String quickWords (int quick, const poljin::QuickMap&, const poljin::Board
 /** Whether it moves anything at all on this board. */
 bool quickMoves (int quick, const poljin::QuickMap&, const poljin::BoardOrder&);
 
+/** What lies on an empty board: the ways to a first sound. */
+class StartCard final : public juce::Component
+{
+public:
+    StartCard();
+    void setSuggestsInput (bool); ///< the second line, about the input
+    bool suggestsInput() const noexcept { return input_.isVisible(); }
+    void paint (juce::Graphics&) override;
+    void resized() override;
+    TextButton& chooseButton() noexcept { return choose_; }
+    TextButton& inputButton() noexcept { return input_; }
+    static constexpr int width = 720;
+
+private:
+    TextButton choose_ { "Choose a ready board" }, input_ { "Set input" };
+};
+
 /** The pedalboards. The signal goes from the string through the pedals, the amp and its cabinet to the
     output, in two rows that are read like text. Below them stand the five quick knobs, and the shelf with all pedals that are not in use.
 
@@ -35,10 +52,6 @@ public:
     /** Moves everything on by this much time. The screen's own clock calls it, and a test may. */
     void advance (double seconds);
 
-    /** Undo and redo of the order. Whoever shows the pedalboard shows them too. */
-    TextButton& undoButton() noexcept { return undo_; }
-    TextButton& redoButton() noexcept { return redo_; }
-
     // For the tests, and for whoever wants to point at something.
     Tile* tileAt (int place) const;
     PedalTile* tileOf (poljin::PedalId) const;
@@ -49,6 +62,10 @@ public:
     int chosenPlace() const noexcept { return chosen_; }
     void choose (int place);
     juce::String message() const { return message_; }
+    /** What a control outside of it says about itself, or nothing. */
+    void showHelp (const juce::String& s) { if (! drag_) { hint_ = s; showHint(); } }
+    void say (const juce::String&, double seconds = 4);
+    StartCard& start() noexcept { return start_; }
     juce::String shownHint() const { return hint_; }
     Knob& quickKnob (int i) const noexcept { return *quick_[static_cast<std::size_t> (i)]; }
     CabinetTile& cabinet() const noexcept { return *cabinet_; }
@@ -90,7 +107,6 @@ private:
     void putBack (poljin::PedalId);
     void movePedal (poljin::PedalId, int place);
     void sendAway (std::unique_ptr<Tile>);   ///< back to the shelf, where it disappears
-    void say (const juce::String&);
     void showHint() { repaint (shelfBounds().withHeight (titleHeight)); }
 
     poljin::BoardOrder order() const { return model_.order(); }
@@ -112,7 +128,7 @@ private:
     std::vector<std::unique_ptr<Card>> cards_;
     std::array<std::unique_ptr<Knob>, static_cast<std::size_t> (kNumQuick)> quick_;
     Still wood_;
-    TextButton undo_ { "Undo" }, redo_ { "Redo" };
+    StartCard start_;
     std::optional<Drag> drag_;
     bool spent_ = false; ///< the drag was called off, and the button is still down
     int chosen_ = -1, chosenCard_ = -1, attended_ = -1, columns_ = 7, count_ = 0;

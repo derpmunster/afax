@@ -26,6 +26,9 @@ public:
     juce::Typeface::Ptr getTypefaceForFont (const juce::Font&) override;
     juce::Font getPopupMenuFont() override { return font (14.0f); }
     void drawPopupMenuBackgroundWithOptions (juce::Graphics&, int, int, const juce::PopupMenu::Options&) override;
+    /** An item that can't be chosen is dim, and can still be read. */
+    void drawPopupMenuItem (juce::Graphics&, const juce::Rectangle<int>&, bool isSeparator, bool isActive, bool isHighlighted, bool isTicked, bool hasSubMenu,
+                            const juce::String&, const juce::String& shortcut, const juce::Drawable* icon, const juce::Colour*) override;
     void drawCornerResizer (juce::Graphics&, int, int, bool, bool) override;
 };
 

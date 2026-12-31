@@ -107,9 +107,11 @@ public:
 
 private:
     void lit (bool) override;
-    void sayRailo(); ///< what its knobs and its key mean in the mode that it is in
+    void sayRailo(); ///< what its knobs mean in the mode that it is in
+    /** The mode in which the key does something, or -1 for a pedal without one. */
+    int keyMode() const noexcept;
     std::vector<std::unique_ptr<MenuSwitch>> menus_;
-    std::unique_ptr<juce::ParameterAttachment> onMode_; ///< Railo's
+    std::unique_ptr<juce::ParameterAttachment> onMode_; ///< of those with a key
     int mode_ = 0;
 };
 

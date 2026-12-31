@@ -422,6 +422,96 @@ void button (Graphics& g, Area a, const juce::String& words, bool enabled, bool 
     if (keys) drawFocusRing (g, a, 4, colours::light);
 }
 
+//============================================================================== boards and versions
+/** One that can't be pressed now is flat, as a word is. */
+void mark (Graphics& g, Area a, Mark m, bool enabled, bool over, bool down, bool keys)
+{
+    button (g, a, {}, enabled, over, down, keys);
+    const auto c = a.getCentre();
+    const float to = m == Mark::Left || m == Mark::Undo ? -1.0f : 1.0f;
+    Path p;
+    if (m == Mark::Left || m == Mark::Right)
+    {
+        p.startNewSubPath (c.x - 2.5f * to, c.y - 5);
+        p.lineTo (c.x + 2.5f * to, c.y);
+        p.lineTo (c.x - 2.5f * to, c.y + 5);
+    }
+    else
+    {
+        p.startNewSubPath (c.x + 3 * to, c.y - 7.5f);
+        p.lineTo (c.x + 7 * to, c.y - 3.5f);
+        p.lineTo (c.x + 3 * to, c.y + 0.5f);
+        p.startNewSubPath (c.x + 6.5f * to, c.y - 3.5f);
+        p.lineTo (c.x - 2 * to, c.y - 3.5f);
+        p.cubicTo (c.x - 8.5f * to, c.y - 3.5f, c.x - 8.5f * to, c.y + 6, c.x - 2 * to, c.y + 6);
+        p.lineTo (c.x + 2 * to, c.y + 6);
+    }
+    g.setColour (! enabled ? Colour (0xffa58a70) : over ? Colour (0xffffffff) : colours::light);
+    g.strokePath (p, juce::PathStrokeType (2, juce::PathStrokeType::mitered, juce::PathStrokeType::rounded));
+}
+
+/** Full, with a frame, or only a number. */
+void version (Graphics& g, Area a, int number, bool here, bool used, bool over, bool keys)
+{
+    g.setColour (here ? colours::brass : used ? colours::raised : colours::felt);
+    g.fillRoundedRectangle (a, 4);
+    if (used && ! here) { g.setColour (colours::brass); g.drawRoundedRectangle (a.reduced (0.6f), 4, 1.2f); }
+    if (here) { g.setColour (colours::deep); g.fillRect (a.reduced (7, 0).withTop (a.getBottom() - 5).withHeight (2)); }
+    write (g, juce::String (number), a, font (13, true), here ? colours::deep : over ? Colour (0xffffffff) : used ? colours::light : colours::dim, Justification::centred);
+    if (keys) drawFocusRing (g, a, 4, here ? colours::deep : colours::light);
+}
+
+void boardName (Graphics& g, const NameView& v)
+{
+    g.setColour (v.down || v.open ? colours::pressed : colours::raised);
+    g.fillRoundedRectangle (v.area, 4);
+    const auto words = v.over ? Colour (0xffffffff) : colours::light;
+    chevron (g, { v.area.getRight() - 13, v.area.getCentreY() }, words);
+    auto in = v.area.withTrimmedLeft (11).withTrimmedRight (24);
+    if (v.edited)
+    {
+        const auto f = font (13);
+        write (g, "edited", in.removeFromRight (juce::GlyphArrangement::getStringWidth (f, "edited") + 1), f, colours::soft);
+        in.removeFromRight (6);
+    }
+    write (g, v.name, in, font (13, true), words);
+    if (v.keys) drawFocusRing (g, v.area, 4, colours::light);
+}
+
+void row (Graphics& g, const RowView& v)
+{
+    if (v.chosen)
+    {
+        g.setColour (colours::pressed);
+        g.fillRoundedRectangle (v.area.reduced (0, 1), 4);
+        if (v.keys) drawFocusRing (g, v.area.reduced (0, 1), 4, colours::light);
+    }
+    auto in = v.area.reduced (10, 0);
+    if (v.use.isEmpty() && v.where.isEmpty()) { write (g, v.name, in, font (14, v.chosen), v.chosen ? colours::light : colours::soft); return; }
+    const auto before = in.removeFromLeft (16);
+    if (v.heard)
+    {
+        Path p; // as on a button that plays
+        const auto c = before.getCentre();
+        p.addTriangle (c.x - 7, c.y - 5.5f, c.x + 3, c.y, c.x - 7, c.y + 5.5f);
+        g.setColour (colours::lamp);
+        g.fillPath (p);
+    }
+    write (g, v.name, in.removeFromLeft (200), font (14, true), colours::light);
+    in.removeFromLeft (10);
+    write (g, v.where, in.removeFromRight (128), font (13), colours::soft, Justification::centredRight);
+    in.removeFromRight (10);
+    write (g, v.use, in, font (13), colours::soft);
+}
+
+void sheet (Graphics& g, Area a)
+{
+    g.setColour (colours::felt);
+    g.fillRoundedRectangle (a.reduced (0.5f), 4);
+    g.setColour (colours::brass);
+    g.drawRoundedRectangle (a.reduced (1), 4, 2);
+}
+
 //============================================================================== the tuner and the input step
 static Area scaleOf (Area area) { return Area (900, 90).withCentre ({ area.getCentreX(), 430 }); }
 juce::Rectangle<int> tunerStrip (Area area) { return scaleOf (area).expanded (16, 14).getSmallestIntegerContainer(); }
@@ -490,10 +580,7 @@ void tuner (Graphics& g, const TunerView& v)
 
 void step (Graphics& g, const StepView& v)
 {
-    g.setColour (colours::felt);
-    g.fillRoundedRectangle (v.area.reduced (0.5f), 4);
-    g.setColour (colours::brass);
-    g.drawRoundedRectangle (v.area.reduced (1), 4, 2);
+    sheet (g, v.area);
     auto in = v.area.reduced (18, 12);
     write (g, v.title, in.removeFromTop (26), font (17, true), colours::light);
     write (g, v.words, in.removeFromTop (24), font (14), colours::soft);

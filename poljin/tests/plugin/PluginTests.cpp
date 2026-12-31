@@ -4,7 +4,10 @@
 #include "../Tools.h"
 #include "plugin/PluginProcessor.h"
 #include "ui/Controls.h"
+#include "ui/Remembered.h"
 #include "ui/Window.h"
+#include <BoardData.h>
+#include "measure/Measure.h"
 #include <algorithm>
 #include <atomic>
 #include <cmath>
@@ -71,7 +74,7 @@ struct Opened
     {
         p.board().setOrder (board (order));
         if (map != nullptr) mapped = std::make_unique<Mapped> (p.board(), *map);
-        window.reset (map != nullptr ? new ui::Window (p, *mapped, p.ownCabinet(), p.guitar()) : dynamic_cast<ui::Window*> (p.createEditor()));
+        window.reset (map != nullptr ? new ui::Window (p, *mapped, p.ownCabinet(), p.guitar(), p.boards()) : dynamic_cast<ui::Window*> (p.createEditor()));
         window->setVisible (true); // or nothing is found under a point
         window->setSize (w, h);
         settle();
@@ -127,6 +130,8 @@ int runTests (int, char**); // tests/main.cpp
 int main (int argc, char** argv)
 {
     const juce::ScopedJuceInitialiser_GUI juce;
+    const juce::TemporaryFile settings (".settings"); // and never this person's own
+    ui::remembered::file() = settings.getFile();
     return runTests (argc, argv);
 }
 
@@ -1064,6 +1069,524 @@ TEST ("plugin", "a tile and the lamp in it look different when it is off, also w
         CHECK (std::abs (on - brightness()) > 0.1f);
         set (o.p, id, 1);
     }
+}
+
+//============================================================================== boards, versions and the first start
+namespace {
+
+struct Folder
+{
+    Folder() : file (juce::File::getSpecialLocation (juce::File::tempDirectory).getNonexistentChildFile ("poljin-window", {}, false)) {}
+    ~Folder() { file.deleteRecursively(); }
+    juce::File file;
+};
+
+const juce::KeyPress down (juce::KeyPress::downKey), enter (juce::KeyPress::returnKey), escape (juce::KeyPress::escapeKey);
+/** The search tells of itself by a message, which a test doesn't wait for. */
+void type (ui::BoardsPanel& p, const juce::String& words) { p.search().setText (words); p.search().onTextChange(); }
+juce::KeyPress letter (char c) { return { c, {}, static_cast<juce::juce_wchar> (c) }; }
+
+std::vector<juce::PopupMenu::Item> itemsOf (const juce::PopupMenu& m)
+{
+    std::vector<juce::PopupMenu::Item> all;
+    for (juce::PopupMenu::MenuItemIterator i (m); i.next();) if (! i.getItem().isSectionHeader && ! i.getItem().isSeparator) all.push_back (i.getItem());
+    return all;
+}
+
+/** What is written in a picture of the window, and whether all of it has room. */
+std::vector<ui::Written> read (Opened& o)
+{
+    std::vector<ui::Written> all;
+    ui::written = &all;
+    o.picture();
+    ui::written = nullptr;
+    for (const auto& w : all)
+    {
+        if (w.needed > w.room + 0.01f) std::cout << "    cut off: " << w.text << "\n";
+        CHECK (w.needed <= w.room + 0.01f);
+    }
+    return all;
+}
+bool says (const std::vector<ui::Written>& all, const juce::String& words) { return std::any_of (all.begin(), all.end(), [&] (const ui::Written& w) { return w.text == words; }); }
+
+} // namespace
+
+TEST ("plugin", "the bar says which board it is and that it was changed, and the arrows go through all of them")
+{
+    const Folder folder;
+    Opened o ("|", 900, 560);
+    auto& w = *o.window;
+    o.p.boards().setFolder (folder.file);
+    const auto all = o.p.boards().all();
+    CHECK (w.boardButton().shown() == "Choose a board");
+    for (std::size_t i = 0; i < all.size(); ++i)
+    {
+        w.nextButton().onClick();
+        CHECK (w.boardButton().shown() == all[i].name && w.boardButton().getTitle().contains (all[i].name) && says (read (o), all[i].name));
+        CHECK (o.p.board().order() == all[i].board->order);
+    }
+    w.nextButton().onClick(); // round
+    CHECK (w.boardButton().shown() == all.front().name);
+    w.previousButton().onClick();
+    CHECK (w.boardButton().shown() == all.back().name && ! says (read (o), "edited"));
+    set (o.p, "amp_gain", 0.93f);
+    w.update(); // by its clock
+    CHECK (w.boardButton().shown() == all.back().name + ", edited" && says (read (o), "edited"));
+    CHECK (w.undoButton().isEnabled() && ! w.redoButton().isEnabled());
+    w.undoButton().onClick();
+    o.settle();
+    CHECK (w.boardButton().shown() == all.front().name && w.redoButton().isEnabled());
+    // The tuner hides the pedals and leaves the bar.
+    set (o.p, "tuner", 1);
+    for (juce::Component* c : std::initializer_list<juce::Component*> { &w.boardButton(), &w.nextButton(), &w.undoButton(), &w.versionButton (2), &w.tunerButton() })
+        CHECK (w.getComponentAt (w.getLocalPoint (c, c->getLocalBounds().getCentre())) == c && c->isEnabled());
+    w.nextButton().onClick();
+    CHECK (w.boardButton().shown() == all[1].name && w.tuner().isVisible());
+    w.boardButton().onClick(); // the list is there to be heard
+    CHECK (o.plain ("tuner") < 0.5f && ! w.tuner().isVisible() && w.boards().isVisible());
+    set (o.p, "tuner", 1);
+    CHECK (w.tuner().isVisible() && ! w.boards().isVisible());
+}
+
+TEST ("plugin", "the list of boards: categories, search, keys, and it stays open while boards are tried")
+{
+    const Folder folder;
+    Opened o ("routa.1 |", 900, 560);
+    auto& w = *o.window;
+    auto& b = o.p.boards();
+    b.setFolder (folder.file);
+    auto& panel = w.boards();
+    const auto closed = [&] { return ! panel.isVisible(); };
+    const auto first = b.all()[0], second = b.all()[1];
+    w.boardButton().onClick();
+    CHECK (panel.isVisible() && panel.shown().size() == b.all().size() && panel.heard() == -1 && panel.groupNames()[0] == "All" && panel.groupNames()[1] == "Yours");
+    read (o);
+
+    // Keys: down, down, Return
+    CHECK (panel.chosen()->name == first.name);
+    CHECK (panel.keyPressed (down) && panel.chosen()->name == second.name && o.p.board().order() == board ("routa.1 |"));
+    CHECK (w.keyPressed (enter) && panel.isVisible() && o.p.board().order() == second.board->order && panel.heard() == 1 && w.boardButton().shown() == second.name);
+    CHECK (w.keyPressed (juce::KeyPress (juce::KeyPress::returnKey)) && o.p.board().canUndo());
+    o.p.board().undo(); // one step, though Return came twice
+    CHECK (o.p.board().order() == board ("routa.1 |"));
+    // The keys of the pedals below do nothing meanwhile, and the space bar is the host's.
+    CHECK (! w.keyPressed (juce::KeyPress (juce::KeyPress::deleteKey)) && ! w.keyPressed (juce::KeyPress (juce::KeyPress::spaceKey, {}, ' ')) && o.p.board().order() == board ("routa.1 |"));
+    // The mouse: a click loads, and another one too
+    panel.list().getListBoxModel()->listBoxItemClicked (0, mouse (panel.list(), {}, {}));
+    CHECK (panel.isVisible() && o.p.board().order() == first.board->order);
+    panel.list().getListBoxModel()->listBoxItemClicked (1, mouse (panel.list(), {}, {}));
+    CHECK (panel.isVisible() && o.p.board().order() == second.board->order && panel.list().getListBoxModel()->getNameForRow (1).contains (second.name + ", loaded"));
+    w.nextButton().onClick(); // the arrows in the bar go on from there
+    CHECK (panel.heard() == 2 && panel.isVisible());
+
+    // Letters go to the search, wherever the keys were.
+    for (const char c : { 'f', 'u', 'z', 'z' }) CHECK (w.keyPressed (letter (c)));
+    CHECK (panel.search().getText() == "fuzz" && ! panel.shown().empty() && panel.shown().size() < b.all().size());
+    CHECK (panel.search().keyPressed (enter) && w.boardButton().shown() == panel.shown()[0].name);
+    type (panel, "no such thing");
+    CHECK (panel.shown().empty() && panel.chosen() == nullptr && says (read (o), "No board has all of these words"));
+    CHECK (! panel.renameButton().isEnabled() && ! panel.removeButton().isEnabled());
+    type (panel, {});
+    // Categories
+    for (int i = 2; i < panel.groupNames().size(); ++i)
+    {
+        panel.groups().selectRow (i);
+        CHECK (! panel.shown().empty() && std::all_of (panel.shown().begin(), panel.shown().end(), [&] (const auto& e) { return e.category == panel.groupNames()[i]; }));
+    }
+    type (panel, first.name); // which stands in another category
+    CHECK (panel.shown().size() == 1 && panel.shown()[0].name == first.name && panel.groups().getSelectedRow() == 0);
+    type (panel, {});
+    panel.groups().selectRow (1);
+    CHECK (panel.shown().empty() && says (read (o), "You have no boards of your own yet. Choose Save as to keep what you hear now"));
+
+    // The ways to close it
+    CHECK (w.keyPressed (escape) && closed());
+    w.boardButton().onClick();
+    panel.mouseDown (mouse (panel, { 5, 300 }, { 5, 300 }));
+    CHECK (closed());
+    w.boardButton().onClick();
+    panel.mouseDown (mouse (panel, panel.card().getCentre().toFloat(), panel.card().getCentre().toFloat()));
+    CHECK (! closed());
+    w.boardButton().onClick();
+    CHECK (closed());
+    // Everything in it has a name, and room of its own.
+    w.boardButton().onClick();
+    for (auto* c : panel.getChildren())
+        if (c->isVisible())
+        {
+            CHECK (panel.card().contains (c->getBounds()) && (c->getTitle().isNotEmpty() || dynamic_cast<ui::TextButton*> (c) != nullptr) && c->isAccessible());
+            for (auto* other : panel.getChildren()) CHECK (other == c || ! other->isVisible() || ! other->getBounds().intersects (c->getBounds()));
+        }
+}
+
+TEST ("plugin", "a board of one's own is saved, renamed and deleted from the window, and asks before anything is lost")
+{
+    const Folder folder;
+    Opened o ("isku.1 pakkanen.1 | kaiku.1", 900, 560);
+    auto& w = *o.window;
+    auto& b = o.p.boards();
+    b.setFolder (folder.file);
+    auto& panel = w.boards();
+    auto& sheet = panel.sheet();
+    w.boardButton().onClick();
+    CHECK (! panel.saveButton().isEnabled());
+    panel.saveAs();
+    CHECK (sheet.isVisible() && sheet.name().getText() == "My board");
+    read (o);
+    keep (o, "boards-save.png");
+    sheet.name().setText ("  ");
+    CHECK (w.keyPressed (enter) && sheet.isVisible() && sheet.words() == "The board needs a name");
+    read (o);
+    sheet.name().setText ("Night Train");
+    sheet.use().setText ("Rhythm with a slow echo");
+    for (const auto& i : itemsOf (sheet.categoryMenu())) if (i.text == "Indie") i.action();
+    sheet.yesButton().onClick();
+    CHECK (! sheet.isVisible() && b.isTaken ("Night Train") && w.boardButton().shown() == "Night Train" && panel.chosen() != nullptr && panel.chosen()->name == "Night Train");
+    CHECK (b.current().own && b.current().category == "Indie" && b.current().use == "Rhythm with a slow echo" && panel.renameButton().isEnabled());
+
+    // Changed and saved again: it asks, and No leaves the file as it was.
+    set (o.p, "amp_gain", 0.81f);
+    w.update();
+    CHECK (panel.saveButton().isEnabled() && w.boardButton().shown().endsWith ("edited"));
+    panel.save();
+    CHECK (sheet.isVisible() && sheet.words().contains ("Night Train"));
+    keep (o, "boards-ask.png");
+    CHECK (w.keyPressed (escape) && ! sheet.isVisible() && panel.isVisible() && b.current().changed);
+    panel.save();
+    sheet.yesButton().onClick();
+    CHECK (! sheet.isVisible() && ! b.current().changed && ! panel.saveButton().isEnabled());
+    // Save as with a name that is there
+    set (o.p, "amp_gain", 0.4f);
+    panel.saveAs();
+    CHECK (sheet.name().getText() == "Night Train");
+    sheet.yesButton().onClick();
+    CHECK (sheet.isVisible() && sheet.title() == "Replace it?" && b.current().changed);
+    sheet.noButton().onClick();
+    CHECK (b.current().changed);
+    panel.saveAs();
+    sheet.yesButton().onClick();
+    sheet.yesButton().onClick();
+    CHECK (! sheet.isVisible() && ! b.current().changed && folder.file.getNumberOfChildFiles (juce::File::findFiles) == 1);
+    // Another one, and a name that is taken
+    panel.saveAs();
+    sheet.name().setText ("Second");
+    sheet.yesButton().onClick();
+    panel.rename();
+    CHECK (sheet.title() == "Rename Second");
+    sheet.name().setText ("Night Train");
+    sheet.yesButton().onClick();
+    CHECK (sheet.isVisible() && sheet.words().contains ("already") && b.isTaken ("Second"));
+    read (o);
+    sheet.name().setText ("Third");
+    sheet.yesButton().onClick();
+    CHECK (! sheet.isVisible() && b.isTaken ("Third") && ! b.isTaken ("Second") && w.boardButton().shown() == "Third" && panel.chosen()->name == "Third");
+    panel.groups().selectRow (1);
+    CHECK (panel.shown().size() == 2);
+    // Delete, first not and then yes
+    panel.remove();
+    CHECK (sheet.isVisible() && sheet.words().contains ("Third"));
+    read (o);
+    sheet.noButton().onClick();
+    CHECK (b.isTaken ("Third"));
+    panel.remove();
+    sheet.yesButton().onClick();
+    CHECK (! b.isTaken ("Third") && panel.shown().size() == 1 && ! sheet.isVisible());
+    // One of Poljin's can't be renamed or deleted.
+    panel.groups().selectRow (0);
+    panel.list().selectRow (0);
+    CHECK (! panel.chosen()->own && ! panel.renameButton().isEnabled() && ! panel.removeButton().isEnabled());
+    panel.remove();
+    CHECK (! sheet.isVisible());
+    // A file that can't be read is said.
+    folder.file.getChildFile ("bad.board").replaceWithText ("nonsense");
+    b.refresh();
+    b.dispatchPendingMessages();
+    CHECK (panel.unreadableButton().isVisible());
+    panel.unreadableButton().onClick();
+    CHECK (sheet.words().contains ("bad.board"));
+    read (o);
+    sheet.yesButton().onClick();
+    // And a folder that can't be written to
+    const auto blocked = folder.file.getChildFile ("file");
+    blocked.replaceWithText ("x");
+    b.setFolder (blocked);
+    panel.saveAs();
+    sheet.name().setText ("Lost");
+    sheet.yesButton().onClick();
+    CHECK (sheet.isVisible() && sheet.title() == "That didn't work" && sheet.words().contains ("can't be written"));
+}
+
+TEST ("plugin", "a hundred boards are listed quickly, and all of their words have room")
+{
+    const Folder folder;
+    {
+        PluginProcessor p;
+        p.boards().setFolder (folder.file);
+        p.board().setOrder (board ("paine.1 | usva.1"));
+        const auto& kinds = boardCategories();
+        for (int i = 0; i < 95; ++i)
+            CHECK (p.boards().save ("Winter Evening " + juce::String (i + 1), ui::text (kinds[static_cast<std::size_t> (i) % kinds.size()]), "Broken chords that hang in the air behind a voice").isEmpty());
+    }
+    Opened o ("|", 900, 560);
+    o.p.boards().setFolder (folder.file);
+    auto& panel = o.window->boards();
+    const auto from = juce::Time::getMillisecondCounterHiRes();
+    o.window->boardButton().onClick();
+    std::cout << "    opened in " << juce::Time::getMillisecondCounterHiRes() - from << " ms\n";
+    CHECK (panel.shown().size() == 95 + BoardData::namedResourceListSize && panel.groupNames().size() >= static_cast<int> (boardCategories().size()) + 2);
+    read (o);
+    keep (o, "boards-hundred.png");
+    double worst = 0;
+    for (const auto* words : { "w", "wi", "winter", "winter usva", "winter usva 7" })
+    {
+        const auto start = juce::Time::getMillisecondCounterHiRes();
+        type (panel, words);
+        worst = std::max (worst, juce::Time::getMillisecondCounterHiRes() - start);
+    }
+    CHECK_NEAR ("a letter in the search, ms", worst, 0, 30);
+    CHECK (! panel.shown().empty() && panel.shown().size() < 95);
+    type (panel, {});
+    panel.list().selectRow (0);
+    for (int i = 0; i < 60; ++i) panel.keyPressed (down);
+    CHECK (panel.list().getSelectedRow() == 60 && panel.list().getRowContainingPosition (20, panel.list().getHeight() / 2) > 40); // it scrolls along
+}
+
+TEST ("plugin", "an empty board offers a ready one, and the input step once and never again")
+{
+    const Folder folder;
+    const auto before = ui::remembered::file();
+    ui::remembered::file() = folder.file.getChildFile ("Window.settings");
+    {
+        Opened o ("|", 900, 560);
+        o.p.boards().setFolder (folder.file);
+        auto& start = o.pedals().start();
+        CHECK (start.isVisible() && start.suggestsInput());
+        read (o);
+        keep (o, "start.png");
+        for (auto* b : { &start.chooseButton(), &start.inputButton() }) CHECK (o.window->getComponentAt (o.window->getLocalPoint (b, b->getLocalBounds().getCentre())) == b);
+        start.chooseButton().onClick();
+        CHECK (o.window->boards().isVisible());
+        o.window->keyPressed (enter); // two clicks to a sound
+        CHECK (o.p.board().order().count > 0 && ! ui::remembered::has (ui::remembered::setInput));
+        o.settle();
+        o.window->keyPressed (escape);
+        CHECK (! start.isVisible() && o.pedals().message().contains ("Set input") && ui::remembered::has (ui::remembered::setInput));
+        read (o);
+    }
+    {
+        Opened o ("|"); // the next project
+        CHECK (o.pedals().start().isVisible() && ! o.pedals().start().suggestsInput());
+        read (o);
+        o.p.board().setOrder (board ("isku.1 |"));
+        o.settle();
+        CHECK (! o.pedals().start().isVisible());
+        o.p.board().undo();
+        o.settle();
+        CHECK (o.pedals().start().isVisible());
+        juce::MemoryBlock state;
+        o.p.getStateInformation (state);
+        CHECK (! state.toString().contains ("suggested")); // it isn't the project's
+    }
+    ui::remembered::file().deleteFile();
+    {
+        Opened o ("|");
+        o.pedals().start().inputButton().onClick(); // whoever takes it isn't asked again
+        CHECK (o.window->inputPanel().shows() == ui::InputPanel::Shows::Listening && ! o.pedals().start().suggestsInput() && ui::remembered::has (ui::remembered::setInput));
+    }
+    ui::remembered::file() = before;
+}
+
+TEST ("plugin", "versions 1 to 4 keep the whole board, are saved with the project, and undo covers them")
+{
+    const Folder folder;
+    Opened o ("pakkanen.1 | kaiku.1", 900, 560);
+    auto& keeper = o.p.board();
+    auto& b = o.p.boards();
+    b.setFolder (folder.file);
+    b.load (b.all()[0]);
+    set (o.p, "amp_gain", 0.71f);
+    set (o.p, "quick_space", 0.8f);
+    set (o.p, "input_gain", 2.5f);
+    const auto click = [&] (int i) { o.window->versionButton (i).onClick(); o.settle(); };
+    const auto name = [&] (int i) { return o.window->versionButton (i).getTitle(); };
+    CHECK (name (0) == "Version 1, heard now" && name (1) == "Version 2, empty");
+    const auto one = keeper.capture (false);
+    const auto oneOrder = keeper.order();
+
+    click (1); // an empty one is a copy
+    CHECK (keeper.version() == 1 && keeper.capture (false) == one && keeper.order() == oneOrder && b.current().name == b.all()[0].name && b.current().changed);
+    CHECK (name (0) == "Version 1" && name (1) == "Version 2, heard now" && name (3) == "Version 4, empty");
+    keeper.setOrder (board ("halla.2 | usva.2 railo.1"));
+    set (o.p, "ped_halla_2_fuzz", 0.33f);
+    set (o.p, "ped_halla_2_mode", 1);
+    set (o.p, "ped_usva_2_on", 0);
+    set (o.p, "quick_space", 0.1f);
+    CHECK (keeper.setQuick (QuickMap { { { { "amp_sag", 0.3f } }, {}, {}, {}, {} } }));
+    const auto two = keeper.capture (false);
+    // All that stands on the board, with the quick knobs. A pedal on the shelf goes back to its defaults, as with a ready board.
+    const auto near = [&] (const BoardFile& a) { const auto now = keeper.capture (false); if (! (now == a)) std::cout << boardFileText (now) << boardFileText (a); return now == a; };
+    click (0);
+    CHECK (near (one) && keeper.order() == oneOrder && ! keeper.hasOwnQuick() && b.current().name == b.all()[0].name && b.current().changed);
+    click (1);
+    CHECK (near (two) && keeper.order() == board ("halla.2 | usva.2 railo.1") && keeper.hasOwnQuick());
+    CHECK_NEAR ("the input is the guitar's, dB", o.plain ("input_gain"), 2.5, 1e-4);
+
+    // One step of undo for a switch, also of what the button shows, and nothing is lost on the way.
+    keeper.undo();
+    o.settle();
+    CHECK (keeper.version() == 0 && near (one) && keeper.order() == oneOrder && name (0) == "Version 1, heard now" && keeper.hasVersion (1));
+    keeper.redo();
+    o.settle();
+    CHECK (keeper.version() == 1 && near (two));
+
+    // A copy goes to an empty one, over one that is there, and over the one that is heard.
+    const auto copies = [&] (int to) { return itemsOf (o.window->versionButton (to).menu()); };
+    CHECK (copies (3).size() == 3 && copies (3)[0].text == "Copy version 1 here" && copies (3)[0].isEnabled && ! copies (3)[2].isEnabled);
+    copies (3)[1].action();
+    o.settle();
+    CHECK (keeper.version() == 1 && keeper.hasVersion (3) && near (two));
+    keeper.undo();
+    CHECK (! keeper.hasVersion (3) && near (two) && keeper.version() == 1);
+    keeper.redo();
+    copies (1)[0].action();
+    CHECK (near (one) && keeper.version() == 1 && keeper.order() == oneOrder);
+    keeper.undo();
+    CHECK (near (two));
+
+    // The project keeps all of them.
+    juce::MemoryBlock state;
+    o.p.getStateInformation (state);
+    Opened other ("|");
+    other.p.setStateInformation (state.getData(), static_cast<int> (state.getSize()));
+    other.settle();
+    auto& k = other.p.board();
+    CHECK (k.version() == 1 && k.hasVersion (0) && ! k.hasVersion (2) && k.hasVersion (3) && other.window->versionButton (1).getTitle().contains ("heard"));
+    k.chooseVersion (0);
+    CHECK (k.capture (false) == one && k.order() == oneOrder && other.p.boards().current().changed && other.p.boards().current().name == b.all()[0].name);
+    k.chooseVersion (3);
+    CHECK (k.order() == board ("halla.2 | usva.2 railo.1") && k.hasOwnQuick());
+    // An older project has one, and one with nonsense in it too.
+    PluginProcessor old;
+    auto tree = old.parameters().copyState();
+    tree.setProperty ("version_now", 9, nullptr);
+    tree.setProperty ("version_2", "nonsense", nullptr);
+    juce::MemoryBlock text;
+    juce::AudioProcessor::copyXmlToBinary (*tree.createXml(), text);
+    old.setStateInformation (text.getData(), static_cast<int> (text.getSize()));
+    CHECK (old.board().version() == 3 && ! old.board().hasVersion (1));
+    old.setStateInformation (state.getData(), static_cast<int> (state.getSize()));
+    CHECK (old.board().version() == 1 && old.board().hasVersion (3));
+    read (o);
+    keep (o, "versions.png");
+}
+
+TEST ("plugin", "a switch between versions makes no click")
+{
+    // An even buzz, as in QuickTests.cpp
+    Buffer x (48000 * 10);
+    for (std::size_t i = 0; i < x.size(); ++i)
+    {
+        double v = 0;
+        for (int k = 1; k <= 12; ++k) v += std::sin (2 * 3.14159265358979 * 100 * k * static_cast<double> (i) / 48000 + 0.7 * k * k) / k;
+        x[i] = static_cast<float> (0.08 * v);
+    }
+    PluginProcessor p;
+    p.board().setOrder (board ("paine.1 | usva.1"));
+    p.setRateAndBufferSizeDetails (48000, 64);
+    p.prepareToPlay (48000, 64);
+    p.board().chooseVersion (1);
+    p.board().setOrder (board ("pakkanen.1 | kaiku.1"));
+    set (p, "quick_drive", 0.9f);
+    set (p, "amp_gain", 0.7f);
+    Buffer out;
+    std::vector<double> at;
+    for (int second = 0; second < 10; ++second)
+    {
+        if (second >= 2 && second % 2 == 0) { at.push_back (second); p.board().chooseVersion (1 - p.board().version()); }
+        const auto part = through (p, Buffer (x.begin() + second * 48000, x.begin() + (second + 1) * 48000), 64);
+        out.insert (out.end(), part.getReadPointer (0), part.getReadPointer (0) + part.getNumSamples());
+    }
+    int near = 0;
+    for (const auto& c : tkt::measure::clicks (out, 48000)) for (const double t : at) near += c.seconds > t - 0.01 && c.seconds < t + 0.5;
+    CHECK_NEAR ("clicks at a switch", near, 0, 0);
+}
+
+TEST ("plugin", "a quick knob's menu goes back to the middle, and to the usual map if there is another one")
+{
+    Opened o ("pakkanen.1 | usva.1");
+    auto& knob = o.pedals().quickKnob (0);
+    auto& parameter = o.parameter ("quick_drive");
+    const auto menu = [&] { return itemsOf (ui::parameterMenu (knob, parameter, [] {})); };
+    CHECK (menu().size() == 1 && menu()[0].text == "Reset to the middle");
+    set (o.p, "quick_drive", 0.9f);
+    menu()[0].action();
+    CHECK (juce::exactlyEqual (o.plain ("quick_drive"), 0.5f));
+    o.p.board().setQuick (someMap);
+    CHECK (menu().size() == 2 && menu()[1].text == "Back to the usual");
+    menu()[1].action();
+    CHECK (! o.p.board().hasOwnQuick() && menu().size() == 1);
+    o.p.board().undo();
+    CHECK (o.p.board().hasOwnQuick());
+    auto& other = *o.pedals().tileAt (0)->knobs()[0]; // any other knob as before
+    CHECK (itemsOf (ui::parameterMenu (other, o.parameter ("ped_pakkanen_1_drive"), [] {}))[0].text.startsWith ("Reset to 2"));
+}
+
+/** Read them: they are what people see. */
+TEST ("plugin", "what the quick knobs say on the ready boards")
+{
+    const Folder folder;
+    Opened o ("|", 900, 560);
+    o.p.boards().setFolder (folder.file);
+    for (const auto& e : std::vector (o.p.boards().all()))
+    {
+        o.p.boards().load (e);
+        o.settle();
+        std::cout << "    " << e.name << "\n";
+        for (int i = 0; i < kNumQuick; ++i)
+        {
+            auto& k = o.pedals().quickKnob (i);
+            std::cout << "      " << k.getHelpText() << "\n";
+            k.mouseEnter (mouse (k, {}, {}, {}));
+            read (o);
+            k.mouseExit (mouse (k, {}, {}, {}));
+        }
+    }
+}
+
+TEST ("plugin", "Kantele's key is dim where it does nothing, as Railo's is")
+{
+    Opened o ("| kantele.1");
+    auto* tile = o.pedals().tileOf ({ PedalType::Kantele, 1 });
+    auto& key = *tile->menus()[1];
+    for (const int mode : { 0, 1, 0 })
+    {
+        set (o.p, "ped_kantele_1_mode", static_cast<float> (mode));
+        CHECK (key.isDim() == (mode == 1) && key.getHelpText().contains ("Only Scale") == (mode == 1) && ! tile->menus()[0]->isDim());
+    }
+    set (o.p, "ped_kantele_1_on", 0);
+    CHECK (key.isDim());
+}
+
+TEST ("plugin", "an open menu can be read")
+{
+    Opened o ("pakkanen.1 |");
+    auto& look = o.window->getLookAndFeel();
+    const auto c = [&] (int id) { return look.findColour (id); };
+    using M = juce::PopupMenu;
+    CHECK (contrast (c (M::textColourId), c (M::backgroundColourId)) >= 4.5 && contrast (c (M::headerTextColourId), c (M::backgroundColourId)) >= 4.5);
+    CHECK (contrast (c (M::highlightedTextColourId), c (M::highlightedBackgroundColourId)) >= 4.5);
+    CHECK (contrast (c (juce::TextEditor::textColourId), c (juce::TextEditor::backgroundColourId)) >= 4.5 && contrast (ui::colours::dim, ui::colours::deep) >= 4.5);
+    // One that lies in the window, for a machine without a window manager
+    auto* m = menuFor (*o.window, o.parameter ("cab_model"));
+    auto list = m->list();
+    list.addSeparator();
+    list.addSectionHeader ("A header");
+    list.addItem (99, "Not now", false, false);
+    list.setLookAndFeel (&look);
+    list.showMenuAsync (juce::PopupMenu::Options().withParentComponent (o.window.get()).withTargetComponent (m).withInitiallySelectedItem (2));
+    keep (o, "menu.png");
+    CHECK (o.window->getNumChildComponents() > 1);
+    juce::PopupMenu::dismissAllActiveMenus();
 }
 
 /** Times are of the machine and its other work, so the shortest of many counts. */

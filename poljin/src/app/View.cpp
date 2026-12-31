@@ -334,8 +334,8 @@ View::View (Session& s) : session_ (s), sound_button_ (s.sound()), card_ (s.soun
     addChildComponent (shade_);
     shade_.addAndMakeVisible (card_);
     card_.setVisible (false);
-    open_.setHelpText ("Opens a board that you saved");
-    save_.setHelpText ("Saves the board with every knob in a file. Poljin remembers the board by itself between two starts");
+    open_.setHelpText ("Opens a file with a whole setup: the board, its versions and the input");
+    save_.setHelpText ("Saves the whole setup in a file: the board, its versions and the input. Poljin remembers it by itself between two starts");
     open_.onClick = [this] { askToOpen(); };
     save_.onClick = [this] { askToSave(); };
     settings_.onClick = [this] { showCard (! card_.isVisible()); };

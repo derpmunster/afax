@@ -44,6 +44,17 @@ LookAndFeel::LookAndFeel()
     setColour (AlertWindow::backgroundColourId, colours::felt);
     setColour (AlertWindow::textColourId, colours::light);
     setColour (AlertWindow::outlineColourId, colours::brass);
+    setColour (TextEditor::backgroundColourId, colours::deep);
+    setColour (TextEditor::textColourId, colours::light);
+    setColour (TextEditor::outlineColourId, colours::edge);
+    setColour (TextEditor::focusedOutlineColourId, colours::light);
+    setColour (TextEditor::shadowColourId, Colours::transparentBlack);
+    setColour (TextEditor::highlightColourId, colours::pressed);
+    setColour (TextEditor::highlightedTextColourId, colours::light);
+    setColour (CaretComponent::caretColourId, colours::light);
+    setColour (ListBox::backgroundColourId, Colours::transparentBlack);
+    setColour (ListBox::outlineColourId, Colours::transparentBlack);
+    setColour (ScrollBar::thumbColourId, colours::dim);
     setColour (juce::TextButton::buttonColourId, colours::raised);
     setColour (juce::TextButton::textColourOffId, colours::light);
 }
@@ -58,6 +69,13 @@ void LookAndFeel::drawPopupMenuBackgroundWithOptions (juce::Graphics& g, int w, 
     g.fillAll (colours::felt);
     g.setColour (colours::brass);
     g.drawRect (0, 0, w, h);
+}
+
+void LookAndFeel::drawPopupMenuItem (juce::Graphics& g, const juce::Rectangle<int>& area, bool isSeparator, bool isActive, bool isHighlighted, bool isTicked, bool hasSubMenu,
+                                     const juce::String& s, const juce::String& shortcut, const juce::Drawable* icon, const juce::Colour* c)
+{
+    const auto dim = colours::dim;
+    LookAndFeel_V4::drawPopupMenuItem (g, area, isSeparator, true, isActive && isHighlighted, isTicked, hasSubMenu, s, shortcut, icon, isActive ? c : &dim);
 }
 
 void LookAndFeel::drawCornerResizer (juce::Graphics& g, int w, int h, bool over, bool dragging)

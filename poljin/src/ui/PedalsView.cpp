@@ -106,6 +106,42 @@ private:
 };
 
 //==============================================================================
+StartCard::StartCard()
+{
+    setTitle ("An empty board");
+    choose_.setHelpText ("Opens the list of ready boards");
+    input_.setHelpText ("Listens to you play for five seconds and sets Input to suit your guitar");
+    addAndMakeVisible (choose_);
+    addChildComponent (input_);
+    setSize (width, 104);
+}
+
+void StartCard::setSuggestsInput (bool on)
+{
+    if (on == input_.isVisible()) return;
+    input_.setVisible (on);
+    setSize (width, on ? 146 : 104);
+    resized();
+    repaint();
+}
+
+void StartCard::resized()
+{
+    auto in = getLocalBounds().reduced (18, 0).withTrimmedTop (50);
+    for (auto* b : { &choose_, &input_ }) { b->setBounds (in.removeFromTop (34).withWidth (190)); in.removeFromTop (8); }
+}
+
+void StartCard::paint (juce::Graphics& g)
+{
+    draw::sheet (g, getLocalBounds().toFloat());
+    write (g, "Start here", getLocalBounds().reduced (18, 0).withTrimmedTop (12).withHeight (26).toFloat(), font (17, true), colours::light);
+    const auto beside = [&] (const TextButton& b, const char* words)
+    { if (b.isVisible()) write (g, words, b.getBounds().withX (b.getRight() + 14).withRight (getWidth() - 14).toFloat(), font (14), colours::soft); };
+    beside (choose_, "or build your own: drag a pedal up from the shelf, or double-click it");
+    beside (input_, "Strum hard for five seconds, and the pedals suit your guitar");
+}
+
+//==============================================================================
 PedalsView::PedalsView (BoardModel& m, CabinetModel& own) : model_ (m)
 {
     setOpaque (true);
@@ -130,12 +166,16 @@ PedalsView::PedalsView (BoardModel& m, CabinetModel& own) : model_ (m)
             if (! here) for (int other = 0; other < kNumQuick; ++other) if (quickKnob (other).hasKeyboardFocus (false)) attended_ = other;
             showHint();
         };
+        k->own = [this, knob = k.get()] (juce::PopupMenu& m)
+        {
+            m.addItem ("Reset to the middle", [safe = SafePointer<Knob> (knob)] { if (safe != nullptr) safe->reset(); });
+            if (model_.hasOwnQuick()) // what all five move, which a board or a project may bring along
+                m.addItem ("Back to the usual", [safe = SafePointer<PedalsView> (this)] { if (safe != nullptr) safe->model_.setQuick ({}); });
+        };
         k->setExplicitFocusOrder (kMaxOnBoard + 3 + i);
         addAndMakeVisible (*k);
     }
-    undo_.onClick = [this] { model_.undo(); refresh(); };
-    redo_.onClick = [this] { model_.redo(); refresh(); };
-
+    addChildComponent (start_);
     model_.addChangeListener (this);
     setSize (minWidth, minHeight);
     amp_ = std::make_unique<AmpTile> (*this, model_.parameters());
@@ -169,6 +209,7 @@ int PedalsView::placeUnder (Point<int> centre, int last) const
 void PedalsView::resized()
 {
     columns_ = juce::jlimit (7, kMaxOnBoard + 2, (getWidth() - 2 * capWidth + gapX) / (Tile::width + gapX));
+    start_.setCentrePosition (getWidth() / 2, cell (columns_).y + Tile::height / 2);
 
     auto below = shelfBounds().withTrimmedTop (titleHeight).withTrimmedBottom (5).reduced (24, 0);
     for (auto& k : quick_) k->setBounds (below.removeFromLeft (quickWidth));
@@ -275,8 +316,7 @@ void PedalsView::refresh()
         k.setDim (! quickMoves (i, map, o));
         k.setHelpText (quickWords (i, map, o));
     }
-    undo_.setEnabled (model_.canUndo());
-    redo_.setEnabled (model_.canRedo());
+    start_.setVisible (o.count == 0 && ! drag_);
     if (chosen_ >= 0)
     {
         int at = -1;
@@ -586,9 +626,9 @@ void PedalsView::hover (Tile* t, const juce::String& help)
     showHint();
 }
 
-void PedalsView::say (const juce::String& s)
+void PedalsView::say (const juce::String& s, double seconds)
 {
-    messageLeft_ = 4;
+    messageLeft_ = seconds;
     if (std::exchange (message_, s) == s) return;
     showHint();
     juce::AccessibilityHandler::postAnnouncement (s, juce::AccessibilityHandler::AnnouncementPriority::high);
@@ -648,9 +688,9 @@ void PedalsView::paint (juce::Graphics& g)
     v.wood = &wood_;
     draw::board (g, v);
 
-    if (lastCell() < columns_ && ! drag_)
+    if (lastCell() < columns_ && ! drag_ && count_ > 0)
         draw::plate (g, cellBounds (columns_).withX (0).withWidth (getWidth()).toFloat(),
-                     count_ == 0 ? "The board is empty. Drag a pedal up from the shelf, or double-click it" : "Room for " + juce::String (kMaxOnBoard - count_) + " more", 15.0f);
+                     "Room for " + juce::String (kMaxOnBoard - count_) + " more", 15.0f);
 
     auto title = v.shelf.withHeight (static_cast<float> (titleHeight)).withTrimmedTop (3).reduced (24.0f, 0.0f);
     write (g, juce::String (order().count) + " of " + juce::String (kMaxOnBoard) + " pedals", title.removeFromRight (110.0f), font (13.0f), colours::soft, juce::Justification::centredRight);

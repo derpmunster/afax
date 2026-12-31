@@ -29,7 +29,8 @@ void showMenu (juce::Component& control, std::optional<juce::Point<int>> mouse, 
         if (auto* host = editor->getHostContext())
             hosts = host->getContextMenuForParameter (&parameter);
 
-    if (hosts != nullptr)
+    const auto* more = dynamic_cast<Knob*> (&control);
+    if (hosts != nullptr && (more == nullptr || ! more->own))
     {
         hosts->showNativeMenu (editor->getLocalPoint (&control, mouse.value_or (control.getLocalBounds().getCentre())));
         return;
@@ -45,11 +46,17 @@ void showMenu (juce::Component& control, std::optional<juce::Point<int>> mouse, 
 juce::PopupMenu parameterMenu (juce::Component& control, juce::RangedAudioParameter& parameter, std::function<void()> reset, const juce::HostProvidedContextMenu* host)
 {
     juce::PopupMenu menu;
+    const auto* own = dynamic_cast<Knob*> (&control);
     if (host != nullptr)
+    {
         menu = host->getEquivalentPopupMenu();
+        menu.addSeparator();
+        if (own != nullptr && own->own) own->own (menu);
+    }
     else
     {
         menu.addSectionHeader (parameter.getName (64));
+        if (own != nullptr && own->own) { own->own (menu); return menu; }
         const double def = parameter.convertFrom0to1 (parameter.getDefaultValue());
         auto* slider = dynamic_cast<juce::Slider*> (&control); // it may have words of its own
         menu.addItem ("Reset to " + (slider != nullptr ? slider->getTextFromValue (def) : shownValue (parameter, def)), std::move (reset));
@@ -486,7 +493,7 @@ juce::Rectangle<float> LevelBar::track() const
 void LevelBar::resized()
 {
     Slider::resized();
-    setMouseDragSensitivity (juce::jmax (1, juce::roundToInt (track().getWidth()))); // the handle stays under the finger
+    setMouseDragSensitivity (juce::jmax (160, juce::roundToInt (track().getWidth()))); // on a short one the hand goes farther than the handle, or no level could be hit
 }
 
 void LevelBar::mouseDown (const juce::MouseEvent& e)

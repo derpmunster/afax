@@ -225,7 +225,7 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& audio, juce::MidiB
     }
 }
 
-juce::AudioProcessorEditor* PluginProcessor::createEditor() { return new ui::Window (*this, board_, ownCabinet_, ears_); }
+juce::AudioProcessorEditor* PluginProcessor::createEditor() { return new ui::Window (*this, board_, ownCabinet_, ears_, boards_); }
 
 void PluginProcessor::getStateInformation (juce::MemoryBlock& block)
 {

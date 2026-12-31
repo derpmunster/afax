@@ -149,26 +149,35 @@ PedalTile::PedalTile (Hand& h, poljin::PedalId p, juce::AudioProcessorValueTreeS
         menus_.push_back (std::make_unique<MenuSwitch> (*state.getParameter (parameterId (p, menu.id)), std::move (places), name() + " " + text (menu.name).toLowerCase()));
         add (*menus_.back());
     }
-    if (p.type == PedalType::Railo)
+    if (keyMode() >= 0)
     {
         onMode_ = std::make_unique<juce::ParameterAttachment> (*state.getParameter (parameterId (p, "mode")),
-                                                               [this] (float v) { mode_ = juce::jlimit (0, 2, juce::roundToInt (v)); sayRailo(); showLit(); });
+                                                               [this] (float v) { mode_ = juce::jlimit (0, pedalInfo (pedal->type).menus[0].count - 1, juce::roundToInt (v)); sayRailo(); showLit(); });
         onMode_->sendInitialUpdate();
     }
     showLit();
     resized();
 }
 
-/** The key does nothing outside of Harmony. It is dim then, and says why. It can still be set. */
+/** Kantele's Scale is its first mode, and Chord follows what is played. */
+int PedalTile::keyMode() const noexcept { return pedal->type == PedalType::Railo ? railo::harmony : pedal->type == PedalType::Kantele ? 0 : -1; }
+
+/** The key does nothing outside of one mode. It is dim then, and says why. It can still be set. */
 void PedalTile::lit (bool on)
 {
     Tile::lit (on);
     for (auto& m : menus_) m->setDim (! on);
-    if (pedal->type == PedalType::Railo && menus_.size() > 1) menus_[1]->setDim (! on || mode_ != railo::harmony);
+    if (keyMode() < 0 || menus_.size() < 2) return;
+    const bool used = mode_ == keyMode();
+    menus_[1]->setDim (! on || ! used);
+    menus_[1]->setHelpText (used ? juce::String ("The key of the song. Follow finds it as you play, Hold keeps the one it has")
+                                 : "The key does nothing in this mode. Only " + text (pedalInfo (pedal->type).menus[0].places[static_cast<std::size_t> (keyMode())]) + " needs it");
 }
 
 void PedalTile::sayRailo()
 {
+    if (pedal->type == PedalType::Kantele && ! menus_.empty()) menus_[0]->setHelpText ("Scale lets the strings of the key ring, and Chord only the notes that you play");
+    if (pedal->type != PedalType::Railo) return;
     static constexpr const char* help[3][2] {
         { "How much there is of the octave below", "How much there is of the octave above" },
         { "The harmony below what you play: off, 3rd, 4th, 5th, 6th, 7th or octave, in the key", "The harmony above what you play: off, 3rd, 4th, 5th, 6th, 7th or octave, in the key" },
@@ -180,10 +189,7 @@ void PedalTile::sayRailo()
         if (mode_ == railo::octaves) knob.setWords ({}, {});
         else knob.setWords ([m = mode_] (double v) { return railo::shown (m, v); }, [m = mode_] (double v) { return railo::spoken (m, v); });
     }
-    if (menus_.size() < 2) return;
-    menus_[0]->setHelpText ("Octaves adds an octave, Harmony a voice in the key, and Bend moves the pitch");
-    menus_[1]->setHelpText (mode_ == railo::harmony ? "The key of the song. Follow finds it as you play, Hold keeps the one it has"
-                                                    : "The key does nothing in this mode. Only Harmony needs it");
+    if (! menus_.empty()) menus_[0]->setHelpText ("Octaves adds an octave, Harmony a voice in the key, and Bend moves the pitch");
 }
 
 void PedalTile::resized()
@@ -205,7 +211,7 @@ void PedalTile::resized()
             row.removeFromLeft (gap);
         }
     }
-    if (knobs().size() > 4) layKnobs (area, { 2, 2, 2 });
+    if (knobs().size() > 4) layKnobs (area.withTrimmedTop (5), { 2, 2, 2 }); // their scales keep off the picture
     else if (! knobs().empty()) layKnobs (area, { 2, 2 });
 }
 
