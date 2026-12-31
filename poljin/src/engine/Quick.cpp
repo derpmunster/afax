@@ -26,9 +26,9 @@ constexpr Gives kGives[] {
     { PedalType::Halla,     Body,   "body",    0.25f },
     { PedalType::Isku,      Body,   "body",    0.2f },
     { PedalType::Napa,      Body,   "low",     0.15f },
-    { PedalType::Pakkanen,  Bite,   "tone",    0.25f },
-    { PedalType::Ahjo,      Bite,   "high",    0.2f },
-    { PedalType::Halla,     Bite,   "tone",    0.25f },
+    { PedalType::Pakkanen,  Bite,   "tone",    0.2f },
+    { PedalType::Ahjo,      Bite,   "high",    0.125f },
+    { PedalType::Halla,     Bite,   "tone",    0.125f },
     { PedalType::Napa,      Bite,   "bite",    0.15f },
     { PedalType::Tuisku,    Motion, "depth",   0.4f }, // of 0.8: from a gentle one to all the way down
     { PedalType::Revontuli, Motion, "blend",   0.3f },
@@ -44,6 +44,9 @@ constexpr Gives kGives[] {
     { PedalType::Jarvenjaa, Space,  "repeats", 0.15f },
 };
 
+/** Of the amp's Master, against what Drive and Bite make louder. */
+constexpr float kLessDrive = -0.05f, kLessDirty = -0.015f, kLessBite = -0.045f;
+
 std::string quoted (std::string_view s) { return "'" + std::string (s) + "'"; }
 
 } // namespace
@@ -55,18 +58,25 @@ QuickMap usualQuick (const BoardOrder& board)
     {
         if (auto& to = map[static_cast<std::size_t> (q)]; to.size() < kMostTargets) to.push_back ({ std::move (id), amount });
     };
+    // A drive pedal has a tone of its own, and what it makes brighter comes out louder too. With all the knobs that a board
+    // without one turns for Bite, metal boards moved by up to 18 LU from end to end. So then the amp does less, the equalizer nothing, and the
+    // Master goes a little the other way, by 1 or 2 dB on every amp.
+    const auto isDrive = [] (PedalId p) { return p.type == PedalType::Pakkanen || p.type == PedalType::Ahjo || p.type == PedalType::Halla; };
+    const bool dirty = std::any_of (board.pedals.begin(), board.pedals.begin() + board.count, isDrive);
     // The amp hears everything, so it always has a place.
-    add (Drive, "amp_gain", 0.2f);
+    add (Drive, "amp_gain", dirty ? 0.15f : 0.25f);
+    add (Drive, "amp_master", dirty ? kLessDirty : kLessDrive);
     add (Body, "amp_bass", 0.25f);
-    add (Bite, "amp_treble", 0.2f);
-    add (Bite, "amp_presence", 0.2f);
+    if (! dirty) add (Bite, "amp_treble", 0.175f);
+    add (Bite, "amp_presence", dirty ? 0.125f : 0.175f);
+    if (dirty) add (Bite, "amp_master", kLessBite);
     for (const bool first : { true, false })
         for (int i = 0; i < board.count; ++i)
         {
             const auto pedal = board.pedals[static_cast<std::size_t> (i)];
             std::array<bool, static_cast<std::size_t> (kNumQuick)> seen {};
             for (const auto& g : kGives)
-                if (g.pedal == pedal.type && std::exchange (seen[static_cast<std::size_t> (g.quick)], true) != first)
+                if (g.pedal == pedal.type && ! (dirty && g.pedal == PedalType::Napa && g.quick == Bite) && std::exchange (seen[static_cast<std::size_t> (g.quick)], true) != first)
                     add (g.quick, "ped_" + std::string (pedalInfo (g.pedal).id) + "_" + std::to_string (pedal.copy) + "_" + std::string (g.knob), g.amount);
         }
     return map;
