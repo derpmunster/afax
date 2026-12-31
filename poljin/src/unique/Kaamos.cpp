@@ -230,7 +230,7 @@ private:
         wet_.go (wetFor (knobs_[Blend].now()), samples);
         side_.go (0.8 * knobs_[Width].now(), samples);
         door_.go (door(), samples);
-        const double lift = 0.89 * std::sqrt (std::clamp (in_ / out_, 0.25, 8.0));
+        const double lift = 0.88 * std::sqrt (std::clamp (in_ / out_, 0.25, 8.0));
         lift_.go (lift + hold_ * (1 - lift), samples);
     }
     double door() const noexcept { return (1 - hold_) * eased (risen_) * (shut_ > 0 ? eased (shut_) : 1); }

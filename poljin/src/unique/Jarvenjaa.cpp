@@ -12,6 +12,57 @@ using namespace tkt::tone;
 
 namespace {
 
+/** Keeps the peaks of the chirps near those of the playing: never more than some 2.5 dB over the highest peak that went in, whatever the knobs
+    say. It hears them 2.3 ms before it gives them, so its gain has gone down when one comes; it comes back in 60 ms. A dry sound that
+    rings on isn't touched by any of it. */
+class Ceiling
+{
+public:
+    void prepare (double rate) noexcept
+    {
+        back_ = perSample (0.060, rate / kPart);
+        falls_ = std::pow (10.0, -1.5 / 20 * kPart / rate); // 1.5 dB a second, no faster than repeats die away
+        clear();
+    }
+    void clear() noexcept { line_ = {}; need_.fill (0); at_ = 0; most_ = peak_ = 0; gain_ = from_ = to_ = 1; }
+    /** A peak of what goes in. */
+    void hear (double loud) noexcept { peak_ = std::max (peak_, loud); }
+    /** The middle and what one side has more than it. */
+    D2 operator() (double middle, double side) noexcept
+    {
+        most_ = std::max (most_, std::abs (middle) + std::abs (side));
+        auto& z = line_[at_];
+        const D2 y = z;
+        z = D2 (middle, side);
+        const auto k = at_ % kPart;
+        gain_ = from_ + (to_ - from_) * static_cast<double> (k + 1) / kPart;
+        if (++at_ == kLine) at_ = 0;
+        if (k + 1 == kPart) next();
+        return y * D2 (gain_);
+    }
+
+private:
+    static constexpr std::size_t kPart = 8, kParts = 7, kLine = kPart * kParts;
+    void next() noexcept
+    {
+        const double top = 1.29 * peak_, u = most_ / std::max (top, 1e-9);
+        most_ = 0;
+        peak_ *= falls_;
+        for (std::size_t i = 0; i + 1 < kParts; ++i) need_[i] = need_[i + 1];
+        need_[kParts - 1] = u <= kKnee ? 0 : std::log ((kKnee + (1 - kKnee) * std::tanh ((u - kKnee) / (1 - kKnee))) / u);
+        // need_[0] is about the part that is given next, need_[1] about the one after it, whose first sample this ramp ends at.
+        double least = std::min (need_[0], need_[1]);
+        for (std::size_t i = 2; i < kParts; ++i) least = std::min (least, need_[i] * static_cast<double> (kParts - i) / (kParts - 1));
+        from_ = to_;
+        to_ = std::min (std::exp (least), to_ + (1 - to_) * back_);
+    }
+    static constexpr double kKnee = 0.6;
+    std::array<D2, kLine> line_ {};
+    std::array<double, kParts> need_ {};
+    std::size_t at_ = 0;
+    double most_ = 0, peak_ = 0, gain_ = 1, from_ = 1, to_ = 1, back_ = 1, falls_ = 1;
+};
+
 /** Every stroke is a crack in the ice: the sheet bends it into a chirp, and a plain delay says how far away it was. What comes back goes through
     the same sheet once more, so every repeat is a longer chirp than the one before. */
 class Jarvenjaa final : public Processor
@@ -41,6 +92,7 @@ public:
         opens_ = perSample (0.0006, low_);
         shuts_ = perSample (0.009, low_);
         fade_ = 1 / (0.050 * low_);
+        ceiling_.prepare (low_);
         reset();
     }
     void reset() noexcept override
@@ -82,6 +134,7 @@ public:
             hand_.write (static_cast<float> (clean));
             if (hand_.takeStruck()) open_ = static_cast<int> (0.011 * low_); // 5 ms of it are before the stroke
             loudest_ = std::max (loudest_, loud);
+            ceiling_.hear (std::max (std::abs (x.left()), std::abs (x.right())));
             if (at_ == 0) onTick();
             at_ = (at_ + 1) % tick_;
             if (down_ (D2 (0.5 * (x.left() + x.right())))) crack();
@@ -115,6 +168,7 @@ private:
         open_ = 0;
         gate_ = 0;
         back_ = 0;
+        ceiling_.clear();
         fading_ = 1;
         loudest_ = 0;
     }
@@ -139,12 +193,13 @@ private:
             return fading_ >= 1 ? y : y * eased (fading_) + static_cast<double> (far_.at<true> (0, was_ + more)) * (1 - eased (fading_));
         };
         const double y = bounded (heard (0)); // the sheet can gather a long sound into one point
-        back_ = y;
         // The same once more a little later, on one side added and on the other taken away: wide, and gone in mono.
         const double other = 0.55 * bounded (heard (apart_));
         if (fading_ < 1) fading_ = std::min (1.0, fading_ + fade_);
         loudest_ = std::max (loudest_, std::abs (static_cast<double> (bent)));
-        up_.push (static_cast<float> (y + other), static_cast<float> (y - other));
+        const D2 given = ceiling_ (y, other);
+        back_ = given.left();
+        up_.push (static_cast<float> (given.left() + given.right()), static_cast<float> (given.left() - given.right()));
     }
     /** As it is up to 8, 18 dB over full scale, and never over 24. */
     static double bounded (double x) noexcept
@@ -192,6 +247,7 @@ private:
     ice::Sheet sheet_;
     Memory<float, 1> before_, far_;
     Biquad bright_, dark_, thin_;
+    Ceiling ceiling_;
     Ramp crack_, base_, again_, dry_, wet_;
     double rate_ = 48000, low_ = 24000, always_ = 0, gate_ = 0, opens_ = 1, shuts_ = 1, back_ = 0, fading_ = 1, fade_ = 1, loudest_ = 0, quiet_ = 0, iceFor_ = -1, toneFor_ = -1;
     int tick_ = 16, every_ = 2, at_ = 0, place_ = 0, early_ = 0, apart_ = 1, open_ = 0, now_ = 1, was_ = 1;

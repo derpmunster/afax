@@ -100,7 +100,7 @@ public:
 
 private:
     enum Knob { Ring, Touch, Range, Tone, Blend, kKnobs };
-    static constexpr double kNothing = 1.0e-7, kBurst = 0.070, kWet = 0.47;
+    static constexpr double kNothing = 1.0e-7, kBurst = 0.070, kWet = 0.456;
     static constexpr int kTouched = 6;
 
     static void give (D2 y, float& l, float& r) noexcept { l = static_cast<float> (y.left()); r = static_cast<float> (y.right()); }

@@ -1789,6 +1789,34 @@ TEST ("unique", "Jarvenjaa: Distance is a plain delay, and every repeat is a lon
     CHECK_NEAR ("the third against the first", gap[2] / gap[0], 3, 0.25);
 }
 
+TEST ("unique", "Jarvenjaa: no chirp stands more than 3 dB over the highest peak that went in, at any setting")
+{
+    std::vector<std::pair<std::string, Buffer>> all;
+    auto x = silence (6);
+    for (int k = 0; k < 8; ++k) { if (k % 3 == 0) chord (x, 0.2 + 0.5 * k, 0.45, { 40, 47, 52, 56, 59, 64 }); else pluck (x, 0.2 + 0.5 * k, 0.45, hzOf (45 + 5 * k)); }
+    for (auto& v : x) v *= 4; // hot
+    all.push_back ({ "picks and strums", x });
+    for (const auto& t : takes()) if (t.name == "P3_09" || t.name == "P3_10" || t.name == "P3_12") all.push_back ({ t.name, t.x });
+    const auto peak = [] (const Buffer& b) { float most = 0; for (const float v : b) most = std::max (most, std::abs (v)); return 20 * std::log10 (static_cast<double> (most)); };
+    for (const auto& [name, in] : all)
+    {
+        double most = -99, usual = -99;
+        for (const Place& at : { kStrokes, kAlways })
+            for (const auto& turns : { Turns {}, Turns { { Crack, 1 } }, Turns { { Crack, 1 }, { Ice, 0 }, { Distance, 0 }, { IceTone, 1 } }, Turns { { Crack, 1 }, { Ice, 1 }, { Repeats, 1 } }, Turns { { Crack, 1 }, { Ice, 0 }, { Distance, 0 }, { Repeats, 1 }, { IceTone, 1 } } })
+            {
+                auto wet = turns;
+                wet.push_back ({ IceBlend, 1 });
+                const auto out = both (*make (at, wet), in);
+                const double by = std::max (peak (out.l), peak (out.r)) - peak (in);
+                most = std::max (most, by);
+                if (turns.empty()) usual = std::max (usual, by);
+            }
+        std::cout << "    " << name << ", peak " << peak (in) << " dBFS: the chirps' peaks against it, default " << usual << " dB, at the most " << most << " dB\n";
+        CHECK (most < 3);
+        CHECK (most > -6); // and Crack is still one
+    }
+}
+
 TEST ("unique", "Jarvenjaa: Repeats end, also at the top")
 {
     auto x = silence (45);
