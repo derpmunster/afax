@@ -144,3 +144,37 @@ jobs:
           path: ${{ matrix.artifact }}.zip
           retention-days: 14
           if-no-files-found: error
+
+  # The Quick Start, the manual and the Boards Reference, made from the program itself. It stops if a text is missing.
+  manual:
+    name: Manual
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Linux dependencies
+        run: tools/ci/install-linux.sh
+
+      - name: Cache dependencies
+        uses: actions/cache@v4
+        with:
+          path: build/_deps
+          key: poljin-deps-${{ runner.os }}-${{ hashFiles('poljin/cmake/Plugin.cmake', 'poljin/fl/CMakeLists.txt', 'poljin/cmake/OwnAmp.cmake') }}
+
+      - name: Build the pages
+        run: |
+          cmake -S poljin -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DPOLJIN_LTO=OFF
+          cmake --build build --target poljin_manual_dump --parallel 4
+          xvfb-run -a build/tools/manual/poljin_manual_dump manual-data
+          python3 poljin/tools/manual/build_manual.py manual-data manual-out
+          pw="$RUNNER_TEMP/playwright"
+          mkdir -p "$pw"
+          (cd "$pw" && npm init -y > /dev/null && npm install --silent playwright@1 && npx playwright install --with-deps chromium)
+          NODE_PATH="$pw/node_modules" node poljin/tools/manual/pdf.js manual-out
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Poljin-Manual
+          path: manual-out/
+          retention-days: 14
+          if-no-files-found: error

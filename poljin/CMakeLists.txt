@@ -45,6 +45,7 @@ if(POLJIN_BUILD_TESTS)
 endif()
 if(POLJIN_BUILD_PLUGIN)
     include(cmake/Plugin.cmake)
+    add_subdirectory(tools/manual) # poljin_manual_dump, only when it is asked for
 endif()
 if(POLJIN_BUILD_TESTS)
     add_subdirectory(tests)
