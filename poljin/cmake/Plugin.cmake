@@ -4,7 +4,7 @@ set(FETCHCONTENT_QUIET OFF)
 FetchContent_Declare(JUCE GIT_REPOSITORY https://github.com/juce-framework/JUCE.git GIT_TAG 8.0.15 GIT_SHALLOW TRUE)
 FetchContent_MakeAvailable(JUCE)
 
-set(POLJIN_FORMATS VST3)
+set(POLJIN_FORMATS VST3 Standalone)
 if(APPLE)
     list(APPEND POLJIN_FORMATS AU)
 endif()
@@ -24,6 +24,8 @@ juce_add_plugin(Poljin
     IS_MIDI_EFFECT FALSE
     EDITOR_WANTS_KEYBOARD_FOCUS FALSE
     COPY_PLUGIN_AFTER_BUILD FALSE
+    MICROPHONE_PERMISSION_ENABLED TRUE
+    MICROPHONE_PERMISSION_TEXT "Poljin needs to hear your guitar. macOS calls every audio input a microphone."
     VST3_CATEGORIES Fx Distortion
     AU_MAIN_TYPE kAudioUnitType_Effect)
 
@@ -42,6 +44,12 @@ endif()
 target_link_libraries(Poljin
     PRIVATE PoljinFonts juce::juce_audio_utils
     PUBLIC poljin_engine juce::juce_recommended_config_flags $<$<BOOL:${POLJIN_LTO}>:juce::juce_recommended_lto_flags>)
+
+# The app of its own. JUCE's part of it is only the start of the program; the rest is in src/app, and in no plugin.
+file(GLOB poljin_app_sources CONFIGURE_DEPENDS src/app/*.cpp src/app/*.h)
+target_sources(Poljin_Standalone PRIVATE ${poljin_app_sources})
+target_include_directories(Poljin_Standalone PRIVATE $<TARGET_PROPERTY:Poljin,INCLUDE_DIRECTORIES>)
+target_compile_definitions(Poljin_Standalone PRIVATE JUCE_USE_CUSTOM_PLUGIN_STANDALONE_APP=1)
 
 FetchContent_Declare(clap-juce-extensions
     GIT_REPOSITORY https://github.com/free-audio/clap-juce-extensions.git

@@ -178,10 +178,10 @@ void InputPanel::update (double seconds)
     {
         step.cancel();
         stopTimer();
-        show (Shows::Unheard, "No guitar was heard", "Check the cable and the input of this track. Nothing was changed");
+        show (Shows::Unheard, "No guitar was heard", model_.isApp() ? "Check the cable and Audio settings. Nothing was changed" : "Check the cable and the input of this track. Nothing was changed");
         return;
     }
-    if (still_ > 2) show (Shows::Listening, "Waiting for sound", "Your host is not sending any. Press play or turn on monitoring");
+    if (still_ > 2) show (Shows::Listening, "Waiting for sound", model_.isApp() ? "No audio device is running. Look in Audio settings" : "Your host is not sending any. Press play or turn on monitoring");
     else if (still_ <= 0) show (Shows::Listening, "Play hard for five seconds", "Strum all the strings as hard as you ever will");
     if (const float p = step.progress(); ! juce::exactlyEqual (view_.progress.value_or (0.0f), p)) { view_.progress = p; repaint(); }
 }

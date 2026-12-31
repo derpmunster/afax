@@ -57,10 +57,10 @@ static constexpr std::array<PedalInfo, kNumPedalTypes> table { {
     { PedalType::Usva, "usva", "Usva", "Reverb", "Reverb from a small room to a frozen drone",
       { { { "size", "Size", 0.45f }, { "decay", "Decay", 0.4f }, { "tone", "Tone", 0.4f }, { "delay", "Pre-delay", 0.1f }, { "blend", "Blend", 0.25f } } }, 5,
       { { { "mode", "Mode", { "Room", "Frozen", "Plate", "Hall", "Hall 1978" }, 5 } } }, 1, true },
-    // No twin in Takatalvi. The menu `version` is TEMPORARY: it goes away when Eetu has picked one by ear, before the first release.
+    // No twin in Takatalvi.
     { PedalType::Hoyry, "hoyry", "Höyry", "Steam", "Steam that builds under a held note, whistles and hisses out",
       { { { "steam", "Steam", 0.5f }, { "pressure", "Pressure", 0.5f }, { "whistle", "Whistle", 0.4f }, { "valve", "Valve", 0.5f }, { "tone", "Tone", 0.5f }, { "blend", "Blend", 0.5f } } }, 6,
-      { { { "mode", "Mode", { "Kettle", "Locomotive" }, 2 }, { "version", "Version", { "A", "B", "C" }, 3 } } }, 2, false },
+      { { { "mode", "Mode", { "Kettle", "Locomotive" }, 2 } } }, 1, false },
 } };
 
 const std::array<PedalInfo, kNumPedalTypes>& pedalTable() noexcept { return table; }
@@ -139,9 +139,8 @@ std::unique_ptr<Processor> makePedal (PedalType t)
     }
     if (t == PedalType::Hoyry)
     {
-        const int steam = v->add ({ makeSteam(), kSteamPlace, kSteamModes * kSteamVersions });
-        for (int version = 0; version < kSteamVersions; ++version)
-            for (int mode = 0; mode < kSteamModes; ++mode) v->at (mode, version, steam, mode + kSteamModes * version);
+        const int steam = v->add ({ makeSteam(), kSteamPlace, kSteamModes });
+        for (int mode = 0; mode < kSteamModes; ++mode) v->at (mode, 0, steam, mode);
     }
     return v;
 }

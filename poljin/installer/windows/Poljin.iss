@@ -49,10 +49,10 @@ SetupLogging=yes
 [Messages]
 SetupWindowTitle=Poljin {#AppVersion}
 WelcomeLabel1=Poljin {#AppVersion}
-WelcomeLabel2=Guitar pedals, amps and cabinets in one plugin. This is a test version.%n%nThis puts it where FL Studio and your other music programs look for plugins. An older Poljin is replaced.%n%nClose your music program before you go on.
+WelcomeLabel2=Guitar pedals, amps and cabinets, as a plugin and as an app of its own. This is a test version.%n%nThis puts the plugin where FL Studio and your other music programs look for it. An older Poljin is replaced.%n%nClose Poljin and your music program before you go on.
 FinishedHeadingLabel=Poljin is ready
 FinishedLabelNoIcons=FL Studio: open Options, Manage plugins, and click Find installed plugins. Poljin is then among the effects.%n%nOther programs: start them again. If Poljin doesn't show up, let them scan for new plugins.
-FinishedLabel=FL Studio: open Options, Manage plugins, and click Find installed plugins. Poljin is then among the effects.%n%nOther programs: start them again. If Poljin doesn't show up, let them scan for new plugins.
+FinishedLabel=The app: open Poljin from the Start menu.%n%nFL Studio: open Options, Manage plugins, and click Find installed plugins. Poljin is then among the effects.%n%nOther programs: start them again. If Poljin doesn't show up, let them scan for new plugins.
 ClickFinish=
 
 [Types]
@@ -60,9 +60,13 @@ Name: "full"; Description: "Everything"
 Name: "custom"; Description: "Only what I choose"; Flags: iscustom
 
 [Components]
+Name: "app"; Description: "The Poljin app, to play without a music program"; Types: full custom
 Name: "vst3"; Description: "VST3 plugin, for nearly every music program"; Types: full custom
 Name: "fl"; Description: "FL Studio plugin, in FL Studio's own format"; Types: full custom
 Name: "clap"; Description: "CLAP plugin, for Bitwig, Reaper and others"; Types: full custom
+
+[Tasks]
+Name: "desktopicon"; Description: "Put an icon for the Poljin app on the desktop"; Components: app; Flags: unchecked
 
 [InstallDelete]
 ; The old plugin goes first, whether it is a folder or a single file copied there by hand.
@@ -70,6 +74,7 @@ Type: filesandordirs; Name: "{commoncf64}\VST3\Poljin.vst3"; Components: vst3
 Type: filesandordirs; Name: "{commoncf64}\CLAP\Poljin.clap"; Components: clap
 
 [Files]
+Source: "{#Files}\Poljin.exe"; DestDir: "{app}"; Components: app; Flags: ignoreversion
 Source: "{#Files}\Poljin.vst3\*"; DestDir: "{commoncf64}\VST3\Poljin.vst3"; Components: vst3; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "{#Files}\Poljin.clap"; DestDir: "{commoncf64}\CLAP"; Components: clap; Flags: ignoreversion
 #sub FlFile
@@ -77,6 +82,10 @@ Source: "{#Files}\FL Studio\Poljin\*"; DestDir: "{code:FlTarget|{#Slot}}"; Compo
 #endsub
 #define Slot
 #for {Slot = 0; Slot < FlSlots; Slot++} FlFile
+
+[Icons]
+Name: "{autoprograms}\Poljin"; Filename: "{app}\Poljin.exe"; Components: app
+Name: "{autodesktop}\Poljin"; Filename: "{app}\Poljin.exe"; Components: app; Tasks: desktopicon
 
 [UninstallDelete]
 ; Setup leaves a folder that was there before it, so one made by hand would stay behind empty.
@@ -219,7 +228,7 @@ begin
     SuppressibleMsgBox('Tick at least one FL Studio. If you do not want the plugin, go back and untick it there.', mbInformation, MB_OK, IDOK);
 end;
 
-{ A plugin that is open in a music program can't be replaced. }
+{ A plugin that is open in a music program can't be replaced, and neither can the app while it runs. }
 function InUse(FileName: String): Boolean;
 var
   Stream: TFileStream;
@@ -244,6 +253,7 @@ begin
             and (InUse(ExpandConstant('{commoncf64}\VST3\Poljin.vst3\Contents\x86_64-win\Poljin.vst3'))
                  or InUse(ExpandConstant('{commoncf64}\VST3\Poljin.vst3')));
   Result := Result or (WizardIsComponentSelected('clap') and InUse(ExpandConstant('{commoncf64}\CLAP\Poljin.clap')));
+  Result := Result or (WizardIsComponentSelected('app') and InUse(ExpandConstant('{app}\Poljin.exe')));
   if WizardIsComponentSelected('fl') then
     for I := 0 to FlFolders.Count - 1 do
       Result := Result or (UseFl(I) and InUse(FlTarget(IntToStr(I)) + '\Poljin_x64.dll'));
@@ -256,7 +266,7 @@ begin
   if CurStep <> ssInstall then
     Exit;
   while AnythingInUse do
-    if SuppressibleMsgBox('Poljin is open in a music program. Save your project, close the program, and choose Retry.',
+    if SuppressibleMsgBox('Poljin is open, on its own or in a music program. Save your project, close the program, and choose Retry.',
                           mbError, MB_RETRYCANCEL, IDCANCEL) <> IDRETRY then
       Abort;
 end;

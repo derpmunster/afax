@@ -108,6 +108,7 @@ public:
     virtual ~Style() = default;
 
     virtual void bar (juce::Graphics&, juce::Rectangle<float>);
+    virtual void strip (juce::Graphics&, juce::Rectangle<float>); ///< above the bar, only in the app
     virtual void board (juce::Graphics&, const BoardView&);
     virtual void tile (juce::Graphics&, const TileView&);
     virtual void tileFrame (juce::Graphics&, const TileView&); ///< over everything on it

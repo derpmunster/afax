@@ -55,6 +55,7 @@ private:
         Tuner::Reading tuner() const noexcept override { return p.asleepReads_.load() ? p.asleepTuner_.read() : p.engine_.tuner().read(); }
         InputStep& inputStep() noexcept override { return p.engine_.inputStep(); }
         std::uint32_t blocks() const noexcept override { return p.blocks_.load(); }
+        bool isApp() const noexcept override { return p.wrapperType == wrapperType_Standalone; }
         PluginProcessor& p;
     };
     void listenAsleep (float* l, float* r, int n) noexcept;

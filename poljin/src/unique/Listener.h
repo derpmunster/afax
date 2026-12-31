@@ -6,7 +6,7 @@
 #include <utility>
 #include <vector>
 
-/** What Höyry hears: which note is played, or which chord, when a string is struck and when it is let go. */
+/** What Höyry hears: which note is played, when a string is struck and when it is let go. */
 namespace poljin::steam {
 
 /** Everything slow happens on this beat, about 3000 times a second and counted from reset(), so that blocks don't matter. */
@@ -19,14 +19,11 @@ inline double smoothstep (double from, double to, double x) noexcept
 }
 
 /** Follows the pitch of a single note, B0 (30 Hz) to 1500 Hz at every sample rate, with McLeod's normalised square difference at 11 or 12 kHz, 250 times a
-    second. The middle of what it looks at is 11 to 18 ms old. It also tells a note from a chord, and finds a chord's partials.
+    second. The middle of what it looks at is 11 to 18 ms old. It also tells a note from a chord.
     Doubt is settled by likeness to the note before, like in ÄfÄX's src/dsp/WaveMarks.h. */
 class Pitch
 {
 public:
-    static constexpr int kPeaks = 8;
-    struct Peak { double hz = 0, level = 0; };
-
     void prepare (double rate)
     {
         every_ = rate < 70000 ? 4 : rate < 140000 ? 8 : 16;
@@ -35,17 +32,7 @@ public:
         for (std::size_t k = 0; k < 2; ++k) top_[k].c = tkt::tone::lowPass (3200, k == 0 ? 0.541 : 1.307, rate);
         cut_.c = tkt::tone::highPass (25, 0.7, rate);
         for (std::size_t i = 0; i < kFrame; ++i)
-        {
-            const double t = 2 * tkt::tone::kPi * static_cast<double> (i) / kFrame;
-            hann_[i] = static_cast<float> (0.5 - 0.5 * std::cos (t));
-            cos_[i] = static_cast<float> (std::cos (t));
-            sin_[i] = static_cast<float> (-std::sin (t));
-        }
-        for (std::size_t i = 0; i < back_.size(); ++i)
-        {
-            back_[i] = 0;
-            for (std::size_t bit = 1, to = back_.size() / 2; to > 0; bit *= 2, to /= 2) if (i & bit) back_[i] |= to;
-        }
+            hann_[i] = static_cast<float> (0.5 - 0.5 * std::cos (2 * tkt::tone::kPi * static_cast<double> (i) / kFrame));
         reset();
     }
     void reset() noexcept
@@ -53,9 +40,8 @@ public:
         cut_.clear();
         for (auto& f : top_) f.clear();
         line_.fill (0);
-        at_ = skip_ = hop_ = frames_ = 0;
+        at_ = skip_ = hop_ = 0;
         forget();
-        peaks_.fill ({});
     }
     void forget() noexcept { hz_ = sure_ = 0; clear_ = 0; candidate_ = 0; confirmed_ = above_ = 0; }
 
@@ -75,7 +61,6 @@ public:
             return false;
         }
         listen();
-        if (++frames_ % 10 == 0) look();
         return true;
     }
     /** 0 as long as no note has been found. The last one is kept while a chord or a noise plays. */
@@ -85,7 +70,6 @@ public:
     /** How well it repeats itself, 0 to 1. Another string that still rings makes the wave swing about the true pitch, and
         wherever it swings far it repeats itself badly. */
     double sure() const noexcept { return sure_; }
-    const std::array<Peak, kPeaks>& peaks() const noexcept { return peaks_; }
     static constexpr double seconds() noexcept { return 0.004; }
 
 private:
@@ -198,54 +182,9 @@ private:
         return ground > 0.0035f * most; // -24.5 dB
     }
 
-    /** The strongest partials of a chord, from 170 ms, so that two neighbours on the fretboard are told apart. */
-    void look() noexcept
-    {
-        // Two real samples make one complex number, which halves the work.
-        constexpr std::size_t half = kFrame / 2;
-        std::array<float, half> re, im;
-        for (std::size_t i = 0; i < half; ++i)
-        {
-            const std::size_t to = back_[i], from = static_cast<std::size_t> (at_) + 1 + 2 * i;
-            re[to] = line_[from & (kFrame - 1)] * hann_[2 * i];
-            im[to] = line_[(from + 1) & (kFrame - 1)] * hann_[2 * i + 1];
-        }
-        for (std::size_t size = 1; size < half; size *= 2)
-            for (std::size_t from = 0; from < half; from += 2 * size)
-                for (std::size_t k = 0; k < size; ++k)
-                {
-                    const std::size_t i = from + k, j = i + size, t = k * (half / size);
-                    const float c = cos_[t], d = sin_[t], a = re[j] * c - im[j] * d, b = re[j] * d + im[j] * c;
-                    re[j] = re[i] - a;
-                    im[j] = im[i] - b;
-                    re[i] += a;
-                    im[i] += b;
-                }
-        std::array<float, 560> p;
-        p[0] = 0;
-        for (std::size_t i = 1; i < p.size(); ++i)
-        {
-            const float er = 0.5f * (re[i] + re[half - i]), ei = 0.5f * (im[i] - im[half - i]), qr = 0.5f * (im[i] + im[half - i]), qi = 0.5f * (re[half - i] - re[i]);
-            const float a = er + qr * cos_[i] - qi * sin_[i], b = ei + qr * sin_[i] + qi * cos_[i];
-            p[i] = a * a + b * b + 1e-20f;
-        }
-        peaks_.fill ({});
-        float most = 0;
-        for (std::size_t i = 10; i < p.size(); ++i) most = std::max (most, p[i]);
-        for (std::size_t i = 11; i + 1 < p.size(); ++i)
-        {
-            if (p[i] < p[i - 1] || p[i] <= p[i + 1] || p[i] < 0.002f * most) continue;
-            const double a = std::log (static_cast<double> (p[i - 1])), b = std::log (static_cast<double> (p[i])), d = std::log (static_cast<double> (p[i + 1]));
-            Peak now { (static_cast<double> (i) + std::clamp (0.5 * (a - d) / (a - 2 * b + d - 1e-12), -0.5, 0.5)) * rate_ / kFrame, std::sqrt (static_cast<double> (p[i] / most)) };
-            for (auto& q : peaks_) if (now.level > q.level) std::swap (now, q);
-        }
-    }
-
     tkt::tone::Biquad cut_;
     std::array<tkt::tone::Biquad, 2> top_;
-    std::array<float, kFrame> line_ {}, hann_ {}, cos_ {}, sin_ {};
-    std::array<std::size_t, kFrame / 2> back_ {};
-    std::array<Peak, kPeaks> peaks_ {};
+    std::array<float, kFrame> line_ {}, hann_ {};
     double rate_ = 12000, hz_ = 0, sure_ = 0, candidate_ = 0;
     int every_ = 4, longest_ = kLongest, at_ = 0, skip_ = 0, hop_ = 0, frames_ = 0, confirmed_ = 0, clear_ = 0, above_ = 0;
 };
