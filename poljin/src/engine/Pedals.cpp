@@ -56,7 +56,7 @@ static constexpr std::array<PedalInfo, kNumPedalTypes> table { {
       { { { "mode", "Mode", { "In time", "Free" }, 2 }, { "voice", "Voice", { "Clean", "Tape", "Bucket", "Drum" }, 4 } } }, 2, true },
     { PedalType::Usva, "usva", "Usva", "Reverb", "Reverb from a small room to a frozen drone",
       { { { "size", "Size", 0.45f }, { "decay", "Decay", 0.4f }, { "tone", "Tone", 0.4f }, { "delay", "Pre-delay", 0.1f }, { "blend", "Blend", 0.25f } } }, 5,
-      { { { "mode", "Mode", { "Room", "Frozen", "Plate", "Hall", "Hall 1978" }, 5 } } }, 1, true },
+      { { { "mode", "Mode", { "Room", "Frozen", "Plate", "Hall", "Hall 1978", "Spring" }, 6 } } }, 1, true },
     // No twin in Takatalvi.
     { PedalType::Hoyry, "hoyry", "Höyry", "Steam", "Steam that builds under a held note, whistles and hisses out",
       { { { "steam", "Steam", 0.5f }, { "pressure", "Pressure", 0.5f }, { "whistle", "Whistle", 0.4f }, { "valve", "Valve", 0.5f }, { "tone", "Tone", 0.5f }, { "blend", "Blend", 0.5f } } }, 6,
@@ -146,6 +146,7 @@ std::unique_ptr<Processor> makePedal (PedalType t)
         v->at (2, 0, v->add ({ makePlate() }));
         v->at (3, 0, v->add ({ makeHall() }));
         v->at (4, 0, v->add ({ makeOldHall() }));
+        v->at (5, 0, v->add ({ makeSpring() }));
     }
     if (t == PedalType::Hoyry)
     {

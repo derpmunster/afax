@@ -50,14 +50,21 @@ public:
 
     /** Two strings a few hertz apart are one tone here, whose strength in one frame is chance: they may just have been against each other. So while the
         chord rings on, the next frames are heard as well, and the mean counts. */
-    void hear (const ear::Spectrum::Tones& tones, double loud) noexcept
+    void hear (const ear::Spectrum::Tones& tones, double rate) noexcept
     {
         ++heard_;
         for (std::size_t i = 0, k = 0; i < static_cast<std::size_t> (count_); ++i)
         {
             const auto at = [&] (std::size_t n) { return std::abs (tones.peaks[n].hz - hz_[i]); };
             while (k + 1 < static_cast<std::size_t> (tones.count) && at (k + 1) <= at (k)) ++k;
-            const float size = tones.count > 0 && at (k) < 4 ? tones.peaks[k].size * static_cast<float> (loud) : 0;
+            const float size = tones.count > 0 && at (k) < 4 ? tones.peaks[k].size : 0;
+            if (size > 0) // the first frame began before the stroke: from the second on they say the pitch
+            {
+                hz_[i] += (tones.peaks[k].hz - hz_[i]) / (heard_ - 1);
+                const double w = 2 * tkt::tone::kPi * hz_[i] / rate;
+                wc_[i] = static_cast<float> (std::cos (w));
+                ws_[i] = static_cast<float> (std::sin (w));
+            }
             size_[i] = std::sqrt (size_[i] * size_[i] + (size * size - size_[i] * size_[i]) / static_cast<float> (heard_));
         }
     }
