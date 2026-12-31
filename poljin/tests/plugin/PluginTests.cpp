@@ -709,7 +709,9 @@ TEST ("plugin", "bypassed, the sound goes through and the tuner still reads")
     set (o.p, "bypass", 1);
     playTo (o, Buffer (9600));
     o.window->inputPanel().start();
-    playTo (o, note (110, 6));
+    auto strummed = note (110, 6); // a stroke every half second, for a tone that stands still isn't a guitar
+    for (std::size_t i = 0; i < strummed.size(); ++i) strummed[i] *= static_cast<float> (std::exp (-static_cast<double> (i % 24000) / 9600));
+    playTo (o, strummed);
     CHECK (o.window->inputPanel().shows() == ui::InputPanel::Shows::Done);
 }
 
