@@ -2,16 +2,17 @@
 
 Read this first, then `docs/prompts/POLJIN.md`, CONTRACTS.md and DECISIONS.md.
 
-**Phases 1 and 2 are built.** Listening point 2 is with Eetu since 2026-12-31 00:40Z: https://claude.ai/artifact/E5qGwZt7sQprEfJHe3frHn (made
-of 8d7278d). Phases 3 and 4 have begun.
+**Phases 1 and 2 are built.** Listening point 2 is with Eetu since 2026-12-31 00:40Z (the owner has it; made of
+8d7278d). Phases 3 and 4 have begun.
 
-In: 15 pedals, all modes of phase 2. Paine Country, Opto, FET; Pakkanen Green, Gold, Blues, Boost; Ahjo Rodent, Box; Halla Round,
+In: 18 pedals, all modes of phase 2. Paine Country, Opto, FET; Pakkanen Green, Gold, Blues, Boost; Ahjo Rodent, Box; Halla Round,
 Wall, Octave; Railo Harmony and Bend with a key menu; Tuisku Harmonic; Revontuli Chorus, Lamp, Rotary; Kaiku Tape, Bucket, Drum;
-Usva Plate, Hall, Hall 1978; Höyry (Eetu picked version B, a whisper). Amps American Clean, British Crunch, British Chime, Bass,
+Usva Plate, Hall, Hall 1978, Spring; Höyry (Eetu picked version B, a whisper); Järvenjää, Kaamos, Kantele.
+Ready boards (`content/boards/`), versions 1 to 4 of the board, and five quick knobs that work. Amps American Clean, British Crunch, British Chime, Bass,
 and Takatalvi's Modern and Industrial, in which Presence and Sag now work. All eight cabinets. A tuner and an input
 step. An app of its own beside the plugin (`src/app`, P21), untested on Windows and Mac and with a true guitar.
 
-Not offered: British Lead, which still clicks as a note dies. Quick knobs have parameters that do nothing yet.
+Not offered: British Lead, which still clicks as a note dies.
 
 **Nobody has listened to anything yet** outside the clips that wait for Eetu. The 4x12 vintage has changed since those clips.
 Two independent reviews of phase 2 are done and their findings fixed, but for what stands below. The fixes themselves, the window's tuner
@@ -33,5 +34,4 @@ and the app have not been reviewed.
 - The app has no tempo of its own: what runs in time with the song runs at 120. It has no icon yet.
 
 ## Next
-The painted look in the real window; the quick knobs; Kaamos and Kantele; Järvenjää after US 8,391,504 has been read; then ready boards,
-own amp, manual, and a review of all of it.
+Own amp, manual, and a review of all of it.
