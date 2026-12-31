@@ -49,7 +49,7 @@ static const std::array kOurs { AmpKind::AmericanClean, AmpKind::BritishCrunch, 
 /** Every circuit there is, in the order of the reference. British Lead is not offered yet. */
 static const std::array kCircuits { AmpKind::AmericanClean, AmpKind::BritishCrunch, AmpKind::BritishChime, AmpKind::BritishLead, AmpKind::Bass };
 /** The amps whose Gain follows a law of its own (GainLaw.h). */
-static const std::array kLawful { AmpKind::BritishChime };
+static const std::array kLawful { AmpKind::BritishChime, AmpKind::AmericanClean, AmpKind::BritishCrunch, AmpKind::Modern, AmpKind::Bass };
 static constexpr int kCircuitCount = static_cast<int> (kCircuits.size());
 static std::string nameOf (AmpKind k) { return std::string (ampTable()[static_cast<std::size_t> (k)].name); }
 
