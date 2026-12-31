@@ -1,6 +1,210 @@
 # Decisions
 
+Why things are as they are, in the order they were decided. This is a file to search, not to read through: find your topic in the index, then the entry with `grep -n "^## D83:" DECISIONS.md`. The ones that bind work on anything are in one page, [docs/BINDING_DECISIONS.md](docs/BINDING_DECISIONS.md).
+
+- **Holds** means as written, apart from counts, which were right on the day. **Changed** means that something in it no longer holds: the first line of the entry says what and by which decision.
+- "Eetu" is the owner (GitHub `derpmunster`). An entry with that name and a date in its title is the owner's own choice. The others were made while building, on the measurements they name.
+- **A new decision** goes to the end with the next free number, and gets a line in the index. Never rewrite an old entry: mark it as changed, here and there. `python3 tools/check_docs.py` checks that the two agree.
+- Numbers have gaps and D8 stands before D7. Branches that ran side by side reserved numbers, so remarks such as "D105 to D109 are kept" are obsolete, and a commit message from before a merge may name another number.
+
+### Formats and dependencies
+
+| | Decision | State |
+| --- | --- | --- |
+| D1 | JUCE 8 and CMake, libraries by FetchContent | Changed |
+| D2 | VST3 is the format for FL Studio; CLAP and AU are extras | Holds |
+| D6 | clap-juce-extensions pinned to a commit | Holds |
+| D9 | A native FL Studio plugin, Windows only | Holds |
+| D12 | Freeware, built under the JUCE 8 Starter license | Holds |
+| D70 | A plugin only, no standalone app | Holds |
+
+### Parameters, lists and automation
+
+| | Decision | State |
+| --- | --- | --- |
+| D3 | All parameters registered up front, append-only | Holds |
+| D10 | Renaming an effect changes only its display name | Holds |
+| D11 | Monistaja is effect 14; what a longer effect list does | Changed |
+| D31 | Own Cabinet is a separate switch | Changed |
+| D39 | Lists that get longer keep their old positions | Changed |
+| D72 | Added effects reach the host through 32 Stack Controls | Holds |
+
+### Old projects and whose sound
+
+| | Decision | State |
+| --- | --- | --- |
+| D41 | Löyly's Character Depth: 0 % in old projects | Holds |
+| D45 | Shhh! cuts what its meter says, in old projects too | Holds |
+| D46 | Lost treble comes back, in old projects too | Holds |
+| D47 | Nakkimuki's Sources tuned anew, for every project | Holds |
+| D58 | Kaikuu's resonance; the mark for projects from before 1.0 | Holds |
+| D59 | The dry sound turns with the crossover | Holds |
+| D60 | Output rests in Bypass, in old projects too | Holds |
+| D78 | Murskaaja never goes over full scale with Mu-law | Holds |
+| D83 | The same sound at every sample rate; projects from 1.0 keep theirs | Holds |
+
+### The chain, latency and rest
+
+| | Decision | State |
+| --- | --- | --- |
+| D4 | One effect per instance | Changed |
+| D71 | Up to eight effects in a chain | Holds |
+| D73 | Bypass, Delta and Level Match work on the whole chain | Holds |
+| D74 | Effects rest in silence | Changed |
+| D75 | Latency is right before the first block | Holds |
+| D101 | Every effect rests, and nobody hears it | Holds |
+
+### Signal path and shared controls
+
+| | Decision | State |
+| --- | --- | --- |
+| D5 | Input drives the effect, Output comes after the blend | Holds |
+| D7 | Sidechain is an optional stereo input | Holds |
+| D20 | External sidechain with no key means no reaction | Holds |
+| D22 | Tooltips have one source | Holds |
+| D23 | Focus splits with crossovers that add back together | Holds |
+| D24 | Set Level aims at -18 dBFS RMS and undoes itself | Holds |
+| D34 | Set Level never lifts peaks above -3 dBFS | Holds |
+| D37 | Amount works from one list per effect | Holds |
+| D38 | Motion is worked out from the song position | Holds |
+| D119 | Controls that a model doesn't have step aside | Holds |
+
+### Rules for the sound of every effect
+
+| | Decision | State |
+| --- | --- | --- |
+| D18 | Effects keep the pitch unless bending it is the point | Holds |
+| D77 | Nothing that isn't sound gets in | Holds |
+| D81 | Four samples at once, and the same sound | Holds |
+| D82 | True peaks only where they matter | Holds |
+| D84 | Nothing depends on the buffer size (Shhh!) | Holds |
+| D102 | Where nothing plays, nothing sounds | Holds |
+
+### The window
+
+| | Decision | State |
+| --- | --- | --- |
+| D8 | Controls first, hockey as flair | Changed |
+| D36 | One instrument, a faceplate for every effect | Changed |
+| D80 | Takakontti is the owner's own car | Holds |
+| D86 | The window remembers its size | Holds |
+| D87 | An open window rests while nothing plays | Holds |
+| D121 | Tuiske's windsock | Holds |
+| D162 | Hanuri's dance pavilion | Holds |
+
+### Factory presets
+
+| | Decision | State |
+| --- | --- | --- |
+| D19 | The long-run prompt sets v0.6.0 to v0.8.0 | Done, history |
+| D25 | Tags sit beside the frozen names | Holds |
+| D33 | Presets carry their own Level | Holds |
+| D35 | What the preset test asks | Holds |
+| D57 | Presets are checked on real recordings too | Holds |
+| D89 | Look-alike presets got their own sound | Holds |
+
+### Stacks
+
+| | Decision | State |
+| --- | --- | --- |
+| D90 | Most new stacks are for one drum | Holds |
+| D91 | A stack has to work on more than its own loop | Holds |
+| D110 | One stack for a whole kit, per genre | Holds |
+| D111 | Stacks for NiilBongo's multitrack kits | Changed |
+| D116 | Ten everyday stacks for vocals | Holds |
+| D174 | Fourteen bass stacks for drum and bass | Waits for the owner (Q1) |
+
+### Demo reel
+
+| | Decision | State |
+| --- | --- | --- |
+| D66 | Real players, with their names on it | Holds |
+| D67 | The reel only shows what a song can use | Holds |
+| D69 | Maisteri saves a bad mix | Holds |
+| D100 | Takakontti in the reel | Holds |
+| D114 | Reel v15 has Viritys | Done, history |
+| D115 | Reel v16 shows the stacks | Done, history |
+| D173 | Reel v17 shows all 24 effects | Holds |
+| D175 | Agents make the reel, the owner approves it | Holds |
+
+### Builds, installers, releases, texts
+
+| | Decision | State |
+| --- | --- | --- |
+| D13 | Builds run on GitHub Actions | Changed |
+| D17 | Numbered releases start at v0.3.0 | Holds |
+| D61 | Installers put the plugins where everybody's go | Holds |
+| D62 | The Windows installer looks before it touches anything | Holds |
+| D63 | The installer's pictures are the faceplates | Holds |
+| D64 | The same C++ runtime inside every Windows file | Holds |
+| D65 | No signing | Holds |
+| D176 | READMEs send people to the website too | Holds |
+| D177 | Fixes to copied code are carried over by hand | Holds |
+| D178 | US English in everything people read | Holds |
+| D179 | Poljin is a separate product | Holds |
+
+### Single effects
+
+| | Decision | State |
+| --- | --- | --- |
+| D14 | Nakkimuki: Lard and drum sources | Holds |
+| D15 | Löyly: analog warmth and grain | Changed |
+| D76 | Löyly: crackles like a stove | Holds |
+| D16 | Suodatin: the filter | Changed |
+| D44 | Suodatin: Auto Gain after a change of type | Holds |
+| D85 | Suodatin: keeps the treble it lets through | Holds |
+| D88 | Suodatin: Auto Gain goes by the ear | Holds |
+| D21 | Kaivo: crossfades between sizes | Holds |
+| D26 | Kaivo: gated and reversed tails are drawn | Holds |
+| D130 | Kaivo: Hall 1978 | Holds |
+| D27 | Kaikuu: nothing inside the loop adds gain | Holds |
+| D151 | Kaikuu: two machines with a motor | Holds |
+| D28 | Iikuu: Make Room compares two tracks | Holds |
+| D29 | MultiKompro: Density follows each band's average | Holds |
+| D30 | MultiKompro: Auto Gain beyond 18 dB | Holds |
+| D32 | Väpättäjä and Piu-Pau: keep their level by default | Holds |
+| D40 | Väpättäjä: Stereo Phase starts at 45 degrees | Holds |
+| D42 | Väpättäjä: a one-shot sweep waits for Start | Holds |
+| D68 | Väpättäjä: a rotary speaker and a pedal | Holds |
+| D43 | Piu-Pau: notches every eight samples | Holds |
+| D150 | Piu-Pau: a lamp | Holds |
+| D48 | Kuri-Kalle: Clip is always in the path | Holds |
+| D49 | Kuri-Kalle: loudness starts afresh after a pause | Holds |
+| D50 | Peikko: three ways to take a sound apart | Holds |
+| D51 | Peikko: does nothing until you turn something | Holds |
+| D52 | Peikko: as loud as what goes in | Holds |
+| D53 | Peikko: Spread disappears in mono | Holds |
+| D54 | Peikko: whole semitones, presets in key | Holds |
+| D55 | Peikko: Freeze waits for something worth holding | Holds |
+| D56 | Peikko: what Freeze holds stays as loud | Holds |
+| D103 | Peikko: on drums, Scatter keeps the beat | Holds |
+| D104 | Peikko: repeats the last bar | Holds |
+| D79 | Takakontti: a bass booster with three knobs | Holds |
+| D112 | Viritys: corrects the pitch in real time | Changed |
+| D113 | Viritys: Mumble is a mouth, not a filter | Holds |
+| D117 | Viritys: calm with a rough voice | Changed |
+| D123 | Viritys: Shortest Note | Holds |
+| D124 | Viritys: prefers the notes of the key | Holds |
+| D118 | PaineKompura: six studio classics | Holds |
+| D120 | Tuiske: vocal air | Holds |
+| D122 | Tuiske: presets and stacks | Holds |
+| D125 | Portsari: a gate that knows whom to let in | Holds |
+| D126 | Portsari: Find Threshold | Holds |
+| D127 | Portsari: Soft Tail | Holds |
+| D135 | Murskaaja: the 45-to-33 trick | Holds |
+| D160 | Hanuri: moves the pitch inside the echo | Holds |
+| D161 | Hanuri: clean on purpose, dirty by choice | Holds |
+| D163 | Hanuri: presets and stacks | Holds |
+| D165 | Majakka: a tremolo of four kinds | Holds |
+| D166 | Majakka: Touch Speed and Touch Depth | Holds |
+| D167 | Majakka: Flashes | Holds |
+| D170 | Hella: two old equalizers | Holds |
+| D171 | Hella: Drive | Holds |
+| D172 | Hella: presets, stacks and the stove | Holds |
+
 ## D1: JUCE 8 + CMake, dependencies via FetchContent
+**Changed by D70: there is no standalone app. JUCE, CMake and FetchContent hold.**
+
 JUCE gives VST3/AU/Standalone from one codebase and is the industry default. FetchContent pins exact versions without submodules. Alternative: iPlug2 (permissive licence, smaller community). Licence: see D12.
 
 ## D2: VST3 is the release format for FL Studio
@@ -21,6 +225,8 @@ Mix 0 % passes the untouched dry signal through Output, so Output always sets th
 Release 0.26.0 is incompatible with JUCE 8.0.15. Move to the next tagged release once one exists.
 
 ## D8: Controls first, hockey as flair (Eetu, 2026-12-19; rink removed 2026-12-21)
+**Changed by D36: the scoreboard, the jersey plates and the goal lamp are gone too. Every effect has a faceplate, and the window is 900 x 684 with the chain on top (D71).**
+
 The rink no longer fills the window. Since 2026-12-21 (Eetu) there is no rink at all: the control surface is a plain panel in the effect's colours, the footer is a plain band, and the plugin no longer shows "Look inspired by" or "Not affiliated" text, which gave the user nothing and took space (the trademark notice stays in README.md and LICENSE.txt). Earlier: Controls sit on a dark ice surface with faint markings; hockey shows in the scoreboard (status readout), LED-style selector, goal lamp, jersey nameplates on every control, faceoff-dot toggle buttons, the GR scoreboard and the boards along the bottom. The UI is laid out at 900x600 and scaled as one component, so it stays proportional and sharp at 75–200 %.
 
 ## D7: Sidechain is an optional stereo aux input
@@ -34,6 +240,8 @@ Moltibändi is now MultiKompro. Its key stays `moltibandi`, because saved projec
 New choices (Räyhääjä characters and cabinets, Murskaaja models, Nakkimuki sources) are appended to their lists, so saved projects keep their settings.
 
 ## D11: Monistaja, a chorus, is effect 14 (Eetu, 2026-12-20)
+**Changed by D39: the `effect` selector is a `GrownChoice` counting from 16 effects, so a new effect no longer moves its automation.**
+
 First built under the working name Kuoro; Eetu named it Monistaja. Added at the end of every frozen list. Its key is the neutral `chorus`, so a new display name never looks odd next to it. Depth is the detune in cents rather than the sweep in milliseconds, so Rate and Depth can be set independently. The `effect` selector now has 14 steps, so host automation of the selector itself recorded with 13 effects lands on the wrong effect; saved settings are unaffected.
 Models of classic hardware are appended to its Style list (Poly 60 I, II and I+II, Poly 8, Blue Pedal) so earlier style indices keep their meaning. Their names describe the sound without using any manufacturer's trademarks. The Poly 60 modes fix rate and sweep like the original buttons, so Rate, Depth and Voices do nothing there; the status line says so.
 
@@ -41,15 +249,21 @@ Models of classic hardware are appended to its Style list (Poly 60 I, II and I+I
 Free for personal and commercial use; the unmodified release zips may be shared; no resale or modified redistribution. The source is public so GitHub Actions builds run for free, but it is not open source (LICENSE.txt). JUCE is used under the free Starter tier (no splash screen, revenue/funding cap around $20k a year), not AGPLv3. Third-party licences are listed in THIRD_PARTY_NOTICES.md and ship in every zip.
 
 ## D13: Builds run on GitHub Actions; releases are separate Windows and macOS zips (Eetu, 2026-12-19)
+**Changed by D61: every release also has an installer for each system. The zips stay beside them.**
+
 No local builds on Eetu's PC unless a step specifically needs it. `build.yml` builds Windows x64 and macOS Universal, runs the tests and pluginval, and zips each platform on its own. A push to main or a manual run publishes a "dev" pre-release; a `v*` tag publishes its own release.
 
 ## D14: Nakkimuki's Lard and drum sources (Eetu, 2026-12-20)
 Lard adds punch on top of Fat and Grease: a transient lift of up to 12 dB on each hit, a squashed parallel layer and extra low-end weight. Auto Gain now runs before the ceiling clip, so the lifted hits survive. Kick, Snare, Hat and Cymbals are appended to the Source list after Drums, Bass, Vocal, Synth and Mix Bus.
 
 ## D15: Löyly, analog warmth and grain, is effect 15 (Eetu, 2026-12-21)
+**Changed by D36, D41 and D76: the look was redrawn, the five characters differ more, and Crackle is softer. The latency is 1.5 ms only while Quality is Normal: High adds the delay of its oversampling.**
+
 Key `loyly`, appended to every frozen list. Characters: Tube, Tape, Console, Transformer, Vinyl. Grain (hiss and crackle) follows the music's envelope, so it never hisses on its own and falls silent with the input. Wobble is wow and flutter on a 1.5 ms modulated delay, so Löyly always reports 1.5 ms of latency (constant, so automating Wobble never changes the latency). Its look is the inside of a wooden smoke sauna instead of a hockey club: wall boards, a bench top under the controls, a thermometer instead of the scoreboard and stove stones instead of the goal lamp. The wood is drawn once into an image (at most 2x pixels) because the meters repaint 30 times a second.
 
 ## D16: Suodatin, the filter, is effect 16 (Eetu, 2026-12-21)
+**Changed by D36, D85 and D88: the look was redrawn, the filters keep their treble, and Auto Gain goes by the ear. There are 21 types now (`typeNames()` in `src/effects/Suodatin.h`).**
+
 Key `suodatin`, appended to every frozen list (EffectId, registry, FL parameter order). It has every filter type of Eetu's TapparSAW synth (Poly 24 LP, Poly 12 LP, Poly BP, Poly 24 HP, Ladder 24 LP, Ladder 12 LP, Grit LP, Grit HP, State LP, State BP, State Notch) with the same topologies and saturation, plus seven ÄfÄX types: State HP, State Peak, State All-Pass, Comb +, Comb -, Vowel (sweeps the eight Finnish vowels U O A Ä E Ö Y I) and Grit BP. Features follow the leading filter plugins without copying any of them: two filters with Single, Serial, Parallel, Stereo (A left, B right) and Mid/Side routing, an envelope follower with an external sidechain option, a seven-shape LFO with tempo sync and stereo phase, and a 2 to 8 step sequencer with glide. Gain staging differs from the synth on purpose: Resonance stops short of self-oscillation and the resonant peak never rises more than 18 dB above the input (past that, more Resonance narrows the peak instead of getting louder), and Drive is level-matched at -12 dBFS so it adds density rather than volume. The look is a car mechanic's garage: pegboard wall, steel header with a hazard stripe, workbench under the controls, diamond plate under the global controls, a dashboard with a needle that follows the live cutoff instead of the scoreboard, an amber check-engine lamp (glows hard at high Resonance or Drive) instead of the goal lamp, and an oil filter as the logo icon. The response curve shows the cutoff as it moves.
 
 ## D17: Numbered releases start at v0.3.0 (Eetu, 2026-12-21)
@@ -95,6 +309,8 @@ A fixed threshold makes a one-knob control depend on the input level and changes
 MultiKompro can turn the sound down by 40 dB, more than Auto Gain could make up. It now can, but the part above 18 dB is limited to the reduction at that moment, so the first hit after a pause can't come out 40 dB too loud.
 
 ## D31: Own Cabinet is a separate switch (2026-12-22)
+**Changed by D39: a list can now grow without moving old automation. Own Cabinet stays a switch.**
+
 Another choice in the Cabinet list would have moved automation and stored line changes to a different speaker, because hosts save choices as a position between 0 and 1. New choices should only be added where that is acceptable.
 
 ## D32: Väpättäjä and Piu-Pau keep their level by default (2026-12-22)
@@ -110,6 +326,8 @@ Hats and claps have peaks 20 dB or more over their average. Bringing the average
 `afax_preset_check <folder of dry loops>` plays every preset on the sources its name is made for, at the level Set Level gives: loudness within 1.5 dB (LUFS), peaks at or below 0 dBFS for input peaking at -6 dBFS, no more than 3 dB lost in mono, a measurable change, and no near-copies. Exceptions need a reason in `tools/PresetExceptions.inc`. It is a tool, not a CI step, because the vocal loop needs a speech synthesiser to make. De-essers were not weakened to pass: they may be quieter.
 
 ## D36: One instrument, sixteen faceplates (Eetu, 2026-12-22)
+**Changed since: every new effect brought a faceplate of its own, 24 by v1.4.0. The rules hold; `docs/themes.md` has them all.**
+
 Eetu gave twelve effects new themes and asked for a professional look that avoids the habits of AI-made design. The brief is `docs/prompts/DESIGN.md`, the result is described in `docs/themes.md`. It replaces D8: no hockey is left in the plugin. The licence's line about hockey clubs went in v0.8.0, with Eetu's OK. Löyly and Suodatin keep their themes and were redrawn in the same system. The earlier look gave each effect glows, gradients, pills and a faded picture behind its controls; now the plate is flat, the controls never move between effects, and the theme sits in one object that shows a real value. "Line change" was a hockey word, so the four snapshots are called versions 1 to 4. They work as before, and saved projects keep them.
 Automatic checks (`tests/LookTests.cpp`) cover contrast, cut-off text and overlapping controls, because those are the faults a person stops seeing after the tenth screen.
 
@@ -120,6 +338,8 @@ The brief said that each preset names two to four controls and their range. One 
 A free-running LFO would land elsewhere on every playback. The shape, and its random steps too, are a function of the beat, so a bounce sounds like the playback and like the bounce before it. Without a host position it counts from where it started. Input Level compares the track with its own recent peaks, so the depth is the same for quiet and loud tracks. Lookahead can't be moved, because it is the plugin's latency.
 
 ## D39: Lists that get longer keep their old positions (2026-12-22)
+**Changed by D118: a list can grow more than once, but only as far as its spare places go. How many are left: `docs/playbooks/choice-lists.md`.**
+
 This updates D31. Hosts save a choice as a position between 0 and 1, so a longer list used to move old automation and stored versions to other items. `GrownChoice` leaves the first items exactly where they were and puts the new ones half way between, from the top down. Monistaja's Style and Suodatin's Type use it. A list can grow this way once; after that a new control is the better answer.
 
 ## D40: Väpättäjä's Stereo Phase starts at 45 degrees (2026-12-22)
@@ -237,6 +457,8 @@ Hosts want a fixed list of parameters. All controls of eight effects would be ab
 They answer "is this better than what came in", and that question is about the chain. Each effect has its own switch on its tile. Switched off, it keeps its latency, so comparing never shifts the track in time.
 
 ## D74: Effects rest in silence (2026-12-23)
+**Changed by D101: every effect rests now, also when it is alone.**
+
 Eight effects on every track would use CPU between the parts too. An effect that has heard nothing for five seconds, whose tail has ended and whose output is silent, stops until sound comes back. In 1.0 that was so for nine effects: those with a sweep, a rotor, noise or a meter that measures the whole song never rested, nor did an effect that is alone in its instance. Now every effect rests (D101).
 
 ## D75: Latency is right before the first block (2026-12-23)
@@ -423,6 +645,8 @@ Eetu's notes on 1.1: Scatter "works somewhat, but only well in the drum presets.
 **What they are tested on:** no loop had film drums, so `make_drum_loops.py` and `make_wide_loops.py` now make four, and a live and a machine kit on one track. `afax_preset_check in.wav --play out.wav "<stack>"` plays a whole recording through one stack, for clips; `5=off` leaves out its fifth effect, to find out which effect does what.
 
 ## D111: Stacks for NiilBongo's multitrack kits (Eetu, 2026-12-26)
+**Changed since: NiilBongo has 31 kits now. The six that came after these 25 have no stacks (open question Q2 in `docs/STATUS.md`).**
+
 "More stacks, including ones for NiilBongo's multitrack kits." From 1.1.0 NiilBongo can play every kit on eight mixer tracks. Each kit gets one stack per track, named after both: "Drums: NiilBongo House 1, Kicks and Subs" is for track +1. That makes 196 for the 25 kits, because Breakbeat, Pop Rock, GM Acoustic and Metal have nothing on track 8. They have a menu of their own under Stacks, kit by kit in the order of the tracks, or they would bury the other drum stacks. House came first; Eetu heard it ("good starting point, let's do the other kits as well"), and it then moved to NiilBongo's final track order. The names and numbers of the tracks are in NiilBongo's `engine/Tracks.h`, which says they stay as they are once released.
 
 **One room for each kit.** A multitrack kit opens dry, so its stacks share one Kaivo room (with the dense start of D110 and never the Arena) in different amounts: none or next to none on most kicks, little on the hats, most on claps, toms and effects. The colour follows the genre: the machine kits are punchy, Lo-fi Chill and Hip-Hop are sampled and taped, Jazz is barely touched, Synthwave has gated snares and toms, and the cinematic and orchestral kits are in a hall.
@@ -430,6 +654,8 @@ Eetu's notes on 1.1: Scatter "works somewhat, but only well in the drum presets.
 **Set on the real kits.** All 25 were rendered from NiilBongo's own source as multitrack kits, 12 bars with every pad playing, each track on its own output. Almost every stack is as loud as its dry track within 1 dB (the largest difference is 1.5 dB), and a whole kit through its stacks within 0.5 dB, so the balance of the kit stays. The recipes and the program that writes them into `StackPresets.cpp` are in the project's files (`afax/stacking/niilbongo-all-kits`).
 
 ## D112: Viritys corrects the pitch in real time (Eetu, 2026-12-27)
+**Changed by D117, D123 and D124: the shortest note is a control, slides pass as they were sung, notes of the key are preferred, and Find Key compares another way and can say that it isn't sure.**
+
 "Real time pitch-correction inspired by autotune and melodyne, where we can also produce the mumble rap autotune sound." It is the 19th effect. Eetu chose the name, Finnish for tuning and for souping up a moped, and the look, a tuned moped whose speedometer shows the note. The moped has no maker's name or badge.
 
 **Why not a mode of Peikko.** Peikko moves everything by a distance; Viritys has to know which note was meant. It needs a key, a scale, a speed and nothing about drums or chords.
@@ -465,6 +691,8 @@ Eetu: "we need stacks in the demo reel", "let's use the niilbongo multikits", "q
 **"Subtle EQ and room tuning, maybe delay and chorus. Not formant or pitch changes" (Eetu, later that evening).** So the saturation went out, except for a light tape in the stack that is named after it; every compressor is a gentle leveler; the double in *Wide Lead* became a quiet chorus; and *Over Loud Guitars* lost its second compressor. A held vowel through each stack keeps its pitch within 2 cents and its formants where they were (dry, the same measurement moves by 1.2 cents).
 
 ## D117: Viritys keeps its calm with a rough voice (Eetu, 2026-12-28)
+**Changed by D123 and D124: they add the hard rule against short notes and search the settings of `WaveMarks` anew. The rest holds.**
+
 Eetu sang into 1.3: "there are still a lot of artifacts and sudden jumps with bad vocals I recorded", and wants them "smoothed out without any jumps". The recordings are Eetu's own and stay out of the repository. 1.3 had only been measured on trained singers. On the four takes it was an octave off for 3 % of the time, and at Speed 10 it made 62 jumps in the pitch that nobody sang; now it is 0.1 % and 21, and what is left is mostly sung.
 
 **Wrong octaves.** A rough voice repeats after half a wave or after two waves almost as well as after one. `WaveMarks` used to decide on the spot. Now it keeps several ways to hear every moment and takes the way through all of them that jumps the least (`setLooksBack`), and corrects the last moments when that changes. Only Viritys uses it, so Peikko sounds as before. With a Speed above 0 every short mistake used to throw the voice an octave away for a moment, which was probably most of the artifacts.
@@ -742,3 +970,18 @@ Eetu: "Publish now, new reel after". Five new scenes, one for each effect that i
 **The sub stays put.** Every effect that sweeps, spreads or cuts has Focus from 110 to 150 Hz up, or a Clean Low of its own. So the filter may do what it likes while the bottom stays even, and below 90 Hz the sides of a mono bass are at least 20 dB under the middle. The solo stacks start with some of Takakontti's Presence, which gives even a bare sine overtones to work on.
 
 **Solo means louder in the middle, not louder.** *Over the Top* sets how loud the mids are through its threshold, not its gain: with the Mid Threshold at -16 dB instead of -30, the growl comes up beside the sub. The level of each stack is then set to the middle of 12 basses, seven of them made for this at 174 BPM (`tools/reel/make_dnb_bass_loops.py`). `afax_preset_check` has `--bpm` for stacks that move in time, and `--stacks` takes names.
+
+## D175: Agents make the reel by script, and the owner approves it (owner, 2026-12-31)
+This is how every reel to v17 was made, and it stays so for all the music projects that work this way. A reel is only used, and a version with a new one only released, after the owner has approved it. A version doesn't always need a new reel: ask first.
+
+## D176: READMEs send people to the website too (owner, 2026-12-29 and 2026-12-31)
+eetusalin.fi/projects/afax is where people go. Links to GitHub in the README are for building and for the source code. Links that download a file straight away are fine, and the reel's MP4 stays on GitHub's releases, because it is too large for the site.
+
+## D177: Fixes to copied code are carried over by hand (owner, 2026-12-31)
+The music projects share code by copying it. Whoever mends something that a relative may have too says so in the report to the owner, and every repository has a short Relatives section (in `CLAUDE.md`).
+
+## D178: US English in everything people read (owner, 2026-12-26 and 2026-12-31)
+IDs, saved keys and file names keep the spelling they were born with, such as `feisseri.centre` and `Favourites.txt`. `tests/SpellingTests.cpp` checks the plugin's own words. Older decisions, briefs and code comments may still have British spellings.
+
+## D179: Poljin is a separate product (owner, 2026-12-31)
+Guitar pedals, amps and cabinets, in `poljin/` on the branch `claude/project-thread-jssb37` (pull request 46). It has its own docs, version and builds, and it replaces Takatalvi FX. It is not a part of ÄfÄX.
