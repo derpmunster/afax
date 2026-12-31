@@ -29,6 +29,11 @@ void require (bool good, const char* why = kDamaged) { if (! good) throw Refused
 constexpr int kMostChannels = 64, kMostLayers = 64, kMostNesting = 16;
 constexpr std::int64_t kMostWeights = 100000, kMostMemory = 96000, kMostHistory = 4000000;
 constexpr double kMostWork = 2.0e9; ///< weights times memory: what it takes to settle
+/** What it takes to play, in weights a second, with all that isn't a weight counted as so many of them (Shape::rest). Measured on the machine
+    of OwnampTests.cpp, "cost": 1e9 are 9.5 % of a core there, so this is a third of one. While a board is loaded two of them play, and
+    the other half of the margin is for computers that are slower. The usual capture, 16 wide at 48 kHz, takes a fourth of it. */
+constexpr double kMostASecond = 3.6e9;
+constexpr double kPerLayer = 240, kPerCurve = 70, kPerCell = 380; ///< a layer; a channel that goes through an exact exponential; an LSTM cell
 
 const json& at (const json& j, const char* key)
 {
@@ -60,7 +65,7 @@ double finite (const json& j, double limit)
     return v;
 }
 
-struct Shape { json config; std::int64_t weights = 0, memory = 0, history = 0; };
+struct Shape { json config; std::int64_t weights = 0, memory = 0, history = 0; double rest = 0; };
 
 /** As Conv1D and Conv1x1 count them. */
 std::int64_t convolution (int in, int out, int kernel, bool bias, int groups)
@@ -162,6 +167,8 @@ Shape waveNet (const json& c)
             out["gating_mode"].push_back (std::move (mode));
             out["activation"].push_back (activation (each (activations, i, dilations.size()), bottleneck));
             const int inside = gate ? 2 * bottleneck : bottleneck;
+            const auto exact = [] (const json& j) { return j.is_object() && (j["type"] == "Sigmoid" || j["type"] == "SiLU"); };
+            s.rest += kPerLayer + kPerCurve * bottleneck * (exact (out["activation"].back()) + exact (seconds.back()));
             s.weights += convolution (channels, inside, kernel, true, groups) + convolution (1, inside, 1, false, 1);
             if (hasInward) s.weights += convolution (bottleneck, channels, 1, true, inward);
             if (headOut > 0) s.weights += convolution (bottleneck, headOut, 1, true, headGroups);
@@ -188,6 +195,7 @@ Shape lstm (const json& c, double rate)
     s.config = { { "num_layers", layers }, { "hidden_size", hidden }, { "input_size", 1 } };
     for (std::int64_t i = 0, h = hidden; i < layers; ++i) s.weights += 4 * h * ((i == 0 ? 1 : h) + h) + 4 * h + 2 * h;
     s.weights += hidden + 1;
+    s.rest = kPerCell * layers * hidden;
     s.memory = static_cast<std::int64_t> (0.5 * rate); // it never forgets quite, but this is what the library settles it with
     return s;
 }
@@ -245,6 +253,7 @@ public:
         else throw Refused { kUnknown };
         const auto work = kind_ == Kind::Linear ? 0.0 : static_cast<double> (shape.weights) * static_cast<double> (shape.memory);
         require (shape.weights <= kMostWeights && shape.memory <= kMostMemory && shape.history <= kMostHistory && work <= kMostWork, kTooBig);
+        require (kind_ == Kind::Linear || (static_cast<double> (shape.weights) + shape.rest) * rate <= kMostASecond, kTooBig); // a long echo is played in parts, and costs little
         config_ = std::move (shape.config);
         memory = static_cast<int> (shape.memory) + 1;
 

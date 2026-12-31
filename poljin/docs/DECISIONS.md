@@ -66,3 +66,7 @@
 - **P31. The parts of a loaded board come in one by one,** 32 samples apart and in the order of the sound, before the 100 ms unheard begin:
   the first samples of a part cost up to three times as much as the later ones. So the fade begins at most 17 parts, 11 ms at 48 kHz, later.
   Counted in samples, so blocks of any size give the same sound. A board that leaves keeps the amp and cabinet that it had.
+- **P32. A capture may take about a third of a core.** Its weights times its sample rate are counted, with an extra for what isn't a weight
+  (`Capture.cpp`, kMostASecond), and not timed, so that a project opens the same on every computer. The heaviest that are taken need 38 % of a
+  core here: 16 wide at 192 kHz, 24 at 96 kHz, 32 at 48 kHz. The window reads a file on a thread of its own. A project's capture is read
+  while the project opens, because a host may render at once afterwards.

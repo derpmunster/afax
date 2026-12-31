@@ -256,14 +256,18 @@ void AmpTile::load()
     chooser_->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles, [safe = SafePointer<AmpTile> (this)] (const juce::FileChooser& c)
     {
         if (safe == nullptr || c.getResult() == juce::File()) return;
-        if (const auto wrong = safe->own_.load (c.getResult()); wrong.isNotEmpty())
-            juce::AlertWindow::showAsync (juce::MessageBoxOptions().withTitle ("This amp can't be used").withMessage (wrong).withButton ("OK").withAssociatedComponent (safe.getComponent()), nullptr);
-        else
-            safe->onModel_.setValueAsCompleteGesture (static_cast<float> (poljin::kOwnAmpPlace));
+        safe->own_.load (c.getResult(), [safe] (const juce::String& wrong)
+        {
+            if (safe == nullptr) return;
+            if (wrong.isNotEmpty())
+                juce::AlertWindow::showAsync (juce::MessageBoxOptions().withTitle ("This amp can't be used").withMessage (wrong).withButton ("OK").withAssociatedComponent (safe.getComponent()), nullptr);
+            else
+                safe->onModel_.setValueAsCompleteGesture (static_cast<float> (poljin::kOwnAmpPlace));
+        });
     });
 }
 
-juce::String AmpTile::line() const { return own_.exists() ? own_.name() : own_.problem().isNotEmpty() ? juce::String ("Load your amp again") : juce::String ("No capture yet"); }
+juce::String AmpTile::line() const { return own_.isLoading() ? juce::String ("Loading...") : own_.exists() ? own_.name() : own_.problem().isNotEmpty() ? juce::String ("Load your amp again") : juce::String ("No capture yet"); }
 
 /** What the knobs do depends on whether it is an amp of Poljin's or a capture. */
 void AmpTile::lit (bool on)
@@ -287,13 +291,13 @@ void AmpTile::resized()
 {
     Tile::resized();
     model_.setBounds (5, modelY, width - 10, modelHeight);
-    layKnobs (getLocalBounds().withTrimmedTop (modelY + modelHeight + (isOwn_ ? 17 : 0)).withTrimmedBottom (6), { 2, 3, 2 });
+    layKnobs (getLocalBounds().withTrimmedTop (modelY + modelHeight + (hasLine() ? 17 : 0)).withTrimmedBottom (6), { 2, 3, 2 });
 }
 
 void AmpTile::paint (juce::Graphics& g)
 {
     Tile::paint (g);
-    if (isOwn_) write (g, line(), juce::Rectangle<int> (6, modelY + modelHeight + 1, width - 12, 17).toFloat(), font (13), paintOf (ground()).words, juce::Justification::centred);
+    if (hasLine()) write (g, line(), juce::Rectangle<int> (6, modelY + modelHeight + 1, width - 12, 17).toFloat(), font (13), paintOf (ground()).words, juce::Justification::centred);
 }
 
 //==============================================================================

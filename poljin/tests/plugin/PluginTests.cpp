@@ -1686,6 +1686,87 @@ TEST ("plugin", "an amp of one's own is saved with the project, or found again, 
     CHECK (! own.exists() && own.name().isEmpty() && tile->line() == "No capture yet" && ! wordsOf (stateOf (o.p)).contains ("capture_"));
 }
 
+/** A capture that is as heavy as may be: random numbers for an LSTM of 96 cells, which takes over half a second to read. */
+static juce::String heavyCapture()
+{
+    tkt::Rng rng (3);
+    juce::MemoryOutputStream s;
+    s << "{\"version\":\"0.5.4\",\"architecture\":\"LSTM\",\"config\":{\"input_size\":1,\"hidden_size\":96,\"num_layers\":1},\"sample_rate\":48000,\"weights\":[0";
+    for (int i = 1; i < 4 * 96 * 97 + 6 * 96 + 97; ++i) s << "," << juce::String (0.5f * rng.bipolar(), 4);
+    s << "]}";
+    return s.toUTF8();
+}
+
+TEST ("plugin", "the window doesn't wait for a capture that is read, says so meanwhile, and the last file wins")
+{
+    const Folder folder;
+    folder.file.createDirectory();
+    const auto heavy = folder.file.getChildFile ("Heavy.nam"), light = folder.file.getChildFile ("Light.nam"), bad = folder.file.getChildFile ("Bad.nam");
+    heavy.replaceWithText (heavyCapture());
+    light.replaceWithText (captureOf (400, 0.5));
+    bad.replaceWithText ("{}");
+
+    Opened o ("|", 900, 560);
+    auto& own = o.p.ownAmp();
+    ui::AmpTile* tile = nullptr;
+    eachIn (*o.window, [&] (juce::Component& c) { if (auto* t = dynamic_cast<ui::AmpTile*> (&c)) tile = t; });
+    const auto now = [] { return juce::Time::getMillisecondCounterHiRes(); };
+    double longest = 0;
+    const auto timed = [&] (auto&& f) { const double began = now(); f(); longest = std::max (longest, now() - began); };
+    std::vector<juce::String> heard;
+    const auto done = [&] (const juce::String& wrong) { heard.push_back (wrong); };
+    const auto wait = [&]
+    {
+        const double began = now();
+        while (own.isLoading() && now() - began < 60000)
+        {
+            timed ([&] { own.dispatchPendingMessages(); o.p.board().setOrder (board (juce::roundToInt (now()) % 2 == 0 ? "routa.1 |" : "|")); o.picture(); });
+            juce::Thread::sleep (5);
+        }
+        CHECK (! own.isLoading());
+        own.handleUpdateNowIfNeeded();
+        own.dispatchPendingMessages();
+        return now() - began;
+    };
+
+    timed ([&] { own.load (heavy, done); });
+    own.dispatchPendingMessages();
+    CHECK (own.isLoading() && ! own.exists() && tile->line() == "Loading..." && heard.empty());
+    if (const auto to = juce::SystemStats::getEnvironmentVariable ("POLJIN_LOADING_PICTURE", {}); to.isNotEmpty()) o.save (juce::File (to));
+    const double took = wait();
+    std::cout << "    read in " << took << " ms, and the window was held up for at most " << longest << " ms\n";
+    CHECK (heard.size() == 1 && heard[0].isEmpty() && own.exists() && own.name() == "Heavy" && tile->line() == "Heavy");
+    CHECK (longest < 0.5 * took);
+
+    // The last of several, and never one that was asked for before.
+    own.load (heavy, done);
+    own.load (bad, done);
+    own.load (light, done);
+    wait();
+    CHECK (heard.size() == 2 && heard[1].isEmpty() && own.name() == "Light");
+    own.load (bad, done);
+    wait();
+    CHECK (heard.size() == 3 && heard[2].contains ("damaged") && own.name() == "Light" && own.exists());
+
+    // What a project or the user says meanwhile counts.
+    juce::MemoryBlock project;
+    o.p.getStateInformation (project);
+    own.load (heavy, done);
+    own.clear();
+    CHECK (! own.isLoading() && ! own.exists());
+    own.load (heavy, done);
+    juce::Thread::sleep (50);
+    o.p.setStateInformation (project.getData(), static_cast<int> (project.getSize()));
+    juce::Thread::sleep (static_cast<int> (1.5 * took));
+    own.handleUpdateNowIfNeeded();
+    CHECK (heard.size() == 3 && own.name() == "Light" && own.exists());
+
+    // And a plugin may go while it reads.
+    PluginProcessor gone;
+    gone.ownAmp().load (heavy, done);
+    juce::Thread::sleep (20);
+}
+
 TEST ("plugin", "a quick knob's menu goes back to the middle, and to the usual map if there is another one")
 {
     Opened o ("pakkanen.1 | usva.1");
