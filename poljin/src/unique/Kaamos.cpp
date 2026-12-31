@@ -157,6 +157,7 @@ private:
     static constexpr double kLate = 0.018, kShut = 0.010, kNothing = 1.0e-7;
     static constexpr int kNone = 1 << 20;
     static constexpr double kLook = 0.18;     ///< after the stroke: then it is known what sounds
+    static constexpr float kLeast = 0.004f;  ///< a tone that is softer is no string: -48 dBFS
     static constexpr double kFirst = 0.15, kAgain = 0.22; ///< over a held chord it takes two looks that agree
     static constexpr double kUsual = 0.0158; ///< -18 dBFS, squared
 
@@ -176,7 +177,12 @@ private:
     static double eased (double x) noexcept { return tkt::space::eased (std::clamp (x, 0.0, 1.0)); }
     bool resting() const noexcept { return quiet_ > 0.6 * rate_; }
 
-    static double padLoud (double knob) noexcept { return fromDb (-19 + 14 * knob); }
+    /** Under a solo the held chord is well behind it. Where the untouched sound goes, from the middle of Blend on, the chord comes forward. */
+    static double padLoud (double knob, double blend) noexcept
+    {
+        const double alone = eased (2 * blend - 1), under = -19 + 14 * knob;
+        return fromDb (under + alone * (-4 + 4 * knob - under));
+    }
     /** In Rise the untouched sound has the pick in it, so it goes early. Over a held chord it stays until the middle. */
     double dryFor (double blend) const noexcept
     {
@@ -351,7 +357,7 @@ private:
             if (v.held > padSeconds (knobs_[HoldKnob].now())) v.fade *= std::exp (-6.9 * passed / kPadLeaves);
             if (place_ != 1) leave (v, 0.1);
             if (off_ > 0.06) leave (v, 1.2);
-            loud = padLoud (knobs_[HoldKnob].now()) * duck_;
+            loud = padLoud (knobs_[HoldKnob].now(), knobs_[Blend].now()) * duck_;
         }
         else
         {
@@ -459,7 +465,7 @@ private:
         for (int i = 0; i < notesCount_; ++i) out.size = std::max (out.size, notes_[static_cast<std::size_t> (i)].size);
         largest_ = std::max (largest_, out.size);
         const Voice* over = held();
-        const float least = std::max (0.17f * out.size, 0.1f * std::max (largest_, over != nullptr ? over->size : 0.0f));
+        const float least = std::max ({ 0.17f * out.size, 0.1f * largest_, over != nullptr ? 0.1f * over->size : 0.0f, kLeast });
         int last = -9;
         for (int i = 0; i < notesCount_; ++i)
         {

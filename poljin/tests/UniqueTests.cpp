@@ -968,6 +968,36 @@ TEST ("unique", "new pedals: as loud as what goes in, at the default knobs")
     }
 }
 
+TEST ("unique", "Kaamos: with Blend all up Rise and Hold are as loud as each other")
+{
+    // Only where a chord is held at all: under single notes alone Hold has nothing to give.
+    const auto against = [] (const Buffer& x, double knob, int& held)
+    {
+        const auto rises = middle (both (*make ({ PedalType::Kaamos, 0 }, { { 4, 1 } }), x)), holds = middle (both (*make ({ PedalType::Kaamos, 1 }, { { 4, 1 }, { 1, knob } }), x));
+        double a = 1e-30, b = 1e-30;
+        for (double t = 2; t + 2 < static_cast<double> (x.size()) / kRate; t += 2)
+            if (level (holds, t, t + 2) > -45) { a += std::pow (10, level (rises, t, t + 2) / 10); b += std::pow (10, level (holds, t, t + 2) / 10); ++held; }
+        return 10 * std::log10 (b / a);
+    };
+    double sum = 0;
+    int count = 0;
+    for (const auto& t : takes())
+    {
+        if (t.name.starts_with ("P2")) continue;
+        int held = 0;
+        const double by = against (t.x, 0.5, held);
+        if (held < 4) { std::cout << "      " << t.name << ": nothing is held\n"; continue; }
+        if (std::abs (by) > 2.5) std::cout << "      " << t.name << ": " << by << " dB\n";
+        sum += by;
+        ++count;
+    }
+    CHECK_NEAR (std::to_string (count) + " takes, Hold against Rise, dB", sum / std::max (1, count), 0, 3);
+    auto x = silence (12);
+    for (int k = 0; k < 6; ++k) chord (x, 0.2 + 1.9 * k, 1.85, { 45 - k, 52 - k, 57 - k, 60 - k, 64 - k });
+    int held = 0;
+    for (const double knob : { 0.0, 0.5, 1.0 }) CHECK_NEAR ("strummed chords, the knob Hold at " + std::to_string (knob) + ", Hold against Rise, dB", against (x, knob, held), 0, 3);
+}
+
 TEST ("unique", "new pedals: whole in mono, and wide")
 {
     for (const auto& t : places())
