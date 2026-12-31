@@ -1,14 +1,19 @@
 // poljin_render in.wav out.wav [board="pakkanen.1 | kaiku.1 usva.1"] [<parameter ID>=<value> ...] [bpm=120] [tail=2] [block=64]
 //                [at=<seconds>:<parameter ID>=<value> ...] [at=<seconds>:board=<board>]
 // Plays a recording through Poljin and writes 32-bit float, lined up with the input (the latency is taken off).
+//                [quick="space: ped_usva_1_blend +0.5"] [quick=usual] [quick_space=0.8 ...] [file=<a ready board>] [at=<seconds>:file=<a ready board>]
+// A ready board sets everything but the input, the tuner and the bypass, as in the plugin. What follows it counts on top of it.
 // Values are plain: dB, 0 to 1 for a knob, the number of a place in a menu.
 // poljin_render --cost in.wav [...] prints the share of one core instead, at 48 kHz and `block` samples.
+#include "engine/BoardFile.h"
 #include "engine/Engine.h"
 #include "measure/Measure.h"
 #include "measure/Wav.h"
 #include <algorithm>
 #include <chrono>
+#include <fstream>
 #include <iostream>
+#include <iterator>
 #include <stdexcept>
 
 using namespace poljin;
@@ -23,6 +28,27 @@ static void apply (Engine& e, const std::string& id, const std::string& value)
         const auto b = parseBoard (value, why);
         if (! b) throw std::runtime_error (why);
         e.setBoard (*b);
+        return;
+    }
+    if (id == "quick")
+    {
+        std::string why;
+        const auto map = parseQuick (value, why);
+        if (! map && value != "usual") throw std::runtime_error (why);
+        e.setQuick (value == "usual" ? std::nullopt : map);
+        return;
+    }
+    if (id == "file")
+    {
+        std::ifstream in (value, std::ios::binary);
+        if (! in) throw std::runtime_error ("can't read " + value);
+        std::string why;
+        const auto b = parseBoardFile (std::string (std::istreambuf_iterator<char> (in), {}), why);
+        if (! b) throw std::runtime_error (value + ", " + why);
+        e.setBoard (b->order, b->quick);
+        const auto wanted = [&] (std::string_view which, float def) { for (const auto& [name, v] : b->values) if (name == which) return v; return def; };
+        for (const auto& p : paramTable()) if (! keptByBoards (p.id)) e.setParam (p.param, wanted (p.id, p.def));
+        for (std::size_t k = 0; k < pedalParams().size(); ++k) e.setPedalParam (static_cast<int> (k), wanted (pedalParams()[k].id, pedalParams()[k].def));
         return;
     }
     const float v = std::stof (value);

@@ -1,0 +1,13 @@
+poljin board 1
+name = Iron Gate
+category = Metal
+tags = tight, heavy, rhythm
+for = Fast palm mutes on low strings
+board = routa.1 pakkanen.1 | napa.1
+
+amp_model = 4   # Modern
+amp_gain = 0.65
+amp_middle = 0.4
+cab_model = 4   # 4x12 modern
+ped_pakkanen_1_drive = 0.1
+ped_pakkanen_1_tight = 0.75

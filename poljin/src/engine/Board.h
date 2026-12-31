@@ -5,6 +5,7 @@
 #include "SlowTwin.h"
 #include <array>
 #include <atomic>
+#include <cstdint>
 #include <functional>
 #include <vector>
 
@@ -97,6 +98,9 @@ public:
     /** False if nothing stands after the amp and nothing rings there. */
     bool hasAfter() const noexcept;
     bool isChanging() const noexcept { return next_ != nullptr; }
+    /** An order has come that is not being played yet. */
+    bool hasNews() const noexcept { return mailbox_.load (std::memory_order_relaxed) != nullptr; }
+    /** Of a pedal that leaves the board nothing moves any more: it fades out, or rings out, as it was. */
     void valueChanged (int pedal, int index, float normalised) noexcept;
     void switched (int pedal, bool on) noexcept;
 
@@ -145,6 +149,7 @@ private:
     {
         std::vector<Slot> before, after;       ///< never changes, unlike the lanes, so the builder can read it
         bool sameBefore = false, sameAfter = false; ///< those lanes are empty here; the ones that play are taken over
+        std::uint64_t stands = 0;              ///< a bit for each pedal that is on the board, by PedalId::index()
         std::vector<Lane> lanes;               ///< one per take, and last the one after the amp
         std::atomic<bool> done { false };      ///< the audio thread will not touch it again
     };
@@ -162,6 +167,8 @@ private:
     void take (Order*) noexcept;
     void finish() noexcept;
     void refresh (Stage&) noexcept;
+    void stayAsItWas (Stage&, const Stage& before) noexcept;
+    bool isStanding (int pedal) const noexcept;
     void resetStage (Stage&) noexcept;
     void startStage (std::size_t lane, Stage&, const Lane& old, int offset) noexcept;
     void playLane (std::size_t lane, float* l, float* r, int n, const Context&) noexcept;

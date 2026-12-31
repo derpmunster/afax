@@ -37,12 +37,17 @@ juce_add_binary_data(PoljinFonts NAMESPACE UiFonts HEADER_NAME UiFonts.h
     SOURCES "${PROJECT_SOURCE_DIR}/src/ui/fonts/Inter-Medium-subset.otf" "${PROJECT_SOURCE_DIR}/src/ui/fonts/Inter-SemiBold-subset.otf")
 set_target_properties(PoljinFonts PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
+# The ready boards, one text file each, inside the plugin.
+file(GLOB poljin_boards CONFIGURE_DEPENDS ${PROJECT_SOURCE_DIR}/content/boards/*.board)
+juce_add_binary_data(PoljinBoards NAMESPACE BoardData HEADER_NAME BoardData.h SOURCES ${poljin_boards})
+set_target_properties(PoljinBoards PROPERTIES POSITION_INDEPENDENT_CODE ON)
+
 target_compile_definitions(Poljin PUBLIC JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_VST3_CAN_REPLACE_VST2=0 JUCE_DISPLAY_SPLASH_SCREEN=0)
 if(NOT MSVC)
     target_compile_options(Poljin PRIVATE -ffp-contract=off) # what is saved has to come back as the same number
 endif()
 target_link_libraries(Poljin
-    PRIVATE PoljinFonts juce::juce_audio_utils
+    PRIVATE PoljinFonts PoljinBoards juce::juce_audio_utils
     PUBLIC poljin_engine juce::juce_recommended_config_flags $<$<BOOL:${POLJIN_LTO}>:juce::juce_recommended_lto_flags>)
 
 # The app of its own. JUCE's part of it is only the start of the program; the rest is in src/app, and in no plugin.

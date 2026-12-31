@@ -1,0 +1,14 @@
+poljin board 1
+name = Glass Morning
+category = Clean
+tags = glassy, wide, chorus
+for = Open chords that ring into each other
+board = paine.1 | revontuli.1 usva.1
+
+amp_gain = 0.35
+amp_treble = 0.55
+ped_paine_1_mode = 2   # Studio opto
+ped_revontuli_1_mode = 2   # Chorus
+ped_revontuli_1_blend = 0.4
+ped_usva_1_mode = 2   # Plate
+ped_usva_1_blend = 0.3

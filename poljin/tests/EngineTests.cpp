@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <atomic>
 #include <chrono>
+#include <limits>
 #include <set>
 #include <thread>
 
@@ -418,4 +419,311 @@ TEST ("engine", "the longest block after a reorder and when a bypass ends")
             CHECK (last[2] < 4 * 60);
         }
     }
+}
+
+//============================================================================== the quick knobs
+static QuickMap quickMap (std::string_view text)
+{
+    std::string why;
+    const auto map = parseQuick (text, why);
+    if (! map) throw std::runtime_error (why);
+    return *map;
+}
+
+/** What the map says, worked out here once more, so that the engine isn't checked against itself. */
+static float byHand (float own, const QuickMap& map, std::string_view id, const std::array<float, 5>& quick)
+{
+    double sum = 0;
+    for (std::size_t q = 0; q < map.size(); ++q)
+        for (const auto& t : map[q]) if (t.id == id) sum += static_cast<double> (t.amount) * 2 * (static_cast<double> (quick[q]) - 0.5);
+    return static_cast<float> (std::clamp (static_cast<double> (own) + sum, 0.0, 1.0));
+}
+
+TEST ("engine", "quick knobs: the text of a map, there and back, and what is wrong with a bad one")
+{
+    const std::string text = "drive: ped_pakkanen_1_drive +0.4, amp_gain +0.2; space: ped_usva_1_blend -0.55";
+    const auto map = quickMap (text);
+    CHECK (map[0].size() == 2 && map[0][1] == (QuickTarget { "amp_gain", 0.2f }) && map[4].size() == 1 && map[4][0].amount == -0.55f && map[1].empty());
+    CHECK (quickText (map) == text);
+    CHECK (quickText (QuickMap {}).empty() && quickMap ("") == QuickMap {} && quickMap ("  ") == QuickMap {});
+    CHECK (quickMap ("space:ped_usva_1_blend 0.5;drive:amp_gain -1") == quickMap (" drive : amp_gain  -1.0 ; space : ped_usva_1_blend +0.5 "));
+
+    std::vector<std::string> ids;
+    std::string why;
+    for (const auto& p : pedalParams()) if (canBeQuick (p.id, why)) ids.push_back (p.id);
+    for (const auto& p : paramTable()) if (canBeQuick (p.id, why)) ids.emplace_back (p.id);
+    tkt::Rng rng (5);
+    for (int i = 0; i < 1000; ++i)
+    {
+        QuickMap any;
+        for (auto& all : any)
+            for (int k = 0; k < static_cast<int> (rng.uniform() * 7); ++k)
+                if (const auto& id = ids[static_cast<std::size_t> (rng.uniform() * static_cast<float> (ids.size()))]; std::none_of (all.begin(), all.end(), [&] (const auto& t) { return t.id == id; }))
+                    all.push_back ({ id, std::round (2000 * rng.uniform() - 1000) / 1000 });
+        CHECK (quickMap (quickText (any)) == any);
+    }
+    for (const auto& p : pedalParams())
+        CHECK (canBeQuick (p.id, why) == (p.kind == PedalParam::Kind::Knob && ! p.id.ends_with ("_level")));
+
+    for (const auto* bad : { "ped_usva_1_blend +0.5", "treble: amp_gain +0.1", "drive: amp_gain +0.1; drive: amp_bass +0.1", "drive:", "drive: amp_gain", "drive: amp_gain +a", "drive: amp_gain +0.1,, amp_bass +0.1",
+                             "drive: ped_usva_3_blend +0.5", "drive: ped_pakkanen_1_mode +0.5", "drive: ped_pakkanen_1_on +0.5", "drive: ped_pakkanen_1_level +0.5", "drive: input_gain +0.5", "drive: output_gain +0.5",
+                             "drive: amp_model +0.5", "drive: bypass +0.5", "drive: quick_space +0.5", "drive: amp_gain +1.01", "drive: amp_gain -1.5", "drive: amp_gain nan", "drive: amp_gain +0.1, amp_gain +0.2", "drive: amp_gain +0.1 +0.2",
+                             "body: amp_gain +0.1, amp_bass +0.1, amp_middle +0.1, amp_treble +0.1, amp_presence +0.1, amp_master +0.1, amp_sag +0.1" })
+    {
+        why.clear();
+        CHECK (! parseQuick (bad, why) && ! why.empty());
+        std::cout << "    " << bad << ": " << why << "\n";
+    }
+    QuickMap broken;
+    broken[0].push_back ({ "amp_gain", std::numeric_limits<float>::quiet_NaN() });
+    CHECK (! isValid (broken, why));
+}
+
+TEST ("engine", "quick knobs: the usual map of every board")
+{
+    tkt::Rng rng (8);
+    std::string why;
+    const auto check = [&] (const BoardOrder& b)
+    {
+        const auto map = usualQuick (b);
+        CHECK (isValid (map, why));
+        CHECK (quickMap (quickText (map)) == map);
+        for (const auto& all : map)
+            for (const auto& t : all)
+            {
+                const int k = findPedalParam (t.id);
+                CHECK (k < 0 ? t.id.starts_with ("amp_") : stands (b, pedalParams()[static_cast<std::size_t> (k)].pedal));
+                // Both ways it can be heard, and one of the two ends isn't the other one.
+                const float own = k >= 0 ? pedalParams()[static_cast<std::size_t> (k)].def : 0.5f;
+                CHECK (std::clamp (own + std::abs (t.amount), 0.0f, 1.0f) - std::clamp (own - std::abs (t.amount), 0.0f, 1.0f) >= 0.25f);
+            }
+        return map;
+    };
+    for (int i = 0; i < 1000; ++i) check (anyBoard (rng));
+
+    const auto moves = [&] (std::string_view pedal, std::size_t q)
+    {
+        const auto map = check (board (std::string (pedal) + ".2 |"));
+        return std::any_of (map[q].begin(), map[q].end(), [&] (const auto& t) { return t.id.starts_with ("ped_" + std::string (pedal) + "_2_"); });
+    };
+    for (const auto* p : { "pakkanen", "ahjo", "halla" }) CHECK (moves (p, 0) && moves (p, 1) && moves (p, 2) && ! moves (p, 3) && ! moves (p, 4));
+    for (const auto* p : { "tuisku", "revontuli", "avanto" }) CHECK (moves (p, 3) && ! moves (p, 0));
+    for (const auto* p : { "kaiku", "usva", "kaamos", "jarvenjaa" }) CHECK (moves (p, 4) && ! moves (p, 3));
+    // With more pedals than there is room for, each still gets its first one.
+    const auto wide = check (board ("| kaiku.1 kaiku.2 usva.1 usva.2 kaamos.1 jarvenjaa.1"));
+    CHECK (wide[4].size() == kMostTargets && wide[4][5].id == "ped_jarvenjaa_1_blend");
+    std::cout << "    " << quickText (check (board ("pakkanen.1 | tuisku.1 kaiku.1 usva.1"))) << "\n";
+}
+
+TEST ("engine", "quick knobs: at rest they change nothing, and else they are as if the knobs were turned by hand, to the last bit")
+{
+    const auto x = guitar (6);
+    const auto map = quickMap ("drive: ped_pakkanen_1_drive +0.375, amp_gain +0.25; body: amp_bass +0.5, ped_pakkanen_1_tight -0.25; bite: amp_treble -0.5, ped_pakkanen_1_drive -0.125;"
+                               "motion: ped_revontuli_1_blend +1, cab_position +0.375; space: ped_kaiku_1_blend +0.5, ped_kaiku_1_repeats +0.25, ped_usva_1_blend -0.5");
+    const std::string ids[] { "ped_pakkanen_1_drive", "amp_gain", "amp_bass", "ped_pakkanen_1_tight", "amp_treble", "ped_revontuli_1_blend", "cab_position", "ped_kaiku_1_blend", "ped_kaiku_1_repeats", "ped_usva_1_blend" };
+    const auto put = [] (Engine& e, std::string_view id, float v)
+    {
+        if (const int k = findPedalParam (id); k >= 0) { e.setPedalParam (k, v); return; }
+        for (const auto& p : paramTable()) if (p.id == id) e.setParam (p.param, v);
+    };
+    // Eighths and the like, so that the sums here and there are the same number.
+    const auto grid = [] (tkt::Rng& rng) { return std::floor (rng.uniform() * 9) / 8; };
+    enum class How { Rest, NoMap, Quick, Hand };
+    const auto render = [&] (How how, int block)
+    {
+        Engine e;
+        e.setBoard (board ("pakkanen.1 | revontuli.1 kaiku.1 usva.1"));
+        e.setQuick (how == How::NoMap || how == How::Hand ? QuickMap {} : map);
+        e.prepare (48000, 512);
+        Stereo out { x, x };
+        tkt::Rng rng (11);
+        std::array<float, 5> quick { 0.5f, 0.5f, 0.5f, 0.5f, 0.5f };
+        std::array<float, std::size (ids)> own;
+        for (std::size_t i = 0; i < own.size(); ++i) own[i] = 0.5f;
+        for (std::size_t at = 0; at < x.size(); at += static_cast<std::size_t> (block))
+        {
+            if (at % 2048 == 0)
+            {
+                // Both are automated: a knob, a quick knob, or the two at once.
+                const auto i = static_cast<std::size_t> (rng.uniform() * static_cast<float> (own.size()));
+                const auto q = static_cast<std::size_t> (rng.uniform() * 5);
+                own[i] = grid (rng);
+                const float turned = grid (rng);
+                if (how == How::Quick || how == How::Hand) quick[q] = turned;
+                for (std::size_t k = 0; k < own.size(); ++k) put (e, ids[k], how == How::Hand ? byHand (own[k], map, ids[k], quick) : own[k]);
+                if (how != How::Hand) for (std::size_t k = 0; k < 5; ++k) e.setParam (static_cast<ParamId> (static_cast<int> (ParamId::QuickDrive) + static_cast<int> (k)), quick[k]);
+            }
+            if (at == 2 * 48128) e.setBoard (board ("pakkanen.1 | kaiku.1 revontuli.1 usva.1"));
+            const auto n = std::min (x.size() - at, static_cast<std::size_t> (block));
+            e.process (out.l.data() + at, out.r.data() + at, static_cast<int> (n), { 120, static_cast<double> (at) / 24000, true });
+        }
+        return out;
+    };
+    const auto rest = render (How::Rest, 256), none = render (How::NoMap, 256), quick = render (How::Quick, 256), hand = render (How::Hand, 256);
+    CHECK (rest.l == none.l && rest.r == none.r);
+    CHECK (quick.l == hand.l && quick.r == hand.r);
+    CHECK (quick.l != none.l);
+    for (const int block : { 16, 64, 512 })
+    {
+        const auto other = render (How::Quick, block);
+        double most = 0;
+        for (std::size_t i = 0; i < x.size(); ++i) most = std::max (most, static_cast<double> (std::abs (other.l[i] - quick.l[i])));
+        CHECK_NEAR (std::to_string (block) + " samples: largest difference", most, 0, 1e-5);
+    }
+}
+
+TEST ("engine", "quick knobs: what is not on the board or is off isn't moved, and pedals bring their part along")
+{
+    const auto x = guitar (3);
+    const auto all = [] (Engine& e, float v) { for (int q = 0; q < kNumQuick; ++q) e.setParam (static_cast<ParamId> (static_cast<int> (ParamId::QuickDrive) + q), v); };
+    CHECK (quickPlan (quickMap ("space: ped_usva_1_blend +0.5, ped_kaiku_1_blend +0.5, amp_gain +0.1"), board ("| kaiku.1")).targets.size() == 2);
+    {
+        // Switched off, a pedal is a wire, whatever the quick knobs do
+        Engine a, b;
+        for (auto* e : { &a, &b })
+        {
+            e->setBoard (board ("ahjo.1 | usva.1"));
+            e->setQuick (quickMap ("drive: ped_ahjo_1_gain +0.5; space: ped_usva_1_blend +0.5"));
+            for (const auto* id : { "ped_ahjo_1_on", "ped_usva_1_on" }) e->setPedalParam (findPedalParam (id), 0);
+            e->prepare (48000, 256);
+        }
+        all (b, 1);
+        const auto one = play (a, x), two = play (b, x);
+        CHECK (one.l == two.l && one.r == two.r);
+    }
+    {
+        // A pedal that comes later is moved from its first sample on, by the usual map and by one of the project's own.
+        for (const bool own : { false, true })
+        {
+            Engine quick, hand;
+            const auto after = board ("| usva.1");
+            const auto map = own ? quickMap ("space: ped_usva_1_blend +0.25") : usualQuick (after);
+            for (auto* e : { &quick, &hand }) { e->setParam (ParamId::AmpOn, 0); e->setParam (ParamId::CabOn, 0); e->prepare (48000, 256); }
+            quick.setQuick (own ? std::optional (map) : std::nullopt);
+            hand.setQuick (QuickMap {});
+            quick.setParam (ParamId::QuickSpace, 1);
+            for (const auto* id : { "ped_usva_1_blend", "ped_usva_1_decay" })
+            {
+                const int k = findPedalParam (id);
+                hand.setPedalParam (k, byHand (pedalParams()[static_cast<std::size_t> (k)].def, map, id, { 0.5f, 0.5f, 0.5f, 0.5f, 1.0f }));
+            }
+            play (quick, x);
+            play (hand, x);
+            quick.setBoard (after);
+            hand.setBoard (after);
+            auto one = play (quick, x), two = play (hand, x);
+            // The new reverb glides to its place before it is heard, so not to the last bit
+            for (std::size_t i = 0; i < x.size(); ++i) one.l[i] -= two.l[i];
+            CHECK_NEAR (own ? "own map: difference, dB" : "usual map: difference, dB", rmsDb (one.l) - rmsDb (two.l), -200, 140);
+        }
+    }
+}
+
+TEST ("engine", "a pedal that leaves the board goes as it was, whatever its knobs do meanwhile")
+{
+    // A ready board resets the pedals of the board before while they are still heard.
+    const auto x = guitar (6);
+    const auto render = [&] (bool turned)
+    {
+        Engine e;
+        e.setBoard (board ("halla.1 ahjo.1 | kaiku.1 napa.1 usva.1"));
+        e.setPedalParam (findPedalParam ("ped_ahjo_1_on"), 0);
+        e.setPedalParam (findPedalParam ("ped_kaiku_1_repeats"), 0.8f);
+        e.setPedalParam (findPedalParam ("ped_halla_1_level"), 0.2f);
+        e.setQuick (quickMap ("space: ped_kaiku_1_blend +0.4"));
+        e.setParam (ParamId::QuickSpace, 1);
+        e.prepare (48000, 64);
+        Stereo out { x, x };
+        for (std::size_t at = 0; at < x.size(); at += 64)
+        {
+            if (at == 96000) e.setBoard (board ("| napa.1"));
+            if (at == 96000 + 1280 && turned)
+            {
+                e.setPedalParam (findPedalParam ("ped_ahjo_1_on"), 1);
+                e.setPedalParam (findPedalParam ("ped_kaiku_1_repeats"), 0.35f);
+                e.setPedalParam (findPedalParam ("ped_kaiku_1_voice"), 1);
+                e.setPedalParam (findPedalParam ("ped_halla_1_level"), 1.0f);
+                e.setParam (ParamId::QuickSpace, 0.5f);
+            }
+            if (at == 144000) e.setBoard (board ("napa.1 | isku.1")); // and its echoes ring on through another change
+            e.process (out.l.data() + at, out.r.data() + at, static_cast<int> (std::min<std::size_t> (64, x.size() - at)), { 120, static_cast<double> (at) / 24000, true });
+        }
+        return out;
+    };
+    const auto a = render (false), b = render (true);
+    CHECK (a.l == b.l && a.r == b.r);
+}
+
+TEST ("engine", "quick maps from another thread while it plays")
+{
+    Engine e;
+    e.prepare (48000, 256);
+    std::atomic<bool> stop { false };
+    std::atomic<int> allocations { 0 }, wild { 0 };
+    std::atomic<long> blocks { 0 };
+    std::thread audio ([&]
+    {
+        tkt::Rng rng (2);
+        Buffer l (256), r (256);
+        while (! stop)
+        {
+            for (std::size_t i = 0; i < l.size(); ++i) l[i] = r[i] = 0.1f * rng.bipolar();
+            {
+                const AllocationCounter counter;
+                turnSomething (e, rng);
+                e.setParam (static_cast<ParamId> (static_cast<int> (ParamId::QuickDrive) + static_cast<int> (rng.uniform() * 5)), rng.uniform());
+                e.process (l.data(), r.data(), 256, {});
+                allocations += counter.count();
+            }
+            for (const float v : l) wild += ! (std::abs (v) < 1000);
+            if (++blocks % 32 == 0) std::this_thread::yield();
+        }
+    });
+    tkt::Rng rng (3);
+    for (int i = 0; i < 600; ++i)
+    {
+        const auto b = anyBoard (rng);
+        if (i % 3 != 0) e.setBoard (b);
+        e.setQuick (i % 2 == 0 ? std::optional (usualQuick (anyBoard (rng))) : i % 5 == 0 ? std::optional (QuickMap {}) : std::nullopt);
+        if (i % 5 == 0) e.collect();
+        if (i % 9 == 0) std::this_thread::sleep_for (std::chrono::milliseconds (i % 7));
+    }
+    stop = true;
+    audio.join();
+    CHECK_NEAR ("allocations and frees on the audio thread", allocations, 0, 0);
+    CHECK_NEAR ("samples out of all bounds", wild, 0, 0);
+}
+
+TEST ("engine", "quick knobs: how much the usual map does at both ends (prints)")
+{
+    const auto x = guitar (8);
+    for (const auto& info : pedalTable())
+        for (int m = 0; m < std::max (1, info.numMenus > 0 ? info.menus[0].count : 1); ++m)
+        {
+            const auto stand = board (std::string (info.id) + ".1 |");
+            const auto map = usualQuick (stand);
+            for (std::size_t q = 0; q < map.size(); ++q)
+            {
+                if (std::none_of (map[q].begin(), map[q].end(), [] (const auto& t) { return t.id.starts_with ("ped_"); })) continue;
+                std::array<Stereo, 3> out;
+                for (std::size_t end = 0; end < 3; ++end)
+                {
+                    Engine e;
+                    e.setParam (ParamId::AmpOn, 0);
+                    e.setParam (ParamId::CabOn, 0);
+                    e.setBoard (stand);
+                    if (m > 0) e.setPedalParam (findPedalParam ("ped_" + std::string (info.id) + "_1_mode"), static_cast<float> (m));
+                    e.setParam (static_cast<ParamId> (static_cast<int> (ParamId::QuickDrive) + static_cast<int> (q)), static_cast<float> (end) / 2);
+                    e.prepare (48000, 256);
+                    out[end] = play (e, x);
+                }
+                const double level = rmsDb (out[1].l);
+                double apart = 0;
+                for (std::size_t i = 0; i < x.size(); ++i) apart += std::pow (static_cast<double> (out[2].l[i] - out[0].l[i]), 2);
+                const double low = rmsDb (out[0].l) - level, high = rmsDb (out[2].l) - level;
+                std::cout << "    " << info.name << " " << (info.numMenus > 0 ? info.menus[0].places[static_cast<std::size_t> (m)] : "") << ", " << paramInfo (static_cast<ParamId> (static_cast<int> (ParamId::QuickDrive) + static_cast<int> (q))).name
+                          << ": level " << low << " and " << high << " dB, the ends differ by " << 10 * std::log10 (apart / static_cast<double> (x.size()) + 1e-20) - level << " dB\n";
+                CHECK (std::abs (low) < 9 && std::abs (high) < 9);
+            }
+        }
 }
