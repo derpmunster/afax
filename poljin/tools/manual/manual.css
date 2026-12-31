@@ -1,0 +1,87 @@
+/* The rules of the page are ÄfÄX's (tools/manual/manual.css), the colors and letters are Poljin's window's (src/ui/Style.h). */
+@page { size: A4; margin: 15mm 16mm 17mm; }
+* { box-sizing: border-box; }
+html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+body { margin: 0; font: 500 9.6pt/1.45 Inter, sans-serif; color: #2a1a11; background: #fff; font-variant-numeric: tabular-nums; }
+b, strong, th, h1, h2, h3, dt { font-weight: 600; }
+.top { margin: 0 0 14pt; padding: 13pt 16pt 11pt; background: #17120f; color: #d9c9a3; border-bottom: 3pt solid #ff7a56; border-radius: 5pt; }
+.top h1 { margin: 0; font-size: 25pt; line-height: 1.1; letter-spacing: .14em; text-transform: uppercase; color: #fff3df; }
+.top p { margin: 3pt 0 0; font-size: 10.5pt; }
+h2 { margin: 20pt 0 5pt; padding-bottom: 3pt; font-size: 16pt; line-height: 1.2; border-bottom: 1.2pt solid #2a1a11; break-after: avoid; }
+h3 { margin: 13pt 0 3pt; font-size: 11.5pt; line-height: 1.25; break-after: avoid; }
+small { font-size: .72em; font-weight: 500; color: #75604f; margin-left: .35em; }
+p { margin: 3pt 0 6pt; orphans: 3; widows: 3; }
+ul, ol { margin: 3pt 0 7pt; padding-left: 15pt; }
+li { margin: 2pt 0; break-inside: avoid; }
+li::marker { color: #a8482c; }
+a { color: inherit; }
+code { font: inherit; color: #6b4028; overflow-wrap: anywhere; }
+table { width: 100%; margin: 5pt 0 9pt; border-collapse: collapse; font-size: 9pt; line-height: 1.38; break-inside: avoid; }
+thead { display: table-header-group; }
+tr { break-inside: avoid; }
+th { padding: 3pt 8pt 3pt 0; text-align: left; vertical-align: bottom; border-bottom: 1pt solid #2a1a11; }
+td { padding: 3pt 8pt 3pt 0; vertical-align: top; border-bottom: .6pt solid #dccfbd; }
+td:last-child, th:last-child { padding-right: 0; }
+td:first-child { width: 27%; }
+.knobs td:first-child, .modes td:first-child, .modes th:first-child { width: 22%; }
+.knobs td:last-child, .knobs th:last-child { width: 9.5%; text-align: right; white-space: nowrap; }
+blockquote { margin: 7pt 0 9pt; padding: 6pt 10pt; background: #f6eee2; border-left: 2.5pt solid #ff7a56; break-inside: avoid; }
+blockquote p { margin: 0; }
+p:has(+ table) { break-after: avoid; }
+figure { margin: 8pt 0 10pt; break-inside: avoid; }
+figure img { display: block; width: 100%; height: auto; border-radius: 4pt; }
+figcaption { margin-top: 3pt; font-size: 8.2pt; color: #75604f; }
+/* Small things are shown about as large as they are in the window. */
+figure.input { width: 62%; }
+figure.quick { width: 58%; }
+figure.app-welcome { width: 78%; }
+figure.empty, figure.tuner { width: 82%; }
+figure.amp, figure.cabinet { width: 37mm; flex: none; margin: 4pt 0 0; }
+.contents ul { columns: 3; column-gap: 16pt; list-style: none; padding: 0; margin: 10pt 0 4pt; }
+.contents li { margin: 0; padding: 2pt 0; border-bottom: .6pt solid #dccfbd; }
+.contents a { text-decoration: none; }
+
+.pedal { break-inside: avoid; margin-top: 12pt; }
+.pedal h3 { font-size: 13.5pt; }
+.beside { display: flex; gap: 14pt; align-items: flex-start; }
+.beside > div { flex: 1; min-width: 0; }
+.tile { width: 37mm; flex: none; border-radius: 3pt; margin-top: 4pt; }
+.pedal table { margin: 3pt 0 5pt; font-size: 8.5pt; line-height: 1.34; }
+.pedal td, .pedal th { padding-top: 2.4pt; padding-bottom: 2.4pt; }
+.pedal blockquote { margin: 6pt 0 0; font-size: 9pt; }
+.pedal blockquote p::before { content: "Tip. "; font-weight: 600; }
+
+body.quick { font-size: 9.5pt; }
+body.quick h2 { font-size: 13pt; margin: 13pt 0 4pt; }
+body.quick .names td:first-child { width: 16%; }
+body.quick figure.boards { width: 62%; }
+body.quick #\34 -choose-a-ready-board { break-before: page; }
+body.quick figure { margin: 5pt 0 7pt; }
+body.quick figcaption { display: none; }
+
+body.boards h2 { margin-top: 17pt; }
+body.boards h2 + p { break-after: avoid; }
+.board { break-inside: avoid; padding: 6pt 0 7pt; border-bottom: .6pt solid #dccfbd; font-size: 8.6pt; line-height: 1.4; }
+.board h3 { margin: 0; display: inline; font-size: 10.5pt; }
+.board .use { display: inline; margin: 0 0 0 6pt; color: #75604f; }
+.board .chain { margin: 3pt 0 3pt; }
+.board .chain span { white-space: nowrap; }
+.board dl { display: grid; grid-template-columns: 1.2fr 1fr; column-gap: 14pt; margin: 0; }
+.board dl div { display: flex; }
+.board dt { width: 4.4em; flex: none; }
+.board dd { margin: 0; }
+
+@media screen {
+  body { max-width: 46rem; margin: 0 auto; padding: 1.2rem; font-size: 16px; line-height: 1.55; }
+  body.quick { font-size: 16px; }
+  table, .pedal table, .board, .pedal blockquote { font-size: .92em; }
+  figure.input, figure.quick, figure.app-welcome, figure.empty, figure.tuner, body.quick figure.boards { width: 100%; }
+}
+@media screen and (max-width: 34rem) {
+  .beside { display: block; }
+  .tile { width: 9rem; }
+  .contents ul { columns: 2; }
+  figure.amp, figure.cabinet { width: 9rem; margin: 8pt 0; }
+  .board dl { grid-template-columns: 1fr; }
+  .board .chain span { white-space: normal; }
+}
