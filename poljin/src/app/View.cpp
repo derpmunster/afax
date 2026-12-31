@@ -331,7 +331,7 @@ View::View (Session& s) : session_ (s), sound_button_ (s.sound()), card_ (s.soun
     editor_->setResizable (true, false); // the window has its own edges
     addAndMakeVisible (*editor_);
     addAndMakeVisible (strip_);
-    for (juce::Component* c : std::initializer_list<juce::Component*> { &sound_button_, &open_, &save_, &settings_ }) strip_.addAndMakeVisible (*c);
+    for (juce::Component* c : std::initializer_list<juce::Component*> { &sound_button_, &tempo_, &tap_, &open_, &save_, &settings_ }) strip_.addAndMakeVisible (*c);
     addChildComponent (shade_);
     shade_.addAndMakeVisible (card_);
     card_.setVisible (false);
@@ -341,6 +341,8 @@ View::View (Session& s) : session_ (s), sound_button_ (s.sound()), card_ (s.soun
     save_.setHelpText ("Saves all of Poljin in a file: the board with its versions, and the input. Poljin also remembers it by itself. For a single board, use Save as in the list of boards");
     open_.onClick = [this] { askToOpen(); };
     save_.onClick = [this] { askToSave(); };
+    tempo_.onValueChange = [this] { session_.sound().setTempo (tempo_.getValue()); };
+    tap_.onTempo = [this] (double bpm) { tempo_.setValue (bpm, juce::sendNotificationSync); };
     settings_.onClick = [this] { showCard (! card_.isVisible()); };
     shade_.onClick = card_.onClose = [this] { showCard (false); };
     sound_button_.onClick = card_.soundButton().onClick = [this] { update(); card_.soundButton().update(); };
@@ -402,6 +404,7 @@ juce::String View::status() const
 void View::update()
 {
     sound_button_.update();
+    tempo_.setValue (session_.sound().tempo(), juce::dontSendNotification);
     if (auto now = status(); now != std::exchange (strip_.words, now)) strip_.repaint();
 }
 
@@ -419,6 +422,10 @@ void View::resized()
     strip_.setBounds (0, 0, juce::roundToInt (std::ceil (w / zoom)), stripHeight);
     auto strip = strip_.getLocalBounds().reduced (24, 7);
     sound_button_.setBounds (strip.removeFromLeft (SoundButton::width));
+    strip.removeFromLeft (14);
+    tempo_.setBounds (strip.removeFromLeft (TempoBox::width));
+    strip.removeFromLeft (4);
+    tap_.setBounds (strip.removeFromLeft (TapButton::width));
     settings_.setBounds (strip.removeFromRight (settings_.idealWidth()));
     for (auto* b : { &save_, &open_ })
     {
@@ -469,6 +476,7 @@ void View::askToOpen()
 void View::openNow (const juce::File& file)
 {
     if (const auto wrong = session_.open (file); wrong.isNotEmpty()) say ("This file can't be opened", wrong);
+    update();
 }
 
 void View::open (const juce::File& file)

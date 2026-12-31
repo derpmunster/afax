@@ -4,7 +4,7 @@
 
 namespace poljin::app {
 
-/** One Poljin that plays, and what the app keeps between two starts: the whole board, the devices and the window's place. */
+/** One Poljin that plays, and what the app keeps between two starts: the whole board, the tempo, the devices and the window's place. */
 class Session final : private juce::Timer
 {
 public:
@@ -18,7 +18,7 @@ public:
 
     void keep(); ///< writes it down now. A clock does that as well, so little is lost if the power goes.
 
-    /** A file with everything that is set, as a music program keeps it in a project. What went wrong, or nothing. */
+    /** A file with everything that is set, as a music program keeps it in a project, and the tempo. What went wrong, or nothing. */
     juce::String save (const juce::File&);
     juce::String open (const juce::File&);
     /** What is wrong with it, or nothing: before anything is asked. */

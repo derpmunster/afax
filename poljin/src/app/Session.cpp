@@ -1,10 +1,12 @@
 #include "Session.h"
+#include "Tempo.h"
 #include "plugin/StateText.h"
 #include <juce_audio_plugin_client/detail/juce_CreatePluginFilter.h>
 
 namespace poljin::app {
 
 static constexpr const char* kBoard = "board";
+static constexpr const char* kTempo = "app_tempo"; ///< in a file. The plugin neither reads it nor minds it: a host has a tempo of its own
 
 Session::Session (juce::PropertiesFile& kept, std::unique_ptr<juce::AudioDeviceManager> devices)
     : kept_ (kept), processor_ (juce::createPluginFilterOfType (juce::AudioProcessor::wrapperType_Standalone))
@@ -31,6 +33,11 @@ juce::String Session::save (const juce::File& file)
 {
     juce::MemoryBlock state;
     processor_->getStateInformation (state);
+    if (const auto xml = readState (state.getData(), static_cast<int> (state.getSize())))
+    {
+        xml->setAttribute (kTempo, sound_->tempo());
+        juce::AudioProcessor::copyXmlToBinary (*xml, state);
+    }
     if (! file.replaceWithData (state.getData(), state.getSize())) return "The file can't be written. Try another folder";
     inFile();
     return {};
@@ -45,9 +52,10 @@ juce::String Session::mark() const
     if (xml == nullptr) return {};
     juce::StringArray all;
     for (int i = 0; i < xml->getNumAttributes(); ++i)
-        if (const auto& name = xml->getAttributeName (i); name != "version") all.add (name + "=" + xml->getAttributeValue (i));
+        if (const auto& name = xml->getAttributeName (i); name != "version" && name != kTempo) all.add (name + "=" + xml->getAttributeValue (i));
     for (const auto* p : xml->getChildIterator())
         if (const auto id = p->getStringAttribute ("id"); id != "tuner" && id != "bypass") all.add (id + "=" + juce::String (juce::roundToInt (p->getDoubleAttribute ("value") * 10000)));
+    if (const double bpm = sound_ != nullptr ? sound_->tempo() : Tempo::usual; ! juce::exactlyEqual (bpm, Tempo::usual)) all.add ("tempo=" + Tempo::shown (bpm));
     all.sort (false);
     return juce::String::toHexString (all.joinIntoString ("\n").hashCode64());
 }
@@ -77,6 +85,8 @@ juce::String Session::open (const juce::File& file)
     juce::MemoryBlock state;
     if (const auto wrong = read (file, state); wrong.isNotEmpty()) return wrong;
     processor_->setStateInformation (state.getData(), static_cast<int> (state.getSize()));
+    const auto xml = readState (state.getData(), static_cast<int> (state.getSize()));
+    sound_->setTempo (xml->getDoubleAttribute (kTempo, Tempo::usual)); // a file from before had none, and everything ran at this
     inFile();
     keep();
     return {};

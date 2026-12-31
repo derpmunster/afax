@@ -34,7 +34,6 @@ Five independent reviews are done. What they found is fixed, but for what stands
 - Kantele needs some seconds to learn the guitar's tuning.
 - Moving a pedal among twelve overruns one block at 96 kHz and 32 samples (372 to 425 us of 333).
 - Own amp is mono, and captures come out about 4 dB quieter than American Clean.
-- The app has no tempo of its own: what runs in time with the song runs at 120.
 
 ## Not tried by a person
 The app with a true guitar, Poljin in FL Studio, anything on a Mac. Tests on GitHub install it, load it and remove it on Windows and Mac.
