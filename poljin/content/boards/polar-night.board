@@ -1,0 +1,28 @@
+poljin board 1
+name = Polar Night
+category = Ambient
+tags = unique, held chord, solo
+for = Let a chord ring, then play a solo over it
+board = paine.1 | kaamos.1 kaiku.1 usva.1
+quick = drive: amp_gain +0.25, amp_master -0.22; body: amp_bass +0.25; bite: ped_kaamos_1_tone +0.25, amp_treble +0.2; motion: ped_kaamos_1_width +0.4; space: ped_kaamos_1_blend +0.3, ped_usva_1_blend +0.25
+# check: Unique ambient P3_05 meant: tail
+
+output_gain = -5.5
+amp_gain = 0.52
+amp_master = 0.44
+ped_paine_1_mode = 2   # Studio opto
+ped_paine_1_level = 0.42
+ped_kaamos_1_mode = 1   # Hold
+ped_kaamos_1_hold = 0.6
+ped_kaamos_1_width = 0.6
+ped_kaamos_1_tone = 0.55
+ped_kaamos_1_blend = 0.4
+ped_kaiku_1_mode = 0   # In time
+ped_kaiku_1_voice = 1   # Tape
+ped_kaiku_1_time = 0.58   # a quarter
+ped_kaiku_1_repeats = 0.3
+ped_kaiku_1_blend = 0.25
+ped_usva_1_mode = 3   # Hall
+ped_usva_1_size = 0.65
+ped_usva_1_decay = 0.5
+ped_usva_1_blend = 0.3

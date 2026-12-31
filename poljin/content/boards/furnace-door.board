@@ -1,0 +1,24 @@
+poljin board 1
+name = Furnace Door
+category = Hard Rock
+tags = hot, dense, no amp needed
+for = Heavy riffs from the pedal alone, through a clean amp
+board = routa.1 ahjo.1 | napa.1
+quick = drive: ped_ahjo_1_gain +0.25, amp_gain +0.15, amp_master -0.12; body: ped_ahjo_1_low +0.2, amp_bass +0.25; bite: ped_ahjo_1_high +0.12, amp_treble +0.1
+# check: Metal high P3_07
+
+output_gain = -5.5
+amp_gain = 0.47
+amp_treble = 0.42
+amp_presence = 0.42
+amp_master = 0.44
+cab_model = 3   # 4x12 vintage
+cab_position = 0.5
+ped_ahjo_1_mode = 0   # Forge
+ped_ahjo_1_gain = 0.45
+ped_ahjo_1_mid = 0.55
+ped_ahjo_1_high = 0.32
+ped_napa_1_cut = 0.35
+ped_napa_1_bite = 0.48
+ped_napa_1_high = 0.42
+ped_napa_1_level = 0.404

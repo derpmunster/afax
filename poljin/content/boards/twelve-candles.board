@@ -1,0 +1,29 @@
+poljin board 1
+name = Twelve Candles
+category = Clean
+tags = octaves, jangle, shimmer
+for = Open chords and arpeggios that should sound like twice the strings
+board = paine.1 railo.1 | revontuli.1 usva.1
+quick = drive: amp_gain +0.25, amp_master -0.22; body: amp_bass +0.25; bite: amp_treble +0.2, amp_presence +0.2; motion: ped_railo_1_up +0.35, ped_revontuli_1_blend +0.2; space: ped_usva_1_blend +0.25, ped_usva_1_decay +0.2
+# check: Clean clean P3_05
+
+output_gain = -5.5
+amp_gain = 0.47
+amp_treble = 0.55
+amp_master = 0.44
+ped_paine_1_mode = 0   # Blend
+ped_paine_1_squeeze = 0.4
+ped_paine_1_level = 0.639
+ped_railo_1_mode = 0   # Octaves
+ped_railo_1_down = 0
+ped_railo_1_up = 0.45
+ped_railo_1_dry = 0.85
+ped_railo_1_tone = 0.6
+ped_revontuli_1_mode = 2   # Chorus
+ped_revontuli_1_speed = 0.3
+ped_revontuli_1_depth = 0.45
+ped_revontuli_1_blend = 0.35
+ped_usva_1_mode = 2   # Plate
+ped_usva_1_size = 0.35
+ped_usva_1_decay = 0.3
+ped_usva_1_blend = 0.18

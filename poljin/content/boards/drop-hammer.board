@@ -1,0 +1,24 @@
+poljin board 1
+name = Drop Hammer
+category = Metal
+tags = punchy, low, sharp attack
+for = Low-tuned grooves where each stroke has to hit
+board = routa.1 isku.1 pakkanen.1 | napa.1
+# check: Metal high P3_04
+
+output_gain = -5.5
+amp_model = 4   # Modern
+amp_gain = 0.5
+amp_bass = 0.45
+amp_middle = 0.5
+cab_model = 4   # 4x12 modern
+ped_isku_1_strike = 0.65
+ped_isku_1_body = 0.45
+ped_isku_1_focus = 0.6
+ped_pakkanen_1_mode = 0   # Tight
+ped_pakkanen_1_drive = 0.15
+ped_pakkanen_1_tight = 0.8
+ped_napa_1_cut = 0.4
+ped_napa_1_low = 0.52
+ped_napa_1_mud = 0.45
+ped_napa_1_level = 0.379

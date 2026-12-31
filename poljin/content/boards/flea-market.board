@@ -1,0 +1,20 @@
+poljin board 1
+name = Flea Market
+category = Indie
+tags = boxy, cheap, spiky
+for = Scratchy riffs on gear from the bargain bin
+board = ahjo.1 | usva.1
+# check: Indie crunch P3_06 meant: thin
+
+output_gain = -4.4
+amp_model = 1   # British Chime
+amp_gain = 0.35
+amp_bass = 0.55
+cab_model = 7   # Small practice box
+ped_ahjo_1_mode = 3   # Box
+ped_ahjo_1_gain = 0.4
+ped_ahjo_1_low = 0.55
+ped_ahjo_1_high = 0.45
+ped_usva_1_mode = 0   # Room
+ped_usva_1_size = 0.25
+ped_usva_1_blend = 0.15

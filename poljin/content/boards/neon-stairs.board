@@ -1,0 +1,29 @@
+poljin board 1
+name = Neon Stairs
+category = Funk
+tags = eighties, chorus, bouncing
+for = Clipped chords that bounce in sixteenths
+board = paine.1 | revontuli.1 kaiku.1
+# The usual map, but for Drive: the Gain of this amp is loudness first, so its Master goes the other way
+quick = drive: amp_gain +0.25, amp_master -0.22; body: amp_bass +0.25; bite: amp_treble +0.2, amp_presence +0.2; motion: ped_revontuli_1_blend +0.3, ped_revontuli_1_depth +0.25; space: ped_kaiku_1_blend +0.25, ped_kaiku_1_repeats +0.15
+# check: Funk clean P3_02
+
+output_gain = -5.5
+amp_gain = 0.45
+amp_treble = 0.58
+amp_master = 0.44
+cab_mic = 2   # Condenser
+ped_paine_1_mode = 3   # Studio FET
+ped_paine_1_squeeze = 0.6
+ped_paine_1_level = 0.526
+ped_revontuli_1_mode = 2   # Chorus
+ped_revontuli_1_speed = 0.4
+ped_revontuli_1_depth = 0.5
+ped_revontuli_1_blend = 0.4
+ped_kaiku_1_mode = 0   # In time
+ped_kaiku_1_voice = 0   # Clean
+ped_kaiku_1_time = 0.25   # a dotted sixteenth
+ped_kaiku_1_repeats = 0.15
+ped_kaiku_1_drift = 0
+ped_kaiku_1_duck = 0.35
+ped_kaiku_1_blend = 0.2

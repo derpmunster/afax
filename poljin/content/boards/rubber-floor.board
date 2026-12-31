@@ -1,0 +1,25 @@
+poljin board 1
+name = Rubber Floor
+category = Bass
+tags = filter, funk, round
+for = Funk lines with a filter that opens on each note
+board = paine.1 avanto.1 | napa.1
+# The usual map, but for Drive: the Gain of this amp is loudness first, so its Master goes the other way
+quick = drive: amp_gain +0.25, amp_master -0.22; body: amp_bass +0.25, ped_napa_1_low +0.15; bite: amp_treble +0.2, amp_presence +0.2, ped_napa_1_bite +0.15; motion: ped_avanto_1_blend +0.5, ped_avanto_1_amount +0.3
+# check: Bass bass P3_04
+
+output_gain = -5.5
+amp_model = 6   # Bass
+amp_gain = 0.57
+amp_master = 0.44
+cab_model = 6   # 8x10 bass
+ped_paine_1_mode = 3   # Studio FET
+ped_paine_1_squeeze = 0.55
+ped_avanto_1_mode = 1   # Playing
+ped_avanto_1_frequency = 0.22
+ped_avanto_1_peak = 0.45
+ped_avanto_1_amount = 0.45
+ped_avanto_1_speed = 0.4
+ped_avanto_1_blend = 0.6
+ped_napa_1_cut = 0.1
+ped_napa_1_level = 0.386

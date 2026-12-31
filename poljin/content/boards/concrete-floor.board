@@ -1,0 +1,24 @@
+poljin board 1
+name = Concrete Floor
+category = Metal
+tags = thick, modern, two mics
+for = Chugging chords that carry the song
+board = routa.1 pakkanen.1 | napa.1
+# check: Metal high P3_04
+
+output_gain = -5.5
+amp_model = 4   # Modern
+amp_gain = 0.65
+amp_bass = 0.55
+amp_middle = 0.5
+cab_model = 4   # 4x12 modern
+cab_mic = 0   # Dynamic
+cab_mic2 = 1   # Ribbon
+cab_position2 = 0.5
+cab_blend = 0.45
+ped_pakkanen_1_mode = 1   # Bite
+ped_pakkanen_1_drive = 0.15
+ped_pakkanen_1_tight = 0.65
+ped_napa_1_cut = 0.35
+ped_napa_1_mud = 0.46
+ped_napa_1_level = 0.339

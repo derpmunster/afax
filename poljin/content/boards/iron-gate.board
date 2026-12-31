@@ -4,10 +4,14 @@ category = Metal
 tags = tight, heavy, rhythm
 for = Fast palm mutes on low strings
 board = routa.1 pakkanen.1 | napa.1
+# check: Metal high P3_04
 
+output_gain = -5.5
 amp_model = 4   # Modern
-amp_gain = 0.65
-amp_middle = 0.4
+amp_gain = 0.6
+amp_middle = 0.42
 cab_model = 4   # 4x12 modern
+ped_pakkanen_1_mode = 0   # Tight
 ped_pakkanen_1_drive = 0.1
 ped_pakkanen_1_tight = 0.75
+ped_napa_1_level = 0.397

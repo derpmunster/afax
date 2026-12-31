@@ -1,0 +1,23 @@
+poljin board 1
+name = Held Breath
+category = Ambient
+tags = frozen, drone, solo
+for = Play one chord and let it freeze; it stays for good under all that follows
+board = paine.1 | kaiku.1 usva.1
+quick = drive: amp_gain +0.25, amp_master -0.22; body: amp_bass +0.25; bite: amp_treble +0.2, amp_presence +0.2; motion: ped_kaiku_1_drift +0.4; space: ped_usva_1_blend +0.25, ped_kaiku_1_blend +0.2
+# check: Ambient ambient P3_05 meant: tail
+
+output_gain = -5.5
+amp_gain = 0.47
+amp_master = 0.44
+ped_paine_1_mode = 2   # Studio opto
+ped_paine_1_level = 0.49
+ped_kaiku_1_mode = 0   # In time
+ped_kaiku_1_voice = 1   # Tape
+ped_kaiku_1_time = 0.58   # a quarter
+ped_kaiku_1_repeats = 0.3
+ped_kaiku_1_blend = 0.28
+ped_usva_1_mode = 1   # Frozen
+ped_usva_1_size = 0.7
+ped_usva_1_decay = 0.6
+ped_usva_1_blend = 0.35

@@ -1,0 +1,21 @@
+poljin board 1
+name = Machine Room
+category = Metal
+tags = chopped, industrial, in time
+for = Hold a chord and let the gate play the sixteenths
+board = routa.1 | tuisku.1 usva.1
+# check: Metal high P3_07
+
+output_gain = -5.7
+amp_model = 5   # Industrial
+amp_gain = 0.55
+cab_model = 4   # 4x12 modern
+ped_routa_1_mode = 1   # Own input
+ped_routa_1_threshold = 0.4
+ped_tuisku_1_mode = 2   # Gate
+ped_tuisku_1_depth = 0.95
+ped_tuisku_1_speed = 0.5   # sixteenths
+ped_tuisku_1_shape = 0.5
+ped_usva_1_mode = 0   # Room
+ped_usva_1_size = 0.35
+ped_usva_1_blend = 0.12

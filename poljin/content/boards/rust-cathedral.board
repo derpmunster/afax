@@ -1,0 +1,27 @@
+poljin board 1
+name = Rust Cathedral
+category = Doom
+tags = dark, wide, long hall
+for = Slow chords that ring through a stone hall
+board = routa.1 pakkanen.1 | napa.1 usva.1
+# check: Metal high P3_07
+
+output_gain = -5.5
+amp_model = 4   # Modern
+amp_gain = 0.45
+amp_bass = 0.5
+amp_treble = 0.55
+cab_model = 3   # 4x12 vintage
+cab_mic = 1   # Ribbon
+cab_position = 0.2
+ped_pakkanen_1_mode = 2   # Green
+ped_pakkanen_1_drive = 0.35
+ped_pakkanen_1_tight = 0.4
+ped_napa_1_cut = 0.35
+ped_napa_1_mud = 0.45
+ped_napa_1_level = 0.697
+ped_usva_1_mode = 4   # Hall 1978
+ped_usva_1_size = 0.8
+ped_usva_1_decay = 0.55
+ped_usva_1_delay = 0.2
+ped_usva_1_blend = 0.3

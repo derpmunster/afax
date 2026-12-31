@@ -1,0 +1,28 @@
+poljin board 1
+name = Talking Steel
+category = Hard Rock
+tags = lead, wah, expressive
+for = Solos that speak: Motion is the wah pedal
+board = avanto.1 ahjo.1 | kaiku.1
+quick = drive: ped_ahjo_1_gain +0.25; body: ped_ahjo_1_low +0.2, amp_bass +0.2; bite: ped_ahjo_1_high +0.12, amp_treble +0.15; motion: ped_avanto_1_frequency +0.22; space: ped_kaiku_1_blend +0.25, ped_kaiku_1_repeats +0.15
+# check: Lead high P3_10
+
+output_gain = -5.5
+amp_gain = 0.57
+amp_middle = 0.6
+amp_master = 0.44
+cab_model = 3   # 4x12 vintage
+ped_avanto_1_mode = 0   # By hand
+ped_avanto_1_frequency = 0.5
+ped_avanto_1_peak = 0.5
+ped_avanto_1_speed = 0.7
+ped_ahjo_1_mode = 2   # Rodent
+ped_ahjo_1_gain = 0.55
+ped_ahjo_1_high = 0.45
+ped_ahjo_1_level = 0.307
+ped_kaiku_1_mode = 0   # In time
+ped_kaiku_1_voice = 2   # Bucket
+ped_kaiku_1_time = 0.58   # a quarter
+ped_kaiku_1_repeats = 0.25
+ped_kaiku_1_duck = 0.4
+ped_kaiku_1_blend = 0.22

@@ -1,0 +1,23 @@
+poljin board 1
+name = Jet Stream
+category = Hard Rock
+tags = flanger, sweeping, heavy
+for = Held chords that take off slowly
+board = pakkanen.1 | revontuli.1 usva.1
+# check: Rock high P3_07
+
+output_gain = -5.7
+amp_model = 2   # British Crunch
+amp_gain = 0.7
+cab_model = 3   # 4x12 vintage
+ped_pakkanen_1_mode = 0   # Tight
+ped_pakkanen_1_drive = 0.15
+ped_pakkanen_1_tight = 0.5
+ped_revontuli_1_mode = 1   # Flanger
+ped_revontuli_1_speed = 0.15
+ped_revontuli_1_depth = 0.6
+ped_revontuli_1_feedback = 0.45
+ped_revontuli_1_blend = 0.4
+ped_usva_1_mode = 0   # Room
+ped_usva_1_size = 0.45
+ped_usva_1_blend = 0.12

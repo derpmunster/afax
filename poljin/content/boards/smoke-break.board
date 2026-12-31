@@ -1,0 +1,22 @@
+poljin board 1
+name = Smoke Break
+category = Blues
+tags = crunch, open, dynamic
+for = Riffs that clean up from the guitar's volume knob
+board = pakkanen.1 | usva.1
+# check: Blues crunch P3_02
+
+output_gain = -6.9
+amp_model = 2   # British Crunch
+amp_gain = 0.4
+amp_middle = 0.55
+cab_model = 1   # 2x12 open
+cab_mic = 0   # Dynamic
+cab_mic2 = 1   # Ribbon
+cab_blend = 0.4
+ped_pakkanen_1_mode = 5   # Boost
+ped_pakkanen_1_drive = 0.35
+ped_pakkanen_1_tight = 0.4
+ped_usva_1_mode = 0   # Room
+ped_usva_1_size = 0.35
+ped_usva_1_blend = 0.15
