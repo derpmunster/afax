@@ -25,7 +25,7 @@ double tailSeconds (PedalType type, const std::array<float, static_cast<std::siz
         if (knob (4) <= 0) return 0;
         const int mode = place (0);
         if (mode == 1) return never;
-        return 0.12 * std::pow (knob (3), 1.2) + (mode == 2 ? plateSeconds (knob (1)) : mode == 3 ? hallSeconds (knob (1)) : mode == 4 ? oldHallSeconds (knob (1)) : 0.2 * std::exp2 (6.6 * knob (1)));
+        return 0.12 * std::pow (knob (3), 1.2) + (mode == 2 ? plateSeconds (knob (1)) : mode == 3 ? hallSeconds (knob (1)) : mode == 4 ? oldHallSeconds (knob (1)) : mode == 5 ? springSeconds (knob (1)) : 0.2 * std::exp2 (6.6 * knob (1)));
     }
     if (type == PedalType::Kaamos)
     {
