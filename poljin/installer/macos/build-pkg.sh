@@ -39,6 +39,7 @@ component clap Poljin.clap "/Library/Audio/Plug-Ins/CLAP"
 papers="$work/papers"
 mkdir -p "$papers/Manual"
 cp "$manual"/Poljin-*.pdf "$papers/Manual/"
+cp "$here/../../THIRD_PARTY_NOTICES.md" "$papers/THIRD_PARTY_NOTICES.txt"
 cp "$here/uninstall.command" "$papers/Uninstall Poljin.command"
 chmod 755 "$papers/Uninstall Poljin.command"
 pkgbuild --root "$papers" --install-location "/Library/Application Support/Poljin" \

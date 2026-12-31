@@ -16,7 +16,9 @@ absent() { [[ ! -e "$1" ]]; }
 plist() { /usr/bin/defaults read "$1/Contents/Info" "$2" 2>/dev/null; }
 is_poljin() { [[ "$(plist "$1" CFBundleIdentifier)" == com.afaxaudio.poljin && "$(plist "$1" CFBundleShortVersionString)" == "$version" ]]; }
 no_quarantine() { ! xattr -p com.apple.quarantine "$1"; }
-no_receipts() { ! pkgutil --pkgs | grep -q com.afaxaudio.poljin; }
+# Not grep -q: it stops reading at the first find, pkgutil then fails, and pipefail makes that the answer
+has_receipt() { pkgutil --pkgs | grep "$1" > /dev/null; }
+no_receipts() { ! has_receipt com.afaxaudio.poljin; }
 was_moved() { [[ -n "$(sudo find "$HOME/.Trash" "$papers/Older copies" -name mine-once 2>/dev/null)" ]]; } # one of the two folders is there
 install_pkg() { sudo installer -pkg "$pkg" -target / "$@"; }
 remove_all() { bash "$papers/Uninstall Poljin.command" --yes; }
@@ -38,7 +40,7 @@ make_afax() {
 afax_is_whole() {
   local b
   for b in "${others[@]}"; do [[ "$(plist "$b" CFBundleIdentifier)" == com.afaxaudio.afax ]] || return 1; done
-  [[ -d "$HOME$plugins/VST3/AfAX.vst3" ]] && grep -q afax "/Library/Application Support/AfAX/Uninstall AfAX.command" && pkgutil --pkgs | grep -q com.afaxaudio.afax.pkg.vst3
+  [[ -d "$HOME$plugins/VST3/AfAX.vst3" ]] && grep -q afax "/Library/Application Support/AfAX/Uninstall AfAX.command" && has_receipt com.afaxaudio.afax.pkg.vst3
 }
 
 check_all() {
@@ -52,6 +54,7 @@ check_all() {
   check 'the app has its icon' test -s "$app/Contents/Resources/$(plist "$app" CFBundleIconFile | sed 's/\.icns$//').icns"
   check 'the app may ask for the guitar' test -n "$(plist "$app" NSMicrophoneUsageDescription)"
   for b in Quick-Start Manual Boards-Reference; do check "$b" test -s "$papers/Manual/Poljin-$b.pdf"; done
+  check 'the third-party notices' test -s "$papers/THIRD_PARTY_NOTICES.txt"
   check 'the uninstaller' test -x "$papers/Uninstall Poljin.command"
   check 'ÄfÄX is as it was' afax_is_whole
 }

@@ -70,3 +70,8 @@
   (`Capture.cpp`, kMostASecond), and not timed, so that a project opens the same on every computer. The heaviest that are taken need 38 % of a
   core here: 16 wide at 192 kHz, 24 at 96 kHz, 32 at 48 kHz. The window reads a file on a thread of its own. A project's capture is read
   while the project opens, because a host may render at once afterwards.
+- **P33. Quick maps of projects are read kindly, those of files strictly:** in a project, a target that isn't known is kept and does nothing, since only
+  the first release can protect what later ones save. In a `.board` file it is an error.
+- **P34. FL Studio's numbers are a written list** (`fl/ParameterIds.inc`) from here on, in today's order.
+- **P35. Projects and files are checked before JUCE reads them:** no comments or declarations, 32 elements deep at most, board texts of 64 kB
+  at most, WAV files of 64 channels at most.

@@ -212,8 +212,7 @@ BoardFile BoardKeeper::capture (bool quickWorkedIn) const
             out.strangers = now_.strangers;
             out.strangeLines = now_.strangeLines;
         }
-        else if (out.quick)
-            for (auto& knob : *out.quick) std::erase_if (knob, [&] (const QuickTarget& t) { return ofStranger (t.id, now_.strangers); });
+        else if (out.quick) out.quick = onlyKnown (*out.quick);
     }
     const auto plan = quickPlan (out.quick.value_or (usualQuick (out.order)), out.order);
     QuickPlan::Amounts quick;
@@ -364,9 +363,9 @@ void BoardKeeper::load (const juce::ValueTree& state)
     const auto order = parseBoard (text ("board"), why, &next.strangers);
     if (order) next.order = *order;
     else       next.strangers.clear();
-    if (state.hasProperty ("quick")) next.quick = parseQuick (text ("quick"), why, next.strangers);
+    if (state.hasProperty ("quick")) next.quick = parseProjectQuick (text ("quick"), why);
     else if (state.hasProperty ("quick_usual"))
-        if (const auto was = parseQuick (text ("quick_usual"), why, next.strangers); was && *was != usualQuick (next.order)) next.quick = was; // it sounds as it did
+        if (const auto was = parseProjectQuick (text ("quick_usual"), why); was && *was != usualQuick (next.order)) next.quick = was; // it sounds as it did
     if (! next.strangers.empty()) // their settings, which go along when another version is chosen
         for (const auto& child : state)
             if (const auto id = child.getProperty (idName).toString().toStdString(); child.hasType (paramType) && isId (id) && ofStranger (id, next.strangers) && findPedalParam (id) < 0)
@@ -377,10 +376,13 @@ void BoardKeeper::load (const juce::ValueTree& state)
     juce::StringArray lost;
     if (! order) lost.add ("The board can't be read here, so it is empty. Don't save this project if you still need it.");
     if (const auto names = namesOf (next.strangers); ! names.isEmpty()) lost.add ("On the board: " + names.joinIntoString (", ") + ".");
+    const juce::String unknownKnobs = "The quick knobs move something that isn't here.";
+    if (next.quick && hasUnknown (*next.quick, next.strangers)) lost.add (unknownKnobs);
     for (std::size_t i = 0; i < versions->kept.size(); ++i)
     {
         const auto version = "In version " + juce::String (static_cast<int> (i) + 1) + ": ";
         if (const auto& one = versions->kept[i]; one && ! one->board.strangers.empty()) lost.add (version + namesOf (one->board.strangers).joinIntoString (", ") + ".");
+        if (const auto& one = versions->kept[i]; one && one->board.quick && hasUnknown (*one->board.quick, one->board.strangers)) lost.add (version + "the quick knobs move something that isn't here.");
         if (! versions->unread[i].empty()) lost.add (version + "nothing that can be read here.");
     }
     News news;

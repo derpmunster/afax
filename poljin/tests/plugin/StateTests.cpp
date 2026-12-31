@@ -2,6 +2,7 @@
 #include "../Test.h"
 #include "../Tools.h"
 #include "plugin/PluginProcessor.h"
+#include "../../fl/ParameterOrder.h"
 #include "ui/Window.h"
 #include <juce_audio_formats/juce_audio_formats.h>
 #include <cmath>
@@ -269,6 +270,91 @@ TEST ("plugin", "a project from a newer Poljin opens with all that is known, say
     whole (treeOf (p));
     // A board of one's own is one that this Poljin can read, and says what it leaves out.
     CHECK (p.boards().notSaved().contains ("Laine") && p.boards().save ("Mine", {}).isEmpty() && p.boards().unreadable().isEmpty() && p.boards().isTaken ("Mine"));
+}
+
+TEST ("plugin", "a newer Poljin's quick knobs keep what is known, and what isn't stays in the project")
+{
+    PluginProcessor p;
+    p.board().setOrder (board ("pakkanen.1 | usva.1"));
+    p.board().chooseVersion (1);
+    auto t = treeOf (p);
+    const juce::String map = "drive: ped_pakkanen_1_drive +0.4, ped_pakkanen_1_sag +0.2, amp_heat -0.1; space: ped_usva_1_blend +0.5";
+    t.setProperty ("board", "pakkanen.1 | usva.1", nullptr);
+    t.removeProperty ("quick_usual", nullptr);
+    t.setProperty ("quick", map + "; shimmer: amp_gain +0.3", nullptr);
+    t.setProperty ("version_1", t.getProperty ("version_1").toString().replace ("usual = ", "quick = body: room_size +0.5, amp_bass +0.2\nusual = "), nullptr);
+    open (p, t);
+    CHECK (p.board().hasOwnQuick() && p.board().quick()[0].size() == 3 && p.board().quick()[4].size() == 1);
+    const auto plan = quickPlan (p.board().quick(), p.board().order());
+    CHECK (plan.targets.size() == 2);
+    const auto news = p.board().takeNews();
+    CHECK (news.words.contains ("The quick knobs move something") && news.words.contains ("In version 1: the quick knobs"));
+    CHECK (treeOf (p).getProperty ("quick").toString() == map && treeOf (p).getProperty ("version_1").toString().contains ("quick = body: room_size +0.5, amp_bass +0.2\n"));
+    // A board of one's own can be opened by anybody
+    const Folder folder;
+    p.boards().setFolder (folder.file);
+    CHECK (p.boards().save ("Mine", {}).isEmpty() && p.boards().unreadable().isEmpty() && p.boards().isTaken ("Mine"));
+    // What is known and can't be moved is dropped, whatever a project says.
+    std::string why;
+    const auto odd = parseProjectQuick ("drive: output_gain +0.5, amp_gain +7, amp_model +0.1, No#Id +0.1, amp_bass +0.1, amp_bass +0.2", why);
+    CHECK (odd && (*odd)[0] == std::vector<QuickTarget> ({ { "amp_bass", 0.1f } }));
+}
+
+TEST ("plugin", "projects that are made to do harm are refused at once")
+{
+    const auto refused = [] (const juce::String& xml)
+    {
+        PluginProcessor p;
+        set (p, "amp_gain", 0.9f);
+        juce::MemoryOutputStream s;
+        const auto bytes = xml.getNumBytesAsUTF8();
+        s.writeInt (0x21324356);
+        s.writeInt (static_cast<int> (bytes));
+        s.write (xml.toRawUTF8(), bytes);
+        const auto began = juce::Time::getMillisecondCounterHiRes();
+        p.setStateInformation (s.getData(), static_cast<int> (s.getDataSize()));
+        const auto took = juce::Time::getMillisecondCounterHiRes() - began;
+        if (took > 500) std::cout << "    " << took << " ms\n";
+        CHECK (took < 4000);
+        return std::abs (plain (p, "amp_gain") - 0.9f) < 1e-5f;
+    };
+    CHECK (! refused ("<poljin/>"));
+    CHECK (refused ("<poljin>" + juce::String::repeatedString ("<a>", 100000)));
+    CHECK (refused ("<poljin>" + juce::String::repeatedString ("<a b='>'>", 100000)));
+    CHECK (refused ("<!DOCTYPE poljin [<!ENTITY a \"" + juce::String::repeatedString ("<a>", 1000) + "\">]><poljin>&a;</poljin>"));
+    juce::String many;
+    for (int i = 1; i <= 30000; ++i) many << "laine" << i << ".1 ";
+    CHECK (! refused ("<poljin board=\"" + many + "|\" version_2=\"poljin board 1\nboard = " + many + "|\n\"/>"));
+}
+
+TEST ("plugin", "a cabinet file with thousands of channels is refused")
+{
+    for (const int channels : { 2, 65, 1000, 32768, 65535 })
+    {
+        juce::MemoryOutputStream s;
+        s.write ("RIFF", 4); s.writeInt (36 + 200000); s.write ("WAVEfmt ", 8); s.writeInt (16);
+        s.writeShort (1); s.writeShort (static_cast<short> (channels)); s.writeInt (48000); s.writeInt (48000 * channels * 2); s.writeShort (static_cast<short> (channels * 2)); s.writeShort (16);
+        s.write ("data", 4); s.writeInt (200000);
+        for (int i = 0; i < 100000; ++i) s.writeShort (static_cast<short> (i * 77));
+        PluginProcessor p;
+        const Folder folder;
+        const auto file = folder.file.getChildFile ("Many.wav");
+        file.replaceWithData (s.getData(), s.getDataSize());
+        CHECK (p.ownCabinet().load (file).isEmpty() == (channels == 2));
+    }
+}
+
+TEST ("plugin", "every parameter has its number for FL Studio, for good")
+{
+    const PluginProcessor p;
+    juce::StringArray listed;
+    for (const auto* id : flParameterIds) listed.add (id);
+    juce::StringArray unique (listed);
+    unique.removeDuplicates (false);
+    CHECK (unique.size() == listed.size() && flParameterOrder (p).size() == static_cast<std::size_t> (listed.size()));
+    for (auto* one : p.inOrder())
+        if (! listed.contains (one->paramID)) std::cout << "    add at the END of fl/ParameterIds.inc: \"" << one->paramID << "\",\n";
+    CHECK (p.inOrder().size() == static_cast<std::size_t> (listed.size()));
 }
 
 TEST ("plugin", "what is unknown is told once in the window, over whatever is open there")

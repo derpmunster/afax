@@ -23,8 +23,8 @@ juce::String OwnCabinet::load (std::unique_ptr<juce::InputStream> stream, const 
     const std::unique_ptr<juce::AudioFormatReader> reader (format.createReaderFor (stream.release(), true));
     if (reader == nullptr)
         return "This is not a WAV file.";
-    if (reader->sampleRate < 8000 || reader->sampleRate > 400000 || reader->numChannels < 1)
-        return "This WAV file has a strange sample rate or no channels.";
+    if (reader->sampleRate < 8000 || reader->sampleRate > 400000 || reader->numChannels < 1 || reader->numChannels > 64)
+        return "This WAV file has a strange sample rate or number of channels.";
 
     // A recording of a cabinet starts within the first seconds, or it is something else.
     const int channels = juce::jmin (2, static_cast<int> (reader->numChannels));

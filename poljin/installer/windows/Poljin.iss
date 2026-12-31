@@ -82,6 +82,7 @@ Type: filesandordirs; Name: "{commoncf64}\CLAP\Poljin.clap"; Components: clap
 
 [Files]
 Source: "{#Manual}\*.pdf"; DestDir: "{app}\Manual"; Flags: ignoreversion
+Source: "..\..\THIRD_PARTY_NOTICES.md"; DestDir: "{app}"; DestName: "THIRD_PARTY_NOTICES.txt"; Flags: ignoreversion
 Source: "..\..\tools\icon\Poljin.ico"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#Files}\Poljin.exe"; DestDir: "{app}"; Components: app; Flags: ignoreversion
 Source: "{#Files}\Poljin.vst3\*"; DestDir: "{commoncf64}\VST3\Poljin.vst3"; Components: vst3; Flags: ignoreversion recursesubdirs createallsubdirs

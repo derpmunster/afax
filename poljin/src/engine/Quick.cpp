@@ -106,7 +106,27 @@ bool canBeQuick (std::string_view id, std::string& why)
     return false;
 }
 
-bool isValid (const QuickMap& map, std::string& why, const std::vector<Stranger>& strangers)
+static bool isKnown (std::string_view id)
+{
+    return findPedalParam (id) >= 0 || std::any_of (paramTable().begin(), paramTable().end(), [&] (const auto& p) { return p.id == id; });
+}
+static bool looksLikeId (std::string_view id)
+{
+    return id.size() <= 64 && std::all_of (id.begin(), id.end(), [] (char c) { return (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_'; });
+}
+
+bool hasUnknown (const QuickMap& map, const std::vector<Stranger>& strangers)
+{
+    return std::any_of (map.begin(), map.end(), [&] (const auto& all) { return std::any_of (all.begin(), all.end(), [&] (const QuickTarget& t) { return ! isKnown (t.id) && ! ofStranger (t.id, strangers); }); });
+}
+
+QuickMap onlyKnown (QuickMap map)
+{
+    for (auto& all : map) std::erase_if (all, [] (const QuickTarget& t) { return ! isKnown (t.id); });
+    return map;
+}
+
+bool isValid (const QuickMap& map, std::string& why)
 {
     for (std::size_t q = 0; q < map.size(); ++q)
     {
@@ -114,7 +134,7 @@ bool isValid (const QuickMap& map, std::string& why, const std::vector<Stranger>
         if (all.size() > kMostTargets) { why = std::string (kNames[q]) + " moves more than " + std::to_string (kMostTargets) + " knobs"; return false; }
         for (std::size_t i = 0; i < all.size(); ++i)
         {
-            if (! ofStranger (all[i].id, strangers) && ! canBeQuick (all[i].id, why)) return false;
+            if (! canBeQuick (all[i].id, why)) return false;
             if (! (std::abs (all[i].amount) <= 1)) { why = "the amount of " + quoted (all[i].id) + " isn't from -1 to 1"; return false; }
             for (std::size_t k = 0; k < i; ++k)
                 if (all[k].id == all[i].id) { why = std::string (kNames[q]) + " moves " + quoted (all[i].id) + " twice"; return false; }
@@ -146,8 +166,12 @@ static std::string_view upTo (std::string_view& rest, char mark)
     return tkt::text::trim (part);
 }
 
-std::optional<QuickMap> parseQuick (std::string_view text, std::string& why, const std::vector<Stranger>& strangers)
+static constexpr std::size_t kLongestText = 8192;
+
+static std::optional<QuickMap> parse (std::string_view text, std::string& why, bool ofProject)
 {
+    const auto whole = text;
+    if (text.size() > kLongestText) { why = "the text is too long"; return {}; }
     QuickMap map;
     std::array<bool, static_cast<std::size_t> (kNumQuick)> seen {};
     while (! tkt::text::trim (text).empty())
@@ -156,6 +180,7 @@ std::optional<QuickMap> parseQuick (std::string_view text, std::string& why, con
         if (part.find (':') == std::string_view::npos) { why = "'" + std::string (part) + "' doesn't begin with a quick knob and a colon, as in 'space: ped_usva_1_blend +0.5'"; return {}; }
         const auto name = upTo (part, ':');
         const auto q = static_cast<std::size_t> (std::find (kNames.begin(), kNames.end(), name) - kNames.begin());
+        if (q == kNames.size() && ofProject) continue;
         if (q == kNames.size()) { why = "there is no quick knob called " + quoted (name) + "; they are drive, body, bite, motion and space"; return {}; }
         if (std::exchange (seen[q], true)) { why = std::string (name) + " stands there twice"; return {}; }
         do
@@ -168,9 +193,24 @@ std::optional<QuickMap> parseQuick (std::string_view text, std::string& why, con
         }
         while (! part.empty());
     }
-    if (! isValid (map, why, strangers)) return {};
+    if (! ofProject) return isValid (map, why) ? std::optional (map) : std::nullopt;
+    for (auto& all : map) // what is known keeps to the rules, and there is no end of what isn't
+    {
+        std::vector<QuickTarget> good;
+        std::size_t known = 0;
+        for (const auto& t : all)
+        {
+            if (! (std::abs (t.amount) <= 1) || good.size() >= 64 || std::any_of (good.begin(), good.end(), [&] (const auto& g) { return g.id == t.id; })) continue;
+            if (isKnown (t.id) ? canBeQuick (t.id, why) && ++known <= kMostTargets : looksLikeId (t.id)) good.push_back (t);
+        }
+        all = std::move (good);
+    }
+    if (map == QuickMap {} && ! tkt::text::trim (whole).empty()) { why = "nothing in it can be moved"; return {}; }
     return map;
 }
+
+std::optional<QuickMap> parseQuick (std::string_view text, std::string& why) { return parse (text, why, false); }
+std::optional<QuickMap> parseProjectQuick (std::string_view text, std::string& why) { return parse (text, why, true); }
 
 //==============================================================================
 QuickPlan quickPlan (const QuickMap& map, const BoardOrder& board)

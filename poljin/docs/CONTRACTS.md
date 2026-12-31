@@ -87,6 +87,14 @@ group name, `TEST ("drive", "…")` in `DriveTests.cpp`, and ctest finds it by t
 - Loudness at an input of -18 dBFS rms: within 1.5 LU of the others of its kind (clean, crunch, high gain, ambient), peaks under -1 dBFS.
 - Names in US English, by style and job. No brand, model, artist, band or song.
 
+## Fixed for good
+
+From the first public release: parameter IDs, places in menus, `fl/ParameterIds.inc` (FL Studio's numbers: add at the end only), the
+plugin's IDs, the identifiers of both installers, and the lines of projects and boards.
+
+A project may come from a newer Poljin. What isn't known here (pedals, knobs, targets of quick knobs, whole versions) isn't heard, is
+told to the user once, and is saved again unchanged. The one exception: a sixth quick knob would be lost.
+
 ## Threads
 
 - Window to sound: parameters, and the board through its mailbox (`Board::set`, any thread but the audio thread's).

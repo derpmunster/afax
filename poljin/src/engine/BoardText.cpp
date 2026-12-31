@@ -50,6 +50,7 @@ bool ofStranger (std::string_view id, const std::vector<Stranger>& strangers)
 std::optional<BoardOrder> parseBoard (std::string_view text, std::string& why, std::vector<Stranger>* strangers)
 {
     BoardOrder b;
+    if (text.size() > 4096) { why = "the text is too long"; return {}; }
     bool amp = false;
     std::string spaced;
     for (const char c : text) spaced += c == '|' ? std::string (" | ") : std::string (1, c);

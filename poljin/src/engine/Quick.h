@@ -24,10 +24,16 @@ QuickMap usualQuick (const BoardOrder&);
 /** `drive: ped_pakkanen_1_drive +0.4, amp_gain +0.2; space: ped_usva_1_blend +0.5`. A knob that moves nothing isn't mentioned, so a
     map that moves nothing at all is an empty text. */
 std::string quickText (const QuickMap&);
-/** With `strangers`, it may also name knobs of theirs. They stay in the map, where they move nothing. */
-std::optional<QuickMap> parseQuick (std::string_view, std::string& why, const std::vector<Stranger>& strangers = {});
+std::optional<QuickMap> parseQuick (std::string_view, std::string& why);
+/** For a project, which may come from a newer Poljin: nothing that isn't known here makes it refuse the rest. A target that has the look of
+    an ID stays in the map, where it moves nothing and is saved again. More quick knobs than five are left out. */
+std::optional<QuickMap> parseProjectQuick (std::string_view, std::string& why);
+/** A knob that this Poljin doesn't have, but for those of a pedal it doesn't have either. */
+bool hasUnknown (const QuickMap&, const std::vector<Stranger>&);
+/** Without all targets that aren't known here. */
+QuickMap onlyKnown (QuickMap);
 /** The rules that parseQuick() keeps, for a map that was made in another way. */
-bool isValid (const QuickMap&, std::string& why, const std::vector<Stranger>& strangers = {});
+bool isValid (const QuickMap&, std::string& why);
 /** False for what no quick knob moves; `why` says what it is. */
 bool canBeQuick (std::string_view id, std::string& why);
 

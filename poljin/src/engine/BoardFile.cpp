@@ -145,6 +145,7 @@ std::string boardFileText (const BoardFile& b, bool whole)
 std::optional<BoardFile> parseBoardFile (std::string_view text, std::string& why, bool ofProject)
 {
     if (text.starts_with ("\xEF\xBB\xBF")) text.remove_prefix (3); // Notepad's
+    if (text.size() > 65536) { why = "the text is too long"; return {}; } // the longest that Poljin writes has 15000
     const auto lines = tkt::text::lines (text);
     std::size_t at = 0;
     const auto fail = [&] (const std::string& what) -> std::optional<BoardFile> { why = "line " + std::to_string (at + 1) + ": " + what; return {}; };
@@ -198,7 +199,7 @@ std::optional<BoardFile> parseBoardFile (std::string_view text, std::string& why
         }
         if (key == "quick")
         {
-            b.quick = parseQuick (value, wrong, b.strangers);
+            b.quick = ofProject ? parseProjectQuick (value, wrong) : parseQuick (value, wrong);
             if (! b.quick && ! ofProject) return fail (wrong);
             continue;
         }
@@ -239,7 +240,7 @@ std::optional<BoardFile> parseBoardFile (std::string_view text, std::string& why
     {
         // Where the usual map has become another one since, what it was counts as the board's own.
         std::string wrong;
-        if (const auto was = parseQuick (*usual, wrong, b.strangers); was && *was != usualQuick (b.order)) b.quick = was;
+        if (const auto was = ofProject ? parseProjectQuick (*usual, wrong) : parseQuick (*usual, wrong); was && *was != usualQuick (b.order)) b.quick = was;
         else if (! was && ! ofProject) return fail (wrong);
     }
     if (b.ownAmp)

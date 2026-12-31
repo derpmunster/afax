@@ -14,6 +14,7 @@ $exe = "$app\Poljin.exe"
 $startMenu = "$env:ProgramData\Microsoft\Windows\Start Menu\Programs\Poljin.lnk"
 $group = "$env:ProgramData\Microsoft\Windows\Start Menu\Programs\Poljin"
 $papers = 'Quick-Start', 'Manual', 'Boards-Reference' | ForEach-Object { "$app\Manual\Poljin-$_.pdf" }
+$papers += "$app\THIRD_PARTY_NOTICES.txt"
 $desktop = "$env:PUBLIC\Desktop\Poljin.lnk"
 $imageLine = "$env:ProgramFiles\Image-Line"
 $fl = @("$imageLine\FL Studio 2025", "$imageLine\FL Studio 2026")

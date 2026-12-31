@@ -166,7 +166,7 @@ TEST ("quick", "a map is saved with the project, and one that can't be read is t
         copyState (a, b);
         CHECK (! b.board().hasOwnQuick());
     }
-    for (const auto* bad : { "nonsense", "drive: input_gain +1", "drive: ped_later_1_knob +0.2", "drive: amp_gain +99999999999999999999" })
+    for (const auto* bad : { "nonsense", "drive: input_gain +1", "drive: amp_gain +99999999999999999999" })
     {
         PluginProcessor p;
         auto state = p.parameters().copyState();

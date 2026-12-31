@@ -1,4 +1,5 @@
 #include "PluginProcessor.h"
+#include "StateText.h"
 #include "ui/RailoWords.h"
 #include "ui/Window.h"
 #include <cmath>
@@ -264,7 +265,7 @@ static void onlyNumbers (juce::ValueTree& state)
 
 void PluginProcessor::setStateInformation (const void* data, int size)
 {
-    const auto xml = getXmlFromBinary (data, size);
+    const auto xml = readState (data, size);
     if (xml == nullptr || ! xml->hasTagName (parameters_.state.getType())) return;
     auto state = juce::ValueTree::fromXml (*xml);
     onlyNumbers (state);
