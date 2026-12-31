@@ -174,9 +174,6 @@ private:
     static double eased (double x) noexcept { return tkt::space::eased (std::clamp (x, 0.0, 1.0)); }
     bool resting() const noexcept { return quiet_ > 0.6 * rate_; }
 
-    static double riseSeconds (double knob) noexcept { return 0.09 * std::pow (30.0, knob); }     // to 2.7 s
-    static double ringSeconds (double knob) noexcept { return 0.3 * std::pow (30.0, knob); }      // of a chord that has risen, for 60 dB
-    static double stays (double knob) noexcept { return 3 * std::pow (40.0, knob); }              // of a chord that is held, to 2 minutes
     static double padLoud (double knob) noexcept { return fromDb (-19 + 14 * knob); }
     /** In Rise the untouched sound has the pick in it, so it goes early. Over a held chord it stays until the middle. */
     double dryFor (double blend) const noexcept
@@ -345,7 +342,7 @@ private:
         {
             v.risen = std::min (1.0, v.risen + std::min (rise, passed / 0.15));
             v.held += passed;
-            if (v.held > stays (knobs_[HoldKnob].now())) v.fade *= std::exp (-6.9 * passed / 5);
+            if (v.held > padSeconds (knobs_[HoldKnob].now())) v.fade *= std::exp (-6.9 * passed / kPadLeaves);
             if (place_ != 1) leave (v, 0.1);
             if (off_ > 0.06) leave (v, 1.2);
             loud = padLoud (knobs_[HoldKnob].now()) * duck_;

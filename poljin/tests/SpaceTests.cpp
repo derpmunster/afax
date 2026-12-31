@@ -3,6 +3,7 @@
 #include "Tools.h"
 #include "measure/Fft.h"
 #include "measure/Wav.h"
+#include "engine/Quick.h"
 #include "engine/SlowTwin.h"
 #include "space/Space.h"
 #include "tone/Filters.h"
@@ -1485,5 +1486,40 @@ TEST ("space", "motion: no zipper while a knob is swept")
             CHECK (over < -70);
         }
         std::cout << " dB\n";
+    }
+}
+
+TEST ("space", "Kaiku: with the quick knob Space it can ring for ever, that is told, and it stays bounded")
+{
+    // Repeats at 0.75 and what Space adds: 0.15 at its end
+    QuickPlan::Amounts amounts {}, quick;
+    quick.fill (0.5f);
+    const auto of = [&] (float space) { amounts.back() = 0.15f; quick.back() = space; return static_cast<double> (quickValue (0.75f, amounts, quick)); };
+    const auto told = [] (int voice, double repeats)
+    {
+        std::array<float, static_cast<std::size_t> (kPedalSlots)> set {};
+        for (int k = 0; k < pedalInfo (PedalType::Kaiku).numKnobs; ++k) set[static_cast<std::size_t> (k)] = pedalInfo (PedalType::Kaiku).knobs[static_cast<std::size_t> (k)].def;
+        set[Repeats] = static_cast<float> (repeats);
+        set[static_cast<std::size_t> (menuIndex (1))] = menuValue (voice);
+        return tailSeconds (PedalType::Kaiku, set);
+    };
+    for (int voice = 0; voice < 4; ++voice)
+    {
+        const bool never = std::isinf (told (voice, of (1)));
+        CHECK (never == (voice > 0));
+        CHECK (! std::isinf (told (voice, of (0.5f))));
+        for (const double repeats : { of (1), 1.0 })
+        {
+            // Hot noise for 3 s, and then nothing for a minute
+            auto x = noise (3, 1.0f);
+            x.resize (static_cast<std::size_t> (63 * kRate));
+            const auto out = play (*make (PedalType::Kaiku, { { 7, static_cast<double> (voice) }, kFree, { Time, 0.6 }, { Repeats, repeats }, { Tone, 1 }, kNoDuck, kWetEcho }), x);
+            float most = 0, late = 0;
+            for (std::size_t i = 0; i < x.size(); ++i) { const float v = std::max (std::abs (out.l[i]), std::abs (out.r[i])); most = std::max (most, v); if (i > x.size() / 2) late = std::max (late, v); }
+            const double then = level (out.l, 58, 63), before = level (out.l, 28, 33);
+            std::cout << "    voice " << voice << ", Repeats " << repeats << ": told " << told (voice, repeats) << " s; 25 to 30 s after the sound " << before << " dBFS, 55 to 60 s after it " << then << "; the highest peak " << most << ", in the second half " << late << "\n";
+            CHECK (std::isfinite (most) && most < 8 && late < 4);
+            if (voice > 0 && repeats == 1) CHECK (then > -40);
+        }
     }
 }

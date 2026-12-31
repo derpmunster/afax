@@ -151,7 +151,7 @@ private:
     static void give (D2 y, float& l, float& r) noexcept { l = static_cast<float> (y.left()); r = static_cast<float> (y.right()); }
     /** Longer than anything takes from one end to the other. */
     bool resting() const noexcept { return quiet_ > 2.5 * rate_; }
-    int distance() const noexcept { const double d = target_[Distance]; return 1 + static_cast<int> (std::lround (0.95 * d * d * low_)); }
+    int distance() const noexcept { return 1 + static_cast<int> (std::lround (awaySeconds (target_[Distance]) * low_)); }
 
     void rest() noexcept
     {
@@ -234,7 +234,7 @@ private:
         const double crack = fromDb (-12 + 24 * knobs_[Crack].now());
         crack_.go (crack, samples);
         base_.go (0.13 * always_, samples);
-        again_.go (0.88 * knobs_[Repeats].now(), samples);
+        again_.go (iceGivesBack (knobs_[Repeats].now()), samples);
         dry_.go (tkt::space::addedDry (knobs_[Blend].now()), samples * every_);
         wet_.go (tkt::space::addedWet (knobs_[Blend].now()), samples * every_);
     }

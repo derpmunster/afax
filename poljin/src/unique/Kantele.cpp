@@ -161,7 +161,7 @@ private:
     {
         const int midi = Strings::kLowest + static_cast<int> (n);
         const bool own = belongs (midi), may = own || open();
-        const double near = inRange (n), seconds = 0.8 * std::pow (20.0, knobs_[Ring].now());
+        const double near = inRange (n), seconds = stringSeconds (knobs_[Ring].now());
         unsigned partials = 0;
         static constexpr std::array<int, Strings::kPartials> above { 0, 12, 19, 24, 28, 31, 36, 38 }; // semitones, nearest
         for (std::size_t k = 0; k < Strings::kPartials; ++k) if (may && (open() || belongs (midi + above[k]))) partials |= 1u << k;

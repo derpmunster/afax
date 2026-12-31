@@ -3,6 +3,7 @@
 #include "Tools.h"
 #include "measure/Fft.h"
 #include "measure/Wav.h"
+#include "space/Space.h"
 #include "unique/Strokes.h"
 #include "unique/Unique.h"
 #include "unique/Whisper.h"
@@ -1825,4 +1826,34 @@ TEST ("unique", "Jarvenjaa: Repeats end, also at the top")
     std::cout << "    5 s after the last note " << level (out, 8, 9) << " dBFS, 25 s after it " << level (out, 28, 29) << ", at the loudest " << front (out, 0, 8) << "\n";
     CHECK (level (out, 28, 29) < level (out, 8, 9) - 30);
     CHECK (front (out, 0, 8) < 12);
+}
+
+TEST ("unique", "new pedals: how long a tail lasts is told right")
+{
+    const auto told = [] (PedalType t, const Turns& turns)
+    {
+        std::array<float, static_cast<std::size_t> (kPedalSlots)> set {};
+        for (int k = 0; k < pedalInfo (t).numKnobs; ++k) set[static_cast<std::size_t> (k)] = pedalInfo (t).knobs[static_cast<std::size_t> (k)].def;
+        for (const auto& k : turns) set[static_cast<std::size_t> (k.knob)] = k.knob >= kMaxKnobs ? menuValue (static_cast<int> (k.value)) : static_cast<float> (k.value);
+        return tailSeconds (t, set);
+    };
+    for (const auto t : { PedalType::Kaamos, PedalType::Kantele, PedalType::Jarvenjaa }) CHECK (told (t, { { pedalInfo (t).numKnobs - 1, 0 } }) == 0);
+    struct Case { Place at; Turns turns; };
+    for (const auto& c : { Case { kRises, { { 0, 0.2 }, { 1, 0.3 } } }, Case { kRises, { { 0, 0.6 }, { 1, 0.7 } } }, Case { kHolds, { { 1, 0 } } }, Case { kHolds, { { 1, 0.4 } } },
+                           Case { kScale, { { 0, 0.3 } } }, Case { kScale, { { 0, 0.8 } } }, Case { kAlways, { { Repeats, 0 }, { Ice, 1 } } }, Case { kAlways, { { Repeats, 0.8 }, { Distance, 0.5 } } }, Case { kStrokes, { { Repeats, 0.9 }, { Distance, 0.7 }, { Ice, 0.8 } } } })
+    {
+        auto set = c.turns;
+        set.push_back ({ menuIndex (0), static_cast<double> (c.at.mode) });
+        const double seconds = told (c.at.type, set);
+        CHECK (std::isfinite (seconds) && seconds > 0);
+        // A chord that rings down with a hand on it 0.6 s after the stroke
+        auto x = silence (1 + seconds + 1.5);
+        chord (x, 0.3, 0.6, { 45, 52, 57, 60, 64 });
+        auto turns = c.turns;
+        turns.push_back ({ pedalInfo (c.at.type).numKnobs - 1, 1 });
+        const auto out = both (*make (c.at, turns), x).l;
+        const double end = 0.95, loud = front (out, 0.3, end + 0.3), then = front (out, end + seconds, end + seconds + 0.4), before = front (out, end + 0.4 * seconds, end + 0.4 * seconds + 0.4);
+        std::cout << "    " << pedalInfo (c.at.type).name << ": told " << seconds << " s; there it is " << then - loud << " dB, and at two fifths of it " << before - loud << " dB\n";
+        CHECK (then - loud < -45 && before - loud > -52);
+    }
 }

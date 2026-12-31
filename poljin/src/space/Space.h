@@ -37,7 +37,7 @@ inline double plateSeconds (double decay) noexcept { return 0.4 * std::exp2 (6.3
 inline double hallSeconds (double decay) noexcept { return 0.8 * std::exp2 (5.2 * decay); }
 inline double oldHallSeconds (double decay) noexcept { return 0.6 * std::exp2 (4.7 * decay); }
 
-/** How long Kaiku or Usva goes on after the last sound until it is 60 dB softer, from what it is set to: the values
+/** How long Kaiku, Usva, Kaamos, Kantele or Järvenjää goes on after the last sound until it is 60 dB softer, from what it is set to: the values
     that Processor::setParam gets, knobs from 0 and menus from kMaxKnobs. Infinite for one that never ends. 0 for every other
     pedal. An echo in time with the song is counted as at 60 bpm, so at most tempos this is too long rather than too short. */
 double tailSeconds (PedalType, const std::array<float, static_cast<std::size_t> (kPedalSlots)>&) noexcept;
