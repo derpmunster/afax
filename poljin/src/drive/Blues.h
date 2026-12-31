@@ -6,12 +6,25 @@ namespace poljin::drive {
 /** Pakkanen's Blues: two amplifiers built from single transistors, each with a track of the same 250 k pot around it. Such an
     amplifier doesn't rest in the middle of its supply, so it clips one half of the wave earlier. Between them a network
     thins the lows out; behind them two silicon diodes one way and one the other. Then a plain tone control.
-    Tight is the capacitor from the first amplifier's lower input to ground. */
+    Tight is the capacitor from the first amplifier's lower input to ground.
+
+    OPEN: the parts around the amplifiers. Two sources agree on 1.5 k with 150 nF, 22 k and 47 pF, then 2.2 k with 1 uF, 33 k and 100 pF:
+        https://forum.pedalpcb.com/threads/this-week-on-the-breadboard-blues-driver-bd-2-bd-2w-part-4.7544/ (which stage each is in)
+        https://madbeanpedals.com/projects/_folders/DistBoostOD/pdf/BlueSteel24.pdf (the parts list of a clone)
+    and between them stands a tone stack, treble at nothing and bass all open, with 220 pF, 330 k and 15 k:
+        https://forum.pedalpcb.com/threads/two-articles-are-in-contradiction-about-the-bd-2-tonestack-which-one-is-right.17666/
+    (its 100 k, 100 nF, 47 nF and 1 M are in the clone's list alone). So built it follows ngspice within 2.2 dB, but folds down false
+    tones at -37 dB with Drive at 1, where this one stays under -52, and four times the rate, at four times the cost, gives -56. */
 class BluesCircuit
 {
 public:
     static constexpr int kKnobs = 4;
-    static constexpr double kOut = 0.3;
+    static constexpr bool kMatched = true;
+    static constexpr Loud<3> kLoud { {
+        { -2.5, 0.5, 5.9, 9.0, 10.4, 11.1, 11.4, 11.6, 11.8 },
+        { 8.9, 8.9, 9.0, 9.2, 9.4, 9.7, 10.1, 10.6, 11.1 },
+        { 11.2, 11.2, 11.2, 11.1, 10.9, 10.6, 10.1, 9.3, 8.3 },
+    } };
     using Knobs = std::array<double, 3>;    ///< Drive, Tone, Tight
     static constexpr double kLow1 = -4.4, kHigh1 = 2.6, kLow2 = -2.9, kHigh2 = 4.2;
 

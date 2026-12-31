@@ -118,15 +118,15 @@ static double responseError (const std::vector<double>& y, const reference::Leve
 }
 struct Off { double harmonics = 0, note = 0; };
 /** How far the note and its harmonics 2 to 7 are off in dB. Those under `least` of the note are left out. */
-static Off harmonicsError (const std::vector<double>& y, double hz, const reference::Harmonics& wanted, double least = 1e-3)
+static Off harmonicsError (const std::vector<double>& y, double hz, const reference::Harmonics& wanted, double least = 1e-3, int rate = 48000)
 {
     // Whole periods in whole samples, or the note leaks into its softer harmonics.
-    const auto n = y.size(), one = static_cast<std::size_t> (48000 / std::gcd (48000, std::lround (hz))), whole = one * std::max<std::size_t> (1, 2400 / one);
+    const auto n = y.size(), one = static_cast<std::size_t> (rate / std::gcd (static_cast<long> (rate), std::lround (hz))), whole = one * std::max<std::size_t> (1, 2400 / one);
     Off off;
     for (std::size_t h = 1; h <= 7; ++h)
     {
         std::complex<double> s = 0;
-        for (std::size_t i = n - whole; i < n; ++i) s += y[i] * std::polar (1.0, -2 * tkt::tone::kPi * hz * static_cast<double> (h * i) / 48000);
+        for (std::size_t i = n - whole; i < n; ++i) s += y[i] * std::polar (1.0, -2 * tkt::tone::kPi * hz * static_cast<double> (h * i) / rate);
         if (wanted[h - 1] < least * std::max (wanted[0], wanted[1])) continue; // an octave has its second harmonic for a note
         const double d = std::abs (20 * std::log10 (std::abs (s) * 2 / static_cast<double> (whole) / wanted[h - 1]));
         (h == 1 ? off.note : off.harmonics) = std::max (h == 1 ? off.note : off.harmonics, d);
@@ -160,6 +160,7 @@ struct Mode
     std::function<Taps (const std::array<double, 4>&, int, const std::function<double (int)>&)> taps;
     std::span<const reference::PedalResponse> responses;
     std::span<const reference::PedalTone> tones;
+    std::function<std::vector<double> (const reference::PedalTone&)> bare; ///< a tone through the circuit alone, at 192 kHz
 };
 template <typename Circuit>
 static Mode mode (std::string name, std::unique_ptr<tkt::Processor> (*make)(), std::span<const reference::PedalResponse> r, std::span<const reference::PedalTone> t)
@@ -174,7 +175,19 @@ static Mode mode (std::string name, std::unique_ptr<tkt::Processor> (*make)(), s
         c.clear();
         return through (n, [&] (auto& fine, int i) { return c.after (fine (D2 (in (i)), [&] (D2 x) { return c.step (x); })); });
     };
-    return { std::move (name), Circuit::kKnobs, make, taps, r, t };
+    const auto bare = [] (const reference::PedalTone& tone)
+    {
+        Circuit c;
+        c.prepare (48000, 192000);
+        typename Circuit::Knobs own {};
+        std::copy_n (tone.knobs.begin(), own.size(), own.begin());
+        c.tune (own, 0, 4);
+        c.clear();
+        std::vector<double> out;
+        for (int i = 0; i < 96000; ++i) out.push_back (c.step (D2 (tone.volts * std::sin (2 * tkt::tone::kPi * tone.hz * i / 192000))).left());
+        return out;
+    };
+    return { std::move (name), Circuit::kKnobs, make, taps, r, t, bare };
 }
 static const std::vector<Mode>& modes()
 {
@@ -209,7 +222,9 @@ TEST ("drive", "the other modes of pedals follow their circuits in ngspice")
         }
         for (const auto& t : m.tones)
         {
-            const auto o = harmonicsError (m.taps (t.knobs, 24000, sine (t.hz, t.volts)).first, t.hz, t.out, m.name == "Wall" || m.name == "Octave" ? 3e-3 : 1e-3);
+            // At 48 kHz nothing can be said about a harmonic at 24 kHz or above it, so such a tone is measured in front of the filters.
+            const double least = m.name == "Wall" || m.name == "Octave" ? 3e-3 : 1e-3;
+            const auto o = 7 * t.hz < 24000 ? harmonicsError (m.taps (t.knobs, 24000, sine (t.hz, t.volts)).first, t.hz, t.out, least) : harmonicsError (m.bare (t), t.hz, t.out, least, 192000);
             if (o.harmonics > 1.5 || o.note > 0.5) std::cout << "    " << m.name << " " << t.knobs[0] << ", " << t.hz << " Hz, " << t.volts << " V: note " << o.note << " dB, harmonics " << o.harmonics << " dB\n";
             off = { std::max (off.harmonics, o.harmonics), std::max (off.note, o.note) };
         }
@@ -533,6 +548,15 @@ TEST ("drive", "as late as the other amps at every rate, and the sound really is
     }
 }
 
+/** How sharp the wave is around a sample: the largest fourth difference there against the level around it. */
+static double sharpness (const Buffer& y, std::size_t at)
+{
+    double most = 0, power = 0;
+    for (std::size_t i = at - 2; i <= at + 2; ++i) most = std::max (most, std::abs (static_cast<double> (y[i - 2]) - 4 * y[i - 1] + 6 * y[i] - 4 * y[i + 1] + y[i + 2]));
+    for (std::size_t i = at - 64; i < at + 64; ++i) power += y[i] * y[i] / 128;
+    return most / std::sqrt (power + 1e-12);
+}
+
 TEST ("drive", "every knob swept and thrown while playing: same at any block size, no allocation, no click")
 {
     const auto x = guitar (6);
@@ -562,9 +586,34 @@ TEST ("drive", "every knob swept and thrown while playing: same at any block siz
         int allocations = 0;
         const auto steady = render (1024, true, allocations), still = render (1024, false, allocations);
         for (const int block : { 1, 32, 256 }) CHECK (render (block, true, allocations) == steady);
-        for (const auto& c : measure::clicks (steady, 48000)) std::cout << "    " << u.name << ": a click at " << c.seconds << " s, " << c.stepDb << " dBFS, knob " << static_cast<int> (c.seconds * 48000 / 1024 / 40) % u.knobs << "\n";
-        std::cout << "    " << u.name << ": clicks " << measure::clicks (steady, 48000).size() << ", without turning anything " << measure::clicks (still, 48000).size()
+        // The search finds corners, and a wave that is clipped has some of its own. Whether one comes from the turning shows in the same
+        // sound with every knob held where it stood at that moment: if that is as sharp at the same sample, nothing was added.
+        int added = 0;
+        const auto found = measure::clicks (steady, 48000);
+        for (const auto& c : found)
+        {
+            const auto at = static_cast<std::size_t> (std::lround (c.seconds * 48000));
+            auto held = ready (u.make());
+            tkt::Rng rng (3);
+            tkt::drive::DriveGlide glide; // as the knobs do
+            glide.prepare (48000);
+            for (std::size_t from = 0, step = 0; from <= at; from += 1024, ++step)
+            {
+                const float to = step % 40 < 32 ? static_cast<float> (step % 40) / 31 : rng.uniform();
+                if (step % 40 == 0) glide = {}, glide.prepare (48000), glide.aim (0.5), glide.snap();
+                glide.aim (to);
+                for (std::size_t i = from; i < std::min (at, from + 1024); ++i) glide.next();
+                held->setParam (static_cast<int> (step / 40) % u.knobs, step + 1 <= at / 1024 ? to : static_cast<float> (glide.now()));
+            }
+            held->reset();
+            const Buffer in (x.begin(), x.begin() + static_cast<std::ptrdiff_t> (std::min (x.size(), at + 4096)));
+            const double turned = sharpness (steady, at), own = sharpness (run (*held, in, in).l, at);
+            std::cout << "    " << u.name << ": a corner at " << c.seconds << " s, knob " << static_cast<int> (at / 1024 / 40) % u.knobs << ", " << turned << " sharp, " << own << " with the knobs held\n";
+            if (turned > 2 * own) ++added;
+        }
+        std::cout << "    " << u.name << ": corners " << found.size() << ", of them by the turning " << added << ", without turning anything " << measure::clicks (still, 48000).size()
                   << ", in the playing itself " << measure::clicks (x, 48000).size() << "\n";
+        CHECK (added == 0);
         CHECK (allocations == 0);
     }
 }
@@ -699,6 +748,14 @@ TEST ("drive", "a pedal that has rested plays on as if it had not, the same at a
         std::cout << "    " << u.name << ": " << db << " dB from one that stayed awake\n";
         CHECK (db < -60);
         CHECK (before == 0);
+        // The same with a note so soft that what the rest did to a charged capacitor would show.
+        Buffer soft = x, softer = noisy;
+        for (std::size_t i = from; i < x.size(); ++i) soft[i] = softer[i] = x[i] / 300;
+        const auto one1 = run (*ready (u.make()), soft, soft).l, two1 = run (*ready (u.make()), softer, softer).l;
+        double off = 0, softly = 0;
+        for (std::size_t i = from; i < x.size(); ++i) { off = std::max (off, std::abs (static_cast<double> (one1[i] - two1[i]))); softly = std::max (softly, std::abs (static_cast<double> (two1[i]))); }
+        std::cout << "    " << u.name << ", woken softly: " << 20 * std::log10 (off / softly + 1e-15) << " dB\n";
+        CHECK (20 * std::log10 (off / softly + 1e-15) < -100);
         // A knob that is turned in silence is found where it was put.
         const Buffer quiet (48000 * 7, 0.0f), note (x.end() - 48000, x.end());
         const auto p = ready (u.make()), q = ready (u.make(), 48000, { { 0, 0.3f } });
@@ -976,27 +1033,54 @@ static double playedLoud (const std::function<void (Engine&)>& set, const Buffer
     return measure::loudness (both, 48000).value_or (-99);
 }
 
+/** As loud as the input step of the plugin aims for. */
+static Buffer atAim (Buffer x)
+{
+    const double by = std::pow (10, (-18 - rmsDb (x)) / 20);
+    for (auto& v : x) v *= static_cast<float> (by);
+    return x;
+}
+
+/** Six chords strummed one after the other: with 15 dB between its peaks and its loudness the amps stand to each other as they do in
+    recorded playing, within half a dB or one. */
+static Buffer strummed (double seconds)
+{
+    static constexpr std::array roots { 82.41, 110.0, 98.0, 146.83, 196.0, 130.81 };
+    Buffer x (static_cast<std::size_t> (48000 * seconds));
+    for (std::size_t i = 0; i < x.size(); ++i)
+    {
+        const double t = static_cast<double> (i % 19200) / 48000, root = roots[i / 19200 % roots.size()];
+        double y = 0;
+        for (const double q : { 1.0, 1.4983, 2.0, 2.5198 })
+            for (int h = 1; h <= 14 && h * root * q < 7000; ++h) y += std::sin (2 * tkt::tone::kPi * h * root * q * t + h * h) / h * std::exp (-t * 3 * (1 + 0.35 * h));
+        x[i] = static_cast<float> (y * std::min (1.0, t / 0.001));
+    }
+    return x;
+}
+
 TEST ("drive", "all amps are equally loud behind the cabinet, and Green as loud as what goes in")
 {
     const bool real = std::getenv ("POLJIN_DI") != nullptr;
-    const auto all = recordings();
+    const auto all = real ? recordings() : std::vector<Buffer> { strummed (12) };
     std::array<double, kNumAmps> mean {};
-    double green = 0;
-    for (const auto& x : all)
+    double green = 0, widest = 0;
+    for (const auto& played : all)
     {
-        std::cout << "    in " << rmsDb (x) << " dBFS:";
+        const auto x = atAim (played);
+        std::cout << "    crest " << measure::samplePeakDb (x) - rmsDb (x) << " dB:";
+        double least = 99, most = -99;
         for (std::size_t i = 0; i < mean.size(); ++i)
         {
             const double l = playedLoud ([&] (Engine& e) { e.setParam (ParamId::AmpModel, static_cast<float> (i)); }, x);
             std::cout << " " << l;
             mean[i] += l / static_cast<double> (all.size());
+            if (ampTable()[i].ready) { least = std::min (least, l); most = std::max (most, l); }
         }
         const auto y = run (*ready (makeGreenDrive()), x, x).l;
-        std::cout << " LUFS; Green " << rmsDb (y) - rmsDb (x) << " dB\n";
+        std::cout << " LUFS, " << most - least << " LU apart; Green " << rmsDb (y) - rmsDb (x) << " dB\n";
         green += (rmsDb (y) - rmsDb (x)) / static_cast<double> (all.size());
+        widest = std::max (widest, most - least);
     }
-    // 1 dB between any two, on real playing. The formula for a string has bursts that no guitar has, so without recordings
-    // this only notices an amp that has lost its way.
     double least = 99, most = -99;
     for (std::size_t i = 0; i < mean.size(); ++i)
     {
@@ -1006,8 +1090,117 @@ TEST ("drive", "all amps are equally loud behind the cabinet, and Green as loud 
         least = std::min (least, mean[i]);
         most = std::max (most, mean[i]);
     }
-    CHECK_NEAR ("between the loudest and the softest amp, LU", most - least, 0, real ? 1 : 12);
+    CHECK_NEAR ("between the loudest and the softest amp, LU", most - least, 0, real ? 1 : 2);
+    CHECK_NEAR ("the same in the take where they are furthest apart, LU", widest, 0, 2.5);
     CHECK_NEAR ("Green against its input, dB", green, 0, real ? 1 : 2.5);
+}
+
+TEST ("drive", "a thrown knob and a new mode of a pedal come at their level at once")
+{
+    const bool real = std::getenv ("POLJIN_DI") != nullptr;
+    static constexpr std::size_t kAt = 48000 * 6, kWindow = 4800;
+    // What one hears of the level: without what is below 60 Hz, where a rectifier's shifting middle would count.
+    const auto windows = [] (const Buffer& y, std::size_t from)
+    {
+        std::vector<double> db;
+        std::array<double, 2> low {};
+        double power = 0;
+        for (std::size_t i = from - kWindow; i < y.size(); ++i)
+        {
+            double v = y[i];
+            for (auto& z : low) { z += 0.0078 * (v - z); v -= z; }
+            power += v * v / kWindow;
+            if ((i + 1 - (from - kWindow)) % kWindow == 0) { db.push_back (10 * std::log10 (power + 1e-15)); power = 0; }
+        }
+        db.erase (db.begin());
+        return db;
+    };
+    const auto all = real ? recordings() : std::vector<Buffer> { strummed (9) };
+    for (const auto& m : modes())
+    {
+        double thrown = 0, fresh = 0;
+        for (const auto& played : all)
+        {
+            Buffer x = played;
+            x.resize (48000 * 9);
+            x = atAim (x);
+            const Buffer before (x.begin(), x.begin() + kAt), after (x.begin() + kAt, x.end());
+            const auto worst = [&] (const Buffer& y, const Buffer& steady)
+            {
+                const auto a = windows (y, kAt), b = windows (steady, kAt);
+                double most = 0;
+                // The first window has the glide in it, and in a rest between two notes the tail says nothing.
+                for (std::size_t w = 1; w < a.size(); ++w) if (b[w] > -40 && std::abs (a[w] - b[w]) > std::abs (most)) most = a[w] - b[w];
+                return most;
+            };
+            for (int k = 0; k + 1 < m.knobs; ++k)
+                for (const auto& [from, to] : { std::pair { 0.1f, 0.8f }, std::pair { 0.8f, 0.1f } })
+                {
+                    const auto p = ready (m.make(), 48000, { { k, from } });
+                    auto y = run (*p, before, before).l;
+                    p->setParam (k, to);
+                    const auto rest = run (*p, after, after).l;
+                    y.insert (y.end(), rest.begin(), rest.end());
+                    const double off = worst (y, run (*ready (m.make(), 48000, { { k, to } }), x, x).l);
+                    if (std::abs (off) > 2) std::cout << "    " << m.name << ", knob " << k << " from " << from << " to " << to << ": " << off << " dB\n";
+                    if (std::abs (off) > std::abs (thrown)) thrown = off;
+                }
+            // A mode that is chosen while one plays knows nothing yet of what was played.
+            Buffer y (kAt, 0.0f);
+            const auto started = run (*ready (m.make()), after, after).l;
+            y.insert (y.end(), started.begin(), started.end());
+            const double off = worst (y, run (*ready (m.make()), x, x).l);
+            if (std::abs (off) > std::abs (fresh)) fresh = off;
+        }
+        std::cout << "    " << m.name << ": off by " << thrown << " dB at most after a throw, " << fresh << " dB just chosen\n";
+        // The aim is 2 dB. A fixed curve is the mean of the guitars, and one with much bass meets Body, Tone and a narrow pedal otherwise;
+        // the octave, which hears each guitar its own way, is furthest from it.
+        const bool octave = m.name == "Octave";
+        CHECK (std::abs (thrown) < (real || octave ? 3 : 2));
+        CHECK (std::abs (fresh) < (octave && real ? 5.5 : real || octave ? 3 : 2));
+    }
+}
+
+TEST ("drive", "a boost boosts: as loud as what goes in at the defaults, louder when it is turned up")
+{
+    const auto x = atAim (strummed (6));
+    const auto loud = [&] (float drive) { return rmsDb (run (*ready (makeBoost(), 48000, { { 0, drive } }), x, x).l) - rmsDb (x); };
+    const double low = loud (0), middle = rmsDb (run (*ready (makeBoost()), x, x).l) - rmsDb (x), high = loud (1);
+    std::cout << "    Drive 0: " << low << " dB, at the defaults " << middle << " dB, Drive 1: " << high << " dB\n";
+    CHECK_NEAR ("at the defaults, dB", middle, 0, 1);
+    CHECK (low <= middle);
+    CHECK (high > middle + 10);
+}
+
+TEST ("drive", "a knob of a pedal thrown in silence is not heard")
+{
+    auto played = strummed (3);
+    played = atAim (played);
+    for (const auto& u : units())
+    {
+        if (u.amp()) continue;
+        for (int k = 0; k < u.knobs; ++k)
+        {
+            std::array<double, 2> most {};
+            for (const bool after : { false, true })
+                for (const auto& [from, to] : { std::pair { 0.0f, 1.0f }, std::pair { 1.0f, 0.0f }, std::pair { 0.4f, 0.6f }, std::pair { 0.7f, 1.0f } })
+                {
+                    Buffer x (48000 * 6);
+                    if (after) std::copy (played.begin(), played.end(), x.begin());
+                    const auto p = ready (u.make(), 48000, { { k, from } });
+                    run (*p, x, x);
+                    p->setParam (k, to);
+                    const Buffer quiet (48000 * 2, 0.0f);
+                    auto& peak = most[after ? 1 : 0];
+                    for (const float v : run (*p, quiet, quiet).l) peak = std::max (peak, std::abs (static_cast<double> (v)));
+                }
+            const double fresh = 20 * std::log10 (most[0] + 1e-15), afterwards = 20 * std::log10 (most[1] + 1e-15);
+            if (std::max (fresh, afterwards) > -90) std::cout << "    " << u.name << ", knob " << k << ": " << fresh << " dBFS, " << afterwards << " dBFS after playing\n";
+            CHECK (fresh < -60);
+            // Open: after loud playing at full Tear, Wall's capacitors behind the diodes still hold a charge, and Tear moves what it leaves at the bases.
+            CHECK (afterwards < (u.name == "Wall" && k == 1 ? -54 : -60));
+        }
+    }
 }
 
 TEST ("drive", "dynamics on playing")

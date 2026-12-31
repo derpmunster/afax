@@ -8,7 +8,7 @@ namespace poljin::drive {
 struct PowerParts
 {
     TubeKind inverter, tube;
-    double inverterSupply, inverterTail;       ///< V, and kilohms from the cathodes' own 470 ohms to ground
+    double inverterSupply, inverterTail;       ///< V, and kilohms from the cathodes' own resistor to ground
     double coupling;                           ///< nF to each power tube's grid
     double stopper;                            ///< kilohms
     double supply, idle;                       ///< V, and mA in each tube at rest
@@ -18,12 +18,13 @@ struct PowerParts
     GridKind grid = kColdGrid;                 ///< of all three tubes
     double leaves = 3;                         ///< V at the plates: a step whose first guess is further off is taken again in parts
     double near = 0.02;                        ///< V at the plates. What is left after such a step is about its square, far less
+    double inverterCathode = 0.47;             ///< kilohms that its two cathodes share above the tail
 };
 
 /** What is worked out once for each kind of amp. */
 struct PowerCurves
 {
-    static constexpr double kPlate1 = 82, kPlate2 = 100, kLeak = 220, kCathode = 0.47;
+    static constexpr double kPlate1 = 82, kPlate2 = 100, kLeak = 220;
     PowerParts parts;
     double bias = 0, toFoot = 0, footRest = 0;
     double draws = 0;                          ///< under this difference the inverter's grid draws nothing
@@ -37,6 +38,7 @@ struct PowerCurves
         // The inverter: two triodes that share a cathode, each with its plate resistor and the next grid's 220 k.
         const auto one = [&] (double vg, double vc, double open, double load) { return root (0, std::max (1e-9, (open - vc) / load), [&] (double i) { return triode (p.inverter, vg - vc, open - vc - i * load) - i; }); };
         struct At { double vc, i1, i2; };
+        const double kCathode = p.inverterCathode;
         double rest1 = 0, rest2 = 0, base = 0;
         const auto solve = [&] (double x, bool loaded)
         {

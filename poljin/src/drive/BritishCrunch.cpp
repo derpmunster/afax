@@ -58,8 +58,15 @@ struct BritishCurves
 template <British kKind> static const BritishCurves& curves()
 {
     // Steps in parts would cost both of these half as much again, for 1 to 5 dB less aliasing in Chime and none in Lead.
+    // OPEN: between Chime's inverter and its tail of 47 k stand 1.2 k, not the 0.47 k here: https://ampbooks.com/mobile/classic-circuits/vox-ac15 and
+    // https://music-electronics-forum.com/forum/amplification/guitar-amps/theory-design/9013-long-tail-component-values?t=8783
+    // With 1.2 k (one number here and one in tools/reference/amps.py) the seventh harmonic, 26 and 38 dB under the note, is
+    // 5.2 dB off in the preamp and 11 dB with Gain at 0.1, more than the tests allow. It also needs the inverter's second grid to
+    // follow the foot through its 1 M and 100 nF, which PowerStage.h leaves out: without that the note is 1.6 dB off, with it 0.9.
+    // OPEN: its EL84 share 130 ohms at their cathodes (the first of these and https://www.voxac30.org.uk/vox_ac15_second_circuit.html).
+    // Here their bias is held still at 36 mA each, so it doesn't rise under a loud note.
     // Chime's one pair of EL84 runs at 9 W a tube and meets its load of 8 k before either of them shuts by much.
-    static const BritishCurves c (partsOf (kKind), kKind == British::Chime ? PowerParts { k12AX7, kEL84, 290, 47, 100, 1.5, 320, 36, 8, 90, 40, 3.5, 1e6, partsOf (kKind).grid, 1e9, 0.2 }
+    static const BritishCurves c (partsOf (kKind), kKind == British::Chime ? PowerParts { k12AX7, kEL84, 290, 47, 100, 1.5, 320, 36, 8, 90, 40, 3.5, 1e6, partsOf (kKind).grid, 1e9, 0.2, 0.47 }
                                                                           : PowerParts { k12AX7, kEL34, 320, 10, 22, 5.6, 440, 38, 3.4, 95, 40, 4, 47, partsOf (kKind).grid, kKind == British::Lead ? 1e9 : 3, kKind == British::Lead ? 0.2 : 0.02 });
     return c;
 }

@@ -13,7 +13,13 @@ class RodentCircuit
 {
 public:
     static constexpr int kKnobs = 5;
-    static constexpr double kOut = 0.2;
+    static constexpr bool kMatched = true;
+    static constexpr Loud<4> kLoud { {
+        { 1.4, 3.2, 6.0, 7.7, 8.8, 9.5, 9.9, 10.1, 10.2 },
+        { 8.7, 8.7, 8.8, 8.9, 9.2, 9.6, 10.2, 11.1, 12.5 },
+        { 6.0, 6.1, 6.4, 7.0, 7.8, 8.9, 10.5, 12.7, 15.7 },
+        { 7.9, 8.0, 8.3, 8.7, 9.2, 9.7, 10.0, 10.2, 10.2 },
+    } };
     using Knobs = std::array<double, 4>;    ///< Gain, Low, Mid, High
 
     static double feedback (double gain) noexcept { const double k = 2 * std::log (1 / 0.12 - 1); return 0.1 + 100 * (std::exp (k * gain) - 1) / (std::exp (k) - 1); }
@@ -27,13 +33,14 @@ public:
         hiss_.go (1, 1, h_, 0);
         clip_.prepare (4700, 1, 100, kSilicon, kSilicon, h_);
         out_.set (1000, 100, h_);
+        next_.set (1000, 32, 1e6 / rate); // 5 Hz
         tanh_ = &table();
         middle_ = tanh_->area (tanh_->find (D1 (0.0))).v;
         clear();
     }
     void clear() noexcept
     {
-        in_.clear(); hiss_.clear(); clip_.clear(); dark_.clear(); out_.clear(); low_.clear(); mid_.clear();
+        in_.clear(); hiss_.clear(); clip_.clear(); dark_.clear(); out_.clear(); next_.clear(); low_.clear(); mid_.clear();
         v_ = pulls_ = area_ = u_ = aim_ = feedbackV_ = leg1V_ = leg2V_ = D2 (0.0);
         if (feedback_.left > 0) { feedback_.go (feedback_.to, 0); }
         settle();
@@ -48,7 +55,9 @@ public:
         mid_.go (tkt::tone::bell (650, 20 * k[2] - 10, 0.6, rate_), samples);
     }
     D2 step (D2 in) noexcept { return out_ (dark_ (clip_ (amp (hiss_ (in_ (in))), dark_.draws))); }
-    D2 after (D2 y) noexcept { return mid_ (low_ (y)); }
+    /** The capacitors at the op-amp's legs empty through its feedback in most of a second, and that creeps through the one behind it.
+        What a pedal feeds has a capacitor of its own, which keeps it out. */
+    D2 after (D2 y) noexcept { return mid_ (low_ (next_ (y))); }
     /** For the tests: how near an answer must be, in units of 52 mV at the inputs. */
     void search (double near) noexcept { near_ = near; }
 
@@ -149,7 +158,7 @@ private:
     const Curve* tanh_ = nullptr;
     double rate_ = 48000, h_ = 5.2, near_ = 1e-2, middle_ = 0, store_ = 0, leg1_ = 1, leg2_ = 1, all_ = 1, share_ = 1, ends_ = 1, gain_ = 1;
     Ramp feedback_;
-    Couple in_, out_;
+    Couple in_, out_, next_;
     Dull hiss_, dark_;
     Shunt clip_;
     tkt::tone::Biquad low_, mid_;

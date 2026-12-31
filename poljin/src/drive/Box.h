@@ -11,7 +11,13 @@ class BoxCircuit
 {
 public:
     static constexpr int kKnobs = 5;
-    static constexpr double kOut = 0.13;
+    static constexpr bool kMatched = true;
+    static constexpr Loud<4> kLoud { {
+        { 7.6, 8.1, 9.4, 11.6, 14.5, 17.6, 19.9, 21.1, 21.7 },
+        { 19.3, 19.3, 19.4, 19.5, 19.7, 19.9, 20.3, 21.0, 22.0 },
+        { 15.6, 15.7, 16.1, 16.7, 17.7, 19.0, 20.9, 23.3, 26.4 },
+        { 18.3, 18.4, 18.6, 19.0, 19.4, 19.9, 20.3, 20.6, 20.7 },
+    } };
     using Knobs = std::array<double, 4>;    ///< Gain, Low, Mid, High
 
     static double feedback (double gain) noexcept { const double k = 2 * std::log (1 / 0.12 - 1); return 18 + 1000 * (std::exp (k * gain) - 1) / (std::exp (k) - 1); }
@@ -32,7 +38,9 @@ public:
     void tune (const Knobs& k, int samples, int fine) noexcept
     {
         const int n = samples * fine;
-        amp_.go ({ feedback (k[0]), 0.22, 1e6, 2.2, 100 }, n);
+        // 68 nF: https://aionfx.com/app/files/docs/titan_documentation.pdf, from the fourth version on, which has this one
+        // germanium diode, and https://pcbguitarmania.com/wp-content/uploads/2018/02/TOC-2v1-Building-Docs.pdf in all versions.
+        amp_.go ({ feedback (k[0]), 0.22, 1e6, 2.2, 68 }, n);
         dark_.go (10, dark (k[3]), h_, n);
         low_.go (tkt::tone::lowShelf (140, 20 * k[1] - 10, rate_), samples);
         mid_.go (tkt::tone::bell (650, 20 * k[2] - 10, 0.6, rate_), samples);

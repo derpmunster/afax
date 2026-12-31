@@ -64,7 +64,7 @@ def warm(netlist):
 
 def r(name, a, b, ohms): return f"R{name} {a} {b} {max(ohms, 1):.6g}\n"
 
-def power(inv, tail, couple, stop, tube, supply, idle, raa, peak_hz, peak, q, feedback, invsupply, presence, sag):
+def power(inv, tail, couple, stop, tube, supply, idle, raa, peak_hz, peak, q, feedback, invsupply, presence, sag, cathode=470):
     """Phase inverter, push-pull stage, transformer without losses, speaker, feedback, supply."""
     import math
     m = raa / 4 / 8
@@ -81,7 +81,7 @@ RPA a1 bi 82k
 RPB b1 bi 100k
 XPA a1 pg ck {inv}
 XPB b1 pg2 ck {inv}
-RCK ck j 470
+RCK ck j {cathode}
 CPP a1 b1 47p
 RTL j fb {tail}
 RG1 pg j 1MEG
@@ -251,7 +251,8 @@ RS k3 a 33k
 """ + power("T12AX7", "10k", "22n", "5.6k", TEL34, 440, 38e-3, 3400, 95, 40, 4, "47k", 320, presence, sag)
 
 def chime(gain=.5, bass=.5, middle=.5, treble=.5, presence=.5, master=.5, sag=.5):
-    """No feedback. Presence is a cut control across the inverter's grid. One pair of EL84, its bias held still."""
+    """No feedback. Presence is a cut control across the inverter's grid. One pair of EL84, its bias held still. OPEN, both here and in
+    BritishCrunch.cpp: the published amp has 130 ohms at their cathodes, and 1.2 k under the inverter where 470 ohms stand here."""
     v, mv = 0.0003 + 0.9997 * gain, audio(master)
     return warm(TUBES + pentode(*TEL84)) + f"""
 RIN0 in 0 1MEG
@@ -280,6 +281,6 @@ RS k3 a 100k
 {r('MV1', 'o', 'mv', 1e6 * (1 - mv))}{r('MV2', 'mv', '0', 1e6 * mv)}CPI mv pg 22n
 CCUT pg nc 470p
 RCUT nc 0 {2e3 + 1e6 * presence ** 2}
-""" + power("T12AX7", "47k", "100n", "1.5k", TEL84, 320, 36e-3, 8000, 90, 40, 3.5, "1G", 290, 0.5, sag)
+""" + power("T12AX7", "47k", "100n", "1.5k", TEL84, 320, 36e-3, 8000, 90, 40, 3.5, "1G", 290, 0.5, sag, cathode=470)
 
 AMPS = {"american": american, "british": british, "chime": chime, "lead": lead, "bass": bassy}

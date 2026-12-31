@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstdint>
+#include <utility>
 
 namespace poljin::drive {
 
@@ -12,9 +14,11 @@ namespace poljin::drive {
 class Rest
 {
 public:
-    void prepare (double sampleRate) noexcept { needs_ = static_cast<int> (4 * sampleRate); wake(); knobs_.fill (-1); }
+    void prepare (double sampleRate) noexcept { needs_ = static_cast<int> (4 * sampleRate); wake(); slept_ = 0; knobs_.fill (-1); }
     void wake() noexcept { quiet_ = 0; }
     bool resting() const noexcept { return quiet_ >= needs_; }
+    /** For how many samples it has rested since the last time that somebody asked. */
+    std::int64_t slept() noexcept { return std::exchange (slept_, 0); }
     /** For a knob that may be set again and again to where it already is. */
     void turned (int index, float to) noexcept
     {
@@ -30,7 +34,7 @@ public:
         {
             if (resting())
             {
-                for (; at < n && silent (l[at], r[at], kIn); ++at) l[at] = r[at] = 0;
+                for (; at < n && silent (l[at], r[at], kIn); ++at, ++slept_) l[at] = r[at] = 0;
                 if (at == n) return;
                 wake();
             }
@@ -54,6 +58,7 @@ private:
     static constexpr float kIn = 1e-7f, kOut = 1e-5f;   ///< -140 dBFS goes in, -100 dBFS comes out
     static bool silent (float l, float r, float limit) noexcept { return std::abs (l) <= limit && std::abs (r) <= limit; } // not a number is not silence
     int quiet_ = 0, needs_ = 48000;
+    std::int64_t slept_ = 0;
     std::array<float, 16> knobs_ {};
 };
 

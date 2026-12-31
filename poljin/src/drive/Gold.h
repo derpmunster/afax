@@ -11,7 +11,12 @@ class GoldCircuit
 {
 public:
     static constexpr int kKnobs = 4;
-    static constexpr double kOut = 0.09;
+    static constexpr bool kMatched = true;
+    static constexpr Loud<3> kLoud { {
+        { 24.8, 25.1, 25.4, 25.5, 25.4, 25.1, 24.3, 23.3, 21.9 },
+        { 24.1, 24.1, 24.2, 24.4, 24.8, 25.2, 25.7, 26.4, 27.1 },
+        { 25.8, 25.8, 25.8, 25.7, 25.7, 25.6, 25.5, 25.4, 25.4 },
+    } };
     using Knobs = std::array<double, 3>;    ///< Drive, Tone, Tight
 
     void prepare (double, double fine) noexcept

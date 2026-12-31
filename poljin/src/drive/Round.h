@@ -15,7 +15,13 @@ class RoundCircuit
 {
 public:
     static constexpr int kKnobs = 5;
-    static constexpr double kOut = 0.9;
+    static constexpr bool kMatched = true;
+    static constexpr Loud<4> kLoud { {
+        { -0.7, -0.7, -0.6, -0.5, -0.3, -0.1, 0.1, 0.4, 1.0 },
+        { 0.1, 0.1, 0.2, 0.3, 0.3, 0.3, 0.2, -0.3, -1.1 },
+        { -1.4, -1.4, -1.3, -1.0, -0.7, -0.1, 0.6, 1.8, 3.4 },
+        { -0.2, -0.2, -0.2, -0.1, -0.0, 0.2, 0.5, 1.0, 2.1 },
+    } };
     using Knobs = std::array<double, 4>;    ///< Fuzz, Tear, Body, Tone
 
     static double back (double tear) noexcept { return 100 * std::pow (8.0, tear - 0.4); }
@@ -33,33 +39,31 @@ public:
     {
         for (auto* r : { &open_, &back_ }) if (r->left > 0) r->go (r->to, 0);
         settle();
-        // At rest nothing comes through the capacitors. With the emitter's at `slow`, the first one holds what the first base
-        // then has; and the higher the emitter's, the less the second transistor sends there.
-        Answer rest;
-        const auto at = [&] (double slow)
-        {
-            slow_ = D2 (slow);
-            const double free = root (0, 1, [&] (double v)
-            {
-                aim_ = guess_ = eases_ = D2 (0.0);
-                rest = answer (D2 (v * open1_));
-                return (rest.x - rest.base * D2 (first_)).left() - v;
-            });
-            input_ = D2 (0.0 - free);
-            return rest.emitter.left() * foot_;
-        };
-        const double slow = root (0, kSupply, [&] (double v) { return at (v) - v; });
-        at (slow);
+        // The higher the emitter's voltage, the less the second transistor sends there.
+        Still at;
+        const auto free = [&] (double slow) { return root (0, 1, [&] (double v) { return missing ({ v, slow }).free; }); };
+        at.slow = root (0, kSupply, [&] (double slow) { return missing ({ free (slow), slow }).slow; });
+        at.free = free (at.slow);
+        rests_ = at;
+        moves_ = {};
+        moving_ = 0;
+        slow_ = D2 (at.slow);
+        input_ = D2 (0.0 - at.free);
+        aim_ = guess_ = eases_ = D2 (0.0);
+        const auto rest = answer (D2 (at.free * open1_));
         smooth_.start (rest.way, rest.y);
         out_.held = rest.y;
+        rests_.y = rest.y.left();
         low_.clear();
         tone_.clear();
     }
     void tune (const Knobs& k, int samples, int fine) noexcept
     {
         const int n = samples * fine;
-        open_.go (1 / (1 - k[0] + kFoot), n);
-        back_.go (1 / back (k[1]), n);
+        const double open = 1 / (1 - k[0] + kFoot), feeds = 1 / back (k[1]);
+        if (n > 0 && (open != open_.to || feeds != back_.to)) follow (open, feeds, n);
+        open_.go (open, n);
+        back_.go (feeds, n);
         if (n == 0) settle();
         low_.go (tkt::tone::lowShelf (180, 16 * k[2] - 8, rate_), samples);
         tone_.go (tkt::tone::highShelf (1200, 18 * k[3] - 9, rate_), samples);
@@ -67,6 +71,13 @@ public:
     D2 step (D2 in) noexcept
     {
         if (open_.left > 0 || back_.left > 0) { open_.next(); back_.next(); settle(); }
+        if (moving_ > 0)
+        {
+            --moving_;
+            input_ = input_ - D2 (moves_.free);
+            slow_ = slow_ + D2 (moves_.slow);
+            out_.held = out_.held + D2 (moves_.y);
+        }
         const D2 free = in - input_, a = free * D2 (open1_);
         const auto now = answer (a);
         const D2 base = now.x - now.base * D2 (first_);
@@ -114,6 +125,49 @@ private:
         shift4_ = knee (kLoad, r2_, most / kBeta);
     }
     struct Answer { D2 x, base, emitter, y; Railed way; };
+    /** The circuit without a sound: the first base's voltage, which its capacitor holds, the emitter's, and what comes out. */
+    struct Still { double free = 0, slow = 0, y = 0; };
+    /** How far from rest it is with these. At rest nothing comes through the capacitors. */
+    Still missing (const Still& at) noexcept
+    {
+        const D2 slow = slow_, aim = aim_, guess = guess_, eases = eases_;
+        const double near = near_;
+        slow_ = D2 (at.slow);
+        aim_ = guess_ = D2 (at.free * open1_);
+        eases_ = D2 (0.0);
+        near_ = 1e-10;
+        const auto a = answer (D2 (at.free * open1_));
+        slow_ = slow; aim_ = aim; guess_ = guess; eases_ = eases; near_ = near;
+        return { (a.x - a.base * D2 (first_)).left() - at.free, a.emitter.left() * foot_ - at.slow, a.y.left() };
+    }
+    /** Fuzz and Tear move the points where both transistors rest. The capacitors would need a tenth of a second to go along, and all of
+        that would come out as a thump. So they are taken along, over the same steps as the knobs. */
+    void follow (double open, double feeds, int samples) noexcept
+    {
+        const Ramp was[2] { open_, back_ };
+        open_.now = open;
+        back_.now = feeds;
+        settle();
+        Still at = rests_;
+        // Newton's steps in two unknowns. A knob glides, so the last answer is near.
+        for (int round = 0; round < 12; ++round)
+        {
+            static constexpr double kBit = 1e-6;
+            const auto here = missing (at), a = missing ({ at.free + kBit, at.slow }), b = missing ({ at.free, at.slow + kBit });
+            at.y = here.y;
+            if (std::abs (here.free) + std::abs (here.slow) < 1e-9) break;
+            const double ff = (a.free - here.free) / kBit, sf = (a.slow - here.slow) / kBit, fs = (b.free - here.free) / kBit, ss = (b.slow - here.slow) / kBit, all = ff * ss - fs * sf;
+            if (std::abs (all) < 1e-9) break;
+            at.free = std::clamp (at.free - (here.free * ss - here.slow * fs) / all, at.free - 0.05, at.free + 0.05);
+            at.slow = std::clamp (at.slow - (here.slow * ff - here.free * sf) / all, at.slow - 0.5, at.slow + 0.5);
+        }
+        open_ = was[0];
+        back_ = was[1];
+        settle();
+        moves_ = { (at.free - rests_.free) / samples, (at.slow - rests_.slow) / samples, (at.y - rests_.y) / samples };
+        rests_ = at;
+        moving_ = samples;
+    }
     /** `a`: what would stand at the first base without its current and without the way back. */
     Answer answer (D2 a) noexcept
     {
@@ -202,6 +256,8 @@ private:
     Ramp open_, back_;                      ///< the pot, by what it lets through with the transistor's own 50 ohms, so that a throw is even; and 1 / kilohm back to the base
     D2 input_, slow_;                       ///< the first capacitor, and the emitter's
     D2 aim_, guess_, eases_;                ///< the last answer
+    Still rests_, moves_;                   ///< where all of it rests with these knobs, and how that goes along in each step
+    int moving_ = 0;
     SmoothRamp<D2> smooth_;
     Couple out_;
     tkt::tone::Biquad low_, tone_;
