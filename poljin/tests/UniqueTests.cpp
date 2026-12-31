@@ -1966,6 +1966,52 @@ TEST ("unique", "Jarvenjaa: no chirp stands more than 3 dB over the highest peak
     }
 }
 
+TEST ("unique", "Jarvenjaa: Crack all the way up makes no holes in the chirps")
+{
+    // What keeps the peaks down turns the whole wet sound down, so where it works hard in the middle of a chirp there is a hole.
+    std::vector<std::pair<std::string, Buffer>> all;
+    for (const double each : { 0.19, 0.31, 0.5 })
+    {
+        auto x = silence (8);
+        for (int k = 0; 0.2 + each * (k + 1) < 7; ++k)
+        {
+            if (k % 3 == 0) chord (x, 0.2 + each * k, 0.9 * each, { 40, 47, 52, 56, 59, 64 });
+            else pluck (x, 0.2 + each * k, 0.9 * each, hzOf (45 + (5 * k) % 24));
+        }
+        for (auto& v : x) v *= 2;
+        all.push_back ({ "a stroke every " + std::to_string (each) + " s", x });
+    }
+    for (const auto& t : takes()) if (t.name[1] == '3') all.push_back ({ t.name, t.x });
+    for (const auto& [name, in] : all)
+    {
+        int holes = 0;
+        double least = 0, fast = 0;
+        for (const Place& at : { kStrokes, kAlways })
+            for (const double ice : { 0.0, 0.45 })
+            {
+                const auto pedal = makeJarvenjaa();
+                pedal->prepare (kRate, 64);
+                pedal->setParam (kIcePlace, menuValue (at.mode));
+                for (const auto& k : Turns { { Crack, 1 }, { Ice, ice }, { IceBlend, 1 } }) pedal->setParam (k.knob, static_cast<float> (k.value));
+                pedal->reset();
+                Stereo out { in, in };
+                std::vector<double> down;
+                run (*pedal, out, in, kRate, 48, [&] (std::size_t, Context&) { down.push_back (20 * std::log10 (iceHeldDown (*pedal))); });
+                bool within = false;
+                for (std::size_t i = 0; i < down.size(); ++i)
+                {
+                    if (! within && down[i] < -6) { within = true; ++holes; }
+                    if (down[i] > -2) within = false;
+                    least = std::min (least, down[i]);
+                    if (i >= 10) fast = std::max (fast, std::abs (down[i] - down[i - 10]));
+                }
+            }
+        std::cout << "    " << name << ", Strokes and Always, two sheets: holes over 6 dB " << holes << ", the deepest " << least << " dB, at most " << fast << " dB in 10 ms\n";
+        CHECK (holes == 0);
+        CHECK (fast < 6);
+    }
+}
+
 TEST ("unique", "Jarvenjaa: Repeats end, also at the top")
 {
     auto x = silence (45);

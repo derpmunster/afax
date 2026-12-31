@@ -31,6 +31,8 @@ std::unique_ptr<tkt::Processor> makeJarvenjaa();
 inline constexpr int kIcePlace = 6, kIceModes = 2;
 /** What the knob Ice means: how long 100 Hz takes through the sheet. */
 double sweepSeconds (double ice) noexcept;
+/** The gain that keeps the peaks of Järvenjää's chirps down right now, 1 when it does nothing. For the tests; only for what makeJarvenjaa() makes. */
+double iceHeldDown (const Processor& pedal) noexcept;
 /** What Distance means, and how much Repeats gives back. */
 inline double awaySeconds (double distance) noexcept { return 0.95 * distance * distance; }
 inline double iceGivesBack (double repeats) noexcept { return 0.88 * repeats; }
