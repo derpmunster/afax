@@ -153,10 +153,24 @@ juce::Rectangle<int> AskSheet::card() const
     return getLocalBounds().withSizeKeepingCentre (cardWidth, height).withY (juce::jlimit (8, 120, (getHeight() - height) / 2));
 }
 
+/** A path can be longer than a line, and only words are wrapped. */
+static juce::String broken (const juce::String& s, float room)
+{
+    juce::String out, word;
+    for (auto c = s.getCharPointer(); ! c.isEmpty(); ++c)
+    {
+        const auto letter = juce::String::charToString (*c);
+        if (juce::CharacterFunctions::isWhitespace (*c)) { out << word << letter; word = {}; continue; }
+        if (word.length() > 20 && juce::GlyphArrangement::getStringWidth (font (14), word + letter) > room) { out << word << "\n"; word = {}; }
+        word << letter;
+    }
+    return out + word;
+}
+
 juce::TextLayout AskSheet::laid() const
 {
     juce::AttributedString s;
-    s.append (fields_ ? note_ : words_, font (14), colours::soft);
+    s.append (broken (fields_ ? note_ : words_, cardWidth - 42.0f), font (14), colours::soft);
     s.setLineSpacing (3);
     juce::TextLayout layout;
     layout.createLayout (s, static_cast<float> (cardWidth - 40));
@@ -164,7 +178,12 @@ juce::TextLayout AskSheet::laid() const
 }
 
 int AskSheet::wordsHeight() const { return (fields_ ? note_ : words_).isEmpty() ? 0 : juce::roundToInt (std::ceil (laid().getHeight())); }
-bool AskSheet::hasRoom() const { return getLocalBounds().contains (card()); }
+bool AskSheet::hasRoom() const
+{
+    const auto layout = laid();
+    for (int i = 0; i < layout.getNumLines(); ++i) if (layout.getLine (i).getLineBoundsX().getEnd() > cardWidth - 40.0f) return false;
+    return getLocalBounds().contains (card());
+}
 
 void AskSheet::resized()
 {
