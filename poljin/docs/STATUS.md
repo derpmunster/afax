@@ -2,17 +2,17 @@
 
 Read this first, then `docs/prompts/POLJIN.md`, CONTRACTS.md and DECISIONS.md.
 
-**Phases 1 to 4 are built, and phase 5 is nearly done.** 18 pedals, six amps and the user's own capture, eight cabinets and
+**All five phases are done.** 18 pedals, six amps and the user's own capture, eight cabinets and
 the user's own, 111 ready boards, quick knobs, four versions, tuner, input step, plugin and app, manual, both installers.
 
-With Eetu since 2026-12-31: a Windows test installer (cd16aa3) and listening round 3, https://claude.ai/artifact/29N7NyCY7rsEPDLAWJydbW.
-Round 2: https://claude.ai/artifact/E5qGwZt7sQprEfJHe3frHn. **No answer yet, so nobody has said how anything sounds,** but for Höyry (version
+With Eetu since 2026-12-31: a Windows test installer (cd16aa3) and listening rounds 2 and 3 (the owner has them).
+**No answer yet, so nobody has said how anything sounds,** but for Höyry (version
 B, a whisper) and the look (painted pedals on wood).
 
 Five independent reviews are done. What they found is fixed, but for what stands below.
 
-**1.0.0 is being released** on Eetu's yes of 2026-12-31 ("Publish 1.0 now", with the license text and the Spring reverb). From then on IDs,
-numbers and names are frozen (CONTRACTS.md, "Fixed for good").
+**1.0.0 was released on 2026-12-31** on Eetu's yes ("Publish 1.0 now", with the license text and the Spring reverb), as
+`poljin-v1.0.0`. IDs, numbers and names are frozen (CONTRACTS.md, "Fixed for good").
 
 ## Waits for Eetu
 - The sound: rounds 2 and 3.
@@ -21,7 +21,7 @@ numbers and names are frozen (CONTRACTS.md, "Fixed for good").
 ## A new version
 1. The new number in `poljin/CMakeLists.txt`, and `poljin/docs/releases/poljin-v<number>.md`.
 2. Merge into `main`, after Eetu's yes for that version.
-3. Start `poljin.yml` by hand on `main` with the release `poljin-v<number>`. It builds and tests all, then publishes. It never marks a
+3. Wait until the push has started its own run, or that one cancels yours. Then start `poljin.yml` by hand on `main` with the release `poljin-v<number>`. It builds and tests all, then publishes. It never marks a
    release as "latest": ÄfÄX's links follow the latest one. Poljin's links name their version.
 
 ## Known faults

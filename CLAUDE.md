@@ -29,8 +29,6 @@ The owner is GitHub `derpmunster`, "Eetu" in older notes. Work goes on in `main`
 
 ## Rules that must hold
 
-**A request against one of these rules,** the owner's too: say what would be lost, offer a safe way, and go on only after a second yes. (Owner, 2026-12-31.)
-
 People's finished songs depend on 1 to 6. "No test" means that only you can catch the mistake.
 
 1. **`fl/FlParamIds.inc`: append at the end, nothing else.** FL Studio stores automation by the line, and so does Motion's target. Guard: the test `[fl]` finds missing, doubled and removed IDs, **not two lines that changed places**.
@@ -76,13 +74,13 @@ Only the test about Maisteri's CPU may fail on a busy machine: run it alone. Eve
 | A mistake that cost time | `docs/TRAPS.md` |
 | Released, merged, answered by the owner | `docs/STATUS.md` |
 
-Then run `python3 tools/check_docs.py`.
+Then run `python3 tools/check_docs.py`, which takes a second.
 
 ## Relatives
 
 Code is shared by copying, and fixes are carried over by hand (owner, 2026-12-31). Name in your report what a relative may need too.
 
-- **Poljin** (guitar pedals, a separate product) lives in `poljin/`, with its own license, workflow and releases (`poljin-v…`, never "latest"); start at its `poljin/docs/STATUS.md`. Its FL wrapper and Windows installer are close to ours: a fix may concern it.
+- **Poljin** (guitar pedals, a separate product) lives in `poljin/`, with its own license, workflow and releases (`poljin-v…`, never "latest"); start at its `poljin/docs/STATUS.md`. It uses techniques from `src/dsp/` in files of its own, and its FL wrapper and Windows installer are close to ours, so a fix there may concern it.
 - **Julienne and Tahdistin** (`derpmunster/julienne`): FL wrappers, Windows installer and dev release adapted from ours.
-- **NiilBongo:** 196 stacks are made for its kits and go by its track names. The reel plays one.
+- **NiilBongo:** 196 stacks are made for its kits and go by its track names. The reel plays its Synthwave kit.
 - **TapparSAW:** Suodatin's first eleven types follow its filters, with other levels on purpose. No shared files.
