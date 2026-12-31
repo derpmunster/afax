@@ -23,8 +23,8 @@ Five independent reviews are done. What they found is fixed, but for what stands
   costs 4.5 % of a core. Its phase inverter differs from the published circuit (see the links in its code).
 - Aliasing at full drive misses -70 dB in the amps, Gold, Blues, Rodent, Box, Round, Wall, and most in Octave (-47).
 - Cost: Wall 2.5 %, Rodent 2.4 to 2.6 %, Round 2.6 %, Blues 1.75 %. Target 1 %. A cabinet that rests costs 1 %.
-- Levels: American Clean at its defaults peaks up to +7 dBFS on the most dynamic recording, and seven boards pass 0 dBFS on some takes
-  that aren't their own, Truck Stop most (+1.8). Quick Body moves one board by 10.9 LU.
+- Levels: American Clean at its defaults peaks up to +7 dBFS on the most dynamic recording. The ready boards stay under -1 dBFS on the
+  twelve P3 takes, but not in the second half of P3_11, where the guitar itself is at +6 dBFS. Quick Body moves one board by 10.7 LU.
 - Fast automation from end to end clicks on Halla Torn's Fuzz (it chokes and opens again) and Gain of Ahjo Forge and Saw. Takatalvi's own.
 - Through a clean amp, Forge and Torn at their defaults are 11 to 14 LU louder than the amp alone. Also Takatalvi's own.
 - Turning a drive knob fast can move the level by up to 3 dB for a moment, Octave by 5 when it is newly chosen. After a change of mode a
@@ -34,7 +34,6 @@ Five independent reviews are done. What they found is fixed, but for what stands
 - Kantele needs some seconds to learn the guitar's tuning.
 - Moving a pedal among twelve overruns one block at 96 kHz and 32 samples (372 to 425 us of 333).
 - Own amp is mono, and captures come out about 4 dB quieter than American Clean.
-- The app has no tempo of its own: what runs in time with the song runs at 120.
 
 ## Not tried by a person
 The app with a true guitar, Poljin in FL Studio, anything on a Mac. Tests on GitHub install it, load it and remove it on Windows and Mac.

@@ -394,7 +394,7 @@ Your computer may keep Poljin away from the input.
 
 ### Tempo
 
-The app has no tempo of its own. Pedals that follow the song run at 120 beats per minute there. For Kaiku you can choose **Free** and set the time by ear.
+Pedals that follow the song run at the tempo in the strip, from 40 to 240 beats per minute (BPM). Drag the number, or click it and type, or click **Tap** in time with the music.
 
 ## Songs and automation
 
@@ -442,7 +442,6 @@ Poljin makes the sound {{LATENCY}} samples late, which is less than {{LATENCY_MS
 
 - **MIDI.** A foot controller can't switch pedals directly. Your music program may be able to turn its messages into automation.
 - **ASIO in the app.** See *Less delay on Windows*.
-- **A tempo in the app.**
 - **Your own choice of what a quick knob moves.** Ready boards have it, but you can't set it in the window.
 - **Undo for a single knob.** Versions help here: copy your sound to **2** before you turn many knobs.
 - **More than one own cabinet in a song.**

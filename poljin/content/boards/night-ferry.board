@@ -6,7 +6,7 @@ for = Slow broken chords on dark water
 board = | revontuli.1 kaiku.1 usva.1
 # check: Ambient ambient P3_05
 
-output_gain = -3.3
+output_gain = -4.6
 amp_gain = 0.52
 amp_treble = 0.45
 amp_master = 0.44

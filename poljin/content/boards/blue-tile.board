@@ -6,8 +6,8 @@ for = Tidy pop chords and small melodies with a wide shine
 board = paine.1 | napa.1 revontuli.1 kaiku.1
 # check: Clean clean P3_06
 
-output_gain = -5.5
-amp_gain = 0.44
+output_gain = -7.8
+amp_gain = 0.5
 amp_treble = 0.55
 amp_master = 0.44
 ped_paine_1_mode = 3   # Studio FET

@@ -6,7 +6,7 @@ for = A second part that stays out of the singer's way
 board = paine.1 | napa.1 revontuli.1
 # check: Clean clean P3_06
 
-output_gain = -5.5
+output_gain = -5.7
 amp_gain = 0.57
 amp_bass = 0.32
 amp_middle = 0.45

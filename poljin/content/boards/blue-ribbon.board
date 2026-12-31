@@ -6,8 +6,8 @@ for = Slow ballads, one strum to the bar
 board = paine.1 | tuisku.1 usva.1
 # check: Country clean P3_01
 
-output_gain = -5.5
-amp_gain = 0.52
+output_gain = -7.5
+amp_gain = 0.6
 amp_middle = 0.45
 amp_master = 0.44
 ped_paine_1_mode = 2   # Studio opto

@@ -6,7 +6,7 @@ for = Muted sixteenths high on the neck
 board = paine.1 | napa.1 revontuli.1
 # check: Funk clean P3_02
 
-output_gain = -5.5
+output_gain = -6.1
 amp_gain = 0.52
 amp_bass = 0.4
 amp_treble = 0.55
