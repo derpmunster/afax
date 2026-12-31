@@ -85,7 +85,8 @@ int menuPlace (const Menu& m, float v) noexcept
 static int takatalvi (Voiced& v, PedalType t)
 {
     const auto& original = tkt::pedalInfo (static_cast<tkt::PedalType> (t));
-    const int c = v.add ({ tkt::makePedal (static_cast<tkt::PedalType> (t)), original.numModes > 0 ? original.numKnobs : -1, std::max (1, original.numModes) });
+    auto sound = t == PedalType::Kaiku ? makeCleanEcho() : tkt::makePedal (static_cast<tkt::PedalType> (t));
+    const int c = v.add ({ std::move (sound), original.numModes > 0 ? original.numKnobs : -1, std::max (1, original.numModes) });
     for (int m = 0; m < std::max (1, original.numModes); ++m) v.at (m, 0, c, m);
     return c;
 }

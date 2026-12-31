@@ -34,6 +34,8 @@ public:
         std::copy_n (x, Width, data_.begin() + static_cast<std::ptrdiff_t> ((written_ & mask_) * Width));
         ++written_;
     }
+    /** Another value in place of the last one. */
+    void amend (const T* x) noexcept { --written_; push (x); }
     bool plain() const noexcept { return from_ == nullptr && written_ - start_ >= reach_; }
     /** The value `back` pushes ago; 1 is the last. Silence before clear(). */
     template <bool Careful>
