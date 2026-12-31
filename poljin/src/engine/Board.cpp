@@ -13,6 +13,8 @@ static constexpr int kStep = 32;           // samples between one copy and the n
 static constexpr float kSilence = 1.0e-5f; // -100 dBFS
 
 static bool hasTail (PedalType t) noexcept { return pedalInfo (t).tail; }
+/** It repeats what it hears. A pad holds a tone instead, and needs a while to swell, so it may begin before anybody hears it. */
+static bool echoes (PedalType t) noexcept { return hasTail (t) && t != PedalType::Kaamos; }
 
 static_assert (kNumPedals <= 64); // the bits of Order::stands
 
@@ -373,6 +375,49 @@ void Board::end (int n) noexcept
 {
     if (next_ != nullptr && (at_ += n) >= fadeEnd_)
         finish();
+}
+
+void Board::mute() noexcept
+{
+    everyStage ([] (Stage& s)
+    {
+        if (! echoes (s.id.type)) return;
+        s.state = {};
+        s.state.on = false;
+        s.state.turn = 0;
+        s.state.asleep = true;
+    });
+}
+
+void Board::enter (int samples) noexcept
+{
+    everyStage ([this, samples] (Stage& s)
+    {
+        if (! echoes (s.id.type) || s.ghost >= 0) return;
+        s.state = {};
+        s.state.on = values_.isOn (s.id.index());
+        s.state.turn = 0;
+        s.state.asleep = ! s.state.on;
+        s.state.wait = samples;
+    });
+}
+
+void Board::hurry (bool on) noexcept
+{
+    everyStage ([on] (Stage& s) { if (! s.tail) s.pedal->hurry (on); });
+}
+
+void Board::leave() noexcept
+{
+    if (next_ != nullptr) finish();
+    for (auto& s : now_->lanes[takes_]) if (s->tail) s->state.on = false;
+}
+
+bool Board::rings() const noexcept
+{
+    if (now_ == nullptr) return false;
+    const auto& lane = now_->lanes[takes_];
+    return std::any_of (lane.begin(), lane.end(), [] (const auto& s) { return s->tail && ! s->state.asleep; });
 }
 
 bool Board::hasAfter() const noexcept

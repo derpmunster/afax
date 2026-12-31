@@ -93,6 +93,17 @@ public:
     /** Before the first lane of every run of at most maxBlock samples, and after the last. */
     void begin() noexcept;
     void end (int n) noexcept;
+    /** For a whole board that comes in place of another (Engine::load()), just prepared and heard by nobody yet. It can play what was
+        played last, between mute() and enter(), so that it stands as if it had been there. What repeats hears nothing of that, and
+        nothing for the next `samples` either, or what rings in the board before would ring here once more. */
+    void mute() noexcept;
+    void enter (int samples) noexcept;
+    /** What a drive or a compressor remembers of how hard it is played is found in a hurry. For a time in which nobody hears it. */
+    void hurry (bool) noexcept;
+    /** The board before, once nothing goes in any more: its tails ring out as if they were switched off. */
+    void leave() noexcept;
+    /** After leave(): is there still something to hear behind the amp? */
+    bool rings() const noexcept;
     void before (int take, float* l, float* r, int n, const Context&) noexcept;
     void after (float* l, float* r, int n, const Context&) noexcept;
     /** False if nothing stands after the amp and nothing rings there. */
