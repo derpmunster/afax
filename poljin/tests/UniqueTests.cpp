@@ -675,7 +675,7 @@ namespace {
 struct Place { PedalType type; int mode; };
 const std::vector<Place>& places()
 {
-    static const std::vector<Place> all { { PedalType::Kaamos, 0 }, { PedalType::Kaamos, 1 } };
+    static const std::vector<Place> all { { PedalType::Kaamos, 0 }, { PedalType::Kaamos, 1 }, { PedalType::Kantele, 0 }, { PedalType::Kantele, 1 } };
     return all;
 }
 std::string nameOf (const Place& p) { const auto& i = pedalInfo (p.type); return std::string (i.name) + " " + std::string (i.menus[0].places[static_cast<std::size_t> (p.mode)]); }
@@ -874,10 +874,11 @@ TEST ("unique", "new pedals: the same sound at every rate")
         std::vector<measure::Band> first;
         for (const double rate : { 48000.0, 44100.0, 88200.0, 96000.0, 192000.0 })
         {
-            // The same song in five keys, so that not everything hangs on where a few beats between strings meet a frame
+            // The same song in five keys, so that not everything hangs on where a few beats between strings meet a frame.
+            // Kantele's key is given: when it finds one by itself is as fine as its frames.
             auto x = song (rate);
             for (const int higher : { 2, 5, -1, 3 }) x.insert (x.end(), song (rate, higher).begin(), song (rate, higher).end());
-            const auto bands = measure::thirdOctaves (middle (both (*make (t, { { blendOf (t.type), 1 } }, rate), x, rate)), rate);
+            const auto bands = measure::thirdOctaves (middle (both (*make (t, { { blendOf (t.type), 1 }, { menuIndex (1), 2 } }, rate), x, rate)), rate);
             if (first.empty()) { first = bands; continue; }
             double most = 0, where = 0, top = -200;
             for (const auto& b : first) top = std::max (top, b.db);
@@ -1186,8 +1187,176 @@ TEST ("unique", "Kaamos: what is held in real playing, and that it ends when the
         e.process (out.l.data() + at, out.r.data() + at, 64, {});
     }
     // The low A is in the pad only: what is there besides what goes in
-    for (std::size_t i = 0; i < x.size(); ++i) out.l[i] -= x[i];
+    for (std::size_t i = static_cast<std::size_t> (e.latencySamples()); i < x.size(); ++i) out.l[i] -= x[i - static_cast<std::size_t> (e.latencySamples())];
     const auto low = [&] (double from) { const auto p = powers (out.l, from, 32768, 32768); double s = 1e-30; for (std::size_t i = 70; i < 80; ++i) s += p[i]; return 10 * std::log10 (s); };
+    std::cout << "    what the pedal adds, dBFS rms:";
+    for (double t = 3; t < 8; t += 0.5) std::cout << " " << t << " s " << level (out.l, t, t + 0.5) << ";";
+    std::cout << "\n";
     std::cout << "    the low A while it is held " << low (3) << " dB, 3 s after the switch " << low (7) << " dB\n";
     CHECK (low (7) < low (3) - 50);
+    CHECK (level (out.l, 6, 11) < -110);
+}
+
+//==============================================================================
+// Kantele
+
+namespace {
+const Place kScale { PedalType::Kantele, 0 }, kChord { PedalType::Kantele, 1 };
+constexpr int kC = 2; ///< C major in the key menu
+bool inC (int midi) { return (0b101010110101 >> (midi % 12) & 1) != 0; }
+/** How much more energy lies within 20 cents of notes for which `own` says yes than elsewhere, dB, 100 Hz to 2 kHz. */
+template <typename Own>
+double atNotes (const Buffer& x, double from, Own&& own, double rate = kRate)
+{
+    const std::size_t n = 1 << 18;
+    const auto p = powers (x, from, n, static_cast<std::size_t> (2 * rate), rate);
+    double in = 1e-30, out = 1e-30;
+    for (auto i = static_cast<std::size_t> (100 * n / rate); i < static_cast<std::size_t> (2000 * n / rate); ++i)
+    {
+        const double note = 69 + 12 * std::log2 (static_cast<double> (i) * rate / static_cast<double> (n) / 440), nearest = std::round (note);
+        const bool near = std::abs (note - nearest) < 0.2 || std::abs (std::exp2 ((note - nearest) / 12) - 1) * static_cast<double> (i) * rate / static_cast<double> (n) < 2;
+        (near && own (static_cast<int> (nearest)) ? in : out) += p[i];
+    }
+    return 10 * std::log10 (in / out);
+}
+}
+
+TEST ("unique", "Kantele: every string is in tune at every rate")
+{
+    for (const double rate : { 44100.0, 48000.0, 88200.0, 96000.0, 192000.0 })
+    {
+        // All of them woken by a crack of noise, once low and once high, and then left alone
+        double worst = 0;
+        int heard = 0;
+        for (const double range : { 0.0, 0.5, 1.0 })
+        {
+            auto x = silence (8, rate);
+            tkt::Rng rng (3);
+            for (int k = 0; k < 900; ++k)
+            {
+                const double hz = 70 * std::exp2 (6 * static_cast<double> (rng.uniform())), phase = static_cast<double> (rng.uniform());
+                for (std::size_t i = 0; i < static_cast<std::size_t> (0.03 * rate); ++i) { const double t = static_cast<double> (i) / rate; x[i + 1000] += static_cast<float> (0.02 * std::sin (kPi * t / 0.03) * std::sin (2 * kPi * (hz * t + phase))); }
+            }
+            const auto out = both (*make (kScale, { { 4, 1 }, { 2, range }, { 0, 0.7 }, { 7, kC } }, rate), x, rate).l;
+            const std::size_t n = 1 << 20;
+            const auto p = powers (out, 1.5, n, static_cast<std::size_t> (5 * rate), rate);
+            const double per = rate / static_cast<double> (n);
+            for (int midi = 45; midi <= 93; ++midi)
+            {
+                if (! inC (midi) || std::abs (midi - 53 - 27 * range) > 11) continue;
+                std::size_t best = static_cast<std::size_t> (hzOf (midi - 0.4) / per);
+                for (auto i = best; static_cast<double> (i) * per < hzOf (midi + 0.4); ++i) if (p[i] > p[best]) best = i;
+                worst = std::max (worst, std::abs (1200 * std::log2 (static_cast<double> (best) * per / hzOf (midi))));
+                ++heard;
+            }
+        }
+        CHECK_NEAR (std::to_string (static_cast<int> (rate)) + " Hz, " + std::to_string (heard) + " strings: the worst is off by cents", worst, 0, 2);
+    }
+}
+
+TEST ("unique", "Kantele: it rings only at the pitches of the key, whatever is played")
+{
+    // Every note of an octave, in C major
+    for (int midi = 57; midi < 69; ++midi)
+    {
+        auto x = silence (4.5);
+        pluck (x, 0.2, 1, hzOf (midi));
+        const auto out = middle (both (*make (kScale, { { 4, 1 }, { 7, kC } }), x));
+        const double by = atNotes (out, 1.5, [] (int n) { return inC (n); }), loud = level (out, 1.3, 2.3) - level (x, 0.2, 1.2);
+        std::cout << "    note " << midi << (inC (midi) ? "" : " (not in C)") << ": at the key's pitches " << by << " dB over the rest, the strings ring at " << loud << " dB against the note\n";
+        CHECK (by > 25);
+        if (inC (midi)) CHECK (loud > -30);
+    }
+    // While it is played as well
+    for (const auto& take : takes())
+    {
+        if (take.name.starts_with ("P") && take.name != "P3_09" && take.name != "P3_10") continue;
+        const auto out = both (*make (kScale, { { 4, 1 }, { 7, kC } }), take.x).l;
+        std::cout << "    " << take.name << ": the strings in C stand at C's pitches by " << atNotes (out, 3, [] (int n) { return inC (n); }) << " dB, what is played by " << atNotes (take.x, 3, [] (int n) { return inC (n); }) << " dB\n";
+    }
+}
+
+TEST ("unique", "Kantele: in Chord only what was last played rings, and then the next")
+{
+    auto x = silence (9);
+    chord (x, 0.2, 1.8, { 45, 52, 57, 60, 64 }); // A minor
+    chord (x, 3.5, 1.8, { 43, 50, 55, 59, 62 }); // G major
+    const auto out = both (*make (kChord, { { 4, 1 } }), x).l;
+    const auto of = [] (std::array<int, 3> pcs) { return [pcs] (int n) { return std::find (pcs.begin(), pcs.end(), n % 12) != pcs.end(); }; };
+    const double first = atNotes (out, 1.3, of ({ 9, 0, 4 })), second = atNotes (out, 5.4, of ({ 7, 11, 2 }));
+    std::cout << "    A minor rings by " << first << " dB over everything else, then G major by " << second << " dB\n";
+    CHECK (first > 20 && second > 20);
+    CHECK (level (out, 5.5, 6.5) > level (x, 3.5, 5) - 30);
+}
+
+TEST ("unique", "Kantele: Follow finds the key, also from chords, and Hold keeps it")
+{
+    // D major, not where it begins
+    auto x = silence (16);
+    chord (x, 0.2, 1.4, { 50, 57, 62, 66 });
+    chord (x, 1.7, 1.4, { 43, 50, 55, 59, 62 });
+    chord (x, 3.2, 1.4, { 45, 52, 57, 61, 64 });
+    chord (x, 4.7, 1.4, { 50, 57, 62, 66 });
+    for (int k = 0; k < 12; ++k) pluck (x, 6.4 + 0.4 * k, 0.38, hzOf (std::array { 62, 64, 66, 67, 69, 71, 73, 74 }[static_cast<std::size_t> (k % 8)]));
+    const auto inD = [] (int n) { return inC (n + 10); };
+    const auto p = make (kScale, { { 4, 1 }, { 1, 0.7 } });
+    const auto out = both (*p, x).l;
+    const double by = atNotes (out, 11.5, inD);
+    std::cout << "    after D, G, A, D and a scale the strings stand at D major's pitches by " << by << " dB\n";
+    CHECK (by > 25);
+    p->setParam (menuIndex (1), menuValue (1));
+    p->reset();
+    auto y = silence (5);
+    pluck (y, 0.2, 1, hzOf (61)); // C sharp is in D major and not in G or C
+    const auto held = both (*p, y).l;
+    CHECK (level (held, 1.5, 2.5) > level (y, 0.2, 1.2) - 30);
+}
+
+TEST ("unique", "Kantele: Ring, Touch and Range do what they say, strokes count more, and nothing runs away")
+{
+    auto x = silence (12);
+    pluck (x, 0.2, 0.8, hzOf (64));
+    const auto wet = [&] (Turns turns, const Buffer& in) { turns.push_back ({ 4, 1 }); turns.push_back ({ 7, kC }); return both (*make (kScale, turns), in).l; };
+    double was = 0;
+    for (const double ring : { 0.0, 0.5, 1.0 })
+    {
+        const auto out = wet ({ { 0, ring } }, x);
+        const double seconds = 60 * (ring < 0.2 ? 0.3 : 1) / (level (out, 1.3, 1.5) - level (out, ring < 0.2 ? 1.6 : 2.3, ring < 0.2 ? 1.8 : 2.5));
+        std::cout << "    Ring " << ring << ": " << seconds << " s for 60 dB\n";
+        CHECK (seconds > 2 * was);
+        was = seconds;
+    }
+    double loud = -99;
+    for (const double touch : { 0.0, 0.5, 1.0 })
+    {
+        const double now = level (wet ({ { 1, touch } }, x), 1.2, 2.2) - level (x, 0.2, 1);
+        std::cout << "    Touch " << touch << ": the strings ring at " << now << " dB against the note\n";
+        CHECK (now > loud + 5);
+        loud = now;
+    }
+    for (const double range : { 0.0, 1.0 })
+    {
+        const auto p = powers (wet ({ { 2, range } }, x), 1.5, 65536, 65536);
+        double low = 1e-30, high = 1e-30;
+        for (std::size_t i = 100; i < 5000; ++i) (static_cast<double> (i) * kRate / 65536 < 370 ? low : high) += p[i];
+        std::cout << "    Range " << range << ": under F#4 against over it " << 10 * std::log10 (low / high) << " dB\n";
+        CHECK ((low > high) == (range < 0.5));
+    }
+    // A note that swells in without a stroke against the same with one
+    Buffer swell = silence (3), struck = silence (3);
+    pluck (struck, 0.2, 1.5, hzOf (64));
+    for (std::size_t i = 0; i < swell.size(); ++i) { const double t = static_cast<double> (i) / kRate; swell[i] = struck[i] * static_cast<float> (std::clamp ((t - 0.2) / 0.8, 0.0, 1.0)); }
+    const double strokes = level (wet ({}, struck), 0.5, 0.9) - level (struck, 0.5, 0.9), without = level (wet ({}, swell), 0.7, 1.3) - level (swell, 0.7, 1.3);
+    std::cout << "    against what goes in: after a stroke " << strokes << " dB, without one " << without << " dB\n";
+    CHECK (strokes > without + 4);
+    // A string's own note, for half a minute at full scale
+    for (const double hz : { hzOf (45), hzOf (69) })
+    {
+        auto tone = silence (30);
+        for (std::size_t i = 0; i < tone.size(); ++i) tone[i] = static_cast<float> (std::sin (2 * kPi * hz * static_cast<double> (i) / kRate));
+        double top = 0;
+        for (const float v : wet ({ { 0, 1 }, { 1, 1 } }, tone)) top = std::max (top, std::abs (static_cast<double> (v)));
+        std::cout << "    " << hz << " Hz at full scale for 30 s, Ring and Touch at the top: the strings never pass " << 20 * std::log10 (top) << " dBFS\n";
+        CHECK (top < 5);
+    }
 }

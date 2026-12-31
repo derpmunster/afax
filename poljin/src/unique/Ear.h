@@ -55,6 +55,7 @@ class Spectrum
 {
 public:
     static constexpr int kSize = 4096, kMost = 64;
+    static constexpr double kSeconds = 1024 / 12000.0; ///< from one answer to the next
     struct Tones
     {
         std::array<Peak, kMost> peaks {};
@@ -62,7 +63,7 @@ public:
         double power = 0;               ///< of all of them, rms squared
     };
 
-    void prepare (double rate) noexcept { rate_ = rate; hop_ = static_cast<int> (std::lround (rate / 11.71875)); tables_ = &tables(); clear(); }
+    void prepare (double rate) noexcept { rate_ = rate; hop_ = static_cast<int> (std::lround (kSeconds * rate)); tables_ = &tables(); clear(); }
     void clear() noexcept
     {
         line_.fill ({});

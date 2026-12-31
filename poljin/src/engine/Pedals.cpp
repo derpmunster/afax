@@ -157,7 +157,12 @@ std::unique_ptr<Processor> makePedal (PedalType t)
         const int kaamos = v->add ({ makeKaamos(), kKaamosPlace, kKaamosModes });
         for (int mode = 0; mode < kKaamosModes; ++mode) v->at (mode, 0, kaamos, mode);
     }
-    if (t == PedalType::Jarvenjaa || t == PedalType::Kantele) v->add ({ makeNothing() }); // not built yet
+    if (t == PedalType::Kantele)
+    {
+        const int strings = v->add ({ makeKantele(), kKantelePlace, kKantelePlaces });
+        for (const int mode : { 0, 1 }) for (int key = 0; key < kKeyPlaces; ++key) v->at (mode, key, strings, mode * kKeyPlaces + key);
+    }
+    if (t == PedalType::Jarvenjaa) v->add ({ makeNothing() }); // not built yet
     return v;
 }
 
