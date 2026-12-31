@@ -201,6 +201,7 @@ private:
         owed_ = {};
         strokeAt_ = kLongAgo;
         shut_ = 0;
+        shuts_ = kShut;
         risen_ = 1;
         powers_.fill (0);
         powerAt_ = 0;
@@ -262,7 +263,7 @@ private:
         const double rise = passed / riseSeconds (knobs_[Rise].now());
         if (shut_ > 0)
         {
-            shut_ -= passed / kShut;
+            shut_ -= passed / shuts_;
             if (shut_ <= 0) { shut_ = 0; risen_ = 0; }
         }
         else risen_ = std::min (1.0, risen_ + rise);
@@ -276,6 +277,7 @@ private:
             strokeAt_ = written;
             free_ = taken_ = false;
             looks_ = more_ = 0;
+            shuts_ = std::clamp (kLate - 0.002 - hand_.age(), 0.003, kShut); // before the pick is there
             if (shut_ <= 0) shut_ = 1;
         }
         else if (let_ && ! free_)
@@ -418,7 +420,7 @@ private:
     std::array<double, 32> powers_ {};
     std::size_t powerAt_ = 0, turn_ = 0;
     std::int64_t strokeAt_ = kLongAgo;
-    double rate_ = 48000, low_ = 12000, heard_ = 0, given_ = 0, power_ = 0, loudest_ = 0, in_ = kUsual, out_ = kUsual, shut_ = 0, risen_ = 1, hold_ = 0, duck_ = 1, off_ = 0, toneFor_ = -1, quiet_ = 0;
+    double rate_ = 48000, low_ = 12000, heard_ = 0, given_ = 0, power_ = 0, loudest_ = 0, in_ = kUsual, out_ = kUsual, shut_ = 0, shuts_ = kShut, risen_ = 1, hold_ = 0, duck_ = 1, off_ = 0, toneFor_ = -1, quiet_ = 0;
     int tick_ = 16, every_ = 4, at_ = 0, slow_ = 0, late_ = 0, place_ = 0, notesCount_ = 0, beforeCount_ = 0, looks_ = 0, open_ = 0;
     int more_ = 0;            ///< frames in which the held chord is heard once more
     bool struck_ = false, let_ = false;

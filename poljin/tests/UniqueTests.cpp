@@ -10,6 +10,7 @@
 #include <chrono>
 #include <complex>
 #include <filesystem>
+#include <future>
 #include <limits>
 #include <map>
 #include <numbers>
@@ -741,6 +742,191 @@ double loudness (const Stereo& s) { return 10 * std::log10 ((std::pow (10, rmsDb
 Buffer middle (const Stereo& s) { auto m = s.l; for (std::size_t i = 0; i < m.size(); ++i) m[i] = 0.5f * (s.l[i] + s.r[i]); return m; }
 
 } // namespace
+
+//==============================================================================
+// When a string is struck: what Kaamos, Kantele and Järvenjää begin with
+
+namespace {
+/** One change in the sound that may be a stroke. Over kSure it is one, and under kPerhaps none; between them nothing is asked. */
+struct Onset { double seconds, change; };
+constexpr double kSure = 4, kPerhaps = 2;
+
+/** A slow reference that hears the whole take: how much louder a sixth of an octave is on average in the 50 ms after a moment than in the 50 ms before it,
+    dB, against the loudest of the next tenth of a second. A string that was stopped and struck again at once doesn't show there, but as a jump of the
+    level. Nothing that is 28 dB softer than the loud parts of the take is sure. It has its own errors: a fast bend is a change as well. */
+std::vector<Onset> onsets (const Buffer& x)
+{
+    constexpr std::size_t window = 2400, n = 4096, hop = 120, lead = 30, wide = window / hop, gap = 1;
+    std::vector<double> hann (window);
+    for (std::size_t i = 0; i < window; ++i) hann[i] = 0.5 - 0.5 * std::cos (2 * kPi * (static_cast<double> (i) + 0.5) / window);
+    std::vector<std::pair<std::size_t, std::size_t>> bands;
+    for (double hz = 75; hz < 9000; hz *= std::exp2 (1 / 6.0))
+    {
+        const auto from = static_cast<std::size_t> (std::ceil (hz / std::exp2 (1 / 12.0) * n / kRate)), to = static_cast<std::size_t> (hz * std::exp2 (1 / 12.0) * n / kRate);
+        if (to >= from) bands.push_back ({ from, to });
+    }
+    const std::size_t count = x.size() / hop;
+    std::vector<std::vector<double>> power (count + 2 * lead); // of the window that begins at (i - lead) * hop
+    for (std::size_t i = 0; i < power.size(); ++i)
+    {
+        std::vector<std::complex<double>> z (n);
+        for (std::size_t k = 0; k < window; ++k) if (const auto at = i * hop + k; at >= lead * hop && at - lead * hop < x.size()) z[k] = hann[k] * static_cast<double> (x[at - lead * hop]);
+        measure::fft (z);
+        for (const auto& [from, to] : bands)
+        {
+            double sum = 0;
+            for (auto k = from; k <= to; ++k) sum += std::norm (z[k]);
+            power[i].push_back (sum / static_cast<double> (to - from + 1) / (window * window / 16.0));
+        }
+    }
+    std::vector<Onset> all;
+    for (std::size_t i = wide + gap; i + gap < count; ++i)
+    {
+        const auto &before = power[lead + i - wide - gap], &after = power[lead + i + gap];
+        double top = 0, sum = 0, weights = 0;
+        for (std::size_t k = 0; k <= 36 && lead + i + gap + k < power.size(); k += 4) for (const double p : power[lead + i + gap + k]) top = std::max (top, p);
+        const double least = std::max (1e-3 * top, 1e-10);
+        for (std::size_t b = 0; b < bands.size(); ++b)
+        {
+            const double weight = std::clamp ((10 * std::log10 ((after[b] + 1e-14) / top) + 42) / 24, 0.0, 1.0);
+            sum += weight * std::clamp (10 * std::log10 ((after[b] + least) / (before[b] + least)), -3.0, 20.0);
+            weights += weight;
+        }
+        all.push_back ({ static_cast<double> (i * hop) / kRate, *std::max_element (after.begin(), after.end()) < 1e-7 ? 0 : sum / std::max (weights, 6.0) });
+    }
+    // The highest within 50 ms, and of its top the end: there the stroke has just begun
+    std::vector<Onset> found;
+    for (std::size_t i = 0; i < all.size(); ++i)
+    {
+        bool best = all[i].change >= 1.5;
+        for (std::size_t k = i > 20 ? i - 20 : 0; best && k < std::min (all.size(), i + 21); ++k) best = all[k].change < all[i].change || (all[k].change == all[i].change && k >= i);
+        if (! best) continue;
+        auto one = all[i];
+        for (std::size_t k = i; k < std::min (all.size(), i + 20) && all[k].change >= 0.85 * all[i].change; ++k) one.seconds = all[k].seconds;
+        if (found.empty() || one.seconds - found.back().seconds > 0.04) found.push_back (one);
+        else if (one.change > found.back().change) found.back() = one;
+    }
+
+    std::vector<double> sums { 0 }, levels;
+    for (const float v : x) sums.push_back (sums.back() + static_cast<double> (v) * static_cast<double> (v));
+    const double lasts = static_cast<double> (x.size()) / kRate;
+    const auto loud = [&] (double from, double to)
+    {
+        const auto place = [&] (double t) { return static_cast<std::size_t> (std::clamp (t, 0.0, lasts) * kRate); };
+        const auto a = place (from), b = place (to);
+        return 10 * std::log10 ((sums[b] - sums[a]) / static_cast<double> (std::max<std::size_t> (1, b - a)) + 1e-12);
+    };
+    for (double t = 0; t + 0.05 < lasts; t += 0.05) levels.push_back (loud (t, t + 0.05));
+    std::sort (levels.begin(), levels.end());
+    const double loudParts = levels[levels.size() * 9 / 10];
+    for (auto& o : found) if (loud (o.seconds + 0.005, o.seconds + 0.055) < loudParts - 28) o.change = std::min (o.change, 3.0);
+    std::vector<std::pair<double, double>> jumps;
+    for (double t = 0.02; t + 0.1 < lasts; t += 0.0025)
+        if (const double by = loud (t, t + 0.015) - loud (t - 0.015, t); by > 6 && loud (t, t + 0.05) > loudParts - 16) jumps.push_back ({ t, by });
+    for (const auto& [t, by] : jumps)
+    {
+        bool best = true, there = false;
+        for (const auto& [u, other] : jumps) if (std::abs (u - t) < 0.04 && (other > by || (other == by && u < t))) best = false;
+        if (! best) continue;
+        const double change = by > 9 ? kSure + 1 : kPerhaps + 0.5;
+        for (auto& o : found) if (std::abs (o.seconds - t) < 0.04 && o.change >= kPerhaps) { there = true; if (o.change < kSure) o.change = std::max (o.change, change); }
+        if (! there) found.push_back ({ t, change });
+    }
+    return found;
+}
+std::vector<double> strokesIn (const Buffer& x)
+{
+    ear::Strokes hand;
+    hand.prepare (kRate);
+    std::vector<double> at;
+    for (std::size_t i = 0; i < x.size(); ++i) { hand.write (x[i]); if (hand.takeStruck()) at.push_back (static_cast<double> (i) / kRate); }
+    return at;
+}
+/** Does a stroke that was heard belong to that one? */
+bool belong (double heard, double stroke) { return heard - stroke > -0.035 && heard - stroke < 0.045; }
+}
+
+TEST ("unique", "strokes: heard on time over strings that ring, and a hand on the strings is none")
+{
+    // Every stroke is known here. What has to be heard with it: single notes under a ringing chord, the same chord again and again.
+    struct Scene { const char* name; Buffer x; std::vector<double> strokes; int misses, extra; };
+    std::vector<Scene> scenes;
+    tkt::Rng rng (8);
+    const auto noise = [&] (Buffer& x, double at, double loud, double lasts) { for (std::size_t i = 0; i < 2400; ++i) x[static_cast<std::size_t> (at * kRate) + i] += static_cast<float> (loud * std::exp (-static_cast<double> (i) / kRate / lasts)) * rng.bipolar(); };
+    // A string that has rung for a moment holds little over 1.5 kHz, and the pick makes a noise that does.
+    const auto older = [] (Buffer& x) { tkt::tone::Biquad f; f.c = tkt::tone::lowPass (1500, 0.7, kRate); for (auto& v : x) v = static_cast<float> (f (tkt::tone::D2 (static_cast<double> (v))).left()); };
+    {
+        Scene s { "a tune over a chord that rings", silence (9), {}, 0, 0 };
+        chord (s.x, 0.3, 8, { 45, 52, 57 });
+        s.strokes = { 0.3 };
+        for (int k = 0; k < 20; ++k)
+        {
+            const double at = 1 + 0.37 * k;
+            s.strokes.push_back (at);
+            pluck (s.x, at, 0.36, hzOf (std::array { 69, 72, 71, 76, 74, 79, 77 }[static_cast<std::size_t> (k % 7)]));
+        }
+        older (s.x);
+        for (const double at : s.strokes) noise (s.x, at, 0.08, 0.003);
+        scenes.push_back (std::move (s));
+    }
+    {
+        Scene s { "one chord, 4 times a second", silence (9), {}, 0, 0 };
+        for (int k = 0; k < 32; ++k) { s.strokes.push_back (0.3 + 0.25 * k); chord (s.x, 0.3 + 0.25 * k, 0.24, { 43, 50, 55, 59 }); }
+        older (s.x);
+        for (const double at : s.strokes) noise (s.x, at, 0.08, 0.003);
+        scenes.push_back (std::move (s));
+    }
+    {
+        // The pick touches the string 50 ms before every stroke, and a hand stops them all
+        Scene s { "a touch before each stroke, and a hand after it", silence (9), {}, 0, 2 };
+        for (int k = 0; k < 12; ++k)
+        {
+            const double at = 0.4 + 0.7 * k;
+            s.strokes.push_back (at);
+            noise (s.x, at - 0.05, 0.004, 0.004);
+            chord (s.x, at, 0.45, { 45 + k % 5, 52 + k % 5, 57 + k % 5 });
+            noise (s.x, at + 0.445, 0.02, 0.006);
+        }
+        scenes.push_back (std::move (s));
+    }
+    for (const auto& s : scenes)
+    {
+        const auto heard = strokesIn (s.x);
+        int missed = 0, extra = 0;
+        double latest = 0;
+        for (const double at : s.strokes)
+        {
+            const auto it = std::find_if (heard.begin(), heard.end(), [&] (double t) { return t > at - 0.002 && t < at + 0.045; });
+            if (it == heard.end()) ++missed; else latest = std::max (latest, 1000 * (*it - at));
+        }
+        for (const double t : heard) extra += std::none_of (s.strokes.begin(), s.strokes.end(), [&] (double at) { return t > at - 0.002 && t < at + 0.045; });
+        std::cout << "    " << s.name << ": " << s.strokes.size() << " strokes, " << missed << " missed, " << extra << " heard that are none, the latest " << latest << " ms after it\n";
+        CHECK (missed <= s.misses && extra <= s.extra);
+    }
+}
+
+TEST ("unique", "strokes: on real takes, against a slow reference")
+{
+    if (std::getenv ("POLJIN_DI") == nullptr) { std::cout << "    no recordings here\n"; return; }
+    auto all = takes();
+    std::erase_if (all, [] (const Take& t) { return ! t.name.starts_with ("P3"); });
+    std::vector<std::future<std::vector<Onset>>> work;
+    for (const auto& t : all) work.push_back (std::async (std::launch::async, [&t] { return onsets (t.x); }));
+    int sure = 0, missed = 0, heard = 0, wrong = 0;
+    for (std::size_t i = 0; i < all.size(); ++i)
+    {
+        const auto truth = work[i].get();
+        const auto at = strokesIn (all[i].x);
+        int s = 0, m = 0, w = 0;
+        for (const auto& o : truth) if (o.change >= kSure) { ++s; m += std::none_of (at.begin(), at.end(), [&] (double t) { return belong (t, o.seconds); }); }
+        for (const double t : at) w += t > 0.05 && std::none_of (truth.begin(), truth.end(), [&] (const Onset& o) { return o.change >= kPerhaps && belong (t, o.seconds); });
+        std::cout << "    " << all[i].name << ": " << s << " sure strokes, " << m << " missed; " << at.size() << " heard, " << w << " of them false\n";
+        sure += s; missed += m; heard += static_cast<int> (at.size()); wrong += w;
+    }
+    // The detector before this one, a jump of the level or a noise over 3 kHz, missed 194 of 847 and was wrong in 268 of 1134.
+    std::cout << "    all: " << missed << " of " << sure << " missed, " << wrong << " of " << heard << " false\n";
+    CHECK (all.size() != 12 || (missed <= 97 && wrong <= 134));
+}
 
 TEST ("unique", "new pedals: silence in, silence out, and an end after a note")
 {
