@@ -44,7 +44,7 @@ private:
     mutable std::mutex lock_;
     BoardOrder order_ {};
     std::vector<BoardOrder> undo_, redo_; // the last step last
-    std::atomic<std::uint32_t> stands_ { 0 }; // one bit for each pedal on the board that has a tail
+    std::atomic<std::uint64_t> stands_ { 0 }; // one bit for each pedal on the board that has a tail
     struct Setting { const std::atomic<float>* value = nullptr; const PedalParam* info = nullptr; };
     std::array<std::array<Setting, static_cast<std::size_t> (kPedalSlots)>, static_cast<std::size_t> (kNumPedals)> settings_ {};
     std::array<const std::atomic<float>*, static_cast<std::size_t> (kNumPedals)> on_ {};

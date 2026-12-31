@@ -3,7 +3,7 @@
 
 namespace poljin {
 
-static_assert (kNumPedals <= 32); // the bits of stands_
+static_assert (kNumPedals <= 64); // the bits of stands_
 
 BoardKeeper::BoardKeeper (EngineKeeper& e, juce::AudioProcessor& p, juce::AudioProcessorValueTreeState& s) : engine_ (e), processor_ (p), parameters_ (s)
 {
@@ -66,9 +66,9 @@ void BoardKeeper::play (const BoardOrder& next)
 {
     order_ = next;
     engine_.change ([&] (Engine& e) { e.setBoard (next); });
-    std::uint32_t stands = 0;
+    std::uint64_t stands = 0;
     for (int i = 0; i < next.count; ++i)
-        if (const auto id = next.pedals[static_cast<std::size_t> (i)]; pedalInfo (id.type).tail) stands |= 1u << id.index();
+        if (const auto id = next.pedals[static_cast<std::size_t> (i)]; pedalInfo (id.type).tail) stands |= std::uint64_t { 1 } << id.index();
     stands_ = stands;
 }
 
