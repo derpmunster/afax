@@ -858,8 +858,11 @@ TEST ("drive", "two different sides stay apart, and one that joins later makes n
         }
         else
         {
-            // Where they part, at 1.25 s. Elsewhere the formula for a string has corners of its own, where a note is cut off.
-            for (const auto& c : measure::clicks (one.r, 48000)) CHECK (std::abs (c.seconds - 1.25) > 0.05);
+            // Where they part, at 1.25 s. Elsewhere the formula for a string has corners of its own, where a note is cut off. A corner that is
+            // in the same sample when both sides turn softer is one of those: Gold, with its brighter Tone, shows one 20 ms later.
+            const auto own = measure::clicks (softer.r, 48000);
+            for (const auto& c : measure::clicks (one.r, 48000))
+                CHECK (std::abs (c.seconds - 1.25) > 0.05 || std::any_of (own.begin(), own.end(), [&] (const auto& o) { return std::abs (o.seconds - c.seconds) < 0.00002 && c.stepDb < o.stepDb + 0.5; }));
         }
     }
 }
