@@ -1512,6 +1512,60 @@ TEST ("plugin", "a switch between versions makes no click")
     CHECK_NEAR ("clicks at a switch", near, 0, 0);
 }
 
+TEST ("plugin", "a board, a version and an undo come in one fade, never louder than the louder of the two")
+{
+    const Folder folder;
+    const auto file = [] (const std::string& rest)
+    {
+        std::string why;
+        const auto b = parseBoardFile ("poljin board 1\nname = T\ncategory = Clean\n" + rest, why);
+        if (! b) throw std::runtime_error (why);
+        return *b;
+    };
+    // One is quiet because of the output and drives a lot, the other is loud there and hardly does. Half of each would be far too loud.
+    const auto a = file ("board = ahjo.1 |\namp_model = 2\namp_gain = 0.8\noutput_gain = -9\nped_ahjo_1_level = 0.9\n"), b = file ("board = paine.1 |\namp_gain = 0.2\noutput_gain = 9\n");
+    const auto x = guitar (4);
+    const auto level = [] (const juce::AudioBuffer<float>& y) // dB over 10 ms each
+    {
+        std::vector<double> out;
+        for (int at = 0; at + 480 <= y.getNumSamples(); at += 480) out.push_back (juce::Decibels::gainToDecibels (static_cast<double> (y.getRMSLevel (0, at, 480)), -100.0));
+        return out;
+    };
+    const auto alone = [&] (const BoardFile& f)
+    {
+        PluginProcessor p;
+        p.prepareToPlay (48000, 256);
+        p.board().load (f, false);
+        return level (through (p, x));
+    };
+    const auto one = alone (a), two = alone (b);
+    for (const int block : { 64, 256 })
+    {
+        PluginProcessor p;
+        p.prepareToPlay (48000, 256);
+        p.board().load (a, false);
+        p.board().chooseVersion (1);
+        p.board().load (b, false);
+        p.board().chooseVersion (0);
+        juce::AudioBuffer<float> out (2, 0);
+        const std::vector<std::function<void()>> steps { [] {}, [&] { p.board().chooseVersion (1); }, [&] { p.board().undo(); }, [&] { p.board().load (b, false); }, [&] { p.board().undo(); }, [&] { p.board().redo(); } };
+        const std::size_t length = x.size() / steps.size() / 256 * 256;
+        for (std::size_t i = 0; i < steps.size(); ++i)
+        {
+            steps[i]();
+            const auto part = through (p, Buffer (x.begin() + static_cast<std::ptrdiff_t> (i * length), x.begin() + static_cast<std::ptrdiff_t> ((i + 1) * length)), block);
+            const int at = out.getNumSamples();
+            out.setSize (2, at + part.getNumSamples(), true);
+            for (int c = 0; c < 2; ++c) out.copyFrom (c, at, part, c, 0, part.getNumSamples());
+        }
+        const auto heard = level (out);
+        double over = -100;
+        for (std::size_t i = 1; i + 1 < heard.size(); ++i) over = std::max (over, heard[i] - std::max (*std::max_element (&one[i - 1], &one[i + 2]), *std::max_element (&two[i - 1], &two[i + 2])));
+        std::cout << "    blocks of " << block << ": at most " << over << " dB over the louder one\n";
+        CHECK (over < 1.5);
+    }
+}
+
 TEST ("plugin", "a quick knob's menu goes back to the middle, and to the usual map if there is another one")
 {
     Opened o ("pakkanen.1 | usva.1");

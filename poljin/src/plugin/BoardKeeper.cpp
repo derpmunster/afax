@@ -102,6 +102,7 @@ bool BoardKeeper::setQuick (const std::optional<QuickMap>& wanted)
 void BoardKeeper::step (std::vector<Step>& from, std::vector<Step>& to)
 {
     std::optional<Everything> all;
+    const EngineKeeper::Hold hold (engine_);
     {
         const std::scoped_lock l (lock_);
         if (from.empty()) return;
@@ -111,17 +112,38 @@ void BoardKeeper::step (std::vector<Step>& from, std::vector<Step>& to)
         if (next.all) to.back().all = Everything { next.all->values.empty() ? std::vector<float>() : values(), ready_, versions_ };
         all = std::move (next.all);
         if (all) { ready_ = all->ready; versions_ = all->versions; }
-        play (next.board);
+        if (all && ! all->values.empty()) take (next.board);
+        else                              play (next.board);
     }
-    if (all && ! all->values.empty()) setValues (all->values);
+    if (all && ! all->values.empty())
+    {
+        setValues (all->values);
+        playAll();
+    }
     tellEveryone();
 }
 
 /** With the lock held. */
 void BoardKeeper::play (const Board& next)
 {
-    now_ = next;
+    take (next);
     engine_.change ([&] (Engine& e) { e.setBoard (next.order, next.quick); });
+}
+
+void BoardKeeper::playAll()
+{
+    Settings settings;
+    std::size_t at = 0; // in the order in which the constructor put them there
+    for (const auto& p : paramTable()) if (! keptByBoards (p.id)) settings.params[static_cast<std::size_t> (p.param)] = plainOf (*touched_[at++].parameter);
+    for (auto& v : settings.pedals) v = plainOf (*touched_[at++].parameter);
+    const std::scoped_lock l (lock_);
+    engine_.change ([&] (Engine& e) { e.load (now_.order, now_.quick, settings); });
+}
+
+/** With the lock held. All but the sound of it. */
+void BoardKeeper::take (const Board& next)
+{
+    now_ = next;
     std::uint64_t stands = 0;
     for (int i = 0; i < next.order.count; ++i)
         if (const auto id = next.order.pedals[static_cast<std::size_t> (i)]; pedalInfo (id.type).tail) stands |= std::uint64_t { 1 } << id.index();
@@ -197,6 +219,7 @@ BoardFile BoardKeeper::capture (bool quickWorkedIn) const
 
 void BoardKeeper::put (const BoardFile& file, bool quickToo, std::shared_ptr<const Versions> versions)
 {
+    const EngineKeeper::Hold hold (engine_);
     auto before = Everything { values(), {}, {} };
     std::vector<float> wanted;
     for (const auto& t : touched_)
@@ -211,10 +234,10 @@ void BoardKeeper::put (const BoardFile& file, bool quickToo, std::shared_ptr<con
         if (versions != nullptr) versions_ = std::move (versions);
         remember();
         undo_.back().all = std::move (before);
-        // First the board: from then on, the pedals that leave stay as they are until they have faded or rung out.
-        play ({ tidy (file.order), file.quick });
+        take ({ tidy (file.order), file.quick });
     }
     setValues (wanted);
+    playAll();
 }
 
 void BoardKeeper::load (const BoardFile& file, bool own)
@@ -292,8 +315,9 @@ void BoardKeeper::load (const juce::ValueTree& state)
         redo_.clear();
         ready_ = std::move (ready);
         versions_ = std::move (versions);
-        play (next);
+        take (next);
     }
+    playAll();
     sendChangeMessage();
 }
 

@@ -92,8 +92,11 @@ std::vector<juce::RangedAudioParameter*> PluginProcessor::inOrder() const
 void PluginProcessor::passParameters() noexcept
 {
     const auto plain = [] (const juce::RangedAudioParameter& p) { return p.convertFrom0to1 (static_cast<const juce::AudioProcessorParameter&> (p).getValue()); };
-    for (const auto& p : paramTable()) engine_.setParam (p.param, plain (*own_[static_cast<std::size_t> (p.param)]));
-    for (std::size_t i = 0; i < pedals_.size(); ++i) engine_.setPedalParam (static_cast<int> (i), plain (*pedals_[i]));
+    keeper_.pass ([&]
+    {
+        for (const auto& p : paramTable()) engine_.setParam (p.param, plain (*own_[static_cast<std::size_t> (p.param)]));
+        for (std::size_t i = 0; i < pedals_.size(); ++i) engine_.setPedalParam (static_cast<int> (i), plain (*pedals_[i]));
+    });
 }
 
 void PluginProcessor::prepareToPlay (double sampleRate, int maxBlock)
@@ -242,6 +245,7 @@ void PluginProcessor::setStateInformation (const void* data, int size)
     const auto xml = getXmlFromBinary (data, size);
     if (xml == nullptr || ! xml->hasTagName (parameters_.state.getType())) return;
     const auto state = juce::ValueTree::fromXml (*xml);
+    const EngineKeeper::Hold hold (keeper_);
     parameters_.replaceState (state);
     board_.load (state);
     ownCabinet_.open (state);

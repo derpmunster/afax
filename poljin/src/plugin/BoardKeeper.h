@@ -72,7 +72,10 @@ private:
     struct Touched { juce::RangedAudioParameter* parameter; std::string id; float def; int pedal; int places; ///< -1: none; 0: no menu
                      int quick; }; ///< which of the quick knobs, or -1
 
+    void take (const Board&);
     void play (const Board&);
+    /** The board and every parameter as they stand now, in one fade. Within a Hold that began before the parameters were set. */
+    void playAll();
     void remember();
     /** The board and every parameter in one step of undo. `quickToo`: also where the quick knobs stand, which otherwise rest. */
     void put (const BoardFile&, bool quickToo, std::shared_ptr<const Versions>);
