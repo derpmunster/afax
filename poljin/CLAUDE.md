@@ -35,6 +35,7 @@ Guitar pedals, amps and cabinets as a free plugin (VST3, CLAP, AU on Mac, native
 | No brand, model, artist or band names; US English for users | The brief | No test |
 | Ask the owner before merging into `main`, publishing, or changing ÄfÄX's sound or release workflow or legal text | The brief | No test |
 | Tag a release `poljin-vX.Y.Z`, with `--latest=false` | ÄfÄX's links use `releases/latest` | No test |
+| Users are sent to https://eetusalin.fi, not to GitHub; direct download links are fine | The owner, 2026-12-29 | No test |
 
 ## Build and test
 
