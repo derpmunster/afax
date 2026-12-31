@@ -79,7 +79,7 @@ jobs:
       - name: Download pluginval
         shell: bash
         run: |
-          curl -sSfL -o pluginval.zip https://github.com/Tracktion/pluginval/releases/latest/download/${{ matrix.pluginval_zip }}
+          curl -sSfL -o pluginval.zip https://github.com/Tracktion/pluginval/releases/download/v1.0.4/${{ matrix.pluginval_zip }}
           if command -v unzip > /dev/null; then unzip -q pluginval.zip; else 7z x -y pluginval.zip > /dev/null; fi
 
       - name: pluginval (VST3, strictness 10)
