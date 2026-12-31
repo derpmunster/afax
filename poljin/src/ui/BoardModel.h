@@ -28,8 +28,6 @@ public:
 
     /** Knobs, switches and on/off: `ped_<type>_<copy>_<knob>`, `..._mode`, `..._on`. */
     virtual juce::AudioProcessorValueTreeState& parameters() = 0;
-
-    /** What the quick knobs move on this board. */
 };
 
 } // namespace poljin

@@ -13,7 +13,7 @@ Only the orchestrator changes this file, and tells every running lane. The whole
 | Space | `src/space/`, `tests/SpaceTests.cpp` | Rows of Avanto, Tuisku, Revontuli, Kide, Kaiku, Usva |
 | App | `src/app/` | `installer/`, the workflow |
 | Unique | `src/unique/`, `tests/UniqueTests.cpp` | Its new rows |
-| Window | `src/ui/`, `tools/looks/`, `tests/plugin/PluginTests.cpp` | |
+| Window | `src/ui/`, `tests/plugin/PluginTests.cpp` | |
 | Presets | `content/` | |
 | Orchestrator | Everything else: `docs/`, CMake files, `tests/*.h`, `tools/`, merges | |
 
@@ -74,6 +74,13 @@ group name, `TEST ("drive", "…")` in `DriveTests.cpp`, and ctest finds it by t
   may bring a map, saved as text beside the board's order; then that one counts until the user goes back to the usual one.
 - The window shows five knobs, and says by hovering what each moves. One that moves nothing is dim and says so.
 - No quick knob moves a level knob, `input_gain` or `output_gain`.
+
+## Ready boards
+
+- One text file each in `content/boards/*.board`, format and parser in `src/engine` and `src/plugin/Boards.h`. It names only what
+  differs from the defaults. It never holds `input_gain`, `tuner` or `bypass`.
+- Loudness at an input of -18 dBFS rms: within 1.5 LU of the others of its kind (clean, crunch, high gain, ambient), peaks under -1 dBFS.
+- Names in US English, by style and job. No brand, model, artist, band or song.
 
 ## Threads
 
