@@ -80,6 +80,10 @@ group name, `TEST ("drive", "…")` in `DriveTests.cpp`, and ctest finds it by t
 
 - One text file each in `content/boards/*.board`, format and parser in `src/engine` and `src/plugin/Boards.h`. It names only what
   differs from the defaults. It never holds `input_gain`, `tuner` or `bypass`.
+- A user's own board and the versions in a project name everything that is heard, also what stands at its default (P30). They may have three more
+  lines: `usual = ` holds what the usual quick map was when it was saved, and counts as the board's own map if the usual one has changed
+  since; `own amp = ` and `own cabinet = ` hold the names of the user's recordings that were chosen, never the recordings.
+- The app's file (`.poljin`, **Save file**) isn't a board: it is all of Poljin, as a host keeps it in a project.
 - Loudness at an input of -18 dBFS rms: within 1.5 LU of the others of its kind (clean, crunch, high gain, ambient), peaks under -1 dBFS.
 - Names in US English, by style and job. No brand, model, artist, band or song.
 

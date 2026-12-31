@@ -337,8 +337,8 @@ View::View (Session& s) : session_ (s), sound_button_ (s.sound()), card_ (s.soun
     card_.setVisible (false);
     addChildComponent (ask_);
     ask_.onClosed = [this] { reach(); if (isShowing()) grabKeyboardFocus(); };
-    open_.setHelpText ("Opens a file with a whole setup: the board, its versions and the input");
-    save_.setHelpText ("Saves the whole setup in a file: the board, its versions and the input. Poljin remembers it by itself between two starts");
+    open_.setHelpText ("Opens a file that was saved here: the board with all its versions, and the input. A single board is in the list of boards");
+    save_.setHelpText ("Saves all of Poljin in a file: the board with its versions, and the input. Poljin also remembers it by itself. For a single board, use Save as in the list of boards");
     open_.onClick = [this] { askToOpen(); };
     save_.onClick = [this] { askToSave(); };
     settings_.onClick = [this] { showCard (! card_.isVisible()); };
@@ -456,7 +456,7 @@ void View::say (const juce::String& title, const juce::String& words)
 
 void View::askToOpen()
 {
-    chooser_ = std::make_unique<juce::FileChooser> ("Open a board", folder(), juce::String ("*") + Session::suffix);
+    chooser_ = std::make_unique<juce::FileChooser> ("Open file", folder(), juce::String ("*") + Session::suffix);
     chooser_->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles, [safe = SafePointer<View> (this)] (const juce::FileChooser& c)
     {
         const auto file = c.getResult();
@@ -468,12 +468,12 @@ void View::askToOpen()
 
 void View::openNow (const juce::File& file)
 {
-    if (const auto wrong = session_.open (file); wrong.isNotEmpty()) say ("This board can't be opened", wrong);
+    if (const auto wrong = session_.open (file); wrong.isNotEmpty()) say ("This file can't be opened", wrong);
 }
 
 void View::open (const juce::File& file)
 {
-    if (const auto wrong = Session::check (file); wrong.isNotEmpty()) { say ("This board can't be opened", wrong); return; }
+    if (const auto wrong = Session::check (file); wrong.isNotEmpty()) { say ("This file can't be opened", wrong); return; }
     if (! session_.isUnsaved()) { openNow (file); return; }
     showCard (false);
     ask_.ask ("Open \"" + file.getFileNameWithoutExtension() + "\"?", "What you have now isn't saved in a file. The board and its versions 1 to 4 will be replaced, and undo doesn't bring them back.", "Open",
@@ -484,14 +484,14 @@ void View::open (const juce::File& file)
 
 void View::askToSave()
 {
-    chooser_ = std::make_unique<juce::FileChooser> ("Save this board", folder().getChildFile (juce::String ("My board") + Session::suffix), juce::String ("*") + Session::suffix);
+    chooser_ = std::make_unique<juce::FileChooser> ("Save file", folder().getChildFile (juce::String ("My Poljin") + Session::suffix), juce::String ("*") + Session::suffix);
     chooser_->launchAsync (juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::canSelectFiles | juce::FileBrowserComponent::warnAboutOverwriting,
                            [safe = SafePointer<View> (this)] (const juce::FileChooser& c)
     {
         if (safe == nullptr || c.getResult() == juce::File()) return;
         const auto file = c.getResult().withFileExtension (Session::suffix);
         safe->session_.kept().setValue (kFolder, file.getParentDirectory().getFullPathName());
-        if (const auto wrong = safe->session_.save (file); wrong.isNotEmpty()) safe->say ("This board wasn't saved", wrong);
+        if (const auto wrong = safe->session_.save (file); wrong.isNotEmpty()) safe->say ("This file wasn't saved", wrong);
     });
 }
 
