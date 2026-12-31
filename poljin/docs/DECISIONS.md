@@ -63,3 +63,6 @@
   holds one.
 - **P30. A project keeps everything it needs to sound the same later:** every value of versions, and the quick map in use, not only
   what differs from today's defaults.
+- **P31. The parts of a loaded board come in one by one,** 32 samples apart and in the order of the sound, before the 100 ms unheard begin:
+  the first samples of a part cost up to three times as much as the later ones. So the fade begins at most 17 parts, 11 ms at 48 kHz, later.
+  Counted in samples, so blocks of any size give the same sound. A board that leaves keeps the amp and cabinet that it had.
