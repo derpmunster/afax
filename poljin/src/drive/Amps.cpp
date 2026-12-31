@@ -185,6 +185,8 @@ std::unique_ptr<tkt::Processor> makeAmp (AmpKind k)
         // Its circuit is in BritishCrunch.h and follows ngspice. There too each wave has a corner that the search for clicks
         // finds, some hundred times in the first second of a loud note. With the softer grids of British Chime some hundred are left:
         // the cathode follower lets go, and the hot gain behind it makes that steep. It folds down -38 dB of false tones besides. Until that is better Takatalvi's stands in.
+        // Tried without gain, clicks on a dying 110 Hz at Gain 0.5, 126 as it is: a transformer that cuts at 11 kHz 133, the softer grids 105,
+        // those and 0.22 to 1 nF across the clipper's plate 100 to 111. The edge is made in the second triode and its follower.
         case AmpKind::BritishLead:   return std::make_unique<FromTakatalvi> (Old::Crunch, trim, 0.023, lawOf (k));
         case AmpKind::Modern:        return std::make_unique<FromTakatalvi> (Old::Modern, trim, 0.029, lawOf (k));
         case AmpKind::Industrial:
