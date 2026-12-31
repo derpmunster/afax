@@ -1,5 +1,7 @@
 # ÄfÄX plan
 
+> **History. This plan stopped on 2026-12-19.** Open boxes are no longer to-dos: most were built since, others dropped (signing, eight Quick macros, the hockey look). What is open now: [docs/STATUS.md](docs/STATUS.md).
+
 Full spec: [docs/BUILD_PROMPT.md](docs/BUILD_PROMPT.md). Tick items as they finish; log details in PROGRESS.md.
 
 ## Phase 0: Foundations

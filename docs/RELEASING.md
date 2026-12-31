@@ -1,10 +1,16 @@
 # Making a release
 
-Every release has an installer for Windows and one for Mac. `.github/workflows/build.yml` makes and tests them.
+How to put out a version: read it before you change the version number or start a release run. Every release has an installer for Windows and one for Mac. `.github/workflows/build.yml` makes and tests them. **Nothing is released without the owner's yes, given for that version,** and there is no draft: step 4 publishes at once.
 
-1. Set the new version in `CMakeLists.txt` (`project(AFAX VERSION …)`) and write `docs/releases/v<version>.md`.
-2. Merge to `main`. The build replaces the [dev pre-release](https://github.com/derpmunster/afax/releases/tag/dev), which has the same files a release would have. Try those.
-3. Under *Actions › Build & Validate › Run workflow*, choose `main` and type the version, for example `v1.0.1`. The run stops before building if it doesn't match `CMakeLists.txt`, and publishes nothing if a test fails or an installer is missing.
+1. See what is in it: `git log --no-merges v<last>..main`, and the questions in [STATUS.md](STATUS.md) that block a release. Name to the owner every sound that nobody has heard.
+2. Set the new version in `CMakeLists.txt` (`project(AFAX VERSION …)`) and write `docs/releases/v<version>.md`: it becomes the text of the release. Also what changes in old songs, and what nobody has tried by hand. The manual takes the number by itself; look at the counts in `README.md` and `docs/manual/afax-manual-snippet.html`.
+3. Merge to `main`. The build replaces the [dev pre-release](https://github.com/derpmunster/afax/releases/tag/dev), which has the same files a release would have. Try those, then ask the owner.
+4. After the yes, under *Actions › Build & Validate › Run workflow*, choose `main` and type the version, for example `v1.0.1`. The run stops before building if it doesn't match `CMakeLists.txt`, and publishes nothing if a test fails or an installer is missing. A pushed tag `v<version>` does the same.
+5. Check the release page: nine files, marked as the latest. Then [STATUS.md](STATUS.md), and tell the owner what the website has to follow ([manual, website and reel](playbooks/manual-website-reel.md#website)).
+
+While a release runs (about 33 minutes), merge nothing into `main`: a new run there cancels it.
+
+**Published files are never replaced.** When the version is out already, running it again only puts the files of `release-assets/` on it anew. That is how a new reel comes to an old release: reel v17 to 1.4.0.
 
 A release has these files:
 
@@ -12,10 +18,10 @@ A release has these files:
 | --- | --- |
 | `AfAX-Windows-x64-Setup.exe`, `AfAX-macOS-Universal.pkg` | The installers. The names never change, so `releases/latest/download/<file>` always gives the newest. |
 | `AfAX-Windows-x64.zip`, `AfAX-macOS-Universal.zip` | The same files for copying by hand |
-| `SHA256SUMS.txt` | Checksums |
+| `SHA256SUMS.txt` | Checksums of the four |
 | everything in `release-assets/` | The approved demo reel and its timings, on numbered releases |
 
-*Run workflow* can also build only Windows or only macOS. That is a test and publishes nothing.
+*Run workflow* can also build only Windows or only macOS. That is a test and publishes nothing. **With `all` it always publishes, from whatever branch is chosen:** without a version it replaces the dev release with that branch, with one it releases it. So choose `main`.
 
 ## Where people are sent
 

@@ -1,5 +1,7 @@
 # Roadmap
 
+> **A record of what was built and measured for each version,** and what the owner has heard of it. Read it for figures, not for what to do: that is in [STATUS.md](STATUS.md). New work gets its lines at the end, under the version it will be in.
+
 Tracks `docs/prompts/LONG_RUN.md` (approved by Eetu, 2026-12-22). Status: **done** (built, measured, tested), **next**, or **planned**.
 "Heard" says whether a person has listened to it. Numbers alone only show that something is safe, not that it is good.
 
@@ -192,7 +194,7 @@ Measured at 48 kHz, on real recordings where nothing else is said (nobody has li
 
 ### 3. Audit of all 17 effects
 
-The [report](https://claude.ai/artifact/K37fh8EUX3Gmx75u6Q6dgR) uses the same tool and loops as the one for v0.4.0. Everything in the v0.4.0 backlog is done except the first-run hint (part of C6): the tooltips and the Quick Start do that job.
+The report (the owner has it) uses the same tool and loops as the one for v0.4.0. Everything in the v0.4.0 backlog is done except the first-run hint (part of C6): the tooltips and the Quick Start do that job.
 
 ### 4. Release
 
