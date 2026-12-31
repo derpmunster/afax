@@ -2,7 +2,7 @@
 
 Read this first, then `docs/prompts/POLJIN.md`, CONTRACTS.md and DECISIONS.md.
 
-**Phases 1 to 4 are built, and phase 5 is nearly done.** 18 pedals, seven amps to choose from and the user's own capture, eight cabinets and
+**Phases 1 to 4 are built, and phase 5 is nearly done.** 18 pedals, six amps and the user's own capture, eight cabinets and
 the user's own, 111 ready boards, quick knobs, four versions, tuner, input step, plugin and app, manual, both installers.
 
 With Eetu since 2026-12-31: a Windows test installer (cd16aa3) and listening round 3, https://claude.ai/artifact/29N7NyCY7rsEPDLAWJydbW.
