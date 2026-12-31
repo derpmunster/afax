@@ -1,0 +1,24 @@
+poljin board 1
+name = Folded Maps
+category = Indie
+tags = dotted echo, chime, moving
+for = Single-note figures that weave with the echo
+board = paine.1 | kaiku.1 usva.1
+# check: Indie clean P3_06
+
+output_gain = -6.8
+amp_model = 1   # British Chime
+amp_gain = 0.25
+amp_treble = 0.55
+ped_paine_1_mode = 0   # Blend
+ped_paine_1_squeeze = 0.45
+ped_kaiku_1_mode = 0   # In time
+ped_kaiku_1_voice = 1   # Tape
+ped_kaiku_1_time = 0.5   # a dotted eighth
+ped_kaiku_1_repeats = 0.35
+ped_kaiku_1_duck = 0.15
+ped_kaiku_1_blend = 0.38
+ped_usva_1_mode = 2   # Plate
+ped_usva_1_size = 0.4
+ped_usva_1_decay = 0.35
+ped_usva_1_blend = 0.18

@@ -1,0 +1,30 @@
+poljin board 1
+name = Evening Flight
+category = Hard Rock
+tags = lead, singing, echo
+for = Long melodic solos over a full band
+board = pakkanen.1 | kaiku.1 usva.1
+# check: Lead high P3_10
+
+output_gain = -8.1
+amp_model = 2   # British Crunch
+amp_treble = 0.7
+amp_presence = 0.75
+amp_gain = 0.7
+amp_middle = 0.65
+cab_model = 3   # 4x12 vintage
+cab_position = 0.2
+ped_pakkanen_1_mode = 2   # Green
+ped_pakkanen_1_drive = 0.35
+ped_pakkanen_1_tone = 0.7
+ped_pakkanen_1_tight = 0.5
+ped_kaiku_1_mode = 0   # In time
+ped_kaiku_1_voice = 1   # Tape
+ped_kaiku_1_time = 0.58   # a quarter
+ped_kaiku_1_repeats = 0.3
+ped_kaiku_1_duck = 0.45
+ped_kaiku_1_blend = 0.25
+ped_usva_1_mode = 2   # Plate
+ped_usva_1_size = 0.45
+ped_usva_1_decay = 0.4
+ped_usva_1_blend = 0.18

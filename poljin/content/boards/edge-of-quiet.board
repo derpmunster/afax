@@ -1,0 +1,17 @@
+poljin board 1
+name = Edge of Quiet
+category = Clean
+tags = touch, chime, almost clean
+for = Play softly for clean, dig in for a little hair
+board = pakkanen.1 | usva.1
+# check: Clean clean P3_09
+
+output_gain = -6.3
+amp_model = 1   # British Chime
+amp_gain = 0.23
+ped_pakkanen_1_mode = 5   # Boost
+ped_pakkanen_1_drive = 0.3
+ped_pakkanen_1_tight = 0.4
+ped_usva_1_mode = 0   # Room
+ped_usva_1_size = 0.4
+ped_usva_1_blend = 0.18

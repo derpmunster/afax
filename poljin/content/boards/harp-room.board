@@ -1,0 +1,23 @@
+poljin board 1
+name = Harp Room
+category = Pop
+tags = unique, harp, chords
+for = Short chords that leave a harp ringing behind them
+board = paine.1 | kantele.1 usva.1
+quick = drive: amp_gain +0.2; body: amp_bass +0.25; bite: ped_kantele_1_tone +0.3, amp_treble +0.2; motion: ped_kantele_1_touch +0.4; space: ped_kantele_1_blend +0.3, ped_usva_1_blend +0.25
+# check: Unique clean P3_09
+
+output_gain = -5.9
+amp_model = 1   # British Chime
+amp_gain = 0.23
+ped_paine_1_mode = 3   # Studio FET
+ped_paine_1_squeeze = 0.45
+ped_kantele_1_mode = 1   # Chord
+ped_kantele_1_ring = 0.45
+ped_kantele_1_touch = 0.65
+ped_kantele_1_range = 0.65
+ped_kantele_1_blend = 0.45
+ped_usva_1_mode = 2   # Plate
+ped_usva_1_size = 0.45
+ped_usva_1_decay = 0.35
+ped_usva_1_blend = 0.2

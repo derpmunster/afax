@@ -1,0 +1,21 @@
+poljin board 1
+name = Power Hour
+category = Hard Rock
+tags = loud, pushed, chords
+for = Power chords with the amp wide open
+board = pakkanen.1 | usva.1
+# check: Rock high P3_07
+
+output_gain = -7.6
+amp_model = 2   # British Crunch
+amp_gain = 0.75
+amp_middle = 0.55
+amp_presence = 0.55
+cab_model = 3   # 4x12 vintage
+ped_pakkanen_1_mode = 2   # Green
+ped_pakkanen_1_drive = 0.25
+ped_pakkanen_1_tone = 0.55
+ped_pakkanen_1_tight = 0.55
+ped_usva_1_mode = 0   # Room
+ped_usva_1_size = 0.35
+ped_usva_1_blend = 0.1

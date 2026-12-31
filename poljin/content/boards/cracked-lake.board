@@ -1,0 +1,26 @@
+poljin board 1
+name = Cracked Lake
+category = Surf
+tags = unique, chirping, cold
+for = Hard-picked melodies; every stroke cracks the ice
+board = paine.1 | jarvenjaa.1 usva.1
+quick = drive: amp_gain +0.25, amp_master -0.22; body: amp_bass +0.25; bite: ped_jarvenjaa_1_tone +0.3, amp_treble +0.2; motion: ped_jarvenjaa_1_ice +0.3, ped_jarvenjaa_1_crack +0.25; space: ped_jarvenjaa_1_blend +0.25, ped_jarvenjaa_1_repeats +0.2, ped_usva_1_blend +0.2
+# check: Unique clean P3_01
+
+output_gain = -5.5
+amp_gain = 0.59
+amp_treble = 0.55
+amp_master = 0.44
+ped_paine_1_mode = 1   # Country squash
+ped_paine_1_squeeze = 0.4
+ped_paine_1_level = 0.446
+ped_jarvenjaa_1_mode = 0   # Strokes
+ped_jarvenjaa_1_crack = 0.55
+ped_jarvenjaa_1_ice = 0.55
+ped_jarvenjaa_1_distance = 0.4
+ped_jarvenjaa_1_repeats = 0.35
+ped_jarvenjaa_1_blend = 0.42
+ped_usva_1_mode = 2   # Plate
+ped_usva_1_size = 0.4
+ped_usva_1_decay = 0.35
+ped_usva_1_blend = 0.2

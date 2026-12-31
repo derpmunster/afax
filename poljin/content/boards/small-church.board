@@ -1,0 +1,28 @@
+poljin board 1
+name = Small Church
+category = Ambient
+tags = unique, organ, two octaves
+for = Slow chords that sound like an organ in a side room
+board = paine.1 railo.1 | revontuli.1 usva.1
+quick = drive: amp_gain +0.25, amp_master -0.22; body: ped_railo_1_down +0.3, amp_bass +0.1; bite: ped_railo_1_up +0.3, amp_treble +0.15; motion: ped_revontuli_1_speed +0.4; space: ped_usva_1_blend +0.3, ped_usva_1_decay +0.2
+# check: Unique ambient P3_05
+
+output_gain = -5.5
+amp_gain = 0.47
+amp_master = 0.44
+ped_paine_1_mode = 2   # Studio opto
+ped_paine_1_squeeze = 0.7
+ped_paine_1_level = 0.606
+ped_railo_1_mode = 0   # Octaves
+ped_railo_1_down = 0.4
+ped_railo_1_up = 0.4
+ped_railo_1_dry = 0.6
+ped_railo_1_tone = 0.45
+ped_revontuli_1_mode = 4   # Rotary
+ped_revontuli_1_speed = 0.25
+ped_revontuli_1_depth = 0.55
+ped_revontuli_1_blend = 0.6
+ped_usva_1_mode = 4   # Hall 1978
+ped_usva_1_size = 0.6
+ped_usva_1_decay = 0.5
+ped_usva_1_blend = 0.35

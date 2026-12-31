@@ -1,0 +1,21 @@
+poljin board 1
+name = Slow Carousel
+category = Clean
+tags = swirling, warm, vintage
+for = Broken chords that turn slowly on the spot
+board = | revontuli.1 usva.1
+# The usual map, but for Drive: the Gain of this amp is loudness first, so its Master goes the other way
+quick = drive: amp_gain +0.25, amp_master -0.22; body: amp_bass +0.25; bite: amp_treble +0.2, amp_presence +0.2; motion: ped_revontuli_1_blend +0.3, ped_revontuli_1_depth +0.25; space: ped_usva_1_blend +0.25, ped_usva_1_decay +0.2
+# check: Clean clean P3_05
+
+output_gain = -7.2
+amp_gain = 0.59
+amp_middle = 0.55
+amp_master = 0.44
+ped_revontuli_1_mode = 3   # Lamp vibe
+ped_revontuli_1_speed = 0.55
+ped_revontuli_1_depth = 0.65
+ped_revontuli_1_blend = 0.5
+ped_usva_1_mode = 0   # Room
+ped_usva_1_size = 0.5
+ped_usva_1_blend = 0.22

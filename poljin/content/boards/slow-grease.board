@@ -1,0 +1,30 @@
+poljin board 1
+name = Slow Grease
+category = Funk
+tags = fuzz, filter, thick
+for = Low riffs with fuzz that opens and shuts
+board = halla.1 avanto.1 | usva.1
+# The usual map, but for Drive: the Gain of this amp is loudness first, so its Master goes the other way
+quick = drive: amp_gain +0.15, amp_master -0.12, ped_halla_1_fuzz +0.25; body: amp_bass +0.25, ped_halla_1_body +0.25; bite: amp_treble +0.05, amp_presence +0.05, ped_halla_1_tone +0.25; motion: ped_avanto_1_blend +0.5, ped_avanto_1_amount +0.3; space: ped_usva_1_blend +0.25, ped_usva_1_decay +0.2
+# check: Funk crunch P3_02
+
+output_gain = -5.5
+amp_gain = 0.57
+amp_treble = 0.45
+amp_middle = 0.55
+amp_master = 0.44
+cab_model = 2   # 2x12 closed
+ped_halla_1_mode = 1   # Round
+ped_halla_1_fuzz = 0.5
+ped_halla_1_body = 0.5
+ped_halla_1_tone = 0.34
+ped_halla_1_level = 0.414
+ped_avanto_1_mode = 1   # Playing
+ped_avanto_1_frequency = 0.25
+ped_avanto_1_peak = 0.45
+ped_avanto_1_amount = 0.55
+ped_avanto_1_speed = 0.4
+ped_avanto_1_blend = 0.9
+ped_usva_1_mode = 0   # Room
+ped_usva_1_size = 0.25
+ped_usva_1_blend = 0.1

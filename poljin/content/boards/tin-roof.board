@@ -1,0 +1,21 @@
+poljin board 1
+name = Tin Roof
+category = Blues
+tags = small amp, raw, slap
+for = Rough shuffles on a little amp that is turned all the way up
+board = | kaiku.1
+# check: Blues crunch P3_02 meant: thin
+
+output_gain = -5.6
+amp_model = 2   # British Crunch
+amp_gain = 0.5
+amp_bass = 0.5
+amp_middle = 0.65
+amp_sag = 0.65
+cab_model = 7   # Small practice box
+ped_kaiku_1_mode = 1   # Free
+ped_kaiku_1_voice = 3   # Drum
+ped_kaiku_1_time = 0.3
+ped_kaiku_1_repeats = 0.12
+ped_kaiku_1_duck = 0.1
+ped_kaiku_1_blend = 0.2

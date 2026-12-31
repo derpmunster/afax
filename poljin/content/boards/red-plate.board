@@ -1,0 +1,16 @@
+poljin board 1
+name = Red Plate
+category = Classic Rock
+tags = crunch, loud, simple
+for = Big open chords, straight into the amp
+board = | usva.1
+# check: Rock crunch P3_07
+
+output_gain = -5.9
+amp_model = 2   # British Crunch
+amp_gain = 0.55
+amp_middle = 0.6
+cab_model = 3   # 4x12 vintage
+ped_usva_1_mode = 0   # Room
+ped_usva_1_size = 0.4
+ped_usva_1_blend = 0.12

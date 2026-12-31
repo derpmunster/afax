@@ -1,0 +1,27 @@
+poljin board 1
+name = Broken Toy
+category = Lo-Fi
+tags = unique, stutter, crushed
+for = Steady strumming that trips over itself in time
+board = paine.1 | tuisku.1 kide.1 usva.1
+quick = drive: ped_kide_1_blend +0.3; body: amp_bass +0.25; bite: ped_kide_1_tone +0.3, amp_treble +0.15; motion: ped_tuisku_1_blend +0.3; space: ped_usva_1_blend +0.3, ped_usva_1_decay +0.2
+# check: Unique clean P3_06 meant: thin
+
+output_gain = -5.5
+amp_gain = 0.57
+amp_master = 0.44
+cab_model = 7   # Small practice box
+ped_paine_1_mode = 3   # Studio FET
+ped_paine_1_squeeze = 0.5
+ped_tuisku_1_mode = 1   # Stutter
+ped_tuisku_1_speed = 0.25   # eighths
+ped_tuisku_1_shape = 0.5
+ped_tuisku_1_blend = 0.7
+ped_kide_1_bits = 0.4
+ped_kide_1_rate = 0.45
+ped_kide_1_tone = 0.5
+ped_kide_1_blend = 0.45
+ped_kide_1_level = 0.717
+ped_usva_1_mode = 0   # Room
+ped_usva_1_size = 0.35
+ped_usva_1_blend = 0.18
