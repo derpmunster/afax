@@ -2,6 +2,7 @@
 #include "AmpRig.h"
 #include "AmericanClean.h"
 #include "BritishCrunch.h"
+#include "GainLaw.h"
 #include "Rest.h"
 #include <pedals/DriveTools.h>
 #include <tkt/Models.h>
@@ -80,13 +81,14 @@ private:
 class FromTakatalvi final : public tkt::Processor
 {
 public:
-    FromTakatalvi (tkt::AmpKind k, double trim, double half) : amp_ (tkt::makeGuitarAmp (k)), after_ (half), trim_ (static_cast<float> (trim)) { amp_->setParam (4, 0.5f); }
+    FromTakatalvi (tkt::AmpKind k, double trim, double half, const drive::GainLaw& law) : amp_ (tkt::makeGuitarAmp (k)), after_ (half), law_ (law), trim_ (static_cast<float> (trim)) { amp_->setParam (4, 0.5f); gain_.aim (0.5); }
 
-    void prepare (double rate, int maxBlock) override { rest_.prepare (rate); after_.prepare (rate); amp_->prepare (rate, maxBlock); }
-    void reset() noexcept override { rest_.wake(); after_.clear(); amp_->reset(); }
+    void prepare (double rate, int maxBlock) override { rest_.prepare (rate); after_.prepare (rate); gain_.prepare (rate); amp_->prepare (rate, maxBlock); reset(); }
+    void reset() noexcept override { rest_.wake(); after_.clear(); gain_.snap(); grid_ = {}; turned_ = -1; turn (0); amp_->reset(); }
     void setParam (int index, float v) noexcept override
     {
         rest_.turned (index, v);
+        if (index == AmpGain && v >= 0 && v <= 1) gain_.aim (v);
         if (index <= AmpTreble)      amp_->setParam (index, v);
         else if (index == AmpMaster) amp_->setParam (5, v);
         else if (index == AmpPresence || index == AmpSag) after_.set (index, v);
@@ -95,19 +97,78 @@ public:
     {
         rest_ (l, r, n, c, [this] (float* left, float* right, int m, const tkt::Context& part)
         {
-            amp_->process (left, right, m, part);
-            for (int i = 0; i < m; ++i) { left[i] *= trim_; right[i] *= trim_; after_ (left[i], right[i]); }
+            // What goes in and what comes out are turned together, in steps that don't depend on the blocks.
+            for (int at = 0; at < m; )
+            {
+                std::array<float, tkt::tone::Grid::kStep> behind;
+                const int n = std::min (m - at, static_cast<int> (behind.size()));
+                for (int i = 0; i < n; ++i)
+                {
+                    gain_.next();
+                    if (grid_()) turn (tkt::tone::Grid::kStep);
+                    const auto by = static_cast<float> (into_.next());
+                    left[at + i] *= by;
+                    right[at + i] *= by;
+                    behind[static_cast<std::size_t> (i)] = static_cast<float> (behind_.next());
+                }
+                tkt::Context here = part;
+                if (part.clean != nullptr) here.clean = part.clean + at;
+                here.beat += at * part.bpm / (60 * part.sampleRate);
+                amp_->process (left + at, right + at, n, here);
+                for (int i = 0; i < n; ++i)
+                {
+                    left[at + i] *= trim_;
+                    right[at + i] *= trim_;
+                    after_ (left[at + i], right[at + i]);
+                    left[at + i] *= behind[static_cast<std::size_t> (i)];
+                    right[at + i] *= behind[static_cast<std::size_t> (i)];
+                }
+                at += n;
+            }
         });
     }
     int latencySamples() const noexcept override { return amp_->latencySamples(); }
     void hurry (bool on) noexcept override { amp_->hurry (on); }
 
 private:
+    void turn (int samples) noexcept
+    {
+        if (gain_.now() == turned_) return;
+        turned_ = gain_.now();
+        into_.go (drive::GainLaw::at (law_.into, turned_), samples);
+        behind_.go (drive::GainLaw::at (law_.behind, turned_), samples);
+    }
+
     std::unique_ptr<tkt::Processor> amp_;
     drive::Rest rest_;
     After after_;
+    drive::GainLaw law_;
+    tkt::drive::DriveGlide gain_;
+    tkt::tone::Grid grid_;
+    tkt::tone::Ramp into_, behind_;
+    double turned_ = -1;
     float trim_;
 };
+
+/** For each amp, at Gain 0, 1/8, 2/8 ... 1. Clean and Bass were nothing but a volume of 36 dB and more; Chime was clean only under a
+    hundredth of its range; Industrial was driven so hard already that its Gain did nothing. Now each goes from clean, or as good as that, to all it has,
+    and on recorded guitar of -18 dBFS rms it comes 7 LU softer at 0 than in the middle, and 5 LU louder at 1 (Clean, Bass) or 2 LU (the others).
+    Chime's control has little left to give above the middle, and there its grids begin to click at the jack as a low note dies, so it stops at
+    three quarters, where it has 98 % of its distortion.
+    `into` was chosen by the distortion of single notes and `behind` measured by tools/reference/AmpGains.cpp. PERMANENT from the first release. */
+const drive::GainLaw& lawOf (AmpKind k) noexcept
+{
+    static constexpr std::array<drive::GainLaw, kNumAmps> laws { {
+        /* American Clean */ { {}, {} },
+        /* British Chime  */ { { -38.4, -30.5, -23.1, -14.9, 0, 0.35, 0.7, 2.0, 3.5 }, { 5, 0.8, -1.1, -1, 0, 0.5, 0.9, 1.4, 1.7 } },
+        /* British Crunch */ { {}, {} },
+        /* British Lead   */ { {}, {} },
+        /* Modern         */ { {}, {} },
+        /* Industrial     */ { {}, {} },
+        /* Bass           */ { {}, {} },
+    } };
+    return laws[static_cast<std::size_t> (k < AmpKind::Count ? k : AmpKind::Industrial)];
+}
 
 } // namespace
 
@@ -117,19 +178,19 @@ std::unique_ptr<tkt::Processor> makeAmp (AmpKind k)
     const double trim = std::pow (10, (kDown + kTrims[static_cast<std::size_t> (k < AmpKind::Count ? k : AmpKind::Industrial)]) / 20);
     switch (k)
     {
-        case AmpKind::AmericanClean: return std::make_unique<drive::AmpRig<drive::AmericanClean>> (trim);
-        case AmpKind::BritishChime:  return std::make_unique<drive::AmpRig<drive::BritishChime>> (trim);
-        case AmpKind::Bass:          return std::make_unique<drive::AmpRig<drive::Bass>> (trim);
-        case AmpKind::BritishCrunch: return std::make_unique<drive::AmpRig<drive::BritishCrunch>> (trim);
+        case AmpKind::AmericanClean: return std::make_unique<drive::AmpRig<drive::AmericanClean>> (trim, lawOf (k));
+        case AmpKind::BritishChime:  return std::make_unique<drive::AmpRig<drive::BritishChime>> (trim, lawOf (k));
+        case AmpKind::Bass:          return std::make_unique<drive::AmpRig<drive::Bass>> (trim, lawOf (k));
+        case AmpKind::BritishCrunch: return std::make_unique<drive::AmpRig<drive::BritishCrunch>> (trim, lawOf (k));
         // Its circuit is in BritishCrunch.h and follows ngspice. There too each wave has a corner that the search for clicks
         // finds, some hundred times in the first second of a loud note. With the softer grids of British Chime some hundred are left:
         // the cathode follower lets go, and the hot gain behind it makes that steep. It folds down -38 dB of false tones besides. Until that is better Takatalvi's stands in.
-        case AmpKind::BritishLead:   return std::make_unique<FromTakatalvi> (Old::Crunch, trim, 0.023);
-        case AmpKind::Modern:        return std::make_unique<FromTakatalvi> (Old::Modern, trim, 0.029);
+        case AmpKind::BritishLead:   return std::make_unique<FromTakatalvi> (Old::Crunch, trim, 0.023, lawOf (k));
+        case AmpKind::Modern:        return std::make_unique<FromTakatalvi> (Old::Modern, trim, 0.029, lawOf (k));
         case AmpKind::Industrial:
         case AmpKind::Count:         break;
     }
-    return std::make_unique<FromTakatalvi> (Old::Industrial, trim, 0.0296);
+    return std::make_unique<FromTakatalvi> (Old::Industrial, trim, 0.0296, lawOf (k));
 }
 
 } // namespace poljin
