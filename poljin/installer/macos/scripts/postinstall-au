@@ -1,0 +1,4 @@
+#!/bin/bash
+# macOS keeps a list of Audio Units; without this Logic may not see a new one until the next restart.
+/usr/bin/killall -9 AudioComponentRegistrar 2>/dev/null
+exit 0

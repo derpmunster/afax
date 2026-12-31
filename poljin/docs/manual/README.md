@@ -22,5 +22,5 @@ node poljin/tools/manual/pdf.js manual-out                             # needs P
 
 The build stops if a pedal, knob, mode, amp, cabinet, microphone, quick knob, category or board has no text, if a text belongs to
 nothing that Poljin has, if a part in `docs/LICENSES.md` isn't in the credits, or if a page links to GitHub.
-Once `installer/macos/` is there, the pages tell Mac users to open the installer and no longer how to copy the files by hand
-(`<!-- if mac-installer -->`): read those lines again then, and add a table of where it puts things.
+As long as `installer/macos/` is there, the pages tell Mac users to open the installer, and not how to copy the files by hand
+(`<!-- if mac-installer -->`). The zips say that themselves, in `installer/*/README.txt`.

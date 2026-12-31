@@ -12,6 +12,8 @@ $clap = "$env:CommonProgramFiles\CLAP\Poljin.clap"
 $app = "$env:ProgramFiles\Poljin"
 $exe = "$app\Poljin.exe"
 $startMenu = "$env:ProgramData\Microsoft\Windows\Start Menu\Programs\Poljin.lnk"
+$group = "$env:ProgramData\Microsoft\Windows\Start Menu\Programs\Poljin"
+$papers = 'Quick-Start', 'Manual', 'Boards-Reference' | ForEach-Object { "$app\Manual\Poljin-$_.pdf" }
 $desktop = "$env:PUBLIC\Desktop\Poljin.lnk"
 $imageLine = "$env:ProgramFiles\Image-Line"
 $fl = @("$imageLine\FL Studio 2025", "$imageLine\FL Studio 2026")
@@ -35,7 +37,7 @@ foreach ($round in 'installed', 'installed over itself') {
     $arguments = $silent + "/LOG=`"$env:RUNNER_TEMP\install.log`""
     if ($icon) { $arguments += '/TASKS=desktopicon' }
     Check ((Run $Setup $arguments) -eq 0) $round
-    foreach ($f in @("$vst3\Contents\x86_64-win\Poljin.vst3", $clap, $exe, $startMenu) + ($folders | ForEach-Object { "$_\Poljin_x64.dll" })) {
+    foreach ($f in @("$vst3\Contents\x86_64-win\Poljin.vst3", $clap, $exe, $startMenu, "$app\Poljin.ico", "$group\Quick Start.lnk") + $papers + ($folders | ForEach-Object { "$_\Poljin_x64.dll" })) {
         Check (Test-Path -LiteralPath $f -PathType Leaf) $f
     }
     Check ((Test-Path -LiteralPath $desktop) -eq $icon) "an icon on the desktop: $icon"
@@ -57,6 +59,6 @@ Check (Test-Path -LiteralPath "$env:APPDATA\Poljin\Poljin.settings") 'the app re
 
 Check ((Run "$app\unins000.exe" $silent) -eq 0) 'removed'
 for ($k = 0; $k -lt 40 -and (Test-Path $app); $k++) { Start-Sleep -Milliseconds 250 }
-foreach ($f in @($vst3, $clap, $app, $startMenu, $desktop) + $folders) { Check (-not (Test-Path -LiteralPath $f)) "gone: $f" }
+foreach ($f in @($vst3, $clap, $app, $startMenu, $group, $desktop) + $folders) { Check (-not (Test-Path -LiteralPath $f)) "gone: $f" }
 
 if ($failed) { Write-Host "$failed failed"; exit 1 }

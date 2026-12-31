@@ -20,6 +20,7 @@ concurrency:
 jobs:
   build:
     name: ${{ matrix.name }}
+    needs: manual # its pages are in the installers and the zips
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -95,20 +96,37 @@ jobs:
           killall -9 AudioComponentRegistrar || true
           ${{ matrix.pluginval_bin }} --strictness-level 10 --validate-in-process --timeout-ms 300000 ~/Library/Audio/Plug-Ins/Components/Poljin.component
 
-      # A bundle is zipped first: upload-artifact alone drops its file permissions.
+      - uses: actions/download-artifact@v4
+        if: matrix.artifact
+        with:
+          name: Poljin-Manual
+          path: manual
+
       - name: Collect the files
         if: matrix.artifact
         shell: bash
         run: |
-          mkdir -p dist
+          mkdir -p dist/Manual pdf
+          cp manual/Poljin-{Quick-Start,Manual,Boards-Reference}.pdf pdf/ # without the HTML files
+          cp pdf/*.pdf dist/Manual/
           cp -R "$OUT/VST3/Poljin.vst3" "$OUT/CLAP/Poljin.clap" dist/
           if [ "$RUNNER_OS" = "macOS" ]; then
-            cp -R "$OUT/AU/Poljin.component" "$OUT/Standalone/Poljin.app" dist/
-            (cd dist && ditto -c -k --sequesterRsrc . "../${{ matrix.artifact }}.zip")
+            cp -R "$OUT/AU/Poljin.component" "$OUT/Standalone/Poljin.app" poljin/installer/macos/README.txt dist/
+            poljin/installer/macos/sign.sh dist
           else
-            cp "$OUT/Standalone/Poljin.exe" dist/
+            cp "$OUT/Standalone/Poljin.exe" poljin/installer/windows/README.txt dist/
             mkdir -p "dist/FL Studio"
             cp -R "$OUT/FL/Poljin" "dist/FL Studio/"
+          fi
+
+      # A bundle is zipped first: upload-artifact alone drops its file permissions.
+      - name: Zip for those who copy by hand
+        if: matrix.artifact
+        shell: bash
+        run: |
+          if [ "$RUNNER_OS" = "macOS" ]; then
+            (cd dist && ditto -c -k --sequesterRsrc . "../${{ matrix.artifact }}.zip")
+          else
             (cd dist && 7z a -tzip -r "../${{ matrix.artifact }}.zip" . > /dev/null)
           fi
 
@@ -117,7 +135,7 @@ jobs:
         shell: pwsh
         run: |
           $version = [regex]::Match((Get-Content poljin\CMakeLists.txt -Raw), 'project\(POLJIN VERSION ([0-9.]+)').Groups[1].Value
-          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" /Qp "/DAppVersion=$version" "/DFiles=$PWD\dist" "/O$PWD" poljin\installer\windows\Poljin.iss
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" /Qp "/DAppVersion=$version" "/DFiles=$PWD\dist" "/DManual=$PWD\pdf" "/O$PWD" poljin\installer\windows\Poljin.iss
           exit $LASTEXITCODE
 
       # Beside two stand-ins for FL Studio, with the installed plugins loaded, and removed again.
@@ -128,6 +146,27 @@ jobs:
         run: >
           poljin\installer\windows\test-installer.ps1 -Setup "$PWD\Poljin-Windows-x64-Setup.exe" -Pluginval "$PWD\pluginval.exe"
           -FlHost (Get-ChildItem build -Recurse -Filter poljin_fl_host.exe | Select-Object -First 1).FullName
+
+      - name: Build the Mac installer
+        if: runner.os == 'macOS'
+        run: |
+          version=$(sed -n 's/^project(POLJIN VERSION \([0-9.]*\).*/\1/p' poljin/CMakeLists.txt)
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+          poljin/installer/macos/build-pkg.sh dist pdf "$version" Poljin-macOS-Universal.pkg
+
+      # Beside stand-ins for ÄfÄX, which nothing may touch.
+      - name: Test the Mac installer
+        if: runner.os == 'macOS'
+        timeout-minutes: 20
+        run: poljin/installer/macos/test-installer.sh Poljin-macOS-Universal.pkg dist "$VERSION" "${{ matrix.pluginval_bin }}"
+
+      - uses: actions/upload-artifact@v4
+        if: runner.os == 'macOS'
+        with:
+          name: Poljin-macOS-Universal-Installer
+          path: Poljin-macOS-Universal.pkg
+          retention-days: 14
+          if-no-files-found: error
 
       - uses: actions/upload-artifact@v4
         if: runner.os == 'Windows'
