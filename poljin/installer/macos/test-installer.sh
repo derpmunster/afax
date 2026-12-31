@@ -34,13 +34,17 @@ make_afax() {
   sudo mkdir -p "/Library/Application Support/AfAX" "$HOME$plugins/VST3/AfAX.vst3"
   echo afax | sudo tee "/Library/Application Support/AfAX/Uninstall AfAX.command" > /dev/null
   empty=$(mktemp -d)
-  pkgbuild --nopayload --identifier com.afaxaudio.afax.pkg.vst3 --version 1.0.0 "$empty/afax.pkg" > /dev/null
+  mkdir -p "$empty/root"
+  echo afax > "$empty/root/LICENSE.txt" # with nothing in it, a package leaves no receipt
+  pkgbuild --root "$empty/root" --install-location "/Library/Application Support/AfAX" --identifier com.afaxaudio.afax.pkg.vst3 --version 1.0.0 "$empty/afax.pkg" > /dev/null
   sudo installer -pkg "$empty/afax.pkg" -target / > /dev/null
 }
-afax_is_whole() {
+check_afax() {
   local b
-  for b in "${others[@]}"; do [[ "$(plist "$b" CFBundleIdentifier)" == com.afaxaudio.afax ]] || return 1; done
-  [[ -d "$HOME$plugins/VST3/AfAX.vst3" ]] && grep -q afax "/Library/Application Support/AfAX/Uninstall AfAX.command" && has_receipt com.afaxaudio.afax.pkg.vst3
+  for b in "${others[@]}"; do check "ÄfÄX is as it was: $b" test "$(plist "$b" CFBundleIdentifier)" = com.afaxaudio.afax; done
+  check 'ÄfÄX is as it was: in the home folder' test -d "$HOME$plugins/VST3/AfAX.vst3"
+  check 'ÄfÄX is as it was: its papers' grep -q afax "/Library/Application Support/AfAX/Uninstall AfAX.command"
+  check 'ÄfÄX is as it was: its receipt' has_receipt com.afaxaudio.afax.pkg.vst3
 }
 
 check_all() {
@@ -56,19 +60,21 @@ check_all() {
   for b in Quick-Start Manual Boards-Reference; do check "$b" test -s "$papers/Manual/Poljin-$b.pdf"; done
   check 'the third-party notices' test -s "$papers/THIRD_PARTY_NOTICES.txt"
   check 'the uninstaller' test -x "$papers/Uninstall Poljin.command"
-  check 'ÄfÄX is as it was' afax_is_whole
+  check_afax
 }
 check_nothing() {
   local b
   for b in "$app" "$vst3" "$au" "$clap" "$papers"; do check "gone: $b" absent "$b"; done
   check 'no receipts left' no_receipts
   check 'my own board is still there' grep -q mine "$mine"
-  check 'ÄfÄX is as it was' afax_is_whole
+  check_afax
 }
 
 mkdir -p "$(dirname "$mine")"
 echo mine > "$mine"
 make_afax
+echo "== Before anything"
+check_afax
 
 echo "== A clean machine"
 sudo rm -rf "$HOME$au" # the build tested it there
