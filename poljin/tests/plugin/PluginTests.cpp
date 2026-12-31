@@ -1412,6 +1412,7 @@ TEST ("plugin", "versions 1 to 4 keep the whole board, are saved with the projec
     CHECK (name (0) == "Version 1, heard now" && name (1) == "Version 2, empty");
     const auto one = keeper.capture (false);
     const auto oneOrder = keeper.order();
+    const bool oneHasQuick = keeper.hasOwnQuick(); // the ready board may bring a map
 
     click (1); // an empty one is a copy
     CHECK (keeper.version() == 1 && keeper.capture (false) == one && keeper.order() == oneOrder && b.current().name == b.all()[0].name && b.current().changed);
@@ -1426,7 +1427,7 @@ TEST ("plugin", "versions 1 to 4 keep the whole board, are saved with the projec
     // All that stands on the board, with the quick knobs. A pedal on the shelf goes back to its defaults, as with a ready board.
     const auto near = [&] (const BoardFile& a) { const auto now = keeper.capture (false); if (! (now == a)) std::cout << boardFileText (now) << boardFileText (a); return now == a; };
     click (0);
-    CHECK (near (one) && keeper.order() == oneOrder && ! keeper.hasOwnQuick() && b.current().name == b.all()[0].name && b.current().changed);
+    CHECK (near (one) && keeper.order() == oneOrder && keeper.hasOwnQuick() == oneHasQuick && b.current().name == b.all()[0].name && b.current().changed);
     click (1);
     CHECK (near (two) && keeper.order() == board ("halla.2 | usva.2 railo.1") && keeper.hasOwnQuick());
     CHECK_NEAR ("the input is the guitar's, dB", o.plain ("input_gain"), 2.5, 1e-4);
