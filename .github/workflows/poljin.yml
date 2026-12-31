@@ -1,7 +1,7 @@
 name: Poljin
 
-# Builds and tests the pedal plugin in poljin/ on its own. It publishes nothing: what it builds is
-# kept with the run for two weeks. ÄfÄX's own workflow is build.yml.
+# Builds and tests the pedal plugin in poljin/ on its own. What it builds is kept with the run for two weeks.
+# It publishes only when it is started by hand on main with a release name. ÄfÄX's own workflow is build.yml.
 on:
   push:
     branches: [main]
@@ -9,6 +9,10 @@ on:
   pull_request:
     paths: ["poljin/**", "src/dsp/**", ".github/workflows/poljin.yml"]
   workflow_dispatch:
+    inputs:
+      release:
+        description: "Publish as this release, such as poljin-v1.0.0. Leave empty to only build and test."
+        default: ""
 
 permissions:
   contents: read
@@ -218,3 +222,44 @@ jobs:
           path: manual-out/
           retention-days: 14
           if-no-files-found: error
+
+  # Never "latest": ÄfÄX's download links follow the latest release of this repository.
+  release:
+    name: Release
+    needs: [manual, build]
+    if: github.event_name == 'workflow_dispatch' && inputs.release != '' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: Poljin-*
+          merge-multiple: true
+          path: files
+
+      - name: Everything there?
+        env:
+          TAG: ${{ inputs.release }}
+        run: |
+          version=$(sed -n 's/^project(POLJIN VERSION \([0-9.]*\).*/\1/p' poljin/CMakeLists.txt)
+          if [[ "$TAG" != "poljin-v$version" ]]; then echo "::error::The program says $version, not $TAG"; exit 1; fi
+          test -s "poljin/docs/releases/$TAG.md"
+          if grep -rl "test version" poljin/installer; then echo "::error::The installers still say that this is a test version"; exit 1; fi
+          mkdir out
+          for f in Poljin-Windows-x64-Setup.exe Poljin-macOS-Universal.pkg Poljin-Windows-x64.zip Poljin-macOS-Universal.zip; do
+            if [[ ! -s "files/$f" ]]; then echo "::error::$f is missing"; exit 1; fi
+            mv "files/$f" out/
+          done
+          cd out && sha256sum Poljin-* | tee SHA256SUMS.txt
+
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ inputs.release }}
+        run: |
+          gh release create "$TAG" out/* --target "$GITHUB_SHA" --title "Poljin ${TAG#poljin-v}" \
+            --notes-file "poljin/docs/releases/$TAG.md" --latest=false
