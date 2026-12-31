@@ -1377,6 +1377,89 @@ TEST ("unique", "Kaamos: the held chord stays, in tune and as loud, under single
     CHECK (of (54) > of (57) + 40);
 }
 
+namespace {
+/** Which tones a held chord has, 100 Hz to 2 kHz, as sizes. */
+std::vector<double> tonesOf (const Buffer& pad, double from)
+{
+    auto p = powers (pad, from, 32768, 32768);
+    p.resize (1366);
+    for (auto& v : p) v = std::sqrt (v);
+    return { p.begin() + 68, p.end() };
+}
+double alike (const std::vector<double>& a, const std::vector<double>& b)
+{
+    double ab = 0, aa = 1e-30, bb = 1e-30;
+    for (std::size_t i = 0; i < a.size(); ++i) { ab += a[i] * b[i]; aa += a[i] * a[i]; bb += b[i] * b[i]; }
+    return ab / std::sqrt (aa * bb);
+}
+/** What Hold adds to the input, with the knob Hold all up. */
+Buffer padOver (const Buffer& x, int block = 64)
+{
+    auto pad = both (*make (kHolds, { { 1, 1 }, { 2, 0 } }), x, block).l;
+    for (std::size_t i = 0; i < x.size(); ++i) pad[i] -= x[i];
+    return pad;
+}
+}
+
+TEST ("unique", "Kaamos: a lead whose notes ring into each other leaves the held chord alone, and a strum takes over at once")
+{
+    for (const auto& [name, first, lead] : { std::tuple { "over E minor", std::vector<int> { 52, 59, 64, 67 }, std::vector<int> { 64, 66, 67, 71, 69, 67, 74, 71, 76, 74, 71, 67 } },
+                                             std::tuple { "over an open A", std::vector<int> { 45, 52, 57, 60, 64 }, std::vector<int> { 60, 61, 62, 64, 67, 69, 72, 71, 69, 64, 62, 57 } } })
+    {
+        auto x = silence (20);
+        chord (x, 0.2, 1.8, first);
+        for (int k = 0; k < 24; ++k) pluck (x, 2.2 + 0.4 * k, 1.1, hzOf (lead[static_cast<std::size_t> (k) % lead.size()]), [] (double) { return 0.0; }, kRate, 0.09f); // three sound at any time
+        const auto pad = padOver (x);
+        const auto held = tonesOf (pad, 1.8);
+        double least = 1;
+        for (double t = 2.6; t < 11.6; t += 0.3) least = std::min (least, alike (held, tonesOf (pad, t)));
+        std::cout << "    " << name << ", under 24 overlapping notes the held chord is alike to at least " << least << "\n";
+        CHECK (least > 0.9);
+    }
+    // Any of these takes over, in time
+    for (const auto& next : { std::vector<int> { 42, 49, 54, 58, 61 }, std::vector<int> { 43, 50 }, std::vector<int> { 60, 63, 68 }, std::vector<int> { 50, 57, 62, 65 } })
+        for (const double wait : { 0.0, 0.031, 0.062 })
+        {
+            auto x = silence (6);
+            chord (x, 0.2, 1.8, { 45, 52, 57, 60, 64 });
+            chord (x, 2.4 + wait, 1.5, next);
+            const auto pad = padOver (x);
+            const auto old = tonesOf (pad, 1.5), now = tonesOf (pad, 4.5);
+            std::cout << "    a chord on " << next[0] << ": alike to the old one " << alike (old, now) << "\n";
+            CHECK (alike (old, now) < 0.5);
+            if (next[0] != 50) continue;
+            // When it is there: the D above is far enough from every tone of the old one
+            const auto size = [&] (double middle)
+            {
+                std::complex<double> sum;
+                const auto from = static_cast<std::size_t> ((middle - 0.05) * kRate);
+                for (std::size_t i = 0; i < 4800; ++i) sum += static_cast<double> (pad[from + i]) * (0.5 - 0.5 * std::cos (2 * tkt::tone::kPi * static_cast<double> (i) / 4800)) * std::polar (1.0, -2 * tkt::tone::kPi * hzOf (62) / kRate * static_cast<double> (i));
+                return std::abs (sum);
+            };
+            const double end = size (4.5);
+            double t = 2.4 + wait;
+            while (t < 4 && size (t) < 0.1 * end) t += 0.005;
+            std::cout << "      it starts " << 1000 * (t - 2.4 - wait) << " ms after its first string\n";
+            CHECK (t - 2.4 - wait < 0.3);
+        }
+}
+
+TEST ("unique", "Kaamos: chords and then a lead, both really played")
+{
+    const char* folder = std::getenv ("POLJIN_DI");
+    if (folder == nullptr) { std::cout << "    no recordings here\n"; return; }
+    auto x = tkt::readWav (std::string (folder) + "/P3_09.wav").channels[0];
+    const double lead = static_cast<double> (x.size()) / kRate;
+    const auto more = tkt::readWav (std::string (folder) + "/P3_10.wav").channels[0];
+    x.insert (x.end(), more.begin(), more.end());
+    const auto pad = padOver (x);
+    const auto held = tonesOf (pad, lead + 0.1);
+    double least = 1, at = 0;
+    for (double t = lead + 0.5; t < static_cast<double> (x.size()) / kRate - 1; t += 0.25) if (const double a = alike (held, tonesOf (pad, t)); a < least) { least = a; at = t - lead; }
+    std::cout << "    the last chord of P3_09 under all of P3_10 (" << static_cast<double> (more.size()) / kRate << " s): alike to at least " << least << ", at " << at << " s\n";
+    CHECK (least > 0.9);
+}
+
 TEST ("unique", "Kaamos: what is held in real playing, and that it ends when the pedal is switched off")
 {
     Engine e;

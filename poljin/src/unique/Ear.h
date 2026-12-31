@@ -13,7 +13,7 @@ struct Peak
     float size = 0;     ///< of its wave, not rms
     double phase = 0;   ///< turns of the cosine in the middle of the frame
 };
-struct Note { int midi = 0; float size = 0; };
+struct Note { int midi = 0; float size = 0; double hz = 0; };
 
 /** Which notes make these tones, lowest first, without those that are only another one's overtones. A fifth or a third that
     could be an overtone counts if it is much louder than its neighbors in that row. */
@@ -44,7 +44,7 @@ int notesOf (const Peak* peaks, int count, std::array<Note, Most>& notes) noexce
         }
         if (! own) continue;
         ground[static_cast<std::size_t> (found)] = p.hz;
-        notes[static_cast<std::size_t> (found++)] = { static_cast<int> (std::lround (69 + 12 * std::log2 (p.hz / 440))), p.size };
+        notes[static_cast<std::size_t> (found++)] = { static_cast<int> (std::lround (69 + 12 * std::log2 (p.hz / 440))), p.size, p.hz };
     }
     return found;
 }
@@ -70,12 +70,42 @@ public:
         written_ = 0;
         step_ = kDone;
         answers_ = {};
-        middle_ = -1;
+        middle_ = asked_ = -1;
     }
     void push (float a, float b) noexcept
     {
         line_[static_cast<std::size_t> (written_ & (kLine - 1))] = { a, b };
-        if (++written_ % hop_ == 0) { end_ = written_; step_ = 0; }
+        if (++written_ == asked_) { end_ = written_; step_ = 0; }
+        else if (written_ % hop_ == 0 && (step_ == kDone || end_ != asked_)) { end_ = written_; step_ = 0; }
+    }
+    /** An answer about the third of a second that ends there, whatever is due then. */
+    void ask (std::int64_t end) noexcept { asked_ = end; }
+    /** Is the newest answer the one that was asked for? */
+    bool answersAsked() const noexcept { return middle_ >= 0 && middle_ == asked_ - kSize / 2; }
+    /** How large a tone of the second sound is around a sample, in some 80 ms. It has to be in the last half second. */
+    float sizeAt (double hz, std::int64_t middle) const noexcept
+    {
+        constexpr int n = 960;
+        const auto from = middle - n / 2;
+        const double w = 2 * tkt::tone::kPi * hz / rate_, slow = 2 * tkt::tone::kPi / n;
+        double re = 0, im = 0, c = 1, s = 0, hc = std::cos (0.5 * slow), hs = std::sin (0.5 * slow);
+        const double wc = std::cos (w), ws = std::sin (w), sc = std::cos (slow), ss = std::sin (slow);
+        for (int i = 0; i < n; ++i)
+        {
+            const auto at = from + i;
+            if (at >= 0 && at < written_ && at >= written_ - kLine)
+            {
+                const double x = static_cast<double> (line_[static_cast<std::size_t> (at & (kLine - 1))].b) * (0.5 - 0.5 * hc);
+                re += x * c;
+                im += x * s;
+            }
+            const double a = c * wc - s * ws, b = hc * sc - hs * ss;
+            s = s * wc + c * ws;
+            hs = hs * sc + hc * ss;
+            c = a;
+            hc = b;
+        }
+        return static_cast<float> (4 * std::sqrt (re * re + im * im) / n);
     }
     std::int64_t written() const noexcept { return written_; }
     /** True when there is a new answer. */
@@ -221,7 +251,7 @@ private:
     std::array<float, kSize> re_ {}, im_ {};
     std::array<std::array<float, kBins + 8>, 2> size_ {};
     std::array<Tones, 2> found_ {}, answers_ {};
-    std::int64_t written_ = 0, end_ = 0, middle_ = -1;
+    std::int64_t written_ = 0, end_ = 0, middle_ = -1, asked_ = -1;
     double rate_ = 12000;
     int step_ = kDone, hop_ = 1024;
 };
