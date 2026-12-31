@@ -9,7 +9,8 @@ Read this before you add a model, a style, a type or an effect to anything that 
 | | Do this |
 | --- | --- |
 | The list has never grown | Append, and add its present length as the last argument: `addChoice (g, "model", "Model", { "Free", "Sampler", "Console", "Broken Digital", "New" }, 0, true, 4);` |
-| It has grown before | Append and **leave the number as it is** |
+| It has grown before | Append and **leave the number as it is** (for the effects it is the 16 in `AfaxProcessor::createLayout()`) |
+| Several controls share it, such as `noteDivisionNames()` | It grows in all of them: each needs the argument |
 | It is full (below) | Don't append. Make a new control instead (D31, D39), or ask the owner: the entries that were added later would move |
 
 ## How much room there is

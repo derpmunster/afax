@@ -4,7 +4,7 @@ Read this before you touch a preset table. Chains of effects: [stacks.md](stacks
 
 Stacks and people's stars find a preset by effect and **name**, and projects show the name of the last one loaded. Nothing goes by its place in the list. So a released name is frozen, and the order in the files is free: the browser sorts by category.
 
-A preset holds only the controls it changes. Loading it sets every other control of the effect to its default, Mix and Amount to 100 % and Motion off, unless it names them. Input and Output stay. In Viritys, Key, Scale, A4, Live, Strict Key and the notes stay too, unless it names them (`keptByFactoryPresets()`).
+A preset holds only the controls it changes. Loading it sets every other control of the effect to its default, Mix and Amount to 100 % and Motion off, unless it names them. Input, Output, Set Level and Focus stay. In Viritys, Key, Scale, A4, Live, Strict Key and the notes stay too, unless it names them (`keptByFactoryPresets()`).
 
 ## Add one
 

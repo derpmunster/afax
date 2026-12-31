@@ -37,8 +37,8 @@ People's finished songs depend on 1 to 6. "No test" means that only you can catc
 5. **Released preset names are frozen;** a renamed one goes into `renamedPresets`. Stacks and stars go by name. A stack is made of presets, so it changes with them. Guard: `[spelling]` for the pairs listed, `[stack]` for unknown names; no test for the sound.
 6. **A finished song keeps its sound.** Only clear faults are mended for everybody. **`isFromV1()` does not protect songs from 1.1 to 1.4:** [read this first](docs/playbooks/sound-fix.md). Guard: `EveryRateTests.cpp` and `V100Tests.cpp` for the older two generations.
 7. **Identity never changes:** the `AppId` in `installer/windows/AfAX.iss`, the package IDs in `installer/mac/build-pkg.sh`, `com.afaxaudio.afax`, the codes `Afax` and `AfX1`, all file names `AfAX*`. Updates and projects find it by them. No test.
-8. **The audio thread takes no memory, no lock and no file,** and throws nothing. Only the message thread frees. Guard: "The audio thread takes nothing from the heap while the chain changes".
-9. **Every effect rests in silence unheard, gives nothing out of silence, keeps the pitch, and sounds the same at every sample rate and buffer size.** [How](docs/EFFECT_DSP.md). Guards: `[rest]`, `[silence]`, `[pitch]`, `[rates]`.
+8. **The audio thread takes no memory, no lock and no file,** and throws nothing. While a song plays, only the message thread prepares and frees; an offline render does it inline. Guard, for the chain: "The audio thread takes nothing from the heap while the chain changes".
+9. **Every effect rests in silence unheard, gives nothing out of silence, keeps the pitch, and sounds the same at every sample rate and buffer size.** [How](docs/EFFECT_DSP.md). Guards: `[rest]`, `[silence]` and `[pitch]` for every effect, `[rates]` for those that once failed.
 10. **Every control is smoothed and has one sentence of help.** Guards: `[motion]`, "Every control has a plain one-sentence tooltip".
 11. **The window draws nothing while nothing plays.** Guard: "An open window draws nothing while nothing plays".
 12. **US English in everything people read; no makers' names, clubs or logos** (owner). IDs and saved names keep their old spelling. Guards: `[spelling]`; clubs in themes `[brand]`; makers: no test.
@@ -53,7 +53,7 @@ People's finished songs depend on 1 to 6. "No test" means that only you can catc
 ```sh
 tools/ci/install-linux.sh                                             # once, needs sudo
 cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DAFAX_LTO=OFF     # 3 minutes the first time
-cmake --build build --target afax_tests                               # 15 minutes or more the first time on two cores
+cmake --build build --target afax_tests                               # about 20 minutes the first time on two cores
 ctest --test-dir build --output-on-failure                            # 5 minutes, "100% tests passed"
 build/tests/afax_tests "[fl],[contract],[presets],[state]"            # some groups: "All tests passed"
 ```

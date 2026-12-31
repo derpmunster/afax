@@ -10,7 +10,7 @@ What is released, what is open and what waits for the owner. As of 2026-12-31.
 - **`dev`** on GitHub's releases page is the last build of `main`, replaced by every push without `[skip ci]`.
 - **How many** effects, presets, stacks and parameters: build `afax_manual_dump`, then see [the manual's playbook](playbooks/manual-website-reel.md#manual).
 - **Pull request 46** (`claude/project-thread-jssb37`) is Poljin, a separate product, not a part of ÄfÄX. Its own `poljin/docs/STATUS.md` says where it stands. Never merge it with ÄfÄX work.
-- The other branches on GitHub are merged or replaced by later work. Nothing in them is waiting.
+- The other branches on GitHub are merged, or replaced by later work as far as their commits and titles show.
 
 ## Waits for the owner
 

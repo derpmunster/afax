@@ -7,14 +7,14 @@ Read this to build, to run tests, to prove that a sound has not changed, or to m
 ```sh
 tools/ci/install-linux.sh                                          # once; asks for sudo
 cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DAFAX_LTO=OFF  # 3 minutes the first time, it fetches JUCE 8.0.15
-cmake --build build --target afax_tests                            # 15 minutes and more the first time, 1 to 3 after a change to a header
+cmake --build build --target afax_tests                            # about 20 minutes the first time, 1 to 3 after a change to one effect
 ctest --test-dir build --output-on-failure                         # 5 minutes; "100% tests passed"
 build/tests/afax_tests "[stack]"                                   # one group; "Name of a test*" works too; --list-tests, --list-tags
 ```
 
 - `-DAFAX_BUILD_CLAP=OFF` leaves the CLAP out and is quicker. `cmake --build build` without a target also builds the VST3 and `afax_screenshots`.
 - "Maisteri costs no more than a few reverbs' worth of CPU" compares two running times. It can fail while the machine is busy: run it alone before you look for a fault.
-- A name or tag that no test has runs nothing. Catch2 then says "No test cases matched": look for "All tests passed".
+- A name or tag that no test has runs nothing. Then it says "No tests ran" and returns 2: look for "All tests passed".
 - **The native FL Studio plugin builds and is tested only on Windows** (`tests/FlHost.cpp`), AU only on a Mac, the installers on both. That happens on GitHub for every pull request and every push to `main`, in about 33 minutes. `[skip ci]` in the message leaves it out: use it for documents only.
 - Long searches: `AFAX_STRESS_FROM=1 AFAX_STRESS_ROUNDS=500 build/tests/afax_tests "[stress]"`. With "[tours]" (rest) or "[silence]", `AFAX_STRESS_ONLY=<key>` keeps to one effect. `AFAX_STRESS_TRACE=1` prints what is done.
 
@@ -25,8 +25,8 @@ The tools listen to WAV files that you make first. **Recordings never go into th
 | Folder | Made by | For |
 | --- | --- | --- |
 | `loops` | `python3 tools/reel/make_standin_loops.py loops` (numpy, scipy; 7 seconds) | `afax_preset_check loops`, `afax_audit --loop loops/fullmix.wav` |
-| the same | `make_drum_loops.py <kits> loops` and `make_dnb_bass_loops.py loops` as well | `--stacks` |
-| `wide` | `make_wide_loops.py <kits> wide` | `--wide` |
+| the same | `tools/reel/make_drum_loops.py <kits> loops` and `tools/reel/make_dnb_bass_loops.py loops` as well | `--stacks` |
+| `wide` | `python3 tools/reel/make_wide_loops.py <kits> wide` | `--wide` |
 
 - The voice needs Festival with a certain voice (named in the script's header). Without it there is no `vocal.wav`, and the preset check stops with "missing vocal.wav", whatever effect you asked for. Any recording of a voice under that name will do.
 - `<kits>` are sounds from Ubuntu packages, about 190 MB; the headers of the scripts have the commands. In `wide`, a file of your own joins in if its name begins with the kind, as in `drums_mine.wav`.

@@ -38,7 +38,7 @@ What went wrong before, or would, how it shows, and what to do instead. Search f
 
 **T15. The test program ends with SIGPIPE.** A processor outlived the last `juce::ScopedJuceInitialiser_GUI`, and its timer wrote to a closed queue. Keep one alive for the whole test (`e3cc589`).
 
-**T16. "No test cases matched" on Windows only.** Umlauts in the test's name. Plain letters (`cfb4e63`).
+**T16. "No test cases matched" (or "No tests ran") on Windows only.** Umlauts in the test's name. Plain letters (`cfb4e63`).
 
 **T17. The Mac's pluginval crashes in Automation.** AU hosts prepare and release from other threads. Work on the active effect from the message thread goes through `EffectHost::withPreparedActive` (`70908f3`).
 

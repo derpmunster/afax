@@ -2,13 +2,13 @@
 
 Read this before you add or change a parameter, its range or its default. A new entry in a list: [choice-lists.md](choice-lists.md). A new sound for an old setting: [sound-fix.md](sound-fix.md).
 
-FL Studio stores automation by a parameter's place in `fl/FlParamIds.inc`, and so does `motion_target`. VST3 and CLAP go by the ID, Audio Unit hosts by ID and version hint. All of them store positions from 0 to 1, projects store real values. That is where the rules come from.
+FL Studio stores automation by a parameter's place in `fl/FlParamIds.inc`, and so does `motion_target`. The other formats know it by its ID, and Audio Unit hosts list it by version hint and ID. Automation is a position from 0 to 1, projects store real values. That is where the rules come from.
 
 ## Add one
 
-1. **The effect's header in `src/effects/`.** Append to `enum P` in front of `numParams`, and register it in `addParameters()` after all others, in the same order: `p(i)` finds a control by its place, and nothing notices if the two orders differ. The ID is `"<key>.<name>"` and stays for good.
-2. **Version hint:** `setVersionHint (9);` in front of it, if no such line stands there yet. 8 was the last one released, with 1.4.0. All parameters of one release share a number, and the next release gets a higher one. JUCE sorts an Audio Unit's list by hint and then by ID, so a lower hint would push it in between released ones. No test.
-3. **Its place on screen** has nothing to do with the order: `setGroup ("...")` before it, `showBehind ("new", "other")`, `orderUiGroups()`. The `simple` flag puts it in Simple, where eight fit (Maisteri has ten).
+1. **The effect's header in `src/effects/`.** Append to `enum P` in front of `numParams`, and register it in `addParameters()` after all others, in the same order: `p(i)` finds a control by its place, and no test compares the two orders. The ID is `"<key>.<name>"` and stays for good.
+2. **Version hint:** `setVersionHint (9);` in front of it, if no such line stands there yet. 8 was the last one released, with 1.4.0. Give all parameters of one release the same number, higher than any released one. JUCE sorts an Audio Unit's list by hint and then by ID, so a lower hint would push it in between released ones. No test.
+3. **Its place on screen** has nothing to do with the order: `setGroup ("...")` before it, `showBehind ("new", "other")`, `orderUiGroups()`. The `simple` flag puts it in Simple, which has 5 to 12 controls now: only what most people need. A test checks that they fit.
 4. **The default must be neutral.** Projects from before it, and every factory preset that doesn't name it, get the default. If neutral isn't what a new instance should have, the old value goes into `legacyDefaults` in `src/Presets.h`. That works for projects, users' presets and versions 1 to 4, but **not for effects that were added to a chain** ([T5](../TRAPS.md)).
 5. **`fl/FlParamIds.inc`: the ID as the last line.** The test `[fl]` prints what is missing. It does not notice two lines that changed places ([T1](../TRAPS.md)).
 6. **`src/effects/ControlHelp.cpp`:** one sentence, up to 130 characters, with a period. It is the tooltip, and the manual prints it.
@@ -19,7 +19,7 @@ FL Studio stores automation by a parameter's place in `fl/FlParamIds.inc`, and s
 
 An example with all of it: `56a8a25` (Murskaaja's 45 to 33).
 
-A parameter outside the effects, such as Focus, is added at the end of `AfaxProcessor::createLayout()` in a group of its own. It also needs its place in `findParameters()` (`sharedParams`, or it won't wake a resting effect), in `belongsToEveryEffect()` for chains, in `isShared()` in `src/Presets.cpp` if presets reset it, and in `Lines::capture()`.
+A parameter outside the effects, such as Focus, is added in `AfaxProcessor::createLayout()` in a group of its own: before `if (forHost)` if every effect of a chain has it, else behind that line. It also needs its place in `findParameters()` (`sharedParams`, or it won't wake a resting effect), in `belongsToEveryEffect()` for chains, in `isShared()` in `src/Presets.cpp` if presets reset it, in `Stack::resetShared()`, and in `Lines::capture()`.
 
 ## Change a released one
 
