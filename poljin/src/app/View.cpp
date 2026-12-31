@@ -109,6 +109,7 @@ SoundCard::SoundCard (Sound& s) : sound_ (s), sound_button_ (s)
     addAndMakeVisible (close_);
     close_.onClick = [this] { if (onClose) onClose(); };
     setWantsKeyboardFocus (true);
+    setFocusContainerType (FocusContainerType::keyboardFocusContainer);
     setWelcome (false);
     refresh();
     sound_.devices().addChangeListener (this);
@@ -334,6 +335,8 @@ View::View (Session& s) : session_ (s), sound_button_ (s.sound()), card_ (s.soun
     addChildComponent (shade_);
     shade_.addAndMakeVisible (card_);
     card_.setVisible (false);
+    addChildComponent (ask_);
+    ask_.onClosed = [this] { reach(); if (isShowing()) grabKeyboardFocus(); };
     open_.setHelpText ("Opens a file with a whole setup: the board, its versions and the input");
     save_.setHelpText ("Saves the whole setup in a file: the board, its versions and the input. Poljin remembers it by itself between two starts");
     open_.onClick = [this] { askToOpen(); };
@@ -367,7 +370,22 @@ void View::showCard (bool on)
     }
     shade_.setVisible (on);
     card_.setVisible (on);
+    reach();
     if (on && card_.isShowing()) card_.grabKeyboardFocus();
+    else if (! on && isShowing()) grabKeyboardFocus();
+}
+
+void View::reach()
+{
+    const bool under = card_.isVisible() || ask_.isVisible();
+    editor_->setAccessible (! under);
+    editor_->setEnabled (! under);
+}
+
+void View::focusGained (FocusChangeType)
+{
+    if (ask_.isVisible()) ask_.grabKeyboardFocus();
+    else if (card_.isVisible()) card_.grabKeyboardFocus();
 }
 
 juce::String View::status() const
@@ -408,12 +426,16 @@ void View::resized()
         b->setBounds (strip.removeFromRight (b->idealWidth()));
     }
     strip_.room = strip.reduced (14, 0);
+    ask_.setTransform (scale);
+    ask_.setBounds (0, stripHeight, juce::roundToInt (std::ceil (w / zoom)), juce::roundToInt (std::ceil (h / zoom)) - stripHeight);
     card_.setTransform (scale);
     card_.setTopLeftPosition ((juce::roundToInt (w / zoom) - SoundCard::width) / 2, 60);
 }
 
 bool View::keyPressed (const juce::KeyPress& key)
 {
+    if (ask_.isVisible()) return ask_.keyPressed (key);
+    if (card_.isVisible() && key == juce::KeyPress (juce::KeyPress::escapeKey)) { showCard (false); return true; } // wherever the keys are
     const auto command = juce::ModifierKeys::commandModifier;
     if (key == juce::KeyPress ('s', command, 0)) { askToSave(); return true; }
     if (key == juce::KeyPress ('o', command, 0)) { askToOpen(); return true; }
@@ -440,8 +462,24 @@ void View::askToOpen()
         const auto file = c.getResult();
         if (safe == nullptr || file == juce::File()) return;
         safe->session_.kept().setValue (kFolder, file.getParentDirectory().getFullPathName());
-        if (const auto wrong = safe->session_.open (file); wrong.isNotEmpty()) safe->say ("This board can't be opened", wrong);
+        safe->open (file);
     });
+}
+
+void View::openNow (const juce::File& file)
+{
+    if (const auto wrong = session_.open (file); wrong.isNotEmpty()) say ("This board can't be opened", wrong);
+}
+
+void View::open (const juce::File& file)
+{
+    if (const auto wrong = Session::check (file); wrong.isNotEmpty()) { say ("This board can't be opened", wrong); return; }
+    if (! session_.isUnsaved()) { openNow (file); return; }
+    showCard (false);
+    ask_.ask ("Open \"" + file.getFileNameWithoutExtension() + "\"?", "What you have now isn't saved in a file. The board and its versions 1 to 4 will be replaced, and undo doesn't bring them back.", "Open",
+              [this, file] { openNow (file); });
+    reach();
+    if (ask_.isShowing()) ask_.yesButton().grabKeyboardFocus();
 }
 
 void View::askToSave()

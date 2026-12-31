@@ -28,9 +28,10 @@ struct Versions
     };
 
     std::array<std::optional<Kept>, static_cast<std::size_t> (count)> kept; ///< nothing for the one that is heard
+    std::array<std::string, static_cast<std::size_t> (count)> unread; ///< the text of one that can't be read, which is saved again until something else takes its place
     int now = 0;
 
-    /** As properties of the project. One that can't be read is empty. */
+    /** As properties of the project. One that can't be read is empty, and its text is in `unread`. */
     void save (juce::ValueTree&) const;
     static Versions load (const juce::ValueTree&);
 };

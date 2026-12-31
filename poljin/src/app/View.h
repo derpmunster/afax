@@ -92,6 +92,7 @@ public:
     void paint (juce::Graphics& g) override { g.fillAll (ui::colours::felt); }
     void resized() override;
     bool keyPressed (const juce::KeyPress&) override;
+    void focusGained (FocusChangeType) override;
 
     void showCard (bool);
     SoundCard& card() noexcept { return card_; }
@@ -101,6 +102,9 @@ public:
     /** What stands beside the sound's button. */
     juce::String status() const;
     void update(); ///< the strip. A clock calls it, and a test may
+    /** Opens it, and asks before if what is heard now would be lost. */
+    void open (const juce::File&);
+    ui::AskSheet& question() noexcept { return ask_; }
     /** Says that a file couldn't be opened or saved. */
     void say (const juce::String& title, const juce::String& words);
 
@@ -108,6 +112,8 @@ public:
 
 private:
     void timerCallback() override { update(); }
+    void openNow (const juce::File&);
+    void reach();   ///< the keys don't go to what lies under a card
     void askToOpen();
     void askToSave();
     juce::File folder() const;
@@ -133,6 +139,7 @@ private:
     ui::TextButton open_ { "Open file" }, save_ { "Save file" }, settings_ { "Audio settings" };
     Shade shade_;
     SoundCard card_;
+    ui::AskSheet ask_;
     std::unique_ptr<juce::FileChooser> chooser_;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (View)

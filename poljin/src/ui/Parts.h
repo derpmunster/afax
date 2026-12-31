@@ -27,6 +27,7 @@ public:
     virtual bool exists() const = 0;                   ///< it can be played
     virtual juce::String name() const = 0;
     virtual juce::String problem() const = 0;          ///< why the one of this project can't be played, or nothing
+    virtual bool isLarge() const { return false; }     ///< then the project has only the way to its file
 };
 
 /** What the user may bring along. */

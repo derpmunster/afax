@@ -421,6 +421,61 @@ TEST ("app", "the first start shows where the guitar goes, and no text is cut of
     }
 }
 
+TEST ("app", "opening a file asks when something would be lost, and only then")
+{
+    Desk desk;
+    const Folder folder;
+    std::string why;
+    const auto file = folder.where.getChildFile ("One.poljin"), junk = folder.where.getChildFile ("Two.poljin");
+    const auto one = *parseBoard ("halla.1 | kaiku.1", why), two = *parseBoard ("isku.1 |", why);
+    junk.replaceWithText ("nothing of ours");
+    {
+        Started s (desk, folder);
+        auto& ask = s.view().question();
+        CHECK (! s.session->isUnsaved());
+        s.poljin().board().setOrder (one);
+        CHECK (s.session->isUnsaved() && s.session->save (file).isEmpty() && ! s.session->isUnsaved());
+        s.poljin().parameters().getParameter ("tuner")->setValueNotifyingHost (1);
+        CHECK (! s.session->isUnsaved());
+        s.poljin().parameters().getParameter ("tuner")->setValueNotifyingHost (0);
+        s.poljin().parameters().getParameter ("amp_gain")->setValueNotifyingHost (0.123f);
+        CHECK (s.session->isUnsaved());
+        s.poljin().board().setOrder (two);
+        s.view().open (file);
+        CHECK (ask.isVisible() && ask.title().contains ("One") && ask.hasRoom() && s.poljin().board().order() == two && ! s.view().card().isVisible() && ! s.view().editor().isEnabled());
+        picture (s.view(), "app-open.png");
+        CHECK (s.view().keyPressed (juce::KeyPress (juce::KeyPress::escapeKey)) && ! ask.isVisible() && s.poljin().board().order() == two && s.view().editor().isEnabled());
+        s.view().open (file);
+        ask.yesButton().onClick();
+        CHECK (! ask.isVisible() && s.poljin().board().order() == one && ! s.session->isUnsaved());
+        s.view().open (file); // nothing to lose
+        CHECK (! ask.isVisible());
+        s.poljin().board().setOrder (two);
+    }
+    {
+        Started s (desk, folder); // it is still in no file
+        CHECK (s.session->isUnsaved() && app::Session::check (junk).isNotEmpty() && app::Session::check (file).isEmpty());
+        CHECK (s.session->open (file).isEmpty() && ! s.session->isUnsaved());
+    }
+    Started s (desk, folder);
+    CHECK (! s.session->isUnsaved());
+}
+
+TEST ("app", "with the audio card open the keys stay on it, and Esc closes it from anywhere")
+{
+    Desk desk;
+    const Folder folder;
+    Started s (desk, folder);
+    auto& v = s.view();
+    const auto under = [&] { int n = 0; for (auto* c : v.createKeyboardFocusTraverser()->getAllComponents (&v)) n += c == &v.editor() || v.editor().isParentOf (c); return n; };
+    v.showCard (true);
+    CHECK (under() == 0);
+    const auto on = v.card().createKeyboardFocusTraverser()->getAllComponents (&v.card());
+    CHECK (on.size() > 5);
+    for (auto* c : on) CHECK (v.card().isParentOf (c));
+    CHECK (v.keyPressed (juce::KeyPress (juce::KeyPress::escapeKey)) && ! v.card().isVisible() && under() > 5);
+}
+
 TEST ("app", "a microphone is known by its name")
 {
     for (const auto* name : { "Laptop Microphone", "Built-in Input", "Microphone Array (Realtek)", "HD Webcam", "Desk Mic" }) CHECK (app::looksLikeMicrophone (name));

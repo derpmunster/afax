@@ -25,6 +25,8 @@ public:
     juce::String name() const override { const std::scoped_lock l (lock_); return is_.name; }
     juce::String problem() const override { const std::scoped_lock l (lock_); return problem_; }
 
+    bool isLarge() const override { const std::scoped_lock l (lock_); return is_.path.isNotEmpty(); }
+
     void save (juce::ValueTree&) const;
     void open (const juce::ValueTree&);
 

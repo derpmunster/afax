@@ -271,7 +271,8 @@ void AmpTile::lit (bool on)
     Tile::lit (on);
     model_.setDim (! on);
     model_.setHelpText (! isOwn_ ? juce::String()
-                        : own_.problem().isNotEmpty() ? own_.problem()
+                        : own_.problem().isNotEmpty() ? own_.problem() + " Until then you hear the clean one"
+                        : own_.exists() && own_.isLarge() ? juce::String ("The project remembers only where this large capture is, so keep its file. If it includes a cabinet, turn the cabinet off")
                         : own_.exists() ? juce::String ("If your capture includes a cabinet, turn the cabinet off")
                         : juce::String ("Load your own amp from this list. Until then you hear the clean one"));
     const std::array<const char*, 7> usual { "How far the preamp is driven", "How loud the power amp works, and how much it adds of its own", "", "", "", "The highest part of the sound, set in the power amp", "How far the amp gives in under a hard stroke" },
@@ -345,6 +346,7 @@ void CabinetTile::lit (bool on)
 {
     const bool own = cabinet_ == poljin::CabinetKind::Own, kinds = ! own && poljin::cab::cabinetModel (cabinet_) != nullptr;
     const juce::String notHere = own ? "Your own cabinet has its microphone in the recording" : "This cabinet has one kind of microphone, and only one";
+    model_.setHelpText (own && ! own_.exists() ? "Load your own cabinet from this list. Until then you hear " + text (poljin::cabinetTable()[static_cast<std::size_t> (poljin::CabinetKind::TwoOpen)].name) : juce::String());
     mic1_.setDim (! on || own);
     mic1_.setHelpText (own ? notHere : juce::String ("Mic 1: drag it across from the center of the speaker to its edge, and down to move it away"));
     kind1_.setDim (! on || ! kinds);

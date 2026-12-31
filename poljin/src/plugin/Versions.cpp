@@ -11,7 +11,7 @@ static void keep (juce::ValueTree& state, const juce::String& name, bool is, con
 
 void saveReady (juce::ValueTree& state, const juce::String& name, const ReadyBoard* r)
 {
-    keep (state, name, r != nullptr, r != nullptr ? boardFileText (r->board) : std::string());
+    keep (state, name, r != nullptr, r != nullptr ? boardFileText (r->board, true) : std::string());
     keep (state, name + "_own", r != nullptr && r->own, "1");
 }
 
@@ -31,7 +31,8 @@ void Versions::save (juce::ValueTree& state) const
     {
         const auto& one = kept[static_cast<std::size_t> (i)];
         const bool is = i != now && one.has_value();
-        keep (state, nameOf (i), is, is ? boardFileText (one->board) : std::string());
+        const auto& lost = unread[static_cast<std::size_t> (i)];
+        keep (state, nameOf (i), is || (i != now && ! lost.empty()), is ? boardFileText (one->board, true) : lost);
         saveReady (state, nameOf (i) + "_ready", is ? one->ready.get() : nullptr);
     }
 }
@@ -39,12 +40,14 @@ void Versions::save (juce::ValueTree& state) const
 Versions Versions::load (const juce::ValueTree& state)
 {
     Versions v;
-    v.now = juce::jlimit (0, count - 1, static_cast<int> (state.getProperty ("version_now", 1)) - 1);
+    v.now = juce::jlimit (1, count, static_cast<int> (state.getProperty ("version_now", 1))) - 1;
     for (int i = 0; i < count; ++i)
     {
         std::string why;
         if (i == v.now) continue;
-        if (auto board = parseBoardFile (state.getProperty (nameOf (i)).toString().toStdString(), why, true))
+        const auto text = state.getProperty (nameOf (i)).toString().toStdString();
+        if (auto board = parseBoardFile (text, why, true); ! board) v.unread[static_cast<std::size_t> (i)] = text;
+        else
             v.kept[static_cast<std::size_t> (i)] = Kept { std::move (*board), loadReady (state, nameOf (i) + "_ready") };
     }
     return v;

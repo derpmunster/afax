@@ -1,8 +1,10 @@
 #include "BoardFile.h"
 #include "PedalParams.h"
 #include "../drive/Amps.h"
+#include "../ownamp/OwnAmp.h"
 #include <tkt/TextUtil.h>
 #include <algorithm>
+#include <cmath>
 #include <cstdint>
 #include <cstdio>
 
@@ -55,7 +57,7 @@ std::string boardFileName (std::string_view name)
 namespace {
 
 /** What a line may set, whatever table it is from. */
-struct Settable { float min = 0, max = 1, def = 0; bool whole = false; std::string_view word; PedalId pedal; bool ofPedal = false; };
+struct Settable { float min = 0, max = 1, def = 0; bool whole = false; std::string_view word; PedalId pedal; bool ofPedal = false, menu = false; };
 
 std::optional<Settable> settable (std::string_view id)
 {
@@ -67,14 +69,14 @@ std::optional<Settable> settable (std::string_view id)
         s.pedal = p.pedal;
         s.ofPedal = true;
         s.whole = p.kind != PedalParam::Kind::Knob;
-        if (p.kind == PedalParam::Kind::Menu) s.max = static_cast<float> (pedalInfo (p.pedal.type).menus[static_cast<std::size_t> (p.slot - kMaxKnobs)].count - 1);
+        if (s.menu = p.kind == PedalParam::Kind::Menu; s.menu) s.max = static_cast<float> (pedalInfo (p.pedal.type).menus[static_cast<std::size_t> (p.slot - kMaxKnobs)].count - 1);
         return s;
     }
     for (const auto& p : paramTable())
         if (p.id == id)
         {
-            s = { p.min, p.max, p.def, p.kind == ParamInfo::Kind::Menu || p.kind == ParamInfo::Kind::Switch, {}, {}, false };
-            if (p.kind == ParamInfo::Kind::Menu) s.max = static_cast<float> (menuCount (p.param) - 1);
+            s = { p.min, p.max, p.def, p.kind == ParamInfo::Kind::Menu || p.kind == ParamInfo::Kind::Switch, {}, {}, false, false };
+            if (s.menu = p.kind == ParamInfo::Kind::Menu; s.menu) s.max = static_cast<float> (menuCount (p.param) - 1);
             return s;
         }
     return {};
@@ -105,20 +107,38 @@ std::size_t placeOf (std::string_view id)
 
 } // namespace
 
-std::string boardFileText (const BoardFile& b)
+std::string boardFileText (const BoardFile& b, bool whole)
 {
     std::string tags;
     for (const auto& t : b.tags) tags += (tags.empty() ? "" : ", ") + t;
     std::string s = std::string (kFirstLine) + std::to_string (kVersion) + "\nname = " + b.name + "\ncategory = " + b.category + "\ntags = " + tags
-                  + "\nfor = " + b.use + "\nboard = " + boardText (b.order) + "\n";
+                  + "\nfor = " + b.use + "\nboard = " + boardText (b.order, b.strangers) + "\n";
     if (b.quick) s += "quick = " + quickText (*b.quick) + "\n";
-    if (! b.values.empty()) s += "\n";
-    for (const auto& [id, value] : b.values)
+    else if (whole) s += "usual = " + quickText (usualQuick (b.order)) + "\n";
+    if (b.ownAmp) s += "own amp = " + *b.ownAmp + "\n";
+    if (b.ownCabinet) s += "own cabinet = " + *b.ownCabinet + "\n";
+
+    const auto line = [&] (const std::string& id, float value)
     {
+        if (b.ownAmp && id == paramInfo (ParamId::AmpModel).id) return; // "own amp" says it
         s += id + " = " + tkt::text::plain (value);
         if (const auto place = placeName (id, static_cast<int> (value)); ! place.empty()) s += "   # " + std::string (place);
         s += "\n";
-    }
+    };
+    if (whole || ! b.values.empty()) s += "\n";
+    if (! whole) { for (const auto& [id, value] : b.values) line (id, value); return s; }
+
+    const auto valueOf = [&] (std::string_view id, float def)
+    {
+        const auto at = std::find_if (b.values.begin(), b.values.end(), [&] (const auto& v) { return v.first == id; });
+        return at != b.values.end() ? at->second : def;
+    };
+    for (const auto& p : paramTable())
+        if (! keptByBoards (p.id))
+            if (const float v = valueOf (p.id, p.def); ! isQuick (p.id) || v != p.def) line (std::string (p.id), v); // a quick knob's rest is no default that can change
+    for (const auto& p : pedalParams()) if (stands (b.order, p.pedal)) line (p.id, valueOf (p.id, p.def));
+    for (const auto& [id, value] : b.strangeLines)
+        if (const int k = findPedalParam (id); k < 0 || ! stands (b.order, pedalParams()[static_cast<std::size_t> (k)].pedal)) s += id + " = " + value + "\n";
     return s;
 }
 
@@ -136,6 +156,7 @@ std::optional<BoardFile> parseBoardFile (std::string_view text, std::string& why
 
     BoardFile b;
     std::vector<std::string_view> seen;
+    std::optional<std::string_view> usual;
     std::vector<std::pair<std::size_t, std::string_view>> pedalLines; // where they are, until the board is known
     for (at = 1; at < lines.size(); ++at)
     {
@@ -144,6 +165,7 @@ std::optional<BoardFile> parseBoardFile (std::string_view text, std::string& why
         const auto eq = line.find ('=');
         if (eq == std::string_view::npos) return fail ("'" + std::string (line) + "' has no '='");
         const auto key = trim (line.substr (0, eq)), all = trim (line.substr (eq + 1));
+        if (std::find (seen.begin(), seen.end(), key) != seen.end() && ofProject) continue;
         if (std::find (seen.begin(), seen.end(), key) != seen.end()) return fail ("'" + std::string (key) + "' stands there twice");
         seen.push_back (key);
 
@@ -151,6 +173,8 @@ std::optional<BoardFile> parseBoardFile (std::string_view text, std::string& why
         if (key == "name") { b.name = oneLine (all); continue; }
         if (key == "category") { b.category = oneLine (all); continue; }
         if (key == "for") { b.use = oneLine (all); continue; }
+        if (key == "own amp") { b.ownAmp = oneLine (all); continue; }
+        if (key == "own cabinet") { b.ownCabinet = oneLine (all); continue; }
         if (key == "tags")
         {
             for (auto rest = all; ! rest.empty();)
@@ -167,23 +191,37 @@ std::optional<BoardFile> parseBoardFile (std::string_view text, std::string& why
         std::string wrong;
         if (key == "board")
         {
-            const auto order = parseBoard (value, wrong);
+            const auto order = parseBoard (value, wrong, ofProject ? &b.strangers : nullptr);
             if (! order) return fail (wrong);
             b.order = tidy (*order);
             continue;
         }
         if (key == "quick")
         {
-            b.quick = parseQuick (value, wrong);
-            if (! b.quick) return fail (wrong);
+            b.quick = parseQuick (value, wrong, b.strangers);
+            if (! b.quick && ! ofProject) return fail (wrong);
             continue;
         }
+        if (key == "usual") { usual = value; continue; }
 
         auto info = settable (key);
-        if (info && ! ofProject && key == "amp_model") info->max = static_cast<float> (kNumAmps - 1); // a file can't bring the capture along
+        if (ofProject)
+        {
+            if (info && keptByBoards (key)) continue;
+            if (! info) { b.strangeLines.emplace_back (key, value); continue; }
+            const auto number = tkt::text::number (value);
+            if (! number) continue; // its default
+            if (info->ofPedal) pedalLines.emplace_back (at, key);
+            // For a place that isn't built, the engine takes the last one. It is kept, since a newer Poljin may have it.
+            const float most = info->menu ? static_cast<float> (kMenuPlaces - 1) : info->max;
+            const auto v = std::clamp (info->whole ? std::round (static_cast<float> (*number)) : static_cast<float> (*number), info->min, most);
+            if (v != info->def) b.values.emplace_back (std::string (key), v);
+            continue;
+        }
+        if (info && key == "amp_model") info->max = static_cast<float> (kNumAmps - 1); // a file can't bring the capture along
         if (! info) return fail ("there is no parameter called '" + std::string (key) + "'");
         if (keptByBoards (key)) return fail ("'" + std::string (key) + "' belongs to the player, and no board sets it");
-        if (isQuick (key) && ! ofProject) return fail ("'" + std::string (key) + "' rests in the middle when a board is loaded");
+        if (isQuick (key)) return fail ("'" + std::string (key) + "' rests in the middle when a board is loaded");
         const auto number = tkt::text::number (value);
         if (! number) return fail ("'" + std::string (value) + "' is no number for '" + std::string (key) + "'");
         const auto v = static_cast<float> (*number);
@@ -197,8 +235,23 @@ std::optional<BoardFile> parseBoardFile (std::string_view text, std::string& why
         if (! has (key)) return fail (std::string ("there is no line '") + key + " = '");
     if (! ofProject && b.name.empty()) return fail ("the board has no name");
     if (! ofProject && b.category.empty()) return fail ("the board has no category");
+    if (usual && ! b.quick)
+    {
+        // Where the usual map has become another one since, what it was counts as the board's own.
+        std::string wrong;
+        if (const auto was = parseQuick (*usual, wrong, b.strangers); was && *was != usualQuick (b.order)) b.quick = was;
+        else if (! was && ! ofProject) return fail (wrong);
+    }
+    if (b.ownAmp)
+    {
+        std::erase_if (b.values, [] (const auto& v) { return v.first == paramInfo (ParamId::AmpModel).id; });
+        b.values.emplace_back (std::string (paramInfo (ParamId::AmpModel).id), static_cast<float> (kOwnAmpPlace));
+    }
+    if (ofProject) // of a pedal that isn't there
+        for (const auto& line : pedalLines)
+            if (! stands (b.order, settable (line.second)->pedal)) std::erase_if (b.values, [&] (const auto& v) { return v.first == line.second; });
     for (const auto& [line, id] : pedalLines)
-        if (! stands (b.order, settable (id)->pedal)) { at = line; return fail ("'" + std::string (id) + "' is of a pedal that doesn't stand on the board"); }
+        if (! ofProject && ! stands (b.order, settable (id)->pedal)) { at = line; return fail ("'" + std::string (id) + "' is of a pedal that doesn't stand on the board"); }
     std::sort (b.values.begin(), b.values.end(), [] (const auto& x, const auto& y) { return placeOf (x.first) < placeOf (y.first); });
     return b;
 }

@@ -153,7 +153,7 @@ public:
 private:
     void lit (bool) override;
     void load();
-    void changeListenerCallback (juce::ChangeBroadcaster*) override { repaint(); }
+    void changeListenerCallback (juce::ChangeBroadcaster*) override { showLit(); }
     juce::RangedAudioParameter& parameter (poljin::ParamId) const;
 
     CabinetModel& own_;

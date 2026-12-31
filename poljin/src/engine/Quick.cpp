@@ -106,7 +106,7 @@ bool canBeQuick (std::string_view id, std::string& why)
     return false;
 }
 
-bool isValid (const QuickMap& map, std::string& why)
+bool isValid (const QuickMap& map, std::string& why, const std::vector<Stranger>& strangers)
 {
     for (std::size_t q = 0; q < map.size(); ++q)
     {
@@ -114,7 +114,7 @@ bool isValid (const QuickMap& map, std::string& why)
         if (all.size() > kMostTargets) { why = std::string (kNames[q]) + " moves more than " + std::to_string (kMostTargets) + " knobs"; return false; }
         for (std::size_t i = 0; i < all.size(); ++i)
         {
-            if (! canBeQuick (all[i].id, why)) return false;
+            if (! ofStranger (all[i].id, strangers) && ! canBeQuick (all[i].id, why)) return false;
             if (! (std::abs (all[i].amount) <= 1)) { why = "the amount of " + quoted (all[i].id) + " isn't from -1 to 1"; return false; }
             for (std::size_t k = 0; k < i; ++k)
                 if (all[k].id == all[i].id) { why = std::string (kNames[q]) + " moves " + quoted (all[i].id) + " twice"; return false; }
@@ -146,7 +146,7 @@ static std::string_view upTo (std::string_view& rest, char mark)
     return tkt::text::trim (part);
 }
 
-std::optional<QuickMap> parseQuick (std::string_view text, std::string& why)
+std::optional<QuickMap> parseQuick (std::string_view text, std::string& why, const std::vector<Stranger>& strangers)
 {
     QuickMap map;
     std::array<bool, static_cast<std::size_t> (kNumQuick)> seen {};
@@ -168,7 +168,7 @@ std::optional<QuickMap> parseQuick (std::string_view text, std::string& why)
         }
         while (! part.empty());
     }
-    if (! isValid (map, why)) return {};
+    if (! isValid (map, why, strangers)) return {};
     return map;
 }
 

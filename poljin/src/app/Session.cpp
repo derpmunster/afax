@@ -8,6 +8,7 @@ static constexpr const char* kBoard = "board";
 Session::Session (juce::PropertiesFile& kept, std::unique_ptr<juce::AudioDeviceManager> devices)
     : kept_ (kept), processor_ (juce::createPluginFilterOfType (juce::AudioProcessor::wrapperType_Standalone))
 {
+    asNew_ = mark();
     juce::MemoryBlock state;
     if (state.fromBase64Encoding (kept_.getValue (kBoard)) && ! state.isEmpty())
         processor_->setStateInformation (state.getData(), static_cast<int> (state.getSize()));
@@ -29,16 +30,52 @@ juce::String Session::save (const juce::File& file)
 {
     juce::MemoryBlock state;
     processor_->getStateInformation (state);
-    return file.replaceWithData (state.getData(), state.getSize()) ? juce::String() : "The file can't be written. Try another folder";
+    if (! file.replaceWithData (state.getData(), state.getSize())) return "The file can't be written. Try another folder";
+    inFile();
+    return {};
+}
+
+/** Rounded, since a value may change in its last bits on the way through a file. */
+juce::String Session::mark() const
+{
+    juce::MemoryBlock block;
+    processor_->getStateInformation (block);
+    const auto xml = juce::AudioProcessor::getXmlFromBinary (block.getData(), static_cast<int> (block.getSize()));
+    if (xml == nullptr) return {};
+    juce::StringArray all;
+    for (int i = 0; i < xml->getNumAttributes(); ++i)
+        if (const auto& name = xml->getAttributeName (i); name != "version") all.add (name + "=" + xml->getAttributeValue (i));
+    for (const auto* p : xml->getChildIterator())
+        if (const auto id = p->getStringAttribute ("id"); id != "tuner" && id != "bypass") all.add (id + "=" + juce::String (juce::roundToInt (p->getDoubleAttribute ("value") * 10000)));
+    all.sort (false);
+    return juce::String::toHexString (all.joinIntoString ("\n").hashCode64());
+}
+
+bool Session::isUnsaved() const
+{
+    const auto now = mark();
+    return now != asNew_ && now != kept_.getValue ("in_file");
+}
+
+juce::String Session::read (const juce::File& file, juce::MemoryBlock& state)
+{
+    if (file.getSize() > 64 * 1024 * 1024 || ! file.loadFileAsData (state)) return "The file can't be read";
+    const auto xml = juce::AudioProcessor::getXmlFromBinary (state.getData(), static_cast<int> (state.getSize()));
+    return xml == nullptr || ! xml->hasTagName ("poljin") ? juce::String ("This file isn't from Poljin") : juce::String();
+}
+
+juce::String Session::check (const juce::File& file)
+{
+    juce::MemoryBlock state;
+    return read (file, state);
 }
 
 juce::String Session::open (const juce::File& file)
 {
     juce::MemoryBlock state;
-    if (file.getSize() > 64 * 1024 * 1024 || ! file.loadFileAsData (state)) return "The file can't be read";
-    const auto xml = juce::AudioProcessor::getXmlFromBinary (state.getData(), static_cast<int> (state.getSize()));
-    if (xml == nullptr || ! xml->hasTagName ("poljin")) return "This file isn't from Poljin";
+    if (const auto wrong = read (file, state); wrong.isNotEmpty()) return wrong;
     processor_->setStateInformation (state.getData(), static_cast<int> (state.getSize()));
+    inFile();
     keep();
     return {};
 }

@@ -70,7 +70,7 @@ private:
     EngineKeeper keeper_ { engine_ };
     juce::AudioProcessorValueTreeState parameters_;
     BoardKeeper board_;
-    Boards boards_ { board_ };
+    Boards boards_ { board_, ownCabinet_, ownAmp_ };
     OwnCabinet ownCabinet_;
     OwnCapture ownAmp_;
     std::array<juce::RangedAudioParameter*, static_cast<std::size_t> (kNumParams)> own_ {};

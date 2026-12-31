@@ -50,8 +50,9 @@ public:
     void ask (const juce::String& title, const juce::String& words, const juce::String& yes, std::function<void()>);
     void tell (const juce::String& title, const juce::String& words);
     struct Answer { juce::String name, use, category; };
-    /** `done` gives back what is wrong with it, for the user to read, or nothing. Without categories it asks only for the name. */
-    void form (const juce::String& title, const Answer& start, const juce::StringArray& categories, const juce::String& yes, std::function<juce::String (const Answer&)> done);
+    /** `done` gives back what is wrong with it, for the user to read, or nothing. Without categories it asks only for the name.
+        `note` is something to know before. */
+    void form (const juce::String& title, const Answer& start, const juce::StringArray& categories, const juce::String& yes, std::function<juce::String (const Answer&)> done, const juce::String& note = {});
     void close();
     std::function<void()> onClosed;
 
@@ -68,6 +69,8 @@ public:
     TextButton& noButton() noexcept { return no_; }
     juce::String title() const { return title_; }
     juce::String words() const { return words_; }
+    juce::String note() const { return note_; }
+    bool hasRoom() const; ///< for all of the words
     juce::PopupMenu categoryMenu();
 
 private:
@@ -81,8 +84,11 @@ private:
     void open (const juce::String& title, const juce::String& words, const juce::String& yes, bool fields, bool more);
     void press();
     juce::Rectangle<int> card() const;
+    juce::TextLayout laid() const;   ///< the words of any length: those of a question, or the note of a form
+    int wordsHeight() const;
 
-    juce::String title_, words_;
+    static constexpr int cardWidth = 520;
+    juce::String title_, words_, note_;
     Field name_ { "Name" }, use_ { "What it is for" };
     Pick category_;
     TextButton yes_ { "Save" }, no_ { "Cancel" };
@@ -155,6 +161,7 @@ private:
         void selectedRowsChanged (int) override { panel.find(); }
         BoardsPanel& panel;
     };
+    juce::String unread();
     void changeListenerCallback (juce::ChangeBroadcaster*) override { if (isVisible()) reload(); }
     void reload();                      ///< all of it, and stays where it was
     void find();                        ///< what the list shows

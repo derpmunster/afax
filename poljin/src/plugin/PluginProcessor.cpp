@@ -12,10 +12,19 @@ static juce::String text (std::string_view s) { return juce::String::fromUTF8 (s
 static constexpr int since = 1;
 
 /** Always kMenuPlaces places, so that a later one doesn't move the others in a host's automation. */
-static std::unique_ptr<juce::RangedAudioParameter> menu (std::string_view id, const juce::String& name, int def, std::function<juce::String (int)> nameOf)
+static std::unique_ptr<juce::RangedAudioParameter> menu (std::string_view id, const juce::String& name, int def, int count, std::function<juce::String (int)> nameOf)
 {
+    // What a host lets people type: a name or its beginning, or the number of a place
+    const auto placeOf = [nameOf, def, count] (const juce::String& typed)
+    {
+        const auto t = typed.trim();
+        for (int i = 0; i < count; ++i) if (nameOf (i).equalsIgnoreCase (t)) return i;
+        if (t.isNotEmpty() && t.containsOnly ("0123456789")) return juce::jlimit (0, kMenuPlaces - 1, t.getIntValue());
+        for (int i = 0; i < count && t.isNotEmpty(); ++i) if (nameOf (i).startsWithIgnoreCase (t)) return i;
+        return def;
+    };
     return std::make_unique<juce::AudioParameterInt> (juce::ParameterID { text (id), since }, name, 0, kMenuPlaces - 1, def,
-        juce::AudioParameterIntAttributes().withStringFromValueFunction ([nameOf = std::move (nameOf)] (int v, int) { return nameOf (v); }));
+        juce::AudioParameterIntAttributes().withStringFromValueFunction ([nameOf] (int v, int) { return nameOf (v); }).withValueFromStringFunction (placeOf));
 }
 
 static std::unique_ptr<juce::RangedAudioParameter> create (const ParamInfo& p)
@@ -24,7 +33,7 @@ static std::unique_ptr<juce::RangedAudioParameter> create (const ParamInfo& p)
     switch (p.kind)
     {
         case ParamInfo::Kind::Switch: return std::make_unique<juce::AudioParameterBool> (id, text (p.name), p.def >= 0.5f);
-        case ParamInfo::Kind::Menu:   return menu (p.id, text (p.name), static_cast<int> (p.def), [which = p.param] (int v) { return text (menuName (which, v)); });
+        case ParamInfo::Kind::Menu:   return menu (p.id, text (p.name), static_cast<int> (p.def), menuCount (p.param), [which = p.param] (int v) { return text (menuName (which, v)); });
         case ParamInfo::Kind::Decibels:
         case ParamInfo::Kind::Knob:   break;
     }
@@ -41,8 +50,10 @@ static std::unique_ptr<juce::RangedAudioParameter> create (const PedalParam& p, 
     const juce::ParameterID id { text (p.id), since };
     if (p.kind == PedalParam::Kind::On) return std::make_unique<juce::AudioParameterBool> (id, text (p.name), p.def >= 0.5f);
     if (p.kind == PedalParam::Kind::Menu)
-        return menu (p.id, text (p.name), static_cast<int> (p.def), [m = pedalInfo (p.pedal.type).menus[static_cast<std::size_t> (p.slot - kMaxKnobs)]] (int v)
-                     { return text (m.places[static_cast<std::size_t> (juce::jlimit (0, juce::jmax (0, m.count - 1), v))]); });
+    {
+        const auto& m = pedalInfo (p.pedal.type).menus[static_cast<std::size_t> (p.slot - kMaxKnobs)];
+        return menu (p.id, text (p.name), static_cast<int> (p.def), m.count, [m] (int v) { return text (m.places[static_cast<std::size_t> (juce::jlimit (0, juce::jmax (0, m.count - 1), v))]); });
+    }
     if (p.pedal.type == PedalType::Railo && p.slot < 2) // Down and Up: an interval or semitones, by the mode
     {
         const auto mode = [railoMode] { const auto* m = railoMode->load(); return m != nullptr ? juce::jlimit (0, 2, m->get()) : 0; };
@@ -242,11 +253,21 @@ void PluginProcessor::getStateInformation (juce::MemoryBlock& block)
     if (const auto xml = state.createXml()) copyXmlToBinary (*xml, block);
 }
 
+/** A value that is no number would stay in its parameter for ever. Without it, the parameter has its default. */
+static void onlyNumbers (juce::ValueTree& state)
+{
+    static const juce::Identifier name { "value" };
+    for (auto child : state)
+        if (const auto* v = child.getPropertyPointer (name))
+            if (const auto s = v->toString().trim(); ! s.containsAnyOf ("0123456789") || ! s.containsOnly ("0123456789+-.eE") || ! std::isfinite (static_cast<float> (static_cast<double> (*v)))) child.removeProperty (name, nullptr);
+}
+
 void PluginProcessor::setStateInformation (const void* data, int size)
 {
     const auto xml = getXmlFromBinary (data, size);
     if (xml == nullptr || ! xml->hasTagName (parameters_.state.getType())) return;
-    const auto state = juce::ValueTree::fromXml (*xml);
+    auto state = juce::ValueTree::fromXml (*xml);
+    onlyNumbers (state);
     const EngineKeeper::Hold hold (keeper_);
     parameters_.replaceState (state);
     board_.load (state);

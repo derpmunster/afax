@@ -48,6 +48,7 @@ public:
     MarkButton& nextButton() noexcept { return next_; }
     BoardButton& boardButton() noexcept { return boardButton_; }
     BoardsPanel& boards() noexcept { return boardsPanel_; }
+    AskSheet& notice() noexcept { return notice_; } ///< what is missing from a project or a board
     VersionButton& versionButton (int i) noexcept { return *versions_[static_cast<std::size_t> (i)]; }
     /** What the bar says of the board. A slow clock calls it while the window is seen, for a knob that is turned tells nobody. */
     void update();
@@ -57,6 +58,7 @@ public:
 private:
     void showTuner (bool);
     void setInput();
+    void reach();                    ///< the keys don't go to what lies under a card
     void suggested();                ///< that the input can be set, which is said once
     void changeListenerCallback (juce::ChangeBroadcaster*) override { update(); }
     void timerCallback() override { if (isShowing()) update(); }
@@ -85,6 +87,7 @@ private:
     TunerPanel tuner_;
     BoardsPanel boardsPanel_;
     InputPanel inputPanel_;
+    AskSheet notice_;
     Help help_ { *this };
     bool suggests_ = false;
     juce::ParameterAttachment onTuner_, onBypass_;

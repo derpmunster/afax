@@ -31,6 +31,11 @@ public:
     /** One step of undo. Orders that break a rule (a pedal twice, more than 12) are refused with false. */
     virtual bool setOrder (const BoardOrder&) = 0;
 
+    /** Something that the user has to know, once: what is missing from a project or a board that was just opened. Empty if there is nothing.
+        A change message comes with it. */
+    struct News { juce::String title, words; };
+    virtual News takeNews() { return {}; }
+
     virtual bool canUndo() const = 0;
     virtual bool canRedo() const = 0;
     virtual void undo() = 0;

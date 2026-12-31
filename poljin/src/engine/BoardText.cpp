@@ -8,19 +8,46 @@ namespace poljin {
 
 static std::string nameOf (PedalId p) { return std::string (pedalInfo (p.type).id) + "." + std::to_string (p.copy); }
 
-std::string boardText (const BoardOrder& b)
+std::string boardText (const BoardOrder& b, const std::vector<Stranger>& strangers)
 {
-    if (b.count == 0) return {};
+    if (b.count == 0 && strangers.empty()) return {};
     std::string s;
-    for (int i = 0; i <= b.count; ++i)
+    const auto add = [&s] (const std::string& word) { s += (s.empty() ? "" : " ") + word; };
+    for (const bool behind : { false, true })
     {
-        if (i == b.beforeAmp) s += s.empty() ? "|" : " |";
-        if (i < b.count) s += (s.empty() ? "" : " ") + nameOf (b.pedals[static_cast<std::size_t> (i)]);
+        const int from = behind ? b.beforeAmp : 0, count = behind ? b.count - b.beforeAmp : b.beforeAmp;
+        if (behind) add ("|");
+        for (int i = 0; i <= count; ++i)
+        {
+            for (const auto& p : strangers)
+                if (p.behindAmp == behind && std::min (p.at, count) == i) add (p.word);
+            if (i < count) add (nameOf (b.pedals[static_cast<std::size_t> (from + i)]));
+        }
     }
     return s;
 }
 
-std::optional<BoardOrder> parseBoard (std::string_view text, std::string& why)
+/** A pedal's name as Poljin writes one. */
+static bool isPedalWord (std::string_view word)
+{
+    const auto dot = word.find ('.');
+    if (dot == 0 || dot == std::string_view::npos || word.size() > 60) return false;
+    const auto type = word.substr (0, dot);
+    const auto copy = tkt::text::integer (word.substr (dot + 1));
+    return copy && *copy >= 1 && *copy < 100 && std::all_of (type.begin(), type.end(), [] (char c) { return (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9'); });
+}
+
+bool ofStranger (std::string_view id, const std::vector<Stranger>& strangers)
+{
+    return std::any_of (strangers.begin(), strangers.end(), [&] (const Stranger& p)
+    {
+        auto start = "ped_" + p.word + "_";
+        std::replace (start.begin(), start.end(), '.', '_');
+        return id.starts_with (start);
+    });
+}
+
+std::optional<BoardOrder> parseBoard (std::string_view text, std::string& why, std::vector<Stranger>* strangers)
 {
     BoardOrder b;
     bool amp = false;
@@ -41,10 +68,17 @@ std::optional<BoardOrder> parseBoard (std::string_view text, std::string& why)
         const PedalInfo* found = nullptr;
         for (const auto& info : pedalTable())
             if (info.id == word.substr (0, dot)) found = &info;
-        const auto copy = dot == std::string_view::npos ? std::nullopt : tkt::text::integer (word.substr (dot + 1));
+        const int copy = dot == std::string_view::npos ? 0 : tkt::text::integer (word.substr (dot + 1)).value_or (0);
+        const bool known = found != nullptr && copy >= 1 && copy <= kPedalCopies;
+        if (strangers != nullptr && isPedalWord (word) && (! known || (b.count == kMaxOnBoard && ! stands (b, { found->type, copy }))))
+        {
+            if (std::any_of (strangers->begin(), strangers->end(), [&] (const Stranger& p) { return p.word == w; })) { why = "'" + w + "' stands there twice"; return {}; }
+            strangers->push_back ({ w, amp, amp ? b.count - b.beforeAmp : b.count });
+            continue;
+        }
         if (found == nullptr) { why = "there is no pedal called '" + w + "'"; return {}; }
-        if (! copy || *copy < 1 || *copy > kPedalCopies) { why = "'" + w + "' needs a copy, " + std::string (found->id) + ".1 or " + std::string (found->id) + ".2"; return {}; }
-        const PedalId id { found->type, *copy };
+        if (copy < 1 || copy > kPedalCopies) { why = "'" + w + "' needs a copy, " + std::string (found->id) + ".1 or " + std::string (found->id) + ".2"; return {}; }
+        const PedalId id { found->type, copy };
         if (stands (b, id)) { why = "'" + w + "' stands there twice"; return {}; }
         if (b.count == kMaxOnBoard) { why = "a board holds " + std::to_string (kMaxOnBoard) + " pedals at most"; return {}; }
         b.pedals[static_cast<std::size_t> (b.count++)] = id;

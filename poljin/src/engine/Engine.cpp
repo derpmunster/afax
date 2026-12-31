@@ -154,6 +154,7 @@ void Engine::prepare (double rate, int maxBlock)
 
 void Engine::reset() noexcept
 {
+    if (maxBlock_ == 0) return; // JUCE's VST3 calls it also before the first prepare
     arrive();
     hurryThrough();
     takeNews();
@@ -174,6 +175,7 @@ void Engine::reset() noexcept
 
 bool Engine::resetSome (int n) noexcept
 {
+    if (maxBlock_ == 0) return true;
     arrive();
     hurryThrough();
     // Two seconds of sound at 192 kHz are emptied in a third of a millisecond or less.

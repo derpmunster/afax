@@ -1,5 +1,6 @@
 #pragma once
 #include "Params.h"
+#include "BoardText.h"
 #include "Pedals.h"
 #include <cstdint>
 #include <optional>
@@ -23,9 +24,10 @@ QuickMap usualQuick (const BoardOrder&);
 /** `drive: ped_pakkanen_1_drive +0.4, amp_gain +0.2; space: ped_usva_1_blend +0.5`. A knob that moves nothing isn't mentioned, so a
     map that moves nothing at all is an empty text. */
 std::string quickText (const QuickMap&);
-std::optional<QuickMap> parseQuick (std::string_view, std::string& why);
+/** With `strangers`, it may also name knobs of theirs. They stay in the map, where they move nothing. */
+std::optional<QuickMap> parseQuick (std::string_view, std::string& why, const std::vector<Stranger>& strangers = {});
 /** The rules that parseQuick() keeps, for a map that was made in another way. */
-bool isValid (const QuickMap&, std::string& why);
+bool isValid (const QuickMap&, std::string& why, const std::vector<Stranger>& strangers = {});
 /** False for what no quick knob moves; `why` says what it is. */
 bool canBeQuick (std::string_view id, std::string& why);
 
