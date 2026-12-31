@@ -1,5 +1,7 @@
 # Architecture
 
+How ÄfÄX is put together: parts, signal flow, threads, saved state, and where things are. Read it before you change anything outside a preset table. How to write sound code that keeps the promises of the plugin is in [EFFECT_DSP.md](EFFECT_DSP.md), the look in [themes.md](themes.md), and steps for single tasks in [playbooks](playbooks/).
+
 ```
 AfaxProcessor (juce::AudioProcessor)  ← the main effect: what the host sees
 ├── Stack                         ← the chain: up to eight effects, the main one among them (see Stack)
@@ -9,7 +11,7 @@ AfaxProcessor (juce::AudioProcessor)  ← the main effect: what the host sees
 ├── dry / fade scratch buffers    ← allocated in prepareToPlay only
 └── AfaxEditor                    ← scales EditorView as one unit (AffineTransform)
     ├── Theme (LookAndFeel_V4)    ← every control, drawn in the selected effect's Inks
-    ├── ChainBar (900x56)         ← the chain as tiles, "+ Add effect", Stacks
+    ├── ChainBar (900x84)         ← the chain as tiles, "+ Add effect", Stacks
     └── EditorView (900x600 base) ← the controls of the chosen effect; made anew when another is chosen
         ├── header: Pictogram, effect name (menu), ‹ preset › Save, Bypass
         ├── strip: Simple / Advanced, status line, ÄfÄX and version
@@ -59,50 +61,69 @@ Each effect is a header in `src/effects/` deriving from `EffectBase` (which deri
 4. Optional: `getStatusText()` (status line), `isWarning()` (the mark in front of it), `hasGainReductionMeter()`, `hasResponseCurve()`, `messageThreadTick()` (assistants, Learn), `getLatencySamples()`, `getTailSeconds()`.
 5. `createAllEffects()` in `EffectFactory.cpp` builds them in `EffectId` order.
 6. Its faceplate is a `Look` in `src/ui/faceplates/`, returned by `getLook()`; the rules are in [themes.md](themes.md). When a graph shows what the effect is doing right now, let the effect work it out (`responseNow()`, `getSweep()`) and test it against the sound.
-7. Shared DSP lives in `src/dsp/` (`DspCore.h`, `Dynamics.h`). Tests go in `tests/EffectDspTests.cpp`.
-8. Work on both sides at once and in runs, see below.
+7. Shared DSP lives in `src/dsp/` (`DspCore.h`, `Dynamics.h`). An effect's tests go in a file of their own, `tests/<Name>Tests.cpp`, listed in `tests/CMakeLists.txt`.
+8. Resting, silence, sample rates, vector code and old projects: [EFFECT_DSP.md](EFFECT_DSP.md).
 
-### Resting (D101)
-Nobody may hear that an effect has rested. What it remembers of the sound has faded by then, but whatever moves by itself has to go on, or a sweep comes back at another place:
-- **`rest()`** takes the place of `process()` and moves phases, random numbers, countdowns and meters on, without any sound. Use the same steps as `process()`, sample by sample where it does so: one large step is rounded differently, and after a minute that can be heard. `process()` and `rest()` should share the function that takes the step.
-- **`canRest()`** says no as long as something hasn't settled, such as the gain of a compressor, or while the effect holds a sound (Peikko's Freeze). An effect that hisses stays awake without it. `getTailSeconds()` has to be at least as long as the longest gap between two echoes.
-- **Save no work for the moment of waking.** Fifty tracks that come in on the same beat would all need their time at once.
-- **A smoother may never arrive**, because its last steps are smaller than what a float can hold. Ask whether it still moves, not whether it is there (`GainPath::hasLetGo()`).
-- **Quiet means quiet by itself.** The effect's own output has to be silent, before Mix, Bypass and Focus Listen (`Rest::quiet`). Where a control inside the effect can hide a sound that still goes round, `canRest()` has to say so (Kaikuu's Level).
+Steps: [add a control](playbooks/parameters.md), [add an effect](playbooks/effects.md).
 
-Check it with `afax_audit rest <key>`, which plays music, a pause and the music again, with and without the rest, for every preset. `AFAX_STRESS_FROM=1 AFAX_STRESS_ROUNDS=500 AFAX_STRESS_ONLY=<key> afax_tests "[tours]"` does it with controls, tempo and song position that change in the pause.
+## Where things are
 
-### Nothing out of silence (D102)
-- **A part that isn't always used** keeps the end of the last sound it heard. Clear it before it starts again, with a `dsp::Switch`: `if (toneOn.starts (tilted)) lowShelf.reset();`. A lookahead line goes on listening instead. Don't clear what the old and the new setting both use, or it clicks in the music.
-- **A curve with a bias** gets `leanTo (bias)` before every block, and what silence gives on it is taken off exactly, by the same formula and not by a rounded figure.
+| Path | What |
+| --- | --- |
+| `src/PluginProcessor.*` | `AfaxProcessor`: the host's face, global parameters, saved state, `processUnit()` |
+| `src/Stack.*`, `src/EffectHost.*` | The chain and its Stack Controls; one unit's effects, of which only the chosen one is prepared |
+| `src/Movement.*`, `src/Lines.*`, `src/UndoHistory.*`, `src/SetLevel.h` | Amount and Motion; versions 1 to 4; undo; Set Level |
+| `src/effects/` | One header per effect, `EffectRegistry.*` (ID, key, name, colors), `EffectFactory.cpp`, `ControlHelp.cpp` (tooltips, also printed in the manual), `GrownChoice.h` |
+| `src/dsp/` | Sound code that effects share |
+| `src/ui/`, `src/ui/faceplates/` | The window; one drawing per effect |
+| `src/*Presets.cpp`, `src/PresetTags.cpp`, `src/StackPresets.cpp` | Factory presets, their purposes, ready-made stacks |
+| `fl/` | The native FL Studio plugin, and `FlParamIds.inc`, the frozen order of parameters |
+| `tests/`, `tools/` | Tests (Catch2; `FlHost.cpp` drives the FL plugin on Windows); tools for measuring, pictures, manual and reel |
+| `installer/`, `release-assets/` | Installers and their tests; the approved reel, which every numbered release gets |
 
-`afax_tests "[silence]"` starts every preset in silence, and turns every control while nothing plays. `AFAX_STRESS_FROM=1 AFAX_STRESS_ROUNDS=100 AFAX_STRESS_ONLY=<key>` makes it a long search, and a session that fails prints all it did.
+### Names on screen and names in the code
 
-### Four samples at once (D81)
-`dsp::Four` is four floats that go through the same arithmetic together. Three ways to use it, from the usual one to the rare one:
-- **Left and right side by side.** `LeftRight` reads and writes a stereo sample as a `Four`, and filters have a `Both` cursor that takes their state along for a run. A mono sound is the same twice.
-- **Runs.** `inRuns()` cuts a block into runs of up to 32 samples. Each step of an effect does the whole run before the next step starts, so a step without feedback can take several samples at a time: `DelayLine::delay()` and `read()`, `Compressor::process (run)`, `Adaa::process (run)`, `TruePeakDetector::process()`.
-- **Four things side by side**: voices, bands, delay lines, all-passes.
+Files, classes, keys and parameter IDs keep the first name of an effect (D10):
 
-What waits for the sample before it (a filter, an envelope, feedback) doesn't get faster from fewer operations but from a shorter way from one sample to the next.
+| On screen | In the code | On screen | In the code |
+| --- | --- | --- | --- |
+| MultiKompro | `moltibandi` | Murskaaja | `bittikrassari` |
+| Maisteri | `masteri` | Kuri-Kalle | `limitteri` |
+| PaineKompura | `presoori` | Shhh! | `diiassari` |
+| Kaikuu | `diilei` | Monistaja | `chorus` |
+| Kaivo | `riiverbi` | Räyhääjä | `dissari` |
+| Väpättäjä | `flainsari` | Piu-Pau | `feisseri` (its class is in `Flainsari.h` too) |
 
-**Is it still the same sound?** Make two builds with `-DCMAKE_CXX_FLAGS=-DAFAX_LIBRARY_CURVES=1`, before and after, and compare what `afax_audit render`, `renderstacks` and `wander` write. They have to be the same to the last bit, unless the order of the sums has changed; then the difference has to stay near -110 dB.
+The other twelve are called the same, without umlauts. A parameter can also have another name than its label: Kaivo's Space is `riiverbi.mode`.
 
-**Is a new curve right?** One made of parts can be wrong for a handful of numbers and right for the other billions, and a wrong one is a click. After a change to a curve, run `afax_tests "[everynumber]"`, which tries every float there is (two minutes, not part of a normal run).
+### Generated files: change the source, not the file
 
-### The same sound at every sample rate (D83)
-What an effect does from one sample to the next changes with the sample rate, unless it is told not to: an all-pass, a loop that is a sample longer than its delay, noise, a dice that is thrown for every sample.
-- **Taking turns.** `dsp::InTurns<Part>` holds one, two or four of such a part, one for every 44.1 or 48 kHz of the sample rate (`turnsAt (sr)`). They take the samples in turns, so each of them lives at 44.1 or 48 kHz. Give filters the rate `sr / getCount()`. What happens by chance or by a clock happens on the first one's turn (`isFirst()`), for all of them. Noise needs `sqrt (getCount())` more level to be as loud below 20 kHz.
-- **Nothing once a block.** What is worked out once a block depends on the buffer size, so work it out every so many samples instead (Shhh!, D84).
-- **Measure it**: `afax_audit rates <key>` and `afax_audit blocks <key>`.
+| File | Made by |
+| --- | --- |
+| Manual, Quick Start and Preset Reference as PDF (not in the repository) | `afax_manual_dump`, `tools/manual/build_manual.py`, `tools/manual/pdf.js`, on GitHub |
+| `docs/gallery/*.png` | `afax_screenshots` |
+| `installer/art/*.png` and `AfAX.ico` | `installer/art/make_art.js`, then `make_icons.py` |
+| `release-assets/*` | `afax_demo_reel` ([reel](playbooks/manual-website-reel.md)) |
+| The NiilBongo stacks in `src/StackPresets.cpp` | A program outside the repository (D111). Small corrections by hand are fine |
 
-### Whose sound (D83)
-A fix that changes how something sounds must not change a song that is finished. `Effect::Sound` says from when the sound of an effect is: `beforeV1`, `v1` or `latest`. Projects, versions, presets and stacks keep the one they were saved with. Factory presets, factory stacks and new instances have the latest. An effect that has such a fix says so with `changedSinceV1()`, asks `isFromV1()` where the two differ, and undo takes the sound back along with the settings. Check with `afax_audit sound=1 render` against 1.0's own.
+## Saved state
+
+`getStateInformation()` writes the parameters as XML, all of them with their real values, and beside them:
+- `oldSound` and `v1Sound`: the effects that keep an older sound ([whose sound](EFFECT_DSP.md#whose-sound-d83)). A project without these properties is from before them, so every effect in it gets the old sound.
+- `EXTRAS`: view, size of the window, name of the preset, versions 1 to 4 (`LINES`), and the chain (`STACK`) when there is more than the main effect.
+- `stateVersion` and `pluginVersion`, which nothing reads. Old projects are told by what they lack: a parameter that is missing gets its default, or its value in `legacyDefaults` (`src/Presets.h`).
+
+| Kept where | What it holds |
+| --- | --- |
+| The project | The above |
+| Added effects in a chain, saved stacks, copies of an effect | `toSound()` and `fromSound()`: one effect with all that belongs to its sound. A missing value gets the parameter's default; **`legacyDefaults` isn't asked here** ([T5](TRAPS.md)) |
+| Versions 1 to 4 | Positions from 0 to 1, not values. So a changed range changes them |
+| `Documents/AfAX/Presets/<key>/*.afaxpreset`, `Favourites.txt` there, `Documents/AfAX/Stacks` | Users' presets, stars (by effect and preset **name**), users' stacks |
+| `AfAX.settings` in the system's folder for settings | The size of the last window |
 
 ## Contracts that must never break
-- `EffectId` order and `EffectInfo::key` strings (tested).
-- Every parameter ID once released. Choice lists that must grow use `GrownChoice` (`addChoice` with `releasedChoices`), so old positions stay where they were.
-- `stateVersion`: bump and migrate in `setStateInformation` when the state format changes.
+
+The full list with reasons and tests is in [CLAUDE.md](../CLAUDE.md#rules-that-must-hold): order and keys of effects, parameter IDs and their order in `fl/FlParamIds.inc`, choice lists, names of factory presets, and the plugin's identity.
 
 ## Spelling
 
