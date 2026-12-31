@@ -1,6 +1,7 @@
 #pragma once
 #include <juce_events/juce_events.h>
 #include <juce_core/juce_core.h>
+#include <functional>
 #include "dynamics/InputStep.h"
 #include "dynamics/Tuner.h"
 
@@ -17,12 +18,15 @@ public:
     virtual juce::String name() const = 0;
 };
 
-/** The user's own capture of an amp. The same. */
+/** The user's own capture of an amp. The same, but to read one takes up to a second, so the window doesn't wait for it. */
 class CaptureModel : public juce::ChangeBroadcaster
 {
 public:
     ~CaptureModel() override = default;
-    virtual juce::String load (const juce::File&) = 0; ///< what is wrong with it, or nothing
+    /** Sends a change message now and when it is over, and then calls `done` with what is wrong, or nothing. Not if another file, a project or
+        clear() came in between. */
+    virtual void load (const juce::File&, std::function<void (const juce::String&)> done) = 0;
+    virtual bool isLoading() const = 0;
     virtual void clear() = 0;
     virtual bool exists() const = 0;                   ///< it can be played
     virtual juce::String name() const = 0;

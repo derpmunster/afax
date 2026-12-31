@@ -310,12 +310,9 @@ void Engine::takeNews() noexcept
     retireOwn();
     const bool cabinet = ownCabinet_.take(), amp = ownAmp_.take();
     if (! cabinet && ! amp) return;
-    for (std::size_t i = 0; i < kHeads; ++i)
-    {
-        if (i != head_ && next_ == nullptr) continue; // it is dressed when it is needed
-        if (amp) tuneOwnAmp (i);
-        choose (i, false);
-    }
+    // A board that is about to leave keeps what it has, and the other head is dressed when it is needed.
+    if (amp) tuneOwnAmp (newestHead());
+    choose (newestHead(), false);
     retireOwn(); // at once if nobody listens to it
 }
 
@@ -492,6 +489,7 @@ void Engine::hurryThrough() noexcept
     for (auto* s : { now_, next_ }) if (s != last) finish (s);
     now_ = last;
     next_ = waiting_ = nullptr;
+    letGo (1 - head_);
     dress (head_);
 }
 
@@ -514,13 +512,21 @@ void Engine::startNext() noexcept
     next_ = std::exchange (waiting_, nullptr);
     const auto head = 1 - head_;
     dress (head);
-    heads_[head].amp.reset();
-    heads_[head].cabinet.reset();
-    heads_[head].hurry (true);
-    next_->board.hurry (true);
-    next_->board.enter (unheard_);
-    at_ = 0;
+    next_->board.wait();
+    parts_ = 0;
+    at_ = -kPart * (kPrepared + next_->board.countBefore() + 2 + next_->board.countAfter());
     both_ = olds_ = fresh_ = 0;
+}
+
+/** Counted in samples and not in blocks, like everything here: two moments to empty the amp and the cabinet, then each part in the order in
+    which the sound goes through them. */
+void Engine::enterPart() noexcept
+{
+    auto& head = heads_[1 - head_];
+    const int part = parts_++ - kPrepared, amp = next_->board.countBefore();
+    if (part == 1 - kPrepared) head.amp.reset();
+    if (part == 2 - kPrepared) { head.cabinet.reset(); head.hurry (true); next_->board.hurry (true); }
+    if (part >= 0 && part != amp && part != amp + 1) next_->board.enter (unheard_ - at_);
 }
 
 void Engine::startFade() noexcept
@@ -544,18 +550,24 @@ void Engine::endFade() noexcept
     }
     else finish (now_);
     now_ = std::exchange (next_, nullptr);
-    // The head that falls silent lets go, or nothing of the user's that comes later could take the place of what it holds.
-    for (auto* place : { &heads_[head_].amp, &heads_[head_].cabinet }) { place->choose (nullptr); place->snap(); }
+    letGo (head_);
     head_ = 1 - head_;
 }
 
-/** `feed`: how much of each sample goes into the pedals behind the amp. */
-void Engine::playHead (Stand& s, std::size_t head, float* l, float* r, int n, const Context& c, const float* feed) noexcept
+/** Of a head that falls silent, or nothing of the user's that comes later could take the place of what it holds. */
+void Engine::letGo (std::size_t head) noexcept
+{
+    for (auto* place : { &heads_[head].amp, &heads_[head].cabinet }) { place->choose (nullptr); place->snap(); }
+}
+
+/** `feed`: how much of each sample goes into the pedals behind the amp. `parts`: how many have come in, see enterPart(). */
+void Engine::playHead (Stand& s, std::size_t head, float* l, float* r, int n, const Context& c, const float* feed, int parts) noexcept
 {
     auto& h = heads_[head];
     s.board.before (0, l, r, n, c);
-    h.amp.process (l, r, n, c, spareL_.data(), spareR_.data());
-    h.cabinet.process (l, r, n, c, spareL_.data(), spareR_.data());
+    const int more = parts - s.board.countBefore();
+    if (more > 0) h.amp.process (l, r, n, c, spareL_.data(), spareR_.data());
+    if (more > 1) h.cabinet.process (l, r, n, c, spareL_.data(), spareR_.data());
     if (feed != nullptr) for (int i = 0; i < n; ++i) { l[i] *= feed[i]; r[i] *= feed[i]; }
     s.board.after (l, r, n, c);
     s.board.end (n);
@@ -575,7 +587,7 @@ void Engine::playChange (float* l, float* r, int n, const Context& c) noexcept
     float* b = leaving_ != nullptr ? leaving_->r.data() : oldR_.data();
     std::copy_n (l, n, a);
     std::copy_n (r, n, b);
-    const bool fades = at_ >= unheard_;
+    const bool enters = at_ < 0, fades = at_ >= unheard_;
     const auto weights = [this] (int i)
     {
         const float in = 0.5f - 0.5f * std::cos (std::numbers::pi_v<float> * static_cast<float> (at_ + i + 1 - unheard_) / static_cast<float> (fade_ + 1));
@@ -584,9 +596,16 @@ void Engine::playChange (float* l, float* r, int n, const Context& c) noexcept
     };
     if (leaving_ != nullptr) for (int i = 0; i < n; ++i) feed_[static_cast<std::size_t> (i)] = weights (i).first;
     playHead (*now_, head_, a, b, n, c, leaving_ != nullptr ? feed_.data() : nullptr);
-    playHead (*next_, 1 - head_, l, r, n, c, nullptr);
+    if (! enters) playHead (*next_, 1 - head_, l, r, n, c, nullptr);
+    else if (parts_ > kPrepared) playHead (*next_, 1 - head_, l, r, n, c, nullptr, parts_ - kPrepared);
     for (int i = 0; i < n; ++i)
     {
+        if (enters)
+        {
+            l[i] = a[i];
+            r[i] = b[i];
+            continue;
+        }
         if (fades)
         {
             const auto [out, in] = weights (i);
@@ -675,16 +694,21 @@ void Engine::process (float* l, float* r, int n, const Transport& t) noexcept
     beat_.store (t.beat, std::memory_order_relaxed);
     playing_.store (t.playing, std::memory_order_relaxed);
     arrive();
+    startNext(); // first, so that what is new of the user's comes in with the board and not twice
     takeNews();
     rinseOwnAmps (n, false);
     for (int done = 0; done < n;)
     {
         startNext();
-        auto& top = next_ != nullptr ? *next_ : *now_;
-        top.board.begin();
+        const bool enters = next_ != nullptr && at_ < 0;
+        if (enters && at_ % kPart == 0) enterPart();
+        auto& top = next_ != nullptr && ! enters ? *next_ : *now_;
+        if (! enters) top.board.begin();
         if (! newest().board.hasNews()) takePlan();
         int run = top.board.longestRun (std::min (n - done, maxBlock_));
-        if (next_ != nullptr)
+        if (enters)
+            run = std::min (run, at_ % kPart != 0 ? -(at_ % kPart) : kPart); // `at_` is under 0
+        else if (next_ != nullptr)
             run = std::min (now_->board.longestRun (run), (at_ < hurried_ ? hurried_ : at_ < unheard_ ? unheard_ : unheard_ + fade_) - at_);
         else if (waiting_ != nullptr) // for a place
             for (const auto& ring : ringing_) if (ring.ends) run = std::min (run, std::max (1, static_cast<int> (std::ceil (ring.end * static_cast<float> (rampSteps_)))));

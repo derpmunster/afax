@@ -41,8 +41,8 @@ Settings settingsOf (const BoardFile&);
     frees. The output doesn't depend on how the audio is cut into blocks.
 
     A change by hand, setBoard() or a knob, fades each part by itself. load() puts a whole other board in place: it gets pedals, an
-    amp and a cabinet of its own, which play along unheard until they have settled, and then there is one fade from all of the old
-    to all of the new. What has a tail behind the old amp rings out beside it. */
+    amp and a cabinet of its own, which come in one after the other, play along unheard until they have settled, and then there is one
+    fade from all of the old to all of the new. What has a tail behind the old amp rings out beside it. */
 class Engine
 {
 public:
@@ -217,9 +217,11 @@ private:
     void drop (Ringing&) noexcept;
     void remember (const float* clean, int n) noexcept;
     void startNext() noexcept;
+    void enterPart() noexcept;
     void startFade() noexcept;
     void endFade() noexcept;
-    void playHead (Stand&, std::size_t head, float* l, float* r, int n, const Context&, const float* feed) noexcept;
+    void letGo (std::size_t head) noexcept;
+    void playHead (Stand&, std::size_t head, float* l, float* r, int n, const Context&, const float* feed, int parts = kAllParts) noexcept;
     void playChange (float* l, float* r, int n, const Context&) noexcept;
     void playRinging (int n, const Context&) noexcept;
     void addRinging (float* l, float* r, int n) noexcept;
@@ -239,7 +241,11 @@ private:
     std::atomic<bool> playing_ { false };
     std::size_t head_ = 0;                              ///< of the board that plays
     Stand *now_, *next_ = nullptr, *waiting_ = nullptr;
-    int at_ = 0, hurried_ = 1, unheard_ = 1, fade_ = 1; ///< samples into a change, and where its parts end
+    /** The first samples of a pedal, an amp or a cabinet that comes in cost a multiple of the later ones, and so does emptying it. So for each
+        of them there is a moment of its own, this many samples after the last. */
+    static constexpr int kPart = 32, kPrepared = 3, kAllParts = 1 << 20;
+    int at_ = 0, hurried_ = 1, unheard_ = 1, fade_ = 1; ///< samples into a change, and where its parts end; under 0 while they come in
+    int parts_ = 0;                                     ///< so many have
     double both_ = 0, olds_ = 0, fresh_ = 0;            ///< how alike the two are, summed up on the way
     float alike_ = 1;
     std::array<Ringing, 3> ringing_;

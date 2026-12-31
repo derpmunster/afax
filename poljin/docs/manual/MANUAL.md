@@ -56,7 +56,19 @@ You need macOS 11 or newer.
 <!-- if mac-installer -->
 1. Close your music program.
 2. Open `Poljin-macOS-Universal.pkg`.
-3. Click through the pages.
+3. Click through the pages. Everything is chosen from the start. Take away what you don't want.
+
+| What | Where it goes |
+|---|---|
+| The app | Applications |
+| VST3 plugin, for most music programs | `/Library/Audio/Plug-Ins/VST3` |
+| Audio Unit, for Logic Pro and GarageBand | `/Library/Audio/Plug-Ins/Components` |
+| CLAP plugin | `/Library/Audio/Plug-Ins/CLAP` |
+| This manual and the uninstaller | `/Library/Application Support/Poljin` |
+
+**A new version of Poljin:** open the new installer. It replaces the old one. Your songs and your own boards stay.
+
+**To remove Poljin:** open the folder in the last line of the table, and then `Uninstall Poljin.command`.
 <!-- else -->
 1. Close your music program.
 2. Unpack the zip file.
@@ -212,7 +224,7 @@ A board changes the pedals, the amp, the cabinet and Output. It leaves Input alo
 
 If you had turned the quick knobs, the saved board has what they did in its own knobs. The quick knobs are back in the middle, and it sounds the same.
 
-An own amp isn't kept in a board, and an own cabinet's recording isn't either. The song keeps them. See *Your own amp* and *Your own cabinet*.
+An own amp isn't kept in a board, and an own cabinet's recording isn't either. The song keeps them. If you load a board and its recording isn't there, a card says which one is missing and what you hear instead. See *Your own amp* and *Your own cabinet*.
 
 Each board is a small file that ends with `{{BOARD_END}}`. You can copy it to another computer or give it to a friend. They are here:
 
@@ -271,12 +283,14 @@ All amps have the same knobs:
 There are programs that take a capture of a real amp and save it as a file that ends with `.nam`. Poljin can play such a file.
 
 1. Click the name of the amp and choose **Load your own amp...**
-2. Choose the file.
+2. Choose the file. The amp says **Loading...** for a moment.
 3. If the capture has a cabinet in it already, switch Poljin's cabinet off.
 
 **Gain** is now how loud your guitar goes into the capture, and **Master** is how loud it comes out. **Sag** does nothing, because the capture has its own. The tone knobs work as usual.
 
 A file may be up to {{OWNAMP_MOST}} MB. Files up to {{OWNAMP_KEPT}} MB are saved inside your song. For bigger ones the song only remembers where the file is, so don't move or delete it. If the file is gone, the amp says **Load your amp again**. Until then you hear the clean amp.
+
+A few captures are too big to be played live. Poljin says so when you choose one.
 
 ## The cabinet
 
@@ -331,7 +345,7 @@ The app is Poljin without a music program. It is made for playing right now. It 
 ![The strip of the app](app-strip)
 
 - **Turn sound on** and **Turn sound off.** You hear nothing until you turn the sound on. That way nothing howls by surprise.
-- **Open file** and **Save file.** They keep a whole setup in one file that ends with `{{SUFFIX}}`: the board, all versions and Input. Boards that you save with **Save as** in the list are something else. They hold one sound each.
+- **Open file** and **Save file.** They keep all of Poljin in one file that ends with `{{SUFFIX}}`: the board, all versions, Input and your own cabinet. It's what a music program saves with a song. A board that you save with **Save as** is something else. It is a single sound, and you find it in the list of boards.
 - **Audio settings.** Where your guitar comes in, and where you listen.
 
 The app remembers how you left it, so you don't have to save when you close it. It can only be open once.
@@ -385,6 +399,8 @@ The app has no tempo of its own. Pedals that follow the song run at 120 beats pe
 ## Songs and automation
 
 Your music program saves all of Poljin with the song: every pedal and knob, the order, all versions, Input and your own cabinet. It saves a small own amp too. For a big one it saves where the file is.
+
+If a song comes from a newer Poljin, a card lists the pedals that yours doesn't know. You hear the rest, and what is missing stays in the song when you save it.
 
 Every knob, menu and lamp can be automated, also the quick knobs. Poljin has {{PARAMS}} of them, with names that begin with the pedal's name. The second copy of a pedal has a 2 in its name.
 

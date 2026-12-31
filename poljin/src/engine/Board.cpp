@@ -258,6 +258,7 @@ void Board::reset() noexcept
 {
     if (now_ == nullptr)
         return;
+    entered_ = kAll;
     if (next_ != nullptr) finish();
     if (auto* newest = mailbox_.exchange (nullptr, std::memory_order_acq_rel))
     {
@@ -283,6 +284,7 @@ void Board::resetStage (Stage& s) noexcept
 
 bool Board::resetSome (int tails) noexcept
 {
+    entered_ = kAll;
     std::size_t at = 0, done = resetAt_;
     bool all = true;
     everyStage ([&] (Stage& s)
@@ -391,15 +393,17 @@ void Board::mute() noexcept
 
 void Board::enter (int samples) noexcept
 {
-    everyStage ([this, samples] (Stage& s)
-    {
-        if (! echoes (s.id.type) || s.ghost >= 0) return;
-        s.state = {};
-        s.state.on = values_.isOn (s.id.index());
-        s.state.turn = 0;
-        s.state.asleep = ! s.state.on;
-        s.state.wait = samples;
-    });
+    const int before = countBefore(), at = entered_++;
+    auto& lane = now_->lanes[at < before ? 0 : takes_];
+    const auto i = static_cast<std::size_t> (at < before ? at : at - before);
+    if (i >= lane.size()) return;
+    auto& s = *lane[i];
+    if (! echoes (s.id.type) || s.ghost >= 0) return;
+    s.state = {};
+    s.state.on = values_.isOn (s.id.index());
+    s.state.turn = 0;
+    s.state.asleep = ! s.state.on;
+    s.state.wait = samples;
 }
 
 void Board::hurry (bool on) noexcept
@@ -533,7 +537,8 @@ void Board::playLane (std::size_t lane, float* l, float* r, int n, const Context
     if (next_ == nullptr || (lane < takes_ ? next_->sameBefore : next_->sameAfter))
     {
         auto& stages = next_ == nullptr ? old : next_->lanes[lane];
-        play (stages, stages.size(), l, r, n, 0);
+        const int entered = lane < takes_ || entered_ == kAll ? entered_ : entered_ - countBefore();
+        play (stages, std::min (stages.size(), static_cast<std::size_t> (std::max (0, entered))), l, r, n, 0);
         return;
     }
 

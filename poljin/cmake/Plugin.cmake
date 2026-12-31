@@ -9,6 +9,12 @@ if(APPLE)
     list(APPEND POLJIN_FORMATS AU)
 endif()
 
+# Drawn by tools/icon/make_icon.py. The small one has fewer things on it, for the sizes up to its own.
+set(poljin_icon "${PROJECT_SOURCE_DIR}/tools/icon/icon-win.png")
+if(APPLE)
+    set(poljin_icon "${PROJECT_SOURCE_DIR}/tools/icon/icon-mac.png")
+endif()
+
 # PERMANENT from the first public release: the codes, the bundle ID and the CLAP ID. Hosts find the plugin of a saved
 # project by them. No MIDI input (docs/DECISIONS.md, P4).
 juce_add_plugin(Poljin
@@ -24,6 +30,8 @@ juce_add_plugin(Poljin
     IS_MIDI_EFFECT FALSE
     EDITOR_WANTS_KEYBOARD_FOCUS FALSE
     COPY_PLUGIN_AFTER_BUILD FALSE
+    ICON_BIG "${poljin_icon}"
+    ICON_SMALL "${PROJECT_SOURCE_DIR}/tools/icon/icon-small.png"
     MICROPHONE_PERMISSION_ENABLED TRUE
     MICROPHONE_PERMISSION_TEXT "Poljin needs to hear your guitar. macOS calls every audio input a microphone."
     VST3_CATEGORIES Fx Distortion

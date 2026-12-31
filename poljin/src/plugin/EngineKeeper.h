@@ -65,7 +65,8 @@ private:
         plays, the next change takes care of it. */
     void timerCallback() override
     {
-        const std::scoped_lock l (lock_);
+        const std::unique_lock l (lock_, std::try_to_lock);
+        if (! l) return; // somebody builds something, and the window must not wait for it
         engine_.collect();
         if (++visits_ == 3) stopTimer();
     }

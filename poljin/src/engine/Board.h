@@ -94,10 +94,16 @@ public:
     void begin() noexcept;
     void end (int n) noexcept;
     /** For a whole board that comes in place of another (Engine::load()), just prepared and heard by nobody yet. It can play what was
-        played last, between mute() and enter(), so that it stands as if it had been there. What repeats hears nothing of that, and
-        nothing for the next `samples` either, or what rings in the board before would ring here once more. */
+        played last, between mute() and wait(), so that it stands as if it had been there. What repeats hears nothing of that, and
+        nothing for the next `samples` after enter() either, or what rings in the board before would ring here once more.
+        After wait() none of its pedals plays, and each enter() lets the next one in, because the first samples of a pedal cost a multiple
+        of the later ones. */
     void mute() noexcept;
+    void wait() noexcept { entered_ = 0; }
     void enter (int samples) noexcept;
+    /** The pedals before the amp and behind it, as they play now. */
+    int countBefore() const noexcept { return now_ != nullptr ? static_cast<int> (now_->lanes.front().size()) : 0; }
+    int countAfter() const noexcept { return now_ != nullptr ? static_cast<int> (now_->lanes[takes_].size()) : 0; }
     /** What a drive or a compressor remembers of how hard it is played is found in a hurry. For a time in which nobody hears it. */
     void hurry (bool) noexcept;
     /** The board before, once nothing goes in any more: its tails ring out as if they were switched off. */
@@ -205,6 +211,8 @@ private:
 
     // The audio thread's.
     Order *now_ = nullptr, *next_ = nullptr;
+    static constexpr int kAll = 1 << 20;
+    int entered_ = kAll;                        ///< so many of the pedals play, see wait()
     std::size_t resetAt_ = 0;                   ///< of resetSome(): how many stages are done
     int at_ = 0;                                ///< samples since the change began
     int copyEnd_ = 0, warmEnd_ = 0, fadeEnd_ = 0;

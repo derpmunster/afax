@@ -60,6 +60,7 @@ bool Session::isUnsaved() const
 juce::String Session::read (const juce::File& file, juce::MemoryBlock& state)
 {
     if (file.getSize() > 64 * 1024 * 1024 || ! file.loadFileAsData (state)) return "The file can't be read";
+    if (state.toString().startsWith ("poljin board")) return "This is a single board. Put it in Poljin's folder of boards, and it is in the list under Yours";
     const auto xml = juce::AudioProcessor::getXmlFromBinary (state.getData(), static_cast<int> (state.getSize()));
     return xml == nullptr || ! xml->hasTagName ("poljin") ? juce::String ("This file isn't from Poljin") : juce::String();
 }

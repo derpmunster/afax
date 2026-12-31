@@ -267,6 +267,77 @@ TEST ("load", "the size of the blocks makes no difference, and knobs turned afte
     CHECK (a.l == b.l && a.l == c.l && a.r == b.r);
 }
 
+static tkt::Impulse cabinetOf (std::uint64_t seed)
+{
+    tkt::Impulse i;
+    i.rate = 48000;
+    tkt::Rng rng (seed);
+    for (int k = 0; k < 2400; ++k) i.l.push_back (0.2f * rng.bipolar() * std::exp (-static_cast<float> (k) / 200.0f));
+    i.r = i.l;
+    return i;
+}
+
+TEST ("load", "the parts of a board come in one after the other, at the same moments in blocks of any size, also with a cabinet of the user's")
+{
+    const auto boards = readyBoards();
+    const auto in = played (2.4);
+    const auto run = [&] (int block)
+    {
+        Engine e;
+        load (e, boards[7]);
+        e.prepare (96000, 4800);
+        Stereo out { in, in };
+        for (int i = 0; i < static_cast<int> (in.size()); i += block)
+        {
+            if (i == 48000)
+            {
+                e.setOwnCabinet (cabinetOf (1));
+                auto s = settingsOf (boards[22]);
+                s.params[static_cast<std::size_t> (ParamId::CabModel)] = static_cast<float> (kNumCabinets - 1);
+                e.load (boards[22].order, boards[22].quick, s);
+            }
+            e.process (out.l.data() + i, out.r.data() + i, std::min (block, static_cast<int> (in.size()) - i), { 120, i / 48000.0, true });
+        }
+        return out;
+    };
+    const auto a = run (4800), b = run (32), c = run (100);
+    CHECK (a.l == b.l && a.l == c.l && a.r == b.r && a.r == c.r);
+    CHECK (rmsDb (Buffer (a.l.begin() + 80000, a.l.end())) > -60);
+}
+
+TEST ("load", "a reset in the middle of a load leaves nothing behind: what the user loads later still arrives")
+{
+    const auto in = played (0.8);
+    const auto withOwn = []
+    {
+        Settings s;
+        s.params[static_cast<std::size_t> (ParamId::CabModel)] = static_cast<float> (kNumCabinets - 1);
+        return s;
+    };
+    for (const int blocks : { 1, 5, 60 }) // while the parts come in, and after
+    {
+        Engine e, fresh;
+        e.load (board ("routa.1 pakkanen.1 | kaiku.1"), std::nullopt, withOwn());
+        e.setOwnCabinet (cabinetOf (1));
+        e.prepare (kRate, 64);
+        play (e, Buffer (in.begin(), in.begin() + 9600), 64);
+        e.load (board ("paine.1 | usva.1"), std::nullopt, withOwn());
+        play (e, Buffer (in.begin(), in.begin() + 64 * blocks), 64);
+        e.reset();
+        for (const int seed : { 2, 3 })
+        {
+            e.setOwnCabinet (cabinetOf (static_cast<std::uint64_t> (seed)));
+            play (e, Buffer (in.begin(), in.begin() + 9600), 64);
+        }
+        e.reset();
+        fresh.load (board ("paine.1 | usva.1"), std::nullopt, withOwn());
+        fresh.setOwnCabinet (cabinetOf (3));
+        fresh.prepare (kRate, 64);
+        const auto a = play (e, in, 64), b = play (fresh, in, 64);
+        CHECK (a.l == b.l && a.r == b.r);
+    }
+}
+
 TEST ("load", "from another thread while it plays")
 {
     const auto boards = readyBoards();

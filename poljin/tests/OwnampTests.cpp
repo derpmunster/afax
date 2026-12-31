@@ -572,6 +572,50 @@ TEST ("ownamp", "loaded on one thread while the other plays")
     sound.join();
 }
 
+TEST ("ownamp", "what is taken can be played in time, also at a high sample rate, and is read in less than a second")
+{
+    const auto at = [] (int rate) { return ",\"sample_rate\":" + std::to_string (rate); };
+    std::string why;
+    for (const auto& [name, text] : { std::pair<std::string, std::string> { "40 wide at 192 kHz", waveNet (40, at (192000)) }, { "24 wide at 192 kHz", waveNet (24, at (192000)) }, { "40 wide at 96 kHz", waveNet (40, at (96000)) },
+                                      { "LSTM, 1 by 128 at 96 kHz", lstm (1, 128, at (96000)) }, { "LSTM, 3 by 16 at 192 kHz", lstm (3, 16, at (192000)) } })
+    {
+        CHECK (readCapture (text, why) == nullptr && why == "This capture is too big to be played live.");
+        if (why != "This capture is too big to be played live.") std::cout << "    " << name << ": " << why << "\n";
+    }
+    // The heaviest that are taken, and they have a margin of about three to one: room for a second one while a board is loaded, and for slower computers.
+    double most = 0;
+    for (const auto& [name, text] : { std::pair<std::string, std::string> { "16 wide at 192 kHz", waveNet (16, at (192000)) }, { "24 wide at 96 kHz", waveNet (24, at (96000)) }, { "32 wide at 48 kHz", waveNet (32) },
+                                      { "gated, 16 wide at 48 kHz", waveNet (16, at (48000), true) }, { "LSTM, 2 by 40 at 48 kHz", lstm (2, 40) }, { "LSTM, 1 by 96 at 48 kHz", lstm (1, 96) }, { "one long echo at 192 kHz", linear (numbers (96000, 0.01), at (192000)) } })
+    {
+        double reading = 1e9, playing = 1e9;
+        const auto seconds = [] (auto began) { return std::chrono::duration<double> (std::chrono::steady_clock::now() - began).count(); };
+        std::shared_ptr<const Capture> c;
+        for (int k = 0; k < 2; ++k)
+        {
+            const auto began = std::chrono::steady_clock::now();
+            c = readCapture (text, why);
+            reading = std::min (reading, seconds (began));
+        }
+        CHECK (c != nullptr);
+        if (c == nullptr) { std::cout << "    " << name << ": " << why << "\n"; continue; }
+        const auto a = makeOwnAmp (c);
+        a->setLate (20);
+        a->prepare (c->rate, 128);
+        const auto x = guitar (0.25, c->rate);
+        const tkt::DenormalGuard guard;
+        for (int k = 0; k < 4; ++k)
+        {
+            const auto began = std::chrono::steady_clock::now();
+            through (*a, x, 128, c->rate);
+            playing = std::min (playing, seconds (began) / 0.25);
+        }
+        most = std::max (most, playing);
+        std::cout << "    " << name << ": read in " << 1000 * reading << " ms, plays in " << 100 * playing << " % of the time\n";
+        CHECK (reading < 1.0);
+    }
+    CHECK (most < 0.9);
+}
+
 TEST ("ownamp", "cost")
 {
     const auto x = guitar (3);

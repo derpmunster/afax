@@ -123,13 +123,15 @@ public:
     ~AmpTile() override;
     void paint (juce::Graphics&) override;
     void resized() override;
-    /** With the user's own amp: its name, or what is missing. */
+    /** Of the user's own amp: its name, or what is missing. */
     juce::String line() const;
 
 private:
     void lit (bool) override;
     void load();
-    void changeListenerCallback (juce::ChangeBroadcaster*) override { showLit(); }
+    void changeListenerCallback (juce::ChangeBroadcaster*) override { showLit(); resized(); }
+    /** Under the amp's name, for the user's own. While one is read it says so, whatever amp plays until then. */
+    bool hasLine() const { return isOwn_ || own_.isLoading(); }
 
     CaptureModel& own_;
     MenuSwitch model_;
