@@ -14,7 +14,8 @@ Only the orchestrator changes this file, and tells every running lane. The whole
 | App | `src/app/` | `installer/`, the workflow |
 | Unique | `src/unique/`, `tests/UniqueTests.cpp` | Its new rows |
 | Window | `src/ui/`, `tests/plugin/PluginTests.cpp` | |
-| Presets | `content/` | |
+| Presets | `content/`, `tools/boards/` | |
+| Own amp | `src/ownamp/`, `cmake/OwnAmp.cmake`, `tests/OwnampTests.cpp` | |
 | Orchestrator | Everything else: `docs/`, CMake files, `tests/*.h`, `tools/`, merges | |
 
 `takatalvi/` is a copy that nobody edits; the test `poljin_originals` checks it. Code with an idea from one of its

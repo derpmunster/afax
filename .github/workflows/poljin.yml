@@ -60,7 +60,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: build/_deps
-          key: poljin-deps-${{ runner.os }}-${{ hashFiles('poljin/cmake/Plugin.cmake', 'poljin/fl/CMakeLists.txt') }}
+          key: poljin-deps-${{ runner.os }}-${{ hashFiles('poljin/cmake/Plugin.cmake', 'poljin/fl/CMakeLists.txt', 'poljin/cmake/OwnAmp.cmake') }}
 
       - name: Configure
         shell: bash

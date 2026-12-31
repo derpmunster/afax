@@ -54,3 +54,12 @@
   would keep to the same: one path, tuned by ear. This is a careful reading and not legal advice.
 - **P24. Quick knobs have a usual map for every board**, so that they work without setting anything up (CONTRACTS.md).
 - **P25. Kaamos and Kantele hold in the pedal, not in the board:** what they hold ends when the pedal is switched off, with a fade.
+- **P26. Gain changes the sound first and the volume second.** Fixed curves into and behind each amp (`GainLaw.h`) leave 8 to 12 LU over the
+  range, and are neutral to the last bit at the default. Tapers are frozen at the first release.
+- **P27. P16 is measured behind a cabinet**, at default gain on recorded guitar, because nobody hears the jack. British Lead stays hidden
+  until a person has heard it: its clicks are at the jack too, and three attempts didn't take them away.
+- **P28. A ready board, a version, an undo step and a project come in as one fade of 30 ms**, and what rings goes on ringing.
+- **P29. Own Amp plays Linear, LSTM and WaveNet captures** in mono, held in the project up to 1 MB, else by path and hash. No ready board
+  holds one.
+- **P30. A project keeps everything it needs to sound the same later:** every value of versions, and the quick map in use, not only
+  what differs from today's defaults.
