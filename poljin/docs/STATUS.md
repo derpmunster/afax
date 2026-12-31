@@ -5,8 +5,8 @@ Read this first, then `docs/prompts/POLJIN.md`, CONTRACTS.md and DECISIONS.md.
 **All five phases are done.** 18 pedals, six amps and the user's own capture, eight cabinets and
 the user's own, 111 ready boards, quick knobs, four versions, tuner, input step, plugin and app, manual, both installers.
 
-With Eetu since 2026-12-31: a Windows test installer (cd16aa3) and listening round 3, https://claude.ai/artifact/29N7NyCY7rsEPDLAWJydbW.
-Round 2: https://claude.ai/artifact/E5qGwZt7sQprEfJHe3frHn. **No answer yet, so nobody has said how anything sounds,** but for Höyry (version
+With Eetu since 2026-12-31: a Windows test installer (cd16aa3) and listening rounds 2 and 3 (the owner has them).
+**No answer yet, so nobody has said how anything sounds,** but for Höyry (version
 B, a whisper) and the look (painted pedals on wood).
 
 Five independent reviews are done. What they found is fixed, but for what stands below.
