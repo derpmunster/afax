@@ -2,6 +2,7 @@
 #include "PedalTile.h"
 #include "cabinet/CabinetData.h"
 #include "drive/Amps.h"
+#include "PedalArt.h"
 #include "RailoWords.h"
 
 namespace poljin::ui {
@@ -27,6 +28,9 @@ Tile::Tile (Hand& h, Stand on, std::optional<poljin::PedalId> p, juce::AudioProc
     lamp_->setHelpText ("Switches " + name_ + " on and off");
     add (*lamp_);
     lit_ = lamp_->getToggleState();
+    if (pedal)
+        for (const auto id : printKnobs (pedal->type))
+            onPrint_.push_back (std::make_unique<juce::ParameterAttachment> (*state.getParameter (parameterId (*pedal, id)), [this] (float) { repaint (0, 40, width, headerHeight - 40); }));
 }
 
 void Tile::reset()
@@ -46,17 +50,18 @@ void Tile::addKnob (const juce::String& id, const juce::String& name, const juce
     add (*knobs_.back());
 }
 
-void Tile::resized() { if (lamp_ != nullptr) lamp_->setBounds (getWidth() - 32, 4, 28, 28); }
+void Tile::resized() { if (lamp_ != nullptr) lamp_->setBounds (getWidth() - 31, 2, 28, 28); }
 
-TileView Tile::view() const
+TileView Tile::view()
 {
-    TileView v { ground(), getLocalBounds().toFloat(), getLocalBounds().toFloat().withHeight (headerHeight), { 11, 3, width - 44, 22 }, { 11, 22, width - 13, 17 },
+    TileView v { ground(), getLocalBounds().toFloat(), getLocalBounds().toFloat().withHeight (headerHeight), { 11, 3, width - 44, 22 }, { 11, 23, width - 13, 17 },
                  { 0, 40, width, headerHeight - 40 }, name_, {}, getPosition() };
     if (pedal) v.kind = text (poljin::pedalInfo (pedal->type).kind);
-    else { v.nameArea.setY (8.0f); v.picture = {}; } // their menu stands where a pedal has its kind and its picture
+    else { v.nameArea.setY (8.0f); v.picture = {}; if (! lit_) v.name << " off"; } // their menu stands where a pedal has its kind and its picture
     v.chosen = chosen_;
     v.keys = hasKeyboardFocus (true);
     v.lifted = lifted_;
+    v.print = &print_;
     v.value = [this] (std::string_view id)
     {
         const auto* p = state_.getParameter (pedal ? parameterId (*pedal, id) : text (id));
@@ -65,8 +70,8 @@ TileView Tile::view() const
     return v;
 }
 
-void Tile::paint (juce::Graphics& g) { style().tile (g, view()); }
-void Tile::paintOverChildren (juce::Graphics& g) { style().tileFrame (g, view()); }
+void Tile::paint (juce::Graphics& g) { draw::tile (g, view()); }
+void Tile::paintOverChildren (juce::Graphics& g) { draw::tileFrame (g, view()); }
 
 void Tile::setChosen (bool on)
 {
@@ -329,7 +334,7 @@ void CabinetTile::paint (juce::Graphics& g)
     v.dim = ! isLit();
     v.secondDim = mic2_.isDim();
     if (cabinet_ == poljin::CabinetKind::Own) v.words = own_.exists() ? own_.name() : juce::String ("No recording yet");
-    style().speaker (g, v);
+    draw::speaker (g, v);
 }
 
 } // namespace poljin::ui

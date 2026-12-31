@@ -18,11 +18,12 @@ struct Ink
 {
     juce::Graphics& g;
     juce::Colour colour, ground;
+    float thicker = 1; ///< on a small card a thin line would be lost
 
     void stroke (const Path& p, float width, float alpha) const
     {
         g.setColour (ground.interpolatedWith (colour, alpha));
-        g.strokePath (p, { width, juce::PathStrokeType::curved, juce::PathStrokeType::rounded });
+        g.strokePath (p, { width * thicker, juce::PathStrokeType::curved, juce::PathStrokeType::rounded });
     }
     void fill (const Path& p, float alpha) const
     {
@@ -78,18 +79,6 @@ void routa (const Ink& ink)
     ink.stroke (wide, 1.3f, 0.75f);
 }
 
-/** Pressure: level lines are squeezed together in the middle. */
-void paine (const Ink& ink)
-{
-    Path p;
-    for (int i = 0; i < 13; ++i)
-    {
-        const float off = (static_cast<float> (i) - 6.0f) * 5.6f;
-        curve (p, 0, w, 3, [&] (float x) { return h * 0.5f + off * (1.0f - 0.80f * std::exp (-(x - 72) * (x - 72) / 640.0f)); });
-    }
-    ink.stroke (p, 1.0f, 0.7f);
-}
-
 /** Strike: splinters fly from one point. */
 void isku (const Ink& ink)
 {
@@ -104,28 +93,6 @@ void isku (const Ink& ink)
     }
     ink.fill (dull, 0.45f);
     ink.fill (bright, 0.9f);
-}
-
-/** Hard frost: icicles from the eaves. */
-void pakkanen (const Ink& ink)
-{
-    juce::Random r (12);
-    Path ice, side;
-    for (float x = -4; x < w;)
-    {
-        const float wide = 6.0f + 9.0f * r.nextFloat(), length = 10.0f + 44.0f * std::pow (r.nextFloat(), 1.4f);
-        const P tip { x + wide * 0.5f + (r.nextFloat() - 0.5f) * 2.0f, 5.0f + length };
-        ice.startNewSubPath (x, 5);
-        ice.quadraticTo (x + wide * 0.30f, 5 + length * 0.35f, tip.x, tip.y);
-        ice.quadraticTo (x + wide * 0.70f, 5 + length * 0.35f, x + wide, 5);
-        side.startNewSubPath (x + wide * 0.30f, 5.0f);
-        side.quadraticTo (x + wide * 0.45f, 5 + length * 0.3f, tip.x, tip.y - length * 0.25f);
-        x += wide;
-    }
-    line (ice, { 0, 5 }, { w, 5 });
-    ink.fill (ice, 0.10f);
-    ink.stroke (ice, 1.2f, 0.85f);
-    ink.stroke (side, 0.7f, 0.45f);
 }
 
 /** Forge: flames and sparks. */
@@ -306,55 +273,6 @@ void napa (const Ink& ink)
     ink.fill (star, 1.0f);
 }
 
-/** Echo: a ridge, and the same ridge again and again, farther off. */
-void kaiku (const Ink& ink)
-{
-    const float ridge[] { 0, 0.18f, 0.12f, 0.45f, 0.30f, 0.62f, 1.0f, 0.70f, 0.82f, 0.40f, 0.50f, 0.22f, 0.30f, 0.05f };
-    for (int i = 4; i >= 0; --i)
-    {
-        const float k = std::pow (0.82f, static_cast<float> (i)), x0 = 2.0f + 20.0f * static_cast<float> (i), base = 66.0f - 5.0f * static_cast<float> (i);
-        Path p;
-        p.startNewSubPath (x0 - 40, base);
-        for (int j = 0; j < 14; ++j) p.lineTo (x0 + 7.6f * k * static_cast<float> (j), base - 46.0f * k * ridge[j]);
-        p.lineTo (200, base);
-        Path body (p);
-        body.lineTo (200, 90); body.lineTo (-40, 90); body.closeSubPath();
-        ink.g.setColour (ink.ground);
-        ink.g.fillPath (body);
-        ink.stroke (p, i == 0 ? 1.6f : 1.1f, 0.95f * std::pow (0.70f, static_cast<float> (i)));
-    }
-}
-
-/** Mist: it lies between the trees. */
-void usva (const Ink& ink)
-{
-    juce::Random r (41);
-    Path trees, far;
-    for (int i = 0; i < 17; ++i)
-    {
-        const bool near = i % 3 == 0;
-        const float x = 4.0f + 8.6f * static_cast<float> (i) + 3.0f * r.nextFloat(), tall = near ? 34.0f + 10.0f * r.nextFloat() : 16.0f + 12.0f * r.nextFloat(), foot = near ? 60.0f : 42.0f;
-        Path& p = near ? trees : far;
-        line (p, { x, foot }, { x, foot - tall });
-        for (float y = 4; y < tall * 0.8f; y += 4.2f)
-        {
-            const float arm = 1.0f + (near ? 0.21f : 0.17f) * y;
-            p.startNewSubPath (x - arm, foot - tall + y + arm * 0.45f); p.lineTo (x, foot - tall + y); p.lineTo (x + arm, foot - tall + y + arm * 0.45f);
-        }
-    }
-    ink.stroke (far, 0.8f, 0.30f);
-    ink.stroke (trees, 1.0f, 0.75f);
-    for (int i = 0; i < 5; ++i)
-    {
-        const float y0 = 34.0f + 6.4f * static_cast<float> (i);
-        Path bank;
-        curve (bank, 0, w, 4, [&] (float x) { return y0 + 2.6f * std::sin (x / 21.0f + static_cast<float> (i) * 1.9f); });
-        ink.g.setColour (ink.ground.withAlpha (0.55f));
-        ink.g.strokePath (bank, juce::PathStrokeType (5.0f));
-        ink.stroke (bank, 1.0f, 0.35f + 0.08f * static_cast<float> (i));
-    }
-}
-
 /** Steam: a locomotive from the side, and what comes out of its chimney lies back over the train. */
 void hoyry (const Ink& ink)
 {
@@ -408,23 +326,256 @@ void hoyry (const Ink& ink)
     ink.stroke (rod, 2.55f, 1.0f);
 }
 
+/** Lake ice: a crack runs in from the far shore, branches, and the blow goes out over the ice in rings. */
+void jarvenjaa (const Ink& ink)
+{
+    juce::Random r (8);
+    const P c { 66, 36 };
+    Path shore, rings, wide, fine;
+    shore.startNewSubPath (0, 23);
+    for (float x = 0; x < w; x += 4.5f) // firs on the far shore
+    {
+        const float tall = 3.0f + 5.5f * r.nextFloat() + 2.0f * std::sin (x / 17.0f);
+        shore.lineTo (x + 2.2f, 22 - tall);
+        shore.lineTo (x + 4.5f, 21);
+    }
+    shore.lineTo (w, 23);
+    shore.closeSubPath();
+    for (int i = 0; i < 5; ++i)
+    {
+        const float k = 1.0f + 0.95f * static_cast<float> (i);
+        rings.addEllipse (juce::Rectangle<float> (26 * k, 9 * k).withCentre (c));
+    }
+    for (const auto& [to, wild] : { std::pair { P (10, 64), 0.22f }, { P (92, 64), 0.25f }, { P (150, 50), 0.12f }, { P (-6, 34), 0.14f }, { P (104, 23), 0.22f }, { P (38, 23), 0.22f } })
+        crack (wide, r, c, to, 6, wild);
+    for (const auto& [a, b] : { std::pair { P (36, 48), P (48, 64) }, { P (112, 42), P (126, 62) }, { P (30, 34), P (12, 25) }, { P (80, 50), P (64, 64) }, { P (120, 43), P (140, 26) } })
+        crack (fine, r, a, b, 4, 0.3f);
+    ink.fill (shore, 0.8f);
+    {
+        const juce::Graphics::ScopedSaveState state (ink.g);
+        ink.g.reduceClipRegion (0, 23, static_cast<int> (w), 60);
+        ink.stroke (rings, 0.8f, 0.4f);
+    }
+    ink.stroke (fine, 0.9f, 0.7f);
+    ink.stroke (wide, 1.6f, 1.0f);
+}
+
+/** Polar night: at noon there is a paler edge over the fells and no sun, and somebody is at home. */
+void kaamos (const Ink& ink)
+{
+    juce::Random r (31);
+    Path small, large, noon, fells, moon;
+    for (int i = 0; i < 46; ++i)
+        (i % 6 == 0 ? large : small).addEllipse (juce::Rectangle<float> (i % 6 == 0 ? 1.9f : 1.1f, i % 6 == 0 ? 1.9f : 1.1f).withCentre ({ w * r.nextFloat(), 34 * r.nextFloat() }));
+    const auto ridge = [] (float x) { return 40.0f - 10.0f * std::exp (-(x - 34) * (x - 34) / 420.0f) - 7.0f * std::exp (-(x - 104) * (x - 104) / 900.0f) + 1.2f * std::sin (x / 6.0f); };
+    noon.startNewSubPath (0, h);
+    for (float x = 0; x <= w; x += 3) noon.lineTo (x, ridge (x) - 5.0f - 3.0f * std::sin (juce::MathConstants<float>::pi * x / w));
+    noon.lineTo (w, h);
+    noon.closeSubPath();
+    fells.startNewSubPath (0, h);
+    for (float x = 0; x <= w; x += 3) fells.lineTo (x, ridge (x));
+    fells.lineTo (w, h);
+    fells.closeSubPath();
+    ink.fill (small, 0.6f);
+    ink.fill (large, 0.9f);
+    moon.addEllipse (juce::Rectangle<float> (12, 12).withCentre ({ 118, 21 }));
+    ink.g.setColour (ink.ground);
+    ink.g.fillEllipse (juce::Rectangle<float> (18, 18).withCentre ({ 118, 21 })); // no star stands in the dark part of the moon
+    ink.fill (moon, 1.0f);
+    ink.g.setColour (ink.ground);
+    ink.g.fillEllipse (juce::Rectangle<float> (11, 11).withCentre ({ 114.5f, 19.5f }));
+    ink.fill (noon, 0.28f);
+    ink.g.setColour (ink.ground.darker (1.2f));
+    ink.g.fillPath (fells);
+    Path roof, wall, window, smoke;
+    wall.addRectangle (65.0f, 40.0f, 18.0f, 8.0f);
+    roof.addTriangle (62, 41, 86, 41, 74, 33.5f);
+    window.addRectangle (71.0f, 42.0f, 5.0f, 4.0f);
+    smoke.startNewSubPath (79, 34); smoke.quadraticTo (83, 29, 79, 25); smoke.quadraticTo (76, 21, 80, 16);
+    ink.fill (wall, 0.30f);
+    ink.fill (roof, 0.62f);
+    ink.g.setColour (juce::Colour (0xffffc95c).withMultipliedBrightness (juce::jmin (1.0f, 0.1f + ink.colour.getBrightness())));
+    ink.g.fillPath (window);
+    ink.stroke (smoke, 1.0f, 0.5f);
+}
+
+/** The Finnish zither from above: strings that spread from one short end to a slanted row of pegs. */
+void kantele (const Ink& ink)
+{
+    Path body, strings, bright, pegs, bar, rose;
+    body.startNewSubPath (5, 27);
+    body.lineTo (126, 11);
+    body.quadraticTo (137, 12, 134, 20);
+    body.lineTo (119, 51);
+    body.quadraticTo (116, 55, 110, 54);
+    body.lineTo (7, 38);
+    body.quadraticTo (2, 33, 5, 27);
+    body.closeSubPath();
+    ink.fill (body, 0.24f);
+    ink.stroke (body, 1.8f, 0.95f);
+    for (int i = 0; i < 10; ++i)
+    {
+        const float k = static_cast<float> (i) / 9.0f;
+        const P from { 13.0f, 29.5f + 6.0f * k }, to { 127.0f - 13.0f * k, 16.5f + 32.0f * k };
+        line (i == 3 || i == 6 ? bright : strings, from, to);
+        pegs.addEllipse (juce::Rectangle<float> (3.4f, 3.4f).withCentre (to));
+    }
+    line (bar, { 13, 28 }, { 13, 37.5f });
+    rose.addEllipse (juce::Rectangle<float> (13, 13).withCentre ({ 62, 33 }));
+    ink.fill (rose, 0.85f);
+    ink.stroke (bar, 2.4f, 1.0f);
+    ink.stroke (strings, 0.8f, 0.75f);
+    ink.stroke (bright, 1.2f, 1.0f);
+    ink.fill (pegs, 1.0f);
+}
+
+//============================================================================== prints that follow a knob, on a band 36 high
+using Area = juce::Rectangle<float>;
+using Values = std::function<float (std::string_view)>;
+
+Area disc (P c, float d) { return Area (d, d).withCentre (c); }
+
+/** Banks of mist from the ground up; `level` is how far, 0 to 1. */
+void mist (juce::Graphics& g, Area a, float level, juce::Colour c)
+{
+    g.setColour (c);
+    for (int i = 0; i < 5; ++i)
+    {
+        const float o = static_cast<float> (i), strength = juce::jlimit (0.0f, 1.0f, level * 5.5f - o);
+        if (strength <= 0.35f) break;
+        Path p;
+        const float y = a.getBottom() - 2 - 7.0f * o, from = a.getX() + static_cast<float> ((i * 53) % 40) - 14, to = a.getRight() - static_cast<float> ((i * 31) % 50) + 6;
+        for (float x = from; x <= to; x += 0.75f) // thick in the middle, thin at the ends, and never straight
+            p.addEllipse (disc ({ x, y + 1.6f * std::sin (x / 13 + 1.9f * o) }, 0.8f + 5.2f * strength * std::sin (juce::MathConstants<float>::pi * (x - from) / (to - from + 1))));
+        p.setUsingNonZeroWinding (true);
+        g.fillPath (p);
+    }
+}
+
+/** Pressure: two weights press the layers between them, deeper with Squeeze. */
+void paine (juce::Graphics& g, Area a, juce::Colour ink, const Values& value)
+{
+    const float squeeze = value ("squeeze");
+    Path p;
+    for (int i = 0; i < 7; ++i)
+        curve (p, a.getX(), a.getRight(), 3, [&, off = (static_cast<float> (i) - 3) * 5.6f] (float x)
+        {
+            const float d = x - a.getCentreX();
+            return a.getCentreY() + off * (1 - (0.25f + 0.7f * squeeze) * std::exp (-d * d / 700.0f));
+        });
+    g.setColour (ink);
+    g.strokePath (p, juce::PathStrokeType (2.2f));
+}
+
+/** Hard frost: icicles that grow with Drive. */
+void pakkanen (juce::Graphics& g, Area a, juce::Colour ink, const Values& value)
+{
+    juce::Random r (12);
+    const float drive = value ("drive");
+    g.setColour (ink);
+    g.fillRect (a);
+    g.setColour (juce::Colour (0xfff2fafd).withMultipliedBrightness (juce::jmin (1.0f, 0.4f + ink.getBrightness())));
+    g.fillRect (a.withHeight (4));
+    for (float x = a.getX() - 3; x < a.getRight();)
+    {
+        const float wide = 8 + 8 * r.nextFloat(), tall = 5 + (4 + 24 * r.nextFloat()) * (0.25f + 0.95f * drive);
+        Path p;
+        p.startNewSubPath (x, a.getY() + 3);
+        p.quadraticTo (x + wide * 0.36f, a.getY() + 4 + tall * 0.3f, x + wide * 0.5f, a.getY() + 4 + tall);
+        p.quadraticTo (x + wide * 0.64f, a.getY() + 4 + tall * 0.3f, x + wide, a.getY() + 3);
+        p.closeSubPath();
+        g.fillPath (p);
+        x += wide;
+    }
+}
+
+/** Echo: the hill comes back, smaller each time, for as long as Repeats lets it. */
+void kaiku (juce::Graphics& g, Area a, juce::Colour ink, juce::Colour ground, const Values& value)
+{
+    const float repeats = value ("repeats"), step = 14 + 26 * value ("time");
+    for (int i = 6; i >= 0; --i)
+    {
+        const float k = std::pow (0.35f + 0.6f * repeats, static_cast<float> (i)), x = a.getX() + 20 + step * static_cast<float> (i), tall = 31 * k;
+        if (tall < 2.5f) continue;
+        Path p;
+        p.startNewSubPath (x - tall * 0.75f, a.getBottom());
+        p.lineTo (x - tall * 0.15f, a.getBottom() - tall);
+        p.lineTo (x + tall * 0.12f, a.getBottom() - tall * 0.72f);
+        p.lineTo (x + tall * 0.3f, a.getBottom() - tall * 0.82f);
+        p.lineTo (x + tall * 0.85f, a.getBottom());
+        p.closeSubPath();
+        g.setColour (ground.interpolatedWith (ink, 0.35f + 0.65f * k));
+        g.fillPath (p);
+        g.setColour (ground);
+        g.strokePath (p, juce::PathStrokeType (1.4f));
+    }
+}
+
+/** Mist: it rises over the trees with Blend. */
+void usva (juce::Graphics& g, Area a, juce::Colour ink, const Values& value)
+{
+    juce::Random r (5);
+    g.setColour (ink);
+    for (float x = a.getX() + 3; x < a.getRight(); x += 9.5f)
+    {
+        const float tall = 17 + 16 * r.nextFloat(), half = tall * 0.24f;
+        Path p;
+        for (int k = 0; k < 3; ++k)
+        {
+            const float top = a.getBottom() - tall * (1 - 0.24f * static_cast<float> (k)), wide = half * (0.55f + 0.24f * static_cast<float> (k));
+            p.addTriangle (x - wide, top + tall * 0.44f, x + wide, top + tall * 0.44f, x, top);
+        }
+        p.addRectangle (x - 1, a.getBottom() - 8, 2, 8);
+        g.fillPath (p);
+    }
+    mist (g, a, value ("blend"), juce::Colour (0xffeef3f1).withMultipliedBrightness (juce::jmin (1.0f, 0.72f + ink.getBrightness())));
+}
+
 } // namespace
 
-void drawPedalArt (juce::Graphics& g, poljin::PedalType type, juce::Rectangle<float> area, juce::Colour ink_, juce::Colour ground)
+std::vector<std::string_view> printKnobs (poljin::PedalType t)
+{
+    using T = poljin::PedalType;
+    switch (t)
+    {
+        case T::Paine: return { "squeeze" };
+        case T::Pakkanen: return { "drive" };
+        case T::Kaiku: return { "repeats", "time" };
+        case T::Usva: return { "blend" };
+        default: return {};
+    }
+}
+
+void drawPrint (juce::Graphics& g, poljin::PedalType type, juce::Rectangle<float> area, juce::Colour ink_, juce::Colour ground, const std::function<float (std::string_view)>& given)
 {
     const juce::Graphics::ScopedSaveState state (g);
     g.reduceClipRegion (area.getSmallestIntegerContainer());
+    using T = poljin::PedalType;
+    if (! printKnobs (type).empty())
+    {
+        const float k = area.getHeight() / 36.0f;
+        g.addTransform (juce::AffineTransform::scale (k).translated (area.getX(), area.getY()));
+        const Area a { 0, 0, area.getWidth() / k, 36 };
+        const auto value = [&] (std::string_view id)
+        {
+            if (given) return given (id);
+            for (const auto& each : poljin::pedalInfo (type).knobs) if (each.id == id) return each.def;
+            return 0.0f;
+        };
+        if (type == T::Paine) paine (g, a, ink_, value);
+        else if (type == T::Pakkanen) pakkanen (g, a, ink_, value);
+        else if (type == T::Kaiku) kaiku (g, a, ink_, ground, value);
+        else usva (g, a, ink_, value);
+        return;
+    }
     // The sheet covers the area and keeps its shape.
     const float k = juce::jmax (area.getWidth() / w, area.getHeight() / h);
     g.addTransform (juce::AffineTransform::scale (k).translated (area.getCentreX() - w * k * 0.5f, area.getCentreY() - h * k * 0.5f));
-    const Ink ink { g, ink_, ground };
-    using T = poljin::PedalType;
+    const Ink ink { g, ink_, ground, juce::jmax (1.0f, 0.85f / k) };
     switch (type)
     {
         case T::Routa: return routa (ink);
-        case T::Paine: return paine (ink);
         case T::Isku: return isku (ink);
-        case T::Pakkanen: return pakkanen (ink);
         case T::Ahjo: return ahjo (ink);
         case T::Halla: return halla (ink);
         case T::Railo: return railo (ink);
@@ -433,38 +584,12 @@ void drawPedalArt (juce::Graphics& g, poljin::PedalType type, juce::Rectangle<fl
         case T::Tuisku: return tuisku (ink);
         case T::Revontuli: return revontuli (ink);
         case T::Napa: return napa (ink);
-        case T::Kaiku: return kaiku (ink);
-        case T::Usva: return usva (ink);
         case T::Hoyry: return hoyry (ink);
-        case T::Jarvenjaa: case T::Kaamos: case T::Kantele: break; // not drawn yet
-        case T::Count: break;
+        case T::Jarvenjaa: return jarvenjaa (ink);
+        case T::Kaamos: return kaamos (ink);
+        case T::Kantele: return kantele (ink);
+        case T::Paine: case T::Pakkanen: case T::Kaiku: case T::Usva: case T::Count: break; // above
     }
-}
-
-juce::Colour caseColour (poljin::PedalType type)
-{
-    static constexpr juce::uint32 paint[] {
-        0xff2a2f3a, // Routa: earth
-        0xff1c2f4e, // Paine: deep water
-        0xff3a3140, // Isku: bruise
-        0xff24465e, // Pakkanen: hard blue
-        0xff47292a, // Ahjo: cooling iron
-        0xff2f3d33, // Halla: grass
-        0xff1b3a4a, // Railo: ice wall
-        0xff35416a, // Kide: violet ice
-        0xff143443, // Avanto: black water
-        0xff3a4656, // Tuisku: blown snow
-        0xff2a2d58, // Revontuli: night sky
-        0xff20263f, // Napa: midwinter
-        0xff2c3a4c, // Kaiku: far hills
-        0xff34424a, // Usva: grey wood
-        0xff3b2f2e, // Höyry: warm soot
-        0xff2b4a58, // Järvenjää: deep ice
-        0xff191a33, // Kaamos: polar night
-        0xff4a3a28, // Kantele: birch and tar
-    };
-    static_assert (std::size (paint) == static_cast<std::size_t> (poljin::kNumPedalTypes));
-    return juce::Colour (paint[static_cast<int> (type)]);
 }
 
 } // namespace poljin::ui

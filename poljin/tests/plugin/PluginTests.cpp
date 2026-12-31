@@ -2,9 +2,6 @@
 #include "../AllocationCounter.h"
 #include "../Test.h"
 #include "../Tools.h"
-#include "../../tools/looks/Bench.h"
-#include "../../tools/looks/Enamel.h"
-#include "../../tools/looks/Fells.h"
 #include "plugin/PluginProcessor.h"
 #include "ui/Controls.h"
 #include "ui/Window.h"
@@ -49,13 +46,32 @@ bool same (const juce::AudioBuffer<float>& a, const juce::AudioBuffer<float>& b)
     return true;
 }
 
+/** The plugin's own board with a map of quick knobs that a test can set. */
+struct Mapped final : BoardModel, private juce::ChangeListener
+{
+    Mapped (BoardModel& b, QuickMap m) : board (b), map (std::move (m)) { board.addChangeListener (this); }
+    ~Mapped() override { board.removeChangeListener (this); }
+    BoardOrder order() const override { return board.order(); }
+    bool setOrder (const BoardOrder& o) override { return board.setOrder (o); }
+    bool canUndo() const override { return board.canUndo(); }
+    bool canRedo() const override { return board.canRedo(); }
+    void undo() override { board.undo(); }
+    void redo() override { board.redo(); }
+    juce::AudioProcessorValueTreeState& parameters() override { return board.parameters(); }
+    QuickMap quick() const override { return map; }
+    void changeListenerCallback (juce::ChangeBroadcaster*) override { sendSynchronousChangeMessage(); }
+    BoardModel& board;
+    QuickMap map;
+};
+
 /** A plugin with its window open. */
 struct Opened
 {
-    explicit Opened (const char* order, int w = ui::Window::width, int h = ui::Window::height)
+    explicit Opened (const char* order, int w = ui::Window::width, int h = ui::Window::height, const QuickMap* map = nullptr)
     {
         p.board().setOrder (board (order));
-        window.reset (dynamic_cast<ui::Window*> (p.createEditor()));
+        if (map != nullptr) mapped = std::make_unique<Mapped> (p.board(), *map);
+        window.reset (map != nullptr ? new ui::Window (p, *mapped, p.ownCabinet(), p.guitar()) : dynamic_cast<ui::Window*> (p.createEditor()));
         window->setVisible (true); // or nothing is found under a point
         window->setSize (w, h);
         settle();
@@ -75,13 +91,17 @@ struct Opened
     juce::Image picture() { return window->createComponentSnapshot (window->getLocalBounds()); }
 
     PluginProcessor p;
+    std::unique_ptr<Mapped> mapped;
     std::unique_ptr<ui::Window> window;
 };
+
+const QuickMap someMap { { { { "ped_pakkanen_1_drive", 0.4f }, { "amp_gain", 0.2f } }, { { "amp_bass", 0.3f }, { "ped_paine_1_blend", -0.2f } },
+                           { { "amp_treble", 0.3f }, { "amp_presence", 0.2f }, { "ped_pakkanen_1_tone", 0.2f } }, {}, { { "ped_kaiku_1_blend", 0.3f }, { "ped_usva_1_blend", 0.5f } } } };
 
 /** What the amp, the cabinet and 12 pedals together can be set to: every type is on one of the two. */
 constexpr const char* fullBoards[] { "routa.1 paine.1 isku.1 pakkanen.1 ahjo.1 halla.1 | railo.1 kide.1 avanto.1 tuisku.1 revontuli.1 napa.1",
                                      "paine.2 napa.2 | kaiku.1 kaiku.2 usva.1 usva.2 revontuli.2 tuisku.2 avanto.2 railo.2 halla.2 pakkanen.2",
-                                     "routa.2 isku.2 ahjo.2 kide.2 hoyry.1 | hoyry.2" };
+                                     "routa.2 isku.2 ahjo.2 kide.2 hoyry.1 | jarvenjaa.1 kaamos.1 kantele.1 hoyry.2 jarvenjaa.2 kaamos.2 kantele.2" };
 
 void eachIn (juce::Component& c, const std::function<void (juce::Component&)>& f)
 {
@@ -293,7 +313,7 @@ TEST ("plugin", "every parameter has a control that can be clicked, focused and 
         for (const auto& i : paramTable())
         {
             const juce::String id = ui::text (i.id);
-            if (id == "bypass" || id.startsWith ("quick_")) continue;
+            if (id == "bypass") continue;
             if (reached.count (&o.parameter (id)) == 0) std::cout << "    " << id << " can't be reached\n";
             CHECK (reached.count (&o.parameter (id)) == 1);
         }
@@ -922,36 +942,183 @@ TEST ("plugin", "a new pedal from the list lands where most players put it")
     }
 }
 
-/** The three looks to pick from, on the true window. POLJIN_PICTURES=<folder> keeps them as A.png, B.png and C.png at
-    twice the size, POLJIN_LOOK=A draws only one, and POLJIN_PICTURE_BOARD sets the board. */
-TEST ("plugin", "the look sketches draw the whole window with no text cut off")
+TEST ("plugin", "a quick knob says what it moves, and one that moves nothing is dim and says so")
 {
-    looks::Enamel a;
-    looks::Fells b;
-    looks::Bench c;
-    const auto env = [] (const char* name, const char* otherwise) { return juce::SystemStats::getEnvironmentVariable (name, otherwise); };
-    for (const auto& [name, style] : { std::pair<const char*, ui::Style*> { "A", &a }, { "B", &b }, { "C", &c } })
+    Opened o ("paine.1 pakkanen.1 | kaiku.1", ui::Window::width, ui::Window::height, &someMap);
+    auto& view = o.pedals();
+    const auto says = [&] (int i) { return view.quickKnob (i).getHelpText(); };
+    CHECK (says (0) == "Moves Pakkanen Drive and Amp Gain" && ! view.quickKnob (0).isDim());
+    CHECK (says (1) == "Moves Amp Bass, and turns down Paine Blend");
+    CHECK (says (2) == "Moves Amp Treble, Amp Presence and Pakkanen Tone");
+    CHECK (says (3) == "Motion has nothing to move on this board" && view.quickKnob (3).isDim());
+    CHECK (says (4) == "Moves Kaiku Blend"); // Usva isn't on the board
+    // It follows the board.
+    o.p.board().setOrder (board ("| usva.1"));
+    o.settle();
+    CHECK (says (0) == "Moves Amp Gain" && says (4) == "Moves Usva Blend");
+    // A plugin without a map
     {
-        if (! env ("POLJIN_LOOK", name).containsIgnoreCase (name)) continue;
-        ui::useStyle (style);
-        std::vector<ui::Written> all;
-        ui::written = &all;
-        {
-            Opened full (fullBoards[1], 900, 560);
-            full.picture();
-        }
-        {
-            Opened o (env ("POLJIN_PICTURE_BOARD", "paine.1 pakkanen.1 | kaiku.1 usva.1").toRawUTF8(), 2 * ui::Window::width, 2 * ui::Window::height);
-            for (const auto& [id, v] : { std::pair { "ped_pakkanen_1_drive", 0.45f }, { "ped_kaiku_1_repeats", 0.55f }, { "ped_usva_1_blend", 0.4f }, { "cab_blend", 0.35f }, { "amp_gain", 0.4f } }) set (o.p, id, v);
-            o.picture();
-            if (const auto folder = env ("POLJIN_PICTURES", ""); folder.isNotEmpty()) o.save (juce::File (folder).getChildFile (juce::String (name) + ".png"));
-        }
-        ui::written = nullptr;
-        ui::useStyle (nullptr);
-        for (const auto& w : all)
-        {
-            if (w.needed > w.room + 0.01f) std::cout << "    " << name << " cuts off: " << w.text << "\n";
-            CHECK (w.needed <= w.room + 0.01f);
-        }
+        Opened none ("pakkanen.1 |");
+        const QuickMap empty {};
+        for (int i = 0; i < kNumQuick; ++i) CHECK (none.pedals().quickKnob (i).isDim() == ! ui::quickMoves (i, none.p.board().quick(), none.p.board().order()));
+        CHECK (! ui::quickMoves (0, empty, none.p.board().order()));
     }
+    // It turns from the middle and goes back there.
+    for (int i = 0; i < kNumQuick; ++i)
+    {
+        auto& k = view.quickKnob (i);
+        const auto id = ui::text (paramTable()[static_cast<std::size_t> (ParamId::QuickDrive) + static_cast<std::size_t> (i)].id);
+        CHECK (juce::exactlyEqual (o.plain (id), 0.5f) && k.shownText() == "0" && k.getTitle() == "Quick " + ui::text (paramInfo (static_cast<ParamId> (static_cast<int> (ParamId::QuickDrive) + i)).name));
+        CHECK (k.getWantsKeyboardFocus() && o.window->getComponentAt (o.window->getLocalPoint (&k, k.getLocalBounds().getCentre())) == &k);
+        k.keyPressed (juce::KeyPress (juce::KeyPress::upKey));
+        CHECK (std::abs (o.plain (id) - 0.55f) < 1e-5f && k.shownText() == "+1.0");
+        k.keyPressed (juce::KeyPress (juce::KeyPress::homeKey));
+        CHECK (o.plain (id) <= 0.0f && k.shownText() == "-10");
+        k.mouseDoubleClick (mouse (k, {}, {}));
+        CHECK (juce::exactlyEqual (o.plain (id), 0.5f));
+    }
+    // However many it moves, the words fit.
+    QuickMap many;
+    for (int i = 0; i < kNumQuick; ++i)
+        for (const char* id : { "ped_revontuli_2_feedback", "ped_jarvenjaa_2_distance", "ped_routa_2_threshold", "ped_avanto_2_frequency", "ped_hoyry_2_pressure", "ped_usva_2_delay" })
+            many[static_cast<std::size_t> (i)].push_back ({ id, i % 2 == 0 ? 0.2f : -0.2f });
+    const auto all = board ("routa.2 | revontuli.2 jarvenjaa.2 avanto.2 hoyry.2 usva.2");
+    std::cout << "    " << ui::quickWords (0, many, all) << "\n    " << ui::quickWords (1, many, all, 3) << "\n";
+    CHECK (ui::quickWords (0, many, all, 1) == "Moves Revontuli 2 Feedback and 5 more" && ui::quickWords (1, many, all, 1) == "Turns down Revontuli 2 Feedback and 5 more");
+    Opened full ("routa.2 | revontuli.2 jarvenjaa.2 avanto.2 hoyry.2 usva.2", 900, 560, &many);
+    for (int i = 0; i < kNumQuick; ++i)
+    {
+        auto& k = full.pedals().quickKnob (i);
+        k.mouseEnter (mouse (k, {}, {}, {}));
+        std::vector<ui::Written> shown;
+        ui::written = &shown;
+        full.picture();
+        ui::written = nullptr;
+        k.mouseExit (mouse (k, {}, {}, {}));
+        const auto line = std::find_if (shown.begin(), shown.end(), [] (const ui::Written& w) { return w.text.contains ("Revontuli 2 Feedback"); });
+        CHECK (line != shown.end() && line->needed <= line->room);
+    }
+}
+
+/** As WCAG counts it. */
+static double contrast (juce::Colour a, juce::Colour b)
+{
+    const auto light = [] (juce::Colour c)
+    {
+        const auto one = [] (float v) { return v <= 0.04045f ? v / 12.92 : std::pow ((v + 0.055) / 1.055, 2.4); };
+        return 0.2126 * one (c.getFloatRed()) + 0.7152 * one (c.getFloatGreen()) + 0.0722 * one (c.getFloatBlue());
+    };
+    const double x = light (a) + 0.05, y = light (b) + 0.05;
+    return x > y ? x / y : y / x;
+}
+
+TEST ("plugin", "text stands out from its paint, on and off")
+{
+    double least = 100;
+    const auto check = [&] (const juce::String& what, juce::Colour words, juce::Colour on)
+    {
+        const double c = contrast (words, on);
+        least = std::min (least, c);
+        if (c < 4.5) std::cout << "    " << what << ": " << c << "\n";
+        CHECK (c >= 4.5);
+    };
+    std::vector<ui::Ground> grounds;
+    for (const bool lit : { true, false })
+    {
+        for (int i = 0; i < kNumPedalTypes; ++i) grounds.push_back ({ ui::Stand::Pedal, static_cast<PedalType> (i), lit });
+        grounds.push_back ({ ui::Stand::Amp, {}, lit });
+    }
+    grounds.push_back ({});
+    for (const auto& ground : grounds)
+    {
+        const auto s = ui::paintOf (ground);
+        const auto name = (ground.pedal ? ui::text (pedalInfo (*ground.pedal).name) : juce::String (ground.on == ui::Stand::Bar ? "Bar" : "Amp")) + (ground.lit ? "" : " off");
+        check (name + ", words", s.words, s.coat);
+        check (name + ", number on a knob", s.capWords, s.cap);
+        check (name + ", menu", juce::Colour (0xfffffaf0), s.well);
+        check (name + ", dim menu", juce::Colour (0xffb9b2a8), s.well);
+        if (! ground.pedal && ground.lit) check (name + ", plate", s.capWords, s.print);
+    }
+    using namespace ui::colours;
+    for (const auto c : { light, soft, dim }) check ("on felt", c, felt);
+    for (const auto c : { light, soft }) for (const auto on : { deep, raised, pressed }) check ("on a button", c, on);
+    check ("a button that is off", juce::Colour (0xffa58a70), felt);
+    check ("a dim microphone", deep, juce::Colour (0xffa08a64));
+    check ("a microphone in the hand", deep, lamp);
+    check ("the tuner", soft, juce::Colour (0xff2b2a2c));
+    CHECK_NEAR ("the least contrast", least, 12.8, 8.3);
+}
+
+TEST ("plugin", "a tile and the lamp in it look different when it is off, also without any color")
+{
+    Opened o ("pakkanen.1 |");
+    for (const char* id : { "amp_on", "ped_pakkanen_1_on" })
+    {
+        auto& tile = *o.pedals().tileAt (id[0] == 'a' ? 1 : 0);
+        const auto brightness = [&] { const auto i = tile.lamp()->createComponentSnapshot (tile.lamp()->getLocalBounds(), true, 4); return i.getPixelAt (56, 56).getPerceivedBrightness() - i.getPixelAt (56 + 32, 56).getPerceivedBrightness(); };
+        const auto words = [&] { std::vector<ui::Written> all; ui::written = &all; o.picture(); ui::written = nullptr; return std::count_if (all.begin(), all.end(), [] (const ui::Written& w) { return w.text == "Off" || w.text == "Amp off"; }); };
+        CHECK (words() == 0);
+        const float on = brightness();
+        set (o.p, id, 0);
+        CHECK (words() == 1);
+        CHECK (std::abs (on - brightness()) > 0.1f);
+        set (o.p, id, 1);
+    }
+}
+
+/** Times are of the machine and its other work, so the shortest of many counts. */
+TEST ("plugin", "a full board at twice its size is painted fast enough to turn a knob")
+{
+    Opened o (fullBoards[1], 2 * ui::Window::width, 2 * ui::Window::height, &someMap);
+    juce::Image screen (juce::Image::RGB, o.window->getWidth(), o.window->getHeight(), true);
+    const auto paint = [&] (const juce::RectangleList<int>* parts)
+    {
+        juce::Graphics g (screen);
+        if (parts != nullptr) g.reduceClipRegion (*parts);
+        const auto from = juce::Time::getHighResolutionTicks();
+        o.window->paintEntireComponent (g, true);
+        return juce::Time::highResolutionTicksToSeconds (juce::Time::getHighResolutionTicks() - from) * 1000;
+    };
+    std::cout << "    the first time, all of it: " << paint (nullptr) << " ms\n";
+    double all = 1000;
+    for (int i = 0; i < 10; ++i) all = std::min (all, paint (nullptr));
+    std::cout << "    all of it again: " << all << " ms\n";
+    double worst = 0;
+    juce::String slowest;
+    const auto turn = [&] (ui::Knob& k, const ui::Tile* tile)
+    {
+        juce::RectangleList<int> parts (o.window->getLocalArea (&k, k.getLocalBounds()));
+        if (tile != nullptr) parts.add (o.window->getLocalArea (tile, juce::Rectangle<int> (0, 40, ui::Tile::width, ui::Tile::headerHeight - 40))); // the print may follow
+        double least = 1000;
+        for (int i = 0; i < 12; ++i)
+        {
+            k.setValue (0.2 + 0.05 * i, juce::sendNotificationSync);
+            least = std::min (least, paint (&parts));
+        }
+        if (least > worst) { worst = least; slowest = k.getTitle(); }
+    };
+    for (int place = 0; place <= ui::lastPlace (o.p.board().order()); ++place)
+        for (auto& k : o.pedals().tileAt (place)->knobs()) turn (*k, o.pedals().tileAt (place));
+    for (int i = 0; i < kNumQuick; ++i) turn (o.pedals().quickKnob (i), nullptr);
+    std::cout << "    the slowest knob is " << slowest << "\n";
+    CHECK_NEAR ("a turn of the slowest knob, ms", worst, 0, 4);
+}
+
+/** POLJIN_PICTURES=<folder> keeps them: an empty board, 6 and 12 pedals in three sizes, with the tuner's and the input step's beside. */
+TEST ("plugin", "pictures of the look")
+{
+    for (const auto& [name, order] : { std::pair { "empty", "|" }, { "six", "paine.1 pakkanen.1 kantele.1 | kaamos.1 kaiku.1 jarvenjaa.1" }, { "twelve", fullBoards[0] }, { "twelve-b", fullBoards[2] } })
+        for (const int w : { 900, 1180, 2360 })
+        {
+            Opened o (order, w, w == 900 ? 560 : w * 740 / 1180, &someMap);
+            set (o.p, "quick_drive", 0.7f);
+            set (o.p, "quick_space", 0.38f);
+            set (o.p, "cab_blend", 0.35f);
+            if (juce::String (name) == "twelve") for (const char* id : { "ped_halla_1_on", "ped_kide_1_on", "ped_paine_1_on" }) set (o.p, id, 0);
+            if (juce::String (name) == "twelve-b") for (const char* id : { "amp_on", "cab_on", "ped_kaamos_2_on" }) set (o.p, id, 0);
+            if (juce::String (name) == "six") o.pedals().choose (1);
+            o.settle();
+            keep (o, ("look-" + juce::String (name) + "-" + juce::String (w) + ".png").toRawUTF8());
+            CHECK (o.picture().getWidth() == w);
+        }
 }

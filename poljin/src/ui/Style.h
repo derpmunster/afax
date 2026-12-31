@@ -4,8 +4,8 @@
 #include <functional>
 #include <optional>
 
-/** What draws the window. Controls and tiles say what they show and where, a style draws it, so another look moves
-    nothing. This one is the plain look; the sketches in tools/looks are the others. Window thread only. */
+/** How the window looks: painted metal boxes on a board of planks. Controls and tiles say what they show and where, and the
+    functions in `draw` paint it. Nothing here knows of a parameter. Window thread only. */
 namespace poljin::ui {
 
 enum class Stand { Bar, Pedal, Amp, Cabinet };
@@ -54,6 +54,7 @@ struct TileView
     juce::Point<int> at;        ///< on the board
     bool chosen = false, keys = false, lifted = false;
     std::function<float (std::string_view)> value; ///< of one of its knobs, 0 to 1
+    Still* print = nullptr;     ///< keeps the picture; only a pedal has one
 };
 
 struct SpeakerView
@@ -71,16 +72,18 @@ struct CardView
     juce::Rectangle<float> area;
     int left = 0;               ///< how many of the two are still on the shelf
     bool over = false, chosen = false, keys = false;
+    Still* print = nullptr;
 };
 
 struct BoardView
 {
-    juce::Rectangle<float> area, shelf, shelfTitle;
+    juce::Rectangle<float> area, shelf;
+    float divider = 0;          ///< between the quick knobs and the shelf
     juce::Path signal;          ///< from the string to the output, behind the tiles
     juce::Point<float> input, output;
     std::optional<juce::Rectangle<float>> landing;
     bool overShelf = false;     ///< a pedal is held over it
-    juce::Rectangle<float> row[2]; ///< where tiles can stand
+    Still* wood = nullptr;
 };
 
 struct TunerView
@@ -91,6 +94,7 @@ struct TunerView
     int octave = 0;
     float cents = 0;            ///< -50 to 50
     bool inTune = false;
+    Still* wood = nullptr;
 };
 
 struct StepView
@@ -100,34 +104,28 @@ struct StepView
     std::optional<float> progress {}; ///< 0 to 1, while it listens
 };
 
-class Style
-{
-public:
-    enum class Ink { Strong, Normal, Quiet };
+/** The paint of what a control stands on. */
+struct Paint { juce::Colour coat, print, words, cap, capWords, well; };
+Paint paintOf (const Ground&);
 
-    virtual ~Style() = default;
-
-    virtual void bar (juce::Graphics&, juce::Rectangle<float>);
-    virtual void strip (juce::Graphics&, juce::Rectangle<float>); ///< above the bar, only in the app
-    virtual void board (juce::Graphics&, const BoardView&);
-    virtual void tile (juce::Graphics&, const TileView&);
-    virtual void tileFrame (juce::Graphics&, const TileView&); ///< over everything on it
-    virtual void card (juce::Graphics&, const CardView&);
-    virtual void knob (juce::Graphics&, const KnobView&);
-    virtual void lamp (juce::Graphics&, const Ground&, juce::Rectangle<float>, bool on, bool over, bool keys);
-    virtual void menu (juce::Graphics&, const MenuView&);
-    virtual void level (juce::Graphics&, const LevelView&);
-    virtual void speaker (juce::Graphics&, const SpeakerView&);
-    virtual void mic (juce::Graphics&, const Ground&, juce::Rectangle<float>, int number, bool dim, bool busy, bool keys);
-    virtual void button (juce::Graphics&, juce::Rectangle<float>, const juce::String&, bool enabled, bool over, bool down, bool keys);
-    virtual void tuner (juce::Graphics&, const TunerView&);
-    virtual void step (juce::Graphics&, const StepView&);
-    /** Words that lie on the board itself or on the shelf's title line. */
-    virtual juce::Colour ink (Ink) const;
-};
-
-Style& style() noexcept;
-/** For the sketches and tests. Nothing brings the plain one back. The style has to outlive the window. */
-void useStyle (Style*) noexcept;
+namespace draw {
+void bar (juce::Graphics&, juce::Rectangle<float>);
+void strip (juce::Graphics&, juce::Rectangle<float>); ///< above the bar, only in the app
+void board (juce::Graphics&, const BoardView&);
+void plate (juce::Graphics&, juce::Rectangle<float> middleOf, const juce::String&, float size); ///< words that lie on the wood
+void tile (juce::Graphics&, const TileView&);
+void tileFrame (juce::Graphics&, const TileView&); ///< over everything on it
+void card (juce::Graphics&, const CardView&);
+void knob (juce::Graphics&, const KnobView&);
+void lamp (juce::Graphics&, const Ground&, juce::Rectangle<float>, bool on, bool over, bool keys);
+void menu (juce::Graphics&, const MenuView&);
+void level (juce::Graphics&, const LevelView&);
+void speaker (juce::Graphics&, const SpeakerView&);
+void mic (juce::Graphics&, juce::Rectangle<float>, int number, bool dim, bool busy, bool keys);
+void button (juce::Graphics&, juce::Rectangle<float>, const juce::String&, bool enabled, bool over, bool down, bool keys);
+void tuner (juce::Graphics&, const TunerView&);
+juce::Rectangle<int> tunerStrip (juce::Rectangle<float> area); ///< all that moves while a note stays the same
+void step (juce::Graphics&, const StepView&);
+} // namespace draw
 
 } // namespace poljin::ui

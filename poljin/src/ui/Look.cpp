@@ -1,6 +1,7 @@
 // From Takatalvi's ui/Look.cpp at 38f3e2b, changed for Poljin.
 #include "Look.h"
 #include <UiFonts.h>
+#include <cmath>
 
 namespace poljin::ui {
 
@@ -35,11 +36,16 @@ juce::Font font (float size, bool strong)
 LookAndFeel::LookAndFeel()
 {
     using namespace juce;
-    setColour (PopupMenu::backgroundColourId, colours::panel);
-    setColour (PopupMenu::textColourId, colours::frost);
+    setColour (PopupMenu::backgroundColourId, colours::felt);
+    setColour (PopupMenu::textColourId, colours::light);
     setColour (PopupMenu::headerTextColourId, colours::dim);
-    setColour (PopupMenu::highlightedBackgroundColourId, colours::line);
-    setColour (PopupMenu::highlightedTextColourId, colours::frost);
+    setColour (PopupMenu::highlightedBackgroundColourId, colours::pressed);
+    setColour (PopupMenu::highlightedTextColourId, colours::light);
+    setColour (AlertWindow::backgroundColourId, colours::felt);
+    setColour (AlertWindow::textColourId, colours::light);
+    setColour (AlertWindow::outlineColourId, colours::brass);
+    setColour (juce::TextButton::buttonColourId, colours::raised);
+    setColour (juce::TextButton::textColourOffId, colours::light);
 }
 
 juce::Typeface::Ptr LookAndFeel::getTypefaceForFont (const juce::Font& f)
@@ -49,14 +55,14 @@ juce::Typeface::Ptr LookAndFeel::getTypefaceForFont (const juce::Font& f)
 
 void LookAndFeel::drawPopupMenuBackgroundWithOptions (juce::Graphics& g, int w, int h, const juce::PopupMenu::Options&)
 {
-    g.fillAll (colours::panel);
-    g.setColour (colours::edge);
+    g.fillAll (colours::felt);
+    g.setColour (colours::brass);
     g.drawRect (0, 0, w, h);
 }
 
 void LookAndFeel::drawCornerResizer (juce::Graphics& g, int w, int h, bool over, bool dragging)
 {
-    g.setColour (over || dragging ? colours::soft : colours::faint);
+    g.setColour (over || dragging ? colours::light : colours::dim);
     const auto a = static_cast<float> (w), b = static_cast<float> (h);
     for (const float k : { 0.35f, 0.65f })
         g.drawLine (a * k, b - 2.0f, a - 2.0f, b * k, 1.4f);
@@ -66,15 +72,36 @@ void write (juce::Graphics& g, const juce::String& s, juce::Rectangle<float> are
 {
     if (written != nullptr && s.isNotEmpty())
         written->push_back ({ s, juce::GlyphArrangement::getStringWidth (f, s), area.getWidth(), f.getHeightInPoints() });
+    if (! g.clipRegionIntersects (area.getSmallestIntegerContainer())) return; // laying out letters costs more than drawing them
     g.setFont (f);
     g.setColour (c);
     g.drawText (s, area, j, true);
 }
 
-void drawFocusRing (juce::Graphics& g, juce::Rectangle<float> area, float corner)
+void drawFocusRing (juce::Graphics& g, juce::Rectangle<float> area, float corner, juce::Colour c)
 {
-    g.setColour (colours::frost);
+    g.setColour (c);
     g.drawRoundedRectangle (area.reduced (1.0f), corner, 2.0f);
+}
+
+void Still::draw (juce::Graphics& g, juce::Rectangle<float> area, const juce::String& key, const std::function<void (juce::Graphics&)>& paint)
+{
+    if (area.isEmpty() || ! g.clipRegionIntersects (area.getSmallestIntegerContainer())) return;
+    const float scale = g.getInternalContext().getPhysicalPixelScaleFactor();
+    const int w = juce::roundToInt (std::ceil (area.getWidth() * scale)), h = juce::roundToInt (std::ceil (area.getHeight() * scale));
+    if (! image_.isValid() || image_.getWidth() != w || image_.getHeight() != h || ! juce::approximatelyEqual (scale, scale_) || key != key_)
+    {
+        image_ = juce::Image (juce::Image::ARGB, w, h, true);
+        scale_ = scale;
+        key_ = key;
+        juce::Graphics on (image_);
+        on.addTransform (juce::AffineTransform::translation (-area.getX(), -area.getY()).scaled (scale));
+        paint (on);
+    }
+    const juce::Graphics::ScopedSaveState state (g);
+    g.setImageResamplingQuality (juce::Graphics::lowResamplingQuality); // pixel for pixel, also where the place falls between two
+    g.setOpacity (1.0f);
+    g.drawImageTransformed (image_, juce::AffineTransform::scale (1.0f / scale).translated (area.getX(), area.getY()));
 }
 
 } // namespace poljin::ui

@@ -31,7 +31,7 @@ void Choice::paintButton (juce::Graphics& g, bool over, bool down)
     v.over = over;
     v.down = down;
     v.keys = hasKeyboardFocus (false);
-    ui::style().menu (g, v);
+    ui::draw::menu (g, v);
 }
 
 void Choice::clicked()
@@ -70,10 +70,10 @@ void SoundButton::update()
 void SoundButton::paintButton (juce::Graphics& g, bool over, bool down)
 {
     const auto area = getLocalBounds().toFloat();
-    ui::style().button (g, area, getButtonText(), isEnabled(), over, down, hasKeyboardFocus (false));
+    ui::draw::button (g, area, getButtonText(), isEnabled(), over, down, hasKeyboardFocus (false));
     if (sound_.isOn() || ! isEnabled() || hasKeyboardFocus (false)) return;
-    g.setColour (colours::accent);
-    g.drawRoundedRectangle (area.reduced (1.0f), 6.0f, 2.0f);
+    g.setColour (colours::lamp);
+    g.drawRoundedRectangle (area.reduced (1.0f), 4.0f, 2.0f);
 }
 
 void SoundButton::clicked()
@@ -258,9 +258,9 @@ void SoundCard::paint (juce::Graphics& g)
 {
     ui::StepView v;
     v.area = getLocalBounds().toFloat();
-    ui::style().step (g, v); // the card alone
+    ui::draw::step (g, v); // the card alone
     auto area = getLocalBounds().toFloat().reduced (static_cast<float> (kEdge), 0);
-    write (g, getTitle(), area.withTrimmedTop (16).withHeight (26), font (17, true), colours::frost);
+    write (g, getTitle(), area.withTrimmedTop (16).withHeight (26), font (17, true), colours::light);
     write (g, welcome_ ? "Plug your guitar into your audio interface, and choose it here. Play, and the bar moves."
                        : "Choose where your guitar comes in and where you listen.", area.withTrimmedTop (42).withHeight (20), font (14), colours::soft);
     write (g, welcome_ ? "Then turn your speakers down, or put on headphones, and turn the sound on." : "Less delay needs a smaller buffer. If it crackles, choose a bigger one.",
@@ -272,16 +272,16 @@ void SoundCard::paint (juce::Graphics& g)
     const auto track = meter_.toFloat();
     write (g, "Your guitar", track.withX (area.getX()).withWidth (kLabel - 12.0f).expanded (0, 8), font (14), colours::soft);
     g.setColour (colours::edge);
-    g.fillRoundedRectangle (track, 4);
+    g.fillRect (track);
     if (level_ > 0)
     {
-        g.setColour (colours::accent);
-        g.fillRoundedRectangle (track.withWidth (juce::jmax (8.0f, track.getWidth() * level_)), 4);
+        g.setColour (colours::lamp);
+        g.fillRect (track.withWidth (track.getWidth() * level_));
     }
     auto below = juce::Rectangle<float> (area.getX() + kLabel, track.getBottom() + 12, area.getWidth() - kLabel, 20);
     if (const double ms = sound_.delayMs(); ms > 0)
         write (g, "About " + juce::String (juce::jmax (1, juce::roundToInt (ms))) + " ms from your string to your ear", below, font (14), colours::soft);
-    if (warning_.isNotEmpty()) write (g, warning_, below.withX (area.getX()).withWidth (area.getWidth()).translated (0, 28), font (14, true), colours::frost);
+    if (warning_.isNotEmpty()) write (g, warning_, below.withX (area.getX()).withWidth (area.getWidth()).translated (0, 28), font (14, true), colours::light);
 }
 
 void SoundCard::visibilityChanged()
@@ -316,8 +316,8 @@ bool SoundCard::keyPressed (const juce::KeyPress& key)
 //==============================================================================
 void View::Strip::paint (juce::Graphics& g)
 {
-    ui::style().strip (g, getLocalBounds().toFloat());
-    write (g, words, room.toFloat(), font (14), ui::style().ink (ui::Style::Ink::Normal));
+    ui::draw::strip (g, getLocalBounds().toFloat());
+    write (g, words, room.toFloat(), font (14), colours::soft);
 }
 
 View::View (Session& s) : session_ (s), sound_button_ (s.sound()), card_ (s.sound())
@@ -458,7 +458,7 @@ void View::askToSave()
 }
 
 //==============================================================================
-AppWindow::AppWindow (Session& s, bool onDesktop) : DocumentWindow ("Poljin", colours::night, allButtons, onDesktop), session_ (s)
+AppWindow::AppWindow (Session& s, bool onDesktop) : DocumentWindow ("Poljin", colours::felt, allButtons, onDesktop), session_ (s)
 {
     setUsingNativeTitleBar (true);
     setContentOwned (new View (s), true);

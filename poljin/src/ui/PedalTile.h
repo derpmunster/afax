@@ -74,7 +74,7 @@ protected:
     juce::AudioProcessorValueTreeState& state_;
 
 private:
-    TileView view() const;
+    TileView view();
 
     /** Hovering over a knob is still hovering over the pedal. */
     struct Watch final : juce::MouseListener
@@ -92,6 +92,8 @@ private:
     juce::ParameterAttachment on_;
     juce::Point<int> target_;
     juce::Point<float> at_;
+    Still print_;
+    std::vector<std::unique_ptr<juce::ParameterAttachment>> onPrint_; ///< the knobs that the picture follows
     bool chosen_ = false, lifted_ = false, lit_ = true;
 };
 

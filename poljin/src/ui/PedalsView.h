@@ -1,13 +1,19 @@
 // From Takatalvi's ui/PedalsView.h at 38f3e2b, changed for Poljin.
 #pragma once
+#include <array>
 #include "BoardEdit.h"
 #include "BoardModel.h"
 #include "PedalTile.h"
 
 namespace poljin::ui {
 
+/** What a quick knob moves, in plain words. Without `most`, all of it. */
+juce::String quickWords (int quick, const poljin::QuickMap&, const poljin::BoardOrder&, int most = static_cast<int> (poljin::kMostTargets));
+/** Whether it moves anything at all on this board. */
+bool quickMoves (int quick, const poljin::QuickMap&, const poljin::BoardOrder&);
+
 /** The pedalboards. The signal goes from the string through the pedals, the amp and its cabinet to the
-    output, in two rows that are read like text, and below them lies the shelf with all pedals that are not in use.
+    output, in two rows that are read like text. Below them stand the five quick knobs, and the shelf with all pedals that are not in use.
 
     The model has the only true order. A drag shows what would happen and commits one order when it lands. */
 class PedalsView final : public juce::Component,
@@ -44,7 +50,9 @@ public:
     void choose (int place);
     juce::String message() const { return message_; }
     juce::String shownHint() const { return hint_; }
+    Knob& quickKnob (int i) const noexcept { return *quick_[static_cast<std::size_t> (i)]; }
     CabinetTile& cabinet() const noexcept { return *cabinet_; }
+    /** With the quick knobs. A pedal that is let go anywhere on it is put back. */
     juce::Rectangle<int> shelfBounds() const { return getLocalBounds().removeFromBottom (shelfHeight); }
 
 private:
@@ -91,9 +99,10 @@ private:
     juce::Rectangle<int> cellBounds (int place) const { return { cell (place).x, cell (place).y, Tile::width, Tile::height }; }
     juce::Path signal() const;
     int lastCell() const { return count_ + 1 + (drag_ && drag_->place >= 0 ? 1 : 0); }
-    juce::String words() const; ///< for the shelf's title line
+    juce::String words (float room) const; ///< for the line over the quick knobs and the shelf
 
-    static constexpr int top = 8, shelfHeight = 130, titleHeight = 28, gapX = 10, gapY = 12, capWidth = 49;
+    static constexpr int top = 8, shelfHeight = 136, titleHeight = 27, gapX = 10, gapY = 10, capWidth = 49;
+    static constexpr int cardColumns = 9, quickWidth = 78; ///< the shelf has two rows
 
     BoardModel& model_;
     std::vector<std::unique_ptr<PedalTile>> tiles_; ///< as in the order, and the one from the shelf that is in the hand
@@ -101,10 +110,12 @@ private:
     std::unique_ptr<CabinetTile> cabinet_;
     std::vector<std::unique_ptr<Tile>> leaving_;
     std::vector<std::unique_ptr<Card>> cards_;
+    std::array<std::unique_ptr<Knob>, static_cast<std::size_t> (kNumQuick)> quick_;
+    Still wood_;
     TextButton undo_ { "Undo" }, redo_ { "Redo" };
     std::optional<Drag> drag_;
     bool spent_ = false; ///< the drag was called off, and the button is still down
-    int chosen_ = -1, chosenCard_ = -1, columns_ = 7, count_ = 0;
+    int chosen_ = -1, chosenCard_ = -1, attended_ = -1, columns_ = 7, count_ = 0;
     juce::String message_, hint_;
     double messageLeft_ = 0, lastTick_ = 0;
     bool moving_ = false;

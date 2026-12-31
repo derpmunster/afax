@@ -2,6 +2,7 @@
 #pragma once
 #include <juce_audio_processors/juce_audio_processors.h>
 #include "engine/Pedals.h"
+#include "engine/Quick.h"
 
 namespace poljin {
 
@@ -13,6 +14,9 @@ public:
     ~BoardModel() override = default;
 
     virtual BoardOrder order() const = 0;
+
+    /** What the five quick knobs move on this board. A change of it is told as a change of the order is. */
+    virtual poljin::QuickMap quick() const { return {}; }
 
     /** One step of undo. Orders that break a rule (a pedal twice, more than 12) are refused with false. */
     virtual bool setOrder (const BoardOrder&) = 0;

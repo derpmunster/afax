@@ -1,6 +1,7 @@
 // From Takatalvi's ui/Look.h at 38f3e2b, changed for Poljin.
 #pragma once
 #include <juce_gui_basics/juce_gui_basics.h>
+#include <functional>
 #include <string_view>
 #include <vector>
 
@@ -9,10 +10,10 @@ namespace poljin::ui {
 
 inline juce::String text (std::string_view s) { return juce::String::fromUTF8 (s.data(), static_cast<int> (s.size())); }
 
-/** Polar night. The accent shows only what is active: a lamp, a place to land, a knob in the hand. */
+/** Wood, felt, brass and enamel. `lamp` marks only what is on or moving, and `tuned` only a string that is in tune. */
 namespace colours {
-inline const juce::Colour night { 0xff080c17 }, well { 0xff0b111f }, dusk { 0xff0d1424 }, panel { 0xff131c30 }, line { 0xff24304a }, edge { 0xff3a4c70 },
-    frost { 0xffe8f0fa }, soft { 0xffb9c9e2 }, dim { 0xff8fa3c0 }, faint { 0xff5a6c8c }, accent { 0xff4df0b4 };
+inline const juce::Colour deep { 0xff17120f }, felt { 0xff2a1a11 }, line { 0xff4d3222 }, raised { 0xff432b1d }, pressed { 0xff5e4330 }, edge { 0xff6d5747 },
+    light { 0xfffff3df }, soft { 0xfff0dcbf }, dim { 0xffc9ad8f }, brass { 0xffd9c9a3 }, lamp { 0xffff7a56 }, tuned { 0xffa5cf6e };
 }
 
 /** size is the height of the em in the window's own units, as in a drawing program. */
@@ -38,6 +39,19 @@ struct Written { juce::String text; float needed, room, size; };
 inline std::vector<Written>* written = nullptr;
 
 /** Says where the keys go. */
-void drawFocusRing (juce::Graphics&, juce::Rectangle<float>, float corner);
+void drawFocusRing (juce::Graphics&, juce::Rectangle<float>, float corner, juce::Colour);
+
+/** A costly part of the window that seldom changes, kept as pixels in the size and scale it was last shown in. Whoever shows it owns it. */
+class Still
+{
+public:
+    /** `paint` draws in the same coordinates as `area`. It is called again only for another key, size or scale. */
+    void draw (juce::Graphics&, juce::Rectangle<float> area, const juce::String& key, const std::function<void (juce::Graphics&)>& paint);
+
+private:
+    juce::Image image_;
+    juce::String key_;
+    float scale_ = 0;
+};
 
 } // namespace poljin::ui

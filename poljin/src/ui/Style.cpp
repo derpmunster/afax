@@ -1,388 +1,509 @@
-// The plain look. The knob, the lamp and the cards are from Takatalvi's window at 38f3e2b, without its glow.
+// Look A of the three sketches of phase 1, which Eetu picked: a board of planks with painted metal boxes on it.
+// The knob, the menu and the speaker began in Takatalvi's window at 38f3e2b.
 #include "Style.h"
 #include "PedalArt.h"
+#include <cmath>
 
 namespace poljin::ui {
 
+using juce::Colour;
+using juce::Graphics;
 using juce::Justification;
-using juce::MathConstants;
+using juce::Path;
+using Area = juce::Rectangle<float>;
+using P = juce::Point<float>;
 
 namespace {
 
-Style* chosen = nullptr;
-const juce::Colour ampPaint { 0xff1a2234 };
+constexpr float turnFrom = juce::MathConstants<float>::pi * 1.25f, turnAll = juce::MathConstants<float>::pi * 1.5f;
+constexpr float boxSide = 4; ///< what is seen of the lower side of a box
+const Colour faded { 0xffcfcac2 };
 
-juce::Colour paintOf (const Ground& g)
+struct Coat { juce::uint32 coat, print, words, cap; };
+constexpr Coat coats[] {
+    { 0xff6b5442, 0xffa58a6c, 0xfffff4e2, 0xff2b2019 }, // Routa: earth
+    { 0xff1d4a78, 0xff6fa3cf, 0xfff4f8fc, 0xfff2e9d8 }, // Paine: deep water
+    { 0xffb23a2c, 0xfff0a48c, 0xfffff5ee, 0xff2a1210 }, // Isku: red
+    { 0xffb4d9e8, 0xff2d6f94, 0xff0d2a3a, 0xff14394d }, // Pakkanen: ice
+    { 0xffd5702a, 0xff5b2310, 0xff2a0f05, 0xff2a1a14 }, // Ahjo: glowing iron
+    { 0xff8fa35c, 0xff3f4f22, 0xff182007, 0xff26301a }, // Halla: meadow
+    { 0xff13404c, 0xff7fc0cc, 0xffeefafc, 0xffd8e6e8 }, // Railo: ice wall
+    { 0xffdcd5ea, 0xff6a57a0, 0xff231a3d, 0xff3a2e5e }, // Kide: violet ice
+    { 0xff0f6b6b, 0xff8fd3cb, 0xfff1fffd, 0xfff0e8d6 }, // Avanto: black water
+    { 0xffc3cad1, 0xff55626f, 0xff18202a, 0xff2d3742 }, // Tuisku: blown snow
+    { 0xff4b3a86, 0xff8fe0b4, 0xfff6f2ff, 0xfff0ecfa }, // Revontuli: night sky
+    { 0xff232f52, 0xffa9b8e6, 0xfff2f5ff, 0xffe6e9f4 }, // Napa: midwinter
+    { 0xffe2ae38, 0xff6a4209, 0xff2c1a02, 0xff33200a }, // Kaiku: autumn hill
+    { 0xff93aba4, 0xff2f4a45, 0xff10201d, 0xff24403b }, // Usva: mist
+    { 0xff3a3432, 0xffd9a15a, 0xfffff6ea, 0xffe9ddc8 }, // Höyry: soot and brass
+    { 0xff3a6272, 0xffd3eef4, 0xfff4fcff, 0xfff0f6f6 }, // Järvenjää: the lake under the ice
+    { 0xff14162a, 0xffd3dcfa, 0xfff4f1ff, 0xffc6cbee }, // Kaamos: polar night, and one lit window
+    { 0xffecdcb8, 0xff7d4a20, 0xff2a1808, 0xff5e3417 }, // Kantele: birch
+};
+static_assert (std::size (coats) == static_cast<std::size_t> (kNumPedalTypes));
+
+Area disc (P c, float d) { return Area (d, d).withCentre (c); }
+
+/** Kaamos stays night there. */
+Colour behindPrint (const Paint& s, PedalType t) { return s.coat.interpolatedWith (s.print, t == PedalType::Kaamos ? 0.09f : 0.28f); }
+
+void chevron (Graphics& g, P c, Colour colour)
 {
-    if (! g.pedal) return ampPaint;
-    const auto c = caseColour (*g.pedal);
-    return g.lit ? c : c.withMultipliedSaturation (0.5f).withMultipliedBrightness (0.6f);
+    Path p;
+    p.addTriangle (c.x - 4.5f, c.y - 2.5f, c.x + 4.5f, c.y - 2.5f, c.x, c.y + 3.0f);
+    g.setColour (colour);
+    g.fillPath (p);
 }
 
-void chevron (juce::Graphics& g, juce::Point<float> c, juce::Colour colour)
+void planks (Graphics& g, Area a)
 {
-    juce::Path p;
-    p.startNewSubPath (c + juce::Point<float> (-3.5f, -1.75f));
-    p.lineTo (c + juce::Point<float> (0, 1.75f));
-    p.lineTo (c + juce::Point<float> (3.5f, -1.75f));
-    g.setColour (colour);
-    g.strokePath (p, juce::PathStrokeType (1.6f));
+    constexpr float tall = 67;
+    g.setColour (Colour (0xff3d2415));
+    g.fillRect (a);
+    juce::Random r (7);
+    for (float y = a.getY(); y < a.getBottom(); y += tall)
+    {
+        const auto plank = Area (a.getX(), y, a.getWidth(), tall - 3).getIntersection (a);
+        g.setColour (Colour (0xff8a5a36).interpolatedWith (Colour (0xff9c6a42), r.nextFloat() * 0.7f));
+        g.fillRect (plank);
+        const Graphics::ScopedSaveState state (g);
+        g.reduceClipRegion (plank.getSmallestIntegerContainer());
+        Path lines;
+        for (int i = 0; i < 4; ++i)
+        {
+            const float y0 = plank.getY() + tall * (0.12f + 0.23f * static_cast<float> (i)), bow = r.nextFloat() * 5 + 2, at = a.getWidth() * r.nextFloat();
+            for (float x = 0; x <= a.getWidth() + 24; x += 24)
+            {
+                const P p { a.getX() + x, y0 + bow * std::exp (-(x - at) * (x - at) / 16000.0f) + std::sin (x / 170 + static_cast<float> (i)) };
+                if (x <= 0) lines.startNewSubPath (p); else lines.lineTo (p);
+            }
+        }
+        g.setColour (Colour (0xff7a4d2c));
+        g.strokePath (lines, juce::PathStrokeType (1.2f));
+    }
+}
+
+void wood (Graphics& g, Area a, Still* still)
+{
+    if (still != nullptr) still->draw (g, a, {}, [&] (Graphics& on) { planks (on, a); });
+    else planks (g, a);
+}
+
+/** A box seen from above, with its lower side. */
+void box (Graphics& g, Area a, float corner, Colour coat)
+{
+    g.setColour (coat.darker (0.55f));
+    g.fillRoundedRectangle (a, corner);
+    g.setColour (coat);
+    g.fillRoundedRectangle (a.withTrimmedBottom (boxSide), corner);
+}
+
+bool touches (const Graphics& g, Area a) { return g.clipRegionIntersects (a.getSmallestIntegerContainer()); }
+
+/** True if one of its straight parts is to be drawn. The area round all of them is the whole board. */
+bool touches (const Graphics& g, const Path& p, float width)
+{
+    for (juce::PathFlatteningIterator i (p); i.next();)
+        if (touches (g, Area (P (i.x1, i.y1), P (i.x2, i.y2)).expanded (width))) return true;
+    return false;
 }
 
 } // namespace
 
-Style& style() noexcept { static Style plain; return chosen != nullptr ? *chosen : plain; }
-void useStyle (Style* s) noexcept { chosen = s; }
-
-juce::Colour Style::ink (Ink i) const { return i == Ink::Strong ? colours::frost : i == Ink::Normal ? colours::soft : colours::dim; }
-
-//==============================================================================
-void Style::bar (juce::Graphics& g, juce::Rectangle<float> area)
+Paint paintOf (const Ground& ground)
 {
-    g.setColour (colours::dusk);
-    g.fillRect (area);
-    g.setColour (colours::line);
-    g.fillRect (area.withTop (area.getBottom() - 1.0f));
-    write (g, "POLJIN", area.withTrimmedLeft (24.0f), font (17.0f, true).withExtraKerningFactor (0.18f), colours::frost);
+    Paint s;
+    if (ground.pedal)
+    {
+        const auto& c = coats[static_cast<std::size_t> (*ground.pedal)];
+        s = { Colour (c.coat), Colour (c.print), Colour (c.words), Colour (c.cap), Colour (c.cap).getPerceivedBrightness() > 0.5f ? Colour (0xff1b1b1f) : Colour (0xfffffaf0), {} };
+    }
+    else
+        s = { ground.on == Stand::Bar ? colours::felt : Colour (0xff2b2a2c), colours::brass, colours::light, colours::brass, Colour (0xff1d1a14), {} };
+    if (! ground.lit) // all are dark then, so that one glance is enough
+    {
+        const auto fade = [] (Colour c, float most) { return c.withMultipliedSaturation (0.35f).withBrightness (juce::jmin (c.getBrightness() * 0.55f, most)); };
+        s = { fade (s.coat, 0.27f), fade (s.print, 0.5f), faded, Colour (0xff3a3836), faded, {} };
+    }
+    s.well = s.coat.interpolatedWith (Colour (0xff0c0a09), 0.82f);
+    return s;
 }
 
-void Style::strip (juce::Graphics& g, juce::Rectangle<float> area)
+namespace draw {
+
+//============================================================================== the board
+void bar (Graphics& g, Area area)
 {
-    g.setColour (colours::well);
+    g.setColour (colours::felt);
     g.fillRect (area);
-    g.setColour (colours::line);
-    g.fillRect (area.withTop (area.getBottom() - 1.0f));
+    write (g, "POLJIN", area.withTrimmedLeft (24), font (17, true).withExtraKerningFactor (0.18f), colours::light);
 }
 
-void Style::board (juce::Graphics& g, const BoardView& v)
+void strip (Graphics& g, Area area)
 {
-    g.fillAll (colours::night);
-    if (v.landing)
-    {
-        g.setColour (colours::accent.withAlpha (0.10f));
-        g.fillRoundedRectangle (*v.landing, 8.0f);
-        g.setColour (colours::accent);
-        g.drawRoundedRectangle (*v.landing, 8.0f, 2.0f);
-    }
-    g.setColour (colours::soft);
-    g.strokePath (v.signal.createPathWithRoundedCorners (6.0f), juce::PathStrokeType (2.0f));
+    g.setColour (colours::deep);
+    g.fillRect (area);
+}
 
-    juce::Path strings; // the guitar's
-    for (const float bow : { -7.0f, -2.5f, 2.5f, 7.0f })
-    {
-        strings.startNewSubPath (v.input.x, v.input.y - 20.0f);
-        strings.quadraticTo (v.input.x + bow * 2.0f, v.input.y, v.input.x, v.input.y + 20.0f);
-    }
-    g.strokePath (strings, juce::PathStrokeType (1.2f));
-    write (g, "Input", { v.input.x - 23.0f, v.input.y + 24.0f, 46.0f, 18.0f }, font (13.0f), colours::soft, Justification::centred);
-    juce::Path arrow;
-    arrow.addTriangle (v.output.x - 6.0f, v.output.y - 7.0f, v.output.x - 6.0f, v.output.y + 7.0f, v.output.x + 6.0f, v.output.y);
-    g.fillPath (arrow);
-    write (g, "Output", { v.output.x - 24.0f, v.output.y + 24.0f, 48.0f, 18.0f }, font (13.0f), colours::soft, Justification::centred);
+void plate (Graphics& g, Area middleOf, const juce::String& words, float size)
+{
+    const auto f = font (size);
+    const auto a = Area (juce::GlyphArrangement::getStringWidth (f, words) + 14, size + 7).withCentre (middleOf.getCentre());
+    g.setColour (colours::felt);
+    g.fillRoundedRectangle (a, 3);
+    write (g, words, a, f, colours::light, Justification::centred);
+}
 
-    g.setColour (colours::dusk);
+void board (Graphics& g, const BoardView& v)
+{
+    wood (g, v.area.withBottom (v.shelf.getY()), v.wood);
+    if (touches (g, v.signal, 8))
+    {
+        g.setColour (colours::deep);
+        g.strokePath (v.signal.createPathWithRoundedCorners (8), juce::PathStrokeType (7));
+    }
+    for (const auto& [c, words] : { std::pair { v.input, "Input" }, { v.output, "Output" } })
+    {
+        if (! touches (g, Area (60, 100).withCentre (c))) continue;
+        g.setColour (colours::deep);
+        g.fillEllipse (disc (c, 24));
+        g.setColour (Colour (0xffd8d5cf));
+        g.fillEllipse (disc (c, 16));
+        g.setColour (colours::deep);
+        g.fillEllipse (disc (c, 7));
+        const auto label = Area (48, 19).withCentre (c + P (0, 27));
+        g.setColour (colours::felt);
+        g.fillRoundedRectangle (label, 3);
+        write (g, words, label, font (13), colours::light, Justification::centred);
+    }
+    if (v.landing) { g.setColour (colours::light); g.drawRoundedRectangle (*v.landing, 11, 3); }
+    g.setColour (colours::felt);
     g.fillRect (v.shelf);
-    g.setColour (v.overShelf ? colours::accent : colours::line);
-    g.fillRect (v.shelf.withHeight (v.overShelf ? 2.0f : 1.0f));
+    g.setColour (v.overShelf ? colours::light : colours::line);
+    g.fillRect (v.shelf.withHeight (3));
+    g.setColour (colours::line);
+    g.fillRect (v.divider, v.shelf.getY() + 34, 1.5f, v.shelf.getHeight() - 44);
 }
 
-void Style::tile (juce::Graphics& g, const TileView& v)
+void tile (Graphics& g, const TileView& v)
 {
-    const auto area = v.area.reduced (0.5f);
-    const float corner = v.ground.pedal ? 8.0f : 3.0f;
-    const auto top = paintOf (v.ground), body = top.interpolatedWith (colours::dusk, 0.62f);
-    juce::Path shape;
-    shape.addRoundedRectangle (area, corner);
-    g.setColour (body);
-    g.fillPath (shape);
+    const auto s = paintOf (v.ground);
+    box (g, v.area, v.ground.pedal ? 11.0f : 4.0f, s.coat);
+    if (v.ground.pedal)
     {
-        const juce::Graphics::ScopedSaveState state (g);
-        g.reduceClipRegion (shape);
-        g.setColour (top);
-        g.fillRect (v.header);
-        if (v.ground.pedal)
-            drawPedalArt (g, *v.ground.pedal, v.picture, v.ground.lit ? colours::soft : colours::faint, top);
+        juce::String key = v.ground.lit ? "1" : "0";
+        for (const auto id : printKnobs (*v.ground.pedal)) key << ' ' << juce::roundToInt (v.value (id) * 250.0f);
+        const auto back = behindPrint (s, *v.ground.pedal);
+        g.setColour (back);
+        g.fillRect (v.picture);
+        v.print->draw (g, v.picture, key, [&] (Graphics& on) { drawPrint (on, *v.ground.pedal, v.picture, s.print, back, v.value); });
+        if (! v.ground.lit) plate (g, v.picture, "Off", 13);
     }
-    write (g, v.name, v.nameArea, font (17.0f, true), v.ground.lit ? colours::frost : colours::dim);
-    write (g, v.kind, v.kindArea, font (13.0f), v.ground.lit ? colours::soft : colours::dim);
-    g.setColour (v.ground.pedal ? top.brighter (v.ground.lit ? 0.55f : 0.25f) : v.ground.lit ? colours::dim : colours::faint);
-    g.strokePath (shape, juce::PathStrokeType (v.ground.pedal ? 1.0f : 1.4f));
-}
-
-void Style::tileFrame (juce::Graphics& g, const TileView& v)
-{
-    if (! v.lifted && ! v.chosen) return;
-    g.setColour (v.lifted ? colours::accent : v.keys ? colours::frost : colours::faint);
-    g.drawRoundedRectangle (v.area.reduced (1.0f), v.ground.pedal ? 8.0f : 3.0f, 2.0f);
-}
-
-void Style::card (juce::Graphics& g, const CardView& v)
-{
-    const auto front = v.area.reduced (0.5f).withTrimmedTop (4.0f).withTrimmedRight (4.0f);
-    const auto c = caseColour (v.type), body = c.interpolatedWith (colours::dusk, 0.62f);
-    const auto foot = front.withTop (front.getBottom() - 39.0f);
-    const auto face = [&] (juce::Rectangle<float> r, bool top)
+    else if (v.ground.lit)
     {
-        juce::Path shape;
-        shape.addRoundedRectangle (r, 5.0f);
-        g.setColour (body);
-        g.fillPath (shape);
-        if (top)
-        {
-            const juce::Graphics::ScopedSaveState state (g);
-            g.reduceClipRegion (shape);
-            g.setColour (c);
-            g.fillRect (r.withBottom (foot.getY()));
-            drawPedalArt (g, v.type, r.withBottom (foot.getY()), colours::soft, c);
-        }
-        g.setColour (v.over && v.left > 0 ? colours::frost : c.brighter (0.55f));
-        g.strokePath (shape, juce::PathStrokeType (1.0f));
-    };
-    if (v.left == 0)
-    {
-        juce::Path outline, dashes;
-        outline.addRoundedRectangle (front, 5.0f);
-        const float pattern[] { 3.0f, 4.0f };
-        juce::PathStrokeType (1.0f).createDashedStroke (dashes, outline, pattern, 2);
-        g.setColour (colours::edge);
-        g.fillPath (dashes);
-    }
-    if (v.left == 2) face (front.translated (4.0f, -4.0f), false);
-    if (v.left > 0) face (front, true);
-    write (g, text (poljin::pedalInfo (v.type).name), foot.withHeight (21.0f), font (13.0f, true), v.left > 0 ? colours::frost : colours::dim, Justification::centred);
-    write (g, v.left > 0 ? juce::String (v.left) + " left" : juce::String ("In use"), foot.withTrimmedTop (19.0f), font (13.0f), v.left > 0 ? colours::soft : colours::dim, Justification::centred);
-    if (v.chosen)
-    {
-        g.setColour (v.keys ? colours::frost : colours::faint);
-        g.drawRoundedRectangle (front.reduced (0.5f), 5.0f, 2.0f);
-    }
-}
-
-//==============================================================================
-void Style::knob (juce::Graphics& g, const KnobView& v)
-{
-    const auto c = v.ring.getCentre();
-    const float radius = v.ring.getWidth() * 0.5f - 3.2f; // the tip of the arc stays inside
-    const float from = MathConstants<float>::pi * 1.25f, all = MathConstants<float>::pi * 1.5f;
-    const juce::PathStrokeType stroke { 2.6f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded };
-    g.setColour (colours::well);
-    g.fillEllipse (v.ring.reduced (4.0f));
-    juce::Path track, lit;
-    track.addCentredArc (c.x, c.y, radius, radius, 0.0f, from, from + all, true);
-    g.setColour (colours::edge);
-    g.strokePath (track, stroke);
-    lit.addCentredArc (c.x, c.y, radius, radius, 0.0f, from + all * juce::jmin (v.rest, v.part), from + all * juce::jmax (v.rest, v.part) + 0.001f, true);
-    g.setColour (v.busy ? colours::accent : v.dim ? colours::faint : colours::soft);
-    g.strokePath (lit, stroke);
-    if (v.hasRest)
-    {
-        g.setColour (v.dim && ! v.busy ? colours::faint : colours::dim);
-        g.drawLine ({ c.getPointOnCircumference (radius + 2.6f, from + all * v.rest), c.getPointOnCircumference (radius - 3.6f, from + all * v.rest) }, 1.6f);
-    }
-    const auto light = v.dim && ! v.busy ? colours::dim : colours::frost;
-    g.setColour (light);
-    g.fillEllipse (juce::Rectangle<float> (5.6f, 5.6f).withCentre (c.getPointOnCircumference (radius, from + all * v.part)));
-    write (g, v.value, v.ring, font (juce::jlimit (13.0f, 15.0f, v.ring.getWidth() * 0.32f), true), light, Justification::centred);
-    write (g, v.name, v.nameArea, font (v.nameSize), v.busy ? colours::frost : v.dim ? colours::dim : colours::soft, Justification::centred);
-    if (v.keys) drawFocusRing (g, v.area, 5.0f);
-}
-
-void Style::lamp (juce::Graphics& g, const Ground&, juce::Rectangle<float> area, bool on, bool over, bool keys)
-{
-    const auto disc = [c = area.getCentre()] (float d) { return juce::Rectangle<float> (d, d).withCentre (c); };
-    g.setColour (colours::night);
-    g.fillEllipse (disc (17.0f));
-    g.setColour (on ? colours::accent : over ? colours::faint : colours::line);
-    g.fillEllipse (disc (10.0f));
-    g.setColour (over ? colours::frost : colours::dim);
-    g.drawEllipse (disc (17.0f), 1.4f);
-    if (keys) drawFocusRing (g, area, 5.0f);
-}
-
-void Style::menu (juce::Graphics& g, const MenuView& v)
-{
-    auto area = v.area.reduced (0.5f);
-    g.setColour (v.down ? colours::line : colours::well);
-    g.fillRoundedRectangle (area, 5.0f);
-    g.setColour (v.over ? colours::dim : colours::edge);
-    g.drawRoundedRectangle (area, 5.0f, 1.0f);
-    const auto colour = v.dim ? colours::dim : colours::frost;
-    if (v.caption.isNotEmpty()) write (g, v.caption, v.area.withWidth (22.0f), font (13.0f, true), v.dim ? colours::dim : colours::soft, Justification::centred);
-    if (v.list)
-    {
-        chevron (g, { area.getRight() - 9.0f, area.getCentreY() }, v.dim ? colours::faint : colours::soft);
-        write (g, v.text, v.area.withTrimmedLeft (v.caption.isEmpty() ? 7.0f : 24.0f).withTrimmedRight (14.0f), font (13.0f), colour);
+        g.setColour (s.print);
+        g.fillRoundedRectangle (Area (6, 6, v.area.getWidth() - 42, 25), 2);
     }
     else
     {
-        const float n = static_cast<float> (v.places), w = 9.0f, gap = 4.0f;
-        auto words = v.area.withTrimmedBottom (4.0f);
-        if (v.caption.isNotEmpty()) words = words.withTrimmedLeft (22.0f).withTrimmedRight (4.0f);
-        float x = words.getCentreX() - (n * w + (n - 1) * gap) * 0.5f;
-        for (int i = 0; i < v.places; ++i, x += w + gap)
-        {
-            g.setColour (i != v.place ? colours::edge : v.dim ? colours::faint : colours::frost);
-            g.fillRect (x, area.getBottom() - 4.5f, w, 2.0f);
-        }
-        write (g, v.text, words, font (13.0f), colour, Justification::centred);
+        g.setColour (s.words);
+        g.drawRoundedRectangle (Area (6, 6, v.area.getWidth() - 42, 25).reduced (0.6f), 2, 1.2f);
     }
-    if (v.keys) drawFocusRing (g, v.area, 5.0f);
+    write (g, v.name, v.nameArea, font (17, true), v.ground.pedal ? s.words : s.capWords);
+    write (g, v.kind, v.kindArea, font (13), s.words);
 }
 
-void Style::level (juce::Graphics& g, const LevelView& v)
+/** Two lines, a dark one and a light one, so that it is seen on the wood and on every paint. */
+void tileFrame (Graphics& g, const TileView& v)
 {
-    write (g, v.name, v.nameArea, font (13.0f), v.dim ? colours::dim : colours::soft);
-    write (g, v.value, v.valueArea, font (13.0f), v.dim ? colours::dim : colours::frost, Justification::centredRight);
+    if (! v.lifted && ! v.chosen) return;
+    const float corner = v.ground.pedal ? 11.0f : 4.0f, width = v.lifted || v.keys ? 3.0f : 1.5f;
+    g.setColour (colours::deep);
+    g.drawRoundedRectangle (v.area.reduced (width * 0.5f + 0.75f), corner, width + 1.5f);
+    g.setColour (colours::light);
+    g.drawRoundedRectangle (v.area.reduced (width * 0.5f), corner, width);
+}
+
+/** A small box, and a second one behind it if both are on the shelf. */
+void card (Graphics& g, const CardView& v)
+{
+    const auto s = paintOf ({ Stand::Pedal, v.type, true });
+    const auto a = v.area.withTrimmedTop (4).withTrimmedRight (4);
+    const auto picture = a.withTrimmedBottom (20);
+    constexpr float corner = 6;
+    if (v.left == 2) { g.setColour (s.coat.interpolatedWith (colours::light, 0.35f)); g.fillRoundedRectangle (a.translated (4, -4), corner); }
+    if (v.left > 0)
+    {
+        g.setColour (colours::felt); // keeps the two apart
+        g.fillRoundedRectangle (a.translated (1.5f, -1.5f), corner);
+        Path shape;
+        shape.addRoundedRectangle (a, corner);
+        g.setColour (s.coat);
+        g.fillPath (shape);
+        const Graphics::ScopedSaveState state (g);
+        g.reduceClipRegion (shape);
+        const auto back = behindPrint (s, v.type);
+        g.setColour (back);
+        g.fillRect (picture);
+        v.print->draw (g, picture, {}, [&] (Graphics& on) { drawPrint (on, v.type, picture, s.print, back, {}); });
+    }
+    else
+    {
+        g.setColour (colours::edge);
+        g.drawRoundedRectangle (a.reduced (0.75f), corner, 1.5f);
+        write (g, "In use", picture.translated (0, 3), font (13), colours::dim, Justification::centred);
+    }
+    write (g, text (pedalInfo (v.type).name), a.withTop (picture.getBottom()), font (13, true), v.left > 0 ? s.words : colours::dim, Justification::centred);
+    if (v.chosen || v.over)
+    {
+        const float width = v.chosen ? 3.0f : 1.5f;
+        g.setColour (colours::light);
+        g.drawRoundedRectangle (a.reduced (width * 0.5f), corner, width);
+    }
+}
+
+//============================================================================== controls
+void knob (Graphics& g, const KnobView& v)
+{
+    const auto s = paintOf (v.ground);
+    const auto c = v.ring.getCentre();
+    const float r = v.ring.getWidth() * 0.5f, k = juce::jmax (1.0f, r / 23.0f); // a big one is the same drawing, larger
+    const bool empty = v.ground.on == Stand::Bar && v.dim;                      // a quick knob that moves nothing has no cap
+    g.setColour (empty ? colours::dim : s.words);
+    for (int i = 0; i <= 10; ++i) // the printed scale
+    {
+        const float a = turnFrom + turnAll * static_cast<float> (i) / 10;
+        g.drawLine ({ c.getPointOnCircumference (r - 0.5f, a), c.getPointOnCircumference (r - (i % 5 == 0 ? 3.6f : 2.6f) * k, a) }, (i % 5 == 0 ? 1.8f : 1.0f) * k);
+    }
+    const float at = turnFrom + turnAll * v.part;
+    if (v.hasRest && std::abs (v.part - v.rest) > 0.002f)
+    {
+        const float rest = turnFrom + turnAll * v.rest;
+        Path moved;
+        moved.addCentredArc (c.x, c.y, r - 2.2f * k, r - 2.2f * k, 0, juce::jmin (rest, at), juce::jmax (rest, at), true);
+        g.setColour (empty ? colours::dim : colours::lamp);
+        g.strokePath (moved, juce::PathStrokeType (3.2f * k));
+    }
+    const auto cap = disc (c, 2 * r - 8.5f * k);
+    const auto on = empty ? colours::dim : s.capWords;
+    g.setColour (empty ? colours::edge : s.cap);
+    if (empty) g.drawEllipse (cap.reduced (0.75f), 1.5f); else g.fillEllipse (cap);
+    g.setColour (on);
+    g.drawLine ({ c.getPointOnCircumference (r - 4.2f * k, at), c.getPointOnCircumference (r - 6.8f * k, at) }, 4.0f * k);
+    write (g, v.value, v.ring, font (k > 1.2f ? 18.0f : 13.0f, true), on, Justification::centred);
+    write (g, v.name, v.nameArea, font (v.nameSize, k > 1.2f), empty ? colours::dim : s.words, Justification::centred);
+    if (v.busy) { g.setColour (empty ? colours::dim : s.words); g.drawEllipse (disc (c, 2 * r - 7 * k), 1.6f); }
+    if (v.keys) drawFocusRing (g, v.area, 4, s.words);
+}
+
+/** A foot switch. On, it is metal with a lit lamp in it; off, only its ring is left. */
+void lamp (Graphics& g, const Ground& ground, Area a, bool lit, bool over, bool keys)
+{
+    const auto c = a.getCentre();
+    const auto metal = Colour (over ? 0xffffffff : 0xffc9c6c0);
+    g.setColour (Colour (0xff1a1614));
+    g.fillEllipse (disc (c, 23));
+    g.setColour (metal);
+    if (lit)
+    {
+        g.fillEllipse (disc (c, 20));
+        g.setColour (Colour (0xff1a1614));
+        g.fillEllipse (disc (c, 13));
+        g.setColour (Colour (0xffff5a36));
+        g.fillEllipse (disc (c, 9.5f));
+    }
+    else
+        g.drawEllipse (disc (c, 18.5f), 1.5f);
+    if (keys) drawFocusRing (g, a, 4, paintOf (ground).words);
+}
+
+void menu (Graphics& g, const MenuView& v)
+{
+    const auto s = paintOf (v.ground);
+    const auto a = v.area.reduced (0.75f);
+    const auto words = v.dim ? Colour (0xffb9b2a8) : Colour (0xfffffaf0);
+    g.setColour (v.down ? colours::raised : s.well);
+    g.fillRoundedRectangle (a, 4);
+    g.setColour (v.over ? words : v.ground.on == Stand::Bar ? colours::edge : s.well);
+    g.drawRoundedRectangle (a, 4, 1.2f);
+    if (v.caption.isNotEmpty()) write (g, v.caption, v.area.withWidth (22), font (13, true), words, Justification::centred);
+    if (v.list)
+    {
+        chevron (g, { a.getRight() - 9.5f, a.getCentreY() }, words);
+        write (g, v.text, v.area.withTrimmedLeft (v.caption.isEmpty() ? 7.0f : 24.0f).withTrimmedRight (14), font (13), words);
+    }
+    else
+    {
+        auto in = v.area.withTrimmedBottom (4);
+        if (v.caption.isNotEmpty()) in = in.withTrimmedLeft (22).withTrimmedRight (4);
+        const float n = static_cast<float> (v.places);
+        float x = in.getCentreX() - (n * 9 + (n - 1) * 4) * 0.5f;
+        for (int i = 0; i < v.places; ++i, x += 13)
+        {
+            const bool here = i == v.place;
+            g.setColour (! here ? Colour (0xff8d857c) : v.dim ? words : colours::lamp);
+            g.fillRect (x, a.getBottom() - (here ? 5.0f : 4.0f), 9.0f, here ? 3.0f : 1.4f);
+        }
+        write (g, v.text, in, font (13), words, Justification::centred);
+    }
+    if (v.keys) drawFocusRing (g, v.area, 4, words);
+}
+
+void level (Graphics& g, const LevelView& v)
+{
+    const auto words = v.dim ? Colour (0xffb9b2a8) : colours::light;
+    write (g, v.name, v.nameArea, font (13), words);
+    write (g, v.value, v.valueArea, font (13), words, Justification::centredRight);
     g.setColour (colours::edge);
-    g.fillRoundedRectangle (v.track, 2.0f);
+    g.fillRect (v.track);
     const float x = v.track.getX() + v.track.getWidth() * v.part;
-    g.setColour (v.dim ? colours::faint : colours::soft);
-    g.fillRoundedRectangle (v.track.withRight (x), 2.0f);
-    g.setColour (v.over ? colours::accent : v.dim ? colours::dim : colours::frost);
-    g.fillEllipse (juce::Rectangle<float> (11.0f, 11.0f).withCentre ({ x, v.track.getCentreY() }));
-    if (v.keys) drawFocusRing (g, v.area, 5.0f);
+    g.setColour (words);
+    g.fillRect (v.track.withRight (x));
+    const auto handle = Area (8, 16).withCentre ({ x, v.track.getCentreY() });
+    g.setColour (v.over ? Colour (0xffffffff) : v.dim ? Colour (0xff8f877c) : colours::brass);
+    g.fillRoundedRectangle (handle, 2);
+    g.setColour (colours::deep);
+    g.drawRoundedRectangle (handle, 2, 1.4f);
+    if (v.keys) drawFocusRing (g, v.area, 4, words);
 }
 
 /** Half a speaker seen from above: the middle of the cone on the left, its edge on the right, the room below. */
-void Style::speaker (juce::Graphics& g, const SpeakerView& v)
+void speaker (Graphics& g, const SpeakerView& v)
 {
     const auto a = v.area;
-    g.setColour (colours::well);
-    g.fillRoundedRectangle (a, 4.0f);
-    const float front = v.travel.getY() - 13.0f, left = v.travel.getX(), right = v.travel.getRight();
-    const auto main = v.dim ? colours::faint : colours::soft;
-    if (v.words.isNotEmpty())
-        write (g, v.words, a.withBottom (front).reduced (6.0f, 0.0f), font (13.0f), colours::soft, Justification::centred);
-    else
-    {
-        juce::Path back, cone, cap;
-        back.startNewSubPath (a.getX() + 4.0f, a.getY() + 4.0f);
-        back.lineTo (a.getRight() - 4.0f, a.getY() + 4.0f);
-        if (v.openBack)
-        {
-            const float dashes[] { 5.0f, 5.0f };
-            juce::PathStrokeType (1.6f).createDashedStroke (back, juce::Path (back), dashes, 2);
-            g.setColour (main);
-            g.fillPath (back);
-        }
-        else
-        {
-            g.setColour (main);
-            g.strokePath (back, juce::PathStrokeType (1.6f));
-        }
-        cone.startNewSubPath (a.getX() + 1.0f, a.getY() + 12.0f);
-        cone.lineTo (left + 10.0f, a.getY() + 12.0f);
-        cone.lineTo (right - 6.0f, front - 2.0f);
-        cone.lineTo (a.getRight() - 1.0f, front - 2.0f);
-        cap.startNewSubPath (a.getX() + 1.0f, front - 7.0f);
-        cap.quadraticTo (left + 12.0f, front - 7.0f, left + 18.0f, a.getY() + 14.0f);
-        g.strokePath (cone, juce::PathStrokeType (2.0f));
-        g.strokePath (cap, juce::PathStrokeType (1.4f));
-    }
-    g.setColour (colours::edge);
-    g.fillRect (a.getX() + 1.0f, front, a.getWidth() - 2.0f, 1.0f);
+    const float front = v.travel.getY() - 13, left = v.travel.getX(), right = v.travel.getRight();
+    g.setColour (v.dim ? Colour (0xff6d6257) : Colour (0xffb99b68)); // the floor in front of it
+    g.fillRect (a);
+    g.setColour (colours::deep);
+    g.fillRect (a.withBottom (front + 3));
+    if (v.words.isNotEmpty()) { write (g, v.words, a.withBottom (front).reduced (6, 0), font (13), colours::light, Justification::centred); return; }
+    Path cone, cap;
+    cone.startNewSubPath (a.getX(), front);
+    cone.lineTo (a.getX(), a.getY() + 11);
+    cone.lineTo (left + 10, a.getY() + 11);
+    cone.lineTo (right - 6, front - 3);
+    cone.lineTo (a.getRight(), front - 3);
+    cone.lineTo (a.getRight(), front);
+    cone.closeSubPath();
+    g.setColour (v.dim ? Colour (0xff6d6257) : colours::brass);
+    g.fillPath (cone);
+    cap.startNewSubPath (a.getX(), a.getY() + 11);
+    cap.lineTo (left + 14, a.getY() + 11);
+    cap.quadraticTo (left + 12, front - 7, a.getX(), front - 7);
+    cap.closeSubPath();
+    g.setColour (v.dim ? Colour (0xff4a4339) : Colour (0xff7a6a4c));
+    g.fillPath (cap);
+    g.setColour (v.dim ? Colour (0xff8f877c) : colours::brass); // its back, open or closed
+    for (float x = a.getX(); x < a.getRight(); x += v.openBack ? 12.0f : a.getWidth())
+        g.fillRect (Area (x, a.getY(), v.openBack ? 7.0f : a.getWidth(), 3).getIntersection (a));
 }
 
-void Style::mic (juce::Graphics& g, const Ground&, juce::Rectangle<float> area, int number, bool dim, bool busy, bool keys)
+void mic (Graphics& g, Area area, int number, bool dim, bool busy, bool keys)
 {
-    const auto r = area.withSizeKeepingCentre (18.0f, 18.0f);
-    g.setColour (busy ? colours::accent : dim ? colours::dim : number == 1 ? colours::frost : colours::well);
+    const auto r = area.withSizeKeepingCentre (18, 18);
+    const bool dark = number == 1 && ! dim && ! busy;
+    g.setColour (dim ? Colour (0xffa08a64) : busy ? colours::lamp : dark ? colours::deep : colours::light);
     g.fillEllipse (r);
-    g.setColour (busy ? colours::accent : dim ? colours::dim : colours::frost);
-    g.drawEllipse (r.reduced (0.7f), 1.4f);
-    write (g, juce::String (number), r, font (13.0f, true), busy || dim || number == 1 ? colours::night : colours::frost, Justification::centred);
-    if (keys) drawFocusRing (g, area, 5.0f);
+    g.setColour (colours::deep);
+    g.drawEllipse (r.reduced (0.8f), 1.6f);
+    write (g, juce::String (number), r, font (13, true), dark ? colours::light : colours::deep, Justification::centred);
+    if (keys) drawFocusRing (g, area, 4, colours::deep);
 }
 
-void Style::button (juce::Graphics& g, juce::Rectangle<float> area, const juce::String& words, bool enabled, bool over, bool down, bool keys)
+/** One that can't be pressed now is flat. */
+void button (Graphics& g, Area a, const juce::String& words, bool enabled, bool over, bool down, bool keys)
 {
-    g.setColour (down ? colours::line : colours::panel);
-    g.fillRoundedRectangle (area.reduced (0.5f), 6.0f);
-    g.setColour (enabled ? colours::edge : colours::line);
-    g.drawRoundedRectangle (area.reduced (0.5f), 6.0f, 1.2f);
-    write (g, words, area, font (13.0f, true), ! enabled ? colours::faint : over ? colours::frost : colours::soft, Justification::centred);
-    if (keys) drawFocusRing (g, area, 6.0f);
+    if (enabled)
+    {
+        g.setColour (down ? colours::pressed : colours::raised);
+        g.fillRoundedRectangle (a, 4);
+    }
+    write (g, words, a, font (13, true), ! enabled ? Colour (0xffa58a70) : over ? Colour (0xffffffff) : colours::light, Justification::centred);
+    if (keys) drawFocusRing (g, a, 4, colours::light);
 }
 
-//==============================================================================
-/** To be read from two meters: the note, a strip with a needle, and words. In tune, the box in the middle fills, a check mark
-    stands by the words and the needle is as wide as the box, so that nobody has to tell colors apart. */
-void Style::tuner (juce::Graphics& g, const TunerView& v)
+//============================================================================== the tuner and the input step
+static Area scaleOf (Area area) { return Area (900, 90).withCentre ({ area.getCentreX(), 430 }); }
+juce::Rectangle<int> tunerStrip (Area area) { return scaleOf (area).expanded (16, 14).getSmallestIntegerContainer(); }
+
+/** To be read from two meters: the note, a scale with a needle, and words. In tune, the box in the middle fills, a check mark stands by
+    the words and the needle is as wide as the box, so that nobody has to tell colors apart. */
+void tuner (Graphics& g, const TunerView& v)
 {
-    g.fillAll (colours::night);
+    wood (g, v.area, v.wood);
+    const auto body = v.area.reduced (24, 8).withHeight (juce::jmin (v.area.getHeight() - 16, 660.0f));
+    const auto coat = Colour (0xff2b2a2c);
+    box (g, body, 4, coat);
     const auto c = v.area.getCentre();
-    write (g, v.silence, v.area.withHeight (28.0f).translated (0, 22.0f).reduced (140.0f, 0), font (18.0f), colours::soft, Justification::centred);
+    write (g, v.silence, v.area.withHeight (28).translated (0, 22).reduced (140, 0), font (18), colours::soft, Justification::centred);
 
     if (v.playing)
     {
-        const auto big = font (250.0f, true), small = font (80.0f, true);
+        const auto big = font (250, true), small = font (80, true);
         const auto octave = juce::String (v.octave);
-        const float w = juce::GlyphArrangement::getStringWidth (big, v.note) + 4.0f, o = juce::GlyphArrangement::getStringWidth (small, octave) + 4.0f;
-        const juce::Rectangle<float> note { c.x - w * 0.5f, 70.0f, w, 270.0f }; // the letter stays in the middle, whatever the octave
-        write (g, v.note, note, big, colours::frost, Justification::centred);
-        write (g, octave, { note.getRight() + 10.0f, 230.0f, o, 90.0f }, small, colours::soft);
+        const float w = juce::GlyphArrangement::getStringWidth (big, v.note) + 4, o = juce::GlyphArrangement::getStringWidth (small, octave) + 4;
+        const Area note { c.x - w * 0.5f, 70, w, 270 }; // the letter stays in the middle, whatever the octave
+        write (g, v.note, note, big, colours::light, Justification::centred);
+        write (g, octave, { note.getRight() + 10, 230, o, 90 }, small, colours::soft);
     }
     else
-        write (g, "Play one string", { c.x - 400.0f, 150.0f, 800.0f, 90.0f }, font (64.0f, true), colours::soft, Justification::centred);
+        write (g, "Play one string", { c.x - 400, 150, 800, 90 }, font (64, true), colours::light, Justification::centred);
 
-    const auto strip = juce::Rectangle<float> (900.0f, 90.0f).withCentre ({ c.x, 430.0f });
-    const auto at = [&] (float cents) { return strip.getCentreX() + cents / 50.0f * strip.getWidth() * 0.5f; };
-    const auto box = strip.withLeft (at (-3.0f)).withRight (at (3.0f)).expanded (0, 10.0f);
-    g.setColour (colours::well);
-    g.fillRoundedRectangle (strip.expanded (12.0f, 0), 8.0f);
-    g.setColour (colours::edge);
-    g.drawRoundedRectangle (strip.expanded (12.0f, 0), 8.0f, 1.4f);
+    const auto scale = scaleOf (v.area);
+    const auto at = [&] (float cents) { return scale.getCentreX() + cents / 50 * scale.getWidth() * 0.5f; };
+    const auto middle = scale.withLeft (at (-3)).withRight (at (3)).expanded (0, 10);
+    g.setColour (colours::deep);
+    g.fillRoundedRectangle (scale.expanded (12, 0), 4);
+    g.setColour (colours::brass);
     for (int cents = -50; cents <= 50; cents += 10)
         if (cents != 0)
-        {
-            const float tall = cents % 50 == 0 ? 50.0f : 26.0f;
-            g.fillRect (juce::Rectangle<float> (3.0f, tall).withCentre ({ at (static_cast<float> (cents)), strip.getCentreY() }));
-        }
+            g.fillRect (Area (3, cents % 50 == 0 ? 50.0f : 26.0f).withCentre ({ at (static_cast<float> (cents)), scale.getCentreY() }));
     const bool good = v.playing && v.inTune;
-    if (good) { g.setColour (colours::accent); g.fillRoundedRectangle (box, 6.0f); }
-    else if (v.playing)
+    g.setColour (good ? colours::tuned : colours::deep);
+    g.fillRoundedRectangle (middle, 4);
+    g.setColour (v.playing ? colours::light : colours::dim);
+    g.drawRoundedRectangle (middle, 4, good ? 5.0f : 3.0f);
+    if (v.playing && ! good)
     {
-        g.setColour (colours::frost);
-        g.fillRoundedRectangle (juce::Rectangle<float> (14.0f, strip.getHeight()).withCentre ({ at (v.cents), strip.getCentreY() }), 5.0f);
+        g.setColour (colours::lamp);
+        g.fillRoundedRectangle (Area (14, scale.getHeight()).withCentre ({ at (v.cents), scale.getCentreY() }), 4);
     }
-    g.setColour (v.playing ? colours::frost : colours::faint);
-    g.drawRoundedRectangle (box, 6.0f, good ? 5.0f : 3.0f);
-    const auto end = [&] (const char* s, float x) { write (g, s, juce::Rectangle<float> (120.0f, 26.0f).withCentre ({ x, strip.getBottom() + 24.0f }), font (20.0f), colours::soft, Justification::centred); };
-    end ("Flat", at (-46.0f));
-    end ("Sharp", at (46.0f));
+    for (const auto& [words, cents] : { std::pair { "Flat", -46.0f }, { "Sharp", 46.0f } })
+        write (g, words, Area (120, 26).withCentre ({ at (cents), scale.getBottom() + 24 }), font (20), colours::soft, Justification::centred);
 
     if (! v.playing) return;
-    const auto f = font (52.0f, true);
-    const float needed = juce::GlyphArrangement::getStringWidth (f, v.words) + 4.0f, mark = good ? 70.0f : 0.0f;
-    const juce::Rectangle<float> words { c.x - (needed + mark) * 0.5f + mark, 530.0f, needed, 70.0f };
-    write (g, v.words, words, f, colours::frost);
+    const auto f = font (52, true);
+    const float needed = juce::GlyphArrangement::getStringWidth (f, v.words) + 4, mark = good ? 70.0f : 0.0f;
+    const Area words { c.x - (needed + mark) * 0.5f + mark, 530, needed, 70 };
+    write (g, v.words, words, f, colours::light);
     if (good)
     {
-        juce::Path check;
-        const float x = words.getX() - mark + 4.0f, y = words.getCentreY();
-        check.startNewSubPath (x, y + 2.0f);
-        check.lineTo (x + 16.0f, y + 18.0f);
-        check.lineTo (x + 46.0f, y - 18.0f);
-        g.setColour (colours::accent);
-        g.strokePath (check, juce::PathStrokeType (9.0f, juce::PathStrokeType::mitered, juce::PathStrokeType::rounded));
+        Path check;
+        const float x = words.getX() - mark + 4, y = words.getCentreY();
+        check.startNewSubPath (x, y + 2);
+        check.lineTo (x + 16, y + 18);
+        check.lineTo (x + 46, y - 18);
+        g.setColour (colours::tuned);
+        g.strokePath (check, juce::PathStrokeType (9, juce::PathStrokeType::mitered, juce::PathStrokeType::rounded));
     }
 }
 
-void Style::step (juce::Graphics& g, const StepView& v)
+void step (Graphics& g, const StepView& v)
 {
-    g.setColour (colours::panel);
-    g.fillRoundedRectangle (v.area.reduced (0.5f), 8.0f);
-    g.setColour (colours::dim);
-    g.drawRoundedRectangle (v.area.reduced (1.0f), 8.0f, 1.6f);
-    auto in = v.area.reduced (18.0f, 12.0f);
-    write (g, v.title, in.removeFromTop (26.0f), font (17.0f, true), colours::frost);
-    write (g, v.words, in.removeFromTop (24.0f), font (14.0f), colours::soft);
+    g.setColour (colours::felt);
+    g.fillRoundedRectangle (v.area.reduced (0.5f), 4);
+    g.setColour (colours::brass);
+    g.drawRoundedRectangle (v.area.reduced (1), 4, 2);
+    auto in = v.area.reduced (18, 12);
+    write (g, v.title, in.removeFromTop (26), font (17, true), colours::light);
+    write (g, v.words, in.removeFromTop (24), font (14), colours::soft);
     if (! v.progress) return;
-    const auto track = in.removeFromTop (22.0f).withSizeKeepingCentre (in.getWidth(), 8.0f);
+    const auto track = in.removeFromTop (22).withSizeKeepingCentre (in.getWidth(), 8);
     g.setColour (colours::edge);
-    g.fillRoundedRectangle (track, 4.0f);
-    g.setColour (colours::accent);
-    g.fillRoundedRectangle (track.withWidth (track.getWidth() * juce::jlimit (0.0f, 1.0f, *v.progress)), 4.0f);
+    g.fillRect (track);
+    g.setColour (colours::lamp);
+    g.fillRect (track.withWidth (track.getWidth() * juce::jlimit (0.0f, 1.0f, *v.progress)));
 }
 
+} // namespace draw
 } // namespace poljin::ui

@@ -44,7 +44,9 @@ class Knob final : public juce::Slider, public Reaches
 {
 public:
     /** Leaves room for a name of `nameHeight` under the ring. */
-    Knob (juce::RangedAudioParameter&, const juce::String& name, const juce::String& spokenName, float nameHeight = 13.0f);
+    Knob (juce::RangedAudioParameter&, const juce::String& name, const juce::String& spokenName, float nameHeight = 13.0f, float mostRing = 46.0f);
+
+    std::function<void (bool here)> onAttention; ///< the pointer or the keys came, or went
 
     void paint (juce::Graphics&) override;
     void mouseDown (const juce::MouseEvent&) override;
@@ -52,19 +54,16 @@ public:
     void mouseUp (const juce::MouseEvent&) override;
     void mouseDoubleClick (const juce::MouseEvent&) override { reset(); }
     void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails&) override;
-    void mouseEnter (const juce::MouseEvent&) override { repaint(); }
-    void mouseExit (const juce::MouseEvent&) override { repaint(); }
+    void mouseEnter (const juce::MouseEvent&) override { attention (true); }
+    void mouseExit (const juce::MouseEvent&) override { attention (false); }
     bool keyPressed (const juce::KeyPress&) override;
-    void focusGained (FocusChangeType) override { repaint(); }
-    void focusLost (FocusChangeType) override { repaint(); }
+    void focusGained (FocusChangeType) override { attention (true); }
+    void focusLost (FocusChangeType) override { attention (false); }
 
     void reset();
     void setDim (bool d) { if (std::exchange (dim_, d) != d) repaint(); } ///< it does nothing now; it can still be turned
     bool isDim() const noexcept { return dim_; }
     std::vector<const juce::RangedAudioParameter*> reached() const override { return { &parameter_ }; }
-    /** For a macro, which every preset calls something else. */
-    void rename (const juce::String& name, const juce::String& spokenName);
-    const juce::String& shownName() const noexcept { return name_; }
     /** What it says instead of 0 to 10: `shown` in its ring, `spoken` to a screen reader. Call it again when they mean something else. */
     void setWords (std::function<juce::String (double)> shown, std::function<juce::String (double)> spoken);
     juce::String shownText() const { return shown_ ? shown_ (getValue()) : shownValue (parameter_, getValue()).upToFirstOccurrenceOf (" ", false, false); }
@@ -75,12 +74,13 @@ public:
 private:
     void moveBy (double part); ///< of the whole range, as one gesture
     juce::Rectangle<float> ring() const;
+    void attention (bool here) { repaint(); if (onAttention) onAttention (here); }
 
     juce::RangedAudioParameter& parameter_;
-    juce::String name_;
+    const juce::String name_;
     std::function<juce::String (double)> shown_;
     std::optional<float> rest_;
-    const float nameHeight_;
+    const float nameHeight_, mostRing_;
     std::unique_ptr<ScopedDragNotification> held_;
     juce::Point<float> last_;
     bool dim_ = false;

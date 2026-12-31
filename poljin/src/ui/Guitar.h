@@ -47,6 +47,7 @@ private:
     GuitarModel& model_;
     TextButton close_ { "Close" };
     TunerView view_;
+    Still wood_;
     int note_ = -1;
     std::uint32_t blocks_ = 0;
     double still_ = 0, unclear_ = 0; ///< seconds without any sound from the host, and without a clear note

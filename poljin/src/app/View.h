@@ -89,7 +89,7 @@ class View final : public juce::Component, private juce::Timer
 public:
     explicit View (Session&);
     ~View() override;
-    void paint (juce::Graphics& g) override { g.fillAll (ui::colours::night); }
+    void paint (juce::Graphics& g) override { g.fillAll (ui::colours::felt); }
     void resized() override;
     bool keyPressed (const juce::KeyPress&) override;
 
@@ -120,7 +120,7 @@ private:
     };
     struct Shade final : juce::Component
     {
-        void paint (juce::Graphics& g) override { g.fillAll (ui::colours::night.withAlpha (0.72f)); }
+        void paint (juce::Graphics& g) override { g.fillAll (ui::colours::deep.withAlpha (0.72f)); }
         void mouseDown (const juce::MouseEvent&) override { if (onClick) onClick(); }
         std::function<void()> onClick;
     };

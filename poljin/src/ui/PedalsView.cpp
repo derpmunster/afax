@@ -1,5 +1,6 @@
 // From Takatalvi's ui/PedalsView.cpp at 38f3e2b, changed for Poljin.
 #include "PedalsView.h"
+#include "engine/PedalParams.h"
 
 namespace poljin::ui {
 
@@ -8,6 +9,51 @@ using juce::Point;
 
 static juce::String about (PedalType t) { return text (pedalInfo (t).name) + " (" + text (pedalInfo (t).kind) + "): " + text (pedalInfo (t).job); }
 
+//============================================================================== the quick knobs
+static const ParamInfo& quickInfo (int i) noexcept { return paramInfo (static_cast<ParamId> (static_cast<int> (ParamId::QuickDrive) + i)); }
+
+/** What it moves up or down here. A map may name pedals that have left the board. */
+static juce::StringArray quickNames (int quick, const QuickMap& map, const BoardOrder& o, bool up)
+{
+    juce::StringArray names;
+    for (const auto& t : map[static_cast<std::size_t> (quick)])
+    {
+        if (up ? t.amount <= 0 : t.amount >= 0) continue;
+        if (const int i = findPedalParam (t.id); i >= 0)
+        {
+            const auto& p = pedalParams()[static_cast<std::size_t> (i)];
+            if (placeOf (o, p.pedal) >= 0 && p.kind == PedalParam::Kind::Knob)
+                names.add (pedalName (p.pedal) + " " + text (pedalInfo (p.pedal.type).knobs[static_cast<std::size_t> (p.slot)].name));
+        }
+        else
+            for (const auto& p : paramTable())
+                if (p.id == t.id) names.add (text (p.name));
+    }
+    return names;
+}
+
+bool quickMoves (int quick, const QuickMap& map, const BoardOrder& o) { return ! quickNames (quick, map, o, true).isEmpty() || ! quickNames (quick, map, o, false).isEmpty(); }
+
+juce::String quickWords (int quick, const QuickMap& map, const BoardOrder& o, int most)
+{
+    const auto list = [&most] (juce::StringArray names)
+    {
+        const int left = names.size() - most;
+        if (left > 0) { names.removeRange (most, left); names.add (juce::String (left) + " more"); }
+        most = juce::jmax (0, most - names.size());
+        const auto last = names[names.size() - 1];
+        names.remove (names.size() - 1);
+        return names.isEmpty() ? last : names.joinIntoString (", ") + " and " + last;
+    };
+    const auto up = quickNames (quick, map, o, true), down = quickNames (quick, map, o, false);
+    if (up.isEmpty() && down.isEmpty()) return text (quickInfo (quick).name) + " has nothing to move on this board";
+    if (down.isEmpty()) return "Moves " + list (up);
+    if (up.isEmpty()) return "Turns down " + list (down);
+    const auto first = list (up);
+    return "Moves " + first + ", and turns down " + list (down);
+}
+
+//==============================================================================
 /** One type on the shelf: a stack of up to two pedals. */
 class PedalsView::Card final : public juce::Component
 {
@@ -25,7 +71,7 @@ public:
     void setChosen (bool on) { chosen_ = on; setWantsKeyboardFocus (on); repaint(); }
     bool available() const noexcept { return left_ > 0; }
 
-    void paint (juce::Graphics& g) override { style().card (g, { type, getLocalBounds().toFloat(), left_, over_, chosen_, hasKeyboardFocus (false) }); }
+    void paint (juce::Graphics& g) override { draw::card (g, { type, getLocalBounds().toFloat(), left_, over_, chosen_, hasKeyboardFocus (false), &print_ }); }
 
     void mouseEnter (const juce::MouseEvent&) override { over_ = true; view_.hint_ = about (type); view_.showHint(); repaint(); }
     void mouseExit (const juce::MouseEvent&) override { over_ = false; view_.hint_ = {}; view_.showHint(); repaint(); }
@@ -54,6 +100,7 @@ public:
 
 private:
     PedalsView& view_;
+    Still print_;
     int left_ = -1;
     bool chosen_ = false, over_ = false;
 };
@@ -67,6 +114,24 @@ PedalsView::PedalsView (BoardModel& m, CabinetModel& own) : model_ (m)
     {
         cards_.push_back (std::make_unique<Card> (*this, static_cast<PedalType> (i)));
         addAndMakeVisible (*cards_.back());
+    }
+    for (int i = 0; i < kNumQuick; ++i)
+    {
+        const auto name = text (quickInfo (i).name);
+        auto& k = quick_[static_cast<std::size_t> (i)] = std::make_unique<Knob> (*model_.parameters().getParameter (text (quickInfo (i).id)), name, "Quick " + name, 14.0f, 78.0f);
+        k->setWantsKeyboardFocus (true);
+        k->setRest (0.5f);
+        // How far it moves them: from -10 over 0 to 10
+        const auto shown = [] (double v) { const double by = (v - 0.5) * 20; return std::abs (by) < 0.05 ? juce::String ("0") : (by > 0 ? "+" : "-") + (std::abs (by) > 9.94 ? juce::String ("10") : juce::String (std::abs (by), 1)); };
+        k->setWords (shown, [shown] (double v) { const auto s = shown (v); return s == "0" ? juce::String ("0, at rest") : s; });
+        k->onAttention = [this, i] (bool here)
+        {
+            attended_ = here ? i : -1;
+            if (! here) for (int other = 0; other < kNumQuick; ++other) if (quickKnob (other).hasKeyboardFocus (false)) attended_ = other;
+            showHint();
+        };
+        k->setExplicitFocusOrder (kMaxOnBoard + 3 + i);
+        addAndMakeVisible (*k);
     }
     undo_.onClick = [this] { model_.undo(); refresh(); };
     redo_.onClick = [this] { model_.redo(); refresh(); };
@@ -105,10 +170,12 @@ void PedalsView::resized()
 {
     columns_ = juce::jlimit (7, kMaxOnBoard + 2, (getWidth() - 2 * capWidth + gapX) / (Tile::width + gapX));
 
-    auto shelf = shelfBounds().withTrimmedTop (titleHeight).withTrimmedBottom (8).reduced (24, 0);
-    const int n = static_cast<int> (cards_.size()), step = juce::jmin (104, (shelf.getWidth() + 6) / n);
-    int x = shelf.getX() + (shelf.getWidth() - step * n + 6) / 2;
-    for (auto& c : cards_) { c->setBounds (x, shelf.getY(), step - 6, shelf.getHeight()); x += step; }
+    auto below = shelfBounds().withTrimmedTop (titleHeight).withTrimmedBottom (5).reduced (24, 0);
+    for (auto& k : quick_) k->setBounds (below.removeFromLeft (quickWidth));
+    below.removeFromLeft (24);
+    const int step = juce::jmin (112, (below.getWidth() + 5) / cardColumns), row = (below.getHeight() + 4) / 2, left = below.getX() + (below.getWidth() + 5 - step * cardColumns) / 2;
+    for (int i = 0; i < static_cast<int> (cards_.size()); ++i)
+        cards_[static_cast<std::size_t> (i)]->setBounds (left + (i % cardColumns) * step, below.getY() + (i / cardColumns) * row, step - 5, row - 4);
 
     if (amp_ != nullptr)
     {
@@ -201,6 +268,13 @@ void PedalsView::refresh()
                                + (t->pedal ? place < o.beforeAmp ? ", before the amp" : ", after the cabinet" : ""));
             t->setExplicitFocusOrder (place + 1);
         }
+    const auto map = model_.quick();
+    for (int i = 0; i < kNumQuick; ++i)
+    {
+        auto& k = quickKnob (i);
+        k.setDim (! quickMoves (i, map, o));
+        k.setHelpText (quickWords (i, map, o));
+    }
     undo_.setEnabled (model_.canUndo());
     redo_.setEnabled (model_.canRedo());
     if (chosen_ >= 0)
@@ -459,7 +533,10 @@ bool PedalsView::keyPressed (const KeyPress& key)
     {
         if (k == KeyPress::returnKey) { addFromShelf (static_cast<PedalType> (chosenCard_)); return true; }
         if (step == 0 || mods.isAnyModifierKeyDown()) return false;
-        if (step == -columns_) choose (placeUnder (cards_[static_cast<std::size_t> (chosenCard_)]->getBounds().getCentre(), lastPlace (o)));
+        const bool lower = chosenCard_ >= cardColumns;
+        if (step == -columns_ && lower) chooseCard (chosenCard_ - cardColumns);
+        else if (step == -columns_) choose (placeUnder (cards_[static_cast<std::size_t> (chosenCard_)]->getBounds().getCentre(), lastPlace (o)));
+        else if (step == columns_ && ! lower) chooseCard (chosenCard_ + cardColumns);
         else if (std::abs (step) == 1) chooseCard (chosenCard_ + step);
         return true;
     }
@@ -476,7 +553,7 @@ bool PedalsView::keyPressed (const KeyPress& key)
         else if (step == columns_)
         {
             if (chosen_ / columns_ < lastPlace (o) / columns_) choose (lastPlace (o));
-            else chooseCard ((cell (chosen_).x + Tile::width / 2 - cards_[0]->getX()) / juce::jmax (1, cards_[1]->getX() - cards_[0]->getX()));
+            else chooseCard (juce::jlimit (0, cardColumns - 1, (cell (chosen_).x + Tile::width / 2 - cards_[0]->getX()) / juce::jmax (1, cards_[1]->getX() - cards_[0]->getX())));
         }
         return true;
     }
@@ -561,33 +638,37 @@ void PedalsView::paint (juce::Graphics& g)
     BoardView v;
     v.area = getLocalBounds().toFloat();
     v.shelf = shelfBounds().toFloat();
-    v.shelfTitle = v.shelf.withHeight (static_cast<float> (titleHeight));
+    v.divider = static_cast<float> (quick_.back()->getRight() + 12);
     v.signal = signal();
     v.input = { static_cast<float> (cell (0).x) - 25.0f, static_cast<float> (cell (0).y + 31) };
     const auto last = cell (lastCell());
     v.output = { static_cast<float> (last.x + Tile::width) + 25.0f, static_cast<float> (last.y + 31) };
     if (drag_ && drag_->place >= 0) v.landing = cellBounds (drag_->place).toFloat().reduced (1.5f);
     v.overShelf = drag_ && drag_->place < 0;
-    for (int row = 0; row < 2; ++row) v.row[row] = { static_cast<float> (cell (0).x), static_cast<float> (cell (row * columns_).y), static_cast<float> (columns_ * (Tile::width + gapX) - gapX), static_cast<float> (Tile::height) };
-    style().board (g, v);
+    v.wood = &wood_;
+    draw::board (g, v);
 
-    using Ink = Style::Ink;
     if (lastCell() < columns_ && ! drag_)
-        write (g, count_ == 0 ? "The board is empty. Drag a pedal up from the shelf, or double-click it" : "Room for " + juce::String (kMaxOnBoard - count_) + " more",
-               v.row[1], font (15.0f), style().ink (Ink::Quiet), juce::Justification::centred);
+        draw::plate (g, cellBounds (columns_).withX (0).withWidth (getWidth()).toFloat(),
+                     count_ == 0 ? "The board is empty. Drag a pedal up from the shelf, or double-click it" : "Room for " + juce::String (kMaxOnBoard - count_) + " more", 15.0f);
 
-    auto title = v.shelfTitle.reduced (24.0f, 0.0f);
-    write (g, "Shelf", title.removeFromLeft (48.0f), font (13.0f, true), style().ink (Ink::Quiet));
-    write (g, juce::String (order().count) + " of " + juce::String (kMaxOnBoard) + " pedals", title.removeFromRight (110.0f), font (13.0f), style().ink (Ink::Quiet), juce::Justification::centredRight);
-    const bool loud = message_.isNotEmpty() || v.overShelf;
-    write (g, words(), title.reduced (8.0f, 0.0f), font (14.0f, loud), style().ink (loud ? Ink::Strong : Ink::Normal));
+    auto title = v.shelf.withHeight (static_cast<float> (titleHeight)).withTrimmedTop (3).reduced (24.0f, 0.0f);
+    write (g, juce::String (order().count) + " of " + juce::String (kMaxOnBoard) + " pedals", title.removeFromRight (110.0f), font (13.0f), colours::soft, juce::Justification::centredRight);
+    const auto f = font (14.0f, message_.isNotEmpty() || v.overShelf);
+    write (g, words (title.getWidth()), title, f, colours::light);
 }
 
-juce::String PedalsView::words() const
+juce::String PedalsView::words (float room) const
 {
     if (drag_ && drag_->place < 0 && ! drag_->fromShelf) return "Let go to put " + drag_->tile->name() + " back on the shelf";
     if (message_.isNotEmpty()) return message_;
     if (hint_.isNotEmpty()) return hint_;
+    if (attended_ >= 0)
+    {
+        auto s = quickWords (attended_, model_.quick(), order());
+        for (int most = static_cast<int> (kMostTargets) - 1; most > 0 && juce::GlyphArrangement::getStringWidth (font (14.0f), s) > room; --most) s = quickWords (attended_, model_.quick(), order(), most);
+        return s;
+    }
     if (chosenCard_ >= 0) return about (static_cast<PedalType> (chosenCard_));
     const auto* t = chosen_ >= 0 ? tileAt (chosen_) : nullptr;
     return t != nullptr ? aboutTile (*t) : juce::String ("Drag the pedals into any order, before the amp or after the cabinet");

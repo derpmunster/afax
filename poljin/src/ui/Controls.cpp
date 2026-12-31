@@ -80,8 +80,8 @@ juce::String shownValue (const juce::RangedAudioParameter& p, double value)
 }
 
 //==============================================================================
-Knob::Knob (juce::RangedAudioParameter& p, const juce::String& name, const juce::String& spokenName, float nameHeight)
-    : Slider (RotaryVerticalDrag, NoTextBox), parameter_ (p), name_ (name), nameHeight_ (nameHeight)
+Knob::Knob (juce::RangedAudioParameter& p, const juce::String& name, const juce::String& spokenName, float nameHeight, float mostRing)
+    : Slider (RotaryVerticalDrag, NoTextBox), parameter_ (p), name_ (name), nameHeight_ (nameHeight), mostRing_ (mostRing)
 {
     setTitle (spokenName);
     setPopupMenuEnabled (false);
@@ -89,12 +89,6 @@ Knob::Knob (juce::RangedAudioParameter& p, const juce::String& name, const juce:
     setRepaintsOnMouseActivity (false);
     attachment_ = std::make_unique<juce::SliderParameterAttachment> (p, *this);
     textFromValueFunction = [&p] (double v) { return shownValue (p, v); };
-}
-
-void Knob::rename (const juce::String& name, const juce::String& spokenName)
-{
-    setTitle (spokenName);
-    if (std::exchange (name_, name) != name) repaint();
 }
 
 void Knob::setWords (std::function<juce::String (double)> shown, std::function<juce::String (double)> spoken)
@@ -115,7 +109,7 @@ juce::Rectangle<float> Knob::ring() const
 {
     auto area = getLocalBounds().toFloat();
     area.removeFromBottom (nameHeight_ + 3.0f);
-    const float d = juce::jmin (area.getWidth() - 6.0f, area.getHeight(), 46.0f);
+    const float d = juce::jmin (area.getWidth() - 6.0f, area.getHeight(), mostRing_);
     return area.withSizeKeepingCentre (d, d);
 }
 
@@ -132,7 +126,7 @@ void Knob::paint (juce::Graphics& g)
     v.dim = dim_;
     v.keys = hasKeyboardFocus (false);
     v.busy = isMouseOver (true) || isMouseButtonDown (true) || v.keys;
-    style().knob (g, v);
+    draw::knob (g, v);
 }
 
 void Knob::reset()
@@ -221,7 +215,7 @@ Lamp::Lamp (juce::RangedAudioParameter& p, const juce::String& spokenName)
 
 void Lamp::paintButton (juce::Graphics& g, bool over, bool)
 {
-    style().lamp (g, groundOf (*this), getLocalBounds().toFloat(), getToggleState(), over, hasKeyboardFocus (false));
+    draw::lamp (g, groundOf (*this), getLocalBounds().toFloat(), getToggleState(), over, hasKeyboardFocus (false));
 }
 
 void Lamp::mouseDown (const juce::MouseEvent& e)
@@ -293,7 +287,7 @@ void MenuSwitch::clicked()
 
 void MenuSwitch::paintButton (juce::Graphics& g, bool over, bool down)
 {
-    style().menu (g, { groundOf (*this), getLocalBounds().toFloat(), caption_, places_[static_cast<std::size_t> (index_)].name,
+    draw::menu (g, { groundOf (*this), getLocalBounds().toFloat(), caption_, places_[static_cast<std::size_t> (index_)].name,
                        static_cast<int> (places_.size()), index_, list_, dim_, over, down, hasKeyboardFocus (false) });
 }
 
@@ -398,7 +392,7 @@ juce::String MicControl::values() const
 void MicControl::paint (juce::Graphics& g)
 {
     const bool keys = hasKeyboardFocus (false);
-    style().mic (g, groundOf (*this), getLocalBounds().toFloat(), number_, dim_, held_ || keys || isMouseOver (true), keys);
+    draw::mic (g, getLocalBounds().toFloat(), number_, dim_, held_ || keys || isMouseOver (true), keys);
 }
 
 void MicControl::mouseDown (const juce::MouseEvent& e)
@@ -468,7 +462,7 @@ int TextButton::idealWidth() const { return juce::GlyphArrangement::getStringWid
 
 void TextButton::paintButton (juce::Graphics& g, bool over, bool down)
 {
-    style().button (g, getLocalBounds().toFloat(), getButtonText(), isEnabled(), over, down, hasKeyboardFocus (false));
+    draw::button (g, getLocalBounds().toFloat(), getButtonText(), isEnabled(), over, down, hasKeyboardFocus (false));
 }
 
 //==============================================================================
@@ -512,7 +506,7 @@ void LevelBar::reset()
 void LevelBar::paint (juce::Graphics& g)
 {
     const auto area = getLocalBounds().toFloat();
-    style().level (g, { groundOf (*this), area, area.withWidth (static_cast<float> (nameWidth_)), track(), area.withLeft (area.getRight() - static_cast<float> (valueWidth_)),
+    draw::level (g, { groundOf (*this), area, area.withWidth (static_cast<float> (nameWidth_)), track(), area.withLeft (area.getRight() - static_cast<float> (valueWidth_)),
                         name_, shownValue (parameter_, getValue()), static_cast<float> (valueToProportionOfLength (getValue())), dim_, isMouseOverOrDragging(), hasKeyboardFocus (false) });
 }
 

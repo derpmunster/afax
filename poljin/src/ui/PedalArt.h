@@ -2,14 +2,15 @@
 #pragma once
 #include "Look.h"
 #include "engine/Pedals.h"
+#include <functional>
 
 namespace poljin::ui {
 
-/** The picture on a pedal: what its Finnish name means, in lines of one colour. `ground` is what lies behind it, for
-    pictures in which something stands in front of something else. */
-void drawPedalArt (juce::Graphics&, poljin::PedalType, juce::Rectangle<float> area, juce::Colour ink, juce::Colour ground);
-
-/** The paint of the case: one family of cold, dark colours, a little different for each type. */
-juce::Colour caseColour (poljin::PedalType);
+/** The print on a pedal: what its Finnish name means, in one color. `ground` is what lies behind it, for pictures in which something
+    stands in front of something else. Some follow a knob of the pedal; without `value` they show its default. */
+void drawPrint (juce::Graphics&, poljin::PedalType, juce::Rectangle<float> area, juce::Colour ink, juce::Colour ground,
+                const std::function<float (std::string_view knob)>& value);
+/** The knobs that change the print, by their IDs in the table of pedals. */
+std::vector<std::string_view> printKnobs (poljin::PedalType);
 
 } // namespace poljin::ui

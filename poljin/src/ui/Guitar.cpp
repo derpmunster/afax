@@ -15,10 +15,10 @@ int SwitchButton::idealWidth() const { return juce::GlyphArrangement::getStringW
 void SwitchButton::paintButton (juce::Graphics& g, bool over, bool down)
 {
     const auto area = getLocalBounds().toFloat();
-    style().button (g, area, getButtonText(), isEnabled(), over || getToggleState(), down, hasKeyboardFocus (false));
+    draw::button (g, area, getButtonText(), isEnabled(), over || getToggleState(), down, hasKeyboardFocus (false));
     if (! getToggleState()) return;
-    g.setColour (colours::accent);
-    g.fillRect (area.reduced (12.0f, 0.0f).withTop (area.getBottom() - 5.0f).withHeight (2.0f));
+    g.setColour (colours::lamp);
+    g.fillRect (area.reduced (12.0f, 0.0f).withTop (area.getBottom() - 5.0f).withHeight (2.5f));
 }
 
 void SwitchButton::mouseDown (const juce::MouseEvent& e)
@@ -36,6 +36,7 @@ TunerPanel::TunerPanel (GuitarModel& m) : model_ (m)
     setOpaque (true);
     setWantsKeyboardFocus (true);
     setTitle ("Tuner");
+    view_.wood = &wood_;
     setBypassed (false);
     close_.setHelpText ("Closes the tuner");
     close_.onClick = [this] { if (onClose) onClose(); };
@@ -52,10 +53,10 @@ void TunerPanel::setBypassed (bool on)
 void TunerPanel::resized()
 {
     view_.area = getLocalBounds().toFloat();
-    close_.setBounds (getWidth() - 24 - close_.idealWidth(), 20, close_.idealWidth(), 30);
+    close_.setBounds (getWidth() - 40 - close_.idealWidth(), 21, close_.idealWidth(), 30);
 }
 
-void TunerPanel::paint (juce::Graphics& g) { style().tuner (g, view_); }
+void TunerPanel::paint (juce::Graphics& g) { draw::tuner (g, view_); }
 
 void TunerPanel::visibilityChanged()
 {
@@ -93,7 +94,8 @@ void TunerPanel::update (double seconds)
     if (was.playing == view_.playing && (! view_.playing || (was.note == view_.note && was.octave == view_.octave && std::abs (was.cents - view_.cents) < 0.02f && was.inTune == view_.inTune)))
         return;
     setTitle (view_.playing ? "Tuner: " + view_.note + juce::String (view_.octave) + ", " + view_.words : juce::String ("Tuner: play one string"));
-    repaint();
+    const bool onlyNeedle = was.playing && view_.playing && was.note == view_.note && was.octave == view_.octave && was.words == view_.words;
+    if (onlyNeedle) repaint (draw::tunerStrip (view_.area)); else repaint();
 }
 
 //==============================================================================
@@ -116,7 +118,7 @@ void InputPanel::resized()
     again_.setBounds (row.removeFromRight (again_.idealWidth()));
 }
 
-void InputPanel::paint (juce::Graphics& g) { style().step (g, view_); }
+void InputPanel::paint (juce::Graphics& g) { draw::step (g, view_); }
 
 void InputPanel::show (Shows s, const juce::String& title, const juce::String& words)
 {
@@ -183,7 +185,7 @@ void InputPanel::update (double seconds)
     }
     if (still_ > 2) show (Shows::Listening, "Waiting for sound", model_.isApp() ? "No audio device is running. Look in Audio settings" : "Your host is not sending any. Press play or turn on monitoring");
     else if (still_ <= 0) show (Shows::Listening, "Play hard for five seconds", "Strum all the strings as hard as you ever will");
-    if (const float p = step.progress(); ! juce::exactlyEqual (view_.progress.value_or (0.0f), p)) { view_.progress = p; repaint(); }
+    if (const float p = step.progress(); ! juce::exactlyEqual (view_.progress.value_or (0.0f), p)) { view_.progress = p; repaint (0, 60, getWidth(), 28); }
 }
 
 } // namespace poljin::ui

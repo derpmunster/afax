@@ -5,8 +5,8 @@
 
 namespace poljin::ui {
 
-/** The plain window: a bar with undo, the tuner and the two levels, and the board below it. It is laid out once, for its smallest shape,
-    and everything grows with it. The look that Eetu picks comes later, as a Style. */
+/** The window: a bar with undo, the tuner and the two levels, and the board below it. It is laid out once, for its smallest shape,
+    and everything grows with it. */
 class Window final : public juce::AudioProcessorEditor
 {
 public:
@@ -14,7 +14,7 @@ public:
     ~Window() override;
 
     PedalsView& pedals() noexcept { return pedals_; }
-    void paint (juce::Graphics& g) override { g.fillAll (colours::night); }
+    void paint (juce::Graphics& g) override { g.fillAll (colours::felt); }
     void resized() override;
     bool keyPressed (const juce::KeyPress&) override;
 
@@ -27,7 +27,7 @@ public:
 
 private:
     void showTuner (bool);
-    struct Bar final : juce::Component { void paint (juce::Graphics& g) override { style().bar (g, getLocalBounds().toFloat()); } };
+    struct Bar final : juce::Component { void paint (juce::Graphics& g) override { draw::bar (g, getLocalBounds().toFloat()); } };
 
     LookAndFeel look_;
     juce::Component stage_; ///< holds everything, in the units it was drawn in
