@@ -4,8 +4,6 @@ category = Country
 tags = ballad, tremolo, sweet
 for = Slow ballads, one strum to the bar
 board = paine.1 | tuisku.1 usva.1
-# The usual map, but for Drive: the Gain of this amp is loudness first, so its Master goes the other way
-quick = drive: amp_gain +0.25, amp_master -0.22; body: amp_bass +0.25; bite: amp_treble +0.2, amp_presence +0.2; motion: ped_tuisku_1_depth +0.4; space: ped_usva_1_blend +0.25, ped_usva_1_decay +0.2
 # check: Country clean P3_01
 
 output_gain = -5.5
@@ -14,7 +12,7 @@ amp_middle = 0.45
 amp_master = 0.44
 ped_paine_1_mode = 2   # Studio opto
 ped_paine_1_squeeze = 0.45
-ped_paine_1_level = 0.572
+ped_paine_1_level = 0.597
 ped_tuisku_1_mode = 0   # Tremolo
 ped_tuisku_1_depth = 0.4
 ped_tuisku_1_speed = 0.25   # eighths

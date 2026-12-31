@@ -6,7 +6,7 @@ for = Power chords with the amp wide open
 board = pakkanen.1 | usva.1
 # check: Rock high P3_07
 
-output_gain = -7.6
+output_gain = -7.7
 amp_model = 2   # British Crunch
 amp_gain = 0.75
 amp_middle = 0.55

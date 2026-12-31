@@ -4,8 +4,6 @@ category = Surf
 tags = tremolo, splashy, twang
 for = Fast melodies on the low strings, picked hard
 board = paine.1 | tuisku.1 kaiku.1 usva.1
-# The usual map, but for Drive: the Gain of this amp is loudness first, so its Master goes the other way
-quick = drive: amp_gain +0.25, amp_master -0.22; body: amp_bass +0.25; bite: amp_treble +0.2, amp_presence +0.2; motion: ped_tuisku_1_depth +0.4; space: ped_kaiku_1_blend +0.25, ped_usva_1_blend +0.25, ped_kaiku_1_repeats +0.15, ped_usva_1_decay +0.2
 # check: Indie clean P3_01
 
 output_gain = -5.5
@@ -16,7 +14,7 @@ amp_presence = 0.55
 amp_master = 0.44
 ped_paine_1_mode = 1   # Country squash
 ped_paine_1_squeeze = 0.35
-ped_paine_1_level = 0.443
+ped_paine_1_level = 0.542
 ped_tuisku_1_mode = 0   # Tremolo
 ped_tuisku_1_depth = 0.45
 ped_tuisku_1_speed = 0.5   # sixteenths

@@ -21,6 +21,7 @@ Flags: loud, soft   more than 1.5 LU from the middle of its kind
        tail         not silent (-60 dBFS) at the end of the tail
        cost         more than 12 % of a core, in processor time
        end          a quick knob's end moves the loudness by more than 7 LU, or the highs by more than 12 dB
+       drive, bite  from end to end the quick Drive moves the loudness by more than 5 LU, or Bite by more than 4 LU
        chime        British Chime with Gain at 0.75 or more, also at the end of a quick knob: it clicks there
 """
 import argparse, concurrent.futures, math, os, re, statistics, struct, subprocess, sys, tempfile
@@ -174,27 +175,32 @@ def check(b, takes, o):
     b.mono = db(((y[0] + y[1]) ** 2).mean() / 4) - db((y ** 2).mean())
     b.tail = db((y[:, -RATE // 2:] ** 2).mean())
 
-    # One long take in which the quick knobs go to their ends, one after the other
+    # One long take in which the quick knobs go to their ends, one after the other. It is held against the same take with nothing turned,
+    # stretch by stretch, or a tremolo that stands elsewhere in its swing would count as what the knob does.
     steps, at = [], LOOP
     for q in QUICK:
         for end in (0, 1):
             steps.append(f"at={at:.3f}:quick_{q}={end}")
             at += LOOP
         steps.append(f"at={at:.3f}:quick_{q}=0.5")
-    common = [f"file={b.path}", f"bpm={bpm}", "block=512"] + steps
+    common = [f"file={b.path}", f"bpm={bpm}", "block=512"]
+    run([o.render, loop, out + "-rest.wav", "tail=0.1"] + common)
+    still = read(out + "-rest.wav")
+    common += steps
     b.cost = 100 * (run([o.render, loop, out + "-ends.wav", "tail=0.1"] + common, timed=True) - least) / (11 * LOOP + 0.1)
     if b.cost > 11:  # it is slower when somebody else is at work on the same machine, so ask again, and without turning any knob
         b.cost = min(float(run([o.render, "--cost", whole, f"file={b.path}", f"bpm={bpm}", "block=512", "tail=0"]).split()[0]) for _ in range(4))
     y = read(out + "-ends.wav")
-    k = weigh(y)
+    k, kStill = weigh(y), weigh(still)
     part = lambda s, i: s[:, int((i * LOOP + 0.25) * RATE):int((i + 1) * LOOP * RATE)]
-    rest = db((part(k, 0) ** 2).mean()), tone(part(y, 0))[1]
     b.ends, b.endPeak = {}, 20 * math.log10(np.abs(y).max() + 1e-9)
     for i in range(10):
+        rest = db((part(kStill, i + 1) ** 2).mean()), tone(part(still, i + 1))[1]
         s = part(k, i + 1)
         b.ends[f"{QUICK[i // 2]} {'+' if i % 2 else '-'}"] = (db((s ** 2).mean()) - rest[0], tone(part(y, i + 1))[1] - rest[1])
     if not o.keep:
         os.remove(out + ".wav")
+        os.remove(out + "-rest.wav")
         os.remove(out + "-ends.wav")
     return b
 
@@ -211,11 +217,14 @@ def judge(boards):
         b.off = b.lufs - kind
         b.tone = b.low - low, b.high - high
         gain = b.value("amp_gain", 0.5)
-        most = gain + sum(float(a) for a in re.findall(r"amp_gain ([+-][\d.]+)", b.set.get("quick", "drive: amp_gain +0.2"))[:1])
+        usual = "drive: amp_gain " + ("+0.15" if re.search("pakkanen|ahjo|halla", b.set["board"]) else "+0.25")  # Quick.cpp
+        most = gain + sum(float(a) for a in re.findall(r"amp_gain ([+-][\d.]+)", b.set.get("quick", usual))[:1])
+        b.range = {q: max(0, b.ends[f"{q} -"][0], b.ends[f"{q} +"][0]) - min(0, b.ends[f"{q} -"][0], b.ends[f"{q} +"][0]) for q in QUICK}
         worst = max(b.ends.values(), key=lambda e: abs(e[0]))[0]
         for flag, when in (("loud", b.off > 1.5), ("soft", b.off < -1.5), ("peak", b.peak > -1 or b.endPeak > 0), ("boomy", b.tone[0] > 8), ("thin", b.tone[0] < -8),
                            ("harsh", b.tone[1] > 8), ("dull", b.tone[1] < -8), ("mono", b.mono < -2.5), ("tail", b.tail > -60), ("cost", b.cost > 12),
                            ("end", abs(worst) > 7 or any(abs(e[1]) > 12 for e in b.ends.values())),
+                           ("drive", b.range["drive"] > 5), ("bite", b.range["bite"] > 4),
                            ("chime", b.set.get("amp_model") == "1" and most >= 0.7501)):
             if when:
                 b.flags.append(f"({flag})" if flag in b.meant else flag)
@@ -293,14 +302,15 @@ def main():
         list(pool.map(lambda b: check(b, takes, o), boards))
     judge(boards)
     boards.sort(key=lambda b: (b.group, b.name))
-    print(f"{'group':8} {'name':22} {'kind':8} {'LUFS':>6} {'off':>5} {'peak':>5} {'ends':>5} {'lows':>5} {'highs':>5} {'mono':>5} {'tail':>5} {'cost':>5}  farthest end       flags")
+    print(f"{'group':8} {'name':22} {'kind':8} {'LUFS':>6} {'off':>5} {'peak':>5} {'ends':>5} {'lows':>5} {'highs':>5} {'mono':>5} {'tail':>5} {'cost':>5}  drive  bite  farthest end       flags")
     for b in boards:
         far = max(b.ends, key=lambda e: abs(b.ends[e][0]))
         print(f"{b.group:8} {b.name:22} {b.kind:8} {b.lufs:6.1f} {b.off:+5.1f} {b.peak:5.1f} {b.endPeak:5.1f} {b.tone[0]:+5.1f} {b.tone[1]:+5.1f} {b.mono:5.1f} {b.tail:5.0f} "
-              f"{b.cost:5.1f}  {far:9} {b.ends[far][0]:+5.1f}    {' '.join(b.flags)}")
+              f"{b.cost:5.1f}  {b.range['drive']:5.1f} {b.range['bite']:5.1f}  {far:9} {b.ends[far][0]:+5.1f}    {' '.join(b.flags)}")
         if o.ends:
             print("         " + "  ".join(f"{e} {v[0]:+.1f}/{v[1]:+.1f}" for e, v in b.ends.items()))
     bad = [b for b in boards if any(not f.startswith("(") for f in b.flags)]
+    print("Farthest from end to end, LU: " + ", ".join(f"{q} {max(b.range[q] for b in boards):.1f}" for q in QUICK))
     print(f"\n{len(boards)} boards, {len(bad)} with flags that nobody meant")
     if not o.only:
         print("On no board:", ", ".join(unused(boards)) or "nothing that is offered")

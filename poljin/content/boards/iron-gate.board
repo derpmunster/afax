@@ -14,4 +14,4 @@ cab_model = 4   # 4x12 modern
 ped_pakkanen_1_mode = 0   # Tight
 ped_pakkanen_1_drive = 0.1
 ped_pakkanen_1_tight = 0.75
-ped_napa_1_level = 0.397
+ped_napa_1_level = 0.374

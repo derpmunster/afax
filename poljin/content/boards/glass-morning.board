@@ -4,8 +4,6 @@ category = Clean
 tags = glassy, wide, chorus
 for = Open chords that ring into each other
 board = paine.1 | revontuli.1 usva.1
-# The usual map, but for Drive: the Gain of this amp is loudness first, so its Master goes the other way
-quick = drive: amp_gain +0.25, amp_master -0.22; body: amp_bass +0.25; bite: amp_treble +0.2, amp_presence +0.2; motion: ped_revontuli_1_blend +0.3, ped_revontuli_1_depth +0.25; space: ped_usva_1_blend +0.25, ped_usva_1_decay +0.2
 # check: Clean clean P3_05
 
 output_gain = -5.5
@@ -13,7 +11,7 @@ amp_gain = 0.52
 amp_treble = 0.55
 amp_master = 0.44
 ped_paine_1_mode = 2   # Studio opto
-ped_paine_1_level = 0.429
+ped_paine_1_level = 0.453
 ped_revontuli_1_mode = 2   # Chorus
 ped_revontuli_1_blend = 0.4
 ped_usva_1_mode = 2   # Plate

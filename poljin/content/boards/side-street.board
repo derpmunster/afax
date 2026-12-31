@@ -4,8 +4,6 @@ category = Indie
 tags = fuzzy, chorus, slack
 for = Lazy strumming with worn-out distortion
 board = ahjo.1 | revontuli.1 usva.1
-# The usual map, but for Drive: the Gain of this amp is loudness first, so its Master goes the other way
-quick = drive: amp_gain +0.15, amp_master -0.12, ped_ahjo_1_gain +0.25; body: amp_bass +0.25, ped_ahjo_1_low +0.2; bite: amp_treble +0.05, amp_presence +0.05, ped_ahjo_1_high +0.2; motion: ped_revontuli_1_blend +0.3, ped_revontuli_1_depth +0.25; space: ped_usva_1_blend +0.25, ped_usva_1_decay +0.2
 # check: Indie crunch P3_09
 
 output_gain = -5.5
@@ -16,7 +14,7 @@ ped_ahjo_1_mode = 2   # Rodent
 ped_ahjo_1_gain = 0.3
 ped_ahjo_1_low = 0.55
 ped_ahjo_1_high = 0.4
-ped_ahjo_1_level = 0.373
+ped_ahjo_1_level = 0.451
 ped_revontuli_1_mode = 2   # Chorus
 ped_revontuli_1_speed = 0.3
 ped_revontuli_1_depth = 0.6

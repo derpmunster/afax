@@ -4,11 +4,13 @@ category = Classic Rock
 tags = rhythm, light crunch, dry
 for = Strummed verses with only a little dirt
 board = paine.1 | usva.1
+# The usual map, but for Drive: under the middle this amp has its steepest loudness
+quick = drive: amp_gain +0.22, amp_master -0.05; body: amp_bass +0.25; bite: amp_treble +0.175, amp_presence +0.175; space: ped_usva_1_blend +0.25, ped_usva_1_decay +0.2
 # check: Rock crunch P3_06
 
-output_gain = -3.7
+output_gain = -3.8
 amp_model = 2   # British Crunch
-amp_gain = 0.32
+amp_gain = 0.41
 amp_treble = 0.55
 cab_model = 2   # 2x12 closed
 ped_paine_1_mode = 3   # Studio FET

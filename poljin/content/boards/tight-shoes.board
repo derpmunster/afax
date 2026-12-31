@@ -4,8 +4,6 @@ category = Funk
 tags = dry, percussive, bright
 for = Short chord stabs where the pick should click
 board = paine.1 isku.1 | napa.1
-# The usual map, but for Drive: the Gain of this amp is loudness first, so its Master goes the other way
-quick = drive: amp_gain +0.25, amp_master -0.22; body: amp_bass +0.25, ped_isku_1_body +0.2, ped_napa_1_low +0.15; bite: amp_treble +0.2, amp_presence +0.2, ped_napa_1_bite +0.15
 # check: Funk clean P3_02
 
 output_gain = -5.5

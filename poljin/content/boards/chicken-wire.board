@@ -4,8 +4,6 @@ category = Country
 tags = twang, snap, slapback
 for = Fast picking with fingers and pick
 board = paine.1 | kaiku.1 usva.1
-# The usual map, but for Drive: the Gain of this amp is loudness first, so its Master goes the other way
-quick = drive: amp_gain +0.25, amp_master -0.22; body: amp_bass +0.25; bite: amp_treble +0.2, amp_presence +0.2; space: ped_kaiku_1_blend +0.25, ped_usva_1_blend +0.25, ped_kaiku_1_repeats +0.15, ped_usva_1_decay +0.2
 # check: Country clean P3_01
 
 output_gain = -5.5
@@ -16,7 +14,7 @@ amp_presence = 0.6
 amp_master = 0.44
 ped_paine_1_mode = 1   # Country squash
 ped_paine_1_squeeze = 0.6
-ped_paine_1_level = 0.502
+ped_paine_1_level = 0.582
 ped_kaiku_1_mode = 1   # Free
 ped_kaiku_1_voice = 1   # Tape
 ped_kaiku_1_time = 0.32

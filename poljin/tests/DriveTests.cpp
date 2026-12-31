@@ -2,6 +2,7 @@
 #include "Test.h"
 #include "Tools.h"
 #include "drive/AmericanClean.h"
+#include "drive/AmpRig.h"
 #include "drive/BritishCrunch.h"
 #include "drive/Blues.h"
 #include "drive/Boost.h"
@@ -47,6 +48,8 @@ using drive::D2;
 static const std::array kOurs { AmpKind::AmericanClean, AmpKind::BritishCrunch, AmpKind::Bass, AmpKind::BritishChime };
 /** Every circuit there is, in the order of the reference. British Lead is not offered yet. */
 static const std::array kCircuits { AmpKind::AmericanClean, AmpKind::BritishCrunch, AmpKind::BritishChime, AmpKind::BritishLead, AmpKind::Bass };
+/** The amps whose Gain follows a law of its own (GainLaw.h). */
+static const std::array kLawful { AmpKind::AmericanClean, AmpKind::BritishChime, AmpKind::BritishCrunch, AmpKind::Modern, AmpKind::Industrial, AmpKind::Bass };
 static constexpr int kCircuitCount = static_cast<int> (kCircuits.size());
 static std::string nameOf (AmpKind k) { return std::string (ampTable()[static_cast<std::size_t> (k)].name); }
 
@@ -855,8 +858,11 @@ TEST ("drive", "two different sides stay apart, and one that joins later makes n
         }
         else
         {
-            // Where they part, at 1.25 s. Elsewhere the formula for a string has corners of its own, where a note is cut off.
-            for (const auto& c : measure::clicks (one.r, 48000)) CHECK (std::abs (c.seconds - 1.25) > 0.05);
+            // Where they part, at 1.25 s. Elsewhere the formula for a string has corners of its own, where a note is cut off. A corner that is
+            // in the same sample when both sides turn softer is one of those: Gold, with its brighter Tone, shows one 20 ms later.
+            const auto own = measure::clicks (softer.r, 48000);
+            for (const auto& c : measure::clicks (one.r, 48000))
+                CHECK (std::abs (c.seconds - 1.25) > 0.05 || std::any_of (own.begin(), own.end(), [&] (const auto& o) { return std::abs (o.seconds - c.seconds) < 0.00002 && c.stepDb < o.stepDb + 0.5; }));
         }
     }
 }
@@ -1095,6 +1101,115 @@ TEST ("drive", "all amps are equally loud behind the cabinet, and Green as loud 
     CHECK_NEAR ("Green against its input, dB", green, 0, real ? 1 : 2.5);
 }
 
+/** All harmonics of a note against itself, in per cent. */
+static double distortionOf (AmpKind kind, float gain, double hz)
+{
+    const auto x = wave (hz, 0.178, 72000);
+    const auto y = run (*ready (makeAmp (kind), 48000, { { AmpGain, gain } }), x, x).l;
+    double first = 0, others = 0;
+    for (int h = 1; h <= 20; ++h)
+    {
+        std::complex<double> s = 0;
+        for (std::size_t i = 48000; i < y.size(); ++i) s += static_cast<double> (y[i]) * std::polar (1.0, -2 * tkt::tone::kPi * hz * h * static_cast<double> (i) / 48000);
+        (h == 1 ? first : others) += std::norm (s);
+    }
+    return 100 * std::sqrt (others / first);
+}
+
+TEST ("drive", "Gain means the same on every amp: from clean to all it has, and only a little louder")
+{
+    const bool real = std::getenv ("POLJIN_DI") != nullptr;
+    const auto all = real ? recordings() : std::vector<Buffer> { strummed (6) };
+    for (std::size_t i = 0; i < kLawful.size(); ++i)
+    {
+        const auto kind = kLawful[i];
+        const bool clean = kind == AmpKind::AmericanClean || kind == AmpKind::Bass;
+        std::cout << "    " << nameOf (kind) << ":";
+        std::array<double, 5> loud {}, dirt {};
+        for (std::size_t g = 0; g < loud.size(); ++g)
+        {
+            const float gain = static_cast<float> (g) / 4;
+            for (const auto& x : all) loud[g] += playedLoud ([&] (Engine& e) { e.setParam (ParamId::AmpModel, static_cast<float> (kind)); e.setParam (ParamId::AmpGain, gain); }, atAim (x)) / static_cast<double> (all.size());
+            dirt[g] = distortionOf (kind, gain, 220);
+            std::cout << "  " << loud[g] << " LUFS " << dirt[g] << " %";
+            if (g > 0) CHECK (loud[g] > loud[g - 1] + 0.3);
+        }
+        std::cout << "\n";
+        CHECK_NEAR ("from the middle down to 0, LU", loud[0] - loud[2], -7, real ? 1 : 3.5);
+        CHECK_NEAR ("from the middle up to 1, LU", loud[4] - loud[2], clean ? 5 : 2, real ? 1 : 1.5);
+        CHECK (dirt[0] < 6.5);                          // Industrial, whose clean is none, has the most
+        CHECK (dirt[4] > 5 * dirt[0]);
+        CHECK (clean || dirt[2] > 5 * dirt[0]);          // the lower half is of use
+    }
+}
+
+TEST ("drive", "Gain in the middle leaves every circuit as it is")
+{
+    const auto x = guitar (2);
+    const auto same = [&] (AmpKind kind, auto bare)
+    {
+        // Not the trims, so against each other as the largest sample stands
+        const auto a = run (*ready (makeAmp (kind)), x, x).l, b = run (*ready (std::move (bare)), x, x).l;
+        const auto most = static_cast<std::size_t> (std::max_element (a.begin(), a.end()) - a.begin());
+        const double trim = static_cast<double> (a[most]) / b[most];
+        double apart = 0;
+        for (std::size_t i = 0; i < x.size(); ++i) apart = std::max (apart, std::abs (a[i] - trim * b[i]));
+        CHECK (apart < 1e-6);
+    };
+    same (AmpKind::AmericanClean, std::make_unique<drive::AmpRig<drive::AmericanClean>> (1, drive::GainLaw {}));
+    same (AmpKind::Bass, std::make_unique<drive::AmpRig<drive::Bass>> (1, drive::GainLaw {}));
+    same (AmpKind::BritishChime, std::make_unique<drive::AmpRig<drive::BritishChime>> (1, drive::GainLaw {}));
+    same (AmpKind::BritishCrunch, std::make_unique<drive::AmpRig<drive::BritishCrunch>> (1, drive::GainLaw {}));
+}
+
+TEST ("drive", "a thrown Gain never comes louder on its way than where it goes")
+{
+    for (const auto kind : kLawful)
+    {
+        const auto x = wave (196, 0.178, 48000 * 3);
+        const auto level = [] (const Buffer& y, std::size_t from, std::size_t n) { return measure::rmsDb ({ y.data() + from, n }); };
+        for (const bool up : { true, false })
+        {
+            auto p = ready (makeAmp (kind), 48000, { { AmpGain, up ? 0.0f : 1.0f } });
+            Buffer l = x, r = x;
+            tkt::Context c;
+            double before = 0, most = -99;
+            for (std::size_t at = 0; at < x.size(); at += 480)
+            {
+                if (at == 72000) p->setParam (AmpGain, up ? 1.0f : 0.0f);
+                c.clean = x.data() + at;
+                p->process (l.data() + at, r.data() + at, 480, c);
+            }
+            before = level (l, 62400, 9600);
+            for (std::size_t at = 72000; at < 81600; at += 240) most = std::max (most, level (l, at, 1470));
+            const double over = most - std::max (before, level (l, 134400, 9600));
+            std::cout << "    " << nameOf (kind) << (up ? ", up: " : ", down: ") << over << " dB over the louder end\n";
+            CHECK (over < 3);   // a sudden attack comes over what follows it
+        }
+    }
+}
+
+TEST ("drive", "British Chime: no click up to Gain 0.75 as a note dies, and fewer above than with its bare control")
+{
+    const auto count = [] (std::unique_ptr<tkt::Processor> p, float gain)
+    {
+        Buffer x = wave (110, 0.35, 48000 * 8);
+        for (std::size_t i = 0; i < x.size(); ++i) x[i] *= std::exp (-static_cast<float> (i) / 48000 * 0.9f);
+        p->setParam (AmpGain, gain);
+        p->reset();
+        int n = 0;
+        for (const auto& c : measure::clicks (run (*p, x, x).l, 48000)) n += c.seconds > 0.005;
+        return n;
+    };
+    const drive::GainLaw bare { { -60, -12.04, -6.02, -2.5, 0, 1.94, 3.52, 4.86, 6.03 }, {} }; // the control as it is
+    for (const float g : { 0.0f, 0.25f, 0.5f, 0.625f, 0.75f, 0.8f, 0.9f, 1.0f })
+    {
+        const int now = count (ready (makeAmp (AmpKind::BritishChime)), g), without = count (ready (std::make_unique<drive::AmpRig<drive::BritishChime>> (0.48, bare)), g);
+        std::cout << "    Gain " << g << ": " << now << " clicks, with the bare control " << without << "\n";
+        CHECK (g > 0.75f ? now < without : now == 0);
+    }
+}
+
 TEST ("drive", "a thrown knob and a new mode of a pedal come at their level at once")
 {
     const bool real = std::getenv ("POLJIN_DI") != nullptr;
@@ -1159,6 +1274,36 @@ TEST ("drive", "a thrown knob and a new mode of a pedal come at their level at o
         CHECK (std::abs (thrown) < (real || octave ? 3 : 2));
         CHECK (std::abs (fresh) < (octave && real ? 5.5 : real || octave ? 3 : 2));
     }
+}
+
+TEST ("drive", "Gold is not dark at its defaults")
+{
+    // Its circuit takes the highs away from 495 Hz up, so with its pot in the middle it is 6 dB darker than what goes in.
+    const auto highs = [] (const Buffer& x)
+    {
+        std::vector<std::complex<double>> s (measure::nextPowerOfTwo (x.size()));
+        std::copy (x.begin(), x.end(), s.begin());
+        measure::fft (s);
+        double middle = 0, high = 0;
+        for (std::size_t i = 0; i < s.size() / 2; ++i)
+        {
+            const double hz = 48000.0 * static_cast<double> (i) / static_cast<double> (s.size());
+            if (hz >= 250 && hz < 1600) middle += std::norm (s[i]);
+            if (hz >= 1600 && hz < 8000) high += std::norm (s[i]);
+        }
+        return 10 * std::log10 (high / middle);
+    };
+    const bool real = std::getenv ("POLJIN_DI") != nullptr;
+    const auto all = real ? recordings() : std::vector<Buffer> { strummed (6) };
+    double gold = 0, green = 0;
+    for (const auto& take : all)
+    {
+        const auto x = atAim (take);
+        gold += (highs (run (*ready (makeGoldDrive()), x, x).l) - highs (x)) / static_cast<double> (all.size());
+        green += (highs (run (*ready (makeGreenDrive()), x, x).l) - highs (x)) / static_cast<double> (all.size());
+    }
+    std::cout << "    highs against the middle, less what goes in: Gold " << gold << " dB, Green " << green << " dB\n";
+    CHECK (gold > -4 && gold > green - 4);
 }
 
 TEST ("drive", "a boost boosts: as loud as what goes in at the defaults, louder when it is turned up")

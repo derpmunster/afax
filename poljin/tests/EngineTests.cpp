@@ -1,6 +1,10 @@
 #include "AllocationCounter.h"
 #include "Test.h"
 #include "Tools.h"
+#include "engine/BoardFile.h"
+#include <iterator>
+#include <fstream>
+#include <filesystem>
 #include <tkt/Pedals.h>
 #include <algorithm>
 #include <atomic>
@@ -493,7 +497,8 @@ TEST ("engine", "quick knobs: the usual map of every board")
             {
                 const int k = findPedalParam (t.id);
                 CHECK (k < 0 ? t.id.starts_with ("amp_") : stands (b, pedalParams()[static_cast<std::size_t> (k)].pedal));
-                // Both ways it can be heard, and one of the two ends isn't the other one.
+                // Both ways it can be heard, and one of the two ends isn't the other one. The Master is there against the loudness only.
+                if (t.id == "amp_master") { CHECK (t.amount < 0 && t.amount >= -0.05f && (&all == &map[0] || &all == &map[2])); continue; }
                 const float own = k >= 0 ? pedalParams()[static_cast<std::size_t> (k)].def : 0.5f;
                 CHECK (std::clamp (own + std::abs (t.amount), 0.0f, 1.0f) - std::clamp (own - std::abs (t.amount), 0.0f, 1.0f) >= 0.25f);
             }
@@ -513,6 +518,60 @@ TEST ("engine", "quick knobs: the usual map of every board")
     const auto wide = check (board ("| kaiku.1 kaiku.2 usva.1 usva.2 kaamos.1 jarvenjaa.1"));
     CHECK (wide[4].size() == kMostTargets && wide[4][5].id == "ped_jarvenjaa_1_blend");
     std::cout << "    " << quickText (check (board ("pakkanen.1 | tuisku.1 kaiku.1 usva.1"))) << "\n";
+}
+
+TEST ("engine", "quick knobs: Drive and Bite change the character of every ready board and hardly its loudness")
+{
+    // tools/boards/check.py holds them to 5 and 4 LU on recorded guitar. Here four chords are made of sines whose highs lie as a guitar's do,
+    // which guitar() doesn't try, so there is some room.
+    Buffer x (76800);
+    for (std::size_t i = 0; i < x.size(); ++i)
+    {
+        static constexpr std::array roots { 82.41, 146.83, 110.0, 196.0 };
+        const double t = static_cast<double> (i % 19200) / 48000, root = roots[i / 19200];
+        double y = 0;
+        for (const double q : { 1.0, 1.4983, 2.0, 2.5198 })
+            for (int h = 1; h <= 14; ++h) y += std::sin (2 * 3.14159265358979 * h * root * q * t + h * h) / (h * h) * std::exp (-t * 3 * (1 + 0.35 * h));
+        x[i] = static_cast<float> (y * std::min (1.0, t / 0.001));
+    }
+    const double by = std::pow (10, (-18 - rmsDb (x)) / 20);
+    for (auto& v : x) v *= static_cast<float> (by);
+    std::array<std::pair<double, std::string>, 2> worst;
+    int boards = 0;
+    for (const auto& file : std::filesystem::directory_iterator (std::filesystem::path (POLJIN_CONTENT) / "boards"))
+    {
+        if (file.path().extension() != ".board") continue;
+        std::ifstream in (file.path(), std::ios::binary);
+        std::string why;
+        const auto b = parseBoardFile (std::string (std::istreambuf_iterator<char> (in), {}), why);
+        CHECK (b.has_value());
+        if (! b) continue;
+        ++boards;
+        const auto loud = [&] (ParamId quick, float end)
+        {
+            Engine e;
+            e.setBoard (b->order, b->quick);
+            const auto wanted = [&] (std::string_view which, float def) { for (const auto& [name, v] : b->values) if (name == which) return v; return def; };
+            for (const auto& p : paramTable()) if (! keptByBoards (p.id)) e.setParam (p.param, wanted (p.id, p.def));
+            for (std::size_t k = 0; k < pedalParams().size(); ++k) e.setPedalParam (static_cast<int> (k), wanted (pedalParams()[k].id, pedalParams()[k].def));
+            e.setParam (quick, end);
+            e.prepare (48000, 256);
+            const auto y = play (e, x);
+            const std::vector<tkt::measure::Signal> both { y.l, y.r };
+            return tkt::measure::loudness (both, 48000).value_or (-99);
+        };
+        const double rest = loud (ParamId::QuickDrive, 0.5f);
+        for (std::size_t q = 0; q < worst.size(); ++q)
+        {
+            const auto id = q == 0 ? ParamId::QuickDrive : ParamId::QuickBite;
+            const double a = loud (id, 0), c = loud (id, 1), range = std::max ({ a, c, rest }) - std::min ({ a, c, rest });
+            if (range > worst[q].first) worst[q] = { range, file.path().stem().string() };
+        }
+    }
+    std::cout << "    " << boards << " boards, from end to end at most: Drive " << worst[0].first << " LU (" << worst[0].second << "), Bite " << worst[1].first << " LU (" << worst[1].second << ")\n";
+    CHECK (boards > 100);
+    CHECK (worst[0].first < 7);
+    CHECK (worst[1].first < 6);
 }
 
 TEST ("engine", "quick knobs: at rest they change nothing, and else they are as if the knobs were turned by hand, to the last bit")

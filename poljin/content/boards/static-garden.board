@@ -8,7 +8,7 @@ quick = drive: ped_kide_1_blend +0.3; body: amp_bass +0.25; bite: ped_kide_1_ton
 # check: Ambient ambient P3_05
 
 output_gain = -5.5
-amp_gain = 0.47
+amp_gain = 0.46
 amp_master = 0.44
 ped_paine_1_mode = 2   # Studio opto
 ped_paine_1_squeeze = 0.5
@@ -22,7 +22,7 @@ ped_kide_1_bits = 0.35
 ped_kide_1_rate = 0.4
 ped_kide_1_tone = 0.45
 ped_kide_1_blend = 0.35
-ped_kide_1_level = 0.616
+ped_kide_1_level = 0.596
 ped_usva_1_mode = 3   # Hall
 ped_usva_1_size = 0.75
 ped_usva_1_decay = 0.6
