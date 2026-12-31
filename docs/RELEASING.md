@@ -21,7 +21,7 @@ A release has these files:
 | `SHA256SUMS.txt` | Checksums of the four |
 | everything in `release-assets/` | The approved demo reel and its timings, on numbered releases |
 
-*Run workflow* can also build only Windows or only macOS. That is a test and publishes nothing.
+*Run workflow* can also build only Windows or only macOS. That is a test and publishes nothing. **With `all` it always publishes, from whatever branch is chosen:** without a version it replaces the dev release with that branch, with one it releases it. So choose `main`.
 
 ## Where people are sent
 

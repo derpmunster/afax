@@ -19,6 +19,7 @@ The owner is GitHub `derpmunster`, "Eetu" in older notes. Work goes on in `main`
 | Fix or change how an effect sounds | [docs/playbooks/sound-fix.md](docs/playbooks/sound-fix.md) |
 | Write sound code: rest, silence, sample rates, speed | [docs/EFFECT_DSP.md](docs/EFFECT_DSP.md) |
 | Change the window, a faceplate or words on screen | [docs/playbooks/window.md](docs/playbooks/window.md), [docs/themes.md](docs/themes.md) |
+| Change the FL Studio wrapper, what a project saves, a library, or an effect's name | [docs/playbooks/shell.md](docs/playbooks/shell.md) |
 | Build, test, compare two versions, measure load | [docs/playbooks/measure.md](docs/playbooks/measure.md) |
 | Manual, website text, demo reel | [docs/playbooks/manual-website-reel.md](docs/playbooks/manual-website-reel.md) |
 | Release, installers | [docs/RELEASING.md](docs/RELEASING.md) |
@@ -39,7 +40,7 @@ People's finished songs depend on 1 to 6. "No test" means that only you can catc
 7. **Identity never changes:** the `AppId` in `installer/windows/AfAX.iss`, the package IDs in `installer/mac/build-pkg.sh`, `com.afaxaudio.afax`, the codes `Afax` and `AfX1`, all file names `AfAX*`. Updates and projects find it by them. No test.
 8. **The audio thread takes no memory, no lock and no file,** and throws nothing. While a song plays, only the message thread prepares and frees; an offline render does it inline. Guard, for the chain: "The audio thread takes nothing from the heap while the chain changes".
 9. **Every effect rests in silence unheard, gives nothing out of silence, keeps the pitch, and sounds the same at every sample rate and buffer size.** [How](docs/EFFECT_DSP.md). Guards: `[rest]`, `[silence]` and `[pitch]` for every effect, `[rates]` for those that once failed.
-10. **Every control is smoothed and has one sentence of help.** Guards: `[motion]`, "Every control has a plain one-sentence tooltip".
+10. **Every knob is smoothed, every control has one sentence of help.** Guards: `[motion]` (knobs only, not menus and switches), "Every control has a plain one-sentence tooltip".
 11. **The window draws nothing while nothing plays.** Guard: "An open window draws nothing while nothing plays".
 12. **US English in everything people read; no makers' names, clubs or logos** (owner). IDs and saved names keep their old spelling. Guards: `[spelling]`; clubs in themes `[brand]`; makers: no test.
 13. **People are sent to eetusalin.fi/projects/afax, not to GitHub** (owner, 2026-12-29). Direct download links are fine. No test.

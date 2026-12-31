@@ -24,7 +24,7 @@ The site is in another repository. What this one has for it is `docs/manual/afax
 
 **Agents make it by script, and the owner approves it** (D175). Ask before you make one: a version can go out with the reel it has. `docs/prompts/DEMO_REEL.md` is the brief, with the rules, the script of every scene and what to measure; keep it up to date with the reel. Decisions: D66, D67, D69, D100, D115, D173.
 
-1. Fill a folder with loops: `make_standin_loops.py`, then `make_recorded_loops.py` (downloads 120 MB; needs fluidsynth for the bass guitar), then `make_kit_loops.py <NiilBongo checkout> <folder>`, all in `tools/reel/`. The last script's header still names TapparSAW's repository. NiilBongo has its own now, and a checkout with `niilbongo/engine` is all the script needs.
+1. Fill a folder with loops: `make_standin_loops.py` (with Festival, or the voices are missing and the reel stops), then `make_recorded_loops.py` (downloads 120 MB; needs fluidsynth for the bass guitar), then `make_kit_loops.py <NiilBongo checkout> <folder>`, all in `tools/reel/`. The last script's header still names TapparSAW's repository. NiilBongo has its own now, and a checkout with `niilbongo/engine` is all the script needs.
 2. `cmake --build build --target afax_demo_reel`, then
    ```sh
    xvfb-run -a build/afax_demo_reel out --loops loops --audio-only      # sound only, quick

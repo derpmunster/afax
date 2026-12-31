@@ -19,7 +19,7 @@ xvfb-run -a build/afax_screenshots shots                # both views of all effe
 xvfb-run -a build/afax_screenshots shots 2 "" riiverbi.mode=5     # one effect at twice the size, with this setting
 ```
 
-After the size, `focus`, `motion`, `browser`, `windows` (menus and the save dialog) or `stack` shows those instead. Look at the pictures yourself: the tests know overlaps, not taste.
+After the size, `focus`, `motion`, `browser`, `windows` (menus and the save dialog) or `stack` shows those instead. Under a bare `xvfb-run`, `windows` stops with an X error, and `stack` does so after its four chains (tried on 2026-12-31; inferred: the menus need a window manager). Look at the pictures yourself: the tests know overlaps, not taste.
 
 ## A complete answer or change also covers
 

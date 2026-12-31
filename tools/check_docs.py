@@ -21,7 +21,7 @@ HISTORY = ["DECISIONS.md", "PLAN.md", "PROGRESS.md", "docs/BUILD_PROMPT.md", "do
 DECISIONS = "DECISIONS.md"
 STATUS = "docs/STATUS.md"                    # has the table of open questions: a row begins with | Qn |
 NOT_HERE = {                                 # named on purpose, and not in the repository: files users have, other products' files, build output
-    "Favourites.txt", "AfAX.settings", "SHA256SUMS.txt", "vocal.wav", "drums_mine.wav", "out.wav", "in.wav", "timings.json", "manual-data.json",
+    "Favourites.txt", "AfAX.settings", "SHA256SUMS.txt", "vocal.wav", "drums_mine.wav", "out.wav", "in.wav", "timings.json", "manual-data.json", "inventory.md", "stack_5.png",
     "Documents/AfAX/Stacks", "Documents/AfAX", "poljin/", "poljin/docs/STATUS.md", "niilbongo/engine", "niilbongo/engine/Tracks.h",
 }
 AFTER_RELEASE = []                           # texts that follow only when a release is out: (file, pattern with one group)

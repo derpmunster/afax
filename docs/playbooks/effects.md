@@ -17,7 +17,7 @@ There is room for 31 effects in the list without moving old automation, and for 
 
 ## Tests
 
-`tests/<Name>Tests.cpp` and its line in `tests/CMakeLists.txt`. Its number of presets in `tests/WorkflowTests.cpp`, the number and keys of effects in `tests/RegistryTests.cpp`, the number in `tests/FlHost.cpp` (which runs only on Windows, so you see it on GitHub), the number of stacks in `tests/StackTests.cpp`. If it bends the pitch on purpose, the exception in "Effects at default settings keep the pitch of a steady tone" in `tests/EffectDspTests.cpp`. If its presets need special sources, `sourcesFor()` in `tools/PresetCheck.cpp`. **Test names in plain letters:** `ctest` on Windows can't pass umlauts.
+`tests/<Name>Tests.cpp` and its line in `tests/CMakeLists.txt`. Its number of presets in `tests/WorkflowTests.cpp`, the number and keys of effects in `tests/RegistryTests.cpp`, the number in `tests/FlHost.cpp` (which runs only on Windows, so you see it on GitHub), the number of stacks in `tests/StackTests.cpp`. If it bends the pitch on purpose, the exception in "Effects at default settings keep the pitch of a steady tone" in `tests/EffectDspTests.cpp`. In `tools/PresetCheck.cpp`, `sourcesFor()` if its presets need special sources, and the sum in `writeAudio()`, or `--wav` leaves the last table of new presets out (Hella's is missing there today). **Test names in plain letters:** `ctest` on Windows can't pass umlauts.
 
 ## Texts, counts and pictures
 
@@ -29,7 +29,7 @@ There is room for 31 effects in the list without moving old automation, and for 
 | `docs/manual/AFAX_QuickStart.html` | The list of effects. It must stay one page |
 | `docs/manual/afax-manual-snippet.html` | The number twice and the list |
 | `installer/windows/AfAX.iss`, `installer/mac/resources/welcome.html` | The number in words. The `.iss` stays UTF-8 with a byte order mark |
-| `installer/art/make_art.js` | The number in the check and the comment; then draw `wizard.png` and `mac-background.png` again with `make_icons.py`, which gives them their real size |
+| `installer/art/make_art.js` | The number in the check and the comment. Then `node make_art.js` (needs Playwright), which draws into `installer/art/out`, and `python3 make_icons.py` (needs Pillow), which writes the files that are used: commit `wizard.png` and `mac-background.png` |
 | `docs/gallery/` | Two pictures, and those whose number moved: `xvfb-run -a build/afax_screenshots docs/gallery` |
 | `DECISIONS.md` | What it does, what is published and what is judgment, what was left out |
 

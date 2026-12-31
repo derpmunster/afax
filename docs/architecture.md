@@ -21,10 +21,11 @@ AfaxProcessor (juce::AudioProcessor)  ← the main effect: what the host sees
 ```
 
 ## Signal flow (per block)
-1. Copy input to the dry buffer.
-2. Apply smoothed input gain (wet path).
+1. Copy the input to the dry buffer. With Focus on, split off what the effect isn't to touch.
+2. Set Level's trim, then Input: both only on the way into the effect.
 3. Run the selected effect. During a switch, run old and new effect in parallel and crossfade linearly over 30 ms.
-4. Blend: `out = dry + mix·wetAmount·(wet·outGain − dry)`, where `wetAmount` ramps to 0 when bypassed.
+4. Take the trim back out, add Focus's other part, and delay both it and the dry sound by the effect's latency.
+5. Blend: `out = (dry + mix·(wet·match − dry))·outGain`. Output comes after the blend (D5). Bypass ramps `mix` to 0 and `outGain` to 1; Delta leaves out the first `dry`.
 
 Blocks larger than the size given to `prepareToPlay` are split into chunks, so nothing is ever allocated on the audio thread.
 
@@ -33,7 +34,7 @@ Blocks larger than the size given to `prepareToPlay` are split into chunks, so n
 - **Threads.** The message thread builds a `Chain`, prepares its effects and stores it in `pending`. The audio thread takes it at a block edge, fades from the first place that changes, and leaves the old one in `retired`. Nothing is allocated, freed or locked on the audio thread; tests count it.
 - **One effect alone** goes straight through `processUnit (…, alone = true)`, which also does Bypass, Delta and Level Match as before. In a chain, `Stack::processPart()` does those three around everything.
 - **Time.** Later effects hear the song late by the latency of those before them, so the key and the song position are delayed by the same.
-- **Resting.** After five seconds with nothing in and nothing out, `runUnit()` calls an effect's `rest()` instead of `process()`, also when it is alone (D101). Sound, a changed control, another tempo or another effect wakes it, and it stays awake for five seconds more. With `setRestingAllowed (false)` it works on instead, but gives the same silence as if it rested, for comparisons.
+- **Resting.** After five seconds with nothing in and nothing out, or as long as its tail if that is longer, `runUnit()` calls an effect's `rest()` instead of `process()`, also when it is alone (D101). Sound, a changed control, another tempo or another effect wakes it, and it stays awake for at least as long again. With `setRestingAllowed (false)` it works on instead, but gives the same silence as if it rested, for comparisons.
 - **State.** Effects, order and Stack Controls are in `EXTRAS > STACK`, only when there is more than the main effect. Damaged or unknown entries are skipped.
 - **Undo.** All effects write into the main effect's history. A `LayoutAction` holds the chain before and after an edit, so a removed effect comes back with its settings.
 - **Automation.** `StackControl` is a host parameter that stands in for a control of an added effect.
@@ -101,7 +102,7 @@ The other twelve are called the same, without umlauts. A parameter can also have
 | File | Made by |
 | --- | --- |
 | Manual, Quick Start and Preset Reference as PDF (not in the repository) | `afax_manual_dump`, `tools/manual/build_manual.py`, `tools/manual/pdf.js`, on GitHub |
-| `docs/gallery/*.png` | `afax_screenshots` |
+| `docs/gallery/*.png` | `afax_screenshots`; `stack.png` is its `stack_5.png` under another name (inferred from the picture) |
 | `installer/art/*.png` and `AfAX.ico` | `installer/art/make_art.js`, then `make_icons.py` |
 | `release-assets/*` | `afax_demo_reel` ([reel](playbooks/manual-website-reel.md)) |
 | The NiilBongo stacks in `src/StackPresets.cpp` | A program outside the repository (D111). Small corrections by hand are fine |

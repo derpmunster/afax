@@ -6,7 +6,7 @@ What every effect has to do beside sounding good: rest unheard, stay silent in s
 
 `process()` and `rest()` take no memory, no lock and no file, and throw nothing. Allocate in `prepare()`, free in `release()`, keep the constructor cheap: all 24 effects are built with the plugin, and only the chosen one is prepared (D4). `juce::AudioBuffer` isn't cleared when it is made: clear it yourself.
 
-**Latency** is at most 0.2 seconds (`AfaxProcessor::maxLatencySeconds`, the length of the delay for the dry sound), and is right when `prepare()` returns (D75). It is not to move under a playing song, so no new control of the sound may change it: that is why Kuri-Kalle's Clip is always in the path (D48). What changes it today: Lookahead, Quality, Maisteri's EQ phase, Viritys' Live, and Väpättäjä's Through-Zero style, where Manual is the latency. Motion leaves Lookahead alone: `isFixed` in `src/Movement.cpp` goes by the end of the ID, so another knob that sets the latency has to be added there.
+**Latency** is at most 0.2 seconds (`AfaxProcessor::maxLatencySeconds`, the length of the delay for the dry sound), and is right when `prepare()` returns (D75). It is not to move under a playing song, so no new control of the sound may change it: that is why Kuri-Kalle's Clip is always in the path (D48). What changes it today: Lookahead, Quality, Kuri-Kalle's Style (Punchy and Safe have a least lookahead), Maisteri's EQ phase, Viritys' Live, and Väpättäjä's Through-Zero style, where Manual is the latency. Motion leaves Lookahead alone: `isFixed` in `src/Movement.cpp` goes by the end of the ID, so another knob that sets the latency has to be added there.
 
 **Every continuous control is smoothed.** Motion moves each of them, and a test listens for it.
 

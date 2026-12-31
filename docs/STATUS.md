@@ -24,6 +24,7 @@ For the owner to know: `LICENSE.txt` still names a standalone app, which was dro
 ## Known faults, not mended
 
 - **Strict Key in chains:** Viritys as an added effect in a project from 1.3 opens with Strict Key off and may let other notes through ([T5](TRAPS.md)). It is in the released 1.4.0.
+- **Manual and Quick Start, for the next version:** Simple has 5 to 12 controls, not "5 to 7"; NiilBongo's six newer kits have no stacks, though it says every kit; `inventory.md` doesn't exist; the Quick Start's list of latencies lacks Nakkimuki's Quality.
 - What users can run into: [KNOWN_ISSUES.md](../KNOWN_ISSUES.md).
 
 ## Risks that no test guards

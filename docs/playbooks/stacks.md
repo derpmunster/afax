@@ -13,7 +13,7 @@ A project keeps the effects and settings of a stack, not its name. So a stack ca
        { E::loyly, "Bass: Tape Saturated", { { "grain", 0.0f } } },
        { E::nakkimuki, "Bass: Reese Grease", { { "fat", 45.0f }, { "out_gain", -0.4f } } } } },
    ```
-   The second text is the loop it is made for. Changes use the names that presets use, and also `in_gain`, `out_gain`, `focus` and the like.
+   The second text is the loop it is made for. Changes use the names that presets use, and also `in_gain`, `out_gain`, `focus` and the like. A step loads its preset first, with Input, Output, Set Level and Focus at their defaults.
 2. **The name** is `Category: Name`. Only the categories in `stackGroups` (`src/ui/ChainBar.cpp`) have a place in the menu; another one, such as Latin or Blues, needs a place there first, or a test stops.
 3. **Exactly one stack per drum and genre** may be called `Kick: Rock, ...`, `Snare: Techno, ...` and so on, for the twelve genres in `tests/StackTests.cpp`. Give a second one a name without the genre, such as `Kick: Beater in Front`.
 4. **Level:** `out_gain` on the last step makes the whole as loud as what goes in. A stack that may differ says why in its last field, `freeLevel`.
@@ -27,9 +27,9 @@ A project keeps the effects and settings of a stack, not its name. So a stack ca
 
 ```sh
 build/tests/afax_tests "[stack]"                                   # All tests passed
-build/afax_preset_check loops --stacks "Drum and Bass: Bass"       # those that begin so, each on its loop; the total still says all stacks
+build/afax_preset_check loops --stacks "Drum and Bass: Bass"       # those that begin so, each on its loop. The total counts all stacks, so add --all to see that yours was played
 build/afax_preset_check wide --wide "Drum and Bass"                # on every loop of its kind; --bpm 174 if it moves in time
-build/afax_preset_check in.wav --play out.wav "Drum and Bass: Bass, Warm Roller"      # a clip to listen to
+build/afax_preset_check in.wav --play out.wav "Drum and Bass: Bass, Warm Roller"      # a clip from a 48 kHz file, written 6 dB down
 ```
 
 [Loops](measure.md#loops): without the loop a stack names, the tool stops with "missing ...wav".

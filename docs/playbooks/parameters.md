@@ -2,18 +2,18 @@
 
 Read this before you add or change a parameter, its range or its default. A new entry in a list: [choice-lists.md](choice-lists.md). A new sound for an old setting: [sound-fix.md](sound-fix.md).
 
-FL Studio stores automation by a parameter's place in `fl/FlParamIds.inc`, and so does `motion_target`. The other formats know it by its ID, and Audio Unit hosts list it by version hint and ID. Automation is a position from 0 to 1, projects store real values. That is where the rules come from.
+FL Studio stores automation by a parameter's place in `fl/FlParamIds.inc`, and so does `motion_target`. The other formats know it by its ID, and Audio Unit hosts list it by version hint. Automation is a position from 0 to 1, projects store real values. That is where the rules come from.
 
 ## Add one
 
 1. **The effect's header in `src/effects/`.** Append to `enum P` in front of `numParams`, and register it in `addParameters()` after all others, in the same order: `p(i)` finds a control by its place, and no test compares the two orders. The ID is `"<key>.<name>"` and stays for good.
-2. **Version hint:** `setVersionHint (9);` in front of it, if no such line stands there yet. 8 was the last one released, with 1.4.0. Give all parameters of one release the same number, higher than any released one. JUCE sorts an Audio Unit's list by hint and then by ID, so a lower hint would push it in between released ones. No test.
+2. **Version hint:** `setVersionHint (9);` in front of it, if no such line stands there yet. 8 was the last one released, with 1.4.0. Give all parameters of one release the same number, higher than any released one. JUCE sorts an Audio Unit's list by hint and then by a hash of the ID, so a lower hint would push it in between released ones. No test.
 3. **Its place on screen** has nothing to do with the order: `setGroup ("...")` before it, `showBehind ("new", "other")`, `orderUiGroups()`. The `simple` flag puts it in Simple, which has 5 to 12 controls now: only what most people need. A test checks that they fit.
 4. **The default must be neutral.** Projects from before it, and every factory preset that doesn't name it, get the default. If neutral isn't what a new instance should have, the old value goes into `legacyDefaults` in `src/Presets.h`. That works for projects, users' presets and versions 1 to 4, but **not for effects that were added to a chain** ([T5](../TRAPS.md)).
 5. **`fl/FlParamIds.inc`: the ID as the last line.** The test `[fl]` prints what is missing. It does not notice two lines that changed places ([T1](../TRAPS.md)).
 6. **`src/effects/ControlHelp.cpp`:** one sentence, up to 130 characters, with a period. It is the tooltip, and the manual prints it.
-7. **Use it** with `p()`, `pi()`, `pb()`, and smooth it: Motion can move every knob, and a test listens to each. What stands still while it is off is cleared with a `dsp::Switch` before it starts again ([EFFECT_DSP](../EFFECT_DSP.md#nothing-out-of-silence-d102)).
-8. **If it makes the effect stronger,** a line in `amountRules()` in `src/Movement.cpp`. If it belongs to the song and not to the sound (a key, a tuning), into `keptByFactoryPresets()` in `src/Presets.cpp`: today that function only knows Viritys.
+7. **Use it** with `p()`, `pi()`, `pb()`, and smooth it: Motion can move every knob but Lookahead, and a test listens to each. No common test listens to menus and switches: write one for yours. What stands still while it is off is cleared with a `dsp::Switch` before it starts again ([EFFECT_DSP](../EFFECT_DSP.md#nothing-out-of-silence-d102)).
+8. **If it makes the effect stronger,** a line in `amountRules()` in `src/Movement.cpp`. (Changing a line that is there changes every song with Amount away from 100 %.) If it belongs to the song and not to the sound (a key, a tuning), into `keptByFactoryPresets()` in `src/Presets.cpp`: today that function only knows Viritys.
 9. **If it makes a sound of its own or holds one,** `canRest()` and `rest()`. If another control can put it out of use, `usesControl()`.
 10. A test in the effect's own file in `tests/`, and the effect's section in `docs/manual/AFAX_Manual.md`.
 

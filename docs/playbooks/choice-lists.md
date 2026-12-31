@@ -10,7 +10,8 @@ Read this before you add a model, a style, a type or an effect to anything that 
 | --- | --- |
 | The list has never grown | Append, and add its present length as the last argument: `addChoice (g, "model", "Model", { "Free", "Sampler", "Console", "Broken Digital", "New" }, 0, true, 4);` |
 | It has grown before | Append and **leave the number as it is** (for the effects it is the 16 in `AfaxProcessor::createLayout()`) |
-| Several controls share it, such as `noteDivisionNames()` | It grows in all of them: each needs the argument |
+| Several controls share it, such as `noteDivisionNames()` | It grows in all of them: each needs the argument, and Motion Length needs a `GrownChoice` too (next line) |
+| It is made without `addChoice` (Motion's lists in `src/Movement.cpp`, Focus's in `src/PluginProcessor.cpp`) | Make it a `GrownChoice` by hand, as `effect` is in `AfaxProcessor::createLayout()`: a plain `AudioParameterChoice` moves its automation |
 | It is full (below) | Don't append. Make a new control instead (D31, D39), or ask the owner: the entries that were added later would move |
 
 ## How much room there is
@@ -45,6 +46,7 @@ Limits of other kinds: `EffectHost` keeps the effects in a 32-bit mask, and cond
 ## Check
 
 ```sh
+build/tests/afax_tests "*utomation*"                       # the lists that have grown: each has its test under its effect's tag
 build/tests/afax_tests "[state],[choices],[presets],[look]"
 ```
 
