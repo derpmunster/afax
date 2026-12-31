@@ -257,7 +257,7 @@ No local builds on Eetu's PC unless a step specifically needs it. `build.yml` bu
 Lard adds punch on top of Fat and Grease: a transient lift of up to 12 dB on each hit, a squashed parallel layer and extra low-end weight. Auto Gain now runs before the ceiling clip, so the lifted hits survive. Kick, Snare, Hat and Cymbals are appended to the Source list after Drums, Bass, Vocal, Synth and Mix Bus.
 
 ## D15: Löyly, analog warmth and grain, is effect 15 (Eetu, 2026-12-21)
-**Changed by D36, D41 and D76: the look was redrawn, the five characters differ more, and Crackle is softer. The latency is 1.5 ms only while Quality is Normal: High adds the delay of its oversampling.**
+**Changed by D36, D41 and D76: the look was redrawn, the five characters differ more, and Crackle is softer. The latency is 1.5 ms only while Quality is Eco: High adds the delay of its oversampling.**
 
 Key `loyly`, appended to every frozen list. Characters: Tube, Tape, Console, Transformer, Vinyl. Grain (hiss and crackle) follows the music's envelope, so it never hisses on its own and falls silent with the input. Wobble is wow and flutter on a 1.5 ms modulated delay, so Löyly always reports 1.5 ms of latency (constant, so automating Wobble never changes the latency). Its look is the inside of a wooden smoke sauna instead of a hockey club: wall boards, a bench top under the controls, a thermometer instead of the scoreboard and stove stones instead of the goal lamp. The wood is drawn once into an image (at most 2x pixels) because the meters repaint 30 times a second.
 
