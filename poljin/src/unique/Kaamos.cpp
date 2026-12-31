@@ -157,6 +157,7 @@ private:
     static constexpr double kLate = 0.018, kShut = 0.010, kNothing = 1.0e-7;
     static constexpr int kNone = 1 << 20;
     static constexpr double kLook = 0.18;     ///< after the stroke: then it is known what sounds
+    static constexpr double kFirst = 0.15, kAgain = 0.22; ///< over a held chord it takes two looks that agree
     static constexpr double kUsual = 0.0158; ///< -18 dBFS, squared
 
     struct Voice
@@ -165,6 +166,7 @@ private:
         Ramp gain;
         bool pad = false, leaves = false;
         int low = 0; ///< the held chord's lowest note
+        float size = 0; ///< and how large its largest tone was
         double in = 0, inSeconds = 0.01, risen = 0, fade = 1, leave = 1, leaveSeconds = 0.03, held = 0;
     };
     /** A chord whose tones were not known yet when the next one was struck. */
@@ -211,6 +213,8 @@ private:
         free_ = taken_ = true;
         duck_ = 1;
         off_ = 0;
+        seen_ = {};
+        largest_ = 0;
         notesCount_ = more_ = 0;
         heardOf_ = kNone;
         chordAhead_ = false;
@@ -275,7 +279,8 @@ private:
         {
             if (! free_ && place_ == 0) follow (level);
             strokeAt_ = written;
-            if (place_ == 1) spectrum_.ask (written + static_cast<std::int64_t> (kLook * low_));
+            if (place_ == 1) spectrum_.ask (written + static_cast<std::int64_t> ((held() != nullptr ? kFirst : kLook) * low_));
+            seen_ = {};
             heardOf_ = kNone;
             chordAhead_ = false;
             free_ = taken_ = false;
@@ -295,6 +300,7 @@ private:
 
         for (auto& v : voices_) if (v.tones.on()) go (v, passed, rise);
         const double under = chordAhead_ && ! taken_ ? 0.3 : 1;
+        largest_ *= static_cast<float> (std::exp (-0.35 * passed)); // 3 dB a second
         duck_ += (under - duck_) * perSample (0.05, ticks);
         tune (tick_);
     }
@@ -375,7 +381,8 @@ private:
         }
         if (place_ != 1 || taken_ || off_ > 0 || ! hand_.ringing() || seconds < 0.1) return;
         notesCount_ = ear::notesOf (spectrum_.second().peaks.data(), spectrum_.second().count, notes_);
-        early_ = seconds < kLook - 0.001;
+        lookAt_ = seconds;
+        if (held() != nullptr && spectrum_.answersAsked() && seconds < kAgain - 0.001) spectrum_.ask (strokeAt_ + static_cast<std::int64_t> (kAgain * low_));
         heardOf_ = 0;
         if (notesCount_ == 0) decide();
     }
@@ -393,46 +400,88 @@ private:
     {
         heardOf_ = kNone;
         if (taken_ || off_ > 0 || ! hand_.ringing()) return;
-        int low = 0;
-        const bool chord = isChord (low);
-        if (early_) { chordAhead_ = chord; return; }
+        const Seen now = grounds();
+        const Voice* over = held();
+        const bool early = lookAt_ < (over != nullptr ? kFirst : kLook) - 0.001;
+        bool chord = over == nullptr ? now.isChord() : now.replaces (*over);
+        if (early) { chordAhead_ = chord; return; }
+        if (over != nullptr)
+        {
+            // Once more, and at least two of the notes that began are the same.
+            const bool before = seen_.at > 0 && lookAt_ > seen_.at + 0.05;
+            chordAhead_ = chord;
+            if (chord && ! (before && now.agrees (seen_))) { if (seen_.at <= 0 || before) { seen_ = now; seen_.at = lookAt_; } chord = false; }
+            else if (! chord) seen_ = {};
+        }
         if (chord)
         {
             taken_ = true;
             for (auto& v : voices_) if (v.tones.on()) leave (v, 0.2 + riseSeconds (knobs_[Rise].now()));
-            if (auto* v = begin (1, 0)) { v->pad = true; v->inSeconds = 0.05; v->low = low; more_ = 5; }
+            if (auto* v = begin (1, 0)) { v->pad = true; v->inSeconds = 0.05; v->low = now.lowest; v->size = now.size; more_ = 5; }
         }
-        else if (++looks_ >= 3) taken_ = true;
+        else if (++looks_ >= (over != nullptr ? 4 : 3)) taken_ = true;
     }
-    /** Two strings struck together, or three that sound. Over a held chord a lead is played whose notes ring into each other:
-        there it takes three fresh ones, or two with a bass, or an arpeggio over a bass; as low as the held chord's or lower. */
-    bool isChord (int& low) const noexcept
+    const Voice* held() const noexcept
     {
-        const Voice* held = nullptr;
-        for (auto& v : voices_) if (v.tones.on() && v.pad && ! v.leaves && v.fade > 0.05) held = &v;
-        float most = 0;
-        for (int i = 0; i < notesCount_; ++i) most = std::max (most, notes_[static_cast<std::size_t> (i)].size);
-        unsigned all = 0, louder = 0, fresh = 0;
-        int lowest = kNone, lowestFresh = kNone;
+        for (auto& v : voices_) if (v.tones.on() && v.pad && ! v.leaves && v.fade > 0.05) return &v;
+        return nullptr;
+    }
+
+    /** What a look found: the notes that somebody plays, as far as they can be told from what else a string gives. */
+    struct Seen
+    {
+        double at = 0;
+        std::array<int, 8> fresh {}; ///< those that the stroke began, lowest first
+        int count = 0, all = 0, louder = 0, lowest = kNone;
+        float size = 0;
+
+        /** Two strings struck together, or three that sound. */
+        bool isChord() const noexcept { return louder >= 2 || all >= 3; }
+        /** Over a held chord a lead is played whose notes ring into each other. There it takes three that begin with the stroke, or two with a bass, or an
+            arpeggio over a bass: as low as the held chord's or lower. */
+        bool replaces (const Voice& held) const noexcept
+        {
+            const int bass = std::max (held.low + 5, 52);
+            return count >= 3 || (count >= 2 && fresh[0] <= bass) || (all >= 3 && count >= 1 && lowest <= bass);
+        }
+        bool agrees (const Seen& other) const noexcept
+        {
+            int same = 0;
+            for (int i = 0; i < count; ++i) for (int k = 0; k < other.count; ++k) if (fresh[static_cast<std::size_t> (i)] == other.fresh[static_cast<std::size_t> (k)]) { ++same; break; }
+            return same >= std::min (2, count);
+        }
+    };
+    /** Not a note of its own: what is far softer than the playing, a partial of a lower one, and what lies within a tone of a louder one, because a string
+        that is bent stands there twice. */
+    Seen grounds() noexcept
+    {
+        Seen out;
+        for (int i = 0; i < notesCount_; ++i) out.size = std::max (out.size, notes_[static_cast<std::size_t> (i)].size);
+        largest_ = std::max (largest_, out.size);
+        const Voice* over = held();
+        const float least = std::max (0.17f * out.size, 0.1f * std::max (largest_, over != nullptr ? over->size : 0.0f));
+        int last = -9;
         for (int i = 0; i < notesCount_; ++i)
         {
             const auto k = static_cast<std::size_t> (i);
             const auto& n = notes_[k];
-            if (n.size < 0.17f * most) continue;
-            all |= 1u << (n.midi % 12);
-            lowest = std::min (lowest, n.midi);
-            bool beside = false; // of a bend, or of the pick
-            for (int j = 0; j < notesCount_; ++j)
-                if (const auto& o = notes_[static_cast<std::size_t> (j)]; std::abs (o.midi - n.midi) == 1 && o.size > n.size) beside = true;
-            if (beside) continue;
-            if (after_[k] > 1.25f * before_[k]) louder |= 1u << (n.midi % 12);
-            if (after_[k] > 1.6f * before_[k]) { fresh |= 1u << (n.midi % 12); lowestFresh = std::min (lowestFresh, n.midi); }
+            if (n.size < least) continue;
+            bool own = true;
+            for (int j = 0; j < notesCount_ && own; ++j)
+            {
+                const auto& o = notes_[static_cast<std::size_t> (j)];
+                if (j == i || o.size < 0.3f * least) continue;
+                const double times = n.hz / o.hz, whole = std::round (times);
+                if (whole >= 2 && std::abs (times / whole - 1) < (whole == 2 ? 0.035 : whole <= 6 ? 0.025 : 0.012)) own = false; // no fret lies there, only a bend
+                else if (std::abs (o.midi - n.midi) <= 2 && (o.size > n.size || (o.size == n.size && j < i))) own = false;
+            }
+            if (! own) continue;
+            ++out.all;
+            out.lowest = std::min (out.lowest, n.midi);
+            out.louder += after_[k] > 1.25f * before_[k];
+            if (after_[k] > 1.6f * before_[k] && n.midi != last) { out.fresh[static_cast<std::size_t> (out.count++)] = n.midi; last = n.midi; }
         }
-        low = lowest;
-        const auto many = [] (unsigned bits) { int k = 0; for (; bits != 0; bits &= bits - 1) ++k; return k; };
-        if (held == nullptr) return many (louder) >= 2 || many (all) >= 3;
-        const int bass = std::max (held->low + 5, 52);
-        return (many (louder) >= 3 && many (fresh) >= 2) || (many (fresh) >= 2 && lowestFresh <= bass) || (many (all) >= 3 && lowest <= bass);
+        return out;
     }
 
     static constexpr std::int64_t kLongAgo = -(std::int64_t { 1 } << 40);
@@ -454,13 +503,15 @@ private:
     tkt::Rng rng_ { 11, 11 };
     std::array<double, 32> powers_ {};
     std::size_t powerAt_ = 0, turn_ = 0;
+    Seen seen_;
+    float largest_ = 0;       ///< of the notes in the last seconds
     std::int64_t strokeAt_ = kLongAgo;
     double rate_ = 48000, low_ = 12000, heard_ = 0, given_ = 0, power_ = 0, loudest_ = 0, in_ = kUsual, out_ = kUsual, shut_ = 0, shuts_ = kShut, risen_ = 1, hold_ = 0, duck_ = 1, off_ = 0, toneFor_ = -1, quiet_ = 0;
     int tick_ = 16, every_ = 4, at_ = 0, slow_ = 0, late_ = 0, place_ = 0, notesCount_ = 0, heardOf_ = kNone, looks_ = 0, open_ = 0;
     int more_ = 0;            ///< frames in which the held chord is heard once more
     bool struck_ = false, let_ = false;
     bool free_ = true;        ///< the last stroke has already gone on by itself
-    bool early_ = false;      ///< the look that goes on is only for chordAhead_
+    double lookAt_ = 0;       ///< how long after the stroke
     bool taken_ = true;       ///< it is known whether the last stroke was a chord
     bool chordAhead_ = false; ///< it looks like a new one
 };

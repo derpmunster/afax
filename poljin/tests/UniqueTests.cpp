@@ -1441,8 +1441,87 @@ TEST ("unique", "Kaamos: a lead whose notes ring into each other leaves the held
             double t = 2.4 + wait;
             while (t < 4 && size (t) < 0.1 * end) t += 0.005;
             std::cout << "      it starts " << 1000 * (t - 2.4 - wait) << " ms after its first string\n";
-            CHECK (t - 2.4 - wait < 0.3);
+            CHECK (t - 2.4 - wait < 0.35); // two looks have to agree
         }
+}
+
+namespace {
+/** When a held chord became another one: from then on it is so for half a second at least. */
+std::vector<double> changesOf (const Buffer& pad, double from)
+{
+    std::vector<double> all;
+    auto held = tonesOf (pad, from);
+    for (double t = from + 0.25, since = -1; t < static_cast<double> (pad.size()) / kRate - 1; t += 0.25)
+    {
+        auto now = tonesOf (pad, t);
+        if (alike (held, now) >= 0.7) { since = -1; continue; }
+        if (since < 0) { since = t; continue; }
+        all.push_back (since - from);
+        held = std::move (now);
+        since = -1;
+    }
+    return all;
+}
+}
+
+TEST ("unique", "Kaamos: single notes of every kind leave the held chord alone")
+{
+    // Each by a formula, so that this is heard without recordings too. `partials`: how much louder than 1 / k the odd ones are.
+    const auto string = [] (Buffer& x, double at, double seconds, double hz, double bend, double partials)
+    {
+        std::array<double, 12> phase {};
+        for (std::size_t i = 0; static_cast<double> (i) < seconds * kRate; ++i)
+        {
+            const double t = static_cast<double> (i) / kRate, now = hz * std::exp2 (bend / 12 * steam::smoothstep (0.02, 0.35, t)) / kRate;
+            double y = 0;
+            for (std::size_t k = 0; k < phase.size(); ++k)
+            {
+                const double n = static_cast<double> (k + 1);
+                phase[k] += now * n;
+                y += (k == 0 ? 1 : k == 2 || k == 4 ? partials / n : 0.5 / n) * std::sin (2 * kPi * phase[k]) * std::exp (-t * (0.4 + 0.15 * n));
+            }
+            x[static_cast<std::size_t> (at * kRate) + i] += static_cast<float> (0.13 * y * std::min ({ 1.0, t / 0.002, (seconds - t) / 0.02 }));
+        }
+    };
+    const auto noise = [] (Buffer& x, double at, double loud, double lasts, tkt::Rng& rng) { for (std::size_t i = 0; i < 4800; ++i) x[static_cast<std::size_t> (at * kRate) + i] += static_cast<float> (loud * std::exp (-static_cast<double> (i) / kRate / lasts)) * rng.bipolar(); };
+    struct Scene { const char* name; double bend, partials; bool touches; };
+    for (const auto& scene : { Scene { "bends by a whole tone", 2, 0.5, false }, Scene { "bends by two tones", 4, 0.5, false }, Scene { "squeals: partials as loud as their note", 0, 2.8, false }, Scene { "stopped notes, and a hand that touches the strings between them", 0, 0.5, true } })
+    {
+        tkt::Rng rng (5);
+        auto x = silence (22);
+        for (auto& v : x) v = 1e-4f * rng.gaussian(); // what a pickup gives by itself
+        chord (x, 0.2, 1.8, { 45, 52, 57, 60, 64 });
+        for (int k = 0; k < 22; ++k)
+        {
+            const double at = 2.4 + 0.8 * k;
+            string (x, at, scene.touches ? 0.3 : 0.7, hzOf (std::array { 45, 50, 52, 55, 57, 59, 62, 64, 67 }[static_cast<std::size_t> (k * 5 % 9)]), scene.bend, scene.partials);
+            noise (x, at, 0.05, 0.003, rng);
+            if (scene.touches) for (const double later : { 0.40, 0.55 }) noise (x, at + later, 0.004, 0.02, rng);
+        }
+        const auto all = changesOf (padOver (x), 1.6);
+        std::cout << "    " << scene.name << ": " << all.size() << " changes in 20 s\n";
+        CHECK (all.empty());
+    }
+    if (std::getenv ("POLJIN_DI") == nullptr) { std::cout << "    no recordings here\n"; return; }
+    // The last chord of one take is held under every other one
+    const auto all = takes();
+    const auto chords = std::find_if (all.begin(), all.end(), [] (const Take& t) { return t.name == "P3_09"; });
+    if (chords == all.end()) return;
+    std::vector<std::future<std::vector<double>>> work;
+    const double lead = static_cast<double> (chords->x.size()) / kRate;
+    for (const auto& t : all) work.push_back (std::async (std::launch::async, [&] { auto x = chords->x; x.insert (x.end(), t.x.begin(), t.x.end()); return changesOf (padOver (x), lead - 0.3); }));
+    for (std::size_t i = 0; i < all.size(); ++i)
+    {
+        const auto& name = all[i].name;
+        const auto changes = work[i].get();
+        const double minutes = static_cast<double> (all[i].x.size()) / kRate / 60;
+        const bool single = name == "P2_Bendings" || name == "P2_Vibrato" || name == "P2_Harmonics" || name == "P2_PinchHarmonics" || name == "P3_10";
+        std::cout << "    the last chord of P3_09 under " << name << (single ? ", single notes" : "") << ", " << 60 * minutes << " s: " << changes.size() << " changes:";
+        for (const double t : changes) std::cout << " " << t;
+        std::cout << "\n";
+        if (single) CHECK (static_cast<double> (changes.size()) <= std::max (1.0, minutes));
+        if (name == "P3_01" || name == "P3_06" || name == "P3_11") CHECK (changes.size() >= 4); // two strings at once and chords, which it has to follow
+    }
 }
 
 TEST ("unique", "Kaamos: chords and then a lead, both really played")
