@@ -527,7 +527,7 @@ void Engine::startFade() noexcept
 {
     alike_ = olds_ * fresh_ > 1e-16 ? static_cast<float> (std::clamp (both_ / std::sqrt (olds_ * fresh_), 0.0, 1.0)) : 1.0f;
     if (! now_->board.rings()) return;
-    leaving_ = std::find_if (ringing_.begin(), ringing_.end(), [] (const Ringing& r) { return r.stand == nullptr; });
+    leaving_ = &*std::find_if (ringing_.begin(), ringing_.end(), [] (const Ringing& r) { return r.stand == nullptr; }); // there is one: load() waits for it
     leaving_->stand = now_;
     leaving_->output = heads_[head_].output;
     leaving_->since = ++loads_;
@@ -544,6 +544,8 @@ void Engine::endFade() noexcept
     }
     else finish (now_);
     now_ = std::exchange (next_, nullptr);
+    // The head that falls silent lets go, or nothing of the user's that comes later could take the place of what it holds.
+    for (auto* place : { &heads_[head_].amp, &heads_[head_].cabinet }) { place->choose (nullptr); place->snap(); }
     head_ = 1 - head_;
 }
 

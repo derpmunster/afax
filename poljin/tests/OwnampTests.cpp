@@ -480,6 +480,79 @@ TEST ("ownamp", "in the engine: it stands in until it is loaded, comes and goes 
     std::cout << "    emptied in " << rounds << " blocks\n";
 }
 
+TEST ("ownamp", "after a board has been loaded, captures and cabinets still arrive, and the head that rests remembers nothing")
+{
+    // How much of `y` is an echo `late` samples behind, next to the sound itself
+    const auto echo = [] (const Buffer& y, const Buffer& x, std::size_t from, std::size_t late)
+    {
+        double xy = 0, xx = 0;
+        for (std::size_t i = from; i < from + 24000; ++i) { xy += static_cast<double> (y[i]) * static_cast<double> (x[i - late]); xx += static_cast<double> (x[i - late]) * static_cast<double> (x[i - late]); }
+        return xy / xx;
+    };
+    const auto after = [] (int late) { std::vector<double> t (static_cast<std::size_t> (late) + 1, 0.0); t.back() = 0.5; return t; };
+    tkt::Rng rng (3);
+    Buffer x (48000 * 8);
+    for (auto& v : x) v = 0.1f * rng.bipolar();
+    for (const bool amp : { true, false })
+    {
+        Settings set;
+        set.params[static_cast<std::size_t> (ParamId::AmpOn)] = amp ? 1.0f : 0.0f;
+        set.params[static_cast<std::size_t> (ParamId::AmpModel)] = static_cast<float> (kOwnAmpPlace);
+        set.params[static_cast<std::size_t> (ParamId::CabOn)] = amp ? 0.0f : 1.0f;
+        set.params[static_cast<std::size_t> (ParamId::CabModel)] = static_cast<float> (CabinetKind::Own);
+        const auto give = [&] (Engine& e, int late)
+        {
+            if (amp) { e.setOwnAmp (read (linear (after (late)))); return; }
+            tkt::Impulse i;
+            i.l.assign (256, 0.0f);
+            i.l[0] = 1; // silence at its start would be cut away
+            if (late > 0) i.l[static_cast<std::size_t> (late)] = 0.9f;
+            i.r = i.l;
+            i.rate = 48000;
+            e.setOwnCabinet (i);
+        };
+        Engine e;
+        e.prepare (48000, 256);
+        const auto late = static_cast<std::size_t> (e.latencySamples());
+        Stereo o { x, x };
+        std::size_t at = 0;
+        const auto play = [&] { for (const auto end = at + 48000; at < end; at += 240) e.process (o.l.data() + at, o.r.data() + at, 240, {}); e.collect(); };
+        e.load (board ("|"), std::nullopt, set);
+        give (e, 0);
+        play();
+        for (const int next : { 30, 60, 90 })
+        {
+            if (next != 60) { e.load (board ("|"), std::nullopt, set); play(); } // once without a load between
+            give (e, next);
+            play();
+            const auto heard = [&] (int behind) { return std::abs (echo (o.l, x, at - 24000, late + static_cast<std::size_t> (behind))); };
+            CHECK (heard (next) > 0.02 && (next == 30 || heard (next) > 5 * heard (next - 30)));
+        }
+    }
+    // A capture that remembers a second: a burst before a load doesn't come back at the next one.
+    Settings set;
+    set.params[static_cast<std::size_t> (ParamId::AmpModel)] = static_cast<float> (kOwnAmpPlace);
+    set.params[static_cast<std::size_t> (ParamId::CabOn)] = 0;
+    std::vector<double> tap (48000, 0.0);
+    tap.front() = 0.5;
+    tap.back() = 0.4;
+    Engine e;
+    e.prepare (48000, 240);
+    Stereo o { Buffer (48000 * 6), Buffer (48000 * 6) };
+    for (std::size_t i = 4800; i < 24000; ++i) o.l[i] = o.r[i] = 0.2f * std::sin (0.03f * static_cast<float> (i));
+    e.load (board ("|"), std::nullopt, set);
+    e.setOwnAmp (read (linear (tap)));
+    for (std::size_t at = 0; at < o.l.size(); at += 240)
+    {
+        if (at == 24000 || at == 48000 * 4) e.load (board ("|"), std::nullopt, set);
+        e.process (o.l.data() + at, o.r.data() + at, 240, {});
+        e.collect();
+    }
+    float most = 0;
+    for (std::size_t i = 48000 * 4; i < o.l.size(); ++i) most = std::max (most, std::abs (o.l[i]));
+    CHECK_NEAR ("a burst of long ago, after another load", most, 0, 1e-4);
+}
+
 TEST ("ownamp", "loaded on one thread while the other plays")
 {
     Engine e;
