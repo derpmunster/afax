@@ -1,0 +1,28 @@
+poljin board 1
+name = Low Shadow
+category = Blues
+tags = lead, octave down, fat
+for = Slow single lines with an octave under them
+board = railo.1 pakkanen.1 | kaiku.1 usva.1
+quick = drive: ped_pakkanen_1_drive +0.3, amp_gain +0.15, amp_master -0.015; body: ped_railo_1_down +0.35, amp_bass +0.15; bite: ped_pakkanen_1_tone +0.15, amp_treble +0.1, amp_master -0.03; space: ped_kaiku_1_blend +0.25, ped_usva_1_blend +0.2
+# check: Lead crunch P3_10
+
+output_gain = -5.5
+amp_gain = 0.67
+amp_middle = 0.6
+amp_master = 0.44
+ped_railo_1_mode = 0   # Octaves
+ped_railo_1_down = 0.45
+ped_railo_1_up = 0
+ped_railo_1_dry = 0.8
+ped_pakkanen_1_mode = 4   # Blues
+ped_pakkanen_1_drive = 0.4
+ped_pakkanen_1_tight = 0.45
+ped_pakkanen_1_level = 0.409
+ped_kaiku_1_mode = 1   # Free
+ped_kaiku_1_voice = 1   # Tape
+ped_kaiku_1_time = 0.55
+ped_kaiku_1_repeats = 0.25
+ped_kaiku_1_blend = 0.2
+ped_usva_1_mode = 0   # Room
+ped_usva_1_blend = 0.18

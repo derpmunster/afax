@@ -984,4 +984,4 @@ The music projects share code by copying it. Whoever mends something that a rela
 IDs, saved keys and file names keep the spelling they were born with, such as `feisseri.centre` and `Favourites.txt`. `tests/SpellingTests.cpp` checks the plugin's own words. Older decisions, briefs and code comments may still have British spellings.
 
 ## D179: Poljin is a separate product (owner, 2026-12-31)
-Guitar pedals, amps and cabinets, in `poljin/` on the branch `claude/project-thread-jssb37` (pull request 46). It has its own docs, version and builds, and it replaces Takatalvi FX. It is not a part of ÄfÄX.
+Guitar pedals, amps and cabinets, in `poljin/` (pull request 46). It has its own docs, version and builds, and it replaces Takatalvi FX. It is not a part of ÄfÄX.

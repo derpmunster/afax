@@ -1,0 +1,28 @@
+poljin board 1
+name = Night Freight
+category = Blues
+tags = unique, steam, chugging
+for = A steady low shuffle that puffs like an engine
+board = pakkanen.1 | hoyry.1 usva.1
+quick = drive: ped_pakkanen_1_drive +0.3, amp_gain +0.15, amp_master -0.015; body: amp_bass +0.25, ped_pakkanen_1_tight -0.2; bite: ped_hoyry_1_tone +0.25, amp_treble +0.15; motion: ped_hoyry_1_steam +0.3, ped_hoyry_1_valve +0.3; space: ped_usva_1_blend +0.3, ped_usva_1_decay +0.2
+# check: Unique crunch P3_02
+
+output_gain = -5.5
+amp_gain = 0.72
+amp_middle = 0.55
+amp_treble = 0.58
+amp_master = 0.44
+cab_model = 5   # 4x10 open
+ped_pakkanen_1_mode = 3   # Gold
+ped_pakkanen_1_drive = 0.4
+ped_pakkanen_1_tone = 0.36
+ped_pakkanen_1_level = 0.573
+ped_hoyry_1_mode = 1   # Locomotive
+ped_hoyry_1_steam = 0.5
+ped_hoyry_1_pressure = 0.5
+ped_hoyry_1_whistle = 0.3
+ped_hoyry_1_valve = 0.6
+ped_hoyry_1_blend = 0.5
+ped_usva_1_mode = 0   # Room
+ped_usva_1_size = 0.5
+ped_usva_1_blend = 0.2

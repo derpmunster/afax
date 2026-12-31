@@ -1,0 +1,29 @@
+poljin board 1
+name = Far Thunder
+category = Post-Rock
+tags = space into drive, rumbling, big
+for = Slow chords, with echoes that break up in the amp
+board = kaiku.1 usva.1 pakkanen.1 | napa.1
+# check: Ambient ambient P3_05
+
+output_gain = -5.5
+amp_gain = 0.72
+amp_middle = 0.55
+amp_master = 0.44
+cab_model = 2   # 2x12 closed
+ped_kaiku_1_mode = 0   # In time
+ped_kaiku_1_voice = 1   # Tape
+ped_kaiku_1_time = 0.58   # a quarter
+ped_kaiku_1_repeats = 0.35
+ped_kaiku_1_blend = 0.35
+ped_usva_1_mode = 3   # Hall
+ped_usva_1_size = 0.7
+ped_usva_1_decay = 0.5
+ped_usva_1_blend = 0.35
+ped_pakkanen_1_mode = 3   # Gold
+ped_pakkanen_1_drive = 0.45
+ped_pakkanen_1_tight = 0.5
+ped_napa_1_cut = 0.4
+ped_napa_1_mud = 0.45
+ped_napa_1_level = 0.33
+ped_napa_1_low = 0.42

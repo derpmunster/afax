@@ -1,0 +1,32 @@
+poljin board 1
+name = Arena Sunset
+category = Pop
+tags = lead, chorus, polished
+for = Big, simple melodies in the last chorus
+board = ahjo.1 | revontuli.1 kaiku.1 usva.1
+# check: Lead high P3_10
+
+output_gain = -5.5
+amp_gain = 0.46
+amp_middle = 0.55
+amp_master = 0.44
+cab_model = 2   # 2x12 closed
+ped_ahjo_1_mode = 3   # Box
+ped_ahjo_1_gain = 0.55
+ped_ahjo_1_mid = 0.55
+ped_ahjo_1_high = 0.45
+ped_ahjo_1_level = 0.689
+ped_revontuli_1_mode = 2   # Chorus
+ped_revontuli_1_speed = 0.3
+ped_revontuli_1_depth = 0.55
+ped_revontuli_1_blend = 0.4
+ped_kaiku_1_mode = 0   # In time
+ped_kaiku_1_voice = 0   # Clean
+ped_kaiku_1_time = 0.5   # a dotted eighth
+ped_kaiku_1_repeats = 0.3
+ped_kaiku_1_duck = 0.4
+ped_kaiku_1_blend = 0.28
+ped_usva_1_mode = 2   # Plate
+ped_usva_1_size = 0.55
+ped_usva_1_decay = 0.45
+ped_usva_1_blend = 0.22

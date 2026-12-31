@@ -1,0 +1,20 @@
+poljin board 1
+name = Porch Light
+category = Clean
+tags = tremolo, gentle, old
+for = Slow chord songs with a pulse in eighths
+board = | tuisku.1 usva.1
+# check: Clean clean P3_06
+
+output_gain = -3.9
+amp_gain = 0.55
+amp_bass = 0.55
+amp_master = 0.44
+cab_model = 0   # 1x12 open
+ped_tuisku_1_mode = 0   # Tremolo
+ped_tuisku_1_depth = 0.5
+ped_tuisku_1_speed = 0.25   # eighths
+ped_tuisku_1_shape = 0.2
+ped_usva_1_mode = 2   # Plate
+ped_usva_1_decay = 0.35
+ped_usva_1_blend = 0.2

@@ -1,0 +1,20 @@
+poljin board 1
+name = Chime Tower
+category = Classic Rock
+tags = jangle, chime, crunch
+for = Ringing chords with the top turned up
+board = pakkanen.1 | usva.1
+# check: Rock crunch P3_06
+
+output_gain = -5.6
+amp_model = 1   # British Chime
+amp_gain = 0.6
+amp_treble = 0.55
+ped_pakkanen_1_mode = 5   # Boost
+ped_pakkanen_1_drive = 0.45
+ped_pakkanen_1_tone = 0.6
+ped_pakkanen_1_tight = 0.6
+ped_usva_1_mode = 2   # Plate
+ped_usva_1_size = 0.35
+ped_usva_1_decay = 0.3
+ped_usva_1_blend = 0.15

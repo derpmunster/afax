@@ -1,0 +1,23 @@
+poljin board 1
+name = Corner Bar
+category = Blues
+tags = warm, breaking up, lead
+for = Slow leads that break up when you dig in
+board = pakkanen.1 | kaiku.1 usva.1
+# check: Blues crunch P3_08
+
+output_gain = -5.5
+amp_gain = 0.8
+amp_master = 0.3
+amp_middle = 0.6
+ped_pakkanen_1_mode = 4   # Blues
+ped_pakkanen_1_drive = 0.35
+ped_pakkanen_1_tight = 0.4
+ped_pakkanen_1_level = 0.543
+ped_kaiku_1_mode = 1   # Free
+ped_kaiku_1_voice = 1   # Tape
+ped_kaiku_1_time = 0.35
+ped_kaiku_1_repeats = 0.2
+ped_kaiku_1_blend = 0.2
+ped_usva_1_mode = 0   # Room
+ped_usva_1_blend = 0.15

@@ -1,0 +1,24 @@
+poljin board 1
+name = Winter Choir
+category = Metal
+tags = icy, thin, wide
+for = Fast picked chords that blur into a cold wall
+board = routa.1 ahjo.1 | usva.1
+# check: Metal high P3_04
+
+output_gain = -5.5
+amp_gain = 0.46
+amp_bass = 0.3
+amp_treble = 0.47
+amp_master = 0.44
+cab_model = 2   # 2x12 closed
+ped_ahjo_1_mode = 0   # Forge
+ped_ahjo_1_gain = 0.5
+ped_ahjo_1_low = 0.25
+ped_ahjo_1_mid = 0.5
+ped_ahjo_1_high = 0.46
+ped_ahjo_1_level = 0.12
+ped_usva_1_mode = 3   # Hall
+ped_usva_1_size = 0.6
+ped_usva_1_decay = 0.4
+ped_usva_1_blend = 0.28

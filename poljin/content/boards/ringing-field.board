@@ -1,0 +1,22 @@
+poljin board 1
+name = Ringing Field
+category = Clean
+tags = unique, sympathetic strings, open
+for = A single melody that makes its own harmony
+board = paine.1 | kantele.1 usva.1
+quick = drive: amp_gain +0.25, amp_master -0.05; body: amp_bass +0.25; bite: ped_kantele_1_tone +0.3, amp_treble +0.15; motion: ped_kantele_1_touch +0.4; space: ped_kantele_1_blend +0.3, ped_kantele_1_ring +0.2, ped_usva_1_blend +0.2
+# check: Unique clean P3_10
+
+output_gain = -6.5
+amp_gain = 0.52
+amp_master = 0.44
+ped_paine_1_mode = 0   # Blend
+ped_paine_1_squeeze = 0.4
+ped_paine_1_level = 0.58
+ped_kantele_1_mode = 0   # Scale
+ped_kantele_1_ring = 0.5
+ped_kantele_1_touch = 0.6
+ped_kantele_1_blend = 0.45
+ped_usva_1_mode = 0   # Room
+ped_usva_1_size = 0.5
+ped_usva_1_blend = 0.2

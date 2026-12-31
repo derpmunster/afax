@@ -1,0 +1,29 @@
+poljin board 1
+name = Static Garden
+category = Ambient
+tags = grainy, broken echoes, soft
+for = Sparse notes with crumbling echoes
+board = paine.1 | kaiku.1 kide.1 usva.1
+quick = drive: ped_kide_1_blend +0.3; body: amp_bass +0.25; bite: ped_kide_1_tone +0.3, amp_treble +0.15; motion: ped_kaiku_1_drift +0.3, ped_kide_1_rate +0.2; space: ped_kaiku_1_blend +0.2, ped_usva_1_blend +0.25, ped_usva_1_decay +0.2
+# check: Ambient ambient P3_05
+
+output_gain = -6.9
+amp_gain = 0.46
+amp_master = 0.44
+ped_paine_1_mode = 2   # Studio opto
+ped_paine_1_squeeze = 0.5
+ped_kaiku_1_mode = 0   # In time
+ped_kaiku_1_voice = 2   # Bucket
+ped_kaiku_1_time = 0.5   # a dotted eighth
+ped_kaiku_1_repeats = 0.5
+ped_kaiku_1_drift = 0.35
+ped_kaiku_1_blend = 0.45
+ped_kide_1_bits = 0.35
+ped_kide_1_rate = 0.4
+ped_kide_1_tone = 0.45
+ped_kide_1_blend = 0.35
+ped_kide_1_level = 0.596
+ped_usva_1_mode = 3   # Hall
+ped_usva_1_size = 0.75
+ped_usva_1_decay = 0.6
+ped_usva_1_blend = 0.42

@@ -1,0 +1,26 @@
+poljin board 1
+name = Front Porch
+category = Country
+tags = strum, woody, light
+for = Cowboy chords that sit under a voice
+board = paine.1 | napa.1 kaiku.1
+# check: Country clean P3_01
+
+output_gain = -5.5
+amp_gain = 0.46
+amp_bass = 0.4
+amp_master = 0.44
+cab_model = 0   # 1x12 open
+cab_mic = 2   # Condenser
+ped_paine_1_mode = 3   # Studio FET
+ped_paine_1_squeeze = 0.4
+ped_napa_1_cut = 0.4
+ped_napa_1_mud = 0.42
+ped_napa_1_high = 0.55
+ped_napa_1_level = 0.684
+ped_kaiku_1_mode = 1   # Free
+ped_kaiku_1_voice = 3   # Drum
+ped_kaiku_1_time = 0.32
+ped_kaiku_1_repeats = 0.1
+ped_kaiku_1_duck = 0.1
+ped_kaiku_1_blend = 0.15

@@ -1,0 +1,23 @@
+poljin board 1
+name = Glacier Walk
+category = Ambient
+tags = plate, dense, patient
+for = A few notes to the bar, each with a long shine
+board = paine.1 | kaiku.1 usva.1
+# check: Ambient ambient P3_05
+
+output_gain = -8.1
+amp_model = 1   # British Chime
+amp_gain = 0.44
+ped_paine_1_mode = 0   # Blend
+ped_paine_1_squeeze = 0.45
+ped_kaiku_1_mode = 0   # In time
+ped_kaiku_1_voice = 3   # Drum
+ped_kaiku_1_time = 0.58   # a quarter
+ped_kaiku_1_repeats = 0.4
+ped_kaiku_1_blend = 0.35
+ped_usva_1_mode = 2   # Plate
+ped_usva_1_size = 0.7
+ped_usva_1_decay = 0.6
+ped_usva_1_delay = 0.25
+ped_usva_1_blend = 0.42

@@ -1,0 +1,21 @@
+poljin board 1
+name = Velvet Curtain
+category = Clean
+tags = tremolo, deep, dark
+for = Minor chords that sway between dark and bright
+board = | tuisku.1 usva.1
+# check: Clean clean P3_05
+
+output_gain = -8.5
+amp_gain = 0.55
+amp_middle = 0.55
+amp_master = 0.44
+cab_mic = 1   # Ribbon
+ped_tuisku_1_mode = 3   # Harmonic
+ped_tuisku_1_depth = 0.7
+ped_tuisku_1_speed = 0.42   # eighth triplets
+ped_tuisku_1_shape = 0.3
+ped_usva_1_mode = 2   # Plate
+ped_usva_1_size = 0.5
+ped_usva_1_decay = 0.4
+ped_usva_1_blend = 0.25

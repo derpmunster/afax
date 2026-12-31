@@ -1,0 +1,23 @@
+poljin board 1
+name = Torn Flag
+category = Classic Rock
+tags = lead, ripped, dying notes
+for = Broken solos where notes fall apart as they fade
+board = halla.1 | kaiku.1
+# check: Lead high P3_10
+
+output_gain = -5.5
+amp_gain = 0.46
+amp_middle = 0.6
+amp_master = 0.44
+cab_model = 0   # 1x12 open
+ped_halla_1_mode = 0   # Torn
+ped_halla_1_fuzz = 0.6
+ped_halla_1_tear = 0.45
+ped_halla_1_tone = 0.33
+ped_halla_1_level = 0.301
+ped_kaiku_1_mode = 1   # Free
+ped_kaiku_1_voice = 1   # Tape
+ped_kaiku_1_time = 0.5
+ped_kaiku_1_repeats = 0.2
+ped_kaiku_1_blend = 0.18

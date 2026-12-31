@@ -1,0 +1,23 @@
+poljin board 1
+name = Blue Ribbon
+category = Country
+tags = ballad, tremolo, sweet
+for = Slow ballads, one strum to the bar
+board = paine.1 | tuisku.1 usva.1
+# check: Country clean P3_01
+
+output_gain = -7.5
+amp_gain = 0.6
+amp_middle = 0.45
+amp_master = 0.44
+ped_paine_1_mode = 2   # Studio opto
+ped_paine_1_squeeze = 0.45
+ped_paine_1_level = 0.597
+ped_tuisku_1_mode = 0   # Tremolo
+ped_tuisku_1_depth = 0.4
+ped_tuisku_1_speed = 0.25   # eighths
+ped_tuisku_1_shape = 0.1
+ped_usva_1_mode = 2   # Plate
+ped_usva_1_size = 0.5
+ped_usva_1_decay = 0.45
+ped_usva_1_blend = 0.28

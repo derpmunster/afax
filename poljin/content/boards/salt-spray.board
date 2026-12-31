@@ -1,0 +1,31 @@
+poljin board 1
+name = Salt Spray
+category = Surf
+tags = tremolo, splashy, twang
+for = Fast melodies on the low strings, picked hard
+board = paine.1 | tuisku.1 kaiku.1 usva.1
+# check: Indie clean P3_01
+
+output_gain = -6.7
+amp_gain = 0.62
+amp_bass = 0.45
+amp_treble = 0.62
+amp_presence = 0.55
+amp_master = 0.44
+ped_paine_1_mode = 1   # Country squash
+ped_paine_1_squeeze = 0.35
+ped_paine_1_level = 0.552
+ped_tuisku_1_mode = 0   # Tremolo
+ped_tuisku_1_depth = 0.45
+ped_tuisku_1_speed = 0.5   # sixteenths
+ped_tuisku_1_shape = 0.15
+ped_kaiku_1_mode = 1   # Free
+ped_kaiku_1_voice = 3   # Drum
+ped_kaiku_1_time = 0.35
+ped_kaiku_1_repeats = 0.2
+ped_kaiku_1_blend = 0.2
+ped_usva_1_mode = 5   # Spring
+ped_usva_1_size = 0.55
+ped_usva_1_decay = 0.45
+ped_usva_1_tone = 0.6
+ped_usva_1_blend = 0.42

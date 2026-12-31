@@ -1,0 +1,20 @@
+poljin board 1
+name = Wide Lapel
+category = Classic Rock
+tags = phaser, seventies, crunch
+for = Slow riffs with a wave through them
+board = revontuli.1 | usva.1
+# check: Rock crunch P3_07
+
+output_gain = -5.9
+amp_model = 2   # British Crunch
+amp_gain = 0.5
+cab_model = 3   # 4x12 vintage
+ped_revontuli_1_mode = 0   # Phaser
+ped_revontuli_1_speed = 0.25
+ped_revontuli_1_depth = 0.55
+ped_revontuli_1_feedback = 0.35
+ped_revontuli_1_blend = 0.45
+ped_usva_1_mode = 0   # Room
+ped_usva_1_size = 0.4
+ped_usva_1_blend = 0.15

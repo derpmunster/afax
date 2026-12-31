@@ -1,0 +1,26 @@
+poljin board 1
+name = Amber Fog
+category = Classic Rock
+tags = fuzz, swirl, sixties
+for = Loose riffs with round fuzz and a slow swirl
+board = halla.1 revontuli.1 | kaiku.1
+# check: Rock crunch P3_07
+
+output_gain = -3.4
+amp_model = 2   # British Crunch
+amp_gain = 0.43
+amp_middle = 0.55
+cab_model = 3   # 4x12 vintage
+ped_halla_1_mode = 1   # Round
+ped_halla_1_fuzz = 0.55
+ped_halla_1_body = 0.45
+ped_halla_1_tone = 0.5
+ped_revontuli_1_mode = 3   # Lamp vibe
+ped_revontuli_1_speed = 0.55
+ped_revontuli_1_depth = 0.6
+ped_revontuli_1_blend = 0.45
+ped_kaiku_1_mode = 1   # Free
+ped_kaiku_1_voice = 1   # Tape
+ped_kaiku_1_time = 0.45
+ped_kaiku_1_repeats = 0.2
+ped_kaiku_1_blend = 0.15

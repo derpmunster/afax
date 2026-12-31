@@ -1,0 +1,21 @@
+poljin board 1
+name = Cold Forge
+category = Metal
+tags = machine, dry, hard
+for = Riffs that stop dead between the strokes
+board = routa.1 pakkanen.1 | napa.1
+# check: Metal high P3_04
+
+output_gain = -5.5
+amp_model = 5   # Industrial
+amp_gain = 0.55
+cab_model = 4   # 4x12 modern
+ped_routa_1_mode = 0   # Clean string
+ped_routa_1_threshold = 0.55
+ped_routa_1_release = 0.2
+ped_pakkanen_1_mode = 1   # Bite
+ped_pakkanen_1_drive = 0.2
+ped_pakkanen_1_tight = 0.7
+ped_napa_1_cut = 0.4
+ped_napa_1_mud = 0.45
+ped_napa_1_level = 0.392

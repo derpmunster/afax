@@ -1,0 +1,22 @@
+poljin board 1
+name = Tight Shoes
+category = Funk
+tags = dry, percussive, bright
+for = Short chord stabs where the pick should click
+board = paine.1 isku.1 | napa.1
+# check: Funk clean P3_02
+
+output_gain = -6.6
+amp_gain = 0.5
+amp_bass = 0.4
+amp_master = 0.44
+cab_model = 1   # 2x12 open
+cab_mic = 2   # Condenser
+ped_paine_1_mode = 1   # Country squash
+ped_paine_1_squeeze = 0.5
+ped_paine_1_attack = 0.2
+ped_isku_1_strike = 0.66
+ped_isku_1_body = 0.42
+ped_napa_1_cut = 0.45
+ped_napa_1_mud = 0.42
+ped_napa_1_level = 0.582

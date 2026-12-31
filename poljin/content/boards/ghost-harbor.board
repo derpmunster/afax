@@ -1,0 +1,28 @@
+poljin board 1
+name = Ghost Harbor
+category = Ambient
+tags = flanger, low, foggy
+for = Low drones and slow chords in the fog
+board = railo.1 | revontuli.1 usva.1
+quick = drive: amp_gain +0.25, amp_master -0.05; body: ped_railo_1_down +0.35, amp_bass +0.15; bite: amp_treble +0.2, amp_presence +0.2; motion: ped_revontuli_1_blend +0.25, ped_revontuli_1_depth +0.25; space: ped_usva_1_blend +0.3, ped_usva_1_decay +0.2
+# check: Ambient ambient P3_05
+
+output_gain = -5.8
+amp_gain = 0.52
+amp_treble = 0.45
+amp_master = 0.44
+ped_railo_1_mode = 0   # Octaves
+ped_railo_1_down = 0.35
+ped_railo_1_up = 0
+ped_railo_1_dry = 0.85
+ped_railo_1_tone = 0.4
+ped_revontuli_1_mode = 1   # Flanger
+ped_revontuli_1_speed = 0.1
+ped_revontuli_1_depth = 0.65
+ped_revontuli_1_feedback = 0.35
+ped_revontuli_1_blend = 0.35
+ped_usva_1_mode = 4   # Hall 1978
+ped_usva_1_size = 0.9
+ped_usva_1_decay = 0.65
+ped_usva_1_delay = 0.2
+ped_usva_1_blend = 0.45

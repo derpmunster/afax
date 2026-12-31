@@ -1,0 +1,24 @@
+poljin board 1
+name = North Wall
+category = Shoegaze
+tags = fuzz, huge, washed
+for = Strummed chords that turn into one long wave
+board = halla.1 | revontuli.1 kaiku.1 usva.1
+quick = drive: ped_halla_1_fuzz +0.25; body: amp_bass +0.25; bite: ped_halla_1_tone +0.12; motion: ped_revontuli_1_blend +0.3; space: ped_usva_1_blend +0.35, ped_kaiku_1_blend +0.2
+# check: Indie high P3_09 meant: tail
+
+output_gain = -5.5
+amp_gain = 0.52
+amp_master = 0.44
+ped_halla_1_mode = 2   # Wall
+ped_halla_1_fuzz = 0.6
+ped_halla_1_level = 0.373
+ped_revontuli_1_mode = 1   # Flanger
+ped_revontuli_1_blend = 0.35
+ped_kaiku_1_mode = 0   # In time
+ped_kaiku_1_voice = 1   # Tape
+ped_kaiku_1_time = 0.5   # a dotted eighth
+ped_kaiku_1_blend = 0.35
+ped_usva_1_mode = 3   # Hall
+ped_usva_1_decay = 0.6
+ped_usva_1_blend = 0.45

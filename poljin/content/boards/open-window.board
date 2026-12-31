@@ -1,0 +1,28 @@
+poljin board 1
+name = Open Window
+category = Clean
+tags = airy, slapback, studio
+for = Bright picking with a short echo behind it
+board = paine.1 | kaiku.1 usva.1
+# check: Clean clean P3_01
+
+output_gain = -5.5
+amp_gain = 0.49
+amp_treble = 0.55
+amp_presence = 0.55
+amp_master = 0.44
+cab_mic = 2   # Condenser
+cab_distance = 0.35
+ped_paine_1_mode = 2   # Studio opto
+ped_paine_1_squeeze = 0.45
+ped_paine_1_level = 0.536
+ped_kaiku_1_mode = 1   # Free
+ped_kaiku_1_voice = 0   # Clean
+ped_kaiku_1_time = 0.33
+ped_kaiku_1_repeats = 0.1
+ped_kaiku_1_duck = 0.1
+ped_kaiku_1_blend = 0.22
+ped_usva_1_mode = 3   # Hall
+ped_usva_1_size = 0.3
+ped_usva_1_decay = 0.2
+ped_usva_1_blend = 0.15

@@ -1,0 +1,23 @@
+poljin board 1
+name = Quick Kitchen
+category = Funk
+tags = wah, scratch, rhythm
+for = Scratched chords; ride Motion like a wah pedal
+board = avanto.1 paine.1 | usva.1
+quick = drive: amp_gain +0.25, amp_master -0.05; body: amp_bass +0.25; bite: amp_treble +0.2, amp_presence +0.2; motion: ped_avanto_1_frequency +0.2; space: ped_usva_1_blend +0.25, ped_usva_1_decay +0.2
+# check: Funk clean P3_02 meant: end
+
+output_gain = -5.5
+amp_gain = 0.59
+amp_treble = 0.55
+amp_master = 0.44
+ped_avanto_1_mode = 0   # By hand
+ped_avanto_1_frequency = 0.5
+ped_avanto_1_peak = 0.55
+ped_avanto_1_speed = 0.7
+ped_paine_1_mode = 3   # Studio FET
+ped_paine_1_squeeze = 0.5
+ped_paine_1_level = 0.551
+ped_usva_1_mode = 0   # Room
+ped_usva_1_size = 0.25
+ped_usva_1_blend = 0.12

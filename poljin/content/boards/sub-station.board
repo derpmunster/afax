@@ -1,0 +1,22 @@
+poljin board 1
+name = Sub Station
+category = Bass
+tags = fuzz, wide, synth
+for = Slow notes that fill the whole low end
+board = halla.1 paine.1 | napa.1
+# check: Bass bass P3_04
+
+output_gain = -5.5
+amp_model = 6   # Bass
+amp_gain = 0.57
+amp_bass = 0.5
+amp_master = 0.44
+cab_model = 6   # 8x10 bass
+ped_halla_1_mode = 2   # Wall
+ped_halla_1_fuzz = 0.5
+ped_halla_1_body = 0.65
+ped_halla_1_tone = 0.28
+ped_paine_1_mode = 2   # Studio opto
+ped_paine_1_squeeze = 0.4
+ped_napa_1_cut = 0.12
+ped_napa_1_level = 0.399

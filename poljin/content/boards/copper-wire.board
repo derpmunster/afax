@@ -1,0 +1,23 @@
+poljin board 1
+name = Copper Wire
+category = Classic Rock
+tags = open, bright, medium drive
+for = Rhythm parts between clean and crunch
+board = pakkanen.1 | napa.1
+# check: Rock crunch P3_06
+
+output_gain = -5.5
+amp_gain = 0.72
+amp_middle = 0.55
+amp_treble = 0.55
+amp_master = 0.44
+cab_model = 5   # 4x10 open
+cab_mic2 = 2   # Condenser
+cab_blend = 0.3
+ped_pakkanen_1_mode = 3   # Gold
+ped_pakkanen_1_drive = 0.5
+ped_pakkanen_1_tone = 0.29
+ped_pakkanen_1_tight = 0.5
+ped_napa_1_cut = 0.35
+ped_napa_1_mud = 0.46
+ped_napa_1_level = 0.574

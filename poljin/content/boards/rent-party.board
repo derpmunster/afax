@@ -1,0 +1,22 @@
+poljin board 1
+name = Rent Party
+category = Blues
+tags = snappy, shuffle, loud amp
+for = Fast shuffles and double stops
+board = paine.1 | kaiku.1
+# check: Blues crunch P3_02
+
+output_gain = -5.5
+amp_gain = 0.85
+amp_master = 0.36
+amp_bass = 0.4
+amp_middle = 0.6
+cab_model = 5   # 4x10 open
+ped_paine_1_mode = 1   # Country squash
+ped_paine_1_squeeze = 0.4
+ped_paine_1_level = 0.73
+ped_kaiku_1_mode = 1   # Free
+ped_kaiku_1_voice = 1   # Tape
+ped_kaiku_1_time = 0.3
+ped_kaiku_1_repeats = 0.1
+ped_kaiku_1_blend = 0.15

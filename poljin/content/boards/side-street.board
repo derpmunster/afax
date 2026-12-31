@@ -1,0 +1,24 @@
+poljin board 1
+name = Side Street
+category = Indie
+tags = fuzzy, chorus, slack
+for = Lazy strumming with worn-out distortion
+board = ahjo.1 | revontuli.1 usva.1
+# check: Indie crunch P3_09
+
+output_gain = -5.5
+amp_gain = 0.57
+amp_middle = 0.55
+amp_master = 0.44
+ped_ahjo_1_mode = 2   # Rodent
+ped_ahjo_1_gain = 0.3
+ped_ahjo_1_low = 0.55
+ped_ahjo_1_high = 0.4
+ped_ahjo_1_level = 0.451
+ped_revontuli_1_mode = 2   # Chorus
+ped_revontuli_1_speed = 0.3
+ped_revontuli_1_depth = 0.6
+ped_revontuli_1_blend = 0.4
+ped_usva_1_mode = 0   # Room
+ped_usva_1_size = 0.45
+ped_usva_1_blend = 0.2

@@ -1,0 +1,22 @@
+poljin board 1
+name = Garage Door
+category = Classic Rock
+tags = raw, distorted, garage
+for = Three chords, fast and loud
+board = ahjo.1 | usva.1
+# check: Rock crunch P3_06
+
+output_gain = -5.5
+amp_gain = 0.62
+amp_bass = 0.45
+amp_middle = 0.6
+amp_treble = 0.42
+amp_master = 0.44
+cab_model = 2   # 2x12 closed
+ped_ahjo_1_mode = 2   # Rodent
+ped_ahjo_1_gain = 0.4
+ped_ahjo_1_high = 0.32
+ped_ahjo_1_level = 0.484
+ped_usva_1_mode = 0   # Room
+ped_usva_1_size = 0.3
+ped_usva_1_blend = 0.12

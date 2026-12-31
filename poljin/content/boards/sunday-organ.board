@@ -1,0 +1,24 @@
+poljin board 1
+name = Sunday Organ
+category = Clean
+tags = rotary, soulful, held
+for = Long held chords; turn up Motion when the chorus comes
+board = paine.1 | revontuli.1 usva.1
+quick = drive: amp_gain +0.25, amp_master -0.05; body: amp_bass +0.25; bite: amp_treble +0.2, amp_presence +0.2; motion: ped_revontuli_1_speed +0.45, ped_revontuli_1_depth +0.2; space: ped_usva_1_blend +0.25, ped_usva_1_decay +0.2
+# check: Clean clean P3_09
+
+output_gain = -6.3
+amp_gain = 0.65
+amp_treble = 0.45
+amp_master = 0.44
+cab_model = 5   # 4x10 open
+ped_paine_1_mode = 0   # Blend
+ped_paine_1_squeeze = 0.55
+ped_paine_1_level = 0.592
+ped_paine_1_attack = 0.2
+ped_revontuli_1_mode = 4   # Rotary
+ped_revontuli_1_speed = 0.3
+ped_revontuli_1_depth = 0.7
+ped_revontuli_1_blend = 0.8
+ped_usva_1_mode = 0   # Room
+ped_usva_1_blend = 0.15

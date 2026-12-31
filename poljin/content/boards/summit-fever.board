@@ -1,0 +1,27 @@
+poljin board 1
+name = Summit Fever
+category = Post-Rock
+tags = lead, soaring, wall of fuzz
+for = One slow melody over everything else
+board = halla.1 | kaiku.1 usva.1
+quick = drive: ped_halla_1_fuzz +0.25, amp_gain +0.15, amp_master -0.015; body: ped_halla_1_body +0.2, amp_bass +0.2; bite: ped_halla_1_tone +0.1, amp_presence +0.08, amp_master -0.045; space: ped_kaiku_1_blend +0.25, ped_usva_1_blend +0.25, ped_usva_1_decay +0.15
+# check: Lead high P3_10
+
+output_gain = -5.5
+amp_gain = 0.57
+amp_middle = 0.6
+amp_master = 0.44
+ped_halla_1_mode = 2   # Wall
+ped_halla_1_fuzz = 0.6
+ped_halla_1_tone = 0.55
+ped_halla_1_level = 0.192
+ped_kaiku_1_mode = 0   # In time
+ped_kaiku_1_voice = 1   # Tape
+ped_kaiku_1_time = 0.58   # a quarter
+ped_kaiku_1_repeats = 0.4
+ped_kaiku_1_duck = 0.35
+ped_kaiku_1_blend = 0.35
+ped_usva_1_mode = 3   # Hall
+ped_usva_1_size = 0.7
+ped_usva_1_decay = 0.5
+ped_usva_1_blend = 0.32

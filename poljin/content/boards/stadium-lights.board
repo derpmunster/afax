@@ -1,0 +1,26 @@
+poljin board 1
+name = Stadium Lights
+category = Hard Rock
+tags = wide, echo, anthem
+for = Slow riffs that have to fill a big place
+board = pakkanen.1 | kaiku.1 usva.1
+# check: Rock high P3_07
+
+output_gain = -7.3
+amp_model = 2   # British Crunch
+amp_gain = 0.7
+amp_middle = 0.55
+cab_model = 3   # 4x12 vintage
+ped_pakkanen_1_mode = 5   # Boost
+ped_pakkanen_1_drive = 0.4
+ped_pakkanen_1_tight = 0.55
+ped_kaiku_1_mode = 0   # In time
+ped_kaiku_1_voice = 1   # Tape
+ped_kaiku_1_time = 0.58   # a quarter
+ped_kaiku_1_repeats = 0.2
+ped_kaiku_1_duck = 0.5
+ped_kaiku_1_blend = 0.18
+ped_usva_1_mode = 2   # Plate
+ped_usva_1_size = 0.6
+ped_usva_1_decay = 0.4
+ped_usva_1_blend = 0.2

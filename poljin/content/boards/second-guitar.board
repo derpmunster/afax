@@ -1,0 +1,26 @@
+poljin board 1
+name = Second Guitar
+category = Clean
+tags = slim, layer, mix
+for = A second part that stays out of the singer's way
+board = paine.1 | napa.1 revontuli.1
+# check: Clean clean P3_06
+
+output_gain = -5.7
+amp_gain = 0.57
+amp_bass = 0.32
+amp_middle = 0.45
+amp_treble = 0.55
+amp_master = 0.44
+cab_model = 2   # 2x12 closed
+ped_paine_1_mode = 3   # Studio FET
+ped_paine_1_squeeze = 0.45
+ped_napa_1_cut = 0.6
+ped_napa_1_low = 0.42
+ped_napa_1_mud = 0.42
+ped_napa_1_bite = 0.55
+ped_napa_1_level = 0.65
+ped_revontuli_1_mode = 2   # Chorus
+ped_revontuli_1_speed = 0.35
+ped_revontuli_1_depth = 0.35
+ped_revontuli_1_blend = 0.25

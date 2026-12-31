@@ -1,0 +1,22 @@
+poljin board 1
+name = Velvet Weight
+category = Classic Rock
+tags = lead, dark, neck pickup
+for = Thick, dark solos with the tone rolled off
+board = halla.1 | usva.1
+# check: Lead high P3_10 meant: dull
+
+output_gain = -7.3
+amp_model = 2   # British Crunch
+amp_gain = 0.6
+amp_middle = 0.65
+amp_treble = 0.35
+amp_presence = 0.35
+cab_model = 3   # 4x12 vintage
+ped_halla_1_mode = 1   # Round
+ped_halla_1_fuzz = 0.6
+ped_halla_1_body = 0.55
+ped_halla_1_tone = 0.25
+ped_usva_1_mode = 0   # Room
+ped_usva_1_size = 0.45
+ped_usva_1_blend = 0.18

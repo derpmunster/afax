@@ -1,0 +1,22 @@
+poljin board 1
+name = Honey Jar
+category = Blues
+tags = sweet, round, medium drive
+for = Fills between the lines of a song
+board = pakkanen.1 | usva.1
+# check: Blues crunch P3_08
+
+output_gain = -5.5
+amp_gain = 0.85
+amp_master = 0.27
+amp_middle = 0.55
+amp_sag = 0.65
+cab_model = 5   # 4x10 open
+ped_pakkanen_1_mode = 2   # Green
+ped_pakkanen_1_drive = 0.35
+ped_pakkanen_1_tone = 0.5
+ped_pakkanen_1_tight = 0.45
+ped_pakkanen_1_level = 0.758
+ped_usva_1_mode = 0   # Room
+ped_usva_1_size = 0.4
+ped_usva_1_blend = 0.2

@@ -1,0 +1,25 @@
+poljin board 1
+name = Brick Stage
+category = Classic Rock
+tags = crunch, pushed, riffs
+for = Riffs that need a push from the front
+board = pakkanen.1 | napa.1 usva.1
+# check: Rock crunch P3_07
+
+output_gain = -5.5
+amp_model = 2   # British Crunch
+amp_gain = 0.6
+amp_bass = 0.45
+amp_middle = 0.6
+cab_model = 3   # 4x12 vintage
+cab_mic2 = 2   # Condenser
+cab_blend = 0.3
+ped_pakkanen_1_mode = 5   # Boost
+ped_pakkanen_1_drive = 0.45
+ped_pakkanen_1_tight = 0.5
+ped_napa_1_cut = 0.3
+ped_napa_1_bite = 0.54
+ped_napa_1_level = 0.407
+ped_usva_1_mode = 0   # Room
+ped_usva_1_size = 0.35
+ped_usva_1_blend = 0.1
