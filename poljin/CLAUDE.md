@@ -22,6 +22,8 @@ Guitar pedals, amps and cabinets as a free plugin (VST3, CLAP, AU on Mac, native
 
 ## Hard rules
 
+**When a request goes against one of these rules,** the owner's too, change nothing yet. Say what would be lost, offer the nearest safe way, and go on only after a second yes. (Owner, 2026-12-31.)
+
 | Rule | Why | Guard |
 |---|---|---|
 | Never edit `takatalvi/`; `tools/sync-takatalvi.sh` was for the time before 1.0.0. Improvements go into Poljin's own files | Takatalvi's modes stay the same to the last bit (P1) | Test `poljin_originals`, but not if `SHA256SUMS` is rewritten too |
