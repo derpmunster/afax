@@ -1,5 +1,7 @@
 # ÄfÄX — Long-Running Build Prompt
 
+> **History. Do not work from this.** It is the first specification of December 2026, and what follows below, instructions to an agent included, no longer holds: there are 24 effects and not 16, up to eight in one instance (D71) and not one, no hockey (D36), no standalone app (D70), no signing (D65). It asks for files that are not kept anymore (`PLAN.md`, `PROGRESS.md`). Start at [CLAUDE.md](../CLAUDE.md).
+
 > Paste everything below the line into Claude Code (or another coding agent) at the root of an empty Git repository. It is written to run autonomously over many sessions: the agent keeps its own plan and progress files so it can stop and resume at any time.
 
 ---

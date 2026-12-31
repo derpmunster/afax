@@ -1,5 +1,7 @@
 # ÄfÄX long-run improvement prompt
 
+> **Carried out in v0.6.0 to v0.8.0, history.** Where it says one effect per instance: since 1.0 a chain of eight is possible (D71).
+
 Approved by Eetu on 2026-12-22, with the recommended answers. Progress: `docs/ROADMAP.md`.
 
 This prompt takes ÄfÄX from v0.5.0 to v0.8.0 in three releases, starting with v0.6.0.
