@@ -8,6 +8,7 @@
   <background file="mac-background.png" mime-type="image/png" alignment="bottomleft" scaling="none"/>
   <background-darkAqua file="mac-background.png" mime-type="image/png" alignment="bottomleft" scaling="none"/>
   <welcome file="welcome.html" mime-type="text/html"/>
+  <license file="license.txt" mime-type="text/plain"/>
   <conclusion file="conclusion.html" mime-type="text/html"/>
   <choices-outline>
     <line choice="app"/>

@@ -16,4 +16,4 @@ Only for building and testing: pluginval (GPLv3, a separate program), ngspice (B
 
 Recordings: none are in the repository or the plugin. For measuring and for the clips of listening point 1:
 [Guitar-TECHS](https://zenodo.org/records/14963133), CC BY 4.0; whoever publishes such a clip names it.
-Poljin's own license text is not written yet and needs Eetu's yes.
+Poljin's own license is `poljin/LICENSE.txt` (Eetu's yes: 2026-12-31). What ships with it: `poljin/THIRD_PARTY_NOTICES.md`.

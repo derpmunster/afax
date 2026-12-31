@@ -113,6 +113,7 @@ jobs:
           mkdir -p dist/Manual pdf
           cp manual/Poljin-{Quick-Start,Manual,Boards-Reference}.pdf pdf/ # without the HTML files
           cp pdf/*.pdf dist/Manual/
+          cp poljin/LICENSE.txt dist/
           cp poljin/THIRD_PARTY_NOTICES.md dist/THIRD_PARTY_NOTICES.txt
           cp -R "$OUT/VST3/Poljin.vst3" "$OUT/CLAP/Poljin.clap" dist/
           if [ "$RUNNER_OS" = "macOS" ]; then

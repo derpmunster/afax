@@ -2,7 +2,6 @@
 # Builds Poljin's Mac installer from the finished files. After ÄfÄX's installer/mac/build-pkg.sh.
 #   build-pkg.sh <folder with Poljin.vst3, .component, .clap and .app> <folder with the PDFs> <version> <output.pkg>
 # The bundles are signed ad hoc before (sign.sh). The package isn't signed, so macOS warns about it, and the manual says what to click.
-# For the release: the license page (its text needs Eetu's yes).
 set -euo pipefail
 files=$1 manual=$2 version=$3 output=$4
 here=$(cd "$(dirname "$0")" && pwd)
@@ -39,6 +38,7 @@ component clap Poljin.clap "/Library/Audio/Plug-Ins/CLAP"
 papers="$work/papers"
 mkdir -p "$papers/Manual"
 cp "$manual"/Poljin-*.pdf "$papers/Manual/"
+cp "$here/../../LICENSE.txt" "$papers/"
 cp "$here/../../THIRD_PARTY_NOTICES.md" "$papers/THIRD_PARTY_NOTICES.txt"
 cp "$here/uninstall.command" "$papers/Uninstall Poljin.command"
 chmod 755 "$papers/Uninstall Poljin.command"
@@ -48,6 +48,7 @@ pkgbuild --root "$papers" --install-location "/Library/Application Support/Polji
 resources="$work/resources"
 mkdir -p "$resources"
 cp "$here/resources/"*.html "$here/../../tools/icon/mac-background.png" "$resources/"
+cp "$here/../../LICENSE.txt" "$resources/license.txt"
 sed "s/@VERSION@/$version/g" "$here/distribution.xml" > "$work/distribution.xml"
 productbuild --distribution "$work/distribution.xml" --package-path "$work/packages" --resources "$resources" "$output"
 echo "Built $output"

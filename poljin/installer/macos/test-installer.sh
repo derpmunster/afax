@@ -58,6 +58,7 @@ check_all() {
   check 'the app has its icon' test -s "$app/Contents/Resources/$(plist "$app" CFBundleIconFile | sed 's/\.icns$//').icns"
   check 'the app may ask for the guitar' test -n "$(plist "$app" NSMicrophoneUsageDescription)"
   for b in Quick-Start Manual Boards-Reference; do check "$b" test -s "$papers/Manual/Poljin-$b.pdf"; done
+  check 'the license' test -s "$papers/LICENSE.txt"
   check 'the third-party notices' test -s "$papers/THIRD_PARTY_NOTICES.txt"
   check 'the uninstaller' test -x "$papers/Uninstall Poljin.command"
   check_afax

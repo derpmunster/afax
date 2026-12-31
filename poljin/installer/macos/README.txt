@@ -1,4 +1,6 @@
-Poljin for macOS 11 and newer (Apple Silicon and Intel), to copy into place by hand. This is a test version.
+Poljin for macOS 11 and newer (Apple Silicon and Intel), to copy into place by hand.
+
+Poljin is freeware: free to use for personal and commercial work (see LICENSE.txt). Its home is eetusalin.fi.
 
 The easy way is the installer, Poljin-macOS-Universal.pkg.
 

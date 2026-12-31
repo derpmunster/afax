@@ -80,7 +80,7 @@ Then run `python3 tools/check_docs.py`, which takes a second.
 
 Code is shared by copying, and fixes are carried over by hand (owner, 2026-12-31). Name in your report what a relative may need too.
 
-- **Poljin** (guitar pedals, a separate product) lives in `poljin/` on the branch `claude/project-thread-jssb37`; start at its `poljin/docs/STATUS.md`. It uses techniques from `src/dsp/` in files of its own, and its FL wrapper and Windows installer are close to ours, so a fix there may concern it.
+- **Poljin** (guitar pedals, a separate product) lives in `poljin/`, with its own license, workflow and releases (`poljin-v…`, never "latest"); start at its `poljin/docs/STATUS.md`. It uses techniques from `src/dsp/` in files of its own, and its FL wrapper and Windows installer are close to ours, so a fix there may concern it.
 - **Julienne and Tahdistin** (`derpmunster/julienne`): FL wrappers, Windows installer and dev release adapted from ours.
 - **NiilBongo:** 196 stacks are made for its kits and go by its track names. The reel plays its Synthwave kit.
 - **TapparSAW:** Suodatin's first eleven types follow its filters, with other levels on purpose. No shared files.

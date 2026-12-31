@@ -9,7 +9,7 @@
 | `BOARDS.md` | The first page of the Boards Reference and a line for each category |
 
 The boards, all numbers, names, defaults and menus, and the pictures come from the program. Words in `{{double brackets}}` are filled in.
-`<!-- notes -->` never reach the pages: among them is the gap for Poljin's own license, which needs Eetu's yes.
+`<!-- notes -->` never reach the pages.
 
 The way it is built is ÄfÄX's (`docs/manual/`, `tools/manual/`). The job `manual` in `.github/workflows/poljin.yml` does the same:
 

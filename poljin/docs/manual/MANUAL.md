@@ -451,7 +451,7 @@ Poljin makes the sound {{LATENCY}} samples late, which is less than {{LATENCY_MS
 
 Poljin's home is eetusalin.fi.
 
-<!-- LICENSE GAP: Poljin's own license text belongs here. It needs Eetu's yes, and it isn't written yet. Don't make one up. -->
+Poljin is free, for personal and commercial work, and the music you make with it is yours. You may share the unchanged installers and zip files free of charge. You may not sell Poljin or change it and pass it on. The whole license is in `LICENSE.txt`, beside this manual.
 
 Poljin is made with work by others. Thank you.
 

@@ -14,7 +14,7 @@
   cabinet to the same ear), and one place for the pair keeps dragging simple.
 - **P6. FL Studio's parameter numbers follow the tables until the first release.** Then they are frozen in a written list,
   as in ÄfÄX (`fl/ParameterOrder.h`).
-- **P7. Poljin has a workflow of its own**, `.github/workflows/poljin.yml`, which only builds and tests. ÄfÄX's `build.yml`
+- **P7. Poljin has a workflow of its own**, `.github/workflows/poljin.yml`, which builds and tests, and publishes only by hand on `main`. ÄfÄX's `build.yml`
   is not changed. Releasing is added in phase 5, after Eetu's yes.
 - **P8. The first new modes are Pakkanen's Green, Kaiku's Tape and Usva's Plate.** Spring waits until US 8,391,504 has been
   read, and so does any dispersion in Plate. Tape has no hysteresis model: biased tape follows a curve without a loop.
@@ -75,3 +75,5 @@
 - **P34. FL Studio's numbers are a written list** (`fl/ParameterIds.inc`) from here on, in today's order.
 - **P35. Projects and files are checked before JUCE reads them:** no comments or declarations, 32 elements deep at most, board texts of 64 kB
   at most, WAV files of 64 channels at most.
+- **P36. 1.0 is published before anybody has heard it all** (Eetu, 2026-12-31, on a card that said so), with the license text after ÄfÄX's and the
+  Spring reverb of P23.

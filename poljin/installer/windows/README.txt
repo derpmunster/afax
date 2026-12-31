@@ -1,4 +1,6 @@
-﻿Poljin for Windows (64-bit), to copy into place by hand. This is a test version.
+﻿Poljin for Windows (64-bit), to copy into place by hand.
+
+Poljin is freeware: free to use for personal and commercial work (see LICENSE.txt). Its home is eetusalin.fi.
 
 The easy way is the installer, Poljin-Windows-x64-Setup.exe.
 

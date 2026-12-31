@@ -11,11 +11,18 @@ B, a whisper) and the look (painted pedals on wood).
 
 Five independent reviews are done. What they found is fixed, but for what stands below.
 
+**1.0.0 is being released** on Eetu's yes of 2026-12-31 ("Publish 1.0 now", with the license text and the Spring reverb). From then on IDs,
+numbers and names are frozen (CONTRACTS.md, "Fixed for good").
+
 ## Waits for Eetu
 - The sound: rounds 2 and 3.
-- Poljin's own license text (a draft exists), then a license page in both installers.
-- Whether the Spring reverb ships (P23), and ASIO in the app (P22).
-- Merging into `main`, and publishing. There is no release job yet. A release of Poljin must never be marked "latest": ÄfÄX's links use that.
+- ASIO in the app (P22), and the page on eetusalin.fi.
+
+## A new version
+1. The new number in `poljin/CMakeLists.txt`, and `poljin/docs/releases/poljin-v<number>.md`.
+2. Merge into `main`, after Eetu's yes for that version.
+3. Start `poljin.yml` by hand on `main` with the release `poljin-v<number>`. It builds and tests all, then publishes. It never marks a
+   release as "latest": ÄfÄX's links follow the latest one. Poljin's links name their version.
 
 ## Known faults
 - British Lead is hidden: it clicks as a note dies.
