@@ -1273,6 +1273,36 @@ TEST ("drive", "a thrown knob and a new mode of a pedal come at their level at o
     }
 }
 
+TEST ("drive", "Gold is not dark at its defaults")
+{
+    // Its circuit takes the highs away from 495 Hz up, so with its pot in the middle it is 6 dB darker than what goes in.
+    const auto highs = [] (const Buffer& x)
+    {
+        std::vector<std::complex<double>> s (measure::nextPowerOfTwo (x.size()));
+        std::copy (x.begin(), x.end(), s.begin());
+        measure::fft (s);
+        double middle = 0, high = 0;
+        for (std::size_t i = 0; i < s.size() / 2; ++i)
+        {
+            const double hz = 48000.0 * static_cast<double> (i) / static_cast<double> (s.size());
+            if (hz >= 250 && hz < 1600) middle += std::norm (s[i]);
+            if (hz >= 1600 && hz < 8000) high += std::norm (s[i]);
+        }
+        return 10 * std::log10 (high / middle);
+    };
+    const bool real = std::getenv ("POLJIN_DI") != nullptr;
+    const auto all = real ? recordings() : std::vector<Buffer> { strummed (6) };
+    double gold = 0, green = 0;
+    for (const auto& take : all)
+    {
+        const auto x = atAim (take);
+        gold += (highs (run (*ready (makeGoldDrive()), x, x).l) - highs (x)) / static_cast<double> (all.size());
+        green += (highs (run (*ready (makeGreenDrive()), x, x).l) - highs (x)) / static_cast<double> (all.size());
+    }
+    std::cout << "    highs against the middle, less what goes in: Gold " << gold << " dB, Green " << green << " dB\n";
+    CHECK (gold > -4 && gold > green - 4);
+}
+
 TEST ("drive", "a boost boosts: as loud as what goes in at the defaults, louder when it is turned up")
 {
     const auto x = atAim (strummed (6));
