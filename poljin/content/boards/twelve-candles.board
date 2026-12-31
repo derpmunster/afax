@@ -7,7 +7,7 @@ board = paine.1 railo.1 | revontuli.1 usva.1
 quick = drive: amp_gain +0.25, amp_master -0.05; body: amp_bass +0.25; bite: amp_treble +0.2, amp_presence +0.2; motion: ped_railo_1_up +0.35, ped_revontuli_1_blend +0.2; space: ped_usva_1_blend +0.25, ped_usva_1_decay +0.2
 # check: Clean clean P3_05
 
-output_gain = -5.5
+output_gain = -5.6
 amp_gain = 0.46
 amp_treble = 0.55
 amp_master = 0.44

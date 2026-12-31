@@ -6,7 +6,7 @@ for = Finger-picked patterns that need every string to speak
 board = paine.1 | usva.1
 # check: Clean clean P3_01
 
-output_gain = -5.5
+output_gain = -6.7
 amp_gain = 0.5
 amp_treble = 0.55
 amp_master = 0.44
@@ -14,6 +14,7 @@ ped_paine_1_mode = 0   # Blend
 ped_paine_1_squeeze = 0.4
 ped_paine_1_blend = 0.5
 ped_paine_1_level = 0.605
+ped_paine_1_attack = 0.25
 ped_usva_1_mode = 2   # Plate
 ped_usva_1_size = 0.3
 ped_usva_1_decay = 0.3

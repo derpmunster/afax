@@ -7,7 +7,7 @@ board = paine.1 | jarvenjaa.1 usva.1
 quick = drive: amp_gain +0.25, amp_master -0.05; body: amp_bass +0.25; bite: ped_jarvenjaa_1_tone +0.3, amp_treble +0.2; motion: ped_jarvenjaa_1_ice +0.3, ped_jarvenjaa_1_crack +0.25; space: ped_jarvenjaa_1_blend +0.25, ped_jarvenjaa_1_repeats +0.2, ped_usva_1_blend +0.2
 # check: Unique clean P3_01
 
-output_gain = -5.5
+output_gain = -5.9
 amp_gain = 0.59
 amp_treble = 0.55
 amp_master = 0.44

@@ -6,8 +6,8 @@ for = Fast melodies on the low strings, picked hard
 board = paine.1 | tuisku.1 kaiku.1 usva.1
 # check: Indie clean P3_01
 
-output_gain = -5.5
-amp_gain = 0.59
+output_gain = -6.7
+amp_gain = 0.62
 amp_bass = 0.45
 amp_treble = 0.62
 amp_presence = 0.55

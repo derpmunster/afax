@@ -6,7 +6,7 @@ for = Riffs where the filter answers your hand
 board = paine.1 avanto.1 | usva.1
 # check: Funk clean P3_02
 
-output_gain = -5.5
+output_gain = -6
 amp_gain = 0.57
 amp_master = 0.44
 ped_paine_1_mode = 0   # Blend

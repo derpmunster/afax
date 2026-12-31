@@ -8,8 +8,8 @@ board = pakkanen.1 | tuisku.1 kaiku.1 usva.1
 quick = drive: amp_gain +0.15, amp_master -0.03, ped_pakkanen_1_drive +0.12; body: amp_bass +0.25, ped_pakkanen_1_tight -0.3; bite: amp_presence +0.125, amp_master -0.045, ped_pakkanen_1_tone +0.2; motion: ped_tuisku_1_depth +0.4; space: ped_kaiku_1_blend +0.25, ped_usva_1_blend +0.25, ped_kaiku_1_repeats +0.15, ped_usva_1_decay +0.2
 # check: Country clean P3_01
 
-output_gain = -5.5
-amp_gain = 0.59
+output_gain = -7.5
+amp_gain = 0.65
 amp_bass = 0.45
 amp_treble = 0.6
 amp_master = 0.44

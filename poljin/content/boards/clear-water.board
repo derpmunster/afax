@@ -6,12 +6,13 @@ for = Strummed chords with a slow wave through them
 board = paine.1 | revontuli.1 usva.1
 # check: Clean clean P3_09
 
-output_gain = -5.5
+output_gain = -6.7
 amp_gain = 0.52
 amp_master = 0.44
 ped_paine_1_mode = 0   # Blend
 ped_paine_1_squeeze = 0.4
-ped_paine_1_level = 0.556
+ped_paine_1_level = 0.557
+ped_paine_1_attack = 0.15
 ped_revontuli_1_mode = 0   # Phaser
 ped_revontuli_1_speed = 0.2
 ped_revontuli_1_depth = 0.55
