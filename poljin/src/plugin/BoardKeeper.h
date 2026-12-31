@@ -1,5 +1,6 @@
 #pragma once
 #include "EngineKeeper.h"
+#include "Versions.h"
 #include "engine/BoardFile.h"
 #include "ui/BoardModel.h"
 #include <array>
@@ -33,16 +34,11 @@ public:
     QuickMap quick() const override { const std::scoped_lock l (lock_); return now_.quick.value_or (usualQuick (now_.order)); }
     /** A map of the project's own, or with nothing the usual one again, which follows the board. One step of undo. False for a map that
         breaks a rule (isValid() says which). */
-    bool setQuick (const std::optional<QuickMap>&);
-    bool hasOwnQuick() const { const std::scoped_lock l (lock_); return now_.quick.has_value(); }
+    bool setQuick (const std::optional<QuickMap>&) override;
+    bool hasOwnQuick() const override { const std::scoped_lock l (lock_); return now_.quick.has_value(); }
 
     //============================================================================== ready boards, for Boards
-    /** The ready board that this one began as. */
-    struct Ready
-    {
-        BoardFile board;           ///< as it was when it was loaded or saved, with the quick knobs
-        bool own = false;          ///< the user's, and not Poljin's
-    };
+    using Ready = ReadyBoard;
     std::shared_ptr<const Ready> ready() const { const std::scoped_lock l (lock_); return ready_; }
     void setReady (std::shared_ptr<const Ready>);
     /** Everything that a ready board sets, as it is now, without a name. The quick knobs stand in it by themselves as in a project, or are
@@ -50,6 +46,14 @@ public:
     BoardFile capture (bool quickWorkedIn) const;
     /** Puts all of it in place, and the quick knobs at rest. One step of undo, which brings the parameters back as well. Window thread. */
     void load (const BoardFile&, bool own);
+
+    //============================================================================== versions 1 to 4 (Versions.h). Window thread
+    int version() const override { const std::scoped_lock l (lock_); return versions_->now; }
+    bool hasVersion (int i) const override { const std::scoped_lock l (lock_); return i == versions_->now || versions_->kept[static_cast<std::size_t> (i)].has_value(); }
+    /** Puts away the one that is heard and brings another in the way that a ready board is loaded. One step of undo. */
+    void chooseVersion (int) override;
+    /** Writes over `to`, which may be the one that is heard. One step of undo. */
+    void copyVersion (int from, int to) override;
 
     //==============================================================================
     void save (juce::ValueTree&) const;
@@ -61,14 +65,19 @@ public:
 
 private:
     struct Board { BoardOrder order {}; std::optional<QuickMap> quick; };
-    struct Everything { std::vector<float> values; std::shared_ptr<const Ready> ready; }; ///< values as touched_
-    struct Step { Board board; std::optional<Everything> all; }; ///< the rest only where a ready board was loaded
+    /** Values as touched_. There are none for a step that has changed no sound, and then the way back turns nothing. */
+    struct Everything { std::vector<float> values; std::shared_ptr<const Ready> ready; std::shared_ptr<const Versions> versions; };
+    struct Step { Board board; std::optional<Everything> all; }; ///< the rest only where a ready board or a version was loaded
     /** A parameter that ready boards set. */
     struct Touched { juce::RangedAudioParameter* parameter; std::string id; float def; int pedal; int places; ///< -1: none; 0: no menu
                      int quick; }; ///< which of the quick knobs, or -1
 
     void play (const Board&);
     void remember();
+    /** The board and every parameter in one step of undo. `quickToo`: also where the quick knobs stand, which otherwise rest. */
+    void put (const BoardFile&, bool quickToo, std::shared_ptr<const Versions>);
+    std::shared_ptr<const Versions> versions() const { const std::scoped_lock l (lock_); return versions_; }
+    Versions::Kept heard() const { return { capture (false), ready() }; }
     void step (std::vector<Step>& from, std::vector<Step>& to);
     std::vector<float> values() const;
     void setValues (const std::vector<float>&);
@@ -81,6 +90,7 @@ private:
     mutable std::mutex lock_;
     Board now_;
     std::shared_ptr<const Ready> ready_;
+    std::shared_ptr<const Versions> versions_ = std::make_shared<const Versions>();
     std::vector<Step> undo_, redo_; // the last step last
 
     // For tailSeconds()

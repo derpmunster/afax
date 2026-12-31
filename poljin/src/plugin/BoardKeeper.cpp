@@ -108,12 +108,12 @@ void BoardKeeper::step (std::vector<Step>& from, std::vector<Step>& to)
         auto next = std::move (from.back());
         from.pop_back();
         to.push_back ({ now_, {} });
-        if (next.all) to.back().all = Everything { values(), ready_ };
+        if (next.all) to.back().all = Everything { next.all->values.empty() ? std::vector<float>() : values(), ready_, versions_ };
         all = std::move (next.all);
-        if (all) ready_ = all->ready;
+        if (all) { ready_ = all->ready; versions_ = all->versions; }
         play (next.board);
     }
-    if (all) setValues (all->values);
+    if (all && ! all->values.empty()) setValues (all->values);
     tellEveryone();
 }
 
@@ -195,30 +195,71 @@ BoardFile BoardKeeper::capture (bool quickWorkedIn) const
     return out;
 }
 
-void BoardKeeper::load (const BoardFile& file, bool own)
+void BoardKeeper::put (const BoardFile& file, bool quickToo, std::shared_ptr<const Versions> versions)
 {
-    auto before = Everything { values(), {} };
+    auto before = Everything { values(), {}, {} };
     std::vector<float> wanted;
     for (const auto& t : touched_)
     {
         const auto at = std::find_if (file.values.begin(), file.values.end(), [&] (const auto& v) { return v.first == t.id; });
-        wanted.push_back (t.parameter->convertTo0to1 (at != file.values.end() && t.quick < 0 ? at->second : t.def));
+        wanted.push_back (t.parameter->convertTo0to1 (at != file.values.end() && (t.quick < 0 || quickToo) ? at->second : t.def));
     }
     {
         const std::scoped_lock l (lock_);
         before.ready = ready_;
+        before.versions = versions_;
+        if (versions != nullptr) versions_ = std::move (versions);
         remember();
         undo_.back().all = std::move (before);
         // First the board: from then on, the pedals that leave stay as they are until they have faded or rung out.
         play ({ tidy (file.order), file.quick });
     }
     setValues (wanted);
+}
+
+void BoardKeeper::load (const BoardFile& file, bool own)
+{
+    put (file, false, {});
     auto as = capture (false);
     as.name = file.name;
     as.category = file.category;
     as.tags = file.tags;
     as.use = file.use;
     setReady (std::make_shared<const Ready> (Ready { std::move (as), own }));
+}
+
+//============================================================================== versions
+void BoardKeeper::chooseVersion (int to)
+{
+    if (to == version() || ! juce::isPositiveAndBelow (to, Versions::count)) return;
+    auto here = heard();
+    auto next = std::make_shared<Versions> (*versions());
+    next->kept[static_cast<std::size_t> (next->now)] = here;
+    next->now = to;
+    const auto there = std::exchange (next->kept[static_cast<std::size_t> (to)], {}).value_or (std::move (here)); // an empty one is a copy
+    put (there.board, true, std::move (next));
+    setReady (there.ready);
+}
+
+void BoardKeeper::copyVersion (int from, int to)
+{
+    if (from == to || ! juce::isPositiveAndBelow (from, Versions::count) || ! juce::isPositiveAndBelow (to, Versions::count) || ! hasVersion (from)) return;
+    if (to == version())
+    {
+        const auto there = *versions()->kept[static_cast<std::size_t> (from)];
+        put (there.board, true, {});
+        setReady (there.ready);
+        return;
+    }
+    auto next = std::make_shared<Versions> (*versions());
+    next->kept[static_cast<std::size_t> (to)] = from == version() ? heard() : *next->kept[static_cast<std::size_t> (from)];
+    {
+        const std::scoped_lock l (lock_);
+        remember();
+        undo_.back().all = Everything { {}, ready_, versions_ };
+        versions_ = std::move (next);
+    }
+    tellEveryone();
 }
 
 //==============================================================================
@@ -232,8 +273,8 @@ void BoardKeeper::save (juce::ValueTree& state) const
         else    state.removeProperty (name, nullptr);
     };
     keep ("quick", now_.quick.has_value(), now_.quick ? quickText (*now_.quick) : std::string());
-    keep ("ready", ready_ != nullptr, ready_ != nullptr ? boardFileText (ready_->board) : std::string());
-    keep ("ready_own", ready_ != nullptr && ready_->own, "1");
+    saveReady (state, "ready", ready_.get());
+    versions_->save (state);
 }
 
 void BoardKeeper::load (const juce::ValueTree& state)
@@ -243,13 +284,14 @@ void BoardKeeper::load (const juce::ValueTree& state)
     Board next;
     next.order = parseBoard (text ("board"), why).value_or (BoardOrder {});
     if (state.hasProperty ("quick")) next.quick = parseQuick (text ("quick"), why);
-    std::shared_ptr<const Ready> ready;
-    if (auto board = parseBoardFile (text ("ready"), why, true)) ready = std::make_shared<const Ready> (Ready { std::move (*board), state.hasProperty ("ready_own") });
+    auto ready = loadReady (state, "ready");
+    auto versions = std::make_shared<const Versions> (Versions::load (state));
     {
         const std::scoped_lock l (lock_);
         undo_.clear();
         redo_.clear();
         ready_ = std::move (ready);
+        versions_ = std::move (versions);
         play (next);
     }
     sendChangeMessage();
