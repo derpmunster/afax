@@ -362,7 +362,8 @@ static int usualPlace (PedalType t, const BoardOrder& o)
     switch (t)
     {
         case PedalType::Routa: return 0;
-        case PedalType::Tuisku: case PedalType::Revontuli: case PedalType::Napa: case PedalType::Kaiku: case PedalType::Usva: case PedalType::Hoyry: return lastPlace (o) + 1;
+        case PedalType::Tuisku: case PedalType::Revontuli: case PedalType::Napa: case PedalType::Kaiku: case PedalType::Usva: case PedalType::Hoyry:
+        case PedalType::Jarvenjaa: case PedalType::Kaamos: case PedalType::Kantele: return lastPlace (o) + 1;
         default: return o.beforeAmp;
     }
 }

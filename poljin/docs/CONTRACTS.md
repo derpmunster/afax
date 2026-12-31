@@ -11,6 +11,7 @@ Only the orchestrator changes this file, and tells every running lane. The whole
 | Cabinet | `src/cabinet/`, `tests/CabinetTests.cpp` | |
 | Dynamics | `src/dynamics/`, `tests/DynamicsTests.cpp` | Rows of Routa, Paine, Isku, Railo, Napa |
 | Space | `src/space/`, `tests/SpaceTests.cpp` | Rows of Avanto, Tuisku, Revontuli, Kide, Kaiku, Usva |
+| App | `src/app/` | `installer/`, the workflow |
 | Unique | `src/unique/`, `tests/UniqueTests.cpp` | Its new rows |
 | Window | `src/ui/`, `tools/looks/`, `tests/plugin/PluginTests.cpp` | |
 | Presets | `content/` | |
@@ -63,6 +64,16 @@ group name, `TEST ("drive", "…")` in `DriveTests.cpp`, and ctest finds it by t
 - IDs: `ped_<type>_<copy>_<knob>`, `ped_<type>_<copy>_mode`, `ped_<type>_<copy>_on`, and the list in
   `src/engine/Params.cpp`. All exist from the start. Permanent from the first public release, with their order for FL Studio.
 - The order of the board is not a parameter: it is saved as text (`routa.1 pakkanen.1 | kaiku.1`, the bar is the amp).
+
+## Quick knobs
+
+- `src/engine/Quick.h`. The parameters `quick_drive` to `quick_space` rest at 0.5 and then change nothing, to the last bit.
+- A knob's value in the sound is `clamp (own + sum of amount * 2 * (quick - 0.5), 0, 1)`. The own value, its parameter and what the
+  window shows on the pedal never change. It works under automation of both.
+- A board without a map of its own uses `usualQuick (order)`, which follows the board as pedals come and go. A ready board or a project
+  may bring a map, saved as text beside the board's order; then that one counts until the user goes back to the usual one.
+- The window shows five knobs, and says by hovering what each moves. One that moves nothing is dim and says so.
+- No quick knob moves a level knob, `input_gain` or `output_gain`.
 
 ## Threads
 

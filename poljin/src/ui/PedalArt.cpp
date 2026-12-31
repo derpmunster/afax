@@ -436,6 +436,7 @@ void drawPedalArt (juce::Graphics& g, poljin::PedalType type, juce::Rectangle<fl
         case T::Kaiku: return kaiku (ink);
         case T::Usva: return usva (ink);
         case T::Hoyry: return hoyry (ink);
+        case T::Jarvenjaa: case T::Kaamos: case T::Kantele: break; // not drawn yet
         case T::Count: break;
     }
 }
@@ -458,6 +459,9 @@ juce::Colour caseColour (poljin::PedalType type)
         0xff2c3a4c, // Kaiku: far hills
         0xff34424a, // Usva: grey wood
         0xff3b2f2e, // Höyry: warm soot
+        0xff2b4a58, // Järvenjää: deep ice
+        0xff191a33, // Kaamos: polar night
+        0xff4a3a28, // Kantele: birch and tar
     };
     static_assert (std::size (paint) == static_cast<std::size_t> (poljin::kNumPedalTypes));
     return juce::Colour (paint[static_cast<int> (type)]);

@@ -45,3 +45,12 @@
   Steinberg's own, which costs nothing and has to be signed before anything is given out, free or not. So the app uses WASAPI, which JUCE
   has in three modes; the one with the short delay comes first. With a signed agreement it is `JUCE_ASIO=1` and a line in
   `Devices::createAudioDeviceTypes`.
+- **P23. Järvenjää, and later a Spring, stay outside of US 8,391,504**, whose claims were read on 2026-12-31 (in force until about
+  November 2031). All three independent claims ask for a *spring* reverberation unit with *more than one identified propagation mode*
+  (1: identify more than one mode of a spring and model them all with the dispersive delay; 16 and 21: a waveguide with parts for a
+  first and a second mode of a spring). Järvenjää imitates no spring: it is one chain of all-pass filters that chirps, whose curve
+  comes from the bending of an ice sheet, with a plain delay for repeats. So: one dispersive path only, no second one of another
+  character beside it, no coupling between modes, nothing measured on a spring, no waveguide of two directions. A Spring in Usva
+  would keep to the same: one path, tuned by ear. This is a careful reading and not legal advice.
+- **P24. Quick knobs have a usual map for every board**, so that they work without setting anything up (CONTRACTS.md).
+- **P25. Kaamos and Kantele hold in the pedal, not in the board:** what they hold ends when the pedal is switched off, with a fade.

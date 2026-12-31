@@ -61,6 +61,16 @@ static constexpr std::array<PedalInfo, kNumPedalTypes> table { {
     { PedalType::Hoyry, "hoyry", "Höyry", "Steam", "Steam that builds under a held note, whistles and hisses out",
       { { { "steam", "Steam", 0.5f }, { "pressure", "Pressure", 0.5f }, { "whistle", "Whistle", 0.4f }, { "valve", "Valve", 0.5f }, { "tone", "Tone", 0.5f }, { "blend", "Blend", 0.5f } } }, 6,
       { { { "mode", "Mode", { "Kettle", "Locomotive" }, 2 } } }, 1, false },
+    { PedalType::Jarvenjaa, "jarvenjaa", "Järvenjää", "Lake Ice", "Chirps run through the sound as through a frozen lake",
+      { { { "crack", "Crack", 0.5f }, { "ice", "Ice", 0.5f }, { "distance", "Distance", 0.4f }, { "repeats", "Repeats", 0.3f }, { "tone", "Tone", 0.5f }, { "blend", "Blend", 0.35f } } }, 6,
+      { { { "mode", "Mode", { "Strokes", "Always" }, 2 } } }, 1, true },
+    { PedalType::Kaamos, "kaamos", "Kaamos", "Swell & Hold", "Chords rise without a pick, and the last one stays under the solo",
+      { { { "rise", "Rise", 0.4f }, { "hold", "Hold", 0.5f }, { "width", "Width", 0.5f }, { "tone", "Tone", 0.5f }, { "blend", "Blend", 0.6f } } }, 5,
+      { { { "mode", "Mode", { "Rise", "Hold" }, 2 } } }, 1, true },
+    { PedalType::Kantele, "kantele", "Kantele", "Ringing Strings", "Tuned strings that ring along in the key of the song",
+      { { { "ring", "Ring", 0.5f }, { "touch", "Touch", 0.5f }, { "range", "Range", 0.5f }, { "tone", "Tone", 0.5f }, { "blend", "Blend", 0.35f } } }, 5,
+      { { { "mode", "Mode", { "Scale", "Chord" }, 2 }, { "key", "Key", { "Follow", "Hold", "C/Am", "Db/Bbm", "D/Bm", "Eb/Cm", "E/C#m", "F/Dm", "F#/D#m", "G/Em", "Ab/Fm", "A/F#m",
+          "Bb/Gm", "B/G#m" }, kKeyPlaces } } }, 2, true },
 } };
 
 const std::array<PedalInfo, kNumPedalTypes>& pedalTable() noexcept { return table; }
@@ -142,6 +152,7 @@ std::unique_ptr<Processor> makePedal (PedalType t)
         const int steam = v->add ({ makeSteam(), kSteamPlace, kSteamModes });
         for (int mode = 0; mode < kSteamModes; ++mode) v->at (mode, 0, steam, mode);
     }
+    if (t == PedalType::Jarvenjaa || t == PedalType::Kaamos || t == PedalType::Kantele) v->add ({ makeNothing() }); // not built yet
     return v;
 }
 

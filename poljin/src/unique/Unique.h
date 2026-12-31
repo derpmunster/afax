@@ -9,4 +9,7 @@ namespace poljin {
 std::unique_ptr<tkt::Processor> makeSteam();
 inline constexpr int kSteamPlace = 6, kSteamModes = 2;
 
+/** TEMPORARY: a wire in the place of a pedal that is not built yet. */
+std::unique_ptr<tkt::Processor> makeNothing();
+
 } // namespace poljin
