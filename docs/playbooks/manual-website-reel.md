@@ -2,7 +2,7 @@
 
 Read this when a feature needs its words, or when a reel is wanted. Putting out a version: [RELEASING.md](../RELEASING.md).
 
-**People are sent to eetusalin.fi/projects/afax, never to GitHub** (owner, 2026-12-29 and 12-31; D176). That goes for manual, Quick Start, installers, README files in the zips, release notes and the reel. A link that downloads a file at once is fine. No test looks for it: `git grep -n "github.com" -- docs/manual installer src docs/releases`.
+**People are sent to [eetusalin.fi/projects/afax](https://eetusalin.fi/projects/afax/), never to GitHub** (owner, 2026-12-29 and 12-31; D176). That goes for manual, Quick Start, installers, README files in the zips, release notes and the reel. A link that downloads a file at once, such as `releases/latest/download/<file>`, is fine. One to this repository, its releases page or its issues is not: the only one is under Source on the website's project page. No test looks for it: `git grep -n "github.com" -- docs/manual installer src docs/releases`.
 
 ## Manual
 

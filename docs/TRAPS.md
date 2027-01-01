@@ -10,7 +10,7 @@ What went wrong before, or would, how it shows, and what to do instead. Search f
 
 **T3. A control works, but another one answers,** in a new version of an effect. The order of `enum P` and of the calls in `addParameters()` differ. Nothing checks it.
 
-**T4. In Logic or GarageBand, automation is on another parameter.** The new parameters had no higher version hint. After 1.4.0 the next is 9. Read in JUCE's source (`GetParameterList`), not tried in a host. No test.
+**T4. In Logic or GarageBand, automation is on another parameter.** The new parameters had no higher version hint. Which comes next: [parameters.md](playbooks/parameters.md#add-one), step 2. Read in JUCE's source (`GetParameterList`), not tried in a host. No test.
 
 **T5. An effect in a chain opens with the new sound, the same effect alone with the old one.** `legacyDefaults` is asked for projects, users' presets and versions 1 to 4, but not in `AfaxProcessor::fromSound()`, which opens added effects and saved stacks. So Viritys as an added effect in a project from 1.3 opens with Strict Key off, where the main one has it on (tried on 2026-12-31 with a state that lacks it). A fault in the code, open, and in the released 1.4.0. Mend it before you add to `legacyDefaults`.
 

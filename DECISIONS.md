@@ -153,7 +153,7 @@ Why things are as they are, in the order they were decided. This is a file to se
 | D16 | Suodatin: the filter | Changed |
 | D44 | Suodatin: Auto Gain after a change of type | Holds |
 | D85 | Suodatin: keeps the treble it lets through | Holds |
-| D88 | Suodatin: Auto Gain goes by the ear | Holds |
+| D88 | Suodatin: Auto Gain goes by the ear and by power, the smaller gain of the two | Holds |
 | D21 | Kaivo: crossfades between sizes | Holds |
 | D26 | Kaivo: gated and reversed tails are drawn | Holds |
 | D130 | Kaivo: Hall 1978 | Holds |
@@ -262,7 +262,7 @@ Lard adds punch on top of Fat and Grease: a transient lift of up to 12 dB on eac
 Key `loyly`, appended to every frozen list. Characters: Tube, Tape, Console, Transformer, Vinyl. Grain (hiss and crackle) follows the music's envelope, so it never hisses on its own and falls silent with the input. Wobble is wow and flutter on a 1.5 ms modulated delay, so Löyly always reports 1.5 ms of latency (constant, so automating Wobble never changes the latency). Its look is the inside of a wooden smoke sauna instead of a hockey club: wall boards, a bench top under the controls, a thermometer instead of the scoreboard and stove stones instead of the goal lamp. The wood is drawn once into an image (at most 2x pixels) because the meters repaint 30 times a second.
 
 ## D16: Suodatin, the filter, is effect 16 (Eetu, 2026-12-21)
-**Changed by D36, D85 and D88: the look was redrawn, the filters keep their treble, and Auto Gain goes by the ear. There are 21 types now (`typeNames()` in `src/effects/Suodatin.h`).**
+**Changed by D36, D85 and D88: the look was redrawn, the filters keep their treble, and Auto Gain goes by the ear and by power, the smaller gain of the two. There are 21 types now (`typeNames()` in `src/effects/Suodatin.h`).**
 
 Key `suodatin`, appended to every frozen list (EffectId, registry, FL parameter order). It has every filter type of Eetu's TapparSAW synth (Poly 24 LP, Poly 12 LP, Poly BP, Poly 24 HP, Ladder 24 LP, Ladder 12 LP, Grit LP, Grit HP, State LP, State BP, State Notch) with the same topologies and saturation, plus seven ÄfÄX types: State HP, State Peak, State All-Pass, Comb +, Comb -, Vowel (sweeps the eight Finnish vowels U O A Ä E Ö Y I) and Grit BP. Features follow the leading filter plugins without copying any of them: two filters with Single, Serial, Parallel, Stereo (A left, B right) and Mid/Side routing, an envelope follower with an external sidechain option, a seven-shape LFO with tempo sync and stereo phase, and a 2 to 8 step sequencer with glide. Gain staging differs from the synth on purpose: Resonance stops short of self-oscillation and the resonant peak never rises more than 18 dB above the input (past that, more Resonance narrows the peak instead of getting louder), and Drive is level-matched at -12 dBFS so it adds density rather than volume. The look is a car mechanic's garage: pegboard wall, steel header with a hazard stripe, workbench under the controls, diamond plate under the global controls, a dashboard with a needle that follows the live cutoff instead of the scoreboard, an amber check-engine lamp (glows hard at high Resonance or Drive) instead of the goal lamp, and an oil filter as the logo icon. The response curve shows the cutoff as it moves.
 
@@ -546,7 +546,7 @@ The window drew its meters and its instrument 30 times a second for as long as i
 
 `tests/LookTests.cpp` counts what every effect's window draws in silence: nothing.
 
-## D88: Suodatin's Auto Gain goes by the ear (2026-12-24)
+## D88: Suodatin's Auto Gain goes by the ear and by power, the smaller gain of the two (2026-12-24)
 Auto Gain kept the power of the sound the same. In a drum loop most of the power is in the kick, so a band-pass that takes the kick away was turned up until the hats alone had the power of the whole loop: "Drum and Bass: Amen Band-Pass" was up to 10 dB louder than the loop, with peaks 17 dB over full scale at the level that Set Level gives. Now it also measures how loud the sound is to the ear, with less weight on the bass, and takes the smaller of the two gains. The same preset now stays within 2.5 dB of all eight drum loops at that level, and its highest peak is 11 dB lower. A low-pass, which takes away what the ear hears best, is still judged by its power, or Auto Gain would push the bass.
 
 14 presets that had a Level to make up for the old gain have a new one, so they are as loud as they were meant to be. Projects from 1.0 keep their gain (D83), and it costs no measurable processor time.
@@ -618,6 +618,8 @@ Projects, versions, presets and stacks from 1.0 keep their order of hits, to the
 Eetu's notes on 1.1: Scatter "works somewhat, but only well in the drum presets. Tune it, and add presets with simple, predictable results, such as 'last bar repeat'". Scatter could never do that: it picks by chance, from 2 seconds back at most.
 
 **Repeat** (`src/dsp/BarRepeat.h`) plays what came out exactly one beat, half bar, bar or two bars ago, so a beat 2 is always replaced by a beat 2. It comes after everything else in Peikko, for two reasons. What comes again is what was heard, with nothing left to chance. And Peikko is 40 ms late anyway, so an automation that a host sends a block early or late still lands on the beat: a switch within 60 ms before a beat waits for it. Each change is an 8 ms crossfade that is over a millisecond before the beat, so attacks stay whole.
+
+**Left out: Scatter by whole notes.** An unfinished try on the branch `claude/project-thread-z09tg5` (`3470a9b`) has a control Scatter By that swaps whole 1/16, 1/8 or 1/4 notes. Its message says that pull request 25, this decision's, replaced it; why this part was left out isn't written down.
 
 **Why not Murskaaja's Beat Glitch?** That one repeats the first slice of a window, at most 4 seconds, counts every bar as 4/4 and works on what comes in. Changing it would change old projects.
 

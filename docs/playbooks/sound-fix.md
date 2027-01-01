@@ -18,10 +18,10 @@ Its default is the new sound for new instances and presets, and `legacyDefaults`
 
 `Effect::Sound` says from which time the sound of an effect is, and `isFromV1()` lets the code do as it did then. **It has no place for a fix that comes now.** It knows `beforeV1`, `v1` and `latest`, and everything that 1.1 to 1.4 saved is `latest`, the same as today's. So the next fix behind such a gate has to add a generation first. Nobody has done that yet; from the code, these places know the three:
 
-1. `src/effects/Effect.h`: the enum (in order of age), `setSound()`, a question such as `isFromV1()`, and one like `changedSinceV1()` for effects to answer. Without the answer `setSound()` moves the effect on to the newer sound. Mind that `isFromV1()` means "or older".
+1. `src/effects/Effect.h`: the enum (in order of age), `setSound()`, a question such as `isFromV1()`, and one like `changedSinceV1()` for effects to answer. **`isFromV1()` is written as "not the latest"**: rewrite it as "`v1` or older", or songs from 1.4 get 1.0's sound. **An effect that doesn't answer is moved on to the next sound at once, so a gate in it never opens.** Today `changedInV1()` is answered by MultiKompro, Räyhääjä, Kaikuu and Löyly, `changedSinceV1()` by Suodatin, Väpättäjä, Piu-Pau, Shhh!, Murskaaja, Peikko and Löyly.
 2. `src/PluginProcessor.cpp`: a new list beside `v1Sound` in `getStateInformation()` and `setStateInformation()`. A project **without** the list is from before it. The same as a property in `toSound()` and `fromSound()`, where the property that is missing has to mean the old sound too.
-3. `src/Lines.cpp`: `capture()` and `recall()`, for versions 1 to 4.
-4. `src/Presets.cpp`: the number `sound` in users' presets, in `load()` and `saveUser()`.
+3. `src/Lines.cpp`: `capture()` and `recall()`, for versions 1 to 4. Two traps in `recall()`: a missing `v1_sound` counts as old, also for an effect that never writes it, so ask `changedSinceV1()` first, as is done for `old_sound`; and the new marker is no parameter, so leave it out of the last loop, which fills in missing settings and would use a null pointer.
+4. `src/Presets.cpp`: the number `sound` in users' presets, in `load()` and `saveUser()`. 3 is what 1.1 to 1.4 wrote for the latest, so it becomes the new generation, and the latest gets 4.
 5. `tools/Audit.cpp`: `sound=1`, so that the old sound can be compared with the old release.
 
 Undo (`UndoHistory::changeSound`), factory presets and factory stacks need nothing: undo takes any value, and the others always bring the latest. The tests to follow are in `tests/EveryRateTests.cpp` ("Projects from v1.0.0 keep their sound until a preset is loaded", "Presets and stacks saved by v1.0.0 keep their sound") and `tests/V100Tests.cpp`.
