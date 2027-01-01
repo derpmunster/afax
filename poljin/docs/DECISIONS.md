@@ -77,3 +77,4 @@
   at most, WAV files of 64 channels at most.
 - **P36. 1.0 is published before anybody has heard it all** (Eetu, 2026-12-31, on a card that said so), with the license text after ÄfÄX's and the
   Spring reverb of P23.
+- **P37. The sound is approved** (Eetu, 2027-01-01, after listening rounds 2 and 3: "all approved"). What was in them keeps its sound.

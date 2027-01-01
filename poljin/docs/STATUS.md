@@ -5,9 +5,8 @@ Read this first, then `docs/prompts/POLJIN.md`, CONTRACTS.md and DECISIONS.md.
 **All five phases are done.** 18 pedals, six amps and the user's own capture, eight cabinets and
 the user's own, 111 ready boards, quick knobs, four versions, tuner, input step, plugin and app, manual, both installers.
 
-With Eetu since 2026-12-31: a Windows test installer (cd16aa3) and listening rounds 2 and 3 (the owner has them).
-**No answer yet, so nobody has said how anything sounds,** but for Höyry (version
-B, a whisper) and the look (painted pedals on wood).
+**Eetu approved listening rounds 2 and 3 on 2027-01-01** ("all approved"): Höyry, Kaamos, Kantele, Järvenjää, the spring of Usva and
+ten of the ready boards were in round 3. What he approved keeps its sound. Boards that were in no round are checked by machine only.
 
 Five independent reviews are done. What they found is fixed, but for what stands below.
 
@@ -15,7 +14,6 @@ Five independent reviews are done. What they found is fixed, but for what stands
 `poljin-v1.0.0`. IDs, numbers and names are frozen (CONTRACTS.md, "Fixed for good").
 
 ## Waits for Eetu
-- The sound: rounds 2 and 3.
 - ASIO in the app (P22), and the page on eetusalin.fi.
 
 ## A new version
