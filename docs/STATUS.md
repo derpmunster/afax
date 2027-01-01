@@ -5,12 +5,12 @@ What is released, what is open and what waits for the owner. As of 2026-12-31.
 ## Where things stand
 
 - **Latest release:** `gh api repos/derpmunster/afax/releases/latest --jq .tag_name` (v1.4.0, 29 December 2026).
-- **Work goes on in `main`**, by way of branches and pull requests. The version is in `CMakeLists.txt` and is raised only when a release is prepared. **So `main` says 1.4.0 and has more than 1.4.0:** `git fetch --tags && git log --no-merges $(git describe --tags --match 'v*' --abbrev=0)..origin/main`.
+- **Work goes on in `main`**, by way of branches and pull requests. The version is in `CMakeLists.txt` and is raised only when a release is prepared. **So `main` says 1.4.0 and has more than 1.4.0:** `git fetch --tags && git log --no-merges $(git describe --tags --match 'v*' --abbrev=0)..origin/main -- . ':!poljin'`.
 - **In `main` and not in a release:** the fourteen drum-and-bass bass stacks (D174). The reel v17 came after the release too, and was added to it.
 - **`dev`** on GitHub's releases page is the last build of `main`, replaced by every push without `[skip ci]`.
 - **How many** effects, presets, stacks and parameters: build `afax_manual_dump`, then see [the manual's playbook](playbooks/manual-website-reel.md#manual).
-- **Poljin** in `poljin/` is a separate product, not a part of ÄfÄX. Its own `poljin/docs/STATUS.md` says where it stands. Its releases are `poljin-v…` and never "latest". Keep its pull requests apart from ÄfÄX work.
-- The other branches on GitHub are merged, or replaced by later work as far as their commits and titles show.
+- **Poljin** in `poljin/` is a separate product, not a part of ÄfÄX. Where it stands: `poljin/docs/STATUS.md`. Keep its pull requests apart from ÄfÄX work.
+- **Old branches:** of those not merged (`git branch -r --no-merged origin/main`), two have something `main` lacks: `claude/project-thread-z09tg5`, Peikko's Scatter by whole notes, unfinished (D104), and `claude/reel-real-players-179798432910987`, reel v11, replaced by v12 to v17.
 
 ## Waits for the owner
 

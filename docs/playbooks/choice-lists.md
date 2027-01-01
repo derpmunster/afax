@@ -46,7 +46,7 @@ Limits of other kinds: `EffectHost` keeps the effects in a 32-bit mask, and cond
 ## Check
 
 ```sh
-build/tests/afax_tests "*utomation*"                       # the lists that have grown: each has its test under its effect's tag
+build/tests/afax_tests "*utomation*"                       # the lists that have grown: Detection's is in PaineKompura's "Automation of Character from before the classics stays where it was"
 build/tests/afax_tests "[state],[choices],[presets],[look]"
 ```
 

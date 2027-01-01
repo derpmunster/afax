@@ -2,9 +2,9 @@
 
 How to put out a version: read it before you change the version number or start a release run. Every release has an installer for Windows and one for Mac. `.github/workflows/build.yml` makes and tests them. **Nothing is released without the owner's yes, given for that version,** and there is no draft: step 4 publishes at once.
 
-1. See what is in it: `git log --no-merges v<last>..main`, and the questions in [STATUS.md](STATUS.md) that block a release. Name to the owner every sound that nobody has heard.
-2. Set the new version in `CMakeLists.txt` (`project(AFAX VERSION …)`) and write `docs/releases/v<version>.md`: it becomes the text of the release. Also what changes in old songs, and what nobody has tried by hand. The manual takes the number by itself; look at the counts in `README.md` and `docs/manual/afax-manual-snippet.html`.
-3. Merge to `main`. The build replaces the [dev pre-release](https://github.com/derpmunster/afax/releases/tag/dev), which has the same files a release would have. Try those, then ask the owner.
+1. See what is in it: `git log --no-merges v<last>..main -- . ':!poljin'` (without the path most of it is Poljin's), and the questions in [STATUS.md](STATUS.md) that block a release. Name to the owner every sound that nobody has heard.
+2. Set the new version in `CMakeLists.txt` (`project(AFAX VERSION …)`) and write `docs/releases/v<version>.md`: it becomes the text of the release. Nothing checks that it is there until the last step of the run, which fails without it. Also what changes in old songs, and what nobody has tried by hand. The manual takes the number by itself; look at the counts in `README.md` and `docs/manual/afax-manual-snippet.html`.
+3. Merge to `main`. The build replaces the [dev pre-release](https://github.com/derpmunster/afax/releases/tag/dev), which has the same files a release would have. Try those, then ask the owner. **From here to step 4 merge nothing into `main`:** the release is built anew from it, so it would hold what nobody has tried or approved. If something has to go in, go back to trying.
 4. After the yes, under *Actions › Build & Validate › Run workflow*, choose `main` and type the version, for example `v1.0.1`. The run stops before building if it doesn't match `CMakeLists.txt`, and publishes nothing if a test fails or an installer is missing. A pushed tag `v<version>` does the same.
 5. Check the release page: nine files, marked as the latest. Then [STATUS.md](STATUS.md), and tell the owner what the website has to follow ([manual, website and reel](playbooks/manual-website-reel.md#website)).
 
@@ -25,11 +25,11 @@ A release has these files:
 
 ## Where people are sent
 
-The website, [eetusalin.fi/projects/afax](https://eetusalin.fi/projects/afax/), is the place for downloads and information (Eetu, 2026-12-29). The release notes, the manual, the README files in the zips, the installers, the demo reel and anything else people read send them there. Links that download a file straight away, such as `releases/latest/download/<file>`, are fine. A link to this repository, its releases page or its issues is not: the only one is under Source on the website's project page.
+To the website, release notes too: [the rule](playbooks/manual-website-reel.md).
 
 ## Never change
 
-The `AppId` in `installer/windows/AfAX.iss`, the package identifiers in `installer/mac/build-pkg.sh`, the bundle ID, the plugin codes and the file names. Updates and old projects find ÄfÄX by them.
+Identity: rule 7 in [CLAUDE.md](../CLAUDE.md#rules-that-must-hold) has the list.
 
 ## Signing
 

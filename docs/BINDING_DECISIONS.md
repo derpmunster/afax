@@ -13,7 +13,7 @@ The decisions to know before you build anything here, in a line each. Reasons, f
 - Parameters are registered up front and only added to: D3. Another name for an effect changes only what is shown: D10 (owner).
 - A list grows only with its old positions kept: D39, D118.
 - A finished song keeps its sound: D83. Clear faults are mended for everybody: D45, D46, D60, D78, D102.
-- Added effects reach the host by 32 Stack Controls. All parameters of eight places, about 3,400, were rejected: D72.
+- Added effects reach the host by 32 Stack Controls. All parameters of eight places were rejected: thousands (about 3,400 on 2026-12-23; for today's figure, eight times `wc -l fl/FlParamIds.inc`, roughly), and a control by place would mean another one after a move. The first effect keeps its list for older projects: D72.
 
 ## Sound
 - The pitch stays unless bending it is the point: D18 (owner).
